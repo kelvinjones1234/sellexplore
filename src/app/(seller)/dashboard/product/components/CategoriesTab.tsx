@@ -77,7 +77,7 @@ const CategoriesTab: React.FC<{
               <div className="text-xs">
                 <p className="font-medium">{category.name}</p>
                 <p className="text-[var(--color-text-secondary)]">
-                  {category.product_count} items
+                  {category.product_count ?? 0} items
                 </p>
               </div>
             </div>
@@ -141,7 +141,9 @@ const CategoriesTab: React.FC<{
                   <span className="text-sm">{category.name}</span>
                 </td>
                 <td className="px-4 py-4">
-                  <span className="text-sm">{category.product_count}</span>
+                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+                    {category.product_count ?? 0}
+                  </span>
                 </td>
                 <td className="px-4 py-4">
                   <div className="flex items-center gap-2">

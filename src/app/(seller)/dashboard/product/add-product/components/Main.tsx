@@ -4,10 +4,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { X, ChevronDown, Plus, ImagePlus } from "lucide-react";
 import Link from "next/link";
 import ProductDetailEditor from "./ProductDetailEditor";
-import {
-  createProductsAction,
-  getCategoriesAction,
-} from "@/src/actions/addProduct.actions";
+import { createProductsAction } from "@/src/actions/addProduct.actions";
+import { getCategoriesAction } from "@/src/actions/category.actions";
 
 // --- TypeScript Interfaces ---
 export interface ImageData {

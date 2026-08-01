@@ -77,44 +77,6 @@ export async function getProductsAction(
 }
 
 // ----------------------------------------------------------------------
-// READ: Get Categories (Paginated & Searchable)
-// ----------------------------------------------------------------------
-export async function getCategoriesAction(
-  page: number = 1,
-  searchQuery: string = "",
-  itemsPerPage: number = 10,
-) {
-  try {
-    const storeId = await getAuthStoreId();
-    const skip = (page - 1) * itemsPerPage;
-
-    const whereClause: any = { storeId };
-
-    if (searchQuery) {
-      whereClause.name = {
-        contains: searchQuery,
-        mode: "insensitive",
-      };
-    }
-
-    const [categories, total] = await Promise.all([
-      prisma.productCategory.findMany({
-        where: whereClause,
-        skip,
-        take: itemsPerPage,
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.productCategory.count({ where: whereClause }),
-    ]);
-
-    return { results: categories, count: total };
-  } catch (error: any) {
-    console.error("Error fetching categories:", error);
-    throw new Error(error.message || "Failed to fetch categories");
-  }
-}
-
-// ----------------------------------------------------------------------
 // CREATE: Duplicate Product
 // ----------------------------------------------------------------------
 export async function duplicateProductAction(productId: string) {

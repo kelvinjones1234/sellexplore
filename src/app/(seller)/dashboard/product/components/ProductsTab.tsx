@@ -388,7 +388,7 @@
 import React from "react";
 import { AlertTriangle, Package, Trash2 } from "lucide-react";
 
-import { Product, ProductImage } from "../types";
+import { Product, ProductImage, ProductOption } from "../types";
 import ProductActions from "./ProductActions";
 import PageLoader from "@/src/components/PageLoader";
 
@@ -446,6 +446,9 @@ const ProductsTab: React.FC<{
 
   const totalPages = Math.ceil(productTotal / itemsPerPage);
   const allSelected = selectedProducts.length === products.length && products.length > 0;
+
+  const countOptions = (options: ProductOption[]) =>
+    options.reduce((sum, opt) => sum + (opt.options?.length || 0), 0);
 
   const handleRowSelect = (productId: string, checked: boolean) => {
     setSelectedProducts((prev) =>
@@ -558,9 +561,14 @@ const ProductsTab: React.FC<{
                       setIsEditModalOpen(true);
                     }}
                   />
-                  <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
-                    Qty: {product.quantity}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                      Qty: {product.quantity}
+                    </span>
+                    <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                      Options: {countOptions(product.options)}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -651,12 +659,8 @@ const ProductsTab: React.FC<{
                     <span className="text-sm">{formatPrice(product.price, "NGN")}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-xs text-[var(--color-text-secondary)]">
-                      {product.options && product.options.length > 0 ? (
-                        product.options.map((opt) => opt.options.join(", ")).join("; ")
-                      ) : (
-                        <span className="text-[var(--color-text-muted)]">-</span>
-                      )}
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+                      {countOptions(product.options)}
                     </span>
                   </td>
                   <td className="px-4 py-3">

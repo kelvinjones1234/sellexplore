@@ -22,43 +22,6 @@ async function getSellerStoreId() {
   return user.stores[0].id;
 }
 
-export async function createCategoryAction(
-  name: string,
-  imageUrl?: string | null,
-) {
-  try {
-    const storeId = await getSellerStoreId();
-
-    const category = await prisma.productCategory.create({
-      data: {
-        name,
-        storeId,
-        image: imageUrl || null,
-      },
-    });
-
-    revalidatePath("/dashboard/product/add-product");
-    return { success: true, category };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
-export async function getCategoriesAction() {
-  try {
-    const storeId = await getSellerStoreId();
-
-    const categories = await prisma.productCategory.findMany({
-      where: { storeId },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return { success: true, categories };
-  } catch (error: any) {
-    return { success: false, error: error.message };
-  }
-}
-
 // --- NEW REAL TEMPLATE ACTION ---
 export async function getOptionTemplatesAction() {
   try {

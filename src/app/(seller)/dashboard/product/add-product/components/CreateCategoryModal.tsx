@@ -263,7 +263,7 @@
 import React, { useEffect, useState } from "react";
 import { X, Plus, Loader2 } from "lucide-react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import { createCategoryAction } from "@/src/actions/addProduct.actions";
+import { createCategoryAction } from "@/src/actions/category.actions";
 
 export interface CreateCategoryModalProps {
   isOpen: boolean;
@@ -343,7 +343,7 @@ export default function CreateCategoryModal({
       }
 
       // 2. Pass the returned image URL to the database action
-      const result = await createCategoryAction(name, imageUrl);
+      const result = await createCategoryAction({ name, imageUrl });
 
       if (!result.success || !result.category) {
         throw new Error(result.error || "Failed to create category");

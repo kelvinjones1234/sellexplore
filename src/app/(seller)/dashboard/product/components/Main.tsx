@@ -25,12 +25,12 @@ import { signOut } from "next-auth/react";
 // Server Actions
 import {
   getProductsAction,
-  getCategoriesAction,
   duplicateProductAction,
   deleteProductAction,
   deleteProductsBulkAction,
   updateProductAction,
 } from "@/src/actions/manageProduct.actions";
+import { getPaginatedCategoriesAction } from "@/src/actions/category.actions";
 
 const TAB_STORAGE_KEY = "selectedTab";
 
@@ -141,7 +141,7 @@ const Main: React.FC = () => {
       const query = selectedTab === "categories" ? searchQuery : "";
       const limit = selectedTab === "categories" ? itemsPerPage : 100;
 
-      const data = await getCategoriesAction(categoryPage, query, limit);
+      const data = await getPaginatedCategoriesAction(categoryPage, query, limit);
       setCategories((data.results as unknown as Category[]) || []);
       setCategoryTotal(data.count || 0);
     } catch (err: any) {

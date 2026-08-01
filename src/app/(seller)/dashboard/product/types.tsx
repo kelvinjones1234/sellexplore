@@ -6,6 +6,7 @@ export interface Category {
   description?: string | null;
   image?: string | null;
   storeId?: string;
+  product_count?: number;
 }
 
 export interface ProductImage {

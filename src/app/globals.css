@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* === Light Mode === */ 
+:root { 
+
+  --dynamic-brand-light: #f97316;
+  
+  /* --- Global Backgrounds --- */
+  --color-bg-primary: #ffffff; /* Main page background */
+  --color-bg-secondary: #f1f5f9; /* Lighter background for sections, sidebars, or alternating rows */
+  --color-bg-surface: #f8fbfd; /* Background for cards, modals, and panels (keep consistent with --color-bg-primary for most cases) */
+
+  /* --- Text & Headings --- */
+  --color-text-primary: #1f2937; /* Main, darkest text and primary headings */
+  --color-text-secondary: #4b5563; /* Body copy, secondary labels */
+  --color-text-muted: #9ca3af; /* Placeholder text, helper text, timestamps, less important details */
+ 
+  /* --- Brand & Interactive --- */
+  --color-brand-primary: var(--dynamic-brand-light);
+ /* Primary call-to-action (CTA) buttons, main links, active states */
+  --color-brand-hover: #ea580c; /* Hover state for primary brand color */
+  --color-brand-light: #fdba74; /* Light background for primary brand elements (e.g., badges) */
+  --color-brand-dark: #c2410c; /* Darker variant for shadows or strong borders */
+  --color-on-brand: #ffffff; /* Text color that sits ON the brand-primary background (ensuring contrast) */
+
+  --color-accent: #1d4ed8; /* Secondary accent color (e.g., for charts, secondary buttons, highlights) */
+  --color-on-accent: #ffffff; /* Text color that sits ON the accent background */
+
+  /* --- Utility/State Colors --- */
+  --color-success: #059669; /* Success messages, positive indicators (green) */
+  --color-on-success: #ffffff;
+  --color-info: #2563eb; /* Informational alerts, notifications (blue) */
+  --color-on-info: #ffffff;
+  --color-warning: #fbbf24; /* Cautionary alerts, soft warnings (yellow/amber) */
+  --color-on-warning: #1f2937; /* Dark text for light warning backgrounds */
+  --color-danger: #ef4444; /* Error messages, destructive actions (red) */
+  --color-on-danger: #ffffff;
+
+  /* --- Borders & Shadows --- */
+  --color-border-default: #e5e7eb; /* General borders, input fields, subtle dividers */
+  --color-border-strong: #d1d5db; /* Stronger dividers, table borders */
+  --color-shadow-default: rgba(0, 0, 0, 0.08); /* Subtle box shadows for depth */
+
+  /* card */
+
+  /* Light Cards */
+  --card-bg-1: #fff7ed;
+  --card-text-1: #9a3412;
+
+  --card-bg-2: #eff6ff;
+  --card-text-2: #1d4ed8;
+
+  --card-bg-3: #ecfdf5; 
+  --card-text-3: #047857;
+
+  --card-bg-4: #fef2f2;
+  --card-text-4: #b91c1c;
+
+  --card-bg-5: #fefce8;
+  --card-text-5: #854d0e;
+
+  --dashboard-card-bg: #f3f4f6;
+  --color-success: #2AAA8A;
+}
+
+/* === Dark Mode (deep navy theme) === */
+html.dark {
+  --dynamic-brand-dark: #fb923c;
+  /* --- Global Backgrounds --- */
+  --color-bg-primary: #1e293b;
+  --color-bg-secondary: #334155;
+  --color-bg-surface: #2b3749;
+
+  /* --- Text & Headings --- */
+  --color-text-primary: #f8fafc; /* Lighter/white for main text and headings */
+  --color-text-secondary: #cbd5e1; /* Off-white for body copy */
+  --color-text-muted: #94a3b8; /* Muted/gray for less important text */
+
+  /* --- Brand & Interactive --- */
+  --color-brand-primary: var(--dynamic-brand-dark);
+
+  --color-brand-hover: #f97316;
+  --color-brand-light: #fed7aa;
+  --color-brand-dark: #ea580c;
+  --color-on-brand: #1f2937; /* Dark text for light orange primary in dark mode */
+
+  --color-accent: #3b82f6;
+  --color-on-accent: #ffffff;
+
+  /* --- Utility/State Colors --- */
+  --color-success: #34d399;
+  --color-on-success: #1f2937;
+  --color-info: #60a5fa;
+  --color-on-info: #1f2937;
+  --color-warning: #fcd34d;
+  --color-on-warning: #1f2937;
+  --color-danger: #f87171;
+  --color-on-danger: #1f2937;
+
+  /* --- Borders & Shadows --- */
+  --color-border-default: #334155;
+  --color-border-strong: #475569;
+  --color-shadow-default: rgba(0, 0, 0, 0.7);
+
+  /* card */
+
+  /* Dark Cards */
+  --card-bg-1: #283043; 
+  --card-text-1: #38bdf8;
+
+  --card-bg-2: #1e3a5f;
+  --card-text-2: #60a5fa;
+
+  --card-bg-3: #0f172a;
+  --card-text-3: #3b82f6;
+
+  --card-bg-4: #1e1b4b;
+  --card-text-4: #818cf8;
+
+  --card-bg-5: #1e293b;
+  --card-text-5: #fb923c;
+
+  --dashboard-card-bg: #111827;
+  --color-success: #2AAA8A;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary); /* ✅ Correct */
+  }
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--color-text-primary); /* ✅ Correct */
+  }
+}
+
+@layer utilities {
+  .container-padding {
+    @apply px-4 sm:px-6 lg:px-8;
+  }
+}
+
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;     /* Firefox */
+}

@@ -1,0 +1,238 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  SELLER
+}
+
+model User { 
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(SELLER)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stores    Store[]
+}
+model Store {
+  id            String   @id @default(uuid())
+  store_name    String
+  slug          String   @unique
+  description   String?
+  location      String
+
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  nicheId       String
+  niche         Niche    @relation(fields: [nicheId], references: [id])
+
+  categories    ProductCategory[]
+  coupons       Coupon[]
+  products      Product[]
+  
+  configuration StoreConfiguration?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model StoreConfiguration {
+  id            String   @id @default(uuid())
+  storeId       String   @unique
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  
+  // The user's customized pages are now attached to the configuration
+  pages         StorePage[] 
+  
+  // What template this store started from (optional, for analytics)
+  templateId    String?
+  
+  // Store-wide custom colors/fonts chosen by the user
+  globalTheme   Json     @default("{}") 
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─── UPDATED: Store Pages ───
+model StorePage {
+  id                   String             @id @default(uuid())
+  name                 String             // e.g., "Home", "About"
+  route                String             // e.g., "/", "/about"
+  layout               Json               // Customized JSON AST for this specific store
+  
+  storeConfigurationId String
+  storeConfiguration   StoreConfiguration @relation(fields: [storeConfigurationId], references: [id], onDelete: Cascade)
+
+  // Ensures a configuration only has one page per route (e.g., only one "/")
+  @@unique([storeConfigurationId, route])
+}
+
+
+// ─── NEW: Template Category Model ───
+model TemplateCategory {
+  id          String     @id @default(uuid())
+  name        String     @unique // e.g., "Fashion & Apparel", "Electronics"
+  slug        String     @unique // e.g., "fashion-apparel", "electronics"
+  description String?
+
+  templates   Template[]
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+
+model Template {
+  id          String   @id @default(uuid())
+  name        String
+  thumbnail   String?
+  isActive    Boolean  @default(true)
+  isPro       Boolean  @default(false)
+  isNew       Boolean  @default(false)
+  
+  categoryId  String?
+  category    TemplateCategory? @relation(fields: [categoryId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+
+
+
+// ─── E-COMMERCE DATA (Unchanged) ───
+model Niche {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String
+
+  stores      Store[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  image       String?   // Added image field here to store the URL
+
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  products    Product[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([storeId, name])
+  @@map("categories")
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  name          String
+  description   String?
+
+  price         Decimal  @db.Decimal(10,2)
+  discountPrice Decimal? @db.Decimal(10,2)
+
+  quantity      Int
+
+  availability  Boolean  @default(true)
+  featured      Boolean  @default(false)
+  hotDeal       Boolean  @default(false)
+  recent        Boolean  @default(false)
+
+  extraInfo     String?
+
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  categoryId    String
+  category      ProductCategory @relation(fields: [categoryId], references: [id])
+  coupons       Coupon[]
+  images        Image[]
+  options       ProductOption[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([storeId])
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Image {
+  id          String   @id @default(cuid())
+
+  url         String
+
+  isThumbnail Boolean  @default(false)
+  order       Int      @default(0)
+
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+
+  @@map("images")
+}
+
+
+model ProductOption {
+  id           String   @id @default(cuid())
+
+  // Replaced 'name' and 'values' with 'options' to match your frontend ["Red:100", "Blue:200"]
+  options      String[]
+
+  // New fields to support the Option Templates feature
+  asTemplate   Boolean  @default(false)
+  templateName String?
+
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("product_options")
+}
+
+
+
+// ─── NEW: Coupon Model ───
+model Coupon {
+  id                  String    @id @default(cuid())
+  code                String
+  discount_amount     Decimal?  @db.Decimal(10,2)
+  discount_percentage Decimal?  @db.Decimal(5,2)
+  valid_from          DateTime
+  valid_until         DateTime
+  is_active           Boolean   @default(true)
+
+  storeId             String
+  store               Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  // Implicit many-to-many relation with Product
+  products            Product[]
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([storeId, code])
+  @@index([storeId])
+  @@map("coupons")
+}

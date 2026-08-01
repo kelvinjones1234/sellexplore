@@ -1,0 +1,430 @@
+"use client";
+
+import { useStore } from "zustand";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Monitor,
+  Smartphone,
+  ChevronLeft,
+  Palette,
+  LayoutTemplate,
+  Undo,
+  Redo,
+  Play,
+  Minus,
+  Plus,
+  ChevronDown,
+  Files,
+} from "lucide-react";
+import { BuilderRegistry } from "@/src/themes/registry";
+import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import BottomMenuButton from "./BottomMenuButton";
+import { EditorPanel } from "./BottomMenuButtonModal";
+
+import TextEditToolbar from "./TextEditToolbar";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import SnapLinesOverlay from "./utils/SnapLinesOverlay";
+import SectionSidebar from "./utils/SectionSidebar";
+
+// 1. Import the PublishButton we made! (Adjust the path if yours is saved elsewhere)
+import PublishButton from "./PublishButton";
+
+const DUMMY_THEME = {
+  colors: {
+    primary: "#f97316",
+    background: "#ffffff",
+    text: "#1f2937",
+  },
+  typography: { heading: "Inter", body: "Inter" },
+};
+
+type TabType = "templates" | "pages" | "brand" | null;
+
+interface TemplatebuilderProps {
+  storeId: string;
+  initialData: {
+    theme: any;
+    layout: any;
+  };
+}
+
+export default function Templatebuilder({
+  storeId,
+  initialData,
+}: TemplatebuilderProps) {
+  const [isHydrated, setIsHydrated] = useState(false);
+  const setInitialState = useBuilderStore((state) => state.setInitialState);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [activeTab, setActiveTab] = useState<TabType>("pages");
+  const setActiveBreakpoint = useBuilderStore(
+    (state) => state.setActiveBreakpoint,
+  );
+
+  useEffect(() => {
+    setActiveBreakpoint(device);
+  }, [device, setActiveBreakpoint]);
+
+  const [activeTemplate, setActiveTemplate] =
+    useState<string>("default-template");
+  const [activePage, setActivePage] = useState<string>("home");
+
+  const setSelectedBlockId = useBuilderStore(
+    (state) => state.setSelectedBlockId,
+  );
+
+  const { undo, redo, pastStates, futureStates } = useStore(
+    useBuilderStore.temporal,
+  );
+  const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
+  const globalBrand = useBuilderStore((state) => state.globalBrand);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<number | "fit">("fit");
+  const [calculatedZoom, setCalculatedZoom] = useState<number>(100);
+  const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
+
+  const baseWidth = device === "desktop" ? 1200 : 375;
+  const baseHeight = device === "desktop" ? 2000 : 812;
+  const zoomPresets = [25, 50, 75, 100, 125, 150];
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (!workspaceRef.current) return;
+      const { clientWidth, clientHeight } = workspaceRef.current;
+      const padding = 80;
+      const availWidth = Math.max(clientWidth - padding, 200);
+
+      if (zoom === "fit") {
+        const zoomW = (availWidth / baseWidth) * 100;
+        setCalculatedZoom(Math.min(Math.floor(zoomW), 100));
+      } else {
+        setCalculatedZoom(zoom);
+      }
+    };
+
+    handleResize();
+    const observer = new ResizeObserver(() => handleResize());
+    if (workspaceRef.current) observer.observe(workspaceRef.current);
+
+    return () => observer.disconnect();
+  }, [zoom, device, baseWidth, baseHeight]);
+
+  useEffect(() => {
+    // 🟢 Added a check for initialData to prevent crashes
+    if (!isHydrated && initialData) {
+      setInitialState(initialData.layout, initialData.theme);
+      setIsHydrated(true);
+    }
+  }, [initialData, setInitialState, isHydrated]);
+
+  const handleZoomOut = () => {
+    if (zoom === "fit") {
+      const nearest =
+        [...zoomPresets].reverse().find((p) => p < calculatedZoom) || 25;
+      setZoom(nearest);
+    } else {
+      const currentIndex = zoomPresets.indexOf(zoom);
+      if (currentIndex > 0) setZoom(zoomPresets[currentIndex - 1]);
+    }
+  };
+
+  const handleZoomIn = () => {
+    if (zoom === "fit") {
+      const nearest = zoomPresets.find((p) => p > calculatedZoom) || 150;
+      setZoom(nearest);
+    } else {
+      const currentIndex = zoomPresets.indexOf(zoom);
+      if (currentIndex < zoomPresets.length - 1)
+        setZoom(zoomPresets[currentIndex + 1]);
+    }
+  };
+
+  const CurrentTheme =
+    BuilderRegistry[activeTemplate as keyof typeof BuilderRegistry];
+  const ActiveLayout = CurrentTheme?.BuilderLayout; // ✅ Use BuilderLayout
+  const ActivePageContent =
+    CurrentTheme?.pages?.[activePage as keyof typeof CurrentTheme.pages];
+
+  // if (!isHydrated) {
+  //   return (
+  //     <div className="flex items-center justify-center h-screen w-full bg-[var(--color-bg-primary)]">
+  //       <div className="animate-pulse flex flex-col items-center gap-4">
+  //         <div className="w-8 h-8 border-4 border-gray-300 border-t-[var(--color-brand-primary)] rounded-full animate-spin" />
+  //         <p className="text-sm text-gray-500 font-medium">
+  //           Loading workspace...
+  //         </p>
+  //       </div>
+  //     </div>
+  //   );
+  // }
+
+  useEffect(() => {
+    if (!isHydrated) {
+      // Fallback to empty objects if initialData is null/undefined from the database
+      const layoutToLoad = initialData?.layout || {};
+      const themeToLoad = initialData?.theme || null;
+
+      setInitialState(layoutToLoad, themeToLoad);
+      setIsHydrated(true);
+    }
+  }, [initialData, setInitialState, isHydrated]);
+  return (
+    <div className="flex flex-col h-full bg-[var(--color-bg-primary)] font-sans overflow-hidden text-[var(--color-text-primary)]">
+      {/* ── TOP BAR ── */}
+      <div className="flex-none h-14 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] flex items-center justify-between px-3 sm:px-4 z-30">
+        <div className="flex items-center gap-2 sm:gap-3 w-1/3">
+          <Link
+            href="/dashboard/templates"
+            className="p-2 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] transition-colors"
+          >
+            <ChevronLeft size={18} />
+          </Link>
+          <div className="flex flex-col">
+            <h1 className="text-xs font-bold text-[var(--color-text-primary)] truncate max-w-[100px] sm:max-w-xs">
+              Modern Marketplace
+            </h1>
+            <span className="text-[9px] text-[var(--color-text-muted)] uppercase tracking-wider">
+              Unsaved changes
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center bg-[var(--color-bg-secondary)] rounded-lg p-1 border border-[var(--color-border-default)]">
+            <button
+              onClick={() => {
+                setDevice("desktop");
+                setZoom("fit");
+              }}
+              className={`p-1.5 rounded-md transition-all ${device === "desktop" ? "bg-[var(--color-bg-primary)] text-[var(--color-brand-primary)] shadow-sm" : "text-[var(--color-text-muted)]"}`}
+            >
+              <Monitor size={14} />
+            </button>
+            <button
+              onClick={() => {
+                setDevice("mobile");
+                setZoom("fit");
+              }}
+              className={`p-1.5 rounded-md transition-all ${device === "mobile" ? "bg-[var(--color-bg-primary)] text-[var(--color-brand-primary)] shadow-sm" : "text-[var(--color-text-muted)]"}`}
+            >
+              <Smartphone size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 w-1/3">
+          <button
+            onClick={() => undo()}
+            disabled={pastStates.length === 0}
+            className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-gray-300 cursor-not-allowed"}`}
+          >
+            <Undo size={16} />
+          </button>
+          <button
+            onClick={() => redo()}
+            disabled={futureStates.length === 0}
+            className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-gray-300 cursor-not-allowed"}`}
+          >
+            <Redo size={16} />
+          </button>
+          <div className="w-px h-5 bg-[var(--color-border-default)] hidden sm:block" />
+          <button className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5">
+            <Play size={14} />
+            <span className="hidden lg:inline text-[.8rem] font-bold">
+              Preview
+            </span>
+          </button>
+          <PublishButton storeId={storeId} />
+        </div>
+      </div>
+
+      {/* ── WORKSPACE ── */}
+      <div
+        className="flex-1 relative overflow-hidden bg-gray-100 dark:bg-gray-950"
+        ref={workspaceRef}
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, #00000008 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+        }}
+      >
+        {/* 🟢 FIX: Added onClick to the scrollable background area to clear selection */}
+        <div
+          className="absolute inset-0 overflow-auto"
+          onClick={() => {
+            setSelectedBlockId(null);
+            setIsEditingText(false);
+          }}
+        >
+          <div className="min-h-full min-w-full w-max flex p-10 sm:p-16">
+            <div
+              className="m-auto shrink-0 transition-all duration-300 ease-out relative"
+              style={{
+                width: `${baseWidth * (calculatedZoom / 100)}px`,
+                height: `${baseHeight * (calculatedZoom / 100)}px`,
+              }}
+            >
+              <div
+                id="builder-canvas"
+                className={`
+                  @container
+                  absolute top-0 left-0 origin-top-left bg-white
+                  shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/5 dark:ring-white/10
+                  transition-all duration-300 ease-out flex flex-col overflow-hidden
+                  ${device === "mobile" ? "rounded-[3rem] border-[12px] border-gray-900 shadow-2xl" : "rounded-sm"}
+                `}
+                style={
+                  {
+                    width: `${baseWidth}px`,
+                    height: `${baseHeight}px`,
+                    transform: `scale(${calculatedZoom / 100})`,
+
+                    // Backgrounds & Surfaces
+                    "--color-bg-surface": DUMMY_THEME.colors.background,
+                    "--color-bg-primary": DUMMY_THEME.colors.background,
+                    "--color-bg-secondary":
+                      DUMMY_THEME.colors.background === "#ffffff"
+                        ? "#f8fafc"
+                        : "#1e293b",
+
+                    // Base Typography Colors
+                    "--color-text-primary": DUMMY_THEME.colors.text,
+                    "--color-text-secondary":
+                      DUMMY_THEME.colors.text === "#1f2937"
+                        ? "#4b5563"
+                        : "#94a3b8",
+
+                    // 🟢 Dynamic Global Brand Variables
+                    "--color-brand-primary": globalBrand.primaryColor,
+                    "--color-brand-secondary": globalBrand.secondaryColor,
+                    "--font-heading": globalBrand.headingFont,
+                    "--font-body": globalBrand.bodyFont,
+                  } as React.CSSProperties
+                }
+              >
+                <div className="w-full h-full flex flex-col overflow-y-auto overflow-x-hidden bg-[var(--color-bg-primary)]">
+                  <SnapLinesOverlay />
+                  {ActiveLayout ? (
+                    <ActiveLayout>
+                      {ActivePageContent ? (
+                        <ActivePageContent />
+                      ) : (
+                        <div className="flex items-center justify-center h-full">
+                          <h2 className="text-xl font-bold text-gray-400">
+                            Page "{activePage}" not found
+                          </h2>
+                        </div>
+                      )}
+                    </ActiveLayout>
+                  ) : (
+                    <div className="flex items-center justify-center h-full">
+                      <h2 className="text-xl font-bold text-red-400">
+                        Theme "{activeTemplate}" not found
+                      </h2>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── ZOOM CONTROLS (Canva Standard) ── */}
+        <div className="absolute bottom-6 right-6 z-30 flex items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-lg p-1 text-sm select-none">
+          <button
+            onClick={handleZoomOut}
+            className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300"
+          >
+            <Minus size={15} />
+          </button>
+          <div className="relative">
+            <button
+              onClick={() => setIsZoomMenuOpen(!isZoomMenuOpen)}
+              className="px-3 py-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-1 min-w-[70px] justify-center font-medium text-gray-700 dark:text-gray-200"
+            >
+              <span>{zoom === "fit" ? "Fit" : `${zoom}%`}</span>
+              <ChevronDown size={14} className="opacity-50" />
+            </button>
+            <AnimatePresence>
+              {isZoomMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setIsZoomMenuOpen(false)}
+                  />
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute bottom-full right-0 mb-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-xl py-1.5 min-w-[120px] z-20"
+                  >
+                    {zoomPresets.map((preset) => (
+                      <button
+                        key={preset}
+                        onClick={() => {
+                          setZoom(preset);
+                          setIsZoomMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 text-[13px] ${zoom === preset ? "text-[var(--color-brand-primary)] font-semibold" : "text-gray-700 dark:text-gray-300"}`}
+                      >
+                        {preset}%
+                      </button>
+                    ))}
+                    <div className="border-t border-gray-100 dark:border-gray-800 my-1" />
+                    <button
+                      onClick={() => {
+                        setZoom("fit");
+                        setIsZoomMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 text-[13px] ${zoom === "fit" ? "text-[var(--color-brand-primary)] font-semibold" : "text-gray-700 dark:text-gray-300"}`}
+                    >
+                      Fit to Screen
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
+          <button
+            onClick={handleZoomIn}
+            className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300"
+          >
+            <Plus size={15} />
+          </button>
+        </div>
+
+        <TextEditToolbar />
+        <SectionSidebar />
+        <EditorPanel
+          activeTab={activeTab}
+          onClose={() => setActiveTab(null)}
+          activePage={activePage}
+          setActivePage={setActivePage}
+        />
+      </div>
+
+      {/* ── BOTTOM NAV ── */}
+      <nav className="flex-none h-16 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-center gap-6 z-40 relative shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
+        <BottomMenuButton
+          icon={<LayoutTemplate size={20} strokeWidth={1.75} />}
+          label="Templates"
+          isActive={activeTab === "templates"}
+          onClick={() => setActiveTab("templates")}
+        />
+        <BottomMenuButton
+          icon={<Files size={20} strokeWidth={1.75} />}
+          label="Pages"
+          isActive={activeTab === "pages"}
+          onClick={() => setActiveTab("pages")}
+        />
+        <BottomMenuButton
+          icon={<Palette size={20} strokeWidth={1.75} />}
+          label="Brand"
+          isActive={activeTab === "brand"}
+          onClick={() => setActiveTab("brand")}
+        />
+      </nav>
+    </div>
+  );
+}

@@ -1,0 +1,351 @@
+"use server";
+
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/src/lib/auth"; // Adjust path to your auth options
+import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
+import { revalidatePath } from "next/cache";
+
+// ----------------------------------------------------------------------
+// HELPER: Get Authenticated User's Store
+// ----------------------------------------------------------------------
+async function getAuthStoreId() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    throw new Error("Unauthorized: Please log in.");
+  }
+
+  const userStore = await prisma.store.findFirst({
+    where: { ownerId: session.user.id },
+    select: { id: true },
+  });
+
+  if (!userStore) {
+    throw new Error("No store found for this user.");
+  }
+
+  return userStore.id;
+}
+
+// ----------------------------------------------------------------------
+// READ: Get Products (Paginated & Searchable)
+// ----------------------------------------------------------------------
+export async function getProductsAction(
+  page: number = 1,
+  searchQuery: string = "",
+  itemsPerPage: number = 10,
+) {
+  try {
+    const storeId = await getAuthStoreId();
+    const skip = (page - 1) * itemsPerPage;
+
+    const whereClause: any = { storeId };
+
+    if (searchQuery) {
+      whereClause.name = {
+        contains: searchQuery,
+        mode: "insensitive", // Case-insensitive search
+      };
+    }
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where: whereClause,
+        include: {
+          images: true,
+          options: true,
+          category: true,
+        },
+        skip,
+        take: itemsPerPage,
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.product.count({ where: whereClause }),
+    ]);
+
+    // Format Decimal types to strings for the client to prevent hydration errors
+    const formattedProducts = products.map((p) => ({
+      ...p,
+      price: p.price.toString(),
+      discountPrice: p.discountPrice?.toString() || null,
+    }));
+
+    return { results: formattedProducts, count: total };
+  } catch (error: any) {
+    console.error("Error fetching products:", error);
+    throw new Error(error.message || "Failed to fetch products");
+  }
+}
+
+// ----------------------------------------------------------------------
+// READ: Get Categories (Paginated & Searchable)
+// ----------------------------------------------------------------------
+export async function getCategoriesAction(
+  page: number = 1,
+  searchQuery: string = "",
+  itemsPerPage: number = 10,
+) {
+  try {
+    const storeId = await getAuthStoreId();
+    const skip = (page - 1) * itemsPerPage;
+
+    const whereClause: any = { storeId };
+
+    if (searchQuery) {
+      whereClause.name = {
+        contains: searchQuery,
+        mode: "insensitive",
+      };
+    }
+
+    const [categories, total] = await Promise.all([
+      prisma.productCategory.findMany({
+        where: whereClause,
+        skip,
+        take: itemsPerPage,
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.productCategory.count({ where: whereClause }),
+    ]);
+
+    return { results: categories, count: total };
+  } catch (error: any) {
+    console.error("Error fetching categories:", error);
+    throw new Error(error.message || "Failed to fetch categories");
+  }
+}
+
+// ----------------------------------------------------------------------
+// CREATE: Duplicate Product
+// ----------------------------------------------------------------------
+export async function duplicateProductAction(productId: string) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    // 1. Fetch the original product to ensure it exists and belongs to the user
+    const originalProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      include: {
+        images: true,
+        options: true,
+      },
+    });
+
+    if (!originalProduct || originalProduct.storeId !== storeId) {
+      throw new Error("Product not found or unauthorized");
+    }
+
+    // 2. Create the copy
+    const duplicatedProduct = await prisma.product.create({
+      data: {
+        name: `${originalProduct.name} (Copy)`,
+        description: originalProduct.description,
+        price: originalProduct.price,
+        discountPrice: originalProduct.discountPrice,
+        quantity: originalProduct.quantity,
+        availability: originalProduct.availability,
+        featured: false, // Don't automatically feature duplicated items
+        extraInfo: originalProduct.extraInfo,
+        storeId: originalProduct.storeId,
+        categoryId: originalProduct.categoryId,
+
+        // Copy relationships
+        images: {
+          create: originalProduct.images.map((img) => ({
+            url: img.url,
+            isThumbnail: img.isThumbnail,
+            order: img.order,
+          })),
+        },
+        options: {
+          create: originalProduct.options.map((opt) => ({
+            options: opt.options,
+            asTemplate: opt.asTemplate,
+            templateName: opt.templateName,
+          })),
+        },
+      },
+    });
+
+    revalidatePath("/dashboard/products");
+    return { success: true, data: duplicatedProduct };
+  } catch (error: any) {
+    console.error("Error duplicating product:", error);
+    throw new Error(error.message || "Failed to duplicate product");
+  }
+}
+
+// ----------------------------------------------------------------------
+// DELETE: Single Product
+// ----------------------------------------------------------------------
+export async function deleteProductAction(productId: string) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    // Verify ownership implicitly via storeId matching
+    const count = await prisma.product.deleteMany({
+      where: {
+        id: productId,
+        storeId: storeId,
+      },
+    });
+
+    if (count.count === 0) {
+      throw new Error("Product not found or unauthorized");
+    }
+
+    revalidatePath("/dashboard/products");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting product:", error);
+    throw new Error(error.message || "Failed to delete product");
+  }
+}
+
+// ----------------------------------------------------------------------
+// DELETE: Bulk Products
+// ----------------------------------------------------------------------
+export async function deleteProductsBulkAction(productIds: string[]) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    // DeleteMany automatically handles finding the intersection of provided IDs and the user's store
+    await prisma.product.deleteMany({
+      where: {
+        id: { in: productIds },
+        storeId: storeId,
+      },
+    });
+
+    revalidatePath("/dashboard/products");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error bulk deleting products:", error);
+    throw new Error(error.message || "Failed to delete products");
+  }
+}
+
+// ----------------------------------------------------------------------
+// UPDATE: Product via FormData
+// ----------------------------------------------------------------------
+export async function updateProductAction(formData: FormData) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    // 1. Extract standard fields
+    const id = formData.get("id") as string;
+    const name = formData.get("name") as string;
+    const description = formData.get("description") as string | null;
+    const price = parseFloat(formData.get("price") as string);
+    const quantity = parseInt(formData.get("quantity") as string, 10);
+    const availability = formData.get("availability") === "true";
+    const discountPriceRaw = formData.get("discountPrice");
+    const discountPrice = discountPriceRaw
+      ? parseFloat(discountPriceRaw as string)
+      : null;
+    const extraInfo = formData.get("extraInfo") as string | null;
+    const categoryId = formData.get("categoryId") as string;
+
+    // Verify ownership before update
+    const existingProduct = await prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!existingProduct || existingProduct.storeId !== storeId) {
+      throw new Error("Product not found or unauthorized");
+    }
+
+    // 2. Perform the database update for primitive fields
+    await prisma.product.update({
+      where: { id },
+      data: {
+        name,
+        description,
+        price,
+        quantity,
+        availability,
+        discountPrice,
+        extraInfo,
+        categoryId,
+      },
+    });
+
+    // 3. Handle Deleted Images (if provided)
+    const deletedImageIdsRaw = formData.get("deletedImageIds");
+    if (deletedImageIdsRaw) {
+      const deletedImageIds: string[] = JSON.parse(
+        deletedImageIdsRaw as string,
+      );
+      if (deletedImageIds.length > 0) {
+        await prisma.image.deleteMany({
+          where: {
+            id: { in: deletedImageIds },
+            productId: id, // Safety check
+          },
+        });
+      }
+    }
+
+    // 4. Handle New Images (using the URLs generated by your frontend /api/upload route)
+    const newImageUrls = formData.getAll("newImageUrls") as string[];
+
+    if (newImageUrls.length > 0) {
+      await prisma.image.createMany({
+        data: newImageUrls.map((url) => ({
+          url,
+          productId: id,
+          isThumbnail: false, // We'll handle the actual thumbnail assignment below
+        })),
+      });
+    }
+
+    // 5. Handle Thumbnail Selection
+    const thumbnailIndexRaw = formData.get("thumbnailIndex");
+    if (thumbnailIndexRaw !== null) {
+      const thumbnailIndex = parseInt(thumbnailIndexRaw as string, 10);
+
+      // Fetch all remaining images for this product (including the ones we just added)
+      const allImages = await prisma.image.findMany({
+        where: { productId: id },
+        orderBy: { createdAt: "asc" }, // Ensure consistent ordering to match the UI
+      });
+
+      // Ensure the index is within bounds
+      if (allImages[thumbnailIndex]) {
+        // First, set ALL images for this product to NOT be the thumbnail
+        await prisma.image.updateMany({
+          where: { productId: id },
+          data: { isThumbnail: false },
+        });
+
+        // Second, set the newly selected image as the thumbnail
+        await prisma.image.update({
+          where: { id: allImages[thumbnailIndex].id },
+          data: { isThumbnail: true },
+        });
+      }
+    }
+
+    // Fetch the updated complete product to return to the client
+    const completeUpdatedProduct = await prisma.product.findUnique({
+      where: { id },
+      include: {
+        images: true,
+        options: true,
+        category: true,
+      },
+    });
+
+    // Format decimals before returning
+    const formattedResult = {
+      ...completeUpdatedProduct,
+      price: completeUpdatedProduct!.price.toString(),
+      discountPrice: completeUpdatedProduct!.discountPrice?.toString() || null,
+    };
+
+    revalidatePath("/dashboard/products");
+    return formattedResult;
+  } catch (error: any) {
+    console.error("Error updating product:", error);
+    throw new Error(error.message || "Failed to update product");
+  }
+}

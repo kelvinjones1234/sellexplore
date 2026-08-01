@@ -1,0 +1,6 @@
+{
+    "workbench.editor.autoLockGroups": {
+        "mainThreadWebview-browserPreview": false,
+        "imagePreview.previewEditor": true
+    }
+}

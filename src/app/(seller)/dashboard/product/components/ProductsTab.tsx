@@ -1,396 +1,21 @@
-// "use client";
-
-// import React from "react";
-// import { Loader2, Package, Trash2 } from "lucide-react";
-
-// import { Product, ProductImage } from "../types";
-// import ProductActions from "./ProductActions";
-
-// // ProductsTab Component
-// const ProductsTab: React.FC<{
-//   products: Product[];
-//   selectedProducts: string[];
-//   setSelectedProducts: React.Dispatch<React.SetStateAction<string[]>>;
-//   productPage: number;
-//   setProductPage: React.Dispatch<React.SetStateAction<number>>;
-//   productTotal: number;
-//   itemsPerPage: number;
-//   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
-//   isDeleting: boolean;
-//   handleDelete: (input: Product | string[]) => Promise<void>;
-//   handleDuplicate: (product: Product) => Promise<void>;
-//   setProductToDelete: React.Dispatch<React.SetStateAction<Product | null>>;
-//   setIsDeleteModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
-//   setProductToEdit: React.Dispatch<React.SetStateAction<Product | null>>;
-//   setIsEditModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
-//   loading: boolean;
-//   error: string | null;
-//   fetchProducts: () => Promise<void>;
-//   formatPrice: (price: number, currency: string) => string;
-//   getThumbnail: (images: ProductImage[]) => string | null;
-// }> = ({
-//   products,
-//   selectedProducts,
-//   setSelectedProducts,
-//   productPage,
-//   setProductPage,
-//   productTotal,
-//   itemsPerPage,
-//   setItemsPerPage,
-//   isDeleting,
-//   handleDelete,
-//   handleDuplicate,
-//   setProductToDelete,
-//   setIsDeleteModalOpen,
-//   setProductToEdit,
-//   setIsEditModalOpen,
-//   loading,
-//   error,
-//   fetchProducts,
-//   formatPrice,
-//   getThumbnail,
-// }) => {
-//   const toggleCheckAll = () => {
-//     if (selectedProducts.length === products.length) {
-//       setSelectedProducts([]);
-//     } else {
-//       setSelectedProducts(products.map((product) => product.id));
-//     }
-//   };
-
-//   const totalPages = Math.ceil(productTotal / itemsPerPage);
-
-//   if (loading) {
-//     return (
-//       <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
-//         <div className="flex flex-col items-center gap-4">
-//           <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-//           <span className="text-[var(--color-text-secondary)] font-medium">
-//             Loading store data...
-//           </span>
-//         </div>
-//       </div>
-//     );
-//   }
-
-//   if (error) {
-//     return (
-//       <div className="p-12 text-center flex flex-col items-center justify-center h-64">
-//         <p className="text-red-500 mb-4">Error: {error}</p>
-//         <button
-//           onClick={fetchProducts}
-//           className="px-4 py-2 bg-[var(--color-brand-primary)] text-white rounded-lg hover:bg-[var(--color-brand-hover)] transition-colors"
-//         >
-//           Retry
-//         </button>
-//       </div>
-//     );
-//   }
-
-//   return (
-//     <div className="h-full flex flex-col">
-//       {/* Mobile List View */}
-//       <div className="md:hidden divide-y divide-[var(--color-border-default)] px-4 bg-[var(--color-bg-primary)]">
-//         <div className="flex items-center justify-between py-4 sticky top-0 bg-[var(--color-bg-primary)] z-10 border-b border-[var(--color-border-default)]">
-//           <div className="flex items-center gap-3">
-//             <input
-//               type="checkbox"
-//               checked={
-//                 selectedProducts.length === products.length &&
-//                 products.length > 0
-//               }
-//               onChange={toggleCheckAll}
-//               className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
-//             />
-//             <span className="text-sm font-medium text-[var(--color-text-primary)]">
-//               Select All
-//             </span>
-//           </div>
-//           {selectedProducts.length > 0 && (
-//             <button
-//               onClick={() => handleDelete(selectedProducts)}
-//               disabled={isDeleting}
-//               className="flex items-center gap-2 px-3 py-1 text-red-500 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
-//             >
-//               <Trash2 className="w-4 h-4" />
-//               Delete ({selectedProducts.length})
-//             </button>
-//           )}
-//         </div>
-
-//         {products.map((product) => (
-//           <div
-//             key={product.id}
-//             className="flex items-center justify-between py-4"
-//           >
-//             <div className="flex items-center gap-3">
-//               <input
-//                 type="checkbox"
-//                 checked={selectedProducts.includes(product.id)}
-//                 onChange={(e) => {
-//                   setSelectedProducts((prev) =>
-//                     e.target.checked
-//                       ? [...prev, product.id]
-//                       : prev.filter((id) => id !== product.id),
-//                   );
-//                 }}
-//                 className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
-//               />
-//               <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)]">
-//                 {getThumbnail(product.images) ? (
-//                   <img
-//                     src={getThumbnail(product.images)!}
-//                     alt={product.name}
-//                     className="w-full h-full object-cover rounded-lg"
-//                   />
-//                 ) : (
-//                   <Package className="w-6 h-6 text-[var(--color-text-secondary)]" />
-//                 )}
-//               </div>
-//               <div className="text-xs">
-//                 <p className="font-medium text-[var(--color-text-primary)]">
-//                   {product.name}
-//                 </p>
-//                 <p className="text-[var(--color-text-secondary)]">
-//                   {formatPrice(parseFloat(String(product.price)), "NGN")}
-//                 </p>
-//               </div>
-//             </div>
-
-//             <div className="flex flex-col items-end gap-2">
-//               <ProductActions
-//                 product={product}
-//                 variant="mobile"
-//                 onDelete={handleDelete}
-//                 onDuplicate={handleDuplicate}
-//                 onOpenDeleteModal={(product) => {
-//                   setProductToDelete(product);
-//                   setIsDeleteModalOpen(true);
-//                 }}
-//                 onOpenEditModal={(product) => {
-//                   setProductToEdit(product);
-//                   setIsEditModalOpen(true);
-//                 }}
-//               />
-//               <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
-//                 Qty: {product.quantity}
-//               </span>
-//             </div>
-//           </div>
-//         ))}
-//       </div>
-
-//       {/* Desktop Table View */}
-//       <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
-//         <table className="w-full min-w-[800px] border-collapse">
-//           <thead className="sticky top-0 z-10 bg-[var(--color-bg-secondary)] shadow-sm">
-//             <tr>
-//               <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)] w-12">
-//                 <input
-//                   type="checkbox"
-//                   checked={
-//                     selectedProducts.length === products.length &&
-//                     products.length > 0
-//                   }
-//                   onChange={toggleCheckAll}
-//                   className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] cursor-pointer"
-//                 />
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Item
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Quantity
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Price
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Options
-//               </th>
-//               <th className="py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-right text-[var(--color-text-primary)]">
-//                 {selectedProducts.length > 0 ? (
-//                   <div className="flex justify-end">
-//                     <button
-//                       onClick={() => handleDelete(selectedProducts)}
-//                       disabled={isDeleting}
-//                       className="flex items-center gap-2 px-3 py-1 text-red-500 hover:bg-red-50 rounded-md text-xs font-medium transition-colors disabled:opacity-50"
-//                     >
-//                       <Trash2 className="w-3 h-3" />
-//                       Delete ({selectedProducts.length})
-//                     </button>
-//                   </div>
-//                 ) : (
-//                   "Actions"
-//                 )}
-//               </th>
-//             </tr>
-//           </thead>
-//           <tbody className="divide-y divide-[var(--color-border-default)] text-[var(--color-text-secondary)]">
-//             {products.map((product) => (
-//               <tr
-//                 key={product.id}
-//                 className="hover:bg-[var(--color-bg-surface)] group"
-//               >
-//                 <td className="px-4 py-3">
-//                   <input
-//                     type="checkbox"
-//                     checked={selectedProducts.includes(product.id)}
-//                     onChange={(e) => {
-//                       setSelectedProducts((prev) =>
-//                         e.target.checked
-//                           ? [...prev, product.id]
-//                           : prev.filter((id) => id !== product.id),
-//                       );
-//                     }}
-//                     className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] cursor-pointer"
-//                   />
-//                 </td>
-//                 <td className="px-4 py-3">
-//                   <div className="flex items-center gap-3">
-//                     <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
-//                       {getThumbnail(product.images) ? (
-//                         <img
-//                           src={getThumbnail(product.images)!}
-//                           alt={product.name}
-//                           className="w-full h-full object-cover"
-//                         />
-//                       ) : (
-//                         <Package className="w-5 h-5 text-[var(--color-text-secondary)]" />
-//                       )}
-//                     </div>
-//                     <span className="text-sm font-medium text-[var(--color-text-primary)]">
-//                       {product.name}
-//                     </span>
-//                   </div>
-//                 </td>
-//                 <td className="px-4 py-3">
-//                   <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
-//                     {product.quantity}
-//                   </span>
-//                 </td>
-//                 <td className="px-4 py-3">
-//                   <span className="text-sm">
-//                     {formatPrice(parseFloat(String(product.price)), "NGN")}
-//                   </span>
-//                 </td>
-//                 <td className="px-4 py-3">
-//                   <span className="text-xs text-[var(--color-text-secondary)]">
-//                     {product.options && product.options.length > 0 ? (
-//                       product.options
-//                         .map((opt) => opt.options.join(", "))
-//                         .join("; ")
-//                     ) : (
-//                       <span className="text-[var(--color-text-muted)]">-</span>
-//                     )}
-//                   </span>
-//                 </td>
-
-//                 <td className="px-4 py-3">
-//                   <ProductActions
-//                     product={product}
-//                     variant="desktop"
-//                     onDelete={handleDelete}
-//                     onDuplicate={handleDuplicate}
-//                     onOpenDeleteModal={(product) => {
-//                       setProductToDelete(product);
-//                       setIsDeleteModalOpen(true);
-//                     }}
-//                     onOpenEditModal={(product) => {
-//                       setProductToEdit(product);
-//                       setIsEditModalOpen(true);
-//                     }}
-//                   />
-//                 </td>
-//               </tr>
-//             ))}
-//             {products.length === 0 && (
-//               <tr>
-//                 <td
-//                   colSpan={6}
-//                   className="py-12 text-center text-[var(--color-text-muted)]"
-//                 >
-//                   <div className="flex flex-col items-center gap-2">
-//                     <Package className="w-8 h-8 opacity-20" />
-//                     <p>No products found.</p>
-//                   </div>
-//                 </td>
-//               </tr>
-//             )}
-//           </tbody>
-//         </table>
-//       </div>
-
-//       {/* Pagination Footer */}
-//       <div className="flex-none flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
-//         <div className="flex items-center gap-2">
-//           <span className="text-xs text-[var(--color-text-secondary)]">
-//             Rows per page:
-//           </span>
-//           <select
-//             value={itemsPerPage}
-//             onChange={(e) => {
-//               const newSize = Number(e.target.value);
-//               setItemsPerPage(newSize);
-//               setProductPage(1);
-//             }}
-//             className="border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] rounded px-2 py-1 text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
-//           >
-//             <option value={10}>10</option>
-//             <option value={20}>20</option>
-//             <option value={50}>50</option>
-//             <option value={100}>100</option>
-//           </select>
-//         </div>
-
-//         <div className="flex items-center gap-2">
-//           <button
-//             onClick={() => setProductPage((prev) => Math.max(prev - 1, 1))}
-//             disabled={productPage === 1}
-//             className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-//           >
-//             Previous
-//           </button>
-
-//           <span className="text-xs text-[var(--color-text-secondary)] px-2">
-//             Page{" "}
-//             <span className="font-medium text-[var(--color-text-primary)]">
-//               {productPage}
-//             </span>{" "}
-//             of{" "}
-//             <span className="font-medium text-[var(--color-text-primary)]">
-//               {totalPages || 1}
-//             </span>
-//           </span>
-
-//           <button
-//             onClick={() =>
-//               setProductPage((prev) => Math.min(prev + 1, totalPages))
-//             }
-//             disabled={productPage === totalPages || totalPages === 0}
-//             className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-//           >
-//             Next
-//           </button>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default ProductsTab;
-
-
-
-
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Package, Trash2 } from "lucide-react";
 
 import { Product, ProductImage, ProductOption } from "../types";
 import ProductActions from "./ProductActions";
 import PageLoader from "@/src/components/PageLoader";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
+import { useToast } from "@/src/context/ToastContext";
+import {
+  deleteProductAction,
+  deleteProductsBulkAction,
+} from "@/src/actions/manageProduct.actions";
+
+type DeleteTarget =
+  | { kind: "single"; product: Product }
+  | { kind: "bulk"; ids: string[] };
 
 // ProductsTab Component
 const ProductsTab: React.FC<{
@@ -402,11 +27,7 @@ const ProductsTab: React.FC<{
   productTotal: number;
   itemsPerPage: number;
   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
-  isDeleting: boolean;
-  handleDelete: (input: Product | string[]) => Promise<void>;
   handleDuplicate: (product: Product) => Promise<void>;
-  setProductToDelete: React.Dispatch<React.SetStateAction<Product | null>>;
-  setIsDeleteModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setProductToEdit: React.Dispatch<React.SetStateAction<Product | null>>;
   setIsEditModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   loading: boolean;
@@ -423,11 +44,7 @@ const ProductsTab: React.FC<{
   productTotal,
   itemsPerPage,
   setItemsPerPage,
-  isDeleting,
-  handleDelete,
   handleDuplicate,
-  setProductToDelete,
-  setIsDeleteModalOpen,
   setProductToEdit,
   setIsEditModalOpen,
   loading,
@@ -436,29 +53,133 @@ const ProductsTab: React.FC<{
   formatPrice,
   getThumbnail,
 }) => {
-  const toggleCheckAll = () => {
-    if (selectedProducts.length === products.length) {
-      setSelectedProducts([]);
-    } else {
-      setSelectedProducts(products.map((product) => product.id));
-    }
-  };
-
+  const { showToast } = useToast();
   const totalPages = Math.ceil(productTotal / itemsPerPage);
-  const allSelected = selectedProducts.length === products.length && products.length > 0;
+
+  const checkboxClass =
+    "h-4 w-4 rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] accent-[var(--color-brand-primary)] cursor-pointer focus:ring-1 focus:ring-[var(--color-brand-primary)] focus:outline-none";
+
+  // Selection State
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  // Delete State
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const allSelected =
+    products.length > 0 &&
+    products.every((p) => selectedProducts.includes(p.id));
+  const someSelected =
+    products.some((p) => selectedProducts.includes(p.id)) && !allSelected;
+  const selectedCount = selectedProducts.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
 
   const countOptions = (options: ProductOption[]) =>
     options.reduce((sum, opt) => sum + (opt.options?.length || 0), 0);
 
+  // --- Selection Handlers ---
   const handleRowSelect = (productId: string, checked: boolean) => {
     setSelectedProducts((prev) =>
       checked ? [...prev, productId] : prev.filter((id) => id !== productId),
     );
   };
 
+  const toggleAll = () => {
+    if (allSelected) {
+      const pageIds = new Set(products.map((p) => p.id));
+      setSelectedProducts((prev) => prev.filter((id) => !pageIds.has(id)));
+    } else {
+      const pageIds = products.map((p) => p.id);
+      setSelectedProducts((prev) =>
+        Array.from(new Set([...prev, ...pageIds])),
+      );
+    }
+  };
+
+  const clearSelection = () => setSelectedProducts([]);
+
+  // --- Delete Handlers ---
+  const handleDelete = async (input: Product | string[]) => {
+    if (Array.isArray(input)) {
+      openBulkDeleteModal();
+    } else {
+      openSingleDeleteModal(input);
+    }
+  };
+
+  const openSingleDeleteModal = (product: Product) => {
+    setDeleteError(null);
+    setDeleteTarget({ kind: "single", product });
+  };
+
+  const openBulkDeleteModal = () => {
+    if (selectedProducts.length === 0) return;
+    setDeleteError(null);
+    setDeleteTarget({ kind: "bulk", ids: [...selectedProducts] });
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.kind === "bulk") {
+      handleBulkDelete(deleteTarget.ids);
+    } else {
+      handleSingleDelete(deleteTarget.product.id);
+    }
+  };
+
+  const handleSingleDelete = async (id: string) => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteProductAction(id);
+      showToast("Deleted", "Product deleted successfully", "success");
+      setDeleteTarget(null);
+      setSelectedProducts((prev) => prev.filter((pid) => pid !== id));
+      await fetchProducts();
+    } catch (error: any) {
+      setDeleteError(error.message || "Failed to delete product");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async (ids: string[]) => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteProductsBulkAction(ids);
+      showToast(
+        "Deleted",
+        `${ids.length} ${ids.length === 1 ? "product" : "products"} deleted successfully`,
+        "success",
+      );
+      setDeleteTarget(null);
+      setSelectedProducts([]);
+      await fetchProducts();
+    } catch (error: any) {
+      setDeleteError(error.message || "Failed to delete products");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (loading) {
     // Reuses the shared app-wide loader for a consistent loading experience.
-    return <PageLoader message="Loading products..." className="min-h-[60vh]" />;
+    return (
+      <PageLoader message="Loading products..." className="min-h-[60vh]" />
+    );
   }
 
   if (error) {
@@ -485,83 +206,75 @@ const ProductsTab: React.FC<{
 
   return (
     <div className="h-full flex flex-col">
-      {/* Mobile List View */}
-      <div className="md:hidden divide-y divide-[var(--color-border-default)] px-4 bg-[var(--color-bg-primary)]">
-        <div className="flex items-center justify-between py-4 sticky top-0 bg-[var(--color-bg-primary)] z-10 border-b border-[var(--color-border-default)]">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={toggleCheckAll}
-              className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)]"
-            />
-            <span className="text-sm font-medium text-[var(--color-text-primary)]">
-              Select All
-            </span>
-          </label>
-          {selectedProducts.length > 0 && (
+      {/* Bulk Selection Toolbar */}
+      {selectedCount > 0 && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
+          <span className="text-sm text-[var(--color-text-secondary)]">
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {selectedCount}
+            </span>{" "}
+            {selectedCount === 1 ? "product selected" : "products selected"}
+          </span>
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => handleDelete(selectedProducts)}
+              onClick={clearSelection}
               disabled={isDeleting}
-              className="flex items-center gap-2 px-3 py-1 text-red-500 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors disabled:opacity-50"
             >
-              <Trash2 className="w-4 h-4" />
-              Delete ({selectedProducts.length})
+              Clear
             </button>
-          )}
+            <button
+              onClick={openBulkDeleteModal}
+              disabled={isDeleting}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Bulk Delete
+            </button>
+          </div>
         </div>
+      )}
 
+      {/* Mobile List View */}
+      <div className="md:hidden divide-y divide-[var(--color-border-default)]">
         {products.length === 0 ? (
           <EmptyState />
         ) : (
           products.map((product) => {
             const thumbnail = getThumbnail(product.images);
             return (
-              <div key={product.id} className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={selectedProducts.includes(product.id)}
-                    onChange={(e) => handleRowSelect(product.id, e.target.checked)}
-                    className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] flex-shrink-0"
-                  />
-                  <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] overflow-hidden">
-                    {thumbnail ? (
-                      <img
-                        src={thumbnail}
-                        alt={product.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <Package className="w-6 h-6 text-[var(--color-text-secondary)]" />
-                    )}
-                  </div>
-                  <div className="text-xs min-w-0">
-                    <p className="font-medium text-[var(--color-text-primary)] truncate">
-                      {product.name}
-                    </p>
-                    <p className="text-[var(--color-text-secondary)]">
-                      {formatPrice(product.price, "NGN")}
-                    </p>
-                  </div>
+              <div
+                key={product.id}
+                className="flex items-center gap-3 px-4 py-3"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedProducts.includes(product.id)}
+                  onChange={(e) =>
+                    handleRowSelect(product.id, e.target.checked)
+                  }
+                  aria-label={`Select ${product.name}`}
+                  className={checkboxClass}
+                />
+                <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] overflow-hidden">
+                  {thumbnail ? (
+                    <img
+                      src={thumbnail}
+                      alt={product.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Package className="w-6 h-6 text-[var(--color-text-secondary)]" />
+                  )}
                 </div>
-
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                  <ProductActions
-                    product={product}
-                    variant="mobile"
-                    onDelete={handleDelete}
-                    onDuplicate={handleDuplicate}
-                    onOpenDeleteModal={(product) => {
-                      setProductToDelete(product);
-                      setIsDeleteModalOpen(true);
-                    }}
-                    onOpenEditModal={(product) => {
-                      setProductToEdit(product);
-                      setIsEditModalOpen(true);
-                    }}
-                  />
-                  <div className="flex items-center gap-1.5">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
+                    {product.name}
+                  </p>
+                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                    {formatPrice(product.price, "NGN")}
+                  </p>
+                  <div className="flex items-center gap-1.5 mt-1.5">
                     <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
                       Qty: {product.quantity}
                     </span>
@@ -570,6 +283,17 @@ const ProductsTab: React.FC<{
                     </span>
                   </div>
                 </div>
+                <ProductActions
+                  product={product}
+                  variant="mobile"
+                  onDelete={handleDelete}
+                  onDuplicate={handleDuplicate}
+                  onOpenDeleteModal={openSingleDeleteModal}
+                  onOpenEditModal={(product) => {
+                    setProductToEdit(product);
+                    setIsEditModalOpen(true);
+                  }}
+                />
               </div>
             );
           })
@@ -578,61 +302,56 @@ const ProductsTab: React.FC<{
 
       {/* Desktop Table View */}
       <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
-        <table className="w-full min-w-[800px] border-collapse">
-          <thead className="sticky top-0 z-10 bg-[var(--color-bg-secondary)] shadow-sm">
+        <table className="w-full min-w-[800px] border-separate border-spacing-0">
+          <thead className="sticky top-0 z-10">
             <tr>
-              <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)] w-12">
+              <th className="sticky left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
                 <input
+                  ref={selectAllRef}
                   type="checkbox"
                   checked={allSelected}
-                  onChange={toggleCheckAll}
-                  className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] cursor-pointer"
+                  onChange={toggleAll}
+                  aria-label="Select all products"
+                  className={checkboxClass}
                 />
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Item
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Quantity
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Price
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Options
               </th>
-              <th className="py-3 text-xs px-4 font-medium border-b border-[var(--color-border-default)] uppercase tracking-wider text-right text-[var(--color-text-primary)]">
-                {selectedProducts.length > 0 ? (
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => handleDelete(selectedProducts)}
-                      disabled={isDeleting}
-                      className="flex items-center gap-2 px-3 py-1 text-red-500 hover:bg-red-50 rounded-md text-xs font-medium transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      Delete ({selectedProducts.length})
-                    </button>
-                  </div>
-                ) : (
-                  "Actions"
-                )}
+              <th className="text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+                Actions
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+          <tbody className="text-[var(--color-text-secondary)]">
             {products.map((product) => {
               const thumbnail = getThumbnail(product.images);
               return (
-                <tr key={product.id} className="hover:bg-[var(--color-bg-surface)] group">
-                  <td className="px-4 py-3">
+                <tr
+                  key={product.id}
+                  className="hover:bg-[var(--color-bg-surface)] group"
+                >
+                  <td className="sticky left-0 z-20 w-12 px-4 py-3 bg-[var(--color-bg-primary)] group-hover:bg-[var(--color-bg-surface)] border-b border-r border-[var(--color-border-default)]">
                     <input
                       type="checkbox"
                       checked={selectedProducts.includes(product.id)}
-                      onChange={(e) => handleRowSelect(product.id, e.target.checked)}
-                      className="rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] cursor-pointer"
+                      onChange={(e) =>
+                        handleRowSelect(product.id, e.target.checked)
+                      }
+                      aria-label={`Select ${product.name}`}
+                      className={checkboxClass}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
                         {thumbnail ? (
@@ -650,29 +369,28 @@ const ProductsTab: React.FC<{
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
                       {product.quantity}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm">{formatPrice(product.price, "NGN")}</span>
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
+                    <span className="text-sm">
+                      {formatPrice(product.price, "NGN")}
+                    </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
                       {countOptions(product.options)}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                     <ProductActions
                       product={product}
                       variant="desktop"
                       onDelete={handleDelete}
                       onDuplicate={handleDuplicate}
-                      onOpenDeleteModal={(product) => {
-                        setProductToDelete(product);
-                        setIsDeleteModalOpen(true);
-                      }}
+                      onOpenDeleteModal={openSingleDeleteModal}
                       onOpenEditModal={(product) => {
                         setProductToEdit(product);
                         setIsEditModalOpen(true);
@@ -684,7 +402,10 @@ const ProductsTab: React.FC<{
             })}
             {products.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-16">
+                <td
+                  colSpan={6}
+                  className="px-4 py-16 text-center text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]"
+                >
                   <EmptyState />
                 </td>
               </tr>
@@ -696,7 +417,9 @@ const ProductsTab: React.FC<{
       {/* Pagination Footer */}
       <div className="flex-none flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-[var(--color-text-secondary)]">Rows per page:</span>
+          <span className="text-xs text-[var(--color-text-secondary)]">
+            Rows per page:
+          </span>
           <select
             value={itemsPerPage}
             onChange={(e) => {
@@ -723,13 +446,20 @@ const ProductsTab: React.FC<{
           </button>
 
           <span className="text-xs text-[var(--color-text-secondary)] px-2">
-            Page <span className="font-medium text-[var(--color-text-primary)]">{productPage}</span>{" "}
+            Page{" "}
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {productPage}
+            </span>{" "}
             of{" "}
-            <span className="font-medium text-[var(--color-text-primary)]">{totalPages || 1}</span>
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {totalPages || 1}
+            </span>
           </span>
 
           <button
-            onClick={() => setProductPage((prev) => Math.min(prev + 1, totalPages))}
+            onClick={() =>
+              setProductPage((prev) => Math.min(prev + 1, totalPages))
+            }
             disabled={productPage === totalPages || totalPages === 0}
             className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
@@ -737,6 +467,39 @@ const ProductsTab: React.FC<{
           </button>
         </div>
       </div>
+
+      <ConfirmationModal
+        isOpen={!!deleteTarget}
+        onClose={closeDeleteModal}
+        onConfirm={confirmDelete}
+        title={deleteTarget?.kind === "bulk" ? "Delete Products" : "Delete Product"}
+        description={
+          deleteTarget?.kind === "bulk" ? (
+            <>
+              Are you sure you want to delete{" "}
+              <span className="font-medium text-[var(--color-text-primary)]">
+                {deleteTarget.ids.length}
+              </span>{" "}
+              {deleteTarget.ids.length === 1 ? "product" : "products"}? This
+              action is irreversible and cannot be undone.
+            </>
+          ) : (
+            <>
+              Are you sure you want to delete{" "}
+              <span className="font-medium text-[var(--color-text-primary)]">
+                {deleteTarget?.product.name}
+              </span>
+              ? This action is irreversible and cannot be undone.
+            </>
+          )
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isDeleting}
+        error={deleteError}
+        icon={<Trash2 className="w-5 h-5" />}
+      />
     </div>
   );
 };

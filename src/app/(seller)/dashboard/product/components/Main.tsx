@@ -10,7 +10,6 @@ import React, {
 import { Search, ChevronDown, ExternalLink, Plus, Package } from "lucide-react";
 import CategoryManager from "./CategoryManager";
 import { Product, Category, ProductImage } from "../types";
-import ProductDeleteModal from "./DeleteProductModal";
 import EditProductModal from "./EditProductModal";
 import CategoriesTab from "./CategoriesTab";
 import ProductsTab from "./ProductsTab";
@@ -26,8 +25,6 @@ import { signOut } from "next-auth/react";
 import {
   getProductsAction,
   duplicateProductAction,
-  deleteProductAction,
-  deleteProductsBulkAction,
   updateProductAction,
 } from "@/src/actions/manageProduct.actions";
 import { getPaginatedCategoriesAction } from "@/src/actions/category.actions";
@@ -58,9 +55,6 @@ const Main: React.FC = () => {
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Modal State
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -291,39 +285,6 @@ const Main: React.FC = () => {
     }
   };
 
-  const handleDelete = async (input: Product | string[]) => {
-    setIsDeleting(true);
-    setError(null);
-
-    try {
-      if (Array.isArray(input)) {
-        await deleteProductsBulkAction(input);
-        setProducts((prev) => prev.filter((p) => !input.includes(p.id)));
-        setProductTotal((prev) => prev - input.length);
-        setSelectedProducts([]);
-      } else {
-        await deleteProductAction(input.id);
-        setProducts((prev) => prev.filter((p) => p.id !== input.id));
-        setProductTotal((prev) => prev - 1);
-        setSelectedProducts((prev) => prev.filter((id) => id !== input.id));
-      }
-
-      setIsDeleteModalOpen(false);
-      setProductToDelete(null);
-      showToast("Deleted", "Product deleted successfully", "success");
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "Failed to delete product(s). Please try again.";
-      setError(errorMessage);
-      showToast("Error", errorMessage, "error");
-      console.error("Error deleting product(s):", err);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
   // --- Derived Data ---
 
   const tabs = useMemo(
@@ -512,11 +473,7 @@ const Main: React.FC = () => {
               productTotal={productTotal}
               itemsPerPage={itemsPerPage}
               setItemsPerPage={setItemsPerPage}
-              isDeleting={isDeleting}
-              handleDelete={handleDelete}
               handleDuplicate={handleDuplicate}
-              setProductToDelete={setProductToDelete}
-              setIsDeleteModalOpen={setIsDeleteModalOpen}
               setProductToEdit={setProductToEdit}
               setIsEditModalOpen={setIsEditModalOpen}
               loading={loading}
@@ -559,16 +516,6 @@ const Main: React.FC = () => {
           console.log("Coupon save triggered", data);
         }}
         coupon={null}
-      />
-      <ProductDeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setProductToDelete(null);
-        }}
-        onConfirm={() => productToDelete && handleDelete(productToDelete)}
-        product={productToDelete}
-        isDeleting={isDeleting}
       />
       <EditProductModal
         isOpen={isEditModalOpen}

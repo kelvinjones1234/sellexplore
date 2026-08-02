@@ -10,6 +10,7 @@ import {
   updateCategoryAction,
   deleteCategoryAction,
 } from "@/src/actions/category.actions";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
 
 interface CategoryManagerProps {
   isOpen: boolean;
@@ -26,7 +27,14 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+
+  // Delete State
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null,
+  );
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form State
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -69,6 +77,19 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
     setName(category.name);
     setDescription(category.description || "");
     setImageFile(null);
+  };
+
+  const openDeleteModal = (category: Category) => {
+    setDeleteError(null);
+    setCategoryToDelete(category);
+    setIsDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setIsDeleteModalOpen(false);
+    setCategoryToDelete(null);
+    setDeleteError(null);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -134,32 +155,33 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this category?"))
-      return;
-
-    setIsDeleting(id);
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
       const result = await deleteCategoryAction(id);
       if (!result.success) {
-        throw new Error(result.error || "Failed to delete category");
+        setDeleteError(result.error || "Failed to delete category");
+        return;
       }
       showToast("Deleted", "Category deleted successfully", "success");
+      setIsDeleteModalOpen(false);
+      setCategoryToDelete(null);
       await fetchCategories();
     } catch (error: any) {
-      showToast("Error", error.message || "Failed to delete category", "error");
+      setDeleteError(error.message || "Failed to delete category");
     } finally {
-      setIsDeleting(null);
+      setIsDeleting(false);
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-xl w-full max-w-[340px] md:max-w-md max-h-[85vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex-shrink-0 flex justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <h2 className="text-md text-[var(--color-text-primary)]">
+        <div className="flex-shrink-0 flex justify-between items-center px-5 py-4 border-b border-[var(--color-border-strong)]">
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
             Manage Categories
           </h2>
           <button
@@ -167,13 +189,13 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
             className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+            <X className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          <div className="space-y-6">
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="space-y-5">
             {/* Create / Edit Form */}
             <form onSubmit={handleSave} className="space-y-4">
               <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
@@ -182,35 +204,35 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
                     Category Name *
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition"
+                    className="w-full px-3.5 py-2.5 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition"
                     placeholder="e.g. Electronics"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
                     Description (Optional)
                   </label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3 py-2 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition min-h-[80px] resize-none"
+                    className="w-full px-3.5 py-2.5 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition min-h-[80px] resize-none"
                     placeholder="Category description..."
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
+                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
                     Category Image
                   </label>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3">
                     <label className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] overflow-hidden cursor-pointer hover:border-[var(--color-brand-primary)] transition">
                       {imageFile ? (
                         <img
@@ -230,13 +252,13 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                         }
                       />
                     </label>
-                    <span className="text-sm text-[var(--color-text-secondary)]">
+                    <span className="text-sm text-[var(--color-text-secondary)] truncate">
                       {imageFile ? imageFile.name : "Upload an image"}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-4 pt-2">
+                <div className="flex justify-end gap-3 pt-2">
                   {editingId && (
                     <button
                       type="button"
@@ -267,11 +289,11 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
               </h3>
 
               {isLoading ? (
-                <div className="flex justify-center py-4">
+                <div className="flex justify-center py-6">
                   <Loader2 className="w-5 h-5 animate-spin text-[var(--color-brand-primary)]" />
                 </div>
               ) : categories.length === 0 ? (
-                <p className="text-center text-[var(--color-text-muted)] text-sm py-4">
+                <p className="text-center text-[var(--color-text-muted)] text-sm py-6">
                   No categories found. Create one above.
                 </p>
               ) : (
@@ -314,16 +336,11 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(category.id)}
-                          disabled={isDeleting === category.id}
-                          className="p-2 rounded-lg hover:bg-[var(--color-bg-secondary)] transition text-[var(--color-text-secondary)] disabled:opacity-50"
+                          onClick={() => openDeleteModal(category)}
+                          className="p-2 rounded-lg hover:bg-red-500/10 transition text-red-500"
                           aria-label="Delete category"
                         >
-                          {isDeleting === category.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-4 h-4" />
-                          )}
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -334,6 +351,30 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
           </div>
         </div>
       </div>
+
+      <ConfirmationModal
+        isOpen={isDeleteModalOpen}
+        onClose={closeDeleteModal}
+        onConfirm={() => {
+          if (categoryToDelete) handleDelete(categoryToDelete.id);
+        }}
+        title="Delete Category"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {categoryToDelete?.name}
+            </span>
+            ? This action is irreversible and cannot be undone.
+          </>
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isDeleting}
+        error={deleteError}
+        icon={<Trash2 className="w-5 h-5" />}
+      />
     </div>
   );
 };

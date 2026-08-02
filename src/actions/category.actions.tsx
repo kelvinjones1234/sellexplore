@@ -169,17 +169,87 @@ export async function deleteCategoryAction(id: string) {
 
     const existingCategory = await prisma.productCategory.findFirst({
       where: { id, storeId },
-      select: { id: true },
+      include: {
+        _count: {
+          select: { products: true },
+        },
+      },
     });
 
     if (!existingCategory) {
       throw new Error("Category not found or unauthorized");
     }
 
+    if (existingCategory._count.products > 0) {
+      return {
+        success: false as const,
+        error: `This category cannot be deleted because ${existingCategory._count.products} product(s) are still assigned to it. Reassign or delete those products first.`,
+      };
+    }
+
     await prisma.productCategory.delete({ where: { id } });
 
     revalidatePath("/dashboard/product");
     return { success: true as const };
+  } catch (error: any) {
+    return { success: false as const, error: error.message };
+  }
+}
+
+// ----------------------------------------------------------------------
+// DELETE: Bulk Delete Categories (skips categories still assigned products)
+// ----------------------------------------------------------------------
+export interface BulkDeleteResult {
+  success: boolean;
+  deletedCount?: number;
+  skipped?: { id: string; name: string; productCount: number }[];
+  error?: string;
+}
+
+export async function deleteCategoriesBulkAction(ids: string[]) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    if (!ids.length) {
+      throw new Error("No categories selected");
+    }
+
+    const categories = await prisma.productCategory.findMany({
+      where: { id: { in: ids }, storeId },
+      include: {
+        _count: {
+          select: { products: true },
+        },
+      },
+    });
+
+    const skipped = categories
+      .filter((cat) => cat._count.products > 0)
+      .map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        productCount: cat._count.products,
+      }));
+
+    const deletableIds = categories
+      .filter((cat) => cat._count.products === 0)
+      .map((cat) => cat.id);
+
+    if (deletableIds.length > 0) {
+      await prisma.productCategory.deleteMany({
+        where: {
+          id: { in: deletableIds },
+          storeId,
+        },
+      });
+    }
+
+    revalidatePath("/dashboard/product");
+    return {
+      success: true as const,
+      deletedCount: deletableIds.length,
+      skipped,
+    };
   } catch (error: any) {
     return { success: false as const, error: error.message };
   }

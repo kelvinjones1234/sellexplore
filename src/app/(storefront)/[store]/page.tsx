@@ -2,6 +2,7 @@
 
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import { buildCatalogFromStore } from "@/src/themes/default-template/public/catalog";
 import { PublicRegistry } from "@/src/themes/registry";
 
 interface StorefrontProps {
@@ -19,6 +20,11 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
   if (!storeData) {
     notFound();
   }
+
+  // Build this store's catalog (own products/categories + featured/hot/recent)
+  // from the already-fetched store data — no second DB round-trip, so the home
+  // page always reflects real, working data (scoped to the selected store).
+  const catalog = buildCatalogFromStore(storeData);
 
   // Cast configuration to `any` to bypass TypeScript strict errors on the Prisma object
   const config = (storeData.configuration as any) || {};
@@ -43,6 +49,8 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
     <HomePageComponent 
       storeData={storeData} 
       customLayout={customLayout} 
+      catalog={catalog}
+      storeSlug={subdomain}
     />
   );
 }

@@ -6,16 +6,27 @@ import ItemsGroupUI from "./ItemsGroupUI";
 import FeaturedUI from "./FeaturedUI";
 import CategoriesUI from "./CategoriesUI";
 import FooterUI from "./FooterUI";
+import ProductGridUI from "./ProductGridUI";
+import {
+  mapCategory,
+  mapProduct,
+  toBanner,
+  UIProduct,
+} from "./catalog";
+import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 
 interface LandingPageUIProps {
-  // Note: Your interface name might be slightly different
   storeData: any;
-  customLayout?: any; // <-- Add this line!
+  customLayout?: any;
+  catalog?: StoreCatalogData | null;
+  storeSlug?: string;
 }
 
 export default function LandingPageUI({
   storeData,
   customLayout,
+  catalog,
+  storeSlug = storeData?.slug || "store",
 }: LandingPageUIProps) {
   // 1. Extract Global Store Configurations (fonts/colors live inside globalTheme JSON)
   const globalTheme = (storeData.configuration?.globalTheme as any) || {};
@@ -37,12 +48,21 @@ export default function LandingPageUI({
   const buttonBorderWidths = layout.buttonBorderWidths || {};
 
   const heroProps = sectionProps["hero-1"] || {};
-  const itemsGroupProps = sectionProps["items-group-all"] || {};
   const footerProps = sectionProps["footer-1"] || {};
-  const featuredProps = sectionProps["featured-1"] || {};
 
   const finalHeadline = content["hero-1-headline"] || storeData.store_name;
   const finalSubheading = content["hero-1-subheading"] || storeData.description;
+
+  // 3. Map the store catalog into UI-ready shapes (empty-safe fallbacks).
+  const products: UIProduct[] = (catalog?.products ?? []).map(mapProduct);
+  const categories = (catalog?.categories ?? []).map(mapCategory);
+  const featured = (catalog?.featuredProducts ?? []).map(mapProduct);
+  const hotDeals = (catalog?.hotDeals ?? []).map(mapProduct);
+  const recent = (catalog?.recentProducts ?? []).map(mapProduct);
+
+  const allItemsCount = products.length;
+  const featuredCount = featured.length;
+  const recentCount = recent.length;
 
   return (
     <div
@@ -83,9 +103,30 @@ export default function LandingPageUI({
         />
 
         <ItemsGroupUI
-          allItems={itemsGroupProps.allItems}
-          featuredItems={itemsGroupProps.featuredItems}
-          recentItems={itemsGroupProps.recentItems}
+          allItems={{
+            ...toBanner(
+              "All Items",
+              allItemsCount,
+              products[0]?.image ?? null,
+              `/${storeSlug}`,
+            ),
+          }}
+          featuredItems={{
+            ...toBanner(
+              "Featured",
+              featuredCount,
+              (featured[0]?.image ?? products[0]?.image) || null,
+              `/${storeSlug}`,
+            ),
+          }}
+          recentItems={{
+            ...toBanner(
+              "Recent",
+              recentCount,
+              (recent[0]?.image ?? products[0]?.image) || null,
+              `/${storeSlug}`,
+            ),
+          }}
           titleTextColor={textColor["items-group-title"]}
           titleFontFamily={fontFamily["items-group-title"]}
           titleFormats={textFormats["items-group-title"]}
@@ -95,28 +136,52 @@ export default function LandingPageUI({
           accentColor={primaryColor}
         />
 
-        <FeaturedUI
-          title={content["featured-1-title"]}
-          products={featuredProps.products}
-          titleTextColor={textColor["featured-1-title"]}
-          titleFontFamily={fontFamily["featured-1-title"]}
-          titleFormats={textFormats["featured-1-title"]}
-          priceTextColor={textColor["featured-1-price"]}
-          priceFontFamily={fontFamily["featured-1-price"]}
-          priceFormats={textFormats["featured-1-price"]}
-          accentColor={primaryColor}
-        />
+        {(featuredCount > 0 || allItemsCount > 0) && (
+          <FeaturedUI
+            title={content["featured-1-title"]}
+            products={featured.length ? featured : products}
+            categories={categories}
+            storeSlug={storeSlug}
+            titleTextColor={textColor["featured-1-title"]}
+            titleFontFamily={fontFamily["featured-1-title"]}
+            titleFormats={textFormats["featured-1-title"]}
+            accentColor={primaryColor}
+          />
+        )}
 
-        <CategoriesUI
-          title={content["categories-1-title"]}
-          titleTextColor={textColor["categories-1-title"]}
-          titleFontFamily={fontFamily["categories-1-title"]}
-          titleFormats={textFormats["categories-1-title"]}
-          itemTextColor={textColor["categories-1-items"]}
-          itemFontFamily={fontFamily["categories-1-items"]}
-          itemFormats={textFormats["categories-1-items"]}
-          accentColor={primaryColor}
-        />
+        {hotDeals.length > 0 && (
+          <ProductGridUI
+            title="Hot Deals"
+            products={hotDeals}
+            storeSlug={storeSlug}
+            accentColor={primaryColor}
+            emptyText="No hot deals available right now."
+          />
+        )}
+
+        {categories.length > 0 && (
+          <CategoriesUI
+            title={content["categories-1-title"]}
+            categories={categories}
+            titleTextColor={textColor["categories-1-title"]}
+            titleFontFamily={fontFamily["categories-1-title"]}
+            titleFormats={textFormats["categories-1-title"]}
+            itemTextColor={textColor["categories-1-items"]}
+            itemFontFamily={fontFamily["categories-1-items"]}
+            itemFormats={textFormats["categories-1-items"]}
+            accentColor={primaryColor}
+          />
+        )}
+
+        {recentCount > 0 && (
+          <ProductGridUI
+            title="Recently Added"
+            products={recent}
+            storeSlug={storeSlug}
+            accentColor={primaryColor}
+            emptyText="No recently added products yet."
+          />
+        )}
 
         <FooterUI
           brandName={content["footer-1-brand"] || storeData.store_name}

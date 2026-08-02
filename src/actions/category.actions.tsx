@@ -27,6 +27,42 @@ async function getAuthStoreId() {
 }
 
 // ----------------------------------------------------------------------
+// HELPER: URL-safe slug for a category name
+// ----------------------------------------------------------------------
+function slugify(value: string) {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "") || "category"
+  );
+}
+
+// Derive a slug that is unique within a store (avoids [storeId, slug] collisions)
+async function uniqueStoreSlug(storeId: string, name: string, excludeId?: string) {
+  const base = slugify(name);
+  let slug = base;
+  let counter = 2;
+
+  const exists = (candidate: string) =>
+    prisma.productCategory.findFirst({
+      where: {
+        storeId,
+        slug: candidate,
+        ...(excludeId ? { NOT: { id: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+  while (await exists(slug)) {
+    slug = `${base}-${counter}`;
+    counter++;
+  }
+
+  return slug;
+}
+
+// ----------------------------------------------------------------------
 // CREATE: Create a Category
 // ----------------------------------------------------------------------
 export interface CreateCategoryInput {
@@ -39,9 +75,12 @@ export async function createCategoryAction(data: CreateCategoryInput) {
   try {
     const storeId = await getAuthStoreId();
 
+    const slug = await uniqueStoreSlug(storeId, data.name);
+
     const category = await prisma.productCategory.create({
       data: {
         name: data.name,
+        slug,
         description: data.description ?? null,
         image: data.imageUrl ?? null,
         storeId,
@@ -144,10 +183,13 @@ export async function updateCategoryAction(data: UpdateCategoryInput) {
       throw new Error("Category not found or unauthorized");
     }
 
+    const slug = await uniqueStoreSlug(storeId, data.name, data.id);
+
     const category = await prisma.productCategory.update({
       where: { id: data.id },
       data: {
         name: data.name,
+        slug,
         description: data.description ?? null,
         image: data.imageUrl ?? null,
       },

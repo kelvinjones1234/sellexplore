@@ -126,6 +126,7 @@ model Niche {
 model ProductCategory {
   id          String    @id @default(cuid())
   name        String
+  slug        String
   description String?
   image       String?   // Added image field here to store the URL
 
@@ -138,6 +139,7 @@ model ProductCategory {
   updatedAt   DateTime  @updatedAt
 
   @@unique([storeId, name])
+  @@unique([storeId, slug])
   @@map("categories")
 }
 

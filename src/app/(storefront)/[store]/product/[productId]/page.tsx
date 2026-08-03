@@ -2,50 +2,71 @@
 
 import { notFound } from "next/navigation";
 import { prisma } from "@/src/lib/prisma";
-import ProductDetailUI from "@/src/themes/default-template/public/ProductDetailUI";
+import { flattenOptions, Product } from "@/src/themes/default-template/public/product";
+import { PublicRegistry } from "@/src/themes/registry";
 
 // 1. Update the interface: params is now a Promise
 interface ProductPageProps {
   params: Promise<{
-    store: string;      
-    productId: string;  
+    store: string;
+    productId: string;
   }>;
 }
 
 // Helper function to map Prisma data to the exact interface expected by ProductDetailUI
-const mapProductForUI = (dbProduct: any) => {
+interface DbProductForUI {
+  id: string;
+  name: string;
+  description: string | null;
+  price: { toString(): string };
+  discountPrice: { toString(): string } | null;
+  quantity: number;
+  category: { name: string } | null;
+  colors?: string[];
+  length?: string;
+  images?: { url: string; isThumbnail: boolean }[];
+  options?: { id: string; options: string[] }[];
+}
+
+const mapProductForUI = (dbProduct: DbProductForUI): Product => {
   return {
-    id: dbProduct.id, 
+    id: dbProduct.id,
     name: dbProduct.name,
     description: dbProduct.description,
-    price: Number(dbProduct.price), 
+    price: Number(dbProduct.price),
     discount_price: dbProduct.discountPrice ? Number(dbProduct.discountPrice) : null,
     quantity: dbProduct.quantity,
     category: dbProduct.category,
-    images: dbProduct.images?.map((img: any) => ({ image: img.url })) || [],
-    options: dbProduct.options || [],
+    colors: dbProduct.colors,
+    length: dbProduct.length,
+    images:
+      dbProduct.images?.map((img) => ({
+        image: img.url,
+        is_thumbnail: img.isThumbnail ?? false,
+      })) || [],
+    options: flattenOptions(dbProduct.options || []),
   };
 };
 
 export default async function StoreProductPage({ params }: ProductPageProps) {
   // 2. Await the params Promise BEFORE accessing its properties
   const resolvedParams = await params;
-  
+
   // Extract the variables safely
   const storeSlug = resolvedParams.store;
   const currentProductId = resolvedParams.productId;
 
   // 3. Fetch the store using the unwrapped slug
   const storeData = await prisma.store.findUnique({
-    where: { 
-      slug: storeSlug 
+    where: {
+      slug: storeSlug,
     },
     include: {
       configuration: {
         include: {
-          pages: true 
-        }
-      }
+          pages: true,
+        },
+      },
     },
   });
 
@@ -54,20 +75,21 @@ export default async function StoreProductPage({ params }: ProductPageProps) {
   }
 
   const detailPageLayout = storeData.configuration?.pages?.find(
-    (page: any) => page.route === "/product/[id]" || page.name === "Detail Page"
+    (page) => page.route === "/product/[id]" || page.name === "Detail Page",
   );
-  
+
   const customLayout = detailPageLayout?.layout || "{}";
 
   // 4. Fetch the actual product data using the unwrapped productId
   const productData = await prisma.product.findUnique({
     where: {
-      id: currentProductId, 
+      id: currentProductId,
       storeId: storeData.id,
     },
     include: {
       images: true,
       category: true,
+      options: true,
     },
   });
 
@@ -79,23 +101,37 @@ export default async function StoreProductPage({ params }: ProductPageProps) {
   const recommendedData = await prisma.product.findMany({
     where: {
       storeId: storeData.id,
-      id: { not: productData.id } 
+      id: { not: productData.id },
     },
     take: 4,
-    include: { images: true }
+    include: { images: true, category: true },
   });
 
   // Map the Prisma results
   const formattedProductData = mapProductForUI(productData);
   const formattedRecommendedData = recommendedData.map(mapProductForUI);
 
-  // 6. Render the UI
+  // 6. Resolve the detail page component from the store's theme registry
+  const templateId =
+    storeData.configuration?.templateId || "default-template";
+  const Theme =
+    PublicRegistry[templateId as keyof typeof PublicRegistry] ||
+    PublicRegistry["default-template"];
+  const DetailComponent =
+    Theme.pages["product-detail"] || PublicRegistry["default-template"].pages["product-detail"];
+
+  if (!DetailComponent) {
+    return notFound();
+  }
+
+  // 7. Render the UI
   return (
-    <ProductDetailUI 
+    <DetailComponent
       storeData={storeData}
       customLayout={customLayout}
-      productData={formattedProductData as any}
-      recommendedData={formattedRecommendedData as any}
+      storeSlug={storeSlug}
+      productData={formattedProductData}
+      recommendedData={formattedRecommendedData}
     />
   );
 }

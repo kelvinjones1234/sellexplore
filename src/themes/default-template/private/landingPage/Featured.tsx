@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { Heart, ShoppingBag } from "lucide-react";
-import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
+import React, { useState, useRef, useEffect } from "react";
+import { Heart, ShoppingBag, ShoppingCart } from "lucide-react";
+import { ChevronDownIcon } from "@/src/components/icons";
 
 // --- TYPES & MOCK DATA ---
 interface MockProduct {
@@ -123,11 +123,9 @@ const FeaturedCanvas = ({
           Featured Items
         </h2>
 
-        {/* FloatingLabelSelect Integration */}
-        {/* Note: If FloatingLabelSelect uses CSS variables internally, you may need to update it separately to accept hardcoded hex overrides as well. */}
+        {/* Canvas Category Filter (light-only, does NOT follow theme) */}
         <div className="w-full @sm:w-[12rem] @md:w-[20rem]">
-          <FloatingLabelSelect
-            name="categoryFilter"
+          <CanvasSelect
             value={selectedCategory}
             onChange={(value) => setSelectedCategory(value)}
             placeholder="Filter by category"
@@ -147,58 +145,170 @@ const FeaturedCanvas = ({
 };
 
 /* =======================
-   SUB-COMPONENT: STATIC PRODUCT CARD
+   SUB-COMPONENT: LIGHT-ONLY CATEGORY SELECT
+   Hardcoded light colors so the canvas preview does NOT respond to the
+   active theme (dark/light). Mirrors FloatingLabelSelect styling.
 ======================= */
-const ProductCardCanvas = ({ product }: { product: MockProduct }) => {
-  const hasDiscount = !!product.discount_price;
+const CanvasSelect = ({
+  value,
+  onChange,
+  placeholder,
+  options,
+}: {
+  value: string | number;
+  onChange: (value: string | number) => void;
+  placeholder: string;
+  options: { value: string | number; label: string }[];
+}) => {
+  const [isFocused, setIsFocused] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const selected = options.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   return (
-    <div className="group flex flex-col bg-[#f8fbfd] border border-[#e5e7eb] rounded-xl overflow-hidden hover:shadow-md transition-shadow cursor-pointer">
-      {/* Image Wrapper */}
-      <div className="relative aspect-square overflow-hidden bg-[#f1f5f9]">
+    <div ref={wrapperRef} className="relative">
+      <div
+        className={`relative border rounded-2xl transition-colors ${
+          isFocused || open ? "border-[#f97316]" : "border-[#d1d5db]"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          className="block w-full h-[3rem] pt-6 pl-4 pr-10 pb-2 bg-white rounded-2xl text-left text-sm"
+        >
+          {selected ? (
+            <span className="text-[#1f2937]">{selected.label}</span>
+          ) : null}
+        </button>
+
+        <label
+          className={`absolute left-4 transition-all duration-200 pointer-events-none ${
+            isFocused || selected || open
+              ? "text-xs top-1 text-[#f97316]"
+              : "text-sm top-1/2 -translate-y-1/2 text-[#6b7280]"
+          }`}
+        >
+          {placeholder}
+        </label>
+
+        <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
+          <ChevronDownIcon
+            className={`w-5 h-5 text-[#6b7280] transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </div>
+
+        {open && (
+          <ul className="absolute z-20 mt-1 w-full bg-white border border-[#e5e7eb] rounded-xl shadow-lg max-h-48 overflow-y-auto">
+            {options.map((opt) => (
+              <li key={opt.value}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full text-left px-4 py-2 text-sm text-[#1f2937] hover:bg-[#f1f5f9] ${
+                    value === opt.value ? "bg-[#f8fafc] font-medium" : ""
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* =======================
+   SUB-COMPONENT: STATIC PRODUCT CARD
+   Mirrors ProductCardUI's design (rounded-3xl, hover lift, discount badge,
+   category row, ₦ prices, Add button) with hardcoded light colors so the
+   canvas preview does NOT respond to the active theme.
+======================= */
+const ProductCardCanvas = ({ product }: { product: MockProduct }) => {
+  const price = Number(product.price) || 0;
+  const discount =
+    product.discount_price != null ? Number(product.discount_price) : null;
+  const hasDiscount = discount !== null && discount < price;
+  const discountPercent = hasDiscount
+    ? ((price - (discount as number)) / price) * 100
+    : 0;
+  const finalPrice = discount ?? price;
+
+  return (
+    <div className="group bg-white rounded-3xl border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
+      {/* Discount Badge */}
+      {hasDiscount && (
+        <div className="absolute top-2 left-2 z-10 bg-[#ef4444] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
+          -{discountPercent.toFixed(0)}%
+        </div>
+      )}
+
+      {/* Image */}
+      <div className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[#f97316]/20 to-[#f97316]/5 cursor-pointer">
         <img
           src={product.image}
           alt={product.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 rounded-t-3xl"
         />
-        {/* Quick Add Button Overlay */}
-        <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
-          <button
-            className="w-full py-2 bg-white/90 backdrop-blur-sm text-black text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-2 hover:bg-white"
-            // Ensure buttons don't revert to system fonts
-            style={{ fontFamily: "var(--font-body, inherit)" }}
-          >
-            <ShoppingBag size={14} />
-            Quick Add
-          </button>
-        </div>
       </div>
 
       {/* Content */}
-      <div className="p-4 flex flex-col flex-1 gap-1">
-        <h3
-          className="text-sm font-medium text-[#1f2937] line-clamp-1"
-          // Apply heading font to product names
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
+      <div className="py-3 sm:py-5 px-2 sm:px-4">
+        <h3 className="block w-full text-left font-bold text-[#1f2937] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer transition-colors group-hover:text-[#f97316]">
           {product.name}
         </h3>
-        <div className="flex items-center gap-2 mt-auto pt-2">
-          {hasDiscount ? (
-            <>
-              {/* Updated: Replaced hardcoded text-[#f97316] with the dynamic brand CSS variable */}
-              <span className="text-sm font-bold text-[var(--color-brand-primary,#f97316)]">
-                ${product.discount_price?.toFixed(2)}
-              </span>
-              <span className="text-xs text-[#9ca3af] line-through">
-                ${product.price.toFixed(2)}
-              </span>
-            </>
-          ) : (
-            <span className="text-sm font-bold text-[#1f2937]">
-              ${product.price.toFixed(2)}
+
+        <div className="space-y-1 sm:space-y-2 mb-3">
+          <div className="flex items-center gap-1">
+            <ShoppingBag size={10} style={{ color: "#f97316" }} />
+            <span className="font-bold text-xs truncate text-[#f97316]">
+              {product.category || "Collection"}
             </span>
-          )}
+          </div>
+        </div>
+
+        <div className="flex text-xs items-end justify-between">
+          <div className="flex flex-col">
+            {hasDiscount ? (
+              <>
+                <span className="text-[10px] text-[#9ca3af] line-through">
+                  ₦{price.toLocaleString()}
+                </span>
+                <span className="font-bold text-[#1f2937] text-xs">
+                  ₦{finalPrice.toLocaleString()}
+                </span>
+              </>
+            ) : (
+              <span className="font-bold text-[#1f2937] text-xs">
+                ₦{price.toLocaleString()}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 bg-[#f97316] rounded-full px-2 py-1 shadow-md cursor-pointer transition-transform group-hover:translate-x-1">
+            <span className="text-white font-medium text-[10px]">Add</span>
+            <ShoppingCart size={12} className="text-white" />
+          </div>
         </div>
       </div>
     </div>

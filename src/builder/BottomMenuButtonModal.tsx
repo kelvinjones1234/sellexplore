@@ -97,7 +97,7 @@ export const EditorPanel = ({
                 </div>
                 <button
                   onClick={onClose}
-                  className="p-1.5 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+                  className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
                 >
                   <X size={16} strokeWidth={2} />
                 </button>
@@ -218,72 +218,3 @@ const TemplatesSettings = () => {
 
 
 
-
-// /* =======================
-//    TAB 3: BRAND SETTINGS
-// ======================= */
-// const BrandSettings = () => {
-//   const colors = [
-//     "#f97316",
-//     "#3b82f6",
-//     "#10b981",
-//     "#8b5cf6",
-//     "#ec4899",
-//     "#111827",
-//   ];
-
-//   return (
-//     <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 lg:gap-12">
-//       {/* Colors Section */}
-//       <div className="flex flex-col gap-3">
-//         <div className="flex flex-col">
-//           <h4 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
-//             Primary Color
-//           </h4>
-//         </div>
-        
-//         <div className="flex flex-wrap gap-2.5">
-//           {colors.map((color, idx) => (
-//             <button
-//               key={idx}
-//               className={`relative w-8 h-8 rounded-full border transition-transform hover:scale-110 ${
-//                 idx === 0
-//                   ? "border-[var(--color-bg-primary)] ring-2 ring-orange-500 scale-110 shadow-sm"
-//                   : "border-black/10"
-//               }`}
-//               style={{ backgroundColor: color }}
-//             >
-//                {idx === 0 && <Check size={12} className="absolute inset-0 m-auto text-white" strokeWidth={3} />}
-//             </button>
-//           ))}
-//           <button className="w-8 h-8 rounded-full border border-dashed border-[var(--color-border-strong)] flex items-center justify-center text-[var(--color-text-muted)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] transition-colors">
-//             <Plus size={14} />
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* Typography Section */}
-//       <div className="flex flex-col gap-3">
-//         <div className="flex flex-col">
-//           <h4 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
-//             Typography
-//           </h4>
-//         </div>
-        
-//         <div className="group p-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] flex justify-between items-center cursor-pointer hover:border-[var(--color-brand-primary)] transition-colors">
-//           <div className="flex flex-col gap-1">
-//             <div className="flex items-center gap-3">
-//                <span className="w-12 text-[10px] font-semibold text-[var(--color-text-muted)]">Heading</span>
-//                <span className="text-sm font-serif text-[var(--color-text-primary)]">Playfair Display</span>
-//             </div>
-//             <div className="flex items-center gap-3">
-//                <span className="w-12 text-[10px] font-semibold text-[var(--color-text-muted)]">Body</span>
-//                <span className="text-xs font-sans text-[var(--color-text-secondary)]">Inter Regular</span>
-//             </div>
-//           </div>
-//           <ChevronDown size={16} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-brand-primary)]" />
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };

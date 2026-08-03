@@ -25,7 +25,7 @@ const OVERLAY_OPTIONS: { value: OverlayType; label: string; desc: string }[] = [
   {
     value: "frosted-glass",
     label: "Frosted Glass",
-    desc: "Clean blur & slight fade", 
+    desc: "Clean blur & slight fade",
   },
   {
     value: "classic-noir",
@@ -135,7 +135,7 @@ export default function SectionSidebar() {
             </h3>
             <button
               onClick={() => setSelectedSectionId(null)}
-              className="p-1.5 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-all"
+              className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
             >
               <X size={16} />
             </button>
@@ -149,7 +149,7 @@ export default function SectionSidebar() {
                   Alignment
                 </label>
                 <div
-                  className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]"
+                  className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-xl bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]"
                   title="Currently editing for this device"
                 >
                   {activeBreakpoint === "mobile" ? (

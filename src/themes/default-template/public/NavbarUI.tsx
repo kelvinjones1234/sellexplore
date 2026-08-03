@@ -3,6 +3,8 @@
 import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { X, Menu, Search as SearchIcon, ShoppingCart } from "lucide-react";
+import { useCart } from "@/src/context/CartContext";
+import { useCartDrawer } from "./CartDrawerContext";
 
 // ── TYPES & INTERFACES ──
 export interface NavItem {
@@ -44,10 +46,12 @@ const Logo: React.FC<{ storeName: string; logoUrl?: string }> = ({
 
 // ── 2. CART BUTTON ──
 const CartButton: React.FC<{ count?: number }> = ({ count = 0 }) => {
+  const { openCart } = useCartDrawer();
   return (
     <button
+      onClick={openCart}
       className="relative p-2 ml-1 rounded-lg hover:text-[var(--color-brand-primary)] text-[var(--color-text-secondary)] transition-colors"
-      aria-label="Toggle cart"
+      aria-label="Open cart"
     >
       <ShoppingCart size={20} />
       {count > 0 && (
@@ -125,6 +129,7 @@ const Nav: React.FC<{
   isSearchOpen: boolean;
   setIsSearchOpen: (val: boolean) => void;
   navItems: NavItem[];
+  cartCount: number;
 }> = ({
   storeName,
   logoUrl,
@@ -132,6 +137,7 @@ const Nav: React.FC<{
   isSearchOpen,
   setIsSearchOpen,
   navItems,
+  cartCount,
 }) => {
   const searchRef = useRef<HTMLDivElement>(null);
 
@@ -167,7 +173,7 @@ const Nav: React.FC<{
           <SearchIcon size={20} />
         </button>
 
-        <CartButton count={0} />
+        <CartButton count={cartCount} />
 
         <button
           onClick={toggleMobileMenu}
@@ -221,11 +227,14 @@ export default function NavbarUI({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
+  const { getCartItemCount } = useCart();
+  const cartCount = getCartItemCount();
+
   const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev);
 
   return (
     <>
-      <div className="absolute top-0 w-full z-50 flex justify-center px-4 pt-4 md:pt-6">
+      <div className="fixed top-0 w-full z-50 flex justify-center px-4 pt-4 md:pt-6">
         {/* Removed dark:bg-black/90 from the header class below */}
         <header className="w-full bg-white/90 backdrop-blur-md border border-[var(--color-border-default)] rounded-full max-w-[1200px] transition-shadow shadow-sm">
           <Nav
@@ -235,6 +244,7 @@ export default function NavbarUI({
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}
             navItems={navItems}
+            cartCount={cartCount}
           />
         </header>
       </div>

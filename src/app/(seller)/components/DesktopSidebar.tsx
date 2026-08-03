@@ -29,7 +29,7 @@ const navLinks = [
     icon: LayoutDashboardIcon,
   },
   {
-    href: "/dashboard/products",
+    href: "/dashboard/product",
     label: "Products",
     icon: PackageIcon,
   },

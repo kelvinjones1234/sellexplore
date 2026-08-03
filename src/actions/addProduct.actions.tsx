@@ -106,7 +106,7 @@ export async function createProductsAction(productsPayload: any[]) {
       }),
     );
 
-    revalidatePath("/dashboard/product/add-product");
+    revalidatePath("/dashboard/product");
     return { success: true, count: createdProducts.length };
   } catch (error: any) {
     return { success: false, error: error.message };

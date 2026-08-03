@@ -128,7 +128,7 @@ export async function duplicateProductAction(productId: string) {
       },
     });
 
-    revalidatePath("/dashboard/products");
+    revalidatePath("/dashboard/product");
     return { success: true, data: duplicatedProduct };
   } catch (error: any) {
     console.error("Error duplicating product:", error);
@@ -155,7 +155,7 @@ export async function deleteProductAction(productId: string) {
       throw new Error("Product not found or unauthorized");
     }
 
-    revalidatePath("/dashboard/products");
+    revalidatePath("/dashboard/product");
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting product:", error);
@@ -178,7 +178,7 @@ export async function deleteProductsBulkAction(productIds: string[]) {
       },
     });
 
-    revalidatePath("/dashboard/products");
+    revalidatePath("/dashboard/product");
     return { success: true };
   } catch (error: any) {
     console.error("Error bulk deleting products:", error);
@@ -304,7 +304,7 @@ export async function updateProductAction(formData: FormData) {
       discountPrice: completeUpdatedProduct!.discountPrice?.toString() || null,
     };
 
-    revalidatePath("/dashboard/products");
+    revalidatePath("/dashboard/product");
     return formattedResult;
   } catch (error: any) {
     console.error("Error updating product:", error);

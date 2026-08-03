@@ -144,7 +144,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {icon && <div className={styles.iconColor}>{icon}</div>}
             <h2
               id="confirmation-modal-title"
-              className="text-lg font-semibold text-[var(--color-heading)]"
+              className="text-lg font-semibold text-[var(--color-text-primary)]"
             >
               {title}
             </h2>

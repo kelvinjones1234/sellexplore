@@ -50,6 +50,28 @@ export default function LandingPageUI({
   const heroProps = sectionProps["hero-1"] || {};
   const footerProps = sectionProps["footer-1"] || {};
 
+  const itemsGroupAllProps = sectionProps["items-group-all"] || {};
+  const itemsGroupFeaturedProps = sectionProps["items-group-featured"] || {};
+  const itemsGroupRecentProps = sectionProps["items-group-recent"] || {};
+
+  // Extract images the seller selected for a section in the builder canvas,
+  // falling back to the catalog's first product image.
+  const pickGroupImages = (
+    props: {
+      backgroundImages?: string[];
+      backgroundImage?: string;
+    },
+    fallback: string | null,
+  ): string[] => {
+    const selected =
+      Array.isArray(props?.backgroundImages) && props.backgroundImages.length > 0
+        ? props.backgroundImages
+        : props?.backgroundImage
+          ? [props.backgroundImage]
+          : [];
+    return selected.length ? selected : fallback ? [fallback] : [];
+  };
+
   const finalHeadline = content["hero-1-headline"] || storeData.store_name;
   const finalSubheading = content["hero-1-subheading"] || storeData.description;
 
@@ -110,6 +132,11 @@ export default function LandingPageUI({
               products[0]?.image ?? null,
               `/${storeSlug}`,
             ),
+            backgroundImages: pickGroupImages(
+              itemsGroupAllProps,
+              products[0]?.image ?? null,
+            ),
+            backgroundAnimation: itemsGroupAllProps.backgroundAnimation,
           }}
           featuredItems={{
             ...toBanner(
@@ -118,6 +145,11 @@ export default function LandingPageUI({
               (featured[0]?.image ?? products[0]?.image) || null,
               `/${storeSlug}`,
             ),
+            backgroundImages: pickGroupImages(
+              itemsGroupFeaturedProps,
+              (featured[0]?.image ?? products[0]?.image) || null,
+            ),
+            backgroundAnimation: itemsGroupFeaturedProps.backgroundAnimation,
           }}
           recentItems={{
             ...toBanner(
@@ -126,6 +158,11 @@ export default function LandingPageUI({
               (recent[0]?.image ?? products[0]?.image) || null,
               `/${storeSlug}`,
             ),
+            backgroundImages: pickGroupImages(
+              itemsGroupRecentProps,
+              (recent[0]?.image ?? products[0]?.image) || null,
+            ),
+            backgroundAnimation: itemsGroupRecentProps.backgroundAnimation,
           }}
           titleTextColor={textColor["items-group-title"]}
           titleFontFamily={fontFamily["items-group-title"]}

@@ -15,11 +15,13 @@ import ConfirmationModal from "@/src/components/ConfirmationModal";
 interface CategoryManagerProps {
   isOpen: boolean;
   onClose: () => void;
+  onCategoryChanged?: () => void;
 }
 
 const CategoryManager: React.FC<CategoryManagerProps> = ({
   isOpen,
   onClose,
+  onCategoryChanged,
 }) => {
   const { showToast } = useToast();
 
@@ -146,6 +148,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
       }
 
       await fetchCategories();
+      onCategoryChanged?.();
       resetForm();
     } catch (error: any) {
       showToast("Error", error.message || "Failed to save category", "error");
@@ -167,6 +170,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
       setIsDeleteModalOpen(false);
       setCategoryToDelete(null);
       await fetchCategories();
+      onCategoryChanged?.();
     } catch (error: any) {
       setDeleteError(error.message || "Failed to delete category");
     } finally {

@@ -391,49 +391,28 @@ import React, { useState, useEffect } from "react";
 import { Trash2, Edit, Loader2 } from "lucide-react";
 import { useToast } from "@/src/context/ToastContext"; // Adjusted import path
 import CouponModal from "./AddCouponModal";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
+import {
+  getCouponsAction,
+  getCouponAction,
+  deleteCouponAction,
+  type CouponDTO,
+} from "@/src/actions/coupon.actions";
 
-// TODO: Import your Server Actions
-// import {
-//   getCouponsAction,
-//   getCouponAction,
-//   createCouponAction,
-//   updateCouponAction,
-//   deleteCouponAction
-// } from "@/app/actions/coupon.actions";
-
-interface Coupon {
-  id: string; // Updated to string for cuid
-  code: string;
-  discount_amount: string | null;
-  discount_percentage: string | null;
-  valid_from: string;
-  valid_until: string;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  products: string[]; // Updated to string[]
-}
-
-interface CouponFormData {
-  code: string;
-  discount_amount: string;
-  discount_percentage: string;
-  valid_from: string;
-  valid_until: string;
-  is_active: boolean;
-  products: string[]; // Updated to string[]
-}
+type Coupon = CouponDTO;
 
 interface CouponsTabProps {
   itemsPerPage: number;
   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
   searchQuery: string;
+  refreshSignal?: number;
 }
 
 const CouponsTab: React.FC<CouponsTabProps> = ({
   itemsPerPage,
   setItemsPerPage,
   searchQuery,
+  refreshSignal,
 }) => {
   const { showToast } = useToast();
 
@@ -444,18 +423,17 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   const [total, setTotal] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
+  const [couponToDelete, setCouponToDelete] = useState<Coupon | null>(null);
 
   const fetchCoupons = async () => {
     try {
-      setLoading(true);
+      const data = await getCouponsAction(page, searchQuery, itemsPerPage);
+      setCoupons(data.results || []);
+      setTotal(data.count || 0);
       setError(null);
-
-      // TODO: Replace with your actual Server Action
-      // const data = await getCouponsAction(page, searchQuery, itemsPerPage);
-      // setCoupons(data.results || []);
-      // setTotal(data.count || 0);
-    } catch (err: any) {
-      const errorMessage = err.message || "Failed to fetch coupons";
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to fetch coupons";
       setError(errorMessage);
       showToast("Error", errorMessage, "error");
     } finally {
@@ -465,57 +443,77 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
 
   const fetchCouponForEdit = async (id: string) => {
     try {
-      setLoading(true);
-      // TODO: Replace with your actual Server Action
-      // const coupon = await getCouponAction(id);
-      // setSelectedCoupon(coupon);
+      const coupon = await getCouponAction(id);
+      setSelectedCoupon(coupon);
       setIsModalOpen(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast(
         "Error",
-        err.message || "Failed to fetch coupon details",
+        err instanceof Error ? err.message : "Failed to fetch coupon details",
         "error",
       );
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCoupons();
-  }, [page, searchQuery, itemsPerPage]);
-
-  const handleSaveCoupon = async (data: CouponFormData) => {
-    try {
-      // Server Actions can take the raw data object directly, no need for FormData parsing
-      if (selectedCoupon) {
-        // TODO: Replace with your actual Server Action
-        // const updatedCoupon = await updateCouponAction(selectedCoupon.id, data);
-        // setCoupons((prev) =>
-        //   prev.map((c) => (c.id === selectedCoupon.id ? updatedCoupon : c))
-        // );
-        showToast("Success", "Coupon updated successfully!", "success");
-      } else {
-        // TODO: Replace with your actual Server Action
-        // const newCoupon = await createCouponAction(data);
-        // setCoupons((prev) => [newCoupon, ...prev]);
-        setTotal((prev) => prev + 1);
-        showToast("Success", "Coupon created successfully!", "success");
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await getCouponsAction(page, searchQuery, itemsPerPage);
+        if (cancelled) return;
+        setCoupons(data.results || []);
+        setTotal(data.count || 0);
+        setError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const errorMessage =
+          err instanceof Error ? err.message : "Failed to fetch coupons";
+        setError(errorMessage);
+        showToast("Error", errorMessage, "error");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (err: any) {
-      showToast("Error", err.message || "Failed to save coupon", "error");
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, searchQuery, itemsPerPage, showToast, refreshSignal]);
+
+  const handleSaveCoupon = async () => {
+    try {
+      // The modal already persists via the server actions; refresh to stay in sync.
+      await fetchCoupons();
+      showToast(
+        "Success",
+        selectedCoupon
+          ? "Coupon updated successfully!"
+          : "Coupon created successfully!",
+        "success",
+      );
+    } catch (err: unknown) {
+      showToast(
+        "Error",
+        err instanceof Error ? err.message : "Failed to save coupon",
+        "error",
+      );
     }
   };
 
   const handleDeleteCoupon = async (id: string) => {
     try {
-      // TODO: Replace with your actual Server Action
-      // await deleteCouponAction(id);
+      await deleteCouponAction(id);
       setCoupons((prev) => prev.filter((c) => c.id !== id));
       setTotal((prev) => prev - 1);
+      setCouponToDelete(null);
       showToast("Success", "Coupon deleted successfully!", "success");
-    } catch (err: any) {
-      showToast("Error", err.message || "Failed to delete coupon", "error");
+    } catch (err: unknown) {
+      setCouponToDelete(null);
+      showToast(
+        "Error",
+        err instanceof Error ? err.message : "Failed to delete coupon",
+        "error",
+      );
     }
   };
 
@@ -594,7 +592,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                     <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
                   </button>
                   <button
-                    onClick={() => handleDeleteCoupon(coupon.id)}
+                    onClick={() => setCouponToDelete(coupon)}
                     className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
                   >
                     <Trash2 className="w-4 h-4 text-red-500" />
@@ -692,7 +690,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                         <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
                       </button>
                       <button
-                        onClick={() => handleDeleteCoupon(coupon.id)}
+                        onClick={() => setCouponToDelete(coupon)}
                         className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
                       >
                         <Trash2 className="w-4 h-4 text-red-500" />
@@ -762,6 +760,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
       </div>
 
       <CouponModal
+        key={selectedCoupon?.id ?? "create"}
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
@@ -769,6 +768,26 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         }}
         onSave={handleSaveCoupon}
         coupon={selectedCoupon}
+      />
+
+      <ConfirmationModal
+        isOpen={!!couponToDelete}
+        onClose={() => setCouponToDelete(null)}
+        onConfirm={() => {
+          if (couponToDelete) return handleDeleteCoupon(couponToDelete.id);
+        }}
+        title="Delete Coupon"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {couponToDelete?.code}
+            </span>
+            ? This action is irreversible and cannot be undone.
+          </>
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
       />
     </div>
   );

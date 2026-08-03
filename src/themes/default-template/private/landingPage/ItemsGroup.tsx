@@ -169,7 +169,7 @@ const Card = ({
           setIsEditingText(false);
         }}
         className={`group relative block h-full rounded-[2rem] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-all duration-200 ${
-          isSelected ? "ring-4 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]/50"
+          isSelected ? "ring-4 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
         }`}
       >
         <div className={`relative ${sizeClasses.wrapper} w-full`}>
@@ -182,7 +182,7 @@ const Card = ({
               const isAnimated = images.length > 1 || isKenBurns;
 
               let imgClass = "absolute inset-0 w-full h-full object-cover transform-gpu ";
-              let inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
+              const inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
 
               if (isAnimated) {
                 inlineStyle.opacity = isActive ? 1 : 0;

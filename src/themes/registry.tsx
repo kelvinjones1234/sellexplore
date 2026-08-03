@@ -7,6 +7,7 @@ import LandingPageCanvas from "./default-template/private/landingPage/LandingPag
 
 import StorefrontLayout from "./default-template/StorefrontLayout";
 import LandingPageUI from "./default-template/public/LandingPageUI";
+import ProductDetailUI from "./default-template/public/ProductDetailUI";
 
 export const BuilderRegistry = {
   "default-template": {
@@ -24,6 +25,7 @@ export const PublicRegistry = {
     StorefrontLayout: StorefrontLayout,
     pages: {
       home: LandingPageUI,
+      "product-detail": ProductDetailUI,
     },
   },
 };

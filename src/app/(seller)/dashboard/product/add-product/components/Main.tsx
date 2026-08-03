@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { X, ChevronDown, Plus, ImagePlus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ProductDetailEditor from "./ProductDetailEditor";
 import { createProductsAction } from "@/src/actions/addProduct.actions";
 import { getCategoriesAction } from "@/src/actions/category.actions";
@@ -69,6 +70,7 @@ interface SelectionViewProps {
 // -----------------------------
 
 const Main = () => {
+  const router = useRouter();
   const [step, setStep] = useState<"selection" | "details">("selection");
   const [products, setProducts] = useState<ProductFormValues[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -365,10 +367,7 @@ const Main = () => {
         throw new Error(result.error || "Failed to create products");
       }
 
-      alert(`Successfully created ${result.count} products!`);
-      setProducts([]);
-      setStep("selection");
-      setCurrentIndex(0);
+      router.push("/dashboard/product");
     } catch (error: any) {
       console.error("Error posting products:", error);
       alert(error.message || "Failed to create products. Please try again.");
@@ -399,7 +398,7 @@ const Main = () => {
     <header className="sticky top-0 z-20 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-          <Link href="/dashboard/products">
+          <Link href="/dashboard/product">
             <span className="font-medium text-[var(--color-text-primary)]">
               Products
             </span>

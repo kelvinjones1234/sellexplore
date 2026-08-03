@@ -65,7 +65,7 @@ const LinkedinIcon = ({ size = 18, className = "" }) => (
 export default function FooterCanvas() {
   return (
     <footer 
-      className="w-full bg-[var(--color-bg-surface)] border-t border-[var(--color-border-default)] py-12 px-4 mt-12"
+      className="w-full bg-[var(--color-bg-surface)] border-t border-[#e5e7eb] py-12 px-4 mt-12"
       // Apply the global body font to the main wrapper so children inherit it naturally
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
@@ -134,7 +134,7 @@ export default function FooterCanvas() {
         </div>
 
         {/* Footer Bottom Bar */}
-        <div className="flex flex-col @sm:flex-row justify-between items-center pt-8 border-t border-[var(--color-border-default)] gap-4">
+        <div className="flex flex-col @sm:flex-row justify-between items-center pt-8 border-t border-[#e5e7eb] gap-4">
           <p className="text-xs text-[var(--color-text-muted)]">
             © {new Date().getFullYear()} MyBrand. All rights reserved.
           </p>

@@ -7,14 +7,22 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+const isLocalhost = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(
+  process.env.DATABASE_URL?.replace("postgresql://", "").split("@")[1]?.split("/")[0] ?? "",
+);
+
 const prisma =
   globalForPrisma.prisma ??
   (() => {
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: {
-        rejectUnauthorized: false,
-      },
+      ...(isLocalhost
+        ? {}
+        : {
+            ssl: {
+              rejectUnauthorized: false,
+            },
+          }),
     });
 
     const adapter = new PrismaPg(pool);

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
@@ -12,6 +12,9 @@ export interface CardItem {
   count: string;
   image: string | null;
   href?: string;
+  // 👇 Images selected in the builder canvas (supports slideshows)
+  backgroundImages?: string[];
+  backgroundAnimation?: "none" | "crossfade" | "ken-burns";
 }
 
 export interface ItemsGroupUIProps {
@@ -187,6 +190,22 @@ const Card = ({
     "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80";
   const targetHref = item.href || "#";
 
+  const images =
+    item.backgroundImages && item.backgroundImages.length > 0
+      ? item.backgroundImages
+      : [imageUrl];
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    if (images.length <= 1 || item.backgroundAnimation === "none") return;
+    const timer = setInterval(
+      () => setCurrentIndex((prev) => (prev + 1) % images.length),
+      5000,
+    );
+    return () => clearInterval(timer);
+  }, [images.length, item.backgroundAnimation]);
+
   return (
     <div className="h-full">
       <Link
@@ -196,11 +215,43 @@ const Card = ({
         style={{ "--card-accent": styles.accentColor } as React.CSSProperties}
       >
         <div className={`relative ${sizeClasses.wrapper} w-full`}>
-          <img
-            src={imageUrl}
-            alt={item.title}
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
-          />
+          {/* Images (supports slideshows/ken-burns selected in the builder) */}
+          <div className="absolute inset-0 bg-black pointer-events-none">
+            {images.map((img: string, idx: number) => {
+              const isActive = idx === currentIndex;
+              const isKenBurns = item.backgroundAnimation === "ken-burns";
+              const isAnimated = images.length > 1 || isKenBurns;
+
+              let imgClass =
+                "absolute inset-0 w-full h-full object-cover transform-gpu ";
+              const inlineStyle: React.CSSProperties = {
+                zIndex: isActive ? 1 : 0,
+              };
+
+              if (isAnimated) {
+                inlineStyle.opacity = isActive ? 1 : 0;
+                inlineStyle.transform =
+                  isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
+                inlineStyle.transition = `opacity 1s ease-in-out, transform ${
+                  isKenBurns ? "6s ease-out" : "0s"
+                }`;
+              } else {
+                imgClass +=
+                  "transition-transform duration-1000 ease-out group-hover:scale-110";
+              }
+
+              return (
+                <img
+                  key={idx}
+                  src={img}
+                  alt={item.title}
+                  className={imgClass}
+                  style={inlineStyle}
+                />
+              );
+            })}
+          </div>
+
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80" />
 
           {/* Changed group-hover:bg-[#ea580c] to group-hover:bg-[var(--card-accent)] */}

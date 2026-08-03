@@ -52,6 +52,7 @@ const Main: React.FC = () => {
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+  const [couponRefreshSignal, setCouponRefreshSignal] = useState(0);
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Modal State
@@ -414,7 +415,7 @@ const Main: React.FC = () => {
                   <div className="bg-[var(--color-bg-primary)] rounded-xl shadow-sm border border-[var(--color-border-default)] p-4 min-w-[200px]">
                     <div className="space-y-2">
                       <Link
-                        href="/dashboard/products/add-product"
+                        href="/dashboard/product/add-product"
                         className="w-full flex items-center gap-3 px-3 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-transform active:scale-95"
                       >
                         Add Product
@@ -437,8 +438,8 @@ const Main: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto no-scrollbar sticky top-0 py-0 z-10">
-          <div className="flex items-center gap-x-6 border-b px-4 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max">
+        <div className="overflow-x-auto no-scrollbar sticky top-0 py-0 z-5">
+          <div className="flex items-center gap-x-6 border-b px-4 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max z-50">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -504,6 +505,7 @@ const Main: React.FC = () => {
               itemsPerPage={itemsPerPage}
               setItemsPerPage={setItemsPerPage}
               searchQuery={searchQuery}
+              refreshSignal={couponRefreshSignal}
             />
           )}
         </div>
@@ -512,8 +514,9 @@ const Main: React.FC = () => {
       <CouponModal
         isOpen={isCouponModalOpen}
         onClose={() => setIsCouponModalOpen(false)}
-        onSave={async (data) => {
-          console.log("Coupon save triggered", data);
+        onSave={async () => {
+          // Bump the signal so CouponsTab refetches and shows the new coupon.
+          setCouponRefreshSignal((s) => s + 1);
         }}
         coupon={null}
       />
@@ -531,6 +534,11 @@ const Main: React.FC = () => {
         isOpen={isCategoryModalOpen}
         onClose={() => {
           setIsCategoryModalOpen(false);
+          if (selectedTab === "categories") {
+            fetchCategories();
+          }
+        }}
+        onCategoryChanged={() => {
           if (selectedTab === "categories") {
             fetchCategories();
           }

@@ -4,6 +4,8 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { PublicRegistry } from "@/src/themes/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import { QuickViewProvider } from "@/src/themes/default-template/public/QuickViewContext";
+import { CartDrawerProvider } from "@/src/themes/default-template/public/CartDrawerContext";
 
 export default async function PublicStoreLayout({
   children,
@@ -47,17 +49,21 @@ export default async function PublicStoreLayout({
       style={themeStyles}
       className="flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased"
     >
-      <LayoutWrapper
-        storeName={
-          (storeData as any)?.name ||
-          (storeData as any)?.storeName ||
-          "My Store"
-        }
-        logoUrl={(storeData.configuration as any)?.logoUrl}
-        navItems={navItems}
-      >
-        {children}
-      </LayoutWrapper>
+      <QuickViewProvider>
+        <CartDrawerProvider storeSlug={resolvedParams.store}>
+          <LayoutWrapper
+            storeName={
+              (storeData as any)?.name ||
+              (storeData as any)?.storeName ||
+              "My Store"
+            }
+            logoUrl={(storeData.configuration as any)?.logoUrl}
+            navItems={navItems}
+          >
+            {children}
+          </LayoutWrapper>
+        </CartDrawerProvider>
+      </QuickViewProvider>
     </div>
   );
 }

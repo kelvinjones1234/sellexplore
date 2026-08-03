@@ -1,8 +1,8 @@
 "use server";
 
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth"; // Adjust path as needed
-import { prisma } from "@/src/lib/prisma"; // Adjust path as needed
+import { authOptions } from "@/src/lib/auth";
+import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 interface CouponPayload {
@@ -13,6 +13,57 @@ interface CouponPayload {
   valid_until: string;
   is_active: boolean;
   products: string[];
+}
+
+// Serializable shape returned to client components (Decimal -> string, products -> ids)
+export interface CouponDTO {
+  id: string;
+  code: string;
+  discount_amount: string | null;
+  discount_percentage: string | null;
+  valid_from: string;
+  valid_until: string;
+  is_active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  products: string[];
+}
+
+interface CouponRecord {
+  id: string;
+  code: string;
+  discount_amount: { toString(): string } | null;
+  discount_percentage: { toString(): string } | null;
+  valid_from: Date;
+  valid_until: Date;
+  is_active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  products: { id: string }[];
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
+function toCouponDTO(coupon: CouponRecord): CouponDTO {
+  return {
+    id: coupon.id,
+    code: coupon.code,
+    discount_amount: coupon.discount_amount
+      ? Number(coupon.discount_amount).toString()
+      : null,
+    discount_percentage: coupon.discount_percentage
+      ? Number(coupon.discount_percentage).toString()
+      : null,
+    valid_from: coupon.valid_from.toISOString(),
+    valid_until: coupon.valid_until.toISOString(),
+    is_active: coupon.is_active,
+    createdAt: coupon.createdAt.toISOString(),
+    updatedAt: coupon.updatedAt.toISOString(),
+    products: coupon.products.map((p) => p.id),
+  };
 }
 
 // Helper to authenticate and get the user's store
@@ -33,33 +84,85 @@ async function getAuthStore() {
   return userStore.id;
 }
 
+export async function getCouponsAction(
+  page = 1,
+  searchQuery = "",
+  itemsPerPage = 10,
+) {
+  try {
+    const storeId = await getAuthStore();
+
+    const where = {
+      storeId,
+      ...(searchQuery.trim()
+        ? { code: { contains: searchQuery.trim(), mode: "insensitive" as const } }
+        : {}),
+    };
+
+    const [coupons, count] = await Promise.all([
+      prisma.coupon.findMany({
+        where,
+        include: { products: { select: { id: true } } },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * itemsPerPage,
+        take: itemsPerPage,
+      }),
+      prisma.coupon.count({ where }),
+    ]);
+
+    return { results: coupons.map(toCouponDTO), count };
+  } catch (error: unknown) {
+    console.error("Failed to fetch coupons:", error);
+    throw new Error(getErrorMessage(error, "Failed to fetch coupons"));
+  }
+}
+
+export async function getCouponAction(id: string) {
+  try {
+    const storeId = await getAuthStore();
+
+    const coupon = await prisma.coupon.findFirst({
+      where: { id, storeId },
+      include: { products: { select: { id: true } } },
+    });
+
+    if (!coupon) {
+      throw new Error("Coupon not found");
+    }
+
+    return toCouponDTO(coupon);
+  } catch (error: unknown) {
+    console.error("Failed to fetch coupon:", error);
+    throw new Error(getErrorMessage(error, "Failed to fetch coupon"));
+  }
+}
+
 export async function createCouponAction(payload: CouponPayload) {
   try {
     const storeId = await getAuthStore();
 
-    const newCoupon = await prisma.coupon.create({
+    const coupon = await prisma.coupon.create({
       data: {
-        code: payload.code,
+        code: payload.code.toUpperCase(),
         discount_amount: payload.discount_amount,
         discount_percentage: payload.discount_percentage,
         valid_from: new Date(payload.valid_from),
         valid_until: new Date(payload.valid_until),
         is_active: payload.is_active,
         storeId: storeId,
-        // Connect the selected products to this coupon using their string IDs
         products: {
           connect: payload.products.map((id) => ({ id })),
         },
       },
+      include: { products: { select: { id: true } } },
     });
 
-    // Revalidate the route where coupons are displayed to update the UI instantly
-    revalidatePath("/dashboard/coupons");
+    revalidatePath("/dashboard/product");
 
-    return { success: true, data: newCoupon };
-  } catch (error: any) {
+    return { success: true, data: toCouponDTO(coupon) };
+  } catch (error: unknown) {
     console.error("Failed to create coupon:", error);
-    throw new Error(error.message || "Failed to create coupon");
+    throw new Error(getErrorMessage(error, "Failed to create coupon"));
   }
 }
 
@@ -76,28 +179,28 @@ export async function updateCouponAction(id: string, payload: CouponPayload) {
       throw new Error("Coupon not found or unauthorized");
     }
 
-    const updatedCoupon = await prisma.coupon.update({
+    const coupon = await prisma.coupon.update({
       where: { id },
       data: {
-        code: payload.code,
+        code: payload.code.toUpperCase(),
         discount_amount: payload.discount_amount,
         discount_percentage: payload.discount_percentage,
         valid_from: new Date(payload.valid_from),
         valid_until: new Date(payload.valid_until),
         is_active: payload.is_active,
-        // Using 'set' replaces the existing relationships with the new array of IDs
         products: {
           set: payload.products.map((productId) => ({ id: productId })),
         },
       },
+      include: { products: { select: { id: true } } },
     });
 
-    revalidatePath("/dashboard/coupons");
+    revalidatePath("/dashboard/product");
 
-    return { success: true, data: updatedCoupon };
-  } catch (error: any) {
+    return { success: true, data: toCouponDTO(coupon) };
+  } catch (error: unknown) {
     console.error("Failed to update coupon:", error);
-    throw new Error(error.message || "Failed to update coupon");
+    throw new Error(getErrorMessage(error, "Failed to update coupon"));
   }
 }
 
@@ -117,12 +220,12 @@ export async function deleteCouponAction(id: string) {
       where: { id },
     });
 
-    revalidatePath("/dashboard/coupons");
+    revalidatePath("/dashboard/product");
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to delete coupon:", error);
-    throw new Error(error.message || "Failed to delete coupon");
+    throw new Error(getErrorMessage(error, "Failed to delete coupon"));
   }
 }
 
@@ -142,7 +245,6 @@ export async function getProductsForCouponAction() {
       throw new Error("No store found");
     }
 
-    // Fetch only the necessary fields for the modal
     const products = await prisma.product.findMany({
       where: { storeId: userStore.id },
       select: {
@@ -155,8 +257,8 @@ export async function getProductsForCouponAction() {
     });
 
     return products;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Failed to fetch products:", error);
-    throw new Error(error.message || "Failed to fetch products");
+    throw new Error(getErrorMessage(error, "Failed to fetch products"));
   }
 }

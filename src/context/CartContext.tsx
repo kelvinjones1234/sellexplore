@@ -1,0 +1,169 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useSyncExternalStore,
+  ReactNode,
+} from "react";
+
+export interface CartItem {
+  cartItemId: string;
+  id: string;
+  name: string;
+  price: number;
+  discount_price: number | null;
+  quantity: number;
+  selectedOption: string;
+  image: string;
+}
+
+interface CartContextType {
+  cart: CartItem[];
+  addToCart: (
+    item: Omit<CartItem, "cartItemId" | "quantity"> & { quantity?: number }
+  ) => void;
+  removeFromCart: (cartItemId: string) => void;
+  updateQuantity: (cartItemId: string, quantity: number) => void;
+  clearCart: () => void;
+  getCartTotal: () => number;
+  getCartItemCount: () => number;
+}
+
+const CartContext = createContext<CartContextType | undefined>(undefined);
+
+const STORAGE_KEY = "shoppingCart";
+
+function loadInitialCart(): CartItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const cartStore = {
+  cart: [] as CartItem[],
+  initialized: false,
+  listeners: new Set<() => void>(),
+  getSnapshot(): CartItem[] {
+    if (typeof window === "undefined") return [];
+    if (!cartStore.initialized) {
+      cartStore.initialized = true;
+      cartStore.cart = loadInitialCart();
+    }
+    return cartStore.cart;
+  },
+  getServerSnapshot(): CartItem[] {
+    return [];
+  },
+  subscribe(callback: () => void) {
+    cartStore.listeners.add(callback);
+    return () => {
+      cartStore.listeners.delete(callback);
+    };
+  },
+  set(next: CartItem[]) {
+    cartStore.cart = next;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // storage unavailable (e.g. private mode)
+    }
+    cartStore.listeners.forEach((listener) => listener());
+  },
+};
+
+export const CartProvider = ({ children }: { children: ReactNode }) => {
+  const cart = useSyncExternalStore(
+    cartStore.subscribe,
+    cartStore.getSnapshot,
+    cartStore.getServerSnapshot,
+  );
+
+  const addToCart = (
+    product: Omit<CartItem, "cartItemId" | "quantity"> & { quantity?: number }
+  ) => {
+    const prev = cartStore.getSnapshot();
+    const cartItemId = `${product.id}-${product.selectedOption}`;
+    const addQuantity = product.quantity || 1;
+
+    const existingItem = prev.find((item) => item.cartItemId === cartItemId);
+
+    if (existingItem) {
+      cartStore.set(
+        prev.map((item) =>
+          item.cartItemId === cartItemId
+            ? { ...item, quantity: item.quantity + addQuantity }
+            : item
+        )
+      );
+      return;
+    }
+
+    const newItem: CartItem = {
+      ...product,
+      cartItemId,
+      quantity: addQuantity,
+    };
+    cartStore.set([...prev, newItem]);
+  };
+
+  const removeFromCart = (cartItemId: string) => {
+    cartStore.set(
+      cartStore.getSnapshot().filter((item) => item.cartItemId !== cartItemId)
+    );
+  };
+
+  const updateQuantity = (cartItemId: string, quantity: number) => {
+    if (quantity <= 0) {
+      removeFromCart(cartItemId);
+    } else {
+      cartStore.set(
+        cartStore.getSnapshot().map((item) =>
+          item.cartItemId === cartItemId ? { ...item, quantity } : item
+        )
+      );
+    }
+  };
+
+  const clearCart = () => {
+    cartStore.set([]);
+  };
+
+  const getCartTotal = () => {
+    return cart.reduce((total, item) => {
+      const price = item.discount_price ?? item.price;
+      return total + price * item.quantity;
+    }, 0);
+  };
+
+  const getCartItemCount = () => {
+    return new Set(cart.map((item) => item.id)).size;
+  };
+
+  return (
+    <CartContext.Provider
+      value={{
+        cart,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        getCartTotal,
+        getCartItemCount,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+};
+
+export const useCart = () => {
+  const context = useContext(CartContext);
+  if (!context) {
+    throw new Error("useCart must be used within a CartProvider");
+  }
+  return context;
+};

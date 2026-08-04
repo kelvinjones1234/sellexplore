@@ -91,7 +91,7 @@ export const EditorPanel = ({
                   <h3 className="font-semibold text-[var(--color-text-primary)] text-sm">
                     {content.title}
                   </h3>
-                  <span className="text-[11px] text-[var(--color-text-muted)]">
+                  <span className="text-xs text-[var(--color-text-muted)]">
                     {content.subtitle}
                   </span>
                 </div>
@@ -160,7 +160,7 @@ const PagesSettings = ({
               <span className={`text-xs font-semibold ${isActive ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
                 {page.name}
               </span>
-              <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5">
+              <span className="text-xs text-[var(--color-text-muted)] mt-0.5">
                 {page.path}
               </span>
             </div>
@@ -171,7 +171,7 @@ const PagesSettings = ({
       {/* Add New Page Button - Compact */}
       <button className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]">
         <Plus size={16} />
-        <span className="text-[11px] font-semibold">New Page</span>
+        <span className="text-xs font-semibold">New Page</span>
       </button>
     </div>
   );
@@ -201,11 +201,11 @@ const TemplatesSettings = () => {
           </div>
           
           <div className="flex items-center justify-between px-0.5">
-            <span className="text-[11px] font-semibold text-[var(--color-text-primary)]">
+            <span className="text-xs font-semibold text-[var(--color-text-primary)]">
               {item === 1 ? "Modern Market" : `Template ${item}`}
             </span>
             {item === 1 && (
-              <span className="text-[9px] font-bold text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10 px-1.5 py-0.5 rounded uppercase">
+              <span className="text-xs font-bold text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10 px-1.5 py-0.5 rounded uppercase">
                 Active
               </span>
             )}

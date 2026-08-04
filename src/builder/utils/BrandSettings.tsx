@@ -33,7 +33,7 @@ const BrandSettings = () => {
       <div className="flex flex-col gap-6">
         {/* Primary Color */}
         <div className="flex flex-col gap-3">
-          <h4 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
             Primary Color
           </h4>
           <div className="flex flex-wrap gap-2.5">
@@ -65,7 +65,7 @@ const BrandSettings = () => {
 
         {/* Secondary Color */}
         <div className="flex flex-col gap-3">
-          <h4 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
             Secondary Color
           </h4>
           <div className="flex flex-wrap gap-2.5">
@@ -98,14 +98,14 @@ const BrandSettings = () => {
 
       {/* Typography Section */}
       <div className="flex flex-col gap-4">
-        <h4 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
+        <h4 className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider">
           Typography
         </h4>
 
         <div className="flex flex-col gap-3">
           {/* Heading Font Dropdown */}
           <div className="relative">
-            <span className="block text-[10px] font-semibold text-[var(--color-text-muted)] mb-1">
+            <span className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
               Heading Font
             </span>
             <button
@@ -154,7 +154,7 @@ const BrandSettings = () => {
 
           {/* Body Font Dropdown */}
           <div className="relative">
-            <span className="block text-[10px] font-semibold text-[var(--color-text-muted)] mb-1">
+            <span className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
               Body Font
             </span>
             <button

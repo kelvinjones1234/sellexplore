@@ -71,7 +71,7 @@ export default function ColorPickerPopover({
       {isOpen && (
         <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[9999] bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-2xl p-3 w-52">
           {" "}
-          <div className="text-[11px] font-medium mb-2 text-[var(--color-text-secondary)]">
+          <div className="text-xs font-medium mb-2 text-[var(--color-text-secondary)]">
             Text Color
           </div>
           {/* Preset Colors Grid */}
@@ -104,7 +104,7 @@ export default function ColorPickerPopover({
               onChange={(e) => onChange(e.target.value)}
               className="w-6 h-6 p-0 border-0 rounded cursor-pointer shrink-0 bg-transparent"
             />
-            <span className="text-[11px] text-[var(--color-text-secondary)] font-mono uppercase tracking-wider">
+            <span className="text-xs text-[var(--color-text-secondary)] font-mono uppercase tracking-wider">
               {currentColor}
             </span>
           </div>

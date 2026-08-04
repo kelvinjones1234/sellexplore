@@ -778,7 +778,7 @@ export function CanvasNode({
 
       {/* Editor UI: Label */}
       {isSelected && (
-        <span className="absolute bottom-full left-[-1.5px] z-40 whitespace-nowrap rounded-t-[4px] bg-[var(--color-brand-primary)] px-2 py-[3px] text-[10.5px] font-semibold tracking-wide text-white pointer-events-none block">
+        <span className="absolute bottom-full left-[-1.5px] z-40 whitespace-nowrap rounded-t-[4px] bg-[var(--color-brand-primary)] px-2 py-[3px] text-xs font-semibold tracking-wide text-[var(--color-on-brand)] pointer-events-none block">
           {label}
         </span>
       )}
@@ -816,7 +816,7 @@ export function CanvasNode({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 5, scale: 0.95 }}
                 transition={{ duration: 0.15 }}
-                className={`absolute -bottom-10 left-1/2 -translate-x-1/2 text-white text-[11px] font-sans font-medium px-2.5 py-1 rounded-[4px] shadow-md whitespace-nowrap pointer-events-none z-50 flex items-center gap-1.5 tracking-wide ${snapped ? "bg-[var(--color-brand-primary)]" : "bg-gray-800"}`}
+                className={`absolute -bottom-10 left-1/2 -translate-x-1/2 text-xs font-sans font-medium px-2.5 py-1 rounded-[4px] shadow-md whitespace-nowrap pointer-events-none z-50 flex items-center gap-1.5 tracking-wide border border-[var(--color-border-default)] ${snapped ? "bg-[var(--color-brand-primary)] border-[var(--color-brand-primary)] text-[var(--color-on-brand)]" : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"}`}
               >
                 {isMoving ? (
                   <span>

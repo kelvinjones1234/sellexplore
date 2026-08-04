@@ -208,7 +208,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
+      <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-lg w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
         <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
           <div className="flex justify-between items-center">
             <h2 className="text-md text-[var(--color-text-primary)]">
@@ -235,7 +235,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                   setOptionNames([{ option: "", price: "" }]);
                   setTemplateName("");
                 }}
-                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition"
+                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] cursor-pointer hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
               >
                 <Plus className="w-8 h-8 mb-2" />
                 <span className="text-sm font-semibold">New Option</span>
@@ -251,7 +251,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                   setSaveAsTemplate(false);
                   setTemplateName("");
                 }}
-                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition"
+                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] cursor-pointer hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
               >
                 <svg
                   className="w-8 h-8 mb-2"
@@ -305,7 +305,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               <button
                 type="button"
                 onClick={handleAddField}
-                className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold flex items-center gap-2 hover:text-[var(--color-brand-hover)]"
+                className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer hover:text-[var(--color-brand-hover)]"
                 aria-label="Add another option"
               >
                 <Plus className="w-4 h-4" />
@@ -318,7 +318,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                 </span>
                 <button
                   onClick={() => setSaveAsTemplate(!saveAsTemplate)}
-                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
+                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer  ${
                     saveAsTemplate
                       ? "bg-[var(--color-brand-primary)]"
                       : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
@@ -414,14 +414,14 @@ const OptionModal: React.FC<OptionModalProps> = ({
           <div className="flex-shrink-0 p-6 pt-0 flex justify-end gap-4">
             <button
               onClick={() => setView("initial")}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] transition"
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] transition cursor-pointer"
               aria-label="Go back"
             >
               Back
             </button>
             <button
               onClick={handleDone}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition"
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition cursor-pointer"
               aria-label="Save option"
             >
               Done

@@ -212,7 +212,7 @@ function TextEditToolbar() {
               <div className="flex items-center justify-start gap-0.5 overflow-x-auto no-scrollbar w-full touch-pan-x">
                 {/* Breakpoint Badge */}
                 <span
-                  className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md shrink-0 mr-1 ${activeBreakpoint === "mobile" ? "bg-blue-500/10 text-blue-500" : "bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]"}`}
+                  className={`flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-md shrink-0 mr-1 bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]`}
                 >
                   {activeBreakpoint === "mobile" ? (
                     <Smartphone size={10} />
@@ -234,7 +234,7 @@ function TextEditToolbar() {
                     className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors min-w-[90px]"
                     title="Font Family"
                   >
-                    <span className="text-[11px] font-medium truncate max-w-[80px]">
+                    <span className="text-xs font-medium truncate max-w-[80px]">
                       {FONT_OPTIONS.find(
                         (opt) => opt.value === currentFontFamily,
                       )?.label?.split(" ")[0] || "Font"}
@@ -250,7 +250,7 @@ function TextEditToolbar() {
                       />
                       {/* CHANGED: Swapped 'absolute top-full left-0 mt-2' for 'fixed top-1/2 left-1/2...' to prevent clipping */}
                       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-2xl p-2 z-[9999]">
-                        <div className="text-[11px] font-medium mb-2 text-[var(--color-text-secondary)] px-2">
+                        <div className="text-xs font-medium mb-2 text-[var(--color-text-secondary)] px-2">
                           Font Family
                         </div>
                         {FONT_OPTIONS.map((opt) => (
@@ -278,7 +278,7 @@ function TextEditToolbar() {
                   className="flex items-center gap-1 shrink-0"
                   title="Text Color"
                 >
-                  <span className="text-[10px] font-bold text-[var(--color-text-muted)] ml-1">
+                  <span className="text-xs font-bold text-[var(--color-text-muted)] ml-1">
                     A
                   </span>
                   <ColorPickerPopover
@@ -383,7 +383,7 @@ function TextEditToolbar() {
                   className="flex items-center gap-1 bg-[var(--color-bg-secondary)] rounded-md px-1.5 py-1 shrink-0"
                   title="Font Size (px)"
                 >
-                  <span className="text-[10px] font-bold text-[var(--color-text-muted)] tracking-wider">
+                  <span className="text-xs font-bold text-[var(--color-text-muted)] tracking-wider">
                     PX
                   </span>
                   <input
@@ -399,7 +399,7 @@ function TextEditToolbar() {
                         parseFloat(e.target.value) || 16,
                       )
                     }
-                    className="w-9 text-[11px] bg-transparent text-center focus:outline-none text-[var(--color-text-primary)] font-semibold"
+                    className="w-9 text-xs bg-transparent text-center focus:outline-none text-[var(--color-text-primary)] font-semibold"
                   />
                 </div>
 
@@ -427,7 +427,7 @@ function TextEditToolbar() {
                         onClick={() => setIsCaseMenuOpen(false)}
                       />
                       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-2xl p-2 z-[9999]">
-                        <div className="text-[11px] font-medium mb-2 text-[var(--color-text-secondary)] px-2">
+                        <div className="text-xs font-medium mb-2 text-[var(--color-text-secondary)] px-2">
                           Text Case
                         </div>
                         {CASE_OPTIONS.map((opt) => (
@@ -444,7 +444,7 @@ function TextEditToolbar() {
                             className={`w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors ${currentTransform === opt.value ? "text-[var(--color-brand-primary)] font-bold bg-[var(--color-brand-primary)]/5" : "text-[var(--color-text-primary)]"}`}
                           >
                             <span>{opt.label}</span>
-                            <span className="font-mono text-[10px] opacity-60">
+                            <span className="font-mono text-xs opacity-60">
                               {opt.icon}
                             </span>
                           </button>
@@ -515,7 +515,7 @@ function TextEditToolbar() {
                           parseFloat(e.target.value) || 1,
                         )
                       }
-                      className="w-10 text-[11px] bg-transparent text-center focus:outline-none text-[var(--color-text-primary)]"
+                      className="w-10 text-xs bg-transparent text-center focus:outline-none text-[var(--color-text-primary)]"
                     />
                   </div>
                   <div
@@ -539,7 +539,7 @@ function TextEditToolbar() {
                           parseFloat(e.target.value) || 0,
                         )
                       }
-                      className="w-10 text-[11px] bg-transparent text-center focus:outline-none text-[var(--color-text-primary)]"
+                      className="w-10 text-xs bg-transparent text-center focus:outline-none text-[var(--color-text-primary)]"
                     />
                   </div>
                 </div>
@@ -559,7 +559,7 @@ function TextEditToolbar() {
                   onClick={() =>
                     updateContent(selectedBlockId, "", activeBreakpoint)
                   }
-                  className="p-1.5 rounded-lg hover:bg-red-50 text-[var(--color-text-secondary)] hover:text-red-500 transition-colors shrink-0"
+                  className="p-1.5 rounded-lg hover:bg-[var(--color-danger)]/10 text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] transition-colors shrink-0"
                   title="Delete Text"
                 >
                   <Trash2 size={14} />

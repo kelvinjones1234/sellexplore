@@ -45,7 +45,7 @@ export default function PublishButton({ storeId }: PublishButtonProps) {
         JSON.stringify(sanitizedTheme || {}),
       );
 
-      alert("🎉 Successfully published to your live storefront!");
+      alert("Successfully published to your live storefront!");
     } catch (error) {
       console.error("Publishing failed:", error);
       alert("Error publishing template. Check the console.");
@@ -60,12 +60,12 @@ export default function PublishButton({ storeId }: PublishButtonProps) {
       disabled={isPublishing}
       className={`p-2 sm:px-3 sm:py-1.5 rounded-md shadow-sm flex items-center gap-1.5 transition-colors ${
         isPublishing
-          ? "bg-gray-400 text-white cursor-not-allowed"
+          ? "bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] border border-[var(--color-border-default)] cursor-not-allowed shadow-none"
           : "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
       }`}
     >
       <Save size={14} />
-      <span className="hidden lg:inline text-[.8rem] font-bold">
+      <span className="hidden lg:inline text-xs font-bold">
         {isPublishing ? "Publishing..." : "Publish"}
       </span>
     </button>

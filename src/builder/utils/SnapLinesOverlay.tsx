@@ -18,7 +18,7 @@ export default function SnapLinesOverlay() {
             <div key={i}>
               {/* Measurement Line */}
               <div
-                className="absolute bg-[#ff0099] shadow-[0_0_2px_rgba(255,0,153,0.5)] flex items-center justify-center"
+                className="absolute bg-[var(--color-brand-primary)] shadow-[0_0_2px_var(--color-brand-primary)] flex items-center justify-center"
                 style={{
                   left: `${isX ? line.startX : line.startX! - 0.5}px`,
                   top: `${isX ? line.startY! - 0.5 : line.startY}px`,
@@ -27,7 +27,7 @@ export default function SnapLinesOverlay() {
                 }}
               >
                 {/* Distance Badge */}
-                <div className="absolute bg-[#ff0099] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shadow-sm">
+                <div className="absolute bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-xs font-bold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shadow-sm">
                   {line.gap}
                 </div>
               </div>
@@ -39,7 +39,7 @@ export default function SnapLinesOverlay() {
         return (
           <div
             key={i}
-            className="absolute bg-[#ff0099] shadow-[0_0_2px_rgba(255,0,153,0.5)]"
+            className="absolute bg-[var(--color-brand-primary)] shadow-[0_0_2px_var(--color-brand-primary)]"
             style={
               line.axis === "x"
                 ? {

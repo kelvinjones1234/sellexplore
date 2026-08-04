@@ -149,7 +149,7 @@ export default function SectionSidebar() {
                   Alignment
                 </label>
                 <div
-                  className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-xl bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]"
+                  className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-xl bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]"
                   title="Currently editing for this device"
                 >
                   {activeBreakpoint === "mobile" ? (
@@ -197,7 +197,7 @@ export default function SectionSidebar() {
                   />
                   Background Media
                 </label>
-                <span className="text-[11px] text-[var(--color-text-muted)] font-medium bg-[var(--color-bg-secondary)] px-2 py-0.5 rounded-full">
+                <span className="text-xs text-[var(--color-text-muted)] font-medium bg-[var(--color-bg-secondary)] px-2 py-0.5 rounded-full">
                   {images.length}/3
                 </span>
               </div>
@@ -217,7 +217,7 @@ export default function SectionSidebar() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px]">
                       <button
                         onClick={() => handleRemoveImage(idx)}
-                        className="p-2 bg-[var(--color-danger)] text-white rounded-full hover:bg-red-600 transition-colors shadow-lg transform hover:scale-105"
+                        className="p-2 bg-[var(--color-danger)] text-[var(--color-on-danger)] rounded-full hover:opacity-90 transition-opacity shadow-lg transform hover:scale-105"
                         title="Remove image"
                       >
                         <Trash2 size={14} />
@@ -240,7 +240,7 @@ export default function SectionSidebar() {
                     className="flex flex-col items-center justify-center gap-1.5 aspect-square rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all"
                   >
                     <Plus size={18} />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider">
+                    <span className="text-xs font-semibold uppercase tracking-wider">
                       Add
                     </span>
                   </button>
@@ -269,7 +269,7 @@ export default function SectionSidebar() {
 
                     <div className="flex items-center gap-2">
                       <div className="h-px bg-[var(--color-border-default)] flex-1"></div>
-                      <span className="text-[10px] text-[var(--color-text-muted)] font-medium uppercase">
+                      <span className="text-xs text-[var(--color-text-muted)] font-medium uppercase">
                         or link
                       </span>
                       <div className="h-px bg-[var(--color-border-default)] flex-1"></div>
@@ -307,7 +307,7 @@ export default function SectionSidebar() {
               {/* Animation Dropdown */}
               {images.length > 1 && (
                 <div className="pt-2 flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)]">
                     <Film
                       size={14}
                       className="text-[var(--color-text-muted)]"
@@ -368,7 +368,7 @@ export default function SectionSidebar() {
                           {overlay.label}
                         </span>
                         <span
-                          className={`text-[11px] mt-0.5 transition-colors ${isActive ? "text-[var(--color-brand-primary)]/70" : "text-[var(--color-text-muted)]"}`}
+                          className={`text-xs mt-0.5 transition-colors ${isActive ? "text-[var(--color-brand-primary)]/70" : "text-[var(--color-text-muted)]"}`}
                         >
                           {overlay.desc}
                         </span>

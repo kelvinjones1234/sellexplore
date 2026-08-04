@@ -30,12 +30,12 @@ const FloatingLabelInput = forwardRef<HTMLInputElement, FloatingLabelInputProps>
     return (
       <div className={`relative ${margin || ""}`}>
         <div
-          className={`relative border border-[var(--color-border-strong)] rounded-xl ${
+          className={`relative border border-[var(--color-border-strong)] rounded-lg ${
             error
-              ? "border-red-500"
+              ? "border-[var(--color-danger)]"
               : isFocused
               ? "border-[var(--color-brand-primary)]"
-              : "border-[var(--color-border)]"
+              : "border-[var(--color-border-default)]"
           }`}
         >
           <input
@@ -56,7 +56,7 @@ const FloatingLabelInput = forwardRef<HTMLInputElement, FloatingLabelInputProps>
             }}
             disabled={disabled}
             autoFocus={autoFocus}
-            className={`block w-full h-[3rem] pt-6 px-4 pb-2 bg-transparent rounded-2xl outline-none transition-all ${
+            className={`block w-full h-[3rem] pt-6 px-4 pb-2 bg-transparent rounded-lg outline-none transition-all ${
               disabled ? "opacity-70" : ""
             }`}
             {...rest}
@@ -72,7 +72,7 @@ const FloatingLabelInput = forwardRef<HTMLInputElement, FloatingLabelInputProps>
             {placeholder}
           </label>
         </div>
-        {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+        {error && <p className="text-[var(--color-danger)] text-sm mt-1">{error}</p>}
       </div>
     );
   }

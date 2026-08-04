@@ -21,7 +21,7 @@ export default function BottomMenuButton({
         {icon}
       </div>
       <span
-        className={`text-[.6rem] sm:text-[.8rem] ${isActive ? "font-bold" : "font-medium"}`}
+        className={`text-xs ${isActive ? "font-bold" : "font-medium"}`}
       >
         {label}
       </span>

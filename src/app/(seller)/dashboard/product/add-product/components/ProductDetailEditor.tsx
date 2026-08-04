@@ -7,7 +7,7 @@ import { ChevronDown, Plus, Trash2, Check, Edit2, X } from "lucide-react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import OptionModal from "./AddOptionModal";
-import { ProductFormValues, ProductOption, CategoryResponse } from "./Main";
+import { ProductFormValues, ProductOption, CategoryResponse, ImageData } from "./Main";
 
 const ProductDetailEditor = ({
   products,
@@ -40,7 +40,7 @@ const ProductDetailEditor = ({
   nextProduct: () => void;
   prevProduct: () => void;
   goBackToSelection: () => void;
-  addMoreImagesRef: React.RefObject<HTMLInputElement>;
+  addMoreImagesRef: React.RefObject<HTMLInputElement | null>;
   handleSelectFiles: (
     e: React.ChangeEvent<HTMLInputElement>,
     productIndex?: number,
@@ -49,15 +49,17 @@ const ProductDetailEditor = ({
   removeImage: (productIndex: number, imageIndex: number) => void; // NEW PROP
 }) => {
   const currentProduct = products[currentIndex];
-  if (!currentProduct) return null;
-  const thumbnailPreview =
-    currentProduct.images[currentProduct.thumbnailIndex]?.preview;
-  const quantityImage = currentProduct.images[0]?.preview;
   const [isPricingOpen, setIsPricingOpen] = useState(true);
   const [isQuantityOpen, setIsQuantityOpen] = useState(true);
   const [isOptionsOpen, setIsOptionsOpen] = useState(true);
   const [isExtraOpen, setIsExtraOpen] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  if (!currentProduct) return null;
+
+  const thumbnailPreview =
+    currentProduct.images[currentProduct.thumbnailIndex]?.preview;
+  const quantityImage = currentProduct.images[0]?.preview;
 
   const openModal = () => {
     setIsModalOpen(true);
@@ -77,7 +79,7 @@ const ProductDetailEditor = ({
   };
 
   return (
-    <div className="max-w-md mx-auto py-4 px-4">
+    <div className="max-w-xl mx-auto py-6 px-4 sm:py-8">
       <div className="text-center mt-6 mb-4">
         <div className="flex justify-center mb-2">
           {thumbnailPreview ? (
@@ -87,26 +89,26 @@ const ProductDetailEditor = ({
               className="w-24 h-24 object-cover rounded-xl shadow-md"
             />
           ) : (
-            <div className="w-24 h-24 bg-[var(--color-bg-surface)] border-2 border-dashed border-[var(--color-border)] rounded-xl flex items-center justify-center">
+            <div className="w-24 h-24 bg-[var(--color-bg-surface)] border-2 border-dashed border-[var(--color-border-default)] rounded-xl flex items-center justify-center">
               <span className="text-xs text-[var(--color-text-muted)]">
                 No Image
               </span>
             </div>
           )}
         </div>
-        <h2 className="font-semibold text-[var(--color-heading)] mt-2">
+        <h2 className="font-semibold text-[var(--color-text-primary)] mt-2">
           Add Details - Product {currentIndex + 1}
         </h2>
         <button
           onClick={() => removeProduct(currentIndex)}
-          className="text-red-600 flex items-center gap-1.5 text-sm mt-2 mx-auto hover:underline"
+          className="text-[var(--color-danger)] flex items-center gap-1.5 text-sm mt-2 mx-auto cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
         >
           Remove item <Trash2 className="w-4 h-4" />
         </button>
       </div>
 
       <div className="flex items-center gap-3 overflow-x-auto pb-2 px-1">
-        {currentProduct.images.map((img: any, idx: number) => (
+        {currentProduct.images.map((img: ImageData, idx: number) => (
           <div
             key={idx}
             className="relative flex-shrink-0 mt-2 ml-1"
@@ -132,7 +134,7 @@ const ProductDetailEditor = ({
                 e.stopPropagation(); // Prevents setting the thumbnail when clicking delete
                 removeImage(currentIndex, idx);
               }}
-              className="absolute -top-2 -left-2 bg-red-500 text-white w-5 h-5 flex items-center justify-center rounded-full hover:bg-red-600 transition-colors shadow-md z-10"
+              className="absolute -top-2 -left-2 bg-[var(--color-danger)] text-white w-6 h-6 flex items-center justify-center rounded-full cursor-pointer hover:opacity-90 transition-colors shadow-md z-10"
               title="Remove image"
             >
               <X className="w-3 h-3" />
@@ -141,7 +143,8 @@ const ProductDetailEditor = ({
         ))}
         <button
           onClick={() => addMoreImagesRef.current?.click()}
-          className="w-16 h-16 mt-2 flex-shrink-0 border-2 border-dashed hover:border-[var(--color-brand-primary)] border-[var(--color-border)] rounded-xl flex items-center justify-center text-gray-400"
+          aria-label="Add more images"
+          className="w-16 h-16 mt-2 flex-shrink-0 border-2 border-dashed border-[var(--color-border-strong)] rounded-xl flex items-center justify-center text-[var(--color-text-secondary)] cursor-pointer transition-colors hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
         >
           <Plus className="w-6 h-6" />
         </button>
@@ -191,7 +194,7 @@ const ProductDetailEditor = ({
         <div className="py-4">
           <button
             onClick={() => setIsPricingOpen(!isPricingOpen)}
-            className="w-full text-left text-sm py-3 text-[var(--color-text)] font-semibold flex justify-between items-center"
+            className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer"
           >
             Product Pricing
             <ChevronDown
@@ -226,7 +229,7 @@ const ProductDetailEditor = ({
         <div className="">
           <button
             onClick={() => setIsQuantityOpen(!isQuantityOpen)}
-            className="w-full text-left text-sm py-3 text-[var(--color-text)] font-semibold flex justify-between items-center"
+            className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer"
           >
             Product Quantity
             <ChevronDown
@@ -243,7 +246,7 @@ const ProductDetailEditor = ({
                   <img
                     src={quantityImage}
                     alt="Quantity indicator"
-                    className="w-12 h-12 object-cover rounded-xl"
+                    className="w-12 h-12 object-cover rounded-lg"
                   />
                 )}
 
@@ -283,7 +286,7 @@ const ProductDetailEditor = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-[var(--color-text)]">
+                  <label className="text-xs font-medium text-[var(--color-text-primary)]">
                     Always available
                   </label>
                   <button
@@ -293,7 +296,7 @@ const ProductDetailEditor = ({
                         !currentProduct.details.availability,
                       )
                     }
-                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:ring-offset-2 ${
+                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
                       currentProduct.details.availability
                         ? "bg-[var(--color-brand-primary)]"
                         : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
@@ -315,7 +318,7 @@ const ProductDetailEditor = ({
         <div className="">
           <button
             onClick={() => setIsOptionsOpen(!isOptionsOpen)}
-            className="w-full text-left text-sm py-3 text-[var(--color-text)] font-semibold flex justify-between items-center"
+            className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer"
           >
             Product Options
             <ChevronDown
@@ -327,7 +330,7 @@ const ProductDetailEditor = ({
               {currentProduct.details.options?.map((option, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-2 bg-[var(--color-border-secondary)] rounded-xl border border-[var(--color-border)]"
+                  className="flex items-center justify-between p-2 bg-[var(--color-bg-surface)] rounded-xl border border-[var(--color-border-default)]"
                 >
                   <div className="text-sm">
                     {option.template_name ? (
@@ -365,13 +368,13 @@ const ProductDetailEditor = ({
                   <div className="flex gap-2">
                     <button
                       onClick={openModal}
-                      className="text-[var(--color-primary)] hover:underline text-sm"
+                      className="text-[var(--color-brand-primary)] cursor-pointer hover:underline text-sm"
                     >
                       Edit
                     </button>
                     <button
                       onClick={() => removeOption(idx)}
-                      className="text-red-600 hover:underline text-sm"
+                      className="text-[var(--color-danger)] cursor-pointer hover:underline text-sm"
                     >
                       Remove
                     </button>
@@ -400,7 +403,7 @@ const ProductDetailEditor = ({
         <div className="">
           <button
             onClick={() => setIsExtraOpen(!isExtraOpen)}
-            className="w-full text-left text-sm py-3 text-[var(--color-text)] font-semibold flex justify-between items-center"
+            className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer"
           >
             Extra Product Info
             <ChevronDown
@@ -419,7 +422,7 @@ const ProductDetailEditor = ({
                     onClick={() =>
                       updateDetail("recent", !currentProduct.details.recent)
                     }
-                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:ring-offset-2 ${
+                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
                       currentProduct.details.recent
                         ? "bg-[var(--color-brand-primary)]"
                         : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
@@ -444,7 +447,7 @@ const ProductDetailEditor = ({
                     onClick={() =>
                       updateDetail("hot_deal", !currentProduct.details.hot_deal)
                     }
-                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:ring-offset-2 ${
+                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
                       currentProduct.details.hot_deal
                         ? "bg-[var(--color-brand-primary)]"
                         : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
@@ -469,7 +472,7 @@ const ProductDetailEditor = ({
                     onClick={() =>
                       updateDetail("featured", !currentProduct.details.featured)
                     }
-                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:ring-offset-2 ${
+                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
                       currentProduct.details.featured
                         ? "bg-[var(--color-brand-primary)]"
                         : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
@@ -509,11 +512,11 @@ const ProductDetailEditor = ({
 
       <div className="mt-8 pb-4">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-medium text-[var(--color-text)]">
+          <span className="text-sm font-medium text-[var(--color-text-primary)]">
             {currentIndex + 1} OF {products.length} PRODUCTS
           </span>
         </div>
-        <div className="w-full h-1.5 bg-gray-200 rounded-full mb-4">
+        <div className="w-full h-1.5 bg-[var(--color-border-default)] rounded-full mb-4">
           <div
             className="h-1.5 bg-[var(--color-success)] rounded-full transition-all duration-300"
             style={{
@@ -529,7 +532,8 @@ const ProductDetailEditor = ({
                  bg-[var(--color-bg-secondary)] 
                  hover:bg-[var(--color-bg-surface)] 
                  text-[var(--color-text-secondary)] 
-                 rounded-xl text-sm font-medium transition-colors"
+                 rounded-lg text-sm font-medium transition-colors cursor-pointer
+                 focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
             >
               Back to Selection
             </button>
@@ -540,7 +544,8 @@ const ProductDetailEditor = ({
                  bg-[var(--color-bg-secondary)] 
                  hover:bg-[var(--color-bg-surface)] 
                  text-[var(--color-text-secondary)] 
-                 rounded-xl text-sm font-medium transition-colors"
+                 rounded-lg text-sm font-medium transition-colors cursor-pointer
+                 focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
             >
               Previous Product
             </button>
@@ -552,7 +557,8 @@ const ProductDetailEditor = ({
                bg-[var(--color-brand-primary)] 
                hover:bg-[var(--color-brand-hover)] 
                text-[var(--color-on-brand)] 
-               rounded-xl text-sm font-medium transition-colors"
+               rounded-lg text-sm font-medium transition-colors cursor-pointer
+               focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
           >
             {currentIndex === products.length - 1 ? "Finish" : "Next Product"}
           </button>

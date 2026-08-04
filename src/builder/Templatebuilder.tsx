@@ -171,7 +171,7 @@ export default function Templatebuilder({
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-primary)] font-sans overflow-hidden text-[var(--color-text-primary)]">
       {/* ── TOP BAR ── */}
-      <div className="flex-none h-14 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] flex items-center justify-between px-3 sm:px-4 z-30">
+      <div className="flex-none h-14 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] flex items-center justify-between px-3 sm:px-4 z-30">
         <div className="flex items-center gap-2 sm:gap-3 w-1/3">
           <Link
             href="/dashboard/templates"
@@ -183,7 +183,7 @@ export default function Templatebuilder({
             <h1 className="text-xs font-bold text-[var(--color-text-primary)] truncate max-w-[100px] sm:max-w-xs">
               Modern Marketplace
             </h1>
-            <span className="text-[9px] text-[var(--color-text-muted)] uppercase tracking-wider">
+            <span className="text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
               Unsaved changes
             </span>
           </div>
@@ -216,21 +216,21 @@ export default function Templatebuilder({
           <button
             onClick={() => undo()}
             disabled={pastStates.length === 0}
-            className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-gray-300 cursor-not-allowed"}`}
+            className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
             <Undo size={16} />
           </button>
           <button
             onClick={() => redo()}
             disabled={futureStates.length === 0}
-            className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-gray-300 cursor-not-allowed"}`}
+            className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
             <Redo size={16} />
           </button>
           <div className="w-px h-5 bg-[var(--color-border-default)] hidden sm:block" />
           <button className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5">
             <Play size={14} />
-            <span className="hidden lg:inline text-[.8rem] font-bold">
+            <span className="hidden lg:inline text-xs font-bold">
               Preview
             </span>
           </button>
@@ -240,7 +240,7 @@ export default function Templatebuilder({
 
       {/* ── WORKSPACE ── */}
       <div
-        className="flex-1 relative overflow-hidden bg-gray-100 dark:bg-gray-950"
+        className="flex-1 relative overflow-hidden bg-[var(--color-bg-secondary)]"
         ref={workspaceRef}
         style={{
           backgroundImage:
@@ -269,9 +269,9 @@ export default function Templatebuilder({
                 className={`
                   @container
                   absolute top-0 left-0 origin-top-left bg-white
-                  shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-black/5 dark:ring-white/10
-                  transition-all duration-300 ease-out flex flex-col overflow-hidden
-                  ${device === "mobile" ? "rounded-[3rem] border-[12px] border-gray-900 shadow-2xl" : "rounded-sm"}
+                  shadow-[0_4px_30px_rgba(0,0,0,0.1)]
+                  transition-all duration-300 ease-out flex flex-col overflow-hidden border-[4px] border-[var(--color-border-strong)]
+                  ${device === "mobile" ? "rounded-[2rem]  shadow-2xl" : "rounded-[2rem] "}
                 `}
                 style={
                   {
@@ -310,7 +310,7 @@ export default function Templatebuilder({
                         <ActivePageContent />
                       ) : (
                         <div className="flex items-center justify-center h-full">
-                          <h2 className="text-xl font-bold text-gray-400">
+                          <h2 className="text-xl font-bold text-[var(--color-text-muted)]">
                             Page "{activePage}" not found
                           </h2>
                         </div>
@@ -318,7 +318,7 @@ export default function Templatebuilder({
                     </ActiveLayout>
                   ) : (
                     <div className="flex items-center justify-center h-full">
-                      <h2 className="text-xl font-bold text-red-400">
+                      <h2 className="text-xl font-bold text-[var(--color-danger)]">
                         Theme "{activeTemplate}" not found
                       </h2>
                     </div>
@@ -330,17 +330,17 @@ export default function Templatebuilder({
         </div>
 
         {/* ── ZOOM CONTROLS (Canva Standard) ── */}
-        <div className="absolute bottom-6 right-6 z-30 flex items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-lg p-1 text-sm select-none">
+        <div className="absolute bottom-6 right-6 z-30 flex items-center bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-lg shadow-lg p-1 text-sm select-none">
           <button
             onClick={handleZoomOut}
-            className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300"
+            className="p-1.5 rounded hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]"
           >
             <Minus size={15} />
           </button>
           <div className="relative">
             <button
               onClick={() => setIsZoomMenuOpen(!isZoomMenuOpen)}
-              className="px-3 py-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center gap-1 min-w-[70px] justify-center font-medium text-gray-700 dark:text-gray-200"
+              className="px-3 py-1.5 rounded hover:bg-[var(--color-bg-secondary)] flex items-center gap-1 min-w-[70px] justify-center font-medium text-[var(--color-text-primary)]"
             >
               <span>{zoom === "fit" ? "Fit" : `${zoom}%`}</span>
               <ChevronDown size={14} className="opacity-50" />
@@ -357,7 +357,7 @@ export default function Templatebuilder({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute bottom-full right-0 mb-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-xl py-1.5 min-w-[120px] z-20"
+                    className="absolute bottom-full right-0 mb-2 bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-xl py-1.5 min-w-[120px] z-20"
                   >
                     {zoomPresets.map((preset) => (
                       <button
@@ -366,18 +366,18 @@ export default function Templatebuilder({
                           setZoom(preset);
                           setIsZoomMenuOpen(false);
                         }}
-                        className={`w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 text-[13px] ${zoom === preset ? "text-[var(--color-brand-primary)] font-semibold" : "text-gray-700 dark:text-gray-300"}`}
+                        className={`w-full text-left px-4 py-2 hover:bg-[var(--color-bg-secondary)] text-[13px] ${zoom === preset ? "text-[var(--color-brand-primary)] font-semibold" : "text-[var(--color-text-secondary)]"}`}
                       >
                         {preset}%
                       </button>
                     ))}
-                    <div className="border-t border-gray-100 dark:border-gray-800 my-1" />
+                    <div className="border-t border-[var(--color-border-default)] my-1" />
                     <button
                       onClick={() => {
                         setZoom("fit");
                         setIsZoomMenuOpen(false);
                       }}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800 text-[13px] ${zoom === "fit" ? "text-[var(--color-brand-primary)] font-semibold" : "text-gray-700 dark:text-gray-300"}`}
+                      className={`w-full text-left px-4 py-2 hover:bg-[var(--color-bg-secondary)] text-[13px] ${zoom === "fit" ? "text-[var(--color-brand-primary)] font-semibold" : "text-[var(--color-text-secondary)]"}`}
                     >
                       Fit to Screen
                     </button>
@@ -388,7 +388,7 @@ export default function Templatebuilder({
           </div>
           <button
             onClick={handleZoomIn}
-            className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300"
+            className="p-1.5 rounded hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]"
           >
             <Plus size={15} />
           </button>
@@ -405,7 +405,7 @@ export default function Templatebuilder({
       </div>
 
       {/* ── BOTTOM NAV ── */}
-      <nav className="flex-none h-16 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-center gap-6 z-40 relative shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
+      <nav className="flex-none h-16 bg-[var(--color-bg-surface)] border-t border-[var(--color-border-default)] flex items-center justify-center gap-6 z-40 relative shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
         <BottomMenuButton
           icon={<LayoutTemplate size={20} strokeWidth={1.75} />}
           label="Templates"

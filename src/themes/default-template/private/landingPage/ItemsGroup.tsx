@@ -169,7 +169,7 @@ const Card = ({
           setIsEditingText(false);
         }}
         className={`group relative block h-full rounded-[2rem] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-all duration-200 ${
-          isSelected ? "ring-4 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+          isSelected ? "ring-1 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
         }`}
       >
         <div className={`relative ${sizeClasses.wrapper} w-full`}>

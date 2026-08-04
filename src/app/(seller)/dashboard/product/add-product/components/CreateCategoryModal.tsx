@@ -405,7 +405,7 @@ export default function CreateCategoryModal({
         aria-labelledby="modal-title"
         aria-modal="true"
       >
-        <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
+        <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-lg w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
           <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
             <div className="flex justify-between items-center">
               <h2
@@ -429,8 +429,8 @@ export default function CreateCategoryModal({
               <div
                 className={`mt-4 p-3 rounded-lg text-sm ${
                   serverAlert.type === "success"
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
+                    ? "bg-[var(--color-success)]/10 text-[var(--color-success)]"
+                    : "bg-[var(--color-danger)]/10 text-[var(--color-danger)]"
                 }`}
               >
                 {serverAlert.message}
@@ -458,8 +458,8 @@ export default function CreateCategoryModal({
                 <div
                   className={`w-full border-2 border-dashed hover:border-[var(--color-brand-primary)] rounded-xl flex items-center justify-center ${
                     fieldErrors.image
-                      ? "border-red-500"
-                      : "border-[var(--color-border-default)] text-gray-400"
+                      ? "border-[var(--color-danger)]"
+                      : "border-[var(--color-border-default)] text-[var(--color-text-muted)]"
                   }`}
                 >
                   <label
@@ -493,7 +493,7 @@ export default function CreateCategoryModal({
                   </label>
                 </div>
                 {fieldErrors.image && (
-                  <p className="mt-1 text-sm text-red-500">
+                  <p className="mt-1 text-sm text-[var(--color-danger)]">
                     {fieldErrors.image}
                   </p>
                 )}
@@ -503,7 +503,7 @@ export default function CreateCategoryModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-primary)] rounded-lg text-sm transition"
+                  className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] rounded-lg text-sm transition cursor-pointer"
                   aria-label="Cancel"
                   disabled={isLoading}
                 >

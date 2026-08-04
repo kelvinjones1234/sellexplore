@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { X, ChevronDown, Plus, ImagePlus } from "lucide-react";
+import { X, ChevronDown, Plus, ImagePlus, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ProductDetailEditor from "./ProductDetailEditor";
@@ -68,6 +68,30 @@ interface SelectionViewProps {
   proceedToDetails: () => void;
 }
 // -----------------------------
+
+const Header = () => (
+  <header className="sticky top-0 z-20 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-4 py-3">
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+        <Link href="/dashboard/product" className="cursor-pointer">
+          <span className="font-medium text-[var(--color-text-primary)]">
+            Products
+          </span>
+        </Link>
+        <span aria-hidden="true">›</span>
+        <span>Add product</span>
+      </div>
+      <button
+        type="button"
+        className="flex items-center gap-1.5 cursor-pointer rounded-lg p-1 -mr-1 transition-colors hover:bg-[var(--color-bg-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
+        aria-label="Store settings"
+      >
+        <Zap className="w-4 h-4 text-[var(--color-brand-primary)]" />
+        <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+      </button>
+    </div>
+  </header>
+);
 
 const Main = () => {
   const router = useRouter();
@@ -139,7 +163,7 @@ const Main = () => {
           category: "",
           description: "",
           price: "",
-          quantity: "",
+          quantity: "1",
           discountPrice: "",
           availability: true,
           hot_deal: false,
@@ -394,28 +418,8 @@ const Main = () => {
     setStep("selection");
   };
 
-  const Header = () => (
-    <header className="sticky top-0 z-20 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-          <Link href="/dashboard/product">
-            <span className="font-medium text-[var(--color-text-primary)]">
-              Products
-            </span>
-          </Link>
-          <span>›</span>
-          <span>Add product</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[var(--color-primary)]">⚡</span>
-          <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
-        </div>
-      </div>
-    </header>
-  );
-
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] font-sans">
+    <div className="min-h-screen bg-[var(--color-bg-secondary)] font-sans">
       <Header />
       {step === "selection" ? (
         <SelectionView
@@ -439,7 +443,7 @@ const Main = () => {
           nextProduct={nextProduct}
           prevProduct={prevProduct}
           goBackToSelection={goBackToSelection}
-          addMoreImagesRef={addMoreImagesRef as any}
+          addMoreImagesRef={addMoreImagesRef}
           handleSelectFiles={handleSelectFiles}
           categories={categories}
         />
@@ -455,21 +459,21 @@ const SelectionView: React.FC<SelectionViewProps> = ({
   removeProduct,
   proceedToDetails,
 }) => (
-  <div className="max-w-md mx-auto py-4 px-4">
+  <div className="max-w-xl mx-auto py-6 px-4 sm:py-8">
     <div className="text-center mb-6">
-      <div className="inline-flex items-center justify-center bg-green-100 rounded-full w-16 h-16 mb-4">
-        <ImagePlus className="w-8 h-8 text-green-600" />
+      <div className="inline-flex items-center justify-center bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-full w-16 h-16 mb-4 shadow-sm">
+        <ImagePlus className="w-8 h-8 text-[var(--color-brand-primary)]" />
       </div>
-      <h1 className="text-2xl font-bold text-gray-800">Add media,</h1>
-      <h1 className="text-2xl font-bold text-gray-800">
+      <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">
+        Add media,
+      </h1>
+      <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">
         for multiple products
       </h1>
     </div>
 
-    <div className="bg-red-50 text-red-800 rounded-lg p-3 mb-6 text-xs border border-red-100">
-      <p>
-        <strong>IMPORTANT</strong>
-      </p>
+    <div className="bg-[var(--color-danger)]/10 text-[var(--color-danger)] rounded-xl p-3 mb-6 text-xs border border-[var(--color-border-strong)]">
+      <p className="font-semibold">IMPORTANT</p>
       <p>
         Select one media file for each product you want to add. <br /> Media
         file should not include videos. IMAGES ONLY!
@@ -480,16 +484,16 @@ const SelectionView: React.FC<SelectionViewProps> = ({
       {products.map((product, idx) => (
         <div
           key={idx}
-          className="flex items-center justify-between p-2 bg-[var(--color-border-secondary)] rounded-xl border-2 border-[var(--color-border-strong)]"
+          className="flex items-center justify-between p-2 bg-[var(--color-bg-surface)] shadow-sm rounded-xl border border-[var(--color-border-default)]"
         >
           <div className="relative w-16 h-14 flex-shrink-0">
             <img
               src={product.images[0].preview}
               alt={`Product ${idx + 1}`}
-              className="w-full h-full rounded-lg object-cover"
+              className="w-full h-full rounded-lg object-cover bg-[var(--color-bg-secondary)]"
             />
             {product.images[0].progress < 100 && (
-              <div className="absolute bottom-0 left-0 w-full h-1 bg-gray-200 rounded-b-lg overflow-hidden">
+              <div className="absolute bottom-0 left-0 w-full h-1 bg-[var(--color-border-default)] rounded-b-lg overflow-hidden">
                 <div
                   className="h-1 bg-[var(--color-success)] transition-all duration-200"
                   style={{ width: `${product.images[0].progress}%` }}
@@ -500,7 +504,8 @@ const SelectionView: React.FC<SelectionViewProps> = ({
           <div className="flex flex-col items-end gap-2">
             <button
               onClick={() => removeProduct(idx)}
-              className="text-gray-400 hover:text-red-500 p-1 rounded-full"
+              aria-label={`Remove product ${idx + 1}`}
+              className="text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-secondary)] p-1 rounded-full transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
             >
               <X className="w-5 h-5" />
             </button>
@@ -512,10 +517,10 @@ const SelectionView: React.FC<SelectionViewProps> = ({
       ))}
       <button
         onClick={() => fileInputRef.current?.click()}
-        className="flex items-center justify-center gap-2 text-[var(--color-text-muted)] py-4 border-2 border-dashed border-[var(--color-border)] rounded-lg transition-colors"
+        className="flex items-center justify-center gap-2 text-[var(--color-text-secondary)] py-4 border-2 border-dashed border-[var(--color-border-strong)] rounded-xl transition-colors cursor-pointer hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
       >
         <Plus className="w-5 h-5" />
-        <span className="text-[.7rem] font-medium">
+        <span className="text-xs font-medium">
           {products.length > 0 ? "Add More Products" : "Add Products"}
         </span>
       </button>
@@ -534,7 +539,7 @@ const SelectionView: React.FC<SelectionViewProps> = ({
       <div className="mt-8">
         <button
           onClick={proceedToDetails}
-          className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-text-primary)] py-4 rounded-xl font-semibold text-sm shadow-sm hover:bg-opacity-90 transition-all"
+          className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-lg font-semibold text-sm shadow-sm transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
         >
           Proceed to add details
         </button>

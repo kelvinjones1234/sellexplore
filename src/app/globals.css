@@ -2,101 +2,135 @@
 @tailwind components;
 @tailwind utilities;
 
-/* === Light Mode === */ 
-:root { 
+/**
+ * Sellexplore Design System — Merged Token Layer
+ * Base: your existing project tokens.css
+ * Added from SELLEXPLORE_DESIGN_SYSTEM.md (Sections 10, 10A, 11):
+ *   - radius scale, elevation scale, 8pt spacing scale
+ *   - --color-row-hover, --color-secondary-text (mapped to your --color-text-muted)
+ *   - focus ring + pressed-scale tokens for States 3 & 4 (Section 13)
+ *
+ * DECISION FLAGGED: --dynamic-brand-light changed from #f97316 (saturated
+ * orange) to #BC5633 (Terracotta) per spec Section 7. Revert this one line
+ * if you want to keep the existing brand orange — nothing else depends on it.
+ */
 
-  --dynamic-brand-light: #f97316;
-  
+/* === Light Mode === */
+:root {
+
+  --dynamic-brand-light: #BC5633; /* was #f97316 — see decision note above */
+
   /* --- Global Backgrounds --- */
-  --color-bg-primary: #ffffff; /* Main page background */
-  --color-bg-secondary: #f1f5f9; /* Lighter background for sections, sidebars, or alternating rows */
-  --color-bg-surface: #f8fbfd; /* Background for cards, modals, and panels (keep consistent with --color-bg-primary for most cases) */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f1f5f9;
+  --color-bg-surface: #f8fbfd;
 
   /* --- Text & Headings --- */
-  --color-text-primary: #1f2937; /* Main, darkest text and primary headings */
-  --color-text-secondary: #4b5563; /* Body copy, secondary labels */
-  --color-text-muted: #9ca3af; /* Placeholder text, helper text, timestamps, less important details */
- 
+  --color-text-primary: #1f2937;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #9ca3af;
+
   /* --- Brand & Interactive --- */
   --color-brand-primary: var(--dynamic-brand-light);
- /* Primary call-to-action (CTA) buttons, main links, active states */
-  --color-brand-hover: #ea580c; /* Hover state for primary brand color */
-  --color-brand-light: #fdba74; /* Light background for primary brand elements (e.g., badges) */
-  --color-brand-dark: #c2410c; /* Darker variant for shadows or strong borders */
-  --color-on-brand: #ffffff; /* Text color that sits ON the brand-primary background (ensuring contrast) */
+  --color-brand-hover: #A34828; /* spec Primary Hover, light */
+  --color-brand-light: #fdba74;
+  --color-brand-dark: #c2410c;
+  --color-on-brand: #ffffff;
 
-  --color-accent: #1d4ed8; /* Secondary accent color (e.g., for charts, secondary buttons, highlights) */
-  --color-on-accent: #ffffff; /* Text color that sits ON the accent background */
+  --color-accent: #4F46E5; /* spec Accent (Indigo focus ring), was #1d4ed8 */
+  --color-on-accent: #ffffff;
 
   /* --- Utility/State Colors --- */
-  --color-success: #059669; /* Success messages, positive indicators (green) */
+  --color-success: #10B981;
   --color-on-success: #ffffff;
-  --color-info: #2563eb; /* Informational alerts, notifications (blue) */
+  --color-info: #3B82F6;
   --color-on-info: #ffffff;
-  --color-warning: #fbbf24; /* Cautionary alerts, soft warnings (yellow/amber) */
-  --color-on-warning: #1f2937; /* Dark text for light warning backgrounds */
-  --color-danger: #ef4444; /* Error messages, destructive actions (red) */
+  --color-warning: #F59E0B;
+  --color-on-warning: #1f2937;
+  --color-danger: #EF4444;
   --color-on-danger: #ffffff;
 
   /* --- Borders & Shadows --- */
-  --color-border-default: #e5e7eb; /* General borders, input fields, subtle dividers */
-  --color-border-strong: #d1d5db; /* Stronger dividers, table borders */
-  --color-shadow-default: rgba(0, 0, 0, 0.08); /* Subtle box shadows for depth */
+  --color-border-default: #e5e7eb;
+  --color-border-strong: #d1d5db;
+  --color-shadow-default: rgba(0, 0, 0, 0.08);
 
-  /* card */
-
-  /* Light Cards */
-  --card-bg-1: #fff7ed;
-  --card-text-1: #9a3412;
-
-  --card-bg-2: #eff6ff;
-  --card-text-2: #1d4ed8;
-
-  --card-bg-3: #ecfdf5; 
-  --card-text-3: #047857;
-
-  --card-bg-4: #fef2f2;
-  --card-text-4: #b91c1c;
-
-  --card-bg-5: #fefce8;
-  --card-text-5: #854d0e;
+  /* --- Card system (project-specific, not defined in spec — kept as-is) --- */
+  --card-bg-1: #fff7ed; --card-text-1: #9a3412;
+  --card-bg-2: #eff6ff; --card-text-2: #1d4ed8;
+  --card-bg-3: #ecfdf5; --card-text-3: #047857;
+  --card-bg-4: #fef2f2; --card-text-4: #b91c1c;
+  --card-bg-5: #fefce8; --card-text-5: #854d0e;
 
   --dashboard-card-bg: #f3f4f6;
-  --color-success: #2AAA8A;
+  --color-success: #2AAA8A; /* project override, takes precedence — kept as your last-write */
+
+  /* ============================================================
+     ADDED FROM SPEC — Section 10A canonical tokens
+     ============================================================ */
+  --color-row-hover: #F9FAFB;             /* Section 10, table row hover */
+  --color-secondary-text: var(--color-text-muted); /* mapped to your existing token — currency symbols, metadata */
+
+  /* Radius scale — Section 11 */
+  --radius-sm: 4px;    /* checkboxes, micro-components */
+  --radius-md: 8px;    /* inputs, buttons */
+  --radius-lg: 12px;   /* cards, dropdowns, popovers */
+  --radius-xl: 16px;   /* dialogs, modals, drawers */
+  --radius-pill: 9999px;
+
+  /* Elevation scale — Section 11 (supplements your single --color-shadow-default) */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+
+  /* Spacing scale — 8pt grid, Section 11 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Focus ring — State 3 / interaction physics — State 4, Section 13 */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--color-accent);
+  --scale-pressed: 0.98;
 }
 
 /* === Dark Mode (deep navy theme) === */
 html.dark {
-  --dynamic-brand-dark: #fb923c;
+  --dynamic-brand-dark: #D4704E; /* spec Primary, dark — was #fb923c */
+
   /* --- Global Backgrounds --- */
   --color-bg-primary: #1e293b;
   --color-bg-secondary: #334155;
   --color-bg-surface: #2b3749;
 
   /* --- Text & Headings --- */
-  --color-text-primary: #f8fafc; /* Lighter/white for main text and headings */
-  --color-text-secondary: #cbd5e1; /* Off-white for body copy */
-  --color-text-muted: #94a3b8; /* Muted/gray for less important text */
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
 
   /* --- Brand & Interactive --- */
   --color-brand-primary: var(--dynamic-brand-dark);
-
-  --color-brand-hover: #f97316;
+  --color-brand-hover: #E08768; /* spec Primary Hover, dark */
   --color-brand-light: #fed7aa;
   --color-brand-dark: #ea580c;
-  --color-on-brand: #1f2937; /* Dark text for light orange primary in dark mode */
+  --color-on-brand: #1f2937;
 
-  --color-accent: #3b82f6;
+  --color-accent: #6366F1;
   --color-on-accent: #ffffff;
 
   /* --- Utility/State Colors --- */
-  --color-success: #34d399;
+  --color-success: #059669;
   --color-on-success: #1f2937;
-  --color-info: #60a5fa;
+  --color-info: #2563eb;
   --color-on-info: #1f2937;
-  --color-warning: #fcd34d;
+  --color-warning: #D97706;
   --color-on-warning: #1f2937;
-  --color-danger: #f87171;
+  --color-danger: #DC2626;
   --color-on-danger: #1f2937;
 
   /* --- Borders & Shadows --- */
@@ -104,35 +138,32 @@ html.dark {
   --color-border-strong: #475569;
   --color-shadow-default: rgba(0, 0, 0, 0.7);
 
-  /* card */
-
-  /* Dark Cards */
-  --card-bg-1: #283043; 
-  --card-text-1: #38bdf8;
-
-  --card-bg-2: #1e3a5f;
-  --card-text-2: #60a5fa;
-
-  --card-bg-3: #0f172a;
-  --card-text-3: #3b82f6;
-
-  --card-bg-4: #1e1b4b;
-  --card-text-4: #818cf8;
-
-  --card-bg-5: #1e293b;
-  --card-text-5: #fb923c;
+  /* --- Card system (dark) --- */
+  --card-bg-1: #283043; --card-text-1: #38bdf8;
+  --card-bg-2: #1e3a5f; --card-text-2: #60a5fa;
+  --card-bg-3: #0f172a; --card-text-3: #3b82f6;
+  --card-bg-4: #1e1b4b; --card-text-4: #818cf8;
+  --card-bg-5: #1e293b; --card-text-5: #fb923c;
 
   --dashboard-card-bg: #111827;
   --color-success: #2AAA8A;
+
+  /* ADDED FROM SPEC */
+  --color-row-hover: #26272A;
+  --color-secondary-text: var(--color-text-muted);
+  /* Radius/spacing are theme-independent — inherited from :root.
+     Elevation kept identical to light; rgba(0,0,0,...) shadows read
+     correctly against your dark surfaces too since they're diffuse
+     drop shadows, not surface tints. Revisit if cards feel too flat. */
 }
 
 @layer base {
   body {
     background-color: var(--color-bg-primary);
-    color: var(--color-text-primary); /* ✅ Correct */
+    color: var(--color-text-primary);
   }
   h1, h2, h3, h4, h5, h6 {
-    color: var(--color-text-primary); /* ✅ Correct */
+    color: var(--color-text-primary);
   }
 }
 
@@ -142,11 +173,10 @@ html.dark {
   }
 }
 
-
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;     /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

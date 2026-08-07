@@ -229,6 +229,33 @@ export async function deleteCouponAction(id: string) {
   }
 }
 
+export async function deleteCouponsBulkAction(ids: string[]) {
+  try {
+    const storeId = await getAuthStore();
+
+    if (!ids.length) {
+      throw new Error("No coupons selected");
+    }
+
+    const result = await prisma.coupon.deleteMany({
+      where: {
+        id: { in: ids },
+        storeId,
+      },
+    });
+
+    revalidatePath("/dashboard/product");
+
+    return { success: true as const, deletedCount: result.count };
+  } catch (error: unknown) {
+    console.error("Failed to delete coupons:", error);
+    return {
+      success: false as const,
+      error: getErrorMessage(error, "Failed to delete coupons"),
+    };
+  }
+}
+
 export async function getProductsForCouponAction() {
   try {
     const session = await getServerSession(authOptions);

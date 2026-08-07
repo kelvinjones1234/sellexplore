@@ -55,6 +55,7 @@ export interface ProductFormValues {
 export interface CategoryResponse {
   id: string;
   name: string;
+  image?: string | null;
 }
 
 interface SelectionViewProps {

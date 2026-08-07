@@ -51,6 +51,7 @@ const Main: React.FC = () => {
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [couponRefreshSignal, setCouponRefreshSignal] = useState(0);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -136,7 +137,11 @@ const Main: React.FC = () => {
       const query = selectedTab === "categories" ? searchQuery : "";
       const limit = selectedTab === "categories" ? itemsPerPage : 100;
 
-      const data = await getPaginatedCategoriesAction(categoryPage, query, limit);
+      const data = await getPaginatedCategoriesAction(
+        categoryPage,
+        query,
+        limit,
+      );
       setCategories((data.results as unknown as Category[]) || []);
       setCategoryTotal(data.count || 0);
     } catch (err: any) {
@@ -331,11 +336,11 @@ const Main: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-primary)] relative">
+    <div className="min-h-screen bg-[var(--color-bg-secondary)] relative">
       <div>
-        <div className="flex items-center justify-between px-4 pt-6">
+        <div className="flex items-center justify-between px-4 py-3 bg-[var(--color-bg-surface)]">
           <h2
-            className={`font-medium text-[var(--color-text-primary)] mb-2 ${
+            className={`text-lg font-semibold tracking-tight text-[var(--color-text-primary)] mb-2 ${
               isSearchVisible ? "hidden" : ""
             }`}
           >
@@ -402,9 +407,6 @@ const Main: React.FC = () => {
                       : selectedTab === "coupons"
                         ? "Create Coupon"
                         : "Manage Discounts"}
-                  {selectedTab !== "coupons" && (
-                    <ChevronDown className="w-4 h-4" />
-                  )}
                 </span>
               </button>
               {isQuickActionsOpen && (
@@ -495,6 +497,10 @@ const Main: React.FC = () => {
               loading={loading}
               error={error}
               fetchCategories={fetchCategories}
+              onEditCategory={(category) => {
+                setCategoryToEdit(category);
+                setIsCategoryModalOpen(true);
+              }}
             />
           )}
           {selectedTab === "discounts" && (
@@ -531,9 +537,12 @@ const Main: React.FC = () => {
         categories={categories}
       />
       <CategoryManager
+        key={categoryToEdit?.id ?? "new-category"}
         isOpen={isCategoryModalOpen}
+        initialCategory={categoryToEdit}
         onClose={() => {
           setIsCategoryModalOpen(false);
+          setCategoryToEdit(null);
           if (selectedTab === "categories") {
             fetchCategories();
           }

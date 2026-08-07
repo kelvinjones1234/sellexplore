@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   MoreHorizontal,
   ExternalLink,
@@ -22,17 +22,27 @@ interface ProductActionsProps {
   onOpenEditModal: (product: Product) => void;
 }
 
+const MENU_WIDTH = 224;
+const MENU_MARGIN = 8;
+
+interface MenuPosition {
+  top: number;
+  left: number;
+}
+
 const ProductActions = ({
   product,
   variant,
-  onDelete,
-  onDuplicate, // Destructure here
+  onDelete, // Destructure here
+  onDuplicate,
   onOpenDeleteModal,
   onOpenEditModal,
 }: ProductActionsProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuElRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -48,6 +58,60 @@ const ProductActions = ({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Close the menu on scroll / resize so it never ends up detached from its row
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const close = () => setIsMenuOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [isMenuOpen]);
+
+  const toggleMenu = () => {
+    if (isMenuOpen) {
+      setIsMenuOpen(false);
+      return;
+    }
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    setIsMenuOpen(true);
+    // Initial estimate; corrected below once the real height is known.
+    const estimatedHeight = variant === "mobile" ? 340 : 180;
+    const openUp = rect.top >= estimatedHeight + MENU_MARGIN;
+    setMenuPosition({
+      left: Math.max(MENU_MARGIN, rect.right - MENU_WIDTH),
+      top: openUp ? rect.top - estimatedHeight - MENU_MARGIN : rect.bottom + MENU_MARGIN,
+    });
+  };
+
+  // Measure the actual menu height and clamp it inside the viewport.
+  useLayoutEffect(() => {
+    if (!isMenuOpen || !menuElRef.current || !buttonRef.current) return;
+    const menuHeight = menuElRef.current.offsetHeight;
+    const rect = buttonRef.current.getBoundingClientRect();
+
+    const left = Math.max(
+      MENU_MARGIN,
+      Math.min(window.innerWidth - MENU_WIDTH - MENU_MARGIN, rect.right - MENU_WIDTH),
+    );
+
+    let openUp = rect.top >= rect.bottom + menuHeight + MENU_MARGIN * 2;
+    if (openUp && rect.top < menuHeight + MENU_MARGIN) openUp = false;
+    if (!openUp && window.innerHeight - rect.bottom < menuHeight + MENU_MARGIN) {
+      openUp = true;
+    }
+
+    const top = openUp
+      ? Math.max(MENU_MARGIN, rect.top - menuHeight - MENU_MARGIN)
+      : rect.bottom + MENU_MARGIN;
+
+    setMenuPosition({ top, left });
+  }, [isMenuOpen]);
 
   const [isAvailable, setIsAvailable] = useState(product.availability);
   const toggleAvailability = () => {
@@ -111,7 +175,7 @@ const ProductActions = ({
         <button
           type="button"
           onClick={toggleAvailability}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:ring-offset-2 ${
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
             isAvailable
               ? "bg-[var(--color-brand-primary)]"
               : "bg-[var(--color-border-default)]"
@@ -141,27 +205,34 @@ const ProductActions = ({
     </>
   );
 
+  const menuContainer = (content: React.ReactNode) =>
+    isMenuOpen && menuPosition ? (
+      <div
+        ref={menuElRef}
+        className="fixed z-50 w-56 bg-[var(--color-bg-primary)] rounded-xl shadow-lg border border-[var(--color-border-default)] p-2"
+        style={{ top: menuPosition.top, left: menuPosition.left }}
+      >
+        <div className="space-y-1">{content}</div>
+      </div>
+    ) : null;
+
   if (variant === "mobile") {
     return (
       <div className="relative" ref={menuRef}>
         <button
           ref={buttonRef}
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          onClick={toggleMenu}
           className="p-2 hover:bg-[var(--color-border-secondary)] rounded-full transition-colors"
         >
           <MoreHorizontal className="w-5 h-5 text-[var(--color-text-secondary)]" />
         </button>
-        {isMenuOpen && (
-          <div className="absolute top-full right-0 mt-2 z-20 w-56 bg-[var(--color-bg-primary)] rounded-xl shadow-lg border border-[var(--color-border-default)] p-2">
-            <div className="space-y-1">{mobileMenuContent}</div>
-          </div>
-        )}
+        {menuContainer(mobileMenuContent)}
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center justify-end gap-1" ref={menuRef}>
       <button
         title="Edit"
         onClick={handleEdit}
@@ -184,20 +255,16 @@ const ProductActions = ({
       >
         <Trash2 className="w-4 h-4 text-red-500" />
       </button>
-      <div className="relative" ref={menuRef}>
+      <div className="relative">
         <button
           ref={buttonRef}
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          onClick={toggleMenu}
           title="More actions"
           className="p-2 hover:bg-[var(--color-border-secondary)] rounded-full transition-colors"
         >
           <MoreHorizontal className="w-5 h-5 text-[var(--color-text-secondary)]" />
         </button>
-        {isMenuOpen && (
-          <div className="absolute top-full right-0 mt-2 z-20 w-56 bg-[var(--color-bg-primary)] rounded-xl shadow-sm border border-[var(--color-border-default)] p-2">
-            <div className="space-y-1">{desktopMoreMenuContent}</div>
-          </div>
-        )}
+        {menuContainer(desktopMoreMenuContent)}
       </div>
     </div>
   );

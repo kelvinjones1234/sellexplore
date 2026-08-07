@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Edit2, Trash2, Image as ImageIcon, Loader2 } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { X, Trash2, Image as ImageIcon, Loader2, XCircle } from "lucide-react";
 import { Category } from "../types";
 import { useToast } from "@/src/context/ToastContext";
 import {
@@ -11,24 +11,34 @@ import {
   deleteCategoryAction,
 } from "@/src/actions/category.actions";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 
 interface CategoryManagerProps {
   isOpen: boolean;
   onClose: () => void;
   onCategoryChanged?: () => void;
+  initialCategory?: Category | null;
 }
+
+const NAME_MAX = 50;
+const DESC_MAX = 200;
 
 const CategoryManager: React.FC<CategoryManagerProps> = ({
   isOpen,
   onClose,
   onCategoryChanged,
+  initialCategory,
 }) => {
   const { showToast } = useToast();
+  const formTopRef = useRef<HTMLDivElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   // State
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [query, setQuery] = useState("");
 
   // Delete State
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
@@ -39,18 +49,44 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form State
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(
+    initialCategory?.id ?? null,
+  );
+  const [editingName, setEditingName] = useState<string | null>(
+    initialCategory?.name ?? null,
+  );
+  const [name, setName] = useState(initialCategory?.name ?? "");
+  const [description, setDescription] = useState(
+    initialCategory?.description ?? "",
+  );
+  const [nameTouched, setNameTouched] = useState(false);
+
+  // Image state — tracks three things separately so an untouched image
+  // is never accidentally overwritten with null on save.
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(
+    initialCategory?.image ?? null,
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       fetchCategories();
-    } else {
-      resetForm();
     }
   }, [isOpen]);
+
+  // Create/revoke the object URL for the selected file exactly once per file,
+  // instead of on every render.
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   const fetchCategories = async () => {
     setIsLoading(true);
@@ -69,16 +105,18 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
 
   const resetForm = () => {
     setEditingId(null);
+    setEditingName(null);
     setName("");
     setDescription("");
+    setNameTouched(false);
     setImageFile(null);
+    setImageRemoved(false);
+    setExistingImageUrl(null);
   };
 
-  const handleEdit = (category: Category) => {
-    setEditingId(category.id);
-    setName(category.name);
-    setDescription(category.description || "");
+  const handleRemoveImage = () => {
     setImageFile(null);
+    setImageRemoved(true);
   };
 
   const openDeleteModal = (category: Category) => {
@@ -97,13 +135,20 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      showToast("Validation Error", "Category name is required", "warning");
+      setNameTouched(true);
+      showToast(
+        "Name required",
+        "Give this category a name before saving",
+        "warning",
+      );
       return;
     }
 
     setIsSaving(true);
     try {
-      let imageUrl: string | null = null;
+      // Default to whatever image already existed. Only change it if the
+      // person picked a new file, or explicitly removed it.
+      let imageUrl: string | null = existingImageUrl;
 
       if (imageFile) {
         const uploadFormData = new FormData();
@@ -122,6 +167,8 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         if (uploadData.url) {
           imageUrl = uploadData.url;
         }
+      } else if (imageRemoved) {
+        imageUrl = null;
       }
 
       if (editingId) {
@@ -134,7 +181,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         if (!result.success) {
           throw new Error(result.error || "Failed to update category");
         }
-        showToast("Success", "Category updated successfully", "success");
+        showToast("Category updated", name, "success");
       } else {
         const result = await createCategoryAction({
           name,
@@ -144,14 +191,18 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         if (!result.success) {
           throw new Error(result.error || "Failed to create category");
         }
-        showToast("Success", "Category created successfully", "success");
+        showToast("Category created", name, "success");
       }
 
       await fetchCategories();
       onCategoryChanged?.();
       resetForm();
     } catch (error: any) {
-      showToast("Error", error.message || "Failed to save category", "error");
+      showToast(
+        "Couldn't save category",
+        error.message || "Please try again",
+        "error",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -166,7 +217,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         setDeleteError(result.error || "Failed to delete category");
         return;
       }
-      showToast("Deleted", "Category deleted successfully", "success");
+      showToast("Category deleted", categoryToDelete?.name || "", "success");
       setIsDeleteModalOpen(false);
       setCategoryToDelete(null);
       await fetchCategories();
@@ -178,70 +229,112 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
+  const displayImage = previewUrl || (!imageRemoved ? existingImageUrl : null);
+  const filteredCategories = query.trim()
+    ? categories.filter((c) =>
+        c.name.toLowerCase().includes(query.trim().toLowerCase()),
+      )
+    : categories;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-xl w-full max-w-[340px] md:max-w-md max-h-[85vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4 modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Manage categories"
+        className="modal-sheet bg-[var(--color-bg-surface)] rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-md max-h-[92vh] sm:max-h-[85vh] flex flex-col overflow-hidden"
+      >
         {/* Header */}
-        <div className="flex-shrink-0 flex justify-between items-center px-5 py-4 border-b border-[var(--color-border-strong)]">
+        <div className="shrink-0 flex justify-between items-center px-5 py-4 border-b border-[var(--color-border-default)]">
           <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
-            Manage Categories
+            Manage categories
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-            aria-label="Close modal"
+            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors"
+            aria-label="Close"
           >
             <X className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
-          <div className="space-y-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5" ref={formTopRef}>
+          <div className="space-y-6">
             {/* Create / Edit Form */}
             <form onSubmit={handleSave} className="space-y-4">
-              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
-                {editingId ? "Edit Category" : "Create New Category"}
-              </h3>
+              {editingId ? (
+                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  Edit category
+                </h3>
+              ) : (
+                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  New category
+                </h3>
+              )}
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
-                    Category Name *
-                  </label>
-                  <input
-                    type="text"
+                <div className="relative">
+                  <FloatingLabelInput
+                    ref={nameInputRef}
+                    name="category-name"
                     value={name}
+                    maxLength={NAME_MAX}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition"
-                    placeholder="e.g. Electronics"
+                    onBlur={() => setNameTouched(true)}
+                    placeholder="Name"
+                    error={
+                      nameTouched && !name.trim()
+                        ? "A name is required."
+                        : undefined
+                    }
                   />
+                  <span className="absolute right-4 top-2 text-[10px] text-[var(--color-text-muted)] tabular-nums pointer-events-none">
+                    {name.length}/{NAME_MAX}
+                  </span>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
-                    Description (Optional)
-                  </label>
-                  <textarea
+                <div className="relative">
+                  <FloatingLabelTextarea
+                    id="category-desc"
+                    name="category-desc"
                     value={description}
+                    maxLength={DESC_MAX}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-transparent border border-[var(--color-border-default)] rounded-lg text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition min-h-[80px] resize-none"
-                    placeholder="Category description..."
+                    placeholder="Description (optional)"
+                    rows={3}
                   />
+                  <span className="absolute right-4 bottom-2 text-[10px] text-[var(--color-text-muted)] tabular-nums pointer-events-none">
+                    {description.length}/{DESC_MAX}
+                  </span>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1.5">
-                    Category Image
+                    Image
                   </label>
                   <div className="flex items-center gap-3">
-                    <label className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] overflow-hidden cursor-pointer hover:border-[var(--color-brand-primary)] transition">
-                      {imageFile ? (
+                    <label className="relative shrink-0 w-14 h-14 flex items-center justify-center rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] overflow-hidden cursor-pointer hover:border-[var(--color-brand-primary)] transition-colors">
+                      {displayImage ? (
                         <img
-                          src={URL.createObjectURL(imageFile)}
-                          alt="preview"
+                          src={displayImage}
+                          alt=""
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -251,23 +344,45 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) =>
-                          setImageFile(e.target.files?.[0] || null)
-                        }
+                        onChange={(e) => {
+                          setImageFile(e.target.files?.[0] || null);
+                          setImageRemoved(false);
+                        }}
                       />
                     </label>
-                    <span className="text-sm text-[var(--color-text-secondary)] truncate">
-                      {imageFile ? imageFile.name : "Upload an image"}
-                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-[var(--color-text-secondary)] truncate">
+                        {imageFile
+                          ? imageFile.name
+                          : displayImage
+                            ? "Current image"
+                            : "No image set"}
+                      </p>
+                      <div className="flex items-center gap-3 mt-0.5">
+                        <span className="text-xs text-[var(--color-text-muted)]">
+                          Tap to upload
+                        </span>
+                        {displayImage && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            className="text-xs font-medium text-red-500 hover:text-red-600 inline-flex items-center gap-1"
+                          >
+                            <XCircle className="w-3 h-3" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-2">
+                <div className="flex justify-end gap-2.5 pt-1">
                   {editingId && (
                     <button
                       type="button"
                       onClick={resetForm}
-                      className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] transition"
+                      className="h-9 px-4 rounded-lg text-sm font-medium bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] transition-colors"
                     >
                       Cancel
                     </button>
@@ -275,83 +390,16 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition-colors disabled:opacity-50"
                   >
-                    {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {editingId ? "Update Category" : "Add Category"}
+                    {isSaving && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    {editingId ? "Save changes" : "Add category"}
                   </button>
                 </div>
               </div>
             </form>
-
-            <hr className="border-[var(--color-border-strong)]" />
-
-            {/* Category List */}
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
-                Existing Categories
-              </h3>
-
-              {isLoading ? (
-                <div className="flex justify-center py-6">
-                  <Loader2 className="w-5 h-5 animate-spin text-[var(--color-brand-primary)]" />
-                </div>
-              ) : categories.length === 0 ? (
-                <p className="text-center text-[var(--color-text-muted)] text-sm py-6">
-                  No categories found. Create one above.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {categories.map((category) => (
-                    <div
-                      key={category.id}
-                      className="flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 flex-1 overflow-hidden">
-                        <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] overflow-hidden">
-                          {category.image ? (
-                            <img
-                              src={category.image}
-                              alt={category.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <ImageIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
-                          )}
-                        </div>
-                        <div className="flex flex-col overflow-hidden">
-                          <p className="text-sm text-[var(--color-text-primary)] truncate">
-                            {category.name}
-                          </p>
-                          {category.description && (
-                            <p className="text-xs text-[var(--color-text-secondary)] truncate">
-                              {category.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <button
-                          onClick={() => handleEdit(category)}
-                          className="p-2 rounded-lg hover:bg-[var(--color-bg-secondary)] transition text-[var(--color-text-secondary)]"
-                          aria-label="Edit category"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => openDeleteModal(category)}
-                          className="p-2 rounded-lg hover:bg-red-500/10 transition text-red-500"
-                          aria-label="Delete category"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </div>
@@ -362,14 +410,14 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         onConfirm={() => {
           if (categoryToDelete) handleDelete(categoryToDelete.id);
         }}
-        title="Delete Category"
+        title="Delete category"
         description={
           <>
-            Are you sure you want to delete{" "}
+            Delete{" "}
             <span className="font-medium text-[var(--color-text-primary)]">
               {categoryToDelete?.name}
             </span>
-            ? This action is irreversible and cannot be undone.
+            ? This can't be undone.
           </>
         }
         confirmText="Delete"
@@ -379,6 +427,39 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         error={deleteError}
         icon={<Trash2 className="w-5 h-5" />}
       />
+
+      <style jsx>{`
+        .modal-backdrop {
+          animation: fade-in 0.15s ease-out;
+        }
+        .modal-sheet {
+          animation: sheet-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        @keyframes sheet-in {
+          from {
+            opacity: 0;
+            transform: translateY(16px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .modal-backdrop,
+          .modal-sheet {
+            animation: none;
+          }
+        }
+      `}</style>
     </div>
   );
 };

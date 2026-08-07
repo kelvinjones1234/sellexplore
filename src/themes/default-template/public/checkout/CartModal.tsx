@@ -4,8 +4,14 @@ import React, { useEffect, useState } from "react";
 import { X, CheckCircle2, Loader2 } from "lucide-react";
 import { useCart } from "@/src/context/CartContext";
 import { formatNaira } from "../product";
-import { apiClient, cartApi } from "./cartApi";
+import { getPublicDeliveryAreas } from "@/src/actions/publicStoreActions";
 import {
+  applyCouponAction,
+  createCustomerAction,
+  createOrderAction,
+  verifyPaymentAction,
+} from "@/src/actions/checkout.actions";
+import { 
   CalculatedCartItem,
   CheckoutStep,
   CouponData,
@@ -72,15 +78,26 @@ export default function CartModal({
 
   useEffect(() => {
     if (!isOpen || !storeSlug) return;
+    
     let cancelled = false;
-    apiClient
-      .getDeliveryAreaOptions(storeSlug)
-      .then((areas) => {
-        if (!cancelled) setDeliveryAreas(areas);
-      })
-      .catch(() => {
+
+    const fetchDeliveryAreas = async () => {
+      try {
+        const res = await getPublicDeliveryAreas(storeSlug);
+        if (!cancelled) {
+          if (res.success && res.areas) {
+            setDeliveryAreas(res.areas);
+          } else {
+            setDeliveryAreas([]);
+          }
+        }
+      } catch (err) {
         if (!cancelled) setDeliveryAreas([]);
-      });
+      }
+    };
+
+    fetchDeliveryAreas();
+
     return () => {
       cancelled = true;
     };
@@ -124,7 +141,7 @@ export default function CartModal({
     setCouponLoading(true);
     setCouponError("");
     try {
-      const result = await cartApi.applyCoupon(storeSlug, couponCode);
+      const result = await applyCouponAction(storeSlug, couponCode);
       setCoupon(result);
     } catch (e) {
       setCoupon(null);
@@ -138,7 +155,7 @@ export default function CartModal({
     setBusy(true);
     setError("");
     try {
-      const result = await cartApi.createCustomer({
+      const result = await createCustomerAction({
         storeSlug,
         name: customer.name,
         phone: customer.phone,
@@ -158,7 +175,7 @@ export default function CartModal({
     setBusy(true);
     setError("");
     try {
-      const order = await cartApi.createOrder({
+      const order = await createOrderAction({
         storeSlug,
         items: cart.map((i) => ({
           id: i.id,
@@ -178,7 +195,7 @@ export default function CartModal({
         reference,
       });
       setSuccessOrder(order);
-      await apiClient.verifyPayment(reference);
+      await verifyPaymentAction(reference);
       clearCart();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place your order.");
@@ -330,7 +347,3 @@ export default function CartModal({
     </div>
   );
 }
-
-
-
-

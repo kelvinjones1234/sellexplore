@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronDown, Plus, Check, X } from "lucide-react";
-import FancySelect from "../add-product/components/FancySelect";
 import OptionModal from "./EditOptionModal";
 import { Product, ProductOption, ProductImage, Category } from "../types";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
+import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 
 // --- TYPE FIXES START ---
 interface EditableProductImage extends ProductImage {
@@ -419,11 +419,12 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
               </div>
 
               <div className="relative">
-                <FancySelect
+                <FloatingLabelSelect
                   name="category"
                   options={categories.map((cat) => ({
                     value: cat.id as string,
                     label: cat.name,
+                    image: cat.image || undefined,
                   }))}
                   value={
                     currentProduct.categoryId ||
@@ -432,7 +433,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                       : currentProduct.category) ||
                     ""
                   }
-                  onChange={(val) => updateDetail("categoryId", val)}
+                  onChange={(val) => updateDetail("categoryId", val as string)}
                   placeholder="Select category"
                 />
               </div>
@@ -681,7 +682,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
             isOpen={isOptionModalOpen}
             onClose={closeOptionModal}
             onSave={handleSaveOption}
-            initialOption={currentProduct.options?.[0] || null}
+            initialOption={currentProduct || undefined}
           />
 
           <div className="mt-6 flex justify-end gap-4">

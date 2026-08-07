@@ -30,6 +30,12 @@ model Store {
   description   String?
   location      String
 
+  about         String?
+  phone         String?
+  contactEmail  String?
+  address       String?
+  socialLinks   Json     @default("{}")
+
   ownerId       String
   owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 

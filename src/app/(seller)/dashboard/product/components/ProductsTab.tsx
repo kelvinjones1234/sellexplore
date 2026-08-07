@@ -176,7 +176,6 @@ const ProductsTab: React.FC<{
   };
 
   if (loading) {
-    // Reuses the shared app-wide loader for a consistent loading experience.
     return (
       <PageLoader message="Loading products..." className="min-h-[60vh]" />
     );
@@ -236,7 +235,7 @@ const ProductsTab: React.FC<{
       )}
 
       {/* Mobile List View */}
-      <div className="md:hidden divide-y divide-[var(--color-border-default)]">
+      <div className="md:hidden divide-y divide-[var(--color-border-strong)]">
         {products.length === 0 ? (
           <EmptyState />
         ) : (
@@ -268,10 +267,10 @@ const ProductsTab: React.FC<{
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
+                  <p className="text-[13px] md:text-sm font-medium text-[var(--color-text-primary)] truncate">
                     {product.name}
                   </p>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-[11px] md:text-xs tabular-nums text-[var(--color-text-secondary)] mt-0.5">
                     {formatPrice(product.price, "NGN")}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1.5">
@@ -315,8 +314,11 @@ const ProductsTab: React.FC<{
                   className={checkboxClass}
                 />
               </th>
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)] w-20">
+                Image
+              </th>
               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Item
+                Product
               </th>
               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Quantity
@@ -351,59 +353,64 @@ const ProductsTab: React.FC<{
                       className={checkboxClass}
                     />
                   </td>
+                  {/* Fixed: Separated Image Cell */}
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
-                        {thumbnail ? (
-                          <img
-                            src={thumbnail}
-                            alt={product.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Package className="w-5 h-5 text-[var(--color-text-secondary)]" />
-                        )}
-                      </div>
-                      <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                        {product.name}
-                      </span>
+                    <div className="w-10 h-10 rounded-md overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
+                      {thumbnail ? (
+                        <img
+                          src={thumbnail}
+                          alt={product.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Package className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                      )}
                     </div>
                   </td>
+                  {/* Fixed: Separated Product Name Cell */}
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="inline-flex px-2.5 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                    <span className="text-sm font-medium text-[var(--color-text-primary)]">
+                      {product.name}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
                       {product.quantity}
                     </span>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="text-sm">
+                    <span className="text-sm font-medium tabular-nums text-[var(--color-text-primary)]">
                       {formatPrice(product.price, "NGN")}
                     </span>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="inline-flex px-2.5 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
                       {countOptions(product.options)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <ProductActions
-                      product={product}
-                      variant="desktop"
-                      onDelete={handleDelete}
-                      onDuplicate={handleDuplicate}
-                      onOpenDeleteModal={openSingleDeleteModal}
-                      onOpenEditModal={(product) => {
-                        setProductToEdit(product);
-                        setIsEditModalOpen(true);
-                      }}
-                    />
+                  <td className="px-4 py-3 border-b border-[var(--color-border-default)] text-right">
+                    <div className="flex justify-end">
+                      <ProductActions
+                        product={product}
+                        variant="desktop"
+                        onDelete={handleDelete}
+                        onDuplicate={handleDuplicate}
+                        onOpenDeleteModal={openSingleDeleteModal}
+                        onOpenEditModal={(product) => {
+                          setProductToEdit(product);
+                          setIsEditModalOpen(true);
+                        }}
+                      />
+                    </div>
                   </td>
                 </tr>
               );
             })}
             {products.length === 0 && (
               <tr>
+                {/* Fixed: Updated colSpan to 7 to match new column count */}
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="px-4 py-16 text-center text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]"
                 >
                   <EmptyState />

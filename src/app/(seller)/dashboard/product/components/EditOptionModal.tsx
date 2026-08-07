@@ -472,7 +472,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               <FancySelect
                 name="template"
                 options={templateOptions}
-                value={selectedTemplate}
+                value={selectedTemplate ?? ""}
                 onChange={handleTemplateChange}
                 placeholder="Select a template"
                 margin="mb-0"

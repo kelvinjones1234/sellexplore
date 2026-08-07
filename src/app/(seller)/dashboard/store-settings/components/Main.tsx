@@ -3,7 +3,6 @@
 import React, { useEffect, useState, ChangeEvent } from "react";
 
 import {
-  SettingsIcon,
   StoreIcon,
   CreditCardIcon,
   MapPinIcon,
@@ -17,6 +16,7 @@ import {
 
 import Link from "next/link";
 import PageLoader from "@/src/components/PageLoader";
+import { PaletteIcon } from "lucide-react";
 
 // ─── Dummy API Client ────────────────────────────────────────────
 // Self-contained mock API for images so the app runs without backend
@@ -150,13 +150,13 @@ export default function Main() {
   // === Settings Cards ===
   const settingsCards = [
     {
-      icon: SettingsIcon,
-      title: "Store Configuration",
+      icon: PaletteIcon, // PaletteIcon or LayoutIcon is recommended here instead of SettingsIcon
+      title: "Storefront Appearance",
       description:
-        "Custom color, Opening & closing hours, View modes and Currencies",
-      action: "Manage Configurations",
+        "Storefront customisation, theme, and overall appearance.",
+      action: "Edit Store Design",
       color: "var(--color-brand-primary)",
-      link: "my-store/configurations",
+      link: "store-settings/store-appearance/templates",
     },
     {
       icon: StoreIcon,
@@ -165,7 +165,7 @@ export default function Main() {
         "Basic details, Location details, Social links and Extra info",
       action: "Manage Details",
       color: "var(--color-accent)",
-      link: "my-store/details",
+      link: "/dashboard/store-details",
     },
     {
       icon: CreditCardIcon,
@@ -181,7 +181,7 @@ export default function Main() {
       description: "Set areas you want to with corresponding fees",
       action: "Manage Delivery Areas",
       color: "var(--color-success)",
-      link: "my-store/delivery-location",
+      link: "store-settings/delivery-areas",
     },
     {
       icon: UsersIcon,
@@ -396,8 +396,6 @@ export default function Main() {
           </div>
         </div>
       </div>
-
-     
     </div>
   );
 }

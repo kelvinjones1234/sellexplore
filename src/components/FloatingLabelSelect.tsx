@@ -7,6 +7,7 @@ interface Option {
   value: string | number;
   label: string;
   disabled?: boolean;
+  image?: string;
 }
 
 interface FloatingLabelSelectProps {
@@ -79,7 +80,16 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
           }`}
         >
           {selected ? (
-            <span className="text-[var(--color-body)]">{selected.label}</span>
+            <span className="flex items-center gap-2 text-[var(--color-body)]">
+              {selected.image && (
+                <img
+                  src={selected.image}
+                  alt=""
+                  className="w-5 h-5 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
+                />
+              )}
+              <span className="truncate">{selected.label}</span>
+            </span>
           ) : null}
         </button>
 
@@ -116,13 +126,20 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-4 py-2 text-sm hover:bg-[var(--color-bg-secondary)] ${
+                  className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-[var(--color-bg-secondary)] ${
                     value === opt.value
                       ? "bg-[var(--color-bg-surface)] font-medium"
                       : ""
                   } ${opt.disabled ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
-                  {opt.label}
+                  {opt.image && (
+                    <img
+                      src={opt.image}
+                      alt=""
+                      className="w-6 h-6 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
+                    />
+                  )}
+                  <span className="truncate">{opt.label}</span>
                 </button>
               </li>
             ))}

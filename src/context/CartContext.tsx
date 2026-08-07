@@ -34,6 +34,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const STORAGE_KEY = "shoppingCart";
 
+const EMPTY_CART: CartItem[] = [];
+
 function loadInitialCart(): CartItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -48,7 +50,7 @@ const cartStore = {
   initialized: false,
   listeners: new Set<() => void>(),
   getSnapshot(): CartItem[] {
-    if (typeof window === "undefined") return [];
+    if (typeof window === "undefined") return EMPTY_CART;
     if (!cartStore.initialized) {
       cartStore.initialized = true;
       cartStore.cart = loadInitialCart();
@@ -56,7 +58,7 @@ const cartStore = {
     return cartStore.cart;
   },
   getServerSnapshot(): CartItem[] {
-    return [];
+    return EMPTY_CART;
   },
   subscribe(callback: () => void) {
     cartStore.listeners.add(callback);

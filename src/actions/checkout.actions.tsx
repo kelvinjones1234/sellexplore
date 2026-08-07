@@ -1,0 +1,288 @@
+"use server";
+
+import { prisma } from "@/src/lib/prisma";
+import type {
+  CouponData,
+  OrderItemInput,
+  OrderResult,
+} from "@/src/themes/default-template/public/checkout/types";
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
+async function getStoreId(storeSlug: string) {
+  const store = await prisma.store.findUnique({
+    where: { slug: storeSlug },
+    select: { id: true },
+  });
+
+  if (!store) throw new Error("Store not found.");
+  return store.id;
+}
+
+export async function applyCouponAction(
+  storeSlug: string,
+  code: string,
+): Promise<CouponData> {
+  try {
+    const storeId = await getStoreId(storeSlug);
+
+    if (!code) throw new Error("Coupon code is invalid.");
+
+    const now = new Date();
+    const coupon = await prisma.coupon.findUnique({
+      where: { storeId_code: { storeId, code: code.toUpperCase() } },
+    });
+
+    if (!coupon) throw new Error("Coupon code is invalid.");
+    if (!coupon.is_active || now < coupon.valid_from || now > coupon.valid_until) {
+      throw new Error("This coupon has expired or is inactive.");
+    }
+
+    return {
+      id: coupon.id,
+      code: coupon.code,
+      discount_amount: coupon.discount_amount
+        ? Number(coupon.discount_amount)
+        : null,
+      discount_percentage: coupon.discount_percentage
+        ? Number(coupon.discount_percentage)
+        : null,
+    };
+  } catch (error) {
+    console.error("applyCoupon", error);
+    throw new Error(errorMessage(error, "Failed to apply coupon."));
+  }
+}
+
+export async function createCustomerAction(payload: {
+  storeSlug: string;
+  name: string;
+  phone: string;
+  email?: string;
+  address: string;
+}): Promise<{ customer: { id: string } }> {
+  try {
+    const { storeSlug, name, phone, email, address } = payload;
+
+    if (!storeSlug || !name || !phone || !address) {
+      throw new Error("storeSlug, name, phone and address are required.");
+    }
+
+    const storeId = await getStoreId(storeSlug);
+
+    const existing = await prisma.customer.findFirst({
+      where: { storeId, phone },
+    });
+
+    const customer = existing
+      ? await prisma.customer.update({
+          where: { id: existing.id },
+          data: { name, email: email || null, address },
+        })
+      : await prisma.customer.create({
+          data: {
+            storeId,
+            name,
+            phone,
+            email: email || null,
+            address,
+          },
+        });
+
+    return { customer: { id: customer.id } };
+  } catch (error) {
+    console.error("createCustomer", error);
+    throw new Error(errorMessage(error, "Could not save your info."));
+  }
+}
+
+export async function createOrderAction(payload: {
+  storeSlug: string;
+  items: OrderItemInput[];
+  customerId: string;
+  deliveryAreaId?: string;
+  couponId?: string;
+  recipientType?: string;
+  orderNotes?: string;
+  reference?: string;
+}): Promise<OrderResult> {
+  try {
+    const {
+      storeSlug,
+      items,
+      customerId,
+      deliveryAreaId,
+      couponId,
+      recipientType,
+      orderNotes,
+      reference,
+    } = payload;
+
+    if (!storeSlug || !items?.length || !customerId) {
+      throw new Error("storeSlug, items and customerId are required.");
+    }
+
+    const storeId = await getStoreId(storeSlug);
+
+    if (reference) {
+      const existing = await prisma.order.findUnique({
+        where: { reference },
+      });
+      if (existing) {
+        return {
+          id: existing.id,
+          reference: existing.reference,
+          status: existing.status,
+          paymentStatus: existing.paymentStatus,
+          subtotal: String(existing.subtotal),
+          discount: String(existing.discount),
+          deliveryFee: String(existing.deliveryFee),
+          total: String(existing.total),
+        };
+      }
+    }
+
+    const productIds = items.map((i) => i.id);
+    const products = await prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, price: true, discountPrice: true, quantity: true },
+    });
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    let subtotal = 0;
+    const orderItems = items.map((item) => {
+      const product = productMap.get(item.id);
+      if (!product) throw new Error(`Product ${item.id} not found`);
+      if (product.quantity < item.quantity)
+        throw new Error(`Insufficient stock for ${item.id}`);
+
+      const price = product.discountPrice
+        ? Number(product.discountPrice)
+        : Number(product.price);
+      const lineTotal = price * item.quantity;
+      subtotal += lineTotal;
+
+      return {
+        productId: product.id,
+        option: item.option || null,
+        quantity: item.quantity,
+        price: product.price,
+        discountPrice: product.discountPrice,
+      };
+    });
+
+    let discount = 0;
+    if (couponId) {
+      const coupon = await prisma.coupon.findUnique({
+        where: { id: couponId },
+      });
+      if (coupon) {
+        if (coupon.discount_amount) {
+          discount = Number(coupon.discount_amount);
+        } else if (coupon.discount_percentage) {
+          discount = (subtotal * Number(coupon.discount_percentage)) / 100;
+        }
+      }
+    }
+
+    const deliveryFee = deliveryAreaId
+      ? await prisma.deliveryArea
+          .findUnique({ where: { id: deliveryAreaId } })
+          .then((area) => Number(area?.deliveryFee ?? 0))
+      : 0;
+
+    const total = Math.max(0, subtotal - discount) + deliveryFee;
+
+    const order = await prisma.order.create({
+      data: {
+        reference: reference || null,
+        status: "pending",
+        recipientType: recipientType || "home",
+        orderNotes: orderNotes || null,
+        subtotal: subtotal.toFixed(2),
+        discount: discount.toFixed(2),
+        deliveryFee: deliveryFee.toFixed(2),
+        total: total.toFixed(2),
+        storeId,
+        customerId,
+        deliveryAreaId: deliveryAreaId || null,
+        couponId: couponId || null,
+        items: { create: orderItems },
+      },
+      include: { items: true },
+    });
+
+    for (const item of orderItems) {
+      await prisma.product.update({
+        where: { id: item.productId },
+        data: { quantity: { decrement: item.quantity } },
+      });
+    }
+
+    return {
+      id: order.id,
+      reference: order.reference,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      subtotal: String(order.subtotal),
+      discount: String(order.discount),
+      deliveryFee: String(order.deliveryFee),
+      total: String(order.total),
+    };
+  } catch (error) {
+    console.error("createOrder", error);
+    throw new Error(errorMessage(error, "Could not place your order."));
+  }
+}
+
+export async function verifyPaymentAction(
+  reference: string,
+): Promise<{ success: boolean }> {
+  try {
+    if (!reference) throw new Error("reference is required.");
+
+    const order = await prisma.order.findUnique({
+      where: { reference },
+      select: { id: true, paymentStatus: true, status: true },
+    });
+
+    if (!order) throw new Error("Order not found.");
+
+    if (order.paymentStatus === "paid") {
+      return { success: true };
+    }
+
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
+    if (!PAYSTACK_SECRET) {
+      throw new Error("PAYSTACK_SECRET_KEY is not configured.");
+    }
+
+    const response = await fetch(
+      `https://api.paystack.co/transaction/verify/${reference}`,
+      { headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` } },
+    );
+
+    if (!response.ok) {
+      throw new Error("Payment verification failed.");
+    }
+
+    const data = await response.json();
+    const success = data?.status === true && data?.data?.status === "success";
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        paymentStatus: success ? "paid" : "failed",
+        status: success ? "processing" : "pending",
+      },
+    });
+
+    return { success };
+  } catch (error) {
+    console.error("verifyPayment", error);
+    throw new Error(errorMessage(error, "Payment verification failed."));
+  }
+}

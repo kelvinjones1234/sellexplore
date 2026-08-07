@@ -1,405 +1,24 @@
-// "use client";
-
-// import React, { useState, useEffect } from "react";
-// import { Trash2, Edit, Loader2 } from "lucide-react";
-// import { apiClient } from "../api";
-// import { toast } from "react-toastify";
-// import CouponModal from "./AddCouponModal";
-
-// interface Coupon {
-//   id: number;
-//   code: string;
-//   discount_amount: string | null;
-//   discount_percentage: string | null;
-//   valid_from: string;
-//   valid_until: string;
-//   is_active: boolean;
-//   created_at: string;
-//   updated_at: string;
-//   products: number[];
-// }
-
-// interface CouponFormData {
-//   code: string;
-//   discount_amount: string;
-//   discount_percentage: string;
-//   valid_from: string;
-//   valid_until: string;
-//   is_active: boolean;
-//   products: number[];
-// }
-
-// interface CouponsTabProps {
-//   itemsPerPage: number;
-//   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
-//   searchQuery: string;
-// }
-
-// const CouponsTab: React.FC<CouponsTabProps> = ({
-//   itemsPerPage,
-//   setItemsPerPage,
-//   searchQuery,
-// }) => {
-//   const [coupons, setCoupons] = useState<Coupon[]>([]);
-//   const [loading, setLoading] = useState<boolean>(true);
-//   const [error, setError] = useState<string | null>(null);
-//   const [page, setPage] = useState<number>(1);
-//   const [total, setTotal] = useState<number>(0);
-//   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-//   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
-
-//   const fetchCoupons = async () => {
-//     try {
-//       setLoading(true);
-//       setError(null);
-//       const data = await apiClient.getCoupons(page, searchQuery, itemsPerPage);
-
-//       // FIX: Access .results to get the array from the paginated object
-//       setCoupons(data.results || []);
-
-//       setTotal(data.count || 0);
-//     } catch (err: any) {
-//       const errorMessage = err.message || "Failed to fetch coupons";
-//       setError(errorMessage);
-//       toast.error(errorMessage);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const fetchCouponForEdit = async (id: number) => {
-//     try {
-//       setLoading(true);
-//       const coupon = await apiClient.getCoupon(id);
-//       setSelectedCoupon(coupon);
-//       setIsModalOpen(true);
-//     } catch (err: any) {
-//       toast.error(err.message || "Failed to fetch coupon details");
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   useEffect(() => {
-//     fetchCoupons();
-//   }, [page, searchQuery, itemsPerPage]);
-
-//   const handleSaveCoupon = async (data: CouponFormData) => {
-//     try {
-//       const formData = new FormData();
-//       formData.append("code", data.code);
-//       if (data.discount_amount)
-//         formData.append("discount_amount", data.discount_amount);
-//       if (data.discount_percentage)
-//         formData.append("discount_percentage", data.discount_percentage);
-//       formData.append("valid_from", data.valid_from);
-//       formData.append("valid_until", data.valid_until);
-//       formData.append("is_active", data.is_active.toString());
-//       data.products.forEach((id) => formData.append("products", id.toString()));
-
-//       if (selectedCoupon) {
-//         const updatedCoupon = await apiClient.updateCoupon(
-//           selectedCoupon.id,
-//           formData
-//         );
-//         setCoupons((prev) =>
-//           prev.map((c) => (c.id === selectedCoupon.id ? updatedCoupon : c))
-//         );
-//         toast.success("Coupon updated successfully!");
-//       } else {
-//         const newCoupon = await apiClient.createCoupon(formData);
-//         setCoupons((prev) => [newCoupon, ...prev]);
-//         setTotal((prev) => prev + 1);
-//         toast.success("Coupon created successfully!");
-//       }
-//     } catch (err: any) {
-//       throw new Error(err.message || "Failed to save coupon");
-//     }
-//   };
-
-//   const handleDeleteCoupon = async (id: number) => {
-//     try {
-//       await apiClient.deleteCoupon(id);
-//       setCoupons((prev) => prev.filter((c) => c.id !== id));
-//       setTotal((prev) => prev - 1);
-//       toast.success("Coupon deleted successfully!");
-//     } catch (err: any) {
-//       toast.error(err.message || "Failed to delete coupon");
-//     }
-//   };
-
-//   const formatDate = (date: string) => {
-//     return new Date(date).toLocaleString("en-US", {
-//       year: "numeric",
-//       month: "short",
-//       day: "numeric",
-//       hour: "2-digit",
-//       minute: "2-digit",
-//     });
-//   };
-
-//   const formatDiscount = (coupon: Coupon) => {
-//     return coupon.discount_amount
-//       ? `${parseFloat(coupon.discount_amount).toFixed(2)}`
-//       : `${coupon.discount_percentage}%`;
-//   };
-
-//   const totalPages = Math.ceil(total / itemsPerPage);
-
-//   if (loading) {
-//     return (
-//       <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
-//         <div className="flex flex-col items-center gap-4">
-//           <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-//           <span className="text-[var(--color-text-secondary)] font-medium">
-//             Loading coupon...
-//           </span>
-//         </div>
-//       </div>
-//     );
-//   }
-
-//   if (error) {
-//     return (
-//       <div className="p-8 text-center">
-//         <p className="text-red-500 mb-4">Error: {error}</p>
-//         <button
-//           onClick={fetchCoupons}
-//           className="px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg hover:bg-[var(--color-primary-hover)] transition-colors"
-//         >
-//           Retry
-//         </button>
-//       </div>
-//     );
-//   }
-
-//   return (
-//     <div>
-//       <div className="md:hidden divide-y divide-[var(--color-border-default)] px-4">
-//         {coupons.length > 0 ? (
-//           coupons.map((coupon) => (
-//             <div
-//               key={coupon.id}
-//               className="flex items-center justify-between py-4"
-//             >
-//               <div className="flex items-center gap-3">
-//                 <div className="text-xs">
-//                   <p className="font-medium">{coupon.code}</p>
-//                   <p className="text-[var(--color-text-secondary)]">
-//                     {formatDiscount(coupon)}
-//                   </p>
-//                   <p className="text-[var(--color-text-secondary)]">
-//                     Valid: {formatDate(coupon.valid_from)} -{" "}
-//                     {formatDate(coupon.valid_until)}
-//                   </p>
-//                 </div>
-//               </div>
-//               <div className="flex flex-col items-end gap-1">
-//                 <div className="flex items-center gap-2">
-//                   <button
-//                     onClick={() => fetchCouponForEdit(coupon.id)}
-//                     className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
-//                   >
-//                     <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
-//                   </button>
-//                   <button
-//                     onClick={() => handleDeleteCoupon(coupon.id)}
-//                     className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
-//                   >
-//                     <Trash2 className="w-4 h-4 text-red-500" />
-//                   </button>
-//                 </div>
-//                 <span
-//                   className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
-//                     coupon.is_active
-//                       ? "bg-green-100 text-green-800"
-//                       : "bg-gray-100 text-gray-800"
-//                   }`}
-//                 >
-//                   {coupon.is_active ? "Active" : "Inactive"}
-//                 </span>
-//               </div>
-//             </div>
-//           ))
-//         ) : (
-//           <div className="p-4 text-center text-sm text-[var(--color-text-secondary)]">
-//             No coupons found
-//           </div>
-//         )}
-//       </div>
-
-//       <div className="hidden md:block overflow-x-auto">
-//         <table className="w-full min-w-[800px]">
-//           <thead>
-//             <tr>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Code
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Discount
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Valid From
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Valid Until
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Products
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Status
-//               </th>
-//               <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
-//                 Actions
-//               </th>
-//             </tr>
-//           </thead>
-//           <tbody className="divide-y divide-[var(--color-border-default)] text-[var(--color-text-secondary)]">
-//             {coupons.length > 0 ? (
-//               coupons.map((coupon) => (
-//                 <tr
-//                   key={coupon.id}
-//                   className="hover:bg-[var(--color-bg-surface)] transition-colors"
-//                 >
-//                   <td className="px-4 py-4">
-//                     <span className="text-sm">{coupon.code}</span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <span className="text-sm">{formatDiscount(coupon)}</span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <span className="text-sm">
-//                       {formatDate(coupon.valid_from)}
-//                     </span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <span className="text-sm">
-//                       {formatDate(coupon.valid_until)}
-//                     </span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <span className="text-sm">{coupon.products.length}</span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <span
-//                       className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
-//                         coupon.is_active
-//                           ? "bg-green-100 text-green-800"
-//                           : "bg-gray-100 text-gray-800"
-//                       }`}
-//                     >
-//                       {coupon.is_active ? "Active" : "Inactive"}
-//                     </span>
-//                   </td>
-//                   <td className="px-4 py-4">
-//                     <div className="flex gap-2">
-//                       <button
-//                         onClick={() => fetchCouponForEdit(coupon.id)}
-//                         className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
-//                       >
-//                         <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
-//                       </button>
-//                       <button
-//                         onClick={() => handleDeleteCoupon(coupon.id)}
-//                         className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
-//                       >
-//                         <Trash2 className="w-4 h-4 text-red-500" />
-//                       </button>
-//                     </div>
-//                   </td>
-//                 </tr>
-//               ))
-//             ) : (
-//               <tr>
-//                 <td
-//                   colSpan={7}
-//                   className="px-4 py-4 text-center text-sm text-[var(--color-text-secondary)]"
-//                 >
-//                   No coupons found
-//                 </td>
-//               </tr>
-//             )}
-//           </tbody>
-//         </table>
-//       </div>
-
-//       <div className="flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-strong)] gap-4">
-//         {/* Items per page selector */}
-//         <div className="flex items-center gap-2">
-//           <span className="text-sm text-[var(--color-text-secondary)]">
-//             Items per page:
-//           </span>
-//           <select
-//             value={itemsPerPage}
-//             onChange={(e) => {
-//               const newSize = Number(e.target.value);
-//               setItemsPerPage(newSize);
-//               setPage(1);
-//             }}
-//             className="border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] rounded-md px-2 py-1 text-sm text-[var(--color-text-primary)]"
-//           >
-//             <option value={10}>10</option>
-//             <option value={20}>20</option>
-//             <option value={50}>50</option>
-//             <option value={100}>100</option>
-//           </select>
-//         </div>
-
-//         {/* Pagination controls */}
-//         <div className="flex items-center gap-4">
-//           <button
-//             onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-//             disabled={page === 1}
-//             className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:text-[var(--color-text-secondary)] rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-//           >
-//             Previous
-//           </button>
-
-//           <span className="text-sm text-[var(--color-text-secondary)]">
-//             Page {page} of {totalPages}
-//           </span>
-
-//           <button
-//             onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-//             disabled={page === totalPages}
-//             className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:text-[var(--color-text-secondary)] rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-//           >
-//             Next
-//           </button>
-//         </div>
-//       </div>
-
-//       <CouponModal
-//         isOpen={isModalOpen}
-//         onClose={() => {
-//           setIsModalOpen(false);
-//           setSelectedCoupon(null);
-//         }}
-//         onSave={handleSaveCoupon}
-//         coupon={selectedCoupon}
-//       />
-//     </div>
-//   );
-// };
-
-// export default CouponsTab;
-
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Trash2, Edit, Loader2 } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Trash2, Edit, Package } from "lucide-react";
 import { useToast } from "@/src/context/ToastContext"; // Adjusted import path
 import CouponModal from "./AddCouponModal";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
+import PageLoader from "@/src/components/PageLoader";
 import {
   getCouponsAction,
   getCouponAction,
   deleteCouponAction,
+  deleteCouponsBulkAction,
   type CouponDTO,
 } from "@/src/actions/coupon.actions";
 
 type Coupon = CouponDTO;
+
+type DeleteTarget =
+  | { kind: "single"; coupon: Coupon }
+  | { kind: "bulk"; ids: string[] };
 
 interface CouponsTabProps {
   itemsPerPage: number;
@@ -423,7 +42,26 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   const [total, setTotal] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
-  const [couponToDelete, setCouponToDelete] = useState<Coupon | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const checkboxClass =
+    "h-4 w-4 rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] accent-[var(--color-brand-primary)] cursor-pointer focus:ring-1 focus:ring-[var(--color-brand-primary)] focus:outline-none";
+
+  const allSelected =
+    coupons.length > 0 && coupons.every((c) => selectedIds.includes(c.id));
+  const someSelected =
+    coupons.some((c) => selectedIds.includes(c.id)) && !allSelected;
+  const selectedCount = selectedIds.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
 
   const fetchCoupons = async () => {
     try {
@@ -501,19 +139,95 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   };
 
   const handleDeleteCoupon = async (id: string) => {
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
       await deleteCouponAction(id);
       setCoupons((prev) => prev.filter((c) => c.id !== id));
       setTotal((prev) => prev - 1);
-      setCouponToDelete(null);
+      setSelectedIds((prev) => prev.filter((cid) => cid !== id));
+      setDeleteTarget(null);
       showToast("Success", "Coupon deleted successfully!", "success");
     } catch (err: unknown) {
-      setCouponToDelete(null);
-      showToast(
-        "Error",
+      setDeleteError(
         err instanceof Error ? err.message : "Failed to delete coupon",
-        "error",
       );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // --- Selection Handlers ---
+  const toggleRow = (id: string, checked: boolean) => {
+    setSelectedIds((prev) =>
+      checked ? [...prev, id] : prev.filter((cid) => cid !== id),
+    );
+  };
+
+  const toggleAll = () => {
+    if (allSelected) {
+      const pageIds = new Set(coupons.map((c) => c.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
+    } else {
+      const pageIds = coupons.map((c) => c.id);
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const clearSelection = () => setSelectedIds([]);
+
+  // --- Delete Handlers ---
+  const openSingleDeleteModal = (coupon: Coupon) => {
+    setDeleteError(null);
+    setDeleteTarget({ kind: "single", coupon });
+  };
+
+  const openBulkDeleteModal = () => {
+    if (selectedIds.length === 0) return;
+    setDeleteError(null);
+    setDeleteTarget({ kind: "bulk", ids: [...selectedIds] });
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.kind === "bulk") {
+      handleBulkDelete(deleteTarget.ids);
+    } else {
+      handleDeleteCoupon(deleteTarget.coupon.id);
+    }
+  };
+
+  const handleBulkDelete = async (ids: string[]) => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const result = await deleteCouponsBulkAction(ids);
+      if (!result.success) {
+        setDeleteError(result.error || "Failed to delete coupons");
+        return;
+      }
+      showToast(
+        "Deleted",
+        `${result.deletedCount} ${
+          result.deletedCount === 1 ? "coupon" : "coupons"
+        } deleted successfully`,
+        "success",
+      );
+      setDeleteTarget(null);
+      setSelectedIds([]);
+      await fetchCoupons();
+    } catch (err: unknown) {
+      setDeleteError(
+        err instanceof Error ? err.message : "Failed to delete coupons",
+      );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -536,25 +250,24 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   const totalPages = Math.ceil(total / itemsPerPage);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-          <span className="text-[var(--color-text-secondary)] font-medium">
-            Loading coupon...
-          </span>
-        </div>
-      </div>
-    );
+    return <PageLoader message="Loading coupons..." className="min-h-[60vh]" />;
   }
 
   if (error) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-red-500 mb-4">Error: {error}</p>
+      <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
+          <Package className="h-6 w-6 text-[var(--color-danger)]" />
+        </div>
+        <div>
+          <p className="text-[var(--color-text-primary)] font-medium mb-1">
+            Couldn&apos;t load coupons
+          </p>
+          <p className="text-[var(--color-text-secondary)] text-sm">{error}</p>
+        </div>
         <button
           onClick={fetchCoupons}
-          className="px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg hover:bg-[var(--color-primary-hover)] transition-colors"
+          className="px-4 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-colors"
         >
           Retry
         </button>
@@ -564,17 +277,55 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
 
   return (
     <div>
-      <div className="md:hidden divide-y divide-[var(--color-border-default)] px-4">
+      {/* Bulk Selection Toolbar */}
+      {selectedCount > 0 && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
+          <span className="text-sm text-[var(--color-text-secondary)]">
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {selectedCount}
+            </span>{" "}
+            {selectedCount === 1 ? "coupon selected" : "coupons selected"}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={clearSelection}
+              disabled={isDeleting}
+              className="px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors disabled:opacity-50"
+            >
+              Clear
+            </button>
+            <button
+              onClick={openBulkDeleteModal}
+              disabled={isDeleting}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Bulk Delete
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="md:hidden divide-y divide-[var(--color-border-strong)]">
         {coupons.length > 0 ? (
           coupons.map((coupon) => (
             <div
               key={coupon.id}
-              className="flex items-center justify-between py-4"
+              className="flex items-center justify-between px-4 py-4"
             >
-              <div className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(coupon.id)}
+                onChange={(e) => toggleRow(coupon.id, e.target.checked)}
+                aria-label={`Select ${coupon.code}`}
+                className={`${checkboxClass} mr-3`}
+              />
+              <div className="flex items-center gap-3 flex-1 min-w-0">
                 <div className="text-xs">
-                  <p className="font-medium">{coupon.code}</p>
-                  <p className="text-[var(--color-text-secondary)]">
+                  <p className="font-medium text-[var(--color-text-primary)]">
+                    {coupon.code}
+                  </p>
+                  <p className="text-[var(--color-text-secondary)] tabular-nums">
                     {formatDiscount(coupon)}
                   </p>
                   <p className="text-[var(--color-text-secondary)]">
@@ -587,22 +338,22 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => fetchCouponForEdit(coupon.id)}
-                    className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
+                    className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                   >
-                    <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                    <Edit className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => setCouponToDelete(coupon)}
-                    className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
+                    onClick={() => openSingleDeleteModal(coupon)}
+                    className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
                   >
-                    <Trash2 className="w-4 h-4 text-red-500" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
                 <span
-                  className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                  className={`inline-flex px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium border ${
                     coupon.is_active
-                      ? "bg-green-100 text-green-800"
-                      : "bg-gray-100 text-gray-800"
+                      ? "bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-border-strong)]"
+                      : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]"
                   }`}
                 >
                   {coupon.is_active ? "Active" : "Inactive"}
@@ -611,89 +362,114 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
             </div>
           ))
         ) : (
-          <div className="p-4 text-center text-sm text-[var(--color-text-secondary)]">
-            No coupons found
-          </div>
+          <EmptyState />
         )}
       </div>
 
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full min-w-[800px]">
-          <thead>
+      <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
+        <table className="w-full min-w-[800px] border-separate border-spacing-0">
+          <thead className="sticky top-0 z-10">
             <tr>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="sticky left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAll}
+                  aria-label="Select all coupons"
+                  className={checkboxClass}
+                />
+              </th>
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Code
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Discount
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Valid From
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Valid Until
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Products
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Status
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)]">
+              <th className="text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--color-border-default)] text-[var(--color-text-secondary)]">
+          <tbody className="text-[var(--color-text-secondary)]">
             {coupons.length > 0 ? (
               coupons.map((coupon) => (
                 <tr
                   key={coupon.id}
-                  className="hover:bg-[var(--color-bg-surface)] transition-colors"
+                  className="hover:bg-[var(--color-bg-surface)] group transition-colors"
                 >
-                  <td className="px-4 py-4">
-                    <span className="text-sm">{coupon.code}</span>
+                  <td className="sticky left-0 z-20 w-12 px-4 py-4 bg-[var(--color-bg-primary)] group-hover:bg-[var(--color-bg-surface)] border-b border-r border-[var(--color-border-default)]">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(coupon.id)}
+                      onChange={(e) =>
+                        toggleRow(coupon.id, e.target.checked)
+                      }
+                      aria-label={`Select ${coupon.code}`}
+                      className={checkboxClass}
+                    />
                   </td>
-                  <td className="px-4 py-4">
-                    <span className="text-sm">{formatDiscount(coupon)}</span>
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
+                    <span className="text-sm font-medium text-[var(--color-text-primary)]">
+                      {coupon.code}
+                    </span>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
+                    <span className="text-sm tabular-nums">
+                      {formatDiscount(coupon)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
                     <span className="text-sm">
                       {formatDate(coupon.valid_from)}
                     </span>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
                     <span className="text-sm">
                       {formatDate(coupon.valid_until)}
                     </span>
                   </td>
-                  <td className="px-4 py-4">
-                    <span className="text-sm">{coupon.products.length}</span>
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                      {coupon.products.length}
+                    </span>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
                     <span
-                      className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                      className={`inline-flex px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium border ${
                         coupon.is_active
-                          ? "bg-green-100 text-green-800"
-                          : "bg-gray-100 text-gray-800"
+                          ? "bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-success)]/20"
+                          : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]"
                       }`}
                     >
                       {coupon.is_active ? "Active" : "Inactive"}
                     </span>
                   </td>
-                  <td className="px-4 py-4">
-                    <div className="flex gap-2">
+                  <td className="px-4 py-4 border-b border-[var(--color-border-default)] text-right">
+                    <div className="flex justify-end gap-2">
                       <button
                         onClick={() => fetchCouponForEdit(coupon.id)}
-                        className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
+                        className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                       >
-                        <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                        <Edit className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => setCouponToDelete(coupon)}
-                        className="p-1.5 hover:bg-red-50 rounded-md transition-colors"
+                        onClick={() => openSingleDeleteModal(coupon)}
+                        className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
                       >
-                        <Trash2 className="w-4 h-4 text-red-500" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </td>
@@ -702,10 +478,10 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
             ) : (
               <tr>
                 <td
-                  colSpan={7}
-                  className="px-4 py-4 text-center text-sm text-[var(--color-text-secondary)]"
+                  colSpan={8}
+                  className="px-4 py-16 text-center text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]"
                 >
-                  No coupons found
+                  <EmptyState />
                 </td>
               </tr>
             )}
@@ -713,10 +489,10 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-strong)] gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
         {/* Items per page selector */}
         <div className="flex items-center gap-2">
-          <span className="text-sm text-[var(--color-text-secondary)]">
+          <span className="text-xs text-[var(--color-text-secondary)]">
             Items per page:
           </span>
           <select
@@ -726,7 +502,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
               setItemsPerPage(newSize);
               setPage(1);
             }}
-            className="border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] rounded-md px-2 py-1 text-sm text-[var(--color-text-primary)]"
+            className="border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] rounded px-2 py-1 text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
           >
             <option value={10}>10</option>
             <option value={20}>20</option>
@@ -736,23 +512,30 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         </div>
 
         {/* Pagination controls */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
             disabled={page === 1}
-            className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:text-[var(--color-text-secondary)] rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Previous
           </button>
 
-          <span className="text-sm text-[var(--color-text-secondary)]">
-            Page {page} of {totalPages}
+          <span className="text-xs text-[var(--color-text-secondary)] px-2">
+            Page{" "}
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {page}
+            </span>{" "}
+            of{" "}
+            <span className="font-medium text-[var(--color-text-primary)]">
+              {totalPages || 1}
+            </span>
           </span>
 
           <button
             onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-            disabled={page === totalPages}
-            className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] hover:text-[var(--color-text-secondary)] rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={page === totalPages || totalPages === 0}
+            className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Next
           </button>
@@ -771,26 +554,46 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
       />
 
       <ConfirmationModal
-        isOpen={!!couponToDelete}
-        onClose={() => setCouponToDelete(null)}
-        onConfirm={() => {
-          if (couponToDelete) return handleDeleteCoupon(couponToDelete.id);
-        }}
-        title="Delete Coupon"
+        isOpen={!!deleteTarget}
+        onClose={closeDeleteModal}
+        onConfirm={confirmDelete}
+        title={deleteTarget?.kind === "bulk" ? "Delete Coupons" : "Delete Coupon"}
         description={
-          <>
-            Are you sure you want to delete{" "}
-            <span className="font-medium text-[var(--color-text-primary)]">
-              {couponToDelete?.code}
-            </span>
-            ? This action is irreversible and cannot be undone.
-          </>
+          deleteTarget?.kind === "bulk" ? (
+            <>
+              Are you sure you want to delete{" "}
+              <span className="font-medium text-[var(--color-text-primary)]">
+                {deleteTarget.ids.length}
+              </span>{" "}
+              {deleteTarget.ids.length === 1 ? "coupon" : "coupons"}? This
+              action is irreversible and cannot be undone.
+            </>
+          ) : (
+            <>
+              Are you sure you want to delete{" "}
+              <span className="font-medium text-[var(--color-text-primary)]">
+                {deleteTarget?.coupon.code}
+              </span>
+              ? This action is irreversible and cannot be undone.
+            </>
+          )
         }
         confirmText="Delete"
         cancelText="Cancel"
+        variant="danger"
+        isLoading={isDeleting}
+        error={deleteError}
+        icon={<Trash2 className="w-5 h-5" />}
       />
     </div>
   );
 };
 
 export default CouponsTab;
+
+const EmptyState: React.FC = () => (
+  <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--color-text-muted)]">
+    <Package className="w-8 h-8 opacity-20" />
+    <p className="text-sm">No coupons found.</p>
+  </div>
+);

@@ -71,7 +71,7 @@ const navLinks = [
     icon: CreditCardIcon,
   },
   {
-    href: "/dashboard/my-store",
+    href: "/dashboard/store-settings",
     label: "Store settings",
     icon: SettingsIcon,
   },

@@ -18,6 +18,14 @@ model User {
   password String
   role     Role   @default(SELLER)
 
+  firstName String?
+  lastName  String?
+  phone     String?
+  bio       String?
+
+  // Preferences for seller notifications, e.g. { "new_order": true }
+  notifications Json @default("{}")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

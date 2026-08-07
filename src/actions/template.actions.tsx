@@ -6,7 +6,7 @@ import { authOptions } from "../lib/auth";
 
 // ─── 1. SAVE STORE CONFIGURATION (Seller saving their design) ───
 export async function saveTemplateConfiguration(
-  templateIdFromUrl: string,
+  templateSlug: string,
   route: string,
   pageName: string,
   layoutPayloadStr: string,
@@ -14,7 +14,7 @@ export async function saveTemplateConfiguration(
 ) {
   try {
     console.log("[saveTemplateConfiguration] Called with:", {
-      templateIdFromUrl,
+      templateSlug,
       route,
       pageName,
     });
@@ -69,12 +69,12 @@ export async function saveTemplateConfiguration(
       where: { storeId: realStoreId },
       update: {
         globalTheme: globalThemePayload,
-        templateId: templateIdFromUrl, // Save the template blueprint they started from
+        templateId: templateSlug, // Save the template slug (registry key) they started from
       },
       create: {
         storeId: realStoreId,
         globalTheme: globalThemePayload,
-        templateId: templateIdFromUrl,
+        templateId: templateSlug,
       },
     });
 

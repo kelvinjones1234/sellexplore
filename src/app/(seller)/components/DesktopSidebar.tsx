@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import LogOutButton from "./LogOutButton";
 import {
   CreditCardIcon,
@@ -15,7 +15,13 @@ import {
   UserIcon,
   TruckIcon,
   ChevronDownIcon,
+  StoreIcon,
 } from "../../../components/icons";
+
+interface SidebarProps {
+  storeName?: string | null;
+  storeLogo?: string | null;
+}
 
 const navLinks = [
   {
@@ -61,19 +67,20 @@ const navLinks = [
     icon: UserIcon,
   },
   {
-    href: "/dashboard/subscription",
-    label: "Subscription",
-    icon: CreditCardIcon,
-  },
-  {
     href: "/dashboard/store-settings",
     label: "Store settings",
     icon: SettingsIcon,
   },
+  {
+    href: "/dashboard/subscription",
+    label: "Subscription",
+    icon: CreditCardIcon,
+  },
 ];
 
-const Sidebar = () => {
+const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
   const pathname = usePathname();
+  const router = useRouter();
   const [openParent, setOpenParent] = useState<string | null>(null);
 
   const getLinkClasses = (isActive: boolean) => {
@@ -98,22 +105,33 @@ const Sidebar = () => {
 
   const toggleParent = (href: string) => {
     setOpenParent((prev) => (prev === href ? null : href));
+    router.push(href);
   };
 
   return (
     <div className="h-screen w-full">
-      {/* Header (Store Name) */}
-      <div className="p-4">
-        <div className="flex items-center p-3 rounded-xl gap-4 bg-[var(--color-bg-secondary)]">
-          <div className="h-10 w-10 bg-[var(--color-brand-primary)] rounded-full"></div>
-          <h2 className="text-[var(--color-text-primary)] font-semibold">
-            Store Name
+      {/* Header (Store Name + Logo) */}
+      <div className="py-4 px-2">
+        <div className="flex items-center p-3 rounded-xl gap-2 bg-[var(--color-bg-secondary)]">
+          {storeLogo ? (
+            <img
+              src={storeLogo}
+              alt={storeName ?? "Store logo"}
+              className="h-10 w-10 rounded-full object-cover"
+            />
+          ) : (
+            <div className="h-10 w-10 bg-[var(--color-brand-primary)] rounded-full flex items-center justify-center">
+              <StoreIcon className="h-5 w-5 text-[var(--color-on-brand)]" />
+            </div>
+          )}
+          <h2 className="text-[var(--color-brand-primary)] font-semibold truncate">
+            {storeName ?? "Store Name"}
           </h2>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="mt-6 px-4">
+      <nav className="mt-6 px-2">
         <div className="space-y-1">
           {navLinks.map(({ href, label, icon: Icon, children }) => {
             // FIX: Added '?? false' to ensure result is always boolean

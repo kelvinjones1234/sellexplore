@@ -10,8 +10,11 @@ export default withAuth(
     // 1. SUBDOMAIN ROUTING (Public Storefronts)
     // ==========================================
     const isLocal = process.env.NODE_ENV === "development";
-    // Change "sellexplore.shop" to your actual production domain
-    const baseDomain = isLocal ? "localhost:3000" : "sellexplore.shop";
+    // Base domain for subdomain storefronts (from env so you can switch
+    // between production and development). Production: sellexplore.shop,
+    // Development: localhost:3000.
+    const baseDomain =
+      process.env.NEXT_PUBLIC_SITE_DOMAIN || (isLocal ? "localhost:3000" : "sellexplore.shop");
 
     // Check if the current request is for a subdomain
     if (

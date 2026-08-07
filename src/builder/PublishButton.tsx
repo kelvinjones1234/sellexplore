@@ -8,9 +8,10 @@ import { sanitizePayload } from "./utils/Sanitize";
 
 interface PublishButtonProps { 
   storeId: string;
+  templateId?: string;
 }
 
-export default function PublishButton({ storeId }: PublishButtonProps) {
+export default function PublishButton({ storeId, templateId }: PublishButtonProps) {
   const [isPublishing, setIsPublishing] = useState(false);
 
   const handlePublish = async () => {
@@ -38,7 +39,7 @@ export default function PublishButton({ storeId }: PublishButtonProps) {
 
       // 5. Send to server
       await saveTemplateConfiguration(
-        storeId,
+        templateId || "default-template",
         "/",
         "Home",
         JSON.stringify(sanitizedLayout || {}),

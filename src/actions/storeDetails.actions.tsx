@@ -27,6 +27,8 @@ async function getAuthStore() {
       contactEmail: true,
       address: true,
       socialLinks: true,
+      logo: true,
+      coverImage: true,
     },
   });
 
@@ -198,5 +200,98 @@ export async function updateStoreDetailsAction(input: UpdateStoreDetailsInput) {
     };
   } catch (error: unknown) {
     return { success: false as const, error: errorMessage(error) };
+  }
+}
+
+// ----------------------------------------------------------------------
+// BRANDING: Logo + Cover Image
+// ----------------------------------------------------------------------
+export interface StoreBrandingData {
+  logo: string | null;
+  coverImage: string | null;
+}
+
+export interface StoreBrandingResult {
+  success: boolean;
+  store?: StoreBrandingData;
+  error?: string;
+}
+
+export async function getStoreBrandingAction(): Promise<StoreBrandingResult> {
+  try {
+    const store = await getAuthStore();
+    return {
+      success: true,
+      store: {
+        logo: store.logo ?? null,
+        coverImage: store.coverImage ?? null,
+      },
+    };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+export async function updateStoreBrandingAction(input: {
+  logo?: string | null;
+  coverImage?: string | null;
+}): Promise<StoreBrandingResult> {
+  try {
+    const { id: storeId } = await getAuthStore();
+
+    const updateData: { logo?: string | null; coverImage?: string | null } = {};
+
+    if (input.logo !== undefined) {
+      updateData.logo = input.logo?.trim() || null;
+    }
+    if (input.coverImage !== undefined) {
+      updateData.coverImage = input.coverImage?.trim() || null;
+    }
+
+    const updated = await prisma.store.update({
+      where: { id: storeId },
+      data: updateData,
+      select: { logo: true, coverImage: true },
+    });
+
+    revalidatePath("/dashboard/store-settings");
+    revalidatePath("/dashboard/store-details");
+
+    return {
+      success: true,
+      store: {
+        logo: updated.logo,
+        coverImage: updated.coverImage,
+      },
+    };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+// ----------------------------------------------------------------------
+// SIDEBAR: Store name + logo (desktop sidebar and mobile menu)
+// ----------------------------------------------------------------------
+export interface DashboardStoreInfo {
+  storeName: string;
+  logo: string | null;
+}
+
+export async function getDashboardStoreInfoAction(): Promise<{
+  success: boolean;
+  store?: DashboardStoreInfo;
+  error?: string;
+}> {
+  try {
+    const store = await getAuthStore();
+    return {
+      success: true,
+      store: {
+        storeName: store.store_name,
+        logo: store.logo ?? null,
+      },
+    };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
   }
 }

@@ -16,85 +16,62 @@ import {
 
 import Link from "next/link";
 import PageLoader from "@/src/components/PageLoader";
-import { PaletteIcon } from "lucide-react";
+import { PaletteIcon, Loader2 } from "lucide-react";
+import { useToast } from "@/src/context/ToastContext";
+import {
+  getStoreBrandingAction,
+  updateStoreBrandingAction,
+} from "@/src/actions/storeDetails.actions";
+import { getApexDomain } from "@/src/lib/site";
 
-// ─── Dummy API Client ────────────────────────────────────────────
-// Self-contained mock API for images so the app runs without backend
+// ─── Image Upload Helper ───────────────────────────────────────────
+// Uploads a file via the shared upload endpoint and returns its URL.
+async function uploadFile(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
 
-const dummyApiClient = {
-  async getCover(): Promise<{ cover_image: string | null }> {
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    // Return null to use the placeholder initially
-    return { cover_image: null };
-  },
+  const response = await fetch("/api/upload", {
+    method: "POST",
+    body: formData,
+  });
 
-  async getLogo(): Promise<{ logo: string | null }> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return { logo: null };
-  },
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data?.error || "Failed to upload image");
+  }
 
-  async updateCover(file: File): Promise<{ cover_image: string }> {
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    // Create a local object URL for the uploaded file
-    return { cover_image: URL.createObjectURL(file) };
-  },
-
-  async updateLogo(file: File): Promise<{ logo: string }> {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return { logo: URL.createObjectURL(file) };
-  },
-};
+  const data = await response.json();
+  if (!data?.url) {
+    throw new Error("Upload succeeded but no URL was returned");
+  }
+  return data.url;
+}
 
 // ─── Component ───────────────────────────────────────────────────
 
 export default function Main() {
+  const { showToast } = useToast();
   const [coverImage, setCoverImage] = useState("/api/placeholder/1200/300");
   const [profileImage, setProfileImage] = useState("/api/placeholder/80/80");
 
   // Loading states
-  const [isFetchingCover, setIsFetchingCover] = useState(false);
-  const [isFetchingLogo, setIsFetchingLogo] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   // === Fetch Functions ===
-  const fetchCoverImage = async () => {
-    setIsFetchingCover(true);
-    try {
-      const coverData = await dummyApiClient.getCover();
-      if (coverData.cover_image) setCoverImage(coverData.cover_image);
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch cover image");
-    } finally {
-      setIsFetchingCover(false);
-    }
-  };
-
-  const fetchLogoImage = async () => {
-    setIsFetchingLogo(true);
-    try {
-      const logoData = await dummyApiClient.getLogo();
-      if (logoData.logo) setProfileImage(logoData.logo);
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch logo");
-    } finally {
-      setIsFetchingLogo(false);
-    }
-  };
-
-  const fetchData = async () => {
+  const fetchBranding = async () => {
     setLoading(true);
     setError(null);
     try {
-      await Promise.all([fetchCoverImage(), fetchLogoImage()]);
+      const result = await getStoreBrandingAction();
+      if (!result.success || !result.store) {
+        throw new Error(result.error || "Failed to load store branding.");
+      }
+      const { logo, coverImage } = result.store;
+      if (logo) setProfileImage(logo);
+      if (coverImage) setCoverImage(coverImage);
     } catch (err: any) {
       setError(err.message || "Failed to load store data.");
     } finally {
@@ -102,18 +79,17 @@ export default function Main() {
     }
   };
 
-  // === Upload Function ===
+  useEffect(() => {
+    fetchBranding();
+  }, []);
+
+  // === Upload + Persist Function ===
   const handleImageUpload = async (
     event: ChangeEvent<HTMLInputElement>,
     type: "logo" | "cover_image",
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("File size exceeds 5MB limit");
-      return;
-    }
     if (!file.type.startsWith("image/")) {
       setError("Please upload an image file");
       return;
@@ -122,23 +98,39 @@ export default function Main() {
     type === "cover_image"
       ? setIsUploadingCover(true)
       : setIsUploadingLogo(true);
-
     setError(null);
 
     try {
-      if (type === "cover_image") {
-        const response = await dummyApiClient.updateCover(file);
-        if (response.cover_image) setCoverImage(response.cover_image);
-      } else {
-        const response = await dummyApiClient.updateLogo(file);
-        if (response.logo) setProfileImage(response.logo);
+      const url = await uploadFile(file);
+
+      const result =
+        type === "cover_image"
+          ? await updateStoreBrandingAction({ coverImage: url })
+          : await updateStoreBrandingAction({ logo: url });
+
+      if (!result.success || !result.store) {
+        throw new Error(result.error || "Failed to save image");
       }
+
+      if (type === "cover_image") {
+        setCoverImage(url);
+      } else {
+        setProfileImage(url);
+      }
+      showToast(
+        "Success",
+        type === "cover_image"
+          ? "Cover image updated successfully"
+          : "Logo updated successfully",
+        "success",
+      );
     } catch (err: any) {
-      setError(
+      const message =
         err instanceof Error
           ? err.message
-          : `Failed to upload ${type === "logo" ? "logo" : "cover image"}`,
-      );
+          : `Failed to upload ${type === "logo" ? "logo" : "cover image"}`;
+      setError(message);
+      showToast("Error", message, "error");
     } finally {
       type === "cover_image"
         ? setIsUploadingCover(false)
@@ -212,7 +204,7 @@ export default function Main() {
         <div className="text-center">
           <p className="text-[var(--color-danger)] mb-4">Error: {error}</p>
           <button
-            onClick={fetchData}
+            onClick={fetchBranding}
             className="px-4 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg hover:bg-[var(--color-brand-hover)]"
           >
             Retry
@@ -246,9 +238,11 @@ export default function Main() {
         >
           <div className="absolute inset-0 bg-black bg-opacity-40"></div>
 
-          {isFetchingCover && (
-            <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+          {isUploadingCover && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                <Loader2 className="w-6 h-6 text-white animate-spin" />
+              </div>
             </div>
           )}
 
@@ -269,12 +263,25 @@ export default function Main() {
         {/* Profile Section */}
         <div className="absolute -bottom-10 left-4 md:left-8">
           <div className="relative">
-            <img
-              src={profileImage}
-              alt="Store Profile"
-              className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-[var(--color-bg-surface)] shadow-lg object-cover"
-            />
-            <label className="absolute bottom-0 right-0 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] p-1.5 rounded-full hover:bg-[var(--color-brand-hover)] cursor-pointer">
+            <div className="relative w-20 h-20 md:w-24 md:h-24">
+              <img
+                src={profileImage}
+                alt="Store Profile"
+                className="w-full h-full rounded-full border-4 border-[var(--color-bg-surface)] shadow-lg object-cover"
+              />
+              {isUploadingLogo && (
+                <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+                </div>
+              )}
+            </div>
+            <label
+              className={`absolute bottom-0 right-0 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] p-1.5 rounded-full hover:bg-[var(--color-brand-hover)] cursor-pointer transition ${
+                isUploadingLogo
+                  ? "opacity-60 pointer-events-none"
+                  : ""
+              }`}
+            >
               <EditIcon className="w-3 h-3" />
               <input
                 type="file"
@@ -307,7 +314,7 @@ export default function Main() {
                       COPY LINK
                     </span>
                     <div className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                      <span>sellexplore.shop/gents</span>
+                      <span>{getApexDomain()}/gents</span>
                       <ExternalLinkIcon className="w-3 h-3" />
                     </div>
                   </div>

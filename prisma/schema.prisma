@@ -11,36 +11,44 @@ enum Role {
   SELLER
 }
 
-model User { 
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role     @default(SELLER)
+model User {
+  id       String @id @default(uuid())
+  name     String
+  email    String @unique
+  password String
+  role     Role   @default(SELLER)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  stores    Store[]
+  stores Store[]
 }
+
 model Store {
-  id            String   @id @default(uuid())
-  store_name    String
-  slug          String   @unique
-  description   String?
-  location      String
+  id          String  @id @default(uuid())
+  store_name  String
+  slug        String  @unique
+  description String?
+  location    String
 
-  about         String?
-  phone         String?
-  contactEmail  String?
-  address       String?
-  socialLinks   Json     @default("{}")
+  about        String?
+  phone        String?
+  contactEmail String?
+  address      String?
+  socialLinks  Json    @default("{}")
 
-  ownerId       String
-  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  logo       String?
+  coverImage String?
 
-  nicheId       String
-  niche         Niche    @relation(fields: [nicheId], references: [id])
+  // Admin-only: controls whether this store is surfaced on the public
+  // Explore page. The seller cannot toggle this.
+  adminFeatured Boolean @default(false)
+
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  nicheId String
+  niche   Niche  @relation(fields: [nicheId], references: [id])
 
   categories    ProductCategory[]
   coupons       Coupon[]
@@ -48,38 +56,38 @@ model Store {
   deliveryAreas DeliveryArea[]
   customers     Customer[]
   orders        Order[]
-  
+
   configuration StoreConfiguration?
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model StoreConfiguration {
-  id            String   @id @default(uuid())
-  storeId       String   @unique
-  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  
-  // The user's customized pages are now attached to the configuration
-  pages         StorePage[] 
-  
-  // What template this store started from (optional, for analytics)
-  templateId    String?
-  
-  // Store-wide custom colors/fonts chosen by the user
-  globalTheme   Json     @default("{}") 
+  id      String @id @default(uuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  // The user's customized pages are now attached to the configuration
+  pages StorePage[]
+
+  // What template this store started from (optional, for analytics)
+  templateId String?
+
+  // Store-wide custom colors/fonts chosen by the user
+  globalTheme Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // ─── UPDATED: Store Pages ───
 model StorePage {
-  id                   String             @id @default(uuid())
-  name                 String             // e.g., "Home", "About"
-  route                String             // e.g., "/", "/about"
-  layout               Json               // Customized JSON AST for this specific store
-  
+  id     String @id @default(uuid())
+  name   String // e.g., "Home", "About"
+  route  String // e.g., "/", "/about"
+  layout Json // Customized JSON AST for this specific store
+
   storeConfigurationId String
   storeConfiguration   StoreConfiguration @relation(fields: [storeConfigurationId], references: [id], onDelete: Cascade)
 
@@ -87,65 +95,61 @@ model StorePage {
   @@unique([storeConfigurationId, route])
 }
 
-
 // ─── NEW: Template Category Model ───
 model TemplateCategory {
-  id          String     @id @default(uuid())
-  name        String     @unique // e.g., "Fashion & Apparel", "Electronics"
-  slug        String     @unique // e.g., "fashion-apparel", "electronics"
+  id          String  @id @default(uuid())
+  name        String  @unique // e.g., "Fashion & Apparel", "Electronics"
+  slug        String  @unique // e.g., "fashion-apparel", "electronics"
   description String?
 
-  templates   Template[]
+  templates Template[]
 
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
-
 
 model Template {
-  id          String   @id @default(uuid())
-  name        String
-  thumbnail   String?
-  isActive    Boolean  @default(true)
-  isPro       Boolean  @default(false)
-  isNew       Boolean  @default(false)
-  
-  categoryId  String?
-  category    TemplateCategory? @relation(fields: [categoryId], references: [id])
+  id        String  @id @default(uuid())
+  name      String
+  slug      String  @unique // Registry key used to look up the theme (e.g. "default-template")
+  thumbnail String?
+  isActive  Boolean @default(true)
+  isPro     Boolean @default(false)
+  isNew     Boolean @default(false)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  categoryId String?
+  category   TemplateCategory? @relation(fields: [categoryId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
-
-
-
 
 // ─── E-COMMERCE DATA (Unchanged) ───
 model Niche {
-  id          String   @id @default(uuid())
-  name        String   @unique
+  id          String @id @default(uuid())
+  name        String @unique
   description String
 
-  stores      Store[]
+  stores Store[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model ProductCategory {
-  id          String    @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
   slug        String
   description String?
-  image       String?   // Added image field here to store the URL
+  image       String? // Added image field here to store the URL
 
-  storeId     String
-  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  products    Product[]
+  products Product[]
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([storeId, name])
   @@unique([storeId, slug])
@@ -153,34 +157,38 @@ model ProductCategory {
 }
 
 model Product {
-  id            String   @id @default(cuid())
-  name          String
-  description   String?
+  id          String  @id @default(cuid())
+  name        String
+  description String?
 
-  price         Decimal  @db.Decimal(10,2)
-  discountPrice Decimal? @db.Decimal(10,2)
+  price         Decimal  @db.Decimal(10, 2)
+  discountPrice Decimal? @db.Decimal(10, 2)
 
-  quantity      Int
+  quantity Int
 
-  availability  Boolean  @default(true)
-  featured      Boolean  @default(false)
-  hotDeal       Boolean  @default(false)
-  recent        Boolean  @default(false)
+  availability Boolean @default(true)
+  featured     Boolean @default(false)
+  hotDeal      Boolean @default(false)
+  recent       Boolean @default(false)
 
-  extraInfo     String?
+  // Admin-only: controls whether this product is surfaced on the public
+  // Explore page. The seller cannot toggle this.
+  adminFeatured Boolean @default(false)
 
-  storeId       String
-  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  extraInfo String?
 
-  categoryId    String
-  category      ProductCategory @relation(fields: [categoryId], references: [id])
-  coupons       Coupon[]
-  images        Image[]
-  options       ProductOption[]
-  orderItems    OrderItem[]
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  categoryId String
+  category   ProductCategory @relation(fields: [categoryId], references: [id])
+  coupons    Coupon[]
+  images     Image[]
+  options    ProductOption[]
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([storeId])
   @@index([categoryId])
@@ -188,62 +196,59 @@ model Product {
 }
 
 model Image {
-  id          String   @id @default(cuid())
+  id String @id @default(cuid())
 
-  url         String
+  url String
 
-  isThumbnail Boolean  @default(false)
-  order       Int      @default(0)
+  isThumbnail Boolean @default(false)
+  order       Int     @default(0)
 
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@map("images")
 }
 
-
 model ProductOption {
-  id           String   @id @default(cuid())
+  id String @id @default(cuid())
 
   // Replaced 'name' and 'values' with 'options' to match your frontend ["Red:100", "Blue:200"]
-  options      String[]
+  options String[]
 
   // New fields to support the Option Templates feature
-  asTemplate   Boolean  @default(false)
+  asTemplate   Boolean @default(false)
   templateName String?
 
-  productId    String
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("product_options")
 }
 
-
-
 // ─── NEW: Coupon Model ───
 model Coupon {
-  id                  String    @id @default(cuid())
+  id                  String   @id @default(cuid())
   code                String
-  discount_amount     Decimal?  @db.Decimal(10,2)
-  discount_percentage Decimal?  @db.Decimal(5,2)
+  discount_amount     Decimal? @db.Decimal(10, 2)
+  discount_percentage Decimal? @db.Decimal(5, 2)
   valid_from          DateTime
   valid_until         DateTime
-  is_active           Boolean   @default(true)
+  is_active           Boolean  @default(true)
 
-  storeId             String
-  store               Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   // Implicit many-to-many relation with Product
-  products            Product[]
-  orders              Order[]
+  products Product[]
+  orders   Order[]
 
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([storeId, code])
   @@index([storeId])
@@ -252,18 +257,18 @@ model Coupon {
 
 // ─── NEW: Checkout Models ───
 model DeliveryArea {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   location    String
-  deliveryFee Decimal  @db.Decimal(10,2)
+  deliveryFee Decimal @db.Decimal(10, 2)
 
-  storeId     String
-  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  orders      Order[]
+  orders Order[]
 
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([storeId, location])
   @@index([storeId])
@@ -278,9 +283,9 @@ model Customer {
   address String
 
   storeId String
-  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  orders  Order[]
+  orders Order[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -290,35 +295,35 @@ model Customer {
 }
 
 model Order {
-  id              String        @id @default(cuid())
-  reference       String?       @unique
-  status          String        @default("pending")
-  recipientType   String        @default("home")
-  orderNotes      String?
+  id            String  @id @default(cuid())
+  reference     String? @unique
+  status        String  @default("pending")
+  recipientType String  @default("home")
+  orderNotes    String?
 
-  subtotal        Decimal       @db.Decimal(10,2)
-  discount        Decimal       @default(0) @db.Decimal(10,2)
-  deliveryFee     Decimal       @default(0) @db.Decimal(10,2)
-  total           Decimal       @db.Decimal(10,2)
-  paymentProvider String?       @default("paystack")
-  paymentStatus   String        @default("pending")
+  subtotal        Decimal @db.Decimal(10, 2)
+  discount        Decimal @default(0) @db.Decimal(10, 2)
+  deliveryFee     Decimal @default(0) @db.Decimal(10, 2)
+  total           Decimal @db.Decimal(10, 2)
+  paymentProvider String? @default("paystack")
+  paymentStatus   String  @default("pending")
 
-  storeId         String
-  store           Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  customerId      String
-  customer        Customer      @relation(fields: [customerId], references: [id])
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
 
-  deliveryAreaId  String?
-  deliveryArea    DeliveryArea? @relation(fields: [deliveryAreaId], references: [id])
+  deliveryAreaId String?
+  deliveryArea   DeliveryArea? @relation(fields: [deliveryAreaId], references: [id])
 
-  couponId        String?
-  coupon          Coupon?       @relation(fields: [couponId], references: [id])
+  couponId String?
+  coupon   Coupon? @relation(fields: [couponId], references: [id])
 
-  items           OrderItem[]
+  items OrderItem[]
 
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([storeId])
   @@index([customerId])
@@ -326,23 +331,49 @@ model Order {
 }
 
 model OrderItem {
-  id            String  @id @default(cuid())
-  option        String?
+  id     String  @id @default(cuid())
+  option String?
 
   quantity      Int
-  price         Decimal @db.Decimal(10,2)
-  discountPrice Decimal? @db.Decimal(10,2)
+  price         Decimal  @db.Decimal(10, 2)
+  discountPrice Decimal? @db.Decimal(10, 2)
 
-  orderId       String
-  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
-  productId     String
-  product       Product @relation(fields: [productId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([orderId])
   @@index([productId])
   @@map("order_items")
+}
+
+// ─── ADMIN: Explore Banners ───
+// Curated by the super admin. Only `isActive` banners are shown on the
+// public Explore page (ordered by `order` ascending).
+model ExploreBanner {
+  id String @id @default(uuid())
+
+  media_type String  @default("image") // "image" | "video"
+  file_url   String
+  caption    String
+  subcaption String?
+  link       String?
+  order      Int     @default(0)
+  is_active  Boolean @default(true)
+
+  caption_color    String? @default("#ffffff")
+  subcaption_color String? @default("#e5e5e5")
+  button_color     String? @default("#ffffff")
+  text_color       String? @default("#111111")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([is_active, order])
+  @@map("explore_banners")
 }

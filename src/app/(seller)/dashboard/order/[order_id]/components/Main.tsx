@@ -25,6 +25,7 @@ import {
   updateOrderStatusAction,
 } from "@/src/actions/order.actions";
 import { useToast } from "@/src/context/ToastContext";
+import PageLoader from "@/src/components/PageLoader";
 import { OrderDetail } from "../../types";
 import Link from "next/link";
 
@@ -189,16 +190,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
   );
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-[var(--color-brand-primary)]" />
-          <span className="text-sm text-[var(--color-text-secondary)]">
-            Loading order…
-          </span>
-        </div>
-      </div>
-    );
+    return <PageLoader message="Loading order..." />;
   }
 
   if (!order || error) {
@@ -239,7 +231,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
     <div className="min-h-screen bg-[var(--color-bg-primary)] flex flex-col">
       {/* Header */}
 
-      <header className="sticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3 z-10">
+      <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">
@@ -253,7 +245,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
-            <span className="text-sm font-medium">Quick Actions</span>
+            {/* <span className="text-sm font-medium">Quick Actions</span> */}
             <ChevronDown className="w-4 h-4" />
           </div>
         </div>

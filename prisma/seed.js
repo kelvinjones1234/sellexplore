@@ -1,0 +1,66 @@
+// Seed script: populates Explore banners (admin-curated).
+//
+// Run: node prisma/seed.js
+// (Requires DATABASE_URL to be set, e.g. via .env / dotenv.)
+import "dotenv/config";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
+
+const banners = [
+  {
+    media_type: "image",
+    file_url: "https://picsum.photos/seed/banner-fashion/1600/700",
+    caption: "New Season Trends",
+    subcaption:
+      "Discover fresh styles from our top featured stores, curated by the Explore team.",
+    link: "/explore",
+    order: 1,
+  },
+  {
+    media_type: "image",
+    file_url: "https://picsum.photos/seed/banner-deals/1600/700",
+    caption: "Featured Deals Of The Week",
+    subcaption: "Hand-picked discounts on products from featured vendors.",
+    link: "/explore",
+    order: 2,
+  },
+  {
+    media_type: "image",
+    file_url: "https://picsum.photos/seed/banner-featured/1600/700",
+    caption: "Meet Our Featured Stores",
+    subcaption: "Explore unique brands carefully curated for you.",
+    link: "/explore/stores",
+    order: 3,
+  },
+];
+
+async function main() {
+  // Only seed when the table is empty to avoid re-adding duplicates on re-runs.
+  const existing = await prisma.exploreBanner.count();
+  if (existing > 0) {
+    console.log(`ExploreBanner already has ${existing} row(s). Skipping seed.`);
+    return;
+  }
+
+  for (const banner of banners) {
+    await prisma.exploreBanner.create({
+      data: banner,
+    });
+  }
+  console.log(`Seeded ${banners.length} Explore banners.`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+    await pool.end();
+  });

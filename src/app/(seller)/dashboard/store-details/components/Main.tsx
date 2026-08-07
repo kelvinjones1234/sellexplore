@@ -12,6 +12,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import Link from "next/link";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import PageLoader from "@/src/components/PageLoader";
 import { useToast } from "@/src/context/ToastContext";
@@ -180,14 +181,20 @@ const Main = () => {
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] flex flex-col">
       <header className="sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-4 py-3 z-50">
-        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-          <a href="/dashboard/store-settings">
-            <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
-              Store Settings
-            </span>
-          </a>
-          <span>›</span>
-          <span>Store Details</span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+            <Link href="/dashboard">
+              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
+                Dashboard
+              </span>
+            </Link>
+            <span>›</span>
+            <span>Store Details</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[var(--color-warning)]">⚡</span>
+            <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+          </div>
         </div>
       </header>
       <main className="flex-1 pb-12">

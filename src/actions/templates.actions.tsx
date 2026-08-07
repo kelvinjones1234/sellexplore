@@ -20,6 +20,7 @@ export async function getActiveTemplates() {
     const formattedTemplates = templates.map((template) => ({
       id: template.id,
       name: template.name,
+      slug: template.slug,
       // Safely access the name, fallback to "Uncategorized"
       category: template.category?.name || "Uncategorized",
       thumbnail: template.thumbnail || "",

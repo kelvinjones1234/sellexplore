@@ -43,6 +43,8 @@ type TabType = "templates" | "pages" | "brand" | null;
 
 interface TemplatebuilderProps {
   storeId: string;
+  templateId?: string;
+  templateName?: string;
   initialData: {
     theme: any;
     layout: any;
@@ -51,6 +53,8 @@ interface TemplatebuilderProps {
 
 export default function Templatebuilder({
   storeId,
+  templateId,
+  templateName,
   initialData,
 }: TemplatebuilderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
@@ -66,7 +70,7 @@ export default function Templatebuilder({
   }, [device, setActiveBreakpoint]);
 
   const [activeTemplate, setActiveTemplate] =
-    useState<string>("default-template");
+    useState<string>(templateId || "default-template");
   const [activePage, setActivePage] = useState<string>("home");
 
   const setSelectedBlockId = useBuilderStore(
@@ -140,7 +144,8 @@ export default function Templatebuilder({
   };
 
   const CurrentTheme =
-    BuilderRegistry[activeTemplate as keyof typeof BuilderRegistry];
+    BuilderRegistry[activeTemplate as keyof typeof BuilderRegistry] ||
+    BuilderRegistry["default-template"];
   const ActiveLayout = CurrentTheme?.BuilderLayout; // ✅ Use BuilderLayout
   const ActivePageContent =
     CurrentTheme?.pages?.[activePage as keyof typeof CurrentTheme.pages];
@@ -174,16 +179,16 @@ export default function Templatebuilder({
       <div className="flex-none h-14 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] flex items-center justify-between px-3 sm:px-4 z-30">
         <div className="flex items-center gap-2 sm:gap-3 w-1/3">
           <Link
-            href="/dashboard/templates"
-            className="p-2 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] transition-colors"
+            href="/dashboard/store-settings/store-appearance/templates"
+            className="rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] transition-colors"
           >
             <ChevronLeft size={18} />
           </Link>
           <div className="flex flex-col">
             <h1 className="text-xs font-bold text-[var(--color-text-primary)] truncate max-w-[100px] sm:max-w-xs">
-              Modern Marketplace
+              {templateName || "Modern Marketplace"}
             </h1>
-            <span className="text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
+            <span className="text-[.6rem] md:text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
               Unsaved changes
             </span>
           </div>
@@ -234,7 +239,7 @@ export default function Templatebuilder({
               Preview
             </span>
           </button>
-          <PublishButton storeId={storeId} />
+          <PublishButton storeId={storeId} templateId={templateId} />
         </div>
       </div>
 

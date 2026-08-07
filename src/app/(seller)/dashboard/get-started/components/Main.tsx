@@ -164,7 +164,7 @@
 //   return (
 //     <div className="min-h-screen bg-[var(--color-bg-primary)]">
 //       {/* Header */}
-//       <header className="sticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3 z-10">
+//       <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
 //         <div className="flex items-center justify-between">
 //           <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">
 //             Get Started

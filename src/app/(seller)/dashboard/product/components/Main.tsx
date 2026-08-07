@@ -14,7 +14,8 @@ import EditProductModal from "./EditProductModal";
 import CategoriesTab from "./CategoriesTab";
 import ProductsTab from "./ProductsTab";
 import CouponsTab from "./CouponTab";
-import CouponModal from "./AddCouponModal";
+import AddCouponModal from "./AddCouponModal";
+import EditCouponModal from "./EditCouponModal";
 import Link from "next/link";
 import { useToast } from "@/src/context/ToastContext";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
@@ -28,6 +29,7 @@ import {
   updateProductAction,
 } from "@/src/actions/manageProduct.actions";
 import { getPaginatedCategoriesAction } from "@/src/actions/category.actions";
+import type { CouponDTO } from "@/src/actions/coupon.actions";
 
 const TAB_STORAGE_KEY = "selectedTab";
 
@@ -54,6 +56,8 @@ const Main: React.FC = () => {
   const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
   const [couponRefreshSignal, setCouponRefreshSignal] = useState(0);
+  const [isEditCouponModalOpen, setIsEditCouponModalOpen] = useState(false);
+  const [couponToEdit, setCouponToEdit] = useState<CouponDTO | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Modal State
@@ -66,6 +70,7 @@ const Main: React.FC = () => {
   const [categoryPage, setCategoryPage] = useState(1);
   const [productTotal, setProductTotal] = useState(0);
   const [categoryTotal, setCategoryTotal] = useState(0);
+  const [couponTotal, setCouponTotal] = useState(0);
 
   // Refs
   const quickActionsRef = useRef<HTMLDivElement>(null);
@@ -190,7 +195,6 @@ const Main: React.FC = () => {
     try {
       const formData = new FormData();
 
-      // 1. Append standard product fields
       formData.append("id", updatedProduct.id);
       formData.append("name", updatedProduct.name);
 
@@ -214,7 +218,6 @@ const Main: React.FC = () => {
 
       const editableProduct = updatedProduct as any;
 
-      // 2. Append thumbnail index
       if (editableProduct.thumbnailIndex !== undefined) {
         formData.append(
           "thumbnailIndex",
@@ -222,7 +225,6 @@ const Main: React.FC = () => {
         );
       }
 
-      // 3. Append deleted image IDs
       if (
         editableProduct.deletedImageIds &&
         editableProduct.deletedImageIds.length > 0
@@ -233,11 +235,8 @@ const Main: React.FC = () => {
         );
       }
 
-      // 4. Upload new images sequentially to your API route and collect URLs
       const uploadedUrls: string[] = [];
       if (newFiles.length > 0) {
-        // Optional: showToast("Info", `Uploading ${newFiles.length} new image(s)...`, "info");
-
         for (const file of newFiles) {
           const uploadFormData = new FormData();
           uploadFormData.append("file", file);
@@ -258,15 +257,12 @@ const Main: React.FC = () => {
         }
       }
 
-      // 5. Append the uploaded URLs (strings) to the final form data
       uploadedUrls.forEach((url) => {
         formData.append("newImageUrls", url);
       });
 
-      // 6. Trigger the Server Action
       const completeUpdatedProduct = await updateProductAction(formData);
 
-      // 7. Update UI State
       setProducts((prev) =>
         prev.map((p) =>
           p.id === completeUpdatedProduct.id
@@ -298,9 +294,9 @@ const Main: React.FC = () => {
       { id: "products", label: "Products", count: productTotal },
       { id: "categories", label: "Categories", count: categoryTotal },
       { id: "discounts", label: "Discounts", count: 0 },
-      { id: "coupons", label: "Coupons", count: 0 },
+      { id: "coupons", label: "Coupons", count: couponTotal },
     ],
-    [productTotal, categoryTotal],
+    [productTotal, categoryTotal, couponTotal],
   );
 
   const formatPrice = useCallback(
@@ -330,15 +326,17 @@ const Main: React.FC = () => {
     return "product";
   }, [selectedTab]);
 
-  // Brief initial mount check to prevent SSR tab hydration mismatch
   if (!isInitialized) {
     return <PageLoader message="Initializing store dashboard..." />;
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)] relative">
-      <div>
-        <div className="flex items-center justify-between px-4 py-3 bg-[var(--color-bg-surface)]">
+    /* Changed to h-screen flex flex-col to perfectly constrain the layout height */
+    <div className="h-screen flex flex-col bg-[var(--color-bg-secondary)] relative overflow-hidden">
+      
+      {/* HEADER SECTION - flex-none so it doesn't shrink or grow */}
+      <div className="flex-none z-40 bg-[var(--color-bg-surface)]">
+        <div className="flex items-center justify-between px-4 py-3">
           <h2
             className={`text-lg font-semibold tracking-tight text-[var(--color-text-primary)] mb-2 ${
               isSearchVisible ? "hidden" : ""
@@ -440,8 +438,8 @@ const Main: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto no-scrollbar sticky top-0 py-0 z-5">
-          <div className="flex items-center gap-x-6 border-b px-4 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max z-50">
+        <div className="overflow-x-auto no-scrollbar py-0">
+          <div className="flex items-center gap-x-6 border-b px-4 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -464,68 +462,86 @@ const Main: React.FC = () => {
             ))}
           </div>
         </div>
-
-        <div className="relative z-0">
-          {selectedTab === "products" && (
-            <ProductsTab
-              products={products}
-              selectedProducts={selectedProducts}
-              setSelectedProducts={setSelectedProducts}
-              productPage={productPage}
-              setProductPage={setProductPage}
-              productTotal={productTotal}
-              itemsPerPage={itemsPerPage}
-              setItemsPerPage={setItemsPerPage}
-              handleDuplicate={handleDuplicate}
-              setProductToEdit={setProductToEdit}
-              setIsEditModalOpen={setIsEditModalOpen}
-              loading={loading}
-              error={error}
-              fetchProducts={fetchProducts}
-              formatPrice={formatPrice}
-              getThumbnail={getThumbnail}
-            />
-          )}
-          {selectedTab === "categories" && (
-            <CategoriesTab
-              categories={categories}
-              categoryPage={categoryPage}
-              setCategoryPage={setCategoryPage}
-              categoryTotal={categoryTotal}
-              itemsPerPage={itemsPerPage}
-              setItemsPerPage={setItemsPerPage}
-              loading={loading}
-              error={error}
-              fetchCategories={fetchCategories}
-              onEditCategory={(category) => {
-                setCategoryToEdit(category);
-                setIsCategoryModalOpen(true);
-              }}
-            />
-          )}
-          {selectedTab === "discounts" && (
-            <div className="p-4">Discounts Tab</div>
-          )}
-          {selectedTab === "coupons" && (
-            <CouponsTab
-              itemsPerPage={itemsPerPage}
-              setItemsPerPage={setItemsPerPage}
-              searchQuery={searchQuery}
-              refreshSignal={couponRefreshSignal}
-            />
-          )}
-        </div>
       </div>
 
-      <CouponModal
+      {/* CONTENT SECTION - flex-1 min-h-0 forces inner scrolling */}
+      <div className="flex-1 min-h-0 relative z-0">
+        {selectedTab === "products" && (
+          <ProductsTab
+            products={products}
+            selectedProducts={selectedProducts}
+            setSelectedProducts={setSelectedProducts}
+            productPage={productPage}
+            setProductPage={setProductPage}
+            productTotal={productTotal}
+            itemsPerPage={itemsPerPage}
+            setItemsPerPage={setItemsPerPage}
+            handleDuplicate={handleDuplicate}
+            setProductToEdit={setProductToEdit}
+            setIsEditModalOpen={setIsEditModalOpen}
+            loading={loading}
+            error={error}
+            fetchProducts={fetchProducts}
+            formatPrice={formatPrice}
+            getThumbnail={getThumbnail}
+          />
+        )}
+        {selectedTab === "categories" && (
+          <CategoriesTab
+            categories={categories}
+            categoryPage={categoryPage}
+            setCategoryPage={setCategoryPage}
+            categoryTotal={categoryTotal}
+            itemsPerPage={itemsPerPage}
+            setItemsPerPage={setItemsPerPage}
+            loading={loading}
+            error={error}
+            fetchCategories={fetchCategories}
+            onEditCategory={(category) => {
+              setCategoryToEdit(category);
+              setIsCategoryModalOpen(true);
+            }}
+          />
+        )}
+        {selectedTab === "discounts" && (
+          <div className="p-4">Discounts Tab</div>
+        )}
+        {selectedTab === "coupons" && (
+          <CouponsTab
+            itemsPerPage={itemsPerPage}
+            setItemsPerPage={setItemsPerPage}
+            searchQuery={searchQuery}
+            refreshSignal={couponRefreshSignal}
+            onTotalChange={setCouponTotal}
+            onEditCoupon={(coupon) => {
+              setCouponToEdit(coupon);
+              setIsEditCouponModalOpen(true);
+            }}
+          />
+        )}
+      </div>
+
+      <AddCouponModal
         isOpen={isCouponModalOpen}
         onClose={() => setIsCouponModalOpen(false)}
         onSave={async () => {
-          // Bump the signal so CouponsTab refetches and shows the new coupon.
           setCouponRefreshSignal((s) => s + 1);
         }}
-        coupon={null}
       />
+      {isEditCouponModalOpen && couponToEdit && (
+        <EditCouponModal
+          key={couponToEdit.id}
+          isOpen={isEditCouponModalOpen}
+          onClose={() => {
+            setIsEditCouponModalOpen(false);
+            setCouponToEdit(null);
+          }}
+          onSave={async () => {
+            setCouponRefreshSignal((s) => s + 1);
+          }}
+          coupon={couponToEdit}
+        />
+      )}
       <EditProductModal
         isOpen={isEditModalOpen}
         onClose={() => {

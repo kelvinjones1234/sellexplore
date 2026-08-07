@@ -13,12 +13,15 @@ import {
   ShoppingCartIcon,
   UserIcon,
   XIcon,
+  StoreIcon,
 } from "@/src/components/icons";
 import LogoutButton from "../LogOutButton";
 
 interface MobileNavbarProps {
   isOpen: boolean;
   toggleMenu: () => void;
+  storeName?: string | null;
+  storeLogo?: string | null;
 }
 
 // NavLinks with nested children for "Orders"
@@ -66,18 +69,23 @@ const navLinks = [
     icon: UserIcon,
   },
   {
-    href: "/vendor/dashboard/subscription",
-    label: "Subscription",
-    icon: CreditCardIcon,
-  },
-  {
     href: "/dashboard/store-settings",
     label: "Store settings",
     icon: SettingsIcon,
   },
+  {
+    href: "/dashboard/subscription",
+    label: "Subscription",
+    icon: CreditCardIcon,
+  },
 ];
 
-const MobileNavbar: React.FC<MobileNavbarProps> = ({ isOpen, toggleMenu }) => {
+const MobileNavbar: React.FC<MobileNavbarProps> = ({
+  isOpen,
+  toggleMenu,
+  storeName,
+  storeLogo,
+}) => {
   const pathname = usePathname();
   const [openSubMenu, setOpenSubMenu] = useState<string | null>(null);
 
@@ -108,9 +116,19 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({ isOpen, toggleMenu }) => {
           <div className="flex items-center justify-between p-2 border-b border-[var(--color-border-default)]">
             <div className="px-4 w-full">
               <div className="flex items-center p-2 rounded-[1rem] gap-4 bg-[var(--dashboard-card-bg)]">
-                <div className="h-10 w-10 bg-[var(--color-primary)] rounded-full"></div>
-                <h2 className="font-semibold text-[var(--color-primary)]">
-                  Store name
+                {storeLogo ? (
+                  <img
+                    src={storeLogo}
+                    alt={storeName ?? "Store logo"}
+                    className="h-10 w-10 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="h-10 w-10 bg-[var(--color-primary)] rounded-full flex items-center justify-center">
+                    <StoreIcon className="h-5 w-5 text-[var(--color-on-brand)]" />
+                  </div>
+                )}
+                <h2 className="font-semibold text-[var(--color-primary)] truncate">
+                  {storeName ?? "Store name"}
                 </h2>
               </div>
             </div>

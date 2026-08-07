@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
       },
       // ✅ you can add more domains like this
       {
+        protocol: "https",
+        hostname: "**.r2.dev",
+      },
+      {
+        protocol: "https",
+        hostname: "picsum.photos",
+      },
+      {
         protocol: "http",
         hostname: "localhost",
         port: "8000",

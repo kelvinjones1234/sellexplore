@@ -235,7 +235,7 @@ const ProductsTab: React.FC<{
       )}
 
       {/* Mobile List View */}
-      <div className="md:hidden divide-y divide-[var(--color-border-strong)]">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--color-border-strong)]">
         {products.length === 0 ? (
           <EmptyState />
         ) : (
@@ -274,10 +274,10 @@ const ProductsTab: React.FC<{
                     {formatPrice(product.price, "NGN")}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                    <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
                       Qty: {product.quantity}
                     </span>
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                    <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
                       Options: {countOptions(product.options)}
                     </span>
                   </div>
@@ -300,11 +300,11 @@ const ProductsTab: React.FC<{
       </div>
 
       {/* Desktop Table View */}
-      <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
+      <div className="hidden md:block flex-1 min-h-0 overflow-auto bg-[var(--color-bg-primary)]">
         <table className="w-full min-w-[800px] border-separate border-spacing-0">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
-              <th className="sticky left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
+              <th className="sticky top-0 left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
                 <input
                   ref={selectAllRef}
                   type="checkbox"
@@ -314,22 +314,22 @@ const ProductsTab: React.FC<{
                   className={checkboxClass}
                 />
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)] w-20">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)] w-20">
                 Image
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Product
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Quantity
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Price
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Options
               </th>
-              <th className="text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Actions
               </th>
             </tr>
@@ -353,7 +353,6 @@ const ProductsTab: React.FC<{
                       className={checkboxClass}
                     />
                   </td>
-                  {/* Fixed: Separated Image Cell */}
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                     <div className="w-10 h-10 rounded-md overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
                       {thumbnail ? (
@@ -367,14 +366,13 @@ const ProductsTab: React.FC<{
                       )}
                     </div>
                   </td>
-                  {/* Fixed: Separated Product Name Cell */}
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                     <span className="text-sm font-medium text-[var(--color-text-primary)]">
                       {product.name}
                     </span>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
                       {product.quantity}
                     </span>
                   </td>
@@ -384,7 +382,7 @@ const ProductsTab: React.FC<{
                     </span>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
                       {countOptions(product.options)}
                     </span>
                   </td>
@@ -408,7 +406,6 @@ const ProductsTab: React.FC<{
             })}
             {products.length === 0 && (
               <tr>
-                {/* Fixed: Updated colSpan to 7 to match new column count */}
                 <td
                   colSpan={7}
                   className="px-4 py-16 text-center text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]"

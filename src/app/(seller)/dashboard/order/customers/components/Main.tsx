@@ -151,7 +151,7 @@ const Main: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]">
       {/* Header */}
-      <header className="sticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3 z-10">
+      <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">
@@ -164,9 +164,9 @@ const Main: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
-            <span className="text-sm font-medium text-[var(--color-text-secondary)]">
+            {/* <span className="text-sm font-medium text-[var(--color-text-secondary)]">
               Quick Actions
-            </span>
+            </span> */}
             <ChevronDown className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </div>
         </div>
@@ -233,10 +233,10 @@ const Main: React.FC = () => {
                       {customer.phone || "—"}
                     </p>
                     <div className="flex items-center gap-1.5 mt-1.5">
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
                         {customer.purchases} purchases
                       </span>
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
                         {formatCurrency(customer.volume)}
                       </span>
                     </div>
@@ -320,7 +320,7 @@ const Main: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
                           {customer.purchases}
                         </span>
                       </td>

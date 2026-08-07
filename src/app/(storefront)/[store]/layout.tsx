@@ -57,7 +57,7 @@ export default async function PublicStoreLayout({
               (storeData as any)?.storeName ||
               "My Store"
             }
-            logoUrl={(storeData.configuration as any)?.logoUrl}
+            logoUrl={(storeData as any)?.logo || undefined}
             navItems={navItems}
           >
             {children}

@@ -75,9 +75,9 @@ const Header = () => (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
         <Link href="/dashboard/product" className="cursor-pointer">
-          <span className="font-medium text-[var(--color-text-primary)]">
+          <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
             Products
-          </span>
+          </span> 
         </Link>
         <span aria-hidden="true">›</span>
         <span>Add product</span>

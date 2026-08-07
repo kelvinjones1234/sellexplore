@@ -143,15 +143,30 @@ export async function deleteProductAction(productId: string) {
   try {
     const storeId = await getAuthStoreId();
 
-    // Verify ownership implicitly via storeId matching
-    const count = await prisma.product.deleteMany({
-      where: {
-        id: productId,
-        storeId: storeId,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      // Scope the target to the user's own store.
+      const scoped = await tx.product.findFirst({
+        where: { id: productId, storeId },
+        select: { id: true },
+      });
+      if (!scoped) return { count: 0 };
+
+      // Order items snapshot their price/quantity; detach them first so a
+      // product that appears in past orders can still be deleted.
+      await tx.orderItem.deleteMany({
+        where: { productId: scoped.id },
+      });
+
+      // Images/options cascade and implicit coupon links are handled by Prisma.
+      return tx.product.deleteMany({
+        where: {
+          id: scoped.id,
+          storeId: storeId,
+        },
+      });
     });
 
-    if (count.count === 0) {
+    if (result.count === 0) {
       throw new Error("Product not found or unauthorized");
     }
 
@@ -170,16 +185,31 @@ export async function deleteProductsBulkAction(productIds: string[]) {
   try {
     const storeId = await getAuthStoreId();
 
-    // DeleteMany automatically handles finding the intersection of provided IDs and the user's store
-    await prisma.product.deleteMany({
-      where: {
-        id: { in: productIds },
-        storeId: storeId,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      // Scope to the user's store only (deleteMany uses the intersection).
+      const scoped = await tx.product.findMany({
+        where: { id: { in: productIds }, storeId },
+        select: { id: true },
+      });
+      const scopedIds = scoped.map((p) => p.id);
+      if (scopedIds.length === 0) return { count: 0 };
+
+      // Remove order items referencing these products before deletion.
+      await tx.orderItem.deleteMany({
+        where: { productId: { in: scopedIds } },
+      });
+
+      // Images/options cascade and implicit coupon links are handled by Prisma.
+      return tx.product.deleteMany({
+        where: {
+          id: { in: scopedIds },
+          storeId: storeId,
+        },
+      });
     });
 
     revalidatePath("/dashboard/product");
-    return { success: true };
+    return { success: true, deleted: result.count };
   } catch (error: any) {
     console.error("Error bulk deleting products:", error);
     throw new Error(error.message || "Failed to delete products");

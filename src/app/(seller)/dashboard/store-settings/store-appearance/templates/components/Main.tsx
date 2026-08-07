@@ -3,8 +3,9 @@
 import React, { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import Link from "next/link";
 
 // ── Types ──
 interface Template {
@@ -55,9 +56,28 @@ export default function TemplateGalleryClient({ initialTemplates }: Props) {
     : null;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-primary)]">
+    <div className="min-h-screen bg-[var(--color-bg-secondary)]">
+      <div className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+            <Link href="/dashboard/order">
+              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
+                Dashboard
+              </span>
+            </Link>
+            <span>›</span>
+            <span>Carts</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[var(--color-brand-primary)]">⚡</span>
+            {/* <span className="text-sm font-medium">Quick Actions</span> */}
+            <ChevronDown className="w-4 h-4" />
+          </div>
+        </div>
+      </div>
+
       {/* Header */}
-      <header className="sticky top-0 z-40 w-full bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)]">
+      <header className="sticky top-0 z-40 w-full bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
         <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-6 py-3">
           {/* Row 1: Logo + Search (Centered) */}
           <div className="flex items-center justify-center gap-3">
@@ -196,7 +216,7 @@ function CarouselSection({
   return (
     <section>
       <div className="flex items-center justify-between mb-3 pr-3 sm:px-0">
-        <h2 className="text-sm font-bold text-[var(--color-text-primary)] tracking-tight">
+        <h2 className="text-sm font-bold text-[var(--color-brand-primary)] tracking-tight">
           {title}
         </h2>
         <div className="flex items-center gap-2">

@@ -44,14 +44,29 @@ export default async function TemplatePage({
 
   const storeId = userStore.id;
 
-  // 3. Fetch the existing layout from the database using the REAL storeId
+  // 3. Resolve the clicked template from the database so the builder renders
+  // the right theme (slug = registry key) and shows its real name.
+  const template = await prisma.template.findUnique({
+    where: { id: templateId },
+    select: { slug: true, name: true },
+  });
+
+  const activeTemplate = template?.slug || "default-template";
+  const templateName = template?.name || "Template";
+
+  // 4. Fetch the existing layout from the database using the REAL storeId
   // (Passing "/" assuming it's the home/default page being built)
   const initialData = await getStoreDesign(storeId, "/");
 
   return (
     <main className="h-full w-full">
-      {/* 4. Pass initialData to satisfy TypeScript and hydrate Zustand */}
-      <Templatebuilder storeId={storeId} initialData={initialData} />
+      {/* 5. Pass initialData to satisfy TypeScript and hydrate Zustand */}
+      <Templatebuilder
+        storeId={storeId}
+        templateId={activeTemplate}
+        templateName={templateName}
+        initialData={initialData}
+      />
     </main>
   );
 }

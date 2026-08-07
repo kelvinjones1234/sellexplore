@@ -4,9 +4,11 @@ import React, {
   createContext,
   useContext,
   useState,
-  useEffect, 
   useCallback,
+  useEffect,
+  useRef,
 } from "react";
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from "lucide-react";
 
 type ToastType = "success" | "error" | "warning" | "info";
 
@@ -30,27 +32,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (title: string, message?: string, type: ToastType = "info") => {
       const id = Math.random().toString(36).substring(2, 11);
       setToasts((prev) => [...prev, { id, title, message, type }]);
-
-      // Auto-dismiss after 5 seconds
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 5000);
     },
     [],
   );
 
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Toast Container */}
-      <div className="fixed bottom-4 left-0 right-0 sm:left-auto sm:right-6 sm:bottom-6 z-[100] flex flex-col gap-4 px-4 sm:px-0 pointer-events-none items-center sm:items-end">
+      {/* Toast Container: Uses the spacing scale from your CSS variables */}
+      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[100] flex flex-col gap-[var(--space-3)] pointer-events-none sm:w-[400px]">
         {toasts.map((toast) => (
           <ToastItem
             key={toast.id}
             toast={toast}
-            onClose={() =>
-              setToasts((prev) => prev.filter((t) => t.id !== toast.id))
-            }
+            onClose={() => removeToast(toast.id)}
           />
         ))}
       </div>
@@ -58,7 +57,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Hook to use in your components
 export const useToast = () => {
   const context = useContext(ToastContext);
   if (!context) throw new Error("useToast must be used within a ToastProvider");
@@ -66,129 +64,102 @@ export const useToast = () => {
 };
 
 // --- Individual Toast Component ---
+const DURATION = 5000;
+
 function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
-  // Semantic styles matching the auth pages' premium aesthetic
-  const styles = {
+  const [isHovered, setIsHovered] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
+  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const startTimeRef = useRef<number>(Date.now());
+  const remainingTimeRef = useRef<number>(DURATION);
+
+  // Semantic mappings pulling STRICTLY from your global.css
+  const themeMap = {
     success: {
-      border: "border-secondary/30",
-      icon: "text-secondary",
-      iconBg: "bg-secondary/10",
-      bar: "bg-secondary",
-      glow: "shadow-secondary/10",
+      icon: <CheckCircle2 className="w-5 h-5 text-[var(--color-success)]" />,
+      bg: "bg-[var(--color-success)]",
+      text: "text-[var(--color-success)]",
+      softBg: "bg-[var(--color-success)]/10",
     },
     error: {
-      border: "border-error/30",
-      icon: "text-error",
-      iconBg: "bg-error/10",
-      bar: "bg-error",
-      glow: "shadow-error/10",
+      icon: <XCircle className="w-5 h-5 text-[var(--color-danger)]" />,
+      bg: "bg-[var(--color-danger)]",
+      text: "text-[var(--color-danger)]",
+      softBg: "bg-[var(--color-danger)]/10",
     },
     warning: {
-      border: "border-[#F59E0B]/30",
-      icon: "text-[#F59E0B]",
-      iconBg: "bg-[#F59E0B]/10",
-      bar: "bg-[#F59E0B]",
-      glow: "shadow-[#F59E0B]/10",
+      icon: <AlertTriangle className="w-5 h-5 text-[var(--color-warning)]" />,
+      bg: "bg-[var(--color-warning)]",
+      text: "text-[var(--color-warning)]",
+      softBg: "bg-[var(--color-warning)]/10",
     },
     info: {
-      border: "border-primary/30",
-      icon: "text-primary",
-      iconBg: "bg-primary/10",
-      bar: "bg-primary",
-      glow: "shadow-primary/20",
+      icon: <Info className="w-5 h-5 text-[var(--color-info)]" />,
+      bg: "bg-[var(--color-info)]",
+      text: "text-[var(--color-info)]",
+      softBg: "bg-[var(--color-info)]/10",
     },
   };
 
-  const theme = styles[toast.type];
-  const [progress, setProgress] = useState(100);
+  const theme = themeMap[toast.type];
 
-  // Animated Progress Bar logic
-  useEffect(() => {
-    const timer = setInterval(
-      () => setProgress((p) => Math.max(p - 2, 0)),
-      100,
-    );
-    return () => clearInterval(timer);
+  // Pause-on-hover logic
+  const startTimer = useCallback(() => {
+    closeTimeoutRef.current = setTimeout(() => {
+      setIsExiting(true);
+      setTimeout(onClose, 300); // Wait for exit animation
+    }, remainingTimeRef.current);
+  }, [onClose]);
+
+  const pauseTimer = useCallback(() => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      remainingTimeRef.current -= Date.now() - startTimeRef.current;
+    }
   }, []);
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    startTimer();
+    return () => {
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    };
+  }, [startTimer]);
 
   return (
     <div
-      className={`relative w-full sm:w-84 bg-surface-container-highest/80 backdrop-blur-xl shadow-2xl ${theme.glow} rounded-2xl border ${theme.border} overflow-hidden pointer-events-auto animate-in slide-in-from-bottom-6 sm:slide-in-from-right-8 fade-in duration-300`}
+      onMouseEnter={() => {
+        setIsHovered(true);
+        pauseTimer();
+      }}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        startTimeRef.current = Date.now();
+        startTimer();
+      }}
+      className={`
+        relative w-full overflow-hidden pointer-events-auto
+        bg-[var(--color-bg-primary)] border border-[var(--color-border-default)]
+        shadow-[var(--shadow-lg)] rounded-[var(--radius-lg)]
+        transition-all duration-300 ease-out
+        ${isExiting ? "opacity-0 translate-x-8 sm:translate-x-12 scale-95" : "animate-in slide-in-from-bottom-6 sm:slide-in-from-right-8 fade-in fade-in-0"}
+      `}
     >
-      <div className="flex items-start gap-3.5 p-4 pb-5">
-        {/* Semantic Icon */}
+      <div className="flex items-start gap-[var(--space-3)] p-[var(--space-4)]">
+        {/* Icon Container */}
         <div
-          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${theme.iconBg} ${theme.icon}`}
+          className={`flex shrink-0 items-center justify-center w-10 h-10 rounded-full ${theme.softBg}`}
         >
-          {toast.type === "success" && (
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-          )}
-          {toast.type === "error" && (
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          )}
-          {toast.type === "warning" && (
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-          )}
-          {toast.type === "info" && (
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          )}
+          {theme.icon}
         </div>
 
-        {/* Content */}
+        {/* Text Content */}
         <div className="flex-1 min-w-0 pt-0.5">
-          <p className="font-headline font-bold text-sm text-on-surface truncate">
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">
             {toast.title}
           </p>
           {toast.message && (
-            <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">
+            <p className="text-xs text-[var(--color-text-secondary)] mt-1 leading-relaxed">
               {toast.message}
             </p>
           )}
@@ -196,32 +167,41 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
 
         {/* Close Button */}
         <button
-          onClick={onClose}
-          className="p-1.5 -mr-1 rounded-xl hover:bg-outline-variant/30 text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
+          onClick={() => {
+            setIsExiting(true);
+            setTimeout(onClose, 300);
+          }}
+          className="shrink-0 p-1.5 -mr-1.5 -mt-1.5 rounded-[var(--radius-md)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] transition-colors focus:outline-none focus:ring-[var(--focus-ring-width)] focus:ring-[var(--focus-ring-color)]"
+          aria-label="Close"
         >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Shrinking Time Bar */}
-      <div className="absolute bottom-0 left-0 h-1 bg-outline-variant/20 w-full">
+      {/* GPU-Accelerated Progress Bar */}
+      <div className="absolute bottom-0 left-0 w-full h-1 bg-[var(--color-bg-secondary)]">
         <div
-          className={`h-full transition-all duration-100 ease-linear ${theme.bar}`}
-          style={{ width: `${progress}%` }}
+          className={`h-full ${theme.bg}`}
+          style={{
+            width: "100%",
+            transformOrigin: "left",
+            animation: `shrink ${DURATION}ms linear forwards`,
+            animationPlayState: isHovered ? "paused" : "running",
+          }}
         />
       </div>
+
+      {/* Inline Keyframes for the shrinking bar */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+          @keyframes shrink {
+            from { transform: scaleX(1); }
+            to { transform: scaleX(0); }
+          }
+        `,
+        }}
+      />
     </div>
   );
 }

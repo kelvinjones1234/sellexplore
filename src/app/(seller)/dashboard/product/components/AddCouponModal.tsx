@@ -1,18 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { ChevronDown, Loader2, X } from "lucide-react";
 import ProductCouponModal from "./ProductCouponModal";
 import { useToast } from "@/src/context/ToastContext";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import {
-  createCouponAction,
-  updateCouponAction,
-  type CouponDTO,
-} from "@/src/actions/coupon.actions";
-
-// --- Interfaces ---
-type Coupon = CouponDTO;
+import { createCouponAction } from "@/src/actions/coupon.actions";
 
 interface CouponFormData {
   code: string;
@@ -21,23 +14,21 @@ interface CouponFormData {
   valid_from: string;
   valid_until: string;
   is_active: boolean;
-  products: string[]; // 2. Updated to string[]
+  products: string[];
 }
 
-interface CouponModalProps {
+interface AddCouponModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: CouponFormData) => Promise<void>;
-  coupon: Coupon | null;
 }
 
-const CouponModal: React.FC<CouponModalProps> = ({
+const AddCouponModal: React.FC<AddCouponModalProps> = ({
   isOpen,
   onClose,
   onSave,
-  coupon,
 }) => {
-  const { showToast } = useToast(); // Initialize custom toast
+  const { showToast } = useToast();
 
   const [formData, setFormData] = useState<CouponFormData>(() => {
     const defaultValidFrom = new Date().toISOString().slice(0, 16);
@@ -46,30 +37,29 @@ const CouponModal: React.FC<CouponModalProps> = ({
       .slice(0, 16);
 
     return {
-      code: coupon?.code || "",
-      discount_amount: coupon?.discount_amount || "",
-      discount_percentage: coupon?.discount_percentage || "",
-      valid_from:
-        coupon?.valid_from && !isNaN(new Date(coupon.valid_from).getTime())
-          ? new Date(coupon.valid_from).toISOString().slice(0, 16)
-          : defaultValidFrom,
-      valid_until:
-        coupon?.valid_until && !isNaN(new Date(coupon.valid_until).getTime())
-          ? new Date(coupon.valid_until).toISOString().slice(0, 16)
-          : defaultValidUntil,
-      is_active: coupon?.is_active ?? true,
-      products: coupon?.products || [],
+      code: "",
+      discount_amount: "",
+      discount_percentage: "",
+      valid_from: defaultValidFrom,
+      valid_until: defaultValidUntil,
+      is_active: true,
+      products: [],
     };
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [isDiscountOpen, setIsDiscountOpen] = useState(true);
+  const [isValidityOpen, setIsValidityOpen] = useState(true);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setError(null);
   };
 
   const handleToggle = () => {
@@ -81,39 +71,29 @@ const CouponModal: React.FC<CouponModalProps> = ({
   };
 
   const handleSubmit = async () => {
-    // 3. Replaced external toast with custom showToast
     if (!formData.code) {
-      showToast("Validation Error", "Coupon code is required", "warning");
+      setError("Coupon code is required");
       return;
     }
     if (!formData.discount_amount && !formData.discount_percentage) {
-      showToast(
-        "Validation Error",
-        "At least one discount type is required",
-        "warning",
-      );
+      setError("At least one discount type is required");
       return;
     }
     if (formData.discount_amount && formData.discount_percentage) {
-      showToast(
-        "Validation Error",
-        "Please provide only one discount type",
-        "warning",
-      );
+      setError("Please provide only one discount type");
       return;
     }
     if (!formData.valid_from) {
-      showToast("Validation Error", "Valid from date is required", "warning");
+      setError("Valid from date is required");
       return;
     }
     if (!formData.valid_until) {
-      showToast("Validation Error", "Valid until date is required", "warning");
+      setError("Valid until date is required");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // 4. Prepare JSON payload (Standard practice for Next.js Server Actions)
       const payload = {
         code: formData.code,
         discount_amount: formData.discount_amount
@@ -128,20 +108,16 @@ const CouponModal: React.FC<CouponModalProps> = ({
         products: formData.products,
       };
 
-      if (coupon) {
-        await updateCouponAction(coupon.id, payload);
-        showToast("Success", "Coupon updated successfully!", "success");
-      } else {
-        await createCouponAction(payload);
-        showToast("Success", "Coupon created successfully!", "success");
-      }
+      await createCouponAction(payload);
+      showToast("Success", "Coupon created successfully!", "success");
 
       await onSave(formData);
+      setError(null);
       onClose();
     } catch (err: unknown) {
       showToast(
         "Error",
-        err instanceof Error ? err.message : "Failed to save coupon",
+        err instanceof Error ? err.message : "Failed to create coupon",
         "error",
       );
     } finally {
@@ -155,11 +131,11 @@ const CouponModal: React.FC<CouponModalProps> = ({
     <>
       <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
         <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-          <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
-                {coupon ? "Edit Coupon" : "Add Coupon"}
-              </h3>
+          <div className="flex-shrink-0 p-6 border-b border-[var(--color-border-strong)]">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-md font-semibold text-[var(--color-text-primary)]">
+                Add Coupon
+              </h2>
               <button
                 onClick={onClose}
                 className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
@@ -168,76 +144,146 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
               </button>
             </div>
+
+            {error && (
+              <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto px-6 py-4">
-            <div className="space-y-4">
-              <FloatingLabelInput
-                type="text"
-                name="code"
-                value={formData.code}
-                onChange={handleChange}
-                placeholder="Coupon Code"
-                required
-              />
-              <FloatingLabelInput
-                type="number"
-                name="discount_amount"
-                value={formData.discount_amount}
-                onChange={handleChange}
-                placeholder="Discount Amount"
-              />
-              <FloatingLabelInput
-                type="number"
-                name="discount_percentage"
-                value={formData.discount_percentage}
-                onChange={handleChange}
-                placeholder="Discount Percentage"
-              />
-              <FloatingLabelInput
-                type="datetime-local"
-                name="valid_from"
-                value={formData.valid_from}
-                onChange={handleChange}
-                placeholder="Valid From"
-                required
-              />
-              <FloatingLabelInput
-                type="datetime-local"
-                name="valid_until"
-                value={formData.valid_until}
-                onChange={handleChange}
-                placeholder="Valid Until"
-                required
-              />
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-[var(--color-text-primary)] px-2">
-                  Active
-                </label>
+            <div className="max-w-md mx-auto">
+              <div className="mb-3">
+                <FloatingLabelInput
+                  type="text"
+                  name="code"
+                  value={formData.code}
+                  onChange={handleChange}
+                  placeholder="Coupon Code"
+                  required
+                />
+              </div>
+
+              <div>
                 <button
-                  onClick={handleToggle}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    formData.is_active
-                      ? "bg-[var(--color-brand-primary)]"
-                      : "bg-[var(--color-border-default)]"
-                  }`}
+                  onClick={() => setIsDiscountOpen(!isDiscountOpen)}
+                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
+                  aria-expanded={isDiscountOpen}
+                  aria-controls="discount-section"
                 >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      formData.is_active ? "translate-x-6" : "translate-x-1"
+                  Discount Settings
+                  <ChevronDown
+                    className={`w-5 h-5 transition-transform ${
+                      isDiscountOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
+                {isDiscountOpen && (
+                  <div id="discount-section" className="mt-2 mb-3 flex flex-col gap-4">
+                    <FloatingLabelInput
+                      type="number"
+                      name="discount_amount"
+                      value={formData.discount_amount}
+                      onChange={handleChange}
+                      placeholder="Discount Amount"
+                    />
+                    <FloatingLabelInput
+                      type="number"
+                      name="discount_percentage"
+                      value={formData.discount_percentage}
+                      onChange={handleChange}
+                      placeholder="Discount Percentage"
+                    />
+                  </div>
+                )}
               </div>
-              <button
-                onClick={() => setProductModalOpen(true)}
-                className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold mt-2 hover:text-[var(--color-brand-hover)]"
-                aria-label="Select products"
-              >
-                Select Products
-              </button>
-            </div>
 
+              <div>
+                <button
+                  onClick={() => setIsValidityOpen(!isValidityOpen)}
+                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
+                  aria-expanded={isValidityOpen}
+                  aria-controls="validity-section"
+                >
+                  Validity Period
+                  <ChevronDown
+                    className={`w-5 h-5 transition-transform ${
+                      isValidityOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isValidityOpen && (
+                  <div id="validity-section" className="mt-2 mb-3 flex flex-col gap-4">
+                    <FloatingLabelInput
+                      type="datetime-local"
+                      name="valid_from"
+                      value={formData.valid_from}
+                      onChange={handleChange}
+                      placeholder="Valid From"
+                      required
+                    />
+                    <FloatingLabelInput
+                      type="datetime-local"
+                      name="valid_until"
+                      value={formData.valid_until}
+                      onChange={handleChange}
+                      placeholder="Valid Until"
+                      required
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <button
+                  onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
+                  aria-expanded={isSettingsOpen}
+                  aria-controls="settings-section"
+                >
+                  Coupon Settings
+                  <ChevronDown
+                    className={`w-5 h-5 transition-transform ${
+                      isSettingsOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isSettingsOpen && (
+                  <div id="settings-section" className="py-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-[var(--color-text-primary)] px-2">
+                        Active
+                      </label>
+                      <button
+                        onClick={handleToggle}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          formData.is_active
+                            ? "bg-[var(--color-brand-primary)]"
+                            : "bg-[var(--color-border-default)]"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                            formData.is_active ? "translate-x-6" : "translate-x-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => setProductModalOpen(true)}
+                      className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold mt-2 hover:text-[var(--color-brand-hover)]"
+                      aria-label="Select products"
+                    >
+                      Select Products
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-shrink-0 p-6 pt-0">
             <div className="mt-6 flex justify-end gap-4">
               <button
                 onClick={onClose}
@@ -269,4 +315,4 @@ const CouponModal: React.FC<CouponModalProps> = ({
   );
 };
 
-export default CouponModal;
+export default AddCouponModal;

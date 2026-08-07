@@ -3,12 +3,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Trash2, Edit, Package } from "lucide-react";
 import { useToast } from "@/src/context/ToastContext"; // Adjusted import path
-import CouponModal from "./AddCouponModal";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import PageLoader from "@/src/components/PageLoader";
 import {
   getCouponsAction,
-  getCouponAction,
   deleteCouponAction,
   deleteCouponsBulkAction,
   type CouponDTO,
@@ -25,6 +23,8 @@ interface CouponsTabProps {
   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
   searchQuery: string;
   refreshSignal?: number;
+  onTotalChange?: (total: number) => void;
+  onEditCoupon: (coupon: Coupon) => void;
 }
 
 const CouponsTab: React.FC<CouponsTabProps> = ({
@@ -32,6 +32,8 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   setItemsPerPage,
   searchQuery,
   refreshSignal,
+  onTotalChange,
+  onEditCoupon,
 }) => {
   const { showToast } = useToast();
 
@@ -40,8 +42,6 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const [total, setTotal] = useState<number>(0);
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -68,6 +68,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
       const data = await getCouponsAction(page, searchQuery, itemsPerPage);
       setCoupons(data.results || []);
       setTotal(data.count || 0);
+      onTotalChange?.(data.count || 0);
       setError(null);
     } catch (err: unknown) {
       const errorMessage =
@@ -79,21 +80,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
     }
   };
 
-  const fetchCouponForEdit = async (id: string) => {
-    try {
-      const coupon = await getCouponAction(id);
-      setSelectedCoupon(coupon);
-      setIsModalOpen(true);
-    } catch (err: unknown) {
-      showToast(
-        "Error",
-        err instanceof Error ? err.message : "Failed to fetch coupon details",
-        "error",
-      );
-    }
-  };
-
-  useEffect(() => {
+    useEffect(() => {
     let cancelled = false;
     const run = async () => {
       try {
@@ -101,6 +88,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         if (cancelled) return;
         setCoupons(data.results || []);
         setTotal(data.count || 0);
+        onTotalChange?.(data.count || 0);
         setError(null);
       } catch (err: unknown) {
         if (cancelled) return;
@@ -116,27 +104,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [page, searchQuery, itemsPerPage, showToast, refreshSignal]);
-
-  const handleSaveCoupon = async () => {
-    try {
-      // The modal already persists via the server actions; refresh to stay in sync.
-      await fetchCoupons();
-      showToast(
-        "Success",
-        selectedCoupon
-          ? "Coupon updated successfully!"
-          : "Coupon created successfully!",
-        "success",
-      );
-    } catch (err: unknown) {
-      showToast(
-        "Error",
-        err instanceof Error ? err.message : "Failed to save coupon",
-        "error",
-      );
-    }
-  };
+  }, [page, searchQuery, itemsPerPage, showToast, refreshSignal, onTotalChange]);
 
   const handleDeleteCoupon = async (id: string) => {
     setIsDeleting(true);
@@ -145,6 +113,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
       await deleteCouponAction(id);
       setCoupons((prev) => prev.filter((c) => c.id !== id));
       setTotal((prev) => prev - 1);
+      onTotalChange?.(total - 1);
       setSelectedIds((prev) => prev.filter((cid) => cid !== id));
       setDeleteTarget(null);
       showToast("Success", "Coupon deleted successfully!", "success");
@@ -276,7 +245,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   }
 
   return (
-    <div>
+    <div className="h-full flex flex-col">
       {/* Bulk Selection Toolbar */}
       {selectedCount > 0 && (
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
@@ -306,7 +275,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         </div>
       )}
 
-      <div className="md:hidden divide-y divide-[var(--color-border-strong)]">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--color-border-strong)]">
         {coupons.length > 0 ? (
           coupons.map((coupon) => (
             <div
@@ -336,8 +305,8 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
               </div>
               <div className="flex flex-col items-end gap-1">
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => fetchCouponForEdit(coupon.id)}
+<button
+                    onClick={() => onEditCoupon(coupon)}
                     className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                   >
                     <Edit className="w-4 h-4" />
@@ -350,10 +319,10 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                   </button>
                 </div>
                 <span
-                  className={`inline-flex px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium border ${
+                  className={`inline-flex px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium  ${
                     coupon.is_active
-                      ? "bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-border-strong)]"
-                      : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]"
+                      ? "bg-[var(--color-success)]/10 text-[var(--color-success)]"
+                      : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]"
                   }`}
                 >
                   {coupon.is_active ? "Active" : "Inactive"}
@@ -366,11 +335,11 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         )}
       </div>
 
-      <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
+      <div className="hidden md:block flex-1 min-h-0 overflow-auto bg-[var(--color-bg-primary)]">
         <table className="w-full min-w-[800px] border-separate border-spacing-0">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
-              <th className="sticky left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
+              <th className="sticky top-0 left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
                 <input
                   ref={selectAllRef}
                   type="checkbox"
@@ -380,25 +349,25 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                   className={checkboxClass}
                 />
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Code
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Discount
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Valid From
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Valid Until
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Products
               </th>
-              <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Status
               </th>
-              <th className="text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+              <th className="sticky top-0 z-20 text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
                 Actions
               </th>
             </tr>
@@ -442,7 +411,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                     </span>
                   </td>
                   <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
-                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
                       {coupon.products.length}
                     </span>
                   </td>
@@ -450,7 +419,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                     <span
                       className={`inline-flex px-2 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium border ${
                         coupon.is_active
-                          ? "bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-success)]/20"
+                          ? "bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-success)]"
                           : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]"
                       }`}
                     >
@@ -460,7 +429,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                   <td className="px-4 py-4 border-b border-[var(--color-border-default)] text-right">
                     <div className="flex justify-end gap-2">
                       <button
-                        onClick={() => fetchCouponForEdit(coupon.id)}
+                        onClick={() => onEditCoupon(coupon)}
                         className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                       >
                         <Edit className="w-4 h-4" />
@@ -541,17 +510,6 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
           </button>
         </div>
       </div>
-
-      <CouponModal
-        key={selectedCoupon?.id ?? "create"}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedCoupon(null);
-        }}
-        onSave={handleSaveCoupon}
-        coupon={selectedCoupon}
-      />
 
       <ConfirmationModal
         isOpen={!!deleteTarget}

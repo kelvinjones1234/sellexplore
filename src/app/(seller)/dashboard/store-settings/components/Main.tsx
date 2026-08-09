@@ -72,8 +72,11 @@ export default function Main() {
       const { logo, coverImage } = result.store;
       if (logo) setProfileImage(logo);
       if (coverImage) setCoverImage(coverImage);
-    } catch (err: any) {
-      setError(err.message || "Failed to load store data.");
+    } catch (err: unknown) {
+      setError(
+        (err instanceof Error ? err.message : null) ||
+          "Failed to load store data.",
+      );
     } finally {
       setLoading(false);
     }
@@ -124,7 +127,7 @@ export default function Main() {
           : "Logo updated successfully",
         "success",
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       const message =
         err instanceof Error
           ? err.message

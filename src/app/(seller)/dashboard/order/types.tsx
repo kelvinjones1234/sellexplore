@@ -51,14 +51,6 @@ export interface OrderDetail extends OrderListItem {
   items: OrderDetailItem[];
 }
 
-export interface OrderStats {
-  totalOrders: number;
-  totalVolume: number;
-  customers: number;
-  fulfilled: number;
-  statusCounts: Record<string, number>;
-}
-
 export interface Customer {
   id: string;
   name: string;
@@ -67,9 +59,4 @@ export interface Customer {
   address: string | null;
   purchases: number;
   volume: number;
-}
-
-export interface ErrorResponse {
-  detail?: string;
-  message?: string;
 }

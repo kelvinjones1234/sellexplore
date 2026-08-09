@@ -5,25 +5,6 @@ import { prisma } from "./prisma";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
-declare module "next-auth" {
-  interface User {
-    role: "SUPER_ADMIN" | "SELLER";
-  }
-  interface Session {
-    user: {
-      id: string;
-      role: "SUPER_ADMIN" | "SELLER";
-    };
-  }
-}
-
-declare module "next-auth/jwt" {
-  interface JWT {
-    id: string;
-    role: "SUPER_ADMIN" | "SELLER";
-  }
-}
-
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },

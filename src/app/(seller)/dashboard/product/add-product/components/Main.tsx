@@ -77,19 +77,15 @@ const Header = () => (
         <Link href="/dashboard/product" className="cursor-pointer">
           <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
             Products
-          </span> 
+          </span>
         </Link>
         <span aria-hidden="true">›</span>
         <span>Add product</span>
       </div>
-      <button
-        type="button"
-        className="flex items-center gap-1.5 cursor-pointer rounded-lg p-1 -mr-1 transition-colors hover:bg-[var(--color-bg-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
-        aria-label="Store settings"
-      >
-        <Zap className="w-4 h-4 text-[var(--color-brand-primary)]" />
-        <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
-      </button>
+      <div className="flex items-center gap-2">
+        <span className="text-[var(--color-brand-primary)]">⚡</span>
+        <ChevronDown className="w-4 h-4" />
+      </div>
     </div>
   </header>
 );
@@ -393,9 +389,12 @@ const Main = () => {
       }
 
       router.push("/dashboard/product");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error posting products:", error);
-      alert(error.message || "Failed to create products. Please try again.");
+      alert(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to create products. Please try again.",
+      );
     }
   };
 
@@ -420,7 +419,7 @@ const Main = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)] font-sans">
+    <div className="min-h-screen bg-[var(--color-bg-primary)] font-sans">
       <Header />
       {step === "selection" ? (
         <SelectionView

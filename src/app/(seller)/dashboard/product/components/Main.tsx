@@ -122,10 +122,18 @@ const Main: React.FC = () => {
       );
       setProducts((data.results as unknown as Product[]) || []);
       setProductTotal(data.count || 0);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to fetch products:", err);
-      setError(err.message || "Failed to fetch products");
-      if (err.message?.includes("401") || err.status === 401) {
+      const message =
+        err instanceof Error ? err.message : "Failed to fetch products";
+      setError(message);
+      if (
+        message.includes("401") ||
+        (typeof err === "object" &&
+          err !== null &&
+          "status" in err &&
+          err.status === 401)
+      ) {
         setError("Session expired. Please log in again.");
         logout();
       }
@@ -149,10 +157,18 @@ const Main: React.FC = () => {
       );
       setCategories((data.results as unknown as Category[]) || []);
       setCategoryTotal(data.count || 0);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to fetch categories:", err);
-      setError(err.message || "Failed to fetch categories");
-      if (err.message?.includes("401") || err.status === 401) {
+      const message =
+        err instanceof Error ? err.message : "Failed to fetch categories";
+      setError(message);
+      if (
+        message.includes("401") ||
+        (typeof err === "object" &&
+          err !== null &&
+          "status" in err &&
+          err.status === 401)
+      ) {
         setError("Session expired. Please log in again.");
         logout();
       }
@@ -179,9 +195,14 @@ const Main: React.FC = () => {
       await duplicateProductAction(product.id);
       showToast("Duplicated", "Product duplicated successfully", "success");
       fetchProducts();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Duplicate error:", err);
-      showToast("Error", err.message || "Failed to duplicate product", "error");
+      showToast(
+        "Error",
+        (err instanceof Error ? err.message : null) ||
+          "Failed to duplicate product",
+        "error",
+      );
     }
   };
 
@@ -336,7 +357,7 @@ const Main: React.FC = () => {
       
       {/* HEADER SECTION - flex-none so it doesn't shrink or grow */}
       <div className="flex-none z-40 bg-[var(--color-bg-surface)]">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between px-2 py-3">
           <h2
             className={`text-lg font-semibold tracking-tight text-[var(--color-text-primary)] mb-2 ${
               isSearchVisible ? "hidden" : ""
@@ -407,7 +428,7 @@ const Main: React.FC = () => {
                         : "Manage Discounts"}
                 </span>
               </button>
-              {isQuickActionsOpen && (
+              {/* {isQuickActionsOpen && (
                 <div
                   ref={quickActionsRef}
                   className="absolute top-full right-0 mt-2 z-50"
@@ -433,13 +454,52 @@ const Main: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              )}
+              )} */}
+
+              {isQuickActionsOpen && (
+  <div
+    ref={quickActionsRef}
+    // Added entrance animations for a smoother feel
+    className="absolute top-full right-0 mt-2 z-50 animate-in fade-in zoom-in-95 duration-200 ease-out"
+  >
+    {/* Softened the shadow, tightened the padding, and used a ring for a crisper border */}
+    <div className="bg-[var(--color-bg-primary)] rounded-xl shadow-lg shadow-black/5  border border-[var(--color-border-default)] p-1.5 min-w-[220px]">
+      <div className="flex flex-col">
+        
+        {/* Primary Action: Integrated into the list but highlighted via hover states */}
+        <Link
+          href="/dashboard/product/add-product"
+          className="group flex items-center gap-3 px-3 py-2 text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] rounded-md text-xs md:text-sm font-medium transition-colors"
+        >
+          {/* Added missing icon for alignment consistency */}
+          <Plus className="w-4 h-4 text-[var(--color-brand-primary)]  transition-colors" />
+          Add New Product
+        </Link>
+
+        {/* Subtle divider to separate creation actions from management actions */}
+        <div className="h-px bg-[var(--color-border-default)] my-1 mx-2" />
+
+        {/* Secondary Actions: Tightened border-radius and smooth color transitions */}
+        <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
+          <Package className="w-4 h-4" />
+          Import Products
+        </button>
+
+        <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
+          <ExternalLink className="w-4 h-4" />
+          Export Products
+        </button>
+        
+      </div>
+    </div>
+  </div>
+)}
             </div>
           </div>
         </div>
 
         <div className="overflow-x-auto no-scrollbar py-0">
-          <div className="flex items-center gap-x-6 border-b px-4 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max">
+          <div className="flex items-center gap-x-6 border-b px-2 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max">
             {tabs.map((tab) => (
               <button
                 key={tab.id}

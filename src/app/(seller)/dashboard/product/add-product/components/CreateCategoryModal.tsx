@@ -102,11 +102,13 @@ export default function CreateCategoryModal({
       setImage(null);
       setFieldErrors({});
       onClose();
-    } catch (error: any) {
+    } catch (error: unknown) {
       setServerAlert({
         isOpen: true,
         type: "error",
-        message: error.message || "An error occurred while saving",
+        message:
+          (error instanceof Error ? error.message : null) ||
+          "An error occurred while saving",
       });
     } finally {
       setIsLoading(false);

@@ -43,9 +43,11 @@ const Main: React.FC = () => {
     try {
       const data = await getCustomersAction(searchTerm);
       setCustomers(data);
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch customers");
-      showToast("Error", err.message || "Failed to fetch customers", "error");
+    } catch (err: unknown) {
+      const message =
+        (err instanceof Error ? err.message : null) || "Failed to fetch customers";
+      setError(message);
+      showToast("Error", message, "error");
     } finally {
       setLoading(false);
     }
@@ -68,8 +70,12 @@ const Main: React.FC = () => {
       });
       setCustomers((prev) => [newCustomer, ...prev]);
       showToast("Success", "Customer added", "success");
-    } catch (err: any) {
-      showToast("Error", err.message || "Failed to add customer", "error");
+    } catch (err: unknown) {
+      showToast(
+        "Error",
+        (err instanceof Error ? err.message : null) || "Failed to add customer",
+        "error",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -87,8 +93,12 @@ const Main: React.FC = () => {
       );
       showToast("Success", "Customer updated", "success");
       setIsEditModalOpen(false);
-    } catch (err: any) {
-      showToast("Error", err.message || "Failed to update customer", "error");
+    } catch (err: unknown) {
+      showToast(
+        "Error",
+        (err instanceof Error ? err.message : null) || "Failed to update customer",
+        "error",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -100,8 +110,12 @@ const Main: React.FC = () => {
       await deleteCustomerAction(id);
       setCustomers((prev) => prev.filter((customer) => customer.id !== id));
       showToast("Success", "Customer deleted", "success");
-    } catch (err: any) {
-      showToast("Error", err.message || "Failed to delete customer", "error");
+    } catch (err: unknown) {
+      showToast(
+        "Error",
+        (err instanceof Error ? err.message : null) || "Failed to delete customer",
+        "error",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -151,7 +165,7 @@ const Main: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]">
       {/* Header */}
-      <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
+      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">

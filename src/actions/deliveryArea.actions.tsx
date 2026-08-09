@@ -1,30 +1,12 @@
 "use server";
 
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { authOptions } from "@/src/lib/auth";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
 // ----------------------------------------------------------------------
-async function getAuthStoreId() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
-
-  const userStore = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
-    select: { id: true },
-  });
-
-  if (!userStore) {
-    throw new Error("No store found for this user.");
-  }
-
-  return userStore.id;
-}
 
 function normalizeFee(value: number | string) {
   const fee = Number(value);

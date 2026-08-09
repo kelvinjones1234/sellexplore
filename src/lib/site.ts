@@ -9,7 +9,7 @@ const SITE_DOMAIN = process.env.NEXT_PUBLIC_SITE_DOMAIN || "sellexplore.shop";
 const PROTOCOL = process.env.NODE_ENV === "development" ? "http" : "https";
 
 /** `storeName.sellexplore.shop` (base storefront URL, no protocol) */
-export function getStoreDomain(storeSlug: string): string {
+function getStoreDomain(storeSlug: string): string {
   return `${storeSlug}.${SITE_DOMAIN}`;
 }
 

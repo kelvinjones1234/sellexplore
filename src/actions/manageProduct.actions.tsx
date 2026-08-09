@@ -1,29 +1,15 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth"; // Adjust path to your auth options
 import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
 // ----------------------------------------------------------------------
-async function getAuthStoreId() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
 
-  const userStore = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
-    select: { id: true },
-  });
-
-  if (!userStore) {
-    throw new Error("No store found for this user.");
-  }
-
-  return userStore.id;
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // ----------------------------------------------------------------------
@@ -70,9 +56,9 @@ export async function getProductsAction(
     }));
 
     return { results: formattedProducts, count: total };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error fetching products:", error);
-    throw new Error(error.message || "Failed to fetch products");
+    throw new Error(errorMessage(error) || "Failed to fetch products");
   }
 }
 
@@ -130,9 +116,9 @@ export async function duplicateProductAction(productId: string) {
 
     revalidatePath("/dashboard/product");
     return { success: true, data: duplicatedProduct };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error duplicating product:", error);
-    throw new Error(error.message || "Failed to duplicate product");
+    throw new Error(errorMessage(error) || "Failed to duplicate product");
   }
 }
 
@@ -172,9 +158,9 @@ export async function deleteProductAction(productId: string) {
 
     revalidatePath("/dashboard/product");
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error deleting product:", error);
-    throw new Error(error.message || "Failed to delete product");
+    throw new Error(errorMessage(error) || "Failed to delete product");
   }
 }
 
@@ -210,9 +196,9 @@ export async function deleteProductsBulkAction(productIds: string[]) {
 
     revalidatePath("/dashboard/product");
     return { success: true, deleted: result.count };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error bulk deleting products:", error);
-    throw new Error(error.message || "Failed to delete products");
+    throw new Error(errorMessage(error) || "Failed to delete products");
   }
 }
 
@@ -336,8 +322,8 @@ export async function updateProductAction(formData: FormData) {
 
     revalidatePath("/dashboard/product");
     return formattedResult;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error updating product:", error);
-    throw new Error(error.message || "Failed to update product");
+    throw new Error(errorMessage(error) || "Failed to update product");
   }
 }

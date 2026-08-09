@@ -115,7 +115,7 @@ const Main: React.FC = () => {
     try {
       const data = await getOrderStatsAction();
       setStats(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("stats error", err);
     }
   }, []);
@@ -141,8 +141,10 @@ const Main: React.FC = () => {
       });
       setOrders(data.results);
       setTotal(data.count);
-    } catch (err: any) {
-      setError(err.message || "Failed to load orders.");
+    } catch (err: unknown) {
+      setError(
+        (err instanceof Error ? err.message : null) || "Failed to load orders.",
+      );
     } finally {
       setListLoading(false);
     }
@@ -204,7 +206,8 @@ const Main: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)]">
       {/* Top Header */}
-      <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
+      <div className="sticky top-0 z-50">
+      <header className="store-settings bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">
@@ -224,7 +227,7 @@ const Main: React.FC = () => {
       </header>
 
       {/* Page Header (matches templates gallery) */}
-      <header className="sticky top-0 z-40 w-full bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
+      <header className="w-full border-b border-[var(--color-border-default)] bg-[var(--color-bg-primary)]">
         <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-6 py-3">
           {/* Row 1: Centered Search */}
           <div className="flex items-center justify-center gap-3">
@@ -277,9 +280,10 @@ const Main: React.FC = () => {
           </div>
         </div>
       </header>
+      </div>
 
       {/* Main Container */}
-      <div className="px-2 pt-6 pb-24 space-y-6 bg-[var(--color-bg-secondary)]">
+      <div className="px-2 pt-12 pb-24 space-y-6">
         {/* Top Widgets Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Stats Cards (3/4 width on desktop) */}

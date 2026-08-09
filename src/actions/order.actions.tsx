@@ -1,10 +1,10 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
+import { findOrCreateCustomer } from "@/src/lib/customers";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
 const ALLOWED_STATUSES = [
   "pending",
@@ -17,23 +17,6 @@ const ALLOWED_STATUSES = [
 // ----------------------------------------------------------------------
 // HELPER: Authenticated Seller's Store
 // ----------------------------------------------------------------------
-async function getAuthStoreId() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
-
-  const userStore = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
-    select: { id: true },
-  });
-
-  if (!userStore) {
-    throw new Error("No store found for this user.");
-  }
-
-  return userStore.id;
-}
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message;
@@ -339,32 +322,13 @@ export async function createCustomerAction(data: {
       throw new Error("Name and phone are required.");
     }
 
-    const existing = await prisma.customer.findFirst({
-      where: { storeId, phone: data.phone },
-      select: { id: true },
+    const customer = await findOrCreateCustomer({
+      storeId,
+      name: data.name,
+      phone: data.phone,
+      email: data.email,
+      address: data.address,
     });
-
-    let customer;
-    if (existing) {
-      customer = await prisma.customer.update({
-        where: { id: existing.id },
-        data: {
-          name: data.name,
-          email: data.email || null,
-          address: data.address || "",
-        },
-      });
-    } else {
-      customer = await prisma.customer.create({
-        data: {
-          storeId,
-          name: data.name,
-          phone: data.phone,
-          email: data.email || null,
-          address: data.address || "",
-        },
-      });
-    }
 
     revalidatePath("/dashboard/order/customers");
     return customer;

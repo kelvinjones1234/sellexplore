@@ -1,9 +1,8 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
 interface CouponPayload {
   code: string;
@@ -67,22 +66,6 @@ function toCouponDTO(coupon: CouponRecord): CouponDTO {
 }
 
 // Helper to authenticate and get the user's store
-async function getAuthStore() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-
-  const userStore = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
-  });
-
-  if (!userStore) {
-    throw new Error("No store found for this user.");
-  }
-
-  return userStore.id;
-}
 
 export async function getCouponsAction(
   page = 1,
@@ -90,7 +73,7 @@ export async function getCouponsAction(
   itemsPerPage = 10,
 ) {
   try {
-    const storeId = await getAuthStore();
+    const storeId = await getAuthStoreId();
 
     const where = {
       storeId,
@@ -117,29 +100,9 @@ export async function getCouponsAction(
   }
 }
 
-export async function getCouponAction(id: string) {
-  try {
-    const storeId = await getAuthStore();
-
-    const coupon = await prisma.coupon.findFirst({
-      where: { id, storeId },
-      include: { products: { select: { id: true } } },
-    });
-
-    if (!coupon) {
-      throw new Error("Coupon not found");
-    }
-
-    return toCouponDTO(coupon);
-  } catch (error: unknown) {
-    console.error("Failed to fetch coupon:", error);
-    throw new Error(getErrorMessage(error, "Failed to fetch coupon"));
-  }
-}
-
 export async function createCouponAction(payload: CouponPayload) {
   try {
-    const storeId = await getAuthStore();
+    const storeId = await getAuthStoreId();
 
     const coupon = await prisma.coupon.create({
       data: {
@@ -168,7 +131,7 @@ export async function createCouponAction(payload: CouponPayload) {
 
 export async function updateCouponAction(id: string, payload: CouponPayload) {
   try {
-    const storeId = await getAuthStore();
+    const storeId = await getAuthStoreId();
 
     // Verify the coupon belongs to the user's store before updating
     const existingCoupon = await prisma.coupon.findUnique({
@@ -206,7 +169,7 @@ export async function updateCouponAction(id: string, payload: CouponPayload) {
 
 export async function deleteCouponAction(id: string) {
   try {
-    const storeId = await getAuthStore();
+    const storeId = await getAuthStoreId();
 
     const existingCoupon = await prisma.coupon.findUnique({
       where: { id },
@@ -231,7 +194,7 @@ export async function deleteCouponAction(id: string) {
 
 export async function deleteCouponsBulkAction(ids: string[]) {
   try {
-    const storeId = await getAuthStore();
+    const storeId = await getAuthStoreId();
 
     if (!ids.length) {
       throw new Error("No coupons selected");
@@ -258,22 +221,10 @@ export async function deleteCouponsBulkAction(ids: string[]) {
 
 export async function getProductsForCouponAction() {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      throw new Error("Unauthorized");
-    }
-
-    const userStore = await prisma.store.findFirst({
-      where: { ownerId: session.user.id },
-      select: { id: true },
-    });
-
-    if (!userStore) {
-      throw new Error("No store found");
-    }
+    const storeId = await getAuthStoreId();
 
     const products = await prisma.product.findMany({
-      where: { storeId: userStore.id },
+      where: { storeId },
       select: {
         id: true,
         name: true,

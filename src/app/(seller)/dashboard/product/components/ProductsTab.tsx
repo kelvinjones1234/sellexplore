@@ -148,8 +148,11 @@ const ProductsTab: React.FC<{
       setDeleteTarget(null);
       setSelectedProducts((prev) => prev.filter((pid) => pid !== id));
       await fetchProducts();
-    } catch (error: any) {
-      setDeleteError(error.message || "Failed to delete product");
+    } catch (error: unknown) {
+      setDeleteError(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to delete product",
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -168,8 +171,11 @@ const ProductsTab: React.FC<{
       setDeleteTarget(null);
       setSelectedProducts([]);
       await fetchProducts();
-    } catch (error: any) {
-      setDeleteError(error.message || "Failed to delete products");
+    } catch (error: unknown) {
+      setDeleteError(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to delete products",
+      );
     } finally {
       setIsDeleting(false);
     }

@@ -210,7 +210,7 @@ const ProductDetailEditor = ({
           <div className="border border-[var(--color-border-strong)] rounded-2xl overflow-hidden">
             <button
               onClick={() => setIsPricingOpen(!isPricingOpen)}
-              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
+              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Pricing
               <ChevronDown
@@ -241,7 +241,7 @@ const ProductDetailEditor = ({
           <div className="border border-[var(--color-border-strong)] rounded-2xl overflow-hidden">
             <button
               onClick={() => setIsQuantityOpen(!isQuantityOpen)}
-              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
+              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Inventory
               <ChevronDown
@@ -331,7 +331,7 @@ const ProductDetailEditor = ({
           <div className="border border-[var(--color-border-strong)] rounded-2xl overflow-hidden">
             <button
               onClick={() => setIsOptionsOpen(!isOptionsOpen)}
-              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
+              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Variants & Options
               <ChevronDown
@@ -410,7 +410,7 @@ const ProductDetailEditor = ({
           <div className="border border-[var(--color-border-strong)] rounded-2xl overflow-hidden">
             <button
               onClick={() => setIsExtraOpen(!isExtraOpen)}
-              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
+              className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Extra Product Info
               <ChevronDown
@@ -476,7 +476,7 @@ const ProductDetailEditor = ({
       />
 
       {/* 5. Sticky Action Footer */}
-      <div className="fixed sm:absolute bottom-0 left-0 right-0 p-4 border-t border-[var(--color-border-default)] z-20">
+      <div className="fixed sm:absolute bottom-0 left-0 right-0 p-4 z-20">
         <div className="max-w-xl mx-auto">
           {/* Progress Indicator */}
           <div className="w-full h-1.5 bg-[var(--color-bg-secondary)] rounded-full mb-3 overflow-hidden">
@@ -517,3 +517,6 @@ const ProductDetailEditor = ({
 };
 
 export default ProductDetailEditor;
+
+
+

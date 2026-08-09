@@ -88,7 +88,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               options: tpl.options || [],
             })),
         );
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load option templates:", err);
         setError("Failed to load option templates.");
         showToast("Error", "Failed to load option templates.", "error");

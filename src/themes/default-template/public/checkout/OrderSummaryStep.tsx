@@ -15,6 +15,7 @@ interface OrderSummaryStepProps {
   onBack: () => void;
   onPaymentSuccess: (reference: string) => void;
   onPaymentClose: () => void;
+  onInitializePayment?: () => Promise<string>;
 }
 
 const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
@@ -27,6 +28,7 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
   onBack,
   onPaymentSuccess,
   onPaymentClose,
+  onInitializePayment,
 }) => {
   const metadata = {
     custom_fields: [
@@ -80,6 +82,7 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
           amount={Math.round(total * 100)}
           className="flex-1 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90 transition-opacity disabled:opacity-50"
           metadata={metadata}
+          initializeTransaction={onInitializePayment}
           onSuccess={(resp) => onPaymentSuccess(resp.reference)}
           onClose={onPaymentClose}
         >

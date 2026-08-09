@@ -96,8 +96,13 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         throw new Error(data.error || "Failed to load categories");
       }
       setCategories(data.categories);
-    } catch (error: any) {
-      showToast("Error", error.message || "Failed to load categories", "error");
+    } catch (error: unknown) {
+      showToast(
+        "Error",
+        (error instanceof Error ? error.message : null) ||
+          "Failed to load categories",
+        "error",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -197,10 +202,10 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
       await fetchCategories();
       onCategoryChanged?.();
       resetForm();
-    } catch (error: any) {
+    } catch (error: unknown) {
       showToast(
         "Couldn't save category",
-        error.message || "Please try again",
+        (error instanceof Error ? error.message : null) || "Please try again",
         "error",
       );
     } finally {
@@ -222,8 +227,11 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
       setCategoryToDelete(null);
       await fetchCategories();
       onCategoryChanged?.();
-    } catch (error: any) {
-      setDeleteError(error.message || "Failed to delete category");
+    } catch (error: unknown) {
+      setDeleteError(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to delete category",
+      );
     } finally {
       setIsDeleting(false);
     }

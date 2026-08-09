@@ -139,8 +139,11 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
         const data = await getOrderByIdAction(orderId);
         setOrder(data);
         setError(null);
-      } catch (err: any) {
-        setError(err.message || "Failed to fetch order details");
+      } catch (err: unknown) {
+        setError(
+          (err instanceof Error ? err.message : null) ||
+            "Failed to fetch order details",
+        );
       } finally {
         setLoading(false);
       }
@@ -176,10 +179,10 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
           "success",
         );
         router.refresh();
-      } catch (err: any) {
+      } catch (err: unknown) {
         showToast(
           "Couldn't update order",
-          err.message || "Please try again",
+          (err instanceof Error ? err.message : null) || "Please try again",
           "error",
         );
       } finally {
@@ -231,7 +234,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
     <div className="min-h-screen bg-[var(--color-bg-primary)] flex flex-col">
       {/* Header */}
 
-      <header className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
+      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">

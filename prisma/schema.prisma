@@ -58,6 +58,9 @@ model Store {
   nicheId String
   niche   Niche  @relation(fields: [nicheId], references: [id])
 
+  // Store-owned relations: every child below is declared with
+  // onDelete: Cascade on its relation field so deleting a store
+  // cleanly removes all of its data.
   categories    ProductCategory[]
   coupons       Coupon[]
   products      Product[]
@@ -66,6 +69,12 @@ model Store {
   orders        Order[]
 
   configuration StoreConfiguration?
+
+  paymentAccount      PaymentAccount?
+  paymentTransactions PaymentTransaction[]
+  setupProgress       StoreSetupProgress?
+  verification        StoreVerification?
+  wallet              Wallet?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -329,6 +338,7 @@ model Order {
   coupon   Coupon? @relation(fields: [couponId], references: [id])
 
   items OrderItem[]
+  paymentTransactions PaymentTransaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -384,4 +394,150 @@ model ExploreBanner {
 
   @@index([is_active, order])
   @@map("explore_banners")
+}
+
+// ─── PAYMENTS: Paystack subaccount split support ───
+// A seller connects a Paystack subaccount per store so customer payments
+// are auto-split: the platform's commission lands in the main account and
+// the settlement remainder goes to the seller's bank account.
+model PaymentAccount {
+  id      String @id @default(cuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  paymentProvider String @default("paystack")
+
+  subaccountCode String  @unique
+  businessName   String
+  accountNumber  String
+  accountName    String
+  bankCode       String
+  bankName       String
+  email          String?
+
+  // The share (%) routed to the platform's main account on every sale.
+  commissionPercentage Decimal? @db.Decimal(5, 2)
+
+  status      String   @default("active") // "active" | "disconnected"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transactions PaymentTransaction[]
+
+  @@index([storeId])
+  @@map("payment_accounts")
+}
+
+model PaymentTransaction {
+  id      String @id @default(cuid())
+  orderId String?
+  order   Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  accountId String?
+  account   PaymentAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  provider  String  @default("paystack")
+  reference String  @unique
+  status    String  @default("pending") // "pending" | "success" | "failed"
+  amount    Decimal @db.Decimal(10, 2)
+  currency  String  @default("NGN")
+  fees      Decimal? @db.Decimal(10, 2)
+
+  // Wallet ledger semantics: "order" (credit from a sale) | "withdrawal" (debit)
+  kind      String  @default("order")
+  recipient String?
+
+  paidAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([storeId])
+  @@map("payment_transactions")
+}
+
+// ─── ONBOARDING: Tracks seller setup progress per store ───
+// Flags that aren't otherwise derivable from the DB (e.g. joining the
+// WhatsApp community, or email verification whenever that lands).
+// Product count, payment connection, notifications and socials are
+// computed live from their source models instead of duplicated here.
+model StoreSetupProgress {
+  id      String @id @default(cuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  email_verified   Boolean @default(false)
+  community_joined Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId])
+  @@map("store_setup_progress")
+}
+
+// ─── KYC: Seller identity verification (name → BVN → NIN → address) ───
+// Created during the /dashboard/payment onboarding wizard. `provider`
+// records which backend ran the checks ("demo" | "korapay") so the UI can
+// switch between development and production via KYC_PROVIDER.
+model StoreVerification {
+  id      String @id @default(cuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  firstName   String?
+  lastName    String?
+  bvn         String?
+  nin         String?
+  state       String?
+  lga         String?
+  city        String?
+  street      String?
+
+  bvnVerified Boolean @default(false)
+  ninVerified Boolean @default(false)
+
+  // "pending" | "submitted" | "verified"
+  status   String @default("pending")
+  provider String @default("demo")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId])
+  @@map("store_verifications")
+}
+
+// ─── WALLET: Platform-held seller wallet ───
+// Balances are derived from PaymentTransaction (credits from successful
+// order payments, debits from withdrawals). PIN is bcrypt-hashed.
+model Wallet {
+  id      String @id @default(cuid())
+  storeId String @unique
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  activated Boolean @default(false)
+  disabled  Boolean @default(false)
+
+  // Settlement account used for withdrawals
+  bankName      String?
+  bankCode      String?
+  accountNumber String?
+  accountName   String?
+
+  // Paystack transfer recipient code used for withdrawals (created lazily).
+  recipientCode String?
+
+  pinHash String?
+
+  // Wrong-PIN attempts: 5 failures disables the wallet until support resets.
+  attempts Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId])
+  @@map("wallets")
 }

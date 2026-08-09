@@ -57,8 +57,12 @@ export default function Main() {
         // Redirect to onboarding page
         router.push("/onboarding");
       }, 1500);
-    } catch (err: any) {
-      showToast("Registration Failed", err.message, "error");
+    } catch (err: unknown) {
+      showToast(
+        "Registration Failed",
+        err instanceof Error ? err.message : "Something went wrong",
+        "error",
+      );
     } finally {
       setIsLoading(false);
     }

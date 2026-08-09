@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
+import { findOrCreateCustomer } from "@/src/lib/customers";
 import type {
   CouponData,
   OrderItemInput,
@@ -73,24 +74,13 @@ export async function createCustomerAction(payload: {
 
     const storeId = await getStoreId(storeSlug);
 
-    const existing = await prisma.customer.findFirst({
-      where: { storeId, phone },
+    const customer = await findOrCreateCustomer({
+      storeId,
+      name,
+      phone,
+      email,
+      address,
     });
-
-    const customer = existing
-      ? await prisma.customer.update({
-          where: { id: existing.id },
-          data: { name, email: email || null, address },
-        })
-      : await prisma.customer.create({
-          data: {
-            storeId,
-            name,
-            phone,
-            email: email || null,
-            address,
-          },
-        });
 
     return { customer: { id: customer.id } };
   } catch (error) {
@@ -222,6 +212,15 @@ export async function createOrderAction(payload: {
       });
     }
 
+    if (order.reference) {
+      await prisma.paymentTransaction
+        .updateMany({
+          where: { reference: order.reference },
+          data: { orderId: order.id },
+        })
+        .catch((err) => console.warn("link paymentTransaction", err));
+    }
+
     return {
       id: order.id,
       reference: order.reference,
@@ -277,6 +276,18 @@ export async function verifyPaymentAction(
       data: {
         paymentStatus: success ? "paid" : "failed",
         status: success ? "processing" : "pending",
+      },
+    });
+
+    await prisma.paymentTransaction.updateMany({
+      where: { reference },
+      data: {
+        status: success ? "success" : "failed",
+        paidAt: success ? new Date() : null,
+        amount: data?.data?.amount ? String(data.data.amount / 100) : undefined,
+        fees: data?.data?.fees
+          ? String(data.data.fees / 100)
+          : undefined,
       },
     });
 

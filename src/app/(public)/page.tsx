@@ -14,7 +14,7 @@ const HomePage = () => {
       <section className="hero-section section z-[-20]">
         <HeroSection />
       </section>
-      <section className="mt-[12rem">
+      <section className="">
         <FeatureSlider />
       </section>
       <section className="seller-pain-point">

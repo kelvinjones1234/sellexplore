@@ -11,6 +11,7 @@ import {
   createOrderAction,
   verifyPaymentAction,
 } from "@/src/actions/checkout.actions";
+import { initializeCheckoutPaymentAction } from "@/src/actions/payment.actions";
 import { 
   CalculatedCartItem,
   CheckoutStep,
@@ -171,8 +172,28 @@ export default function CartModal({
     }
   };
 
-  const handlePaymentSuccess = async (reference: string) => {
-    setBusy(true);
+  const handleInitializePayment = async () => {
+    const res = await initializeCheckoutPaymentAction({
+      storeSlug,
+      email: customer.email || "customer@example.com",
+      amount: total,
+      metadata: {
+        custom_fields: [
+          { display_name: "Name", variable_name: "name", value: customer.name },
+          { display_name: "Phone", variable_name: "phone", value: customer.phone },
+          {
+            display_name: "Address",
+            variable_name: "address",
+            value: customer.address,
+          },
+        ],
+      },
+    });
+    if (!res.success) throw new Error(res.error);
+    return res.reference;
+  };
+
+  const handlePaymentSuccess = async (reference: string) => {    setBusy(true);
     setError("");
     try {
       const order = await createOrderAction({
@@ -326,6 +347,7 @@ export default function CartModal({
                   onBack={() => setStep("extra")}
                   onPaymentSuccess={handlePaymentSuccess}
                   onPaymentClose={() => setError("")}
+                  onInitializePayment={handleInitializePayment}
                 />
               )}
             </>

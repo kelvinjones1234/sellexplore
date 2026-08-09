@@ -355,7 +355,7 @@ export default function SectionSidebar() {
                           overlay.value,
                         )
                       }
-                      className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border-1 transition-all duration-200 group ${
+                      className={`w-full flex items-center justify-between px-2 py-3 rounded-xl border-1 transition-all duration-200 group ${
                         isActive
                           ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/5 shadow-[0_0_0_1px_var(--color-brand-primary)]"
                           : "border-[var(--color-border-default)] bg-[var(--color-bg-primary)] hover:border-[var(--color-border-strong)] hover:shadow-sm"

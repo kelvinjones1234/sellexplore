@@ -1,29 +1,15 @@
 "use server";
 
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { authOptions } from "@/src/lib/auth";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
 // ----------------------------------------------------------------------
-async function getAuthStoreId() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
 
-  const userStore = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
-    select: { id: true },
-  });
-
-  if (!userStore) {
-    throw new Error("No store found for this user.");
-  }
-
-  return userStore.id;
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // ----------------------------------------------------------------------
@@ -89,8 +75,8 @@ export async function createCategoryAction(data: CreateCategoryInput) {
 
     revalidatePath("/dashboard/product/add-product");
     return { success: true as const, category };
-  } catch (error: any) {
-    return { success: false as const, error: error.message };
+  } catch (error: unknown) {
+    return { success: false as const, error: errorMessage(error) };
   }
 }
 
@@ -107,8 +93,8 @@ export async function getCategoriesAction() {
     });
 
     return { success: true as const, categories };
-  } catch (error: any) {
-    return { success: false as const, error: error.message };
+  } catch (error: unknown) {
+    return { success: false as const, error: errorMessage(error) };
   }
 }
 
@@ -154,9 +140,9 @@ export async function getPaginatedCategoriesAction(
     }));
 
     return { results: formattedCategories, count: total };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error fetching categories:", error);
-    throw new Error(error.message || "Failed to fetch categories");
+    throw new Error(errorMessage(error) || "Failed to fetch categories");
   }
 }
 
@@ -197,8 +183,8 @@ export async function updateCategoryAction(data: UpdateCategoryInput) {
 
     revalidatePath("/dashboard/product");
     return { success: true as const, category };
-  } catch (error: any) {
-    return { success: false as const, error: error.message };
+  } catch (error: unknown) {
+    return { success: false as const, error: errorMessage(error) };
   }
 }
 
@@ -233,8 +219,8 @@ export async function deleteCategoryAction(id: string) {
 
     revalidatePath("/dashboard/product");
     return { success: true as const };
-  } catch (error: any) {
-    return { success: false as const, error: error.message };
+  } catch (error: unknown) {
+    return { success: false as const, error: errorMessage(error) };
   }
 }
 
@@ -292,7 +278,7 @@ export async function deleteCategoriesBulkAction(ids: string[]) {
       deletedCount: deletableIds.length,
       skipped,
     };
-  } catch (error: any) {
-    return { success: false as const, error: error.message };
+  } catch (error: unknown) {
+    return { success: false as const, error: errorMessage(error) };
   }
 }

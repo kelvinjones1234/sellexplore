@@ -2,8 +2,8 @@
 
 import React from "react";
 import { ArrowRight, ShoppingBag } from "lucide-react";
-import Link from "next/link";
 import { getProductUrl } from "@/src/lib/site";
+import Link from "next/link";
 
 // --- Types (Matched to server actions) ---
 export interface FeaturedProduct {

@@ -1,31 +1,17 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
-import { authOptions } from "../lib/auth";
+import { getAuthStoreId } from "@/src/lib/server-auth";
 
-async function getSellerStoreId() {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user?.id) throw new Error("Unauthorized");
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: { stores: true },
-  });
-
-  if (!user || user.stores.length === 0) {
-    throw new Error("No store found for this user");
-  }
-
-  return user.stores[0].id;
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // --- NEW REAL TEMPLATE ACTION ---
 export async function getOptionTemplatesAction() {
   try {
-    const storeId = await getSellerStoreId();
+    const storeId = await getAuthStoreId();
 
     // Find all options marked as templates for this seller's store
     const savedTemplates = await prisma.productOption.findMany({
@@ -46,8 +32,8 @@ export async function getOptionTemplatesAction() {
     }));
 
     return { success: true, templates };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
   }
 }
 
@@ -55,7 +41,7 @@ export async function getOptionTemplatesAction() {
 
 export async function createProductsAction(productsPayload: any[]) {
   try {
-    const storeId = await getSellerStoreId();
+    const storeId = await getAuthStoreId();
 
     const createdProducts = await prisma.$transaction(
       productsPayload.map((product) => {
@@ -108,7 +94,7 @@ export async function createProductsAction(productsPayload: any[]) {
 
     revalidatePath("/dashboard/product");
     return { success: true, count: createdProducts.length };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
   }
 }

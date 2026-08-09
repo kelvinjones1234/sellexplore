@@ -57,7 +57,7 @@ export default function TemplateGalleryClient({ initialTemplates }: Props) {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-secondary)]">
-      <div className="/store-settingssticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-2 py-3 z-10">
+      <div className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">

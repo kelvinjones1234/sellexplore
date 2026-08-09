@@ -125,8 +125,11 @@ const CategoriesTab: React.FC<{
       showToast("Deleted", "Category deleted successfully", "success");
       setDeleteTarget(null);
       await fetchCategories();
-    } catch (error: any) {
-      setDeleteError(error.message || "Failed to delete category");
+    } catch (error: unknown) {
+      setDeleteError(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to delete category",
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -163,8 +166,11 @@ const CategoriesTab: React.FC<{
       setDeleteTarget(null);
       setSelectedIds(result.skipped?.map((s) => s.id) || []);
       await fetchCategories();
-    } catch (error: any) {
-      setDeleteError(error.message || "Failed to delete categories");
+    } catch (error: unknown) {
+      setDeleteError(
+        (error instanceof Error ? error.message : null) ||
+          "Failed to delete categories",
+      );
     } finally {
       setIsDeleting(false);
     }

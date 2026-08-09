@@ -25,5 +25,3 @@ export const NOTIFICATION_KEYS = [
     description: "Occasional updates, product news and seller tips.",
   },
 ] as const;
-
-export type NotificationKey = (typeof NOTIFICATION_KEYS)[number]["key"];

@@ -17,6 +17,13 @@ interface PaystackButtonProps {
   onSuccess: PaystackOnSuccess;
   onClose?: () => void;
   children?: React.ReactNode;
+  /**
+   * Optional server-side transaction initializer. When provided, it is
+   * called before the Paystack popup opens and must return the transaction
+   * reference created on the server (so subaccount splits apply). Falls back
+   * to a client-generated reference when omitted.
+   */
+  initializeTransaction?: () => Promise<string>;
 }
 
 interface PaystackHandler {
@@ -71,6 +78,7 @@ export default function PaystackButton({
   onSuccess,
   onClose,
   children,
+  initializeTransaction,
 }: PaystackButtonProps) {
   const [ready, setReady] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -85,7 +93,7 @@ export default function PaystackButton({
     };
   }, []);
 
-  const handleClick = () => {
+  const handleClick = async () => {
     if (!window.PaystackPop || processing) return;
 
     const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
@@ -95,11 +103,23 @@ export default function PaystackButton({
     }
 
     setProcessing(true);
+
+    let reference = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    try {
+      if (initializeTransaction) {
+        reference = await initializeTransaction();
+      }
+    } catch (err) {
+      console.error("Failed to initialize transaction:", err);
+      setProcessing(false);
+      return;
+    }
+
     const handler = window.PaystackPop.setup({
       key: publicKey,
       email: email || "customer@example.com",
       amount: Math.round(amount),
-      ref: `${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      ref: reference,
       metadata,
       callback: (response) => {
         setProcessing(false);

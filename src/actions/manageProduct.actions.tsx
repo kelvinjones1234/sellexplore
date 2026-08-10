@@ -3,14 +3,11 @@
 import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
 // ----------------------------------------------------------------------
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
 
 // ----------------------------------------------------------------------
 // READ: Get Products (Paginated & Searchable)

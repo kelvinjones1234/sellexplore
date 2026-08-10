@@ -431,7 +431,6 @@ const Main = () => {
         }
         confirmText="Delete"
         cancelText="Cancel"
-        variant="danger"
         isLoading={isDeleting}
         icon={<Trash className="w-5 h-5" />}
       />

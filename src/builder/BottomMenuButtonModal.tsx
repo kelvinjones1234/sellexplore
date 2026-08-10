@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, FileText, Check, Plus, ChevronDown, LayoutTemplate } from "lucide-react";
+import { X, FileText, Check, Plus, LayoutTemplate } from "lucide-react";
 import BrandSettings from "./utils/BrandSettings";
 
 // --- TYPES ---

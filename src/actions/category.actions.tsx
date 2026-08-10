@@ -3,26 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
+import { slugify } from "@/src/lib/slugify";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
 // ----------------------------------------------------------------------
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
-
-// ----------------------------------------------------------------------
-// HELPER: URL-safe slug for a category name
-// ----------------------------------------------------------------------
-function slugify(value: string) {
-  return (
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") || "category"
-  );
-}
 
 // Derive a slug that is unique within a store (avoids [storeId, slug] collisions)
 async function uniqueStoreSlug(storeId: string, name: string, excludeId?: string) {
@@ -227,13 +213,6 @@ export async function deleteCategoryAction(id: string) {
 // ----------------------------------------------------------------------
 // DELETE: Bulk Delete Categories (skips categories still assigned products)
 // ----------------------------------------------------------------------
-export interface BulkDeleteResult {
-  success: boolean;
-  deletedCount?: number;
-  skipped?: { id: string; name: string; productCount: number }[];
-  error?: string;
-}
-
 export async function deleteCategoriesBulkAction(ids: string[]) {
   try {
     const storeId = await getAuthStoreId();

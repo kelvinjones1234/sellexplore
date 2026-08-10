@@ -538,7 +538,6 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         }
         confirmText="Delete"
         cancelText="Cancel"
-        variant="danger"
         isLoading={isDeleting}
         error={deleteError}
         icon={<Trash2 className="w-5 h-5" />}

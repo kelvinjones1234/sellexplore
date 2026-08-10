@@ -1,23 +1,20 @@
 "use server";
 
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/src/lib/prisma";
-import { authOptions } from "@/src/lib/auth";
+import { errorMessage } from "@/src/lib/error-message";
+import { getAuthUserId } from "@/src/lib/server-auth";
 
 // ----------------------------------------------------------------------
 // HELPERS
 // ----------------------------------------------------------------------
 
 async function getAuthUser() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
+  const userId = await getAuthUserId();
 
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userId },
   });
 
   if (!user) {
@@ -25,10 +22,6 @@ async function getAuthUser() {
   }
 
   return user;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 function splitName(fullName: string, firstName?: string | null, lastName?: string | null) {

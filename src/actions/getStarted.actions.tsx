@@ -1,20 +1,20 @@
 "use server";
 
-import { getServerSession } from "next-auth";
 import { prisma } from "@/src/lib/prisma";
-import { authOptions } from "@/src/lib/auth";
+import { errorMessage } from "@/src/lib/error-message";
+import { requireAuthStore } from "@/src/lib/auth-guard";
 
 // ----------------------------------------------------------------------
 // HELPER: Authenticated user + store
 // ----------------------------------------------------------------------
 async function getAuthContext() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
+  const auth = await requireAuthStore();
+  if (!auth.success) {
+    throw new Error(auth.error);
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: auth.user.id },
     select: { id: true, name: true, firstName: true, notifications: true },
   });
 
@@ -23,7 +23,7 @@ async function getAuthContext() {
   }
 
   const store = await prisma.store.findFirst({
-    where: { ownerId: user.id },
+    where: { id: auth.store.id, ownerId: auth.user.id },
     select: {
       id: true,
       slug: true,
@@ -41,10 +41,6 @@ async function getAuthContext() {
   }
 
   return { user, store };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 function hasSocialLinks(socialLinks: unknown): boolean {

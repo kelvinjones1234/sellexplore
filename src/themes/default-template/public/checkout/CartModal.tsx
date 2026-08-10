@@ -7,7 +7,7 @@ import { formatNaira } from "../product";
 import { getPublicDeliveryAreas } from "@/src/actions/publicStoreActions";
 import {
   applyCouponAction,
-  createCustomerAction,
+  createCheckoutCustomerAction,
   createOrderAction,
   verifyPaymentAction,
 } from "@/src/actions/checkout.actions";
@@ -156,7 +156,7 @@ export default function CartModal({
     setBusy(true);
     setError("");
     try {
-      const result = await createCustomerAction({
+      const result = await createCheckoutCustomerAction({
         storeSlug,
         name: customer.name,
         phone: customer.phone,

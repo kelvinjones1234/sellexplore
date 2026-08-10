@@ -4,8 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 
-type ConfirmationVariant = "danger" | "warning" | "primary";
-
 interface ConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -14,7 +12,6 @@ interface ConfirmationModalProps {
   description?: React.ReactNode;
   confirmText?: string;
   cancelText?: string;
-  variant?: ConfirmationVariant;
   isLoading?: boolean;
   icon?: React.ReactNode;
   error?: string | null;
@@ -30,7 +27,6 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   description,
   confirmText = "Confirm",
   cancelText = "Cancel",
-  variant = "danger",
   isLoading = false,
   icon,
   error = null,
@@ -47,29 +43,12 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   const [shouldRender, setShouldRender] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
 
-  // Semantic mappings pulling STRICTLY from your global.css tokens
-  const themeMap: Record<
-    ConfirmationVariant,
-    { confirmBtn: string; iconBg: string; iconColor: string }
-  > = {
-    danger: {
-      confirmBtn: "bg-[var(--color-danger)] text-[var(--color-on-danger)] hover:opacity-90",
-      iconBg: "bg-[var(--color-danger)]/10",
-      iconColor: "text-[var(--color-danger)]",
-    },
-    warning: {
-      confirmBtn: "bg-[var(--color-warning)] text-[var(--color-on-warning)] hover:opacity-90",
-      iconBg: "bg-[var(--color-warning)]/10",
-      iconColor: "text-[var(--color-warning)]",
-    },
-    primary: {
-      confirmBtn: "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]",
-      iconBg: "bg-[var(--color-brand-primary)]/10",
-      iconColor: "text-[var(--color-brand-primary)]",
-    },
+  // Semantic mapping pulling STRICTLY from your global.css tokens
+  const theme = {
+    confirmBtn: "bg-[var(--color-danger)] text-[var(--color-on-danger)] hover:opacity-90",
+    iconBg: "bg-[var(--color-danger)]/10",
+    iconColor: "text-[var(--color-danger)]",
   };
-
-  const theme = themeMap[variant];
 
   // Hydration fix for portals
   useEffect(() => {

@@ -1,21 +1,18 @@
 "use server";
 
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { authOptions } from "@/src/lib/auth";
+import { errorMessage } from "@/src/lib/error-message";
+import { getAuthUserId } from "@/src/lib/server-auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store (full detail columns)
 // ----------------------------------------------------------------------
 async function getAuthStore() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized: Please log in.");
-  }
+  const userId = await getAuthUserId();
 
   const store = await prisma.store.findFirst({
-    where: { ownerId: session.user.id },
+    where: { ownerId: userId },
     select: {
       id: true,
       store_name: true,
@@ -37,10 +34,6 @@ async function getAuthStore() {
   }
 
   return store;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // ----------------------------------------------------------------------

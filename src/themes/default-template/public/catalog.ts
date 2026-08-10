@@ -11,6 +11,7 @@ import type {
   StoreCatalogData,
   StoreCatalogProduct,
 } from "@/src/actions/storeCatalog.actions";
+import { slugify } from "@/src/lib/slugify";
 interface RawProductImage {
   url: string;
   isThumbnail: boolean | null;
@@ -75,13 +76,6 @@ export interface UIBanner {
   image: string | null;
   href: string;
 }
-
-// URL-safe slug derived from a name (categories have no slug column).
-export const slugify = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "") || "category";
 
 // Matches the currency formatting used on the public product detail page.
 export const formatPrice = (value: number) => `₦ ${value.toLocaleString()}`;

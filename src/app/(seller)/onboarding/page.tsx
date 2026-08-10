@@ -80,7 +80,6 @@ export default function OnboardingPage() {
       slug: generateSlug(formData.storeName),
       nicheId: formData.niche,
       location: formData.location,
-      ownerId: session.user.id,
     });
 
     if (!result.success) {

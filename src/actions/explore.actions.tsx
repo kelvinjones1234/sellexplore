@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
+import { slugify } from "@/src/lib/slugify";
 
 // ----------------------------------------------------------------------
 // SHARED TYPES
@@ -66,14 +67,6 @@ export interface ExplorePageData {
 // ----------------------------------------------------------------------
 // HELPERS
 // ----------------------------------------------------------------------
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
-}
 
 function resolveImageUrl(src: string | null | undefined): string | null {
   if (!src) return null;

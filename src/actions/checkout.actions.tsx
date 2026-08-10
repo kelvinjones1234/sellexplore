@@ -2,16 +2,12 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
+import { errorMessage } from "@/src/lib/error-message";
 import type {
   CouponData,
   OrderItemInput,
   OrderResult,
 } from "@/src/themes/default-template/public/checkout/types";
-
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
-}
 
 async function getStoreId(storeSlug: string) {
   const store = await prisma.store.findUnique({
@@ -58,7 +54,7 @@ export async function applyCouponAction(
   }
 }
 
-export async function createCustomerAction(payload: {
+export async function createCheckoutCustomerAction(payload: {
   storeSlug: string;
   name: string;
   phone: string;
@@ -137,9 +133,12 @@ export async function createOrderAction(payload: {
 
     const productIds = items.map((i) => i.id);
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, storeId },
       select: { id: true, price: true, discountPrice: true, quantity: true },
     });
+    if (products.length !== productIds.length) {
+      throw new Error("One or more products are not available from this store.");
+    }
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     let subtotal = 0;
@@ -166,8 +165,8 @@ export async function createOrderAction(payload: {
 
     let discount = 0;
     if (couponId) {
-      const coupon = await prisma.coupon.findUnique({
-        where: { id: couponId },
+      const coupon = await prisma.coupon.findFirst({
+        where: { id: couponId, storeId },
       });
       if (coupon) {
         if (coupon.discount_amount) {
@@ -180,46 +179,58 @@ export async function createOrderAction(payload: {
 
     const deliveryFee = deliveryAreaId
       ? await prisma.deliveryArea
-          .findUnique({ where: { id: deliveryAreaId } })
+          .findFirst({ where: { id: deliveryAreaId, storeId } })
           .then((area) => Number(area?.deliveryFee ?? 0))
       : 0;
 
     const total = Math.max(0, subtotal - discount) + deliveryFee;
 
-    const order = await prisma.order.create({
-      data: {
-        reference: reference || null,
-        status: "pending",
-        recipientType: recipientType || "home",
-        orderNotes: orderNotes || null,
-        subtotal: subtotal.toFixed(2),
-        discount: discount.toFixed(2),
-        deliveryFee: deliveryFee.toFixed(2),
-        total: total.toFixed(2),
-        storeId,
-        customerId,
-        deliveryAreaId: deliveryAreaId || null,
-        couponId: couponId || null,
-        items: { create: orderItems },
-      },
-      include: { items: true },
-    });
+    const order = await prisma.$transaction(async (tx) => {
+      // Decrement stock atomically, refusing to oversell.
+      for (const item of orderItems) {
+        const decremented = await tx.product.updateMany({
+          where: {
+            id: item.productId,
+            storeId,
+            quantity: { gte: item.quantity },
+          },
+          data: { quantity: { decrement: item.quantity } },
+        });
+        if (decremented.count === 0) {
+          throw new Error(`Insufficient stock for ${item.productId}`);
+        }
+      }
 
-    for (const item of orderItems) {
-      await prisma.product.update({
-        where: { id: item.productId },
-        data: { quantity: { decrement: item.quantity } },
+      const created = await tx.order.create({
+        data: {
+          reference: reference || null,
+          status: "pending",
+          recipientType: recipientType || "home",
+          orderNotes: orderNotes || null,
+          subtotal: subtotal.toFixed(2),
+          discount: discount.toFixed(2),
+          deliveryFee: deliveryFee.toFixed(2),
+          total: total.toFixed(2),
+          storeId,
+          customerId,
+          deliveryAreaId: deliveryAreaId || null,
+          couponId: couponId || null,
+          items: { create: orderItems },
+        },
+        include: { items: true },
       });
-    }
 
-    if (order.reference) {
-      await prisma.paymentTransaction
-        .updateMany({
-          where: { reference: order.reference },
-          data: { orderId: order.id },
-        })
-        .catch((err) => console.warn("link paymentTransaction", err));
-    }
+      if (created.reference) {
+        await tx.paymentTransaction
+          .updateMany({
+            where: { reference: created.reference },
+            data: { orderId: created.id },
+          })
+          .catch((err) => console.warn("link paymentTransaction", err));
+      }
+
+      return created;
+    });
 
     return {
       id: order.id,

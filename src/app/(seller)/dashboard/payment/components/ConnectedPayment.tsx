@@ -242,7 +242,6 @@ const ConnectedPayment: React.FC<ConnectedPaymentProps> = ({
         title="Disconnect payment account?"
         description="You will stop receiving payments through this account. You can reconnect anytime."
         confirmText={disconnecting ? "Disconnecting..." : "Disconnect"}
-        variant="danger"
       />
     </div>
   );

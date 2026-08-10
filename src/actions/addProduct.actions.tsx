@@ -3,10 +3,7 @@
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
+import { errorMessage } from "@/src/lib/error-message";
 
 // --- NEW REAL TEMPLATE ACTION ---
 export async function getOptionTemplatesAction() {
@@ -36,8 +33,6 @@ export async function getOptionTemplatesAction() {
     return { success: false, error: errorMessage(error) };
   }
 }
-
-
 
 export async function createProductsAction(productsPayload: any[]) {
   try {

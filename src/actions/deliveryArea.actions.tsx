@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -23,10 +24,6 @@ function isPrismaUniqueError(error: unknown) {
     "code" in error &&
     (error as { code?: string }).code === "P2002"
   );
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // ----------------------------------------------------------------------

@@ -2,15 +2,12 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 import { verifyBvn, verifyNin } from "@/src/lib/korapay/korapay";
 
 // ----------------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------------
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
 
 async function getOrCreateVerification(storeId: string) {
   return prisma.storeVerification.upsert({

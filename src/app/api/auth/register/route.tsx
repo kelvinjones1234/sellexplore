@@ -6,9 +6,14 @@ import { prisma } from "@/src/lib/prisma";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, password, full_name } = body;
 
     // Validation
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
+    const password = body.password as string;
+    const full_name = body.full_name as string;
+
     if (!email || !password || !full_name) {
       return NextResponse.json(
         { message: "All fields are required." },

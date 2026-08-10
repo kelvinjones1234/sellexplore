@@ -5,6 +5,7 @@ import { findOrCreateCustomer } from "@/src/lib/customers";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 
 const ALLOWED_STATUSES = [
   "pending",
@@ -17,11 +18,6 @@ const ALLOWED_STATUSES = [
 // ----------------------------------------------------------------------
 // HELPER: Authenticated Seller's Store
 // ----------------------------------------------------------------------
-
-function errorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
-}
 
 // ----------------------------------------------------------------------
 // READ: Order Stats for Dashboard

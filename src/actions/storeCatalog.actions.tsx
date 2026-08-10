@@ -1,5 +1,3 @@
-"use server";
-
 export interface StoreCatalogProduct {
   id: string;
   name: string;
@@ -44,9 +42,3 @@ export interface StoreCatalogData {
     recent: number;
   };
 }
-
-// ----------------------------------------------------------------------
-// NOTE: Types above are consumed by
-// src/themes/default-template/public/catalog.ts and LandingPageUI.tsx.
-// The getStoreCatalogAction query was removed (dead code).
-// ----------------------------------------------------------------------

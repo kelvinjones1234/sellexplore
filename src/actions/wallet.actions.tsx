@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 import {
   createTransferRecipient,
   initiateTransfer,
@@ -14,10 +15,6 @@ import bcrypt from "bcryptjs";
 // ----------------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------------
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
 
 const PIN_REGEX = /^\d{4,6}$/;
 
@@ -58,7 +55,9 @@ async function getOrCreateWallet(storeId: string) {
 }
 
 async function verifyPin(storeId: string, pin: string, walletId: string) {
-  const wallet = await prisma.wallet.findUnique({ where: { id: walletId } });
+  const wallet = await prisma.wallet.findFirst({
+    where: { id: walletId, storeId },
+  });
   if (!wallet?.pinHash) throw new Error("Set up a wallet PIN first.");
   if (wallet.disabled) {
     throw new Error(

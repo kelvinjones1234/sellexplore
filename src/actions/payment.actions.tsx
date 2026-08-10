@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
+import { errorMessage } from "@/src/lib/error-message";
 import {
   createSubaccount,
   deactivateSubaccount,
@@ -53,10 +54,6 @@ function serializeAccount(account: {
     status: account.status,
     createdAt: account.createdAt.toISOString(),
   };
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong.";
 }
 
 // ----------------------------------------------------------------------

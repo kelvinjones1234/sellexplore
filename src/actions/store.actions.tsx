@@ -2,6 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getAuthUserId } from "@/src/lib/server-auth";
 
 interface CreateStoreInput {
   storeName: string;
@@ -9,7 +10,6 @@ interface CreateStoreInput {
   description?: string;
   nicheId: string;
   location: string;
-  ownerId: string;
 }
 
 interface CreateStoreResult {
@@ -26,6 +26,8 @@ export async function createStore(
   input: CreateStoreInput
 ): Promise<CreateStoreResult> {
   try {
+    const ownerId = await getAuthUserId();
+
     if (!input.storeName || input.storeName.trim().length < 2) {
       return {
         success: false,
@@ -47,13 +49,6 @@ export async function createStore(
       };
     }
 
-    if (!input.ownerId) {
-      return {
-        success: false,
-        message: "User not authenticated.",
-      };
-    }
-
     // Check if slug already exists
     const existingStore = await prisma.store.findUnique({
       where: { slug: input.slug },
@@ -68,7 +63,7 @@ export async function createStore(
 
     // Check if user already has a store
     const userStores = await prisma.store.findMany({
-      where: { ownerId: input.ownerId },
+      where: { ownerId },
     });
 
     if (userStores.length > 0) {
@@ -86,7 +81,7 @@ export async function createStore(
         description: input.description?.trim() || null,
         nicheId: input.nicheId,
         location: input.location,
-        ownerId: input.ownerId,
+        ownerId,
       },
     });
 

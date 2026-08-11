@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Loader2 } from "lucide-react";
+import { Loader2Icon, XIcon } from "@/src/components/icons";
 import { useToast } from "@/src/context/ToastContext";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { getProductsForCouponAction } from "@/src/actions/coupon.actions";
@@ -101,7 +101,7 @@ const ProductCouponModal: React.FC<ProductCouponModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
         </div>
@@ -118,7 +118,7 @@ const ProductCouponModal: React.FC<ProductCouponModalProps> = ({
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="h-40 flex items-center justify-center">
-                <Loader2 className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
+                <Loader2Icon className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
               </div>
             ) : error ? (
               <p className="text-center text-sm text-red-500 py-6">{error}</p>
@@ -166,7 +166,7 @@ const ProductCouponModal: React.FC<ProductCouponModalProps> = ({
               disabled={saving}
               className="px-4 py-2 hover:bg-[var(--color-brand-hover)] bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm transition disabled:opacity-50 flex items-center gap-2"
             >
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {saving && <Loader2Icon className="w-4 h-4 animate-spin" />}
               {saving ? "Saving..." : "Save"}
             </button>
           </div>

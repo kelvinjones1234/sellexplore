@@ -2,28 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Bold,
-  Italic,
-  Underline,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Link,
-  Trash2,
-  X,
-  Monitor,
-  Smartphone,
-  ArrowUpDown,
-  Space,
-  CaseSensitive,
-  ChevronDown,
-  PaintBucket,
-  Square,
-  type LucideIcon,
-  CircleOff,
-  SquareDashed,
-} from "lucide-react";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ArrowUpDownIcon, BoldIcon, CaseSensitiveIcon, ChevronDownIcon, CircleOffIcon, ItalicIcon, LinkIcon, MonitorIcon, PaintBucketIcon, SmartphoneIcon, SpaceIcon, SquareDashedIcon, SquareIcon, Trash2Icon, type LucideIcon, UnderlineIcon, XIcon } from "@/src/components/icons";
 import { useBuilderStore, Alignment } from "@/src/builder/store/useBuilderStore";
 import ColorPickerPopover from "./utils/ColorPickerPopover";
 
@@ -34,15 +13,15 @@ interface ToggleButtonConfig {
 }
 
 const FORMAT_BUTTONS: ToggleButtonConfig[] = [
-  { key: "bold", icon: Bold, label: "Bold" },
-  { key: "italic", icon: Italic, label: "Italic" },
-  { key: "underline", icon: Underline, label: "Underline" },
+  { key: "bold", icon: BoldIcon, label: "Bold" },
+  { key: "italic", icon: ItalicIcon, label: "Italic" },
+  { key: "underline", icon: UnderlineIcon, label: "Underline" },
 ];
 
 const ALIGN_BUTTONS: { key: Alignment; icon: LucideIcon; label: string }[] = [
-  { key: "left", icon: AlignLeft, label: "Align left" },
-  { key: "center", icon: AlignCenter, label: "Align center" },
-  { key: "right", icon: AlignRight, label: "Align right" },
+  { key: "left", icon: AlignLeftIcon, label: "Align left" },
+  { key: "center", icon: AlignCenterIcon, label: "Align center" },
+  { key: "right", icon: AlignRightIcon, label: "Align right" },
 ];
 
 const FONT_OPTIONS = [
@@ -215,9 +194,9 @@ function TextEditToolbar() {
                   className={`flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2 py-1 rounded-md shrink-0 mr-1 bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]`}
                 >
                   {activeBreakpoint === "mobile" ? (
-                    <Smartphone size={10} />
+                    <SmartphoneIcon className="w-2.5 h-2.5" />
                   ) : (
-                    <Monitor size={10} />
+                    <MonitorIcon className="w-2.5 h-2.5" />
                   )}
                 </span>
 
@@ -239,7 +218,7 @@ function TextEditToolbar() {
                         (opt) => opt.value === currentFontFamily,
                       )?.label?.split(" ")[0] || "Font"}
                     </span>
-                    <ChevronDown size={10} className="opacity-60 shrink-0" />
+                    <ChevronDownIcon className="opacity-60 shrink-0 w-2.5 h-2.5" />
                   </button>
 
                   {isFontMenuOpen && (
@@ -297,9 +276,8 @@ function TextEditToolbar() {
                       className="flex items-center gap-1 shrink-0"
                       title="Button Background"
                     >
-                      <PaintBucket
-                        size={14}
-                        className="text-[var(--color-text-muted)] ml-1"
+                      <PaintBucketIcon
+                        className="text-[var(--color-text-muted)] ml-1 w-3.5 h-3.5"
                       />
                       <button
                         type="button"
@@ -309,7 +287,7 @@ function TextEditToolbar() {
                         className={`p-1.5 rounded-lg transition-colors shrink-0 ${buttonBgColor === "transparent" ? "text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10" : "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
                         title="Make Background Transparent"
                       >
-                        <CircleOff size={14} />
+                        <CircleOffIcon className="w-3.5 h-3.5" />
                       </button>
                       <ColorPickerPopover
                         currentColor={buttonBgColor || "#f97316"}
@@ -334,7 +312,7 @@ function TextEditToolbar() {
                       className={`p-1.5 rounded-lg transition-colors shrink-0 ml-1 ${buttonBorderWidth !== "0px" ? "text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10" : "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
                       title="Toggle Border Width"
                     >
-                      <SquareDashed size={14} />
+                      <SquareDashedIcon className="w-3.5 h-3.5" />
                     </button>
 
                     {/* Border Color Picker */}
@@ -371,7 +349,7 @@ function TextEditToolbar() {
                       className="p-1.5 rounded-lg hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors shrink-0 ml-1"
                       title="Toggle Border Radius"
                     >
-                      <Square size={14} />
+                      <SquareIcon className="w-3.5 h-3.5" />
                     </button>
                   </>
                 )}
@@ -416,8 +394,8 @@ function TextEditToolbar() {
                     className="p-1.5 rounded-lg hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] transition-colors shrink-0 flex items-center gap-1"
                     title="Text Case"
                   >
-                    <CaseSensitive size={14} />
-                    <ChevronDown size={10} className="opacity-60" />
+                    <CaseSensitiveIcon className="w-3.5 h-3.5" />
+                    <ChevronDownIcon className="opacity-60 w-2.5 h-2.5" />
                   </button>
 
                   {isCaseMenuOpen && (
@@ -466,7 +444,7 @@ function TextEditToolbar() {
                       className={`p-1.5 rounded-lg transition-colors shrink-0 ${active ? "text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10" : "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
                       title={label}
                     >
-                      <Icon size={14} />
+                      <Icon className="w-3.5 h-3.5" />
                     </button>
                   );
                 })}
@@ -485,7 +463,7 @@ function TextEditToolbar() {
                       className={`p-1.5 rounded-lg transition-colors shrink-0 ${active ? "text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10" : "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
                       title={label}
                     >
-                      <Icon size={14} />
+                      <Icon className="w-3.5 h-3.5" />
                     </button>
                   );
                 })}
@@ -498,9 +476,8 @@ function TextEditToolbar() {
                     className="flex items-center gap-1 bg-[var(--color-bg-secondary)] rounded-md px-1.5 py-1"
                     title="Line Height (Leading)"
                   >
-                    <ArrowUpDown
-                      size={12}
-                      className="text-[var(--color-text-muted)]"
+                    <ArrowUpDownIcon
+                      className="text-[var(--color-text-muted)] w-3 h-3"
                     />
                     <input
                       type="number"
@@ -522,9 +499,8 @@ function TextEditToolbar() {
                     className="flex items-center gap-1 bg-[var(--color-bg-secondary)] rounded-md px-1.5 py-1"
                     title="Letter Spacing (Tracking)"
                   >
-                    <Space
-                      size={12}
-                      className="text-[var(--color-text-muted)]"
+                    <SpaceIcon
+                      className="text-[var(--color-text-muted)] w-3 h-3"
                     />
                     <input
                       type="number"
@@ -552,7 +528,7 @@ function TextEditToolbar() {
                   className="p-1.5 rounded-lg hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors shrink-0"
                   title="Link"
                 >
-                  <Link size={14} />
+                  <LinkIcon className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
@@ -562,7 +538,7 @@ function TextEditToolbar() {
                   className="p-1.5 rounded-lg hover:bg-[var(--color-danger)]/10 text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] transition-colors shrink-0"
                   title="Delete Text"
                 >
-                  <Trash2 size={14} />
+                  <Trash2Icon className="w-3.5 h-3.5" />
                 </button>
 
                 <Divider />
@@ -576,7 +552,7 @@ function TextEditToolbar() {
                   className="p-1.5 rounded-lg hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors shrink-0 mr-1"
                   title="Close Toolbar"
                 >
-                  <X size={14} />
+                  <XIcon className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

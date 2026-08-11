@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRightIcon } from "@/src/components/icons";
 import Link from "next/link";
 
 /* =======================
@@ -258,7 +258,7 @@ const Card = ({
           <div
             className={`absolute bg-white text-black rounded-full flex items-center justify-center shadow-lg transition-all duration-500 group-hover:bg-[var(--card-accent)] group-hover:text-white group-hover:rotate-45 ${sizeClasses.icon}`}
           >
-            <ArrowUpRight className={sizeClasses.iconSvg} />
+            <ArrowUpRightIcon className={sizeClasses.iconSvg} />
           </div>
 
           <div

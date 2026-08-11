@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShoppingBag, ArrowRight, MapPin, Store } from "lucide-react";
+import { ArrowRightIcon, MapPinIcon, ShoppingBagIcon, StoreIcon } from "@/src/components/icons";
 import { getStoreUrl } from "@/src/lib/site";
 
 // --- Types ---
@@ -78,7 +78,7 @@ const FeaturedStores = ({ vendors }: FeaturedStoresProps) => {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Store className="text-[var(--color-text-muted)] w-8 h-8" />
+                    <StoreIcon className="text-[var(--color-text-muted)] w-8 h-8" />
                   )}
                 </div>
 
@@ -103,7 +103,7 @@ const FeaturedStores = ({ vendors }: FeaturedStoresProps) => {
                 {/* Location */}
                 {vendor.location && (
                   <div className="flex items-center justify-center gap-1.5 text-[var(--color-text-secondary)] mb-2">
-                    <MapPin size={12} className="flex-shrink-0" />
+                    <MapPinIcon className="flex-shrink-0 w-3 h-3" />
                     <span className="text-xs truncate max-w-[150px]">
                       {vendor.location}
                     </span>
@@ -116,9 +116,8 @@ const FeaturedStores = ({ vendors }: FeaturedStoresProps) => {
                 <div className="flex items-center justify-between">
                   {/* Product Count Badge */}
                   <div className="flex items-center gap-1.5 bg-[var(--color-bg-surface)] px-2.5 py-1 rounded-full border border-[var(--color-border-default)] shadow-sm">
-                    <ShoppingBag
-                      size={12}
-                      className="text-[var(--color-brand-primary)]"
+                    <ShoppingBagIcon
+                      className="text-[var(--color-brand-primary)] w-3 h-3"
                     />
                     <span className="text-xs font-bold text-[var(--color-text-primary)]">
                       {vendor.products_count}
@@ -127,7 +126,7 @@ const FeaturedStores = ({ vendors }: FeaturedStoresProps) => {
 
                   {/* Visit Arrow Button */}
                   <div className="w-7 h-7 rounded-full bg-[var(--color-brand-primary)] flex items-center justify-center text-[var(--color-on-brand)] shadow-md -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-300">
-                    <ArrowRight size={14} />
+                    <ArrowRightIcon className="w-3.5 h-3.5" />
                   </div>
                 </div>
               </div>

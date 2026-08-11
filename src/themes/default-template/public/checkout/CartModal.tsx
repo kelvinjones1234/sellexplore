@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2Icon, Loader2Icon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { formatNaira } from "../product";
 import { getPublicDeliveryAreas } from "@/src/actions/publicStoreActions";
@@ -260,16 +260,15 @@ export default function CartModal({
             className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
             aria-label="Close cart"
           >
-            <X size={18} />
+            <XIcon className="w-[18px] h-[18px]" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {successOrder ? (
             <div className="flex flex-col items-center py-8 text-center">
-              <CheckCircle2
-                size={56}
-                className="text-green-500 mb-4"
+              <CheckCircle2Icon
+                className="text-green-500 mb-4 w-14 h-14"
               />
               <h3 className="text-lg font-semibold">
                 Order placed successfully!
@@ -362,7 +361,7 @@ export default function CartModal({
 
         {busy && (
           <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-10">
-            <Loader2 size={28} className="animate-spin text-[var(--color-brand-primary)]" />
+            <Loader2Icon className="animate-spin text-[var(--color-brand-primary)] w-7 h-7" />
           </div>
         )}
       </div>

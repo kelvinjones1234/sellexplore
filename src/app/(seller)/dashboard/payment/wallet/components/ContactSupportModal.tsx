@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { X, Shield } from "lucide-react";
+import { ShieldIcon, XIcon } from "@/src/components/icons";
 
 interface ContactSupportModalProps {
   isOpen: boolean;
@@ -21,7 +21,7 @@ const ContactSupportModal: React.FC<ContactSupportModalProps> = ({
           className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] transition"
           aria-label="Close modal"
         >
-          <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+          <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
         </button>
 
         {/* Content */}
@@ -29,7 +29,7 @@ const ContactSupportModal: React.FC<ContactSupportModalProps> = ({
           {/* Icon */}
           <div className="flex justify-center mb-6">
             <div className="w-16 h-16 rounded-full bg-[var(--color-brand-primary)] bg-opacity-10 flex items-center justify-center">
-              <Shield className="w-8 h-8 text-white" />
+              <ShieldIcon className="w-8 h-8 text-white" />
             </div>
           </div>
 

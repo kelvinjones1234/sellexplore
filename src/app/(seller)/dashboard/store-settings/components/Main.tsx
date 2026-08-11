@@ -2,21 +2,10 @@
 
 import React, { useEffect, useState, ChangeEvent } from "react";
 
-import {
-  StoreIcon,
-  CreditCardIcon,
-  MapPinIcon,
-  UsersIcon,
-  ShoppingCartIcon,
-  EditIcon,
-  ExternalLinkIcon,
-  ChevronDownIcon,
-  CameraIcon,
-} from "@/src/components/icons";
+import { CameraIcon, ChevronDownIcon, CreditCardIcon, EditIcon, ExternalLinkIcon, Loader2Icon, MapPinIcon, PaletteIcon, ShoppingCartIcon, StoreIcon, UsersIcon } from "@/src/components/icons";
 
 import Link from "next/link";
 import PageLoader from "@/src/components/PageLoader";
-import { PaletteIcon, Loader2 } from "lucide-react";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getStoreBrandingAction,
@@ -244,7 +233,7 @@ export default function Main() {
           {isUploadingCover && (
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                <Loader2 className="w-6 h-6 text-white animate-spin" />
+                <Loader2Icon className="w-6 h-6 text-white animate-spin" />
               </div>
             </div>
           )}
@@ -274,7 +263,7 @@ export default function Main() {
               />
               {isUploadingLogo && (
                 <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
-                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+                  <Loader2Icon className="w-6 h-6 text-white animate-spin" />
                 </div>
               )}
             </div>

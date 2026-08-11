@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { X, Trash2, Image as ImageIcon, Loader2, XCircle } from "lucide-react";
+import { ImageIcon, Loader2Icon, Trash2Icon, XCircleIcon, XIcon } from "@/src/components/icons";
 import { Category } from "../types";
 import { useToast } from "@/src/context/ToastContext";
 import {
@@ -278,7 +278,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
             className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors"
             aria-label="Close"
           >
-            <X className="w-4 h-4 text-[var(--color-text-secondary)]" />
+            <XIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </button>
         </div>
 
@@ -376,7 +376,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                             onClick={handleRemoveImage}
                             className="text-xs font-medium text-red-500 hover:text-red-600 inline-flex items-center gap-1"
                           >
-                            <XCircle className="w-3 h-3" />
+                            <XCircleIcon className="w-3 h-3" />
                             Remove
                           </button>
                         )}
@@ -401,7 +401,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
                     className="flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition-colors disabled:opacity-50"
                   >
                     {isSaving && (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
                     )}
                     {editingId ? "Save changes" : "Add category"}
                   </button>
@@ -432,7 +432,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
         cancelText="Cancel"
         isLoading={isDeleting}
         error={deleteError}
-        icon={<Trash2 className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-5 h-5" />}
       />
 
       <style jsx>{`

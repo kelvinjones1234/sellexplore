@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
-import { Store, MapPin, ArrowRight, Search, ShoppingBag } from "lucide-react";
+import { ArrowRightIcon, MapPinIcon, SearchIcon, ShoppingBagIcon, StoreIcon } from "@/src/components/icons";
 import Link from "next/link";
 import { getStoreUrl } from "@/src/lib/site";
 
@@ -71,9 +71,8 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
         {/* --- Search Box --- */}
         <div className="px-4 py-3 mb-12">
           <div className="relative max-w-xl mx-auto group">
-            <Search
-              className="absolute left-4 top-1/2 transform -translate-y-1/2 text-[var(--color-text-muted)] group-focus-within:text-[var(--color-brand-primary)] transition-colors"
-              size={20}
+            <SearchIcon
+              className="absolute left-4 top-1/2 transform -translate-y-1/2 text-[var(--color-text-muted)] group-focus-within:text-[var(--color-brand-primary)] transition-colors w-5 h-5"
             />
             <input
               type="text"
@@ -126,9 +125,8 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <Store
-                            className="text-[var(--color-text-muted)]"
-                            size={32}
+                          <StoreIcon
+                            className="text-[var(--color-text-muted)] w-8 h-8"
                           />
                         )}
                       </div>
@@ -150,7 +148,7 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
                       {/* Location */}
                       {store.location && (
                         <div className="flex items-center gap-1.5 text-[var(--color-text-secondary)] text-xs mb-4">
-                          <MapPin size={12} className="flex-shrink-0" />
+                          <MapPinIcon className="flex-shrink-0 w-3 h-3" />
                           <span className="truncate max-w-[120px]">
                             {store.location}
                           </span>
@@ -163,9 +161,8 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
                       <div className="flex items-center justify-between">
                         {/* Product Count Badge */}
                         <div className="flex items-center gap-1.5 bg-[var(--color-bg-surface)] px-2.5 py-1 rounded-full border border-[var(--color-border-default)] shadow-sm">
-                          <ShoppingBag
-                            size={12}
-                            className="text-[var(--color-brand-primary)]"
+                          <ShoppingBagIcon
+                            className="text-[var(--color-brand-primary)] w-3 h-3"
                           />
                           <span className="text-xs font-bold text-[var(--color-text-primary)]">
                             {store.products_count}
@@ -174,7 +171,7 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
 
                         {/* Visit Arrow Button */}
                         <div className="w-8 h-8 rounded-full bg-[var(--color-brand-primary)] flex items-center justify-center text-[var(--color-on-brand)] shadow-md -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-300">
-                          <ArrowRight size={16} />
+                          <ArrowRightIcon className="w-4 h-4" />
                         </div>
                       </div>
                     </div>
@@ -188,7 +185,7 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
             /* Empty State */
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div className="bg-[var(--color-bg-secondary)] p-6 rounded-full mb-4">
-                <Store size={48} className="text-[var(--color-text-muted)]" />
+                <StoreIcon className="text-[var(--color-text-muted)] w-12 h-12" />
               </div>
               <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
                 No stores found

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, ShoppingBag } from "lucide-react";
+import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import { getProductUrl } from "@/src/lib/site";
 import Link from "next/link";
 
@@ -111,9 +111,8 @@ const FeaturedProducts = ({ products }: FeaturedProductsProps) => {
               {/* Store Name */}
               <div className="space-y-1 sm:space-y-2 mb-3">
                 <div className="flex items-center gap-1">
-                  <ShoppingBag
-                    size={10}
-                    className="text-[var(--color-brand-primary)]"
+                  <ShoppingBagIcon
+                    className="text-[var(--color-brand-primary)] w-2.5 h-2.5"
                   />
                   <span className="font-bold text-[var(--color-brand-primary)] text-xs truncate">
                     {product.store_name}
@@ -145,7 +144,7 @@ const FeaturedProducts = ({ products }: FeaturedProductsProps) => {
                   className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full md:rounded-2xl p-2 md:px-2 md:py-1  transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1"
                 >
                   <span className="hidden md:inline">View</span>
-                  <ArrowRight className="md:hidden" size={12} />
+                  <ArrowRightIcon className="md:hidden w-3 h-3" />
                 </Link>
               </div>
             </div>

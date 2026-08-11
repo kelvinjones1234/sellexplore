@@ -14,6 +14,7 @@ import {
   UserIcon,
   XIcon,
   StoreIcon,
+  RefreshCwIcon,
 } from "@/src/components/icons";
 import LogoutButton from "../LogOutButton";
 
@@ -76,7 +77,7 @@ const navLinks = [
   {
     href: "/dashboard/subscription",
     label: "Subscription",
-    icon: CreditCardIcon,
+    icon: RefreshCwIcon,
   },
 ];
 

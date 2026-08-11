@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Heart, ShoppingBag, ShoppingCart } from "lucide-react";
-import { ChevronDownIcon } from "@/src/components/icons";
+import { ChevronDownIcon, HeartIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
 
 // --- TYPES & MOCK DATA ---
 interface MockProduct {
@@ -96,7 +95,7 @@ const FeaturedCanvas = ({
       >
         <div className="text-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
           <div className="text-[#9ca3af] mb-3 flex justify-center">
-            <Heart className="w-16 h-16 opacity-50" />
+            <HeartIcon className="w-16 h-16 opacity-50" />
           </div>
           <p className="text-[#4b5563] text-lg font-medium">
             No featured products available
@@ -280,7 +279,7 @@ const ProductCardCanvas = ({ product }: { product: MockProduct }) => {
 
         <div className="space-y-1 sm:space-y-2 mb-3">
           <div className="flex items-center gap-1">
-            <ShoppingBag size={10} style={{ color: "#f97316" }} />
+            <ShoppingBagIcon className="w-2.5 h-2.5" style={{ color: "#f97316" }} />
             <span className="font-bold text-xs truncate text-[#f97316]">
               {product.category || "Collection"}
             </span>
@@ -307,7 +306,7 @@ const ProductCardCanvas = ({ product }: { product: MockProduct }) => {
 
           <div className="flex items-center gap-1 bg-[#f97316] rounded-full px-2 py-1 shadow-md cursor-pointer transition-transform group-hover:translate-x-1">
             <span className="text-white font-medium text-[10px]">Add</span>
-            <ShoppingCart size={12} className="text-white" />
+            <ShoppingCartIcon className="text-white w-3 h-3" />
           </div>
         </div>
       </div>

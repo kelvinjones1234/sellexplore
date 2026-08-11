@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { updateWalletDetailsAction } from "@/src/actions/wallet.actions";
@@ -27,12 +27,12 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountNumber || accountNumber.length !== 10) {
-      setError("Please enter a valid 10-digit account number.");
-      return;
-    }
     if (!bankCode) {
       setError("Please select a bank.");
+      return;
+    }
+    if (!accountNumber || accountNumber.length !== 10) {
+      setError("Please enter a valid 10-digit account number.");
       return;
     }
 
@@ -48,7 +48,7 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
       onClose();
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : "Failed to update wallet details"
+        err instanceof Error ? err.message : "Failed to update wallet details",
       );
     } finally {
       setLoading(false);
@@ -58,11 +58,11 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
+    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50 px-4">
+      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-full max-w-md max-h-[85vh] flex flex-col animate-in fade-in-0 zoom-in-95">
         <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <div className="flex justify-between items-center">
-            <h2 className="text-md text-[var(--color-text-primary)]">
+          <div className="flex justify-between items-center gap-4">
+            <h2 className="text-base font-semibold text-[var(--color-text-primary)]">
               Update Wallet Details
             </h2>
             <button
@@ -71,12 +71,15 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
               aria-label="Close modal"
               disabled={loading}
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
+          <p className="text-[13px] text-[var(--color-text-secondary)] mt-2">
+            The bank account your wallet withdrawals are sent to.
+          </p>
 
           {error && (
-            <div className="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+            <div className="mt-4 p-3 bg-[var(--color-danger)/10] text-[var(--color-danger)] rounded-lg text-sm">
               {error}
             </div>
           )}
@@ -85,17 +88,6 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-4">
           <form onSubmit={handleSubmit}>
             <div className="space-y-4">
-              <FloatingLabelInput
-                type="text"
-                name="accountNumber"
-                value={accountNumber}
-                onChange={(e) => {
-                  setAccountNumber(e.target.value);
-                  setError(null);
-                }}
-                placeholder="Account Number"
-                disabled={loading}
-              />
               <FloatingLabelSelect
                 name="bank"
                 value={bankCode}
@@ -105,6 +97,20 @@ const UpdateWalletDetailsModal: React.FC<UpdateWalletDetailsModalProps> = ({
                 }}
                 placeholder="Select Bank"
                 options={banks}
+                disabled={loading}
+              />
+              <FloatingLabelInput
+                type="text"
+                name="accountNumber"
+                inputMode="numeric"
+                value={accountNumber}
+                onChange={(e) => {
+                  setAccountNumber(
+                    e.target.value.replace(/\D/g, "").slice(0, 10),
+                  );
+                  setError(null);
+                }}
+                placeholder="Account Number"
                 disabled={loading}
               />
             </div>

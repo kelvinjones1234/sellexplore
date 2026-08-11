@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { ChevronDownIcon } from "./icons";
 
 interface Option {
@@ -11,7 +11,7 @@ interface Option {
 }
 
 interface FloatingLabelSelectProps {
-  id?: string; // ✅ Added id property
+  id?: string;
   name: string;
   value: string | number;
   onChange: (value: string | number) => void;
@@ -19,8 +19,10 @@ interface FloatingLabelSelectProps {
   margin?: string;
   disabled?: boolean;
   options?: Option[];
-  error?: string | null; // ✅ Allow null for easier integration
+  error?: string | null;
 }
+
+const DEFAULT_MAX_HEIGHT = 192; // 12rem — same as the previous max-h-48
 
 const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
   id,
@@ -35,12 +37,41 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const [maxHeight, setMaxHeight] = useState(DEFAULT_MAX_HEIGHT);
+  const [highlightIndex, setHighlightIndex] = useState<number | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-
-  const selected = options.find((opt) => opt.value === value);
 
   // Use provided ID or fallback to name for accessibility association
   const fieldId = id || name;
+  const listId = `${fieldId}-listbox`;
+  const selectedIndex = options.findIndex((opt) => opt.value === value);
+  const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+
+  // Measure how much space is available below the field and pick a direction
+  const measurePlacement = useCallback(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const shouldOpenUp =
+      spaceBelow < DEFAULT_MAX_HEIGHT + 16 && spaceAbove > spaceBelow;
+    setOpenUp(shouldOpenUp);
+    const available = shouldOpenUp ? spaceAbove : spaceBelow;
+    setMaxHeight(Math.min(DEFAULT_MAX_HEIGHT, Math.max(96, available - 12)));
+  }, []);
+
+  const openDropdown = useCallback(() => {
+    if (disabled) return;
+    measurePlacement();
+    setOpen(true);
+  }, [disabled, measurePlacement]);
+
+  const closeDropdown = useCallback(() => {
+    setOpen(false);
+    setHighlightIndex(null);
+  }, []);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -56,10 +87,79 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Start the highlight on the current selection (or the first option)
+  useEffect(() => {
+    if (open) {
+      setHighlightIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the highlighted option in view as the user arrows through the list
+  useEffect(() => {
+    if (!open || highlightIndex === null) return;
+    const el = document.getElementById(`${listId}-option-${highlightIndex}`);
+    el?.scrollIntoView({ block: "nearest" });
+  }, [open, highlightIndex, listId]);
+
+  const moveHighlight = (dir: 1 | -1) => {
+    if (options.length === 0) return;
+    setHighlightIndex((current) => {
+      let next = (current ?? (dir === 1 ? -1 : options.length)) + dir;
+      for (let i = 0; i < options.length; i++) {
+        if (next < 0) next = options.length - 1;
+        if (next >= options.length) next = 0;
+        if (!options[next].disabled) return next;
+        next += dir;
+      }
+      return current;
+    });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeDropdown();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        openDropdown();
+        return;
+      }
+      moveHighlight(e.key === "ArrowDown" ? 1 : -1);
+      return;
+    }
+    if (e.key === "Home" && open) {
+      e.preventDefault();
+      setHighlightIndex(0);
+      return;
+    }
+    if (e.key === "End" && open) {
+      e.preventDefault();
+      setHighlightIndex(options.length - 1);
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (!open) {
+        openDropdown();
+      } else if (
+        highlightIndex !== null &&
+        options[highlightIndex] &&
+        !options[highlightIndex].disabled
+      ) {
+        onChange(options[highlightIndex].value);
+        closeDropdown();
+      }
+    }
+  };
+
   return (
     <div ref={wrapperRef} className={`relative ${margin || ""}`}>
       <div
-        className={`relative border border-[var(--color-border-strong)] rounded-2xl ${
+        className={`relative border rounded-2xl ${
           error
             ? "border-red-500"
             : isFocused || open
@@ -70,11 +170,20 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         {/* Trigger */}
         <button
           type="button"
-          id={fieldId} // ✅ Added ID here
+          id={fieldId}
           disabled={disabled}
-          onClick={() => setOpen(!open)}
+          onClick={() => (open ? closeDropdown() : openDropdown())}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          onKeyDown={handleKeyDown}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={
+            open && highlightIndex !== null
+              ? `${listId}-option-${highlightIndex}`
+              : undefined
+          }
           className={`block w-full h-[3rem] pt-6 pl-4 pr-10 pb-2 bg-transparent rounded-2xl text-left text-sm ${
             disabled ? "opacity-70 cursor-not-allowed" : ""
           }`}
@@ -95,9 +204,9 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
 
         {/* Floating label */}
         <label
-          htmlFor={fieldId} // ✅ Link label to button via ID
+          htmlFor={fieldId}
           className={`absolute left-4 transition-all duration-200 pointer-events-none ${
-            isFocused || selected || open // Added 'open' check to keep label floating while selecting
+            isFocused || selected || open
               ? "text-xs top-1 text-[var(--color-brand-primary)]"
               : "text-sm top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]"
           }`}
@@ -108,7 +217,7 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         {/* Chevron */}
         <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
           <ChevronDownIcon
-            className={`w-5 h-5 text-[var(--color-text-secondary)] transition-transform ${
+            className={`w-5 h-5 text-[var(--color-text-secondary)] transition-transform duration-200 ${
               open ? "rotate-180" : ""
             }`}
           />
@@ -116,33 +225,56 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
 
         {/* Dropdown menu */}
         {open && (
-          <ul className="absolute z-20 mt-1 w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-lg max-h-48 overflow-y-auto">
-            {options.map((opt) => (
-              <li key={opt.value}>
-                <button
-                  type="button"
-                  disabled={opt.disabled}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
-                  }}
-                  className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-[var(--color-bg-secondary)] ${
-                    value === opt.value
-                      ? "bg-[var(--color-bg-surface)] font-medium"
-                      : ""
-                  } ${opt.disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={placeholder}
+            style={{ maxHeight }}
+            className={`absolute z-20 w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-lg overflow-y-auto ${
+              openUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
+            }`}
+          >
+            {options.map((opt, index) => {
+              const isSelected = opt.value === value;
+              const isActive = highlightIndex === index;
+              return (
+                <li
+                  key={opt.value}
+                  id={`${listId}-option-${index}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  aria-disabled={opt.disabled || undefined}
+                  className={`${
+                    isActive
+                      ? "bg-[var(--color-brand-light)]"
+                      : "hover:bg-[var(--color-bg-secondary)]"
+                  } ${isSelected ? "bg-[var(--color-bg-surface)]" : ""} ${
+                    opt.disabled ? "opacity-50 cursor-not-allowed" : ""
+                  }`}
                 >
-                  {opt.image && (
-                    <img
-                      src={opt.image}
-                      alt=""
-                      className="w-6 h-6 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
-                    />
-                  )}
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    disabled={opt.disabled}
+                    onClick={() => {
+                      onChange(opt.value);
+                      closeDropdown();
+                    }}
+                    className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 ${
+                      isSelected ? "font-medium" : ""
+                    }`}
+                  >
+                    {opt.image && (
+                      <img
+                        src={opt.image}
+                        alt=""
+                        className="w-6 h-6 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
+                      />
+                    )}
+                    <span className="truncate">{opt.label}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

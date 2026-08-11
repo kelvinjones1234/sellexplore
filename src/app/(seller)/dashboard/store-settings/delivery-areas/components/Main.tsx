@@ -1,14 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  MapPin,
-  Trash, 
-  Plus,
-  Loader2,
-  ChevronDown,
-  AlertCircle,
-} from "lucide-react";
+import { AlertCircleIcon, ChevronDownIcon, Loader2Icon, MapPinIcon, PlusIcon, Trash2Icon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import Link from "next/link";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
@@ -245,7 +238,7 @@ const Main = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-warning)]">⚡</span>
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
           </div>
         </div>
       </header>
@@ -272,11 +265,11 @@ const Main = () => {
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                  <MapPinIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
                   Delivery Zones
                 </span>
                 {canCollapse && (
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 transition-transform ${
                       isZonesOpen ? "rotate-180" : ""
                     }`}
@@ -289,7 +282,7 @@ const Main = () => {
                   {deliveryAreas.length === 0 ? (
                     <div className="text-center py-10 border-2 border-dashed border-[var(--color-border-strong)] rounded-xl">
                       <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-full flex items-center justify-center mx-auto mb-3">
-                        <MapPin className="w-6 h-6 text-[var(--color-text-muted)]" />
+                        <MapPinIcon className="w-6 h-6 text-[var(--color-text-muted)]" />
                       </div>
                       <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
                         No delivery areas yet
@@ -333,9 +326,9 @@ const Main = () => {
                                 title="Remove area"
                               >
                                 {isDeleting && deleteTarget?.id === area.id ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                  <Loader2Icon className="w-4 h-4 animate-spin" />
                                 ) : (
-                                  <Trash className="w-4 h-4" />
+                                  <Trash2Icon className="w-4 h-4" />
                                 )}
                               </button>
                             </div>
@@ -354,7 +347,7 @@ const Main = () => {
                             />
                             {errors[area.id]?.location && (
                               <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                                <AlertCircle className="w-3 h-3" />
+                                <AlertCircleIcon className="w-3 h-3" />
                                 {errors[area.id]?.location}
                               </p>
                             )}
@@ -374,7 +367,7 @@ const Main = () => {
                             />
                             {errors[area.id]?.deliveryFee && (
                               <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                                <AlertCircle className="w-3 h-3" />
+                                <AlertCircleIcon className="w-3 h-3" />
                                 {errors[area.id]?.deliveryFee}
                               </p>
                             )}
@@ -386,7 +379,7 @@ const Main = () => {
                         onClick={handleAddNewArea}
                         className="bg-[var(--color-bg-secondary)] text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold mt-2 flex items-center gap-2 hover:text-[var(--color-brand-hover)] w-full justify-center cursor-pointer"
                       >
-                        <Plus className="w-4 h-4" />
+                        <PlusIcon className="w-4 h-4" />
                         Add Area
                       </button>
                     </>
@@ -409,7 +402,7 @@ const Main = () => {
             onClick={handleSaveBatch}
             disabled={updating || !hasUnsavedChanges}
           >
-            {updating && <Loader2 className="w-4 h-4 animate-spin" />}
+            {updating && <Loader2Icon className="w-4 h-4 animate-spin" />}
             {updating ? "Saving..." : "Save Changes"}
           </button>
         </div>
@@ -432,7 +425,7 @@ const Main = () => {
         confirmText="Delete"
         cancelText="Cancel"
         isLoading={isDeleting}
-        icon={<Trash className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-5 h-5" />}
       />
     </div>
   );

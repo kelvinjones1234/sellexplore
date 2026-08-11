@@ -2,18 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import {
-  User,
-  Shield,
-  Bell,
-  Loader2,
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Check,
-  Zap,
-  ChevronDown,
-} from "lucide-react";
+import { AlertCircleIcon, BellIcon, CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, Loader2Icon, ShieldIcon, UserIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import PageLoader from "@/src/components/PageLoader";
@@ -67,7 +56,7 @@ const Section = ({
   children,
 }: {
   id: string;
-  icon: typeof User;
+  icon: typeof UserIcon;
   title: string;
   isOpen: boolean;
   onToggle: () => void;
@@ -85,7 +74,7 @@ const Section = ({
         <Icon className="w-5 h-5 text-[var(--color-brand-primary)]" />
         {title}
       </span>
-      <ChevronDown
+      <ChevronDownIcon
         className={`w-5 h-5 text-[var(--color-text-muted)] transition-transform duration-200 ${
           isOpen ? "rotate-180" : ""
         }`}
@@ -280,7 +269,7 @@ export default function Main() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDownIcon className="w-4 h-4" />
           </div>
         </div>
       </header>
@@ -296,7 +285,7 @@ export default function Main() {
                   {initials}
                 </span>
               ) : (
-                <User className="w-8 h-8 text-[var(--color-text-muted)]" />
+                <UserIcon className="w-8 h-8 text-[var(--color-text-muted)]" />
               )}
             </div>
             <h2 className="font-semibold text-lg text-[var(--color-text-primary)]">
@@ -313,7 +302,7 @@ export default function Main() {
             {/* Personal info */}
             <Section
               id="info"
-              icon={User}
+              icon={UserIcon}
               title="Personal Information"
               isOpen={openSections === "info"}
               onToggle={() => toggleSection("info")}
@@ -353,7 +342,7 @@ export default function Main() {
                     disabled={infoSaving}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-[var(--scale-pressed)]"
                   >
-                    {infoSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {infoSaving && <Loader2Icon className="w-4 h-4 animate-spin" />}
                     Save changes
                   </button>
                 </div>
@@ -363,7 +352,7 @@ export default function Main() {
             {/* Security */}
             <Section
               id="security"
-              icon={Shield}
+              icon={ShieldIcon}
               title="Security"
               isOpen={openSections === "security"}
               onToggle={() => toggleSection("security")}
@@ -404,7 +393,7 @@ export default function Main() {
 
                 {passChanged && (
                   <p className="flex items-center gap-2 text-sm text-[var(--color-success)]">
-                    <Check className="w-4 h-4" />
+                    <CheckIcon className="w-4 h-4" />
                     Password updated successfully.
                   </p>
                 )}
@@ -416,9 +405,9 @@ export default function Main() {
                     className="inline-flex items-center gap-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                   >
                     {showPasswords ? (
-                      <EyeOff className="w-4 h-4" />
+                      <EyeOffIcon className="w-4 h-4" />
                     ) : (
-                      <Eye className="w-4 h-4" />
+                      <EyeIcon className="w-4 h-4" />
                     )}
                     {showPasswords ? "Hide" : "Show"} passwords
                   </button>
@@ -427,13 +416,13 @@ export default function Main() {
                     disabled={passSaving}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-[var(--scale-pressed)]"
                   >
-                    {passSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {passSaving && <Loader2Icon className="w-4 h-4 animate-spin" />}
                     Update password
                   </button>
                 </div>
 
                 <p className="flex items-start gap-2 text-xs text-[var(--color-text-muted)] mt-2">
-                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                  <AlertCircleIcon className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
                   Use at least 8 characters with a mix of letters, numbers and
                   symbols for a stronger password.
                 </p>
@@ -443,7 +432,7 @@ export default function Main() {
             {/* Notifications */}
             <Section
               id="notifications"
-              icon={Bell}
+              icon={BellIcon}
               title="Notifications"
               isOpen={openSections === "notifications"}
               onToggle={() => toggleSection("notifications")}
@@ -480,7 +469,7 @@ export default function Main() {
                   disabled={notifSaving}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-[var(--scale-pressed)]"
                 >
-                  {notifSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {notifSaving && <Loader2Icon className="w-4 h-4 animate-spin" />}
                   Save preferences
                 </button>
               </div>

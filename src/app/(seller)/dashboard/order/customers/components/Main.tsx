@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Edit3, Trash2, ChevronDown, Loader2, Users, AlertTriangle } from "lucide-react";
+import { AlertTriangleIcon, ChevronDownIcon, EditIcon, Loader2Icon, Trash2Icon, UsersIcon } from "@/src/components/icons";
 import Link from "next/link";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
@@ -144,7 +144,7 @@ const Main: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <AlertTriangle className="h-6 w-6 text-red-500" />
+          <AlertTriangleIcon className="h-6 w-6 text-red-500" />
         </div>
         <div>
           <p className="text-[var(--color-text-primary)] font-medium mb-1">
@@ -181,7 +181,7 @@ const Main: React.FC = () => {
             {/* <span className="text-sm font-medium text-[var(--color-text-secondary)]">
               Quick Actions
             </span> */}
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-secondary)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </div>
         </div>
       </header>
@@ -209,7 +209,7 @@ const Main: React.FC = () => {
                 className="flex-shrink-0 flex items-center justify-center bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-colors rounded-lg px-4 py-2.5 active:scale-[0.98]"
               >
                 {actionLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2Icon className="w-4 h-4 animate-spin" />
                 ) : (
                   "Add Customer"
                 )}
@@ -220,7 +220,7 @@ const Main: React.FC = () => {
 
         {filteredCustomers.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-[var(--color-text-muted)]">
-            <Users className="w-8 h-8 opacity-20" />
+            <UsersIcon className="w-8 h-8 opacity-20" />
             <p className="text-sm">No customers found.</p>
           </div>
         ) : (
@@ -259,14 +259,14 @@ const Main: React.FC = () => {
                     className="flex items-center gap-4"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <Edit3
+                    <EditIcon
                       className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-[var(--color-brand-primary)]"
                       onClick={() => {
                         setSelectedCustomer(customer);
                         setIsEditModalOpen(true);
                       }}
                     />
-                    <Trash2
+                    <Trash2Icon
                       className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-red-500"
                       onClick={() => {
                         if (
@@ -349,14 +349,14 @@ const Main: React.FC = () => {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-6">
-                          <Edit3
+                          <EditIcon
                             className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-[var(--color-brand-primary)]"
                             onClick={() => {
                               setSelectedCustomer(customer);
                               setIsEditModalOpen(true);
                             }}
                           />
-                          <Trash2
+                          <Trash2Icon
                             className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-red-500"
                             onClick={() => {
                               if (

@@ -1,7 +1,7 @@
 // WalletSetupFlow.tsx
 "use client";
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { useRouter } from "next/navigation";
@@ -65,7 +65,7 @@ const BankAccountSetupScreenModal: React.FC<
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 
@@ -190,7 +190,7 @@ const PinSetupModal: React.FC<PinSetupModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 
@@ -326,7 +326,7 @@ const ConfirmPinModal: React.FC<ConfirmPinModalProps> = ({
               aria-label="Close modal"
               disabled={loading}
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 
@@ -445,7 +445,7 @@ const ErrorModal: React.FC<ErrorModalProps> = ({ isOpen, onClose, message }) => 
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
         </div>

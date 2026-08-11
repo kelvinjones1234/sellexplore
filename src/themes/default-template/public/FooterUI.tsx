@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { MailIcon, MapPinIcon, PhoneIcon } from "@/src/components/icons";
 
 /* =======================
    SOCIAL ICONS (Inline SVGs)
@@ -230,17 +230,17 @@ export default function FooterUI({
             <ul className="flex flex-col gap-3 text-sm" style={textStyles}>
               {email && (
                 <li className="flex items-center gap-2">
-                  <Mail size={16} /> {email}
+                  <MailIcon className="w-4 h-4" /> {email}
                 </li>
               )}
               {phone && (
                 <li className="flex items-center gap-2">
-                  <Phone size={16} /> {phone}
+                  <PhoneIcon className="w-4 h-4" /> {phone}
                 </li>
               )}
               {address && (
                 <li className="flex items-center gap-2">
-                  <MapPin size={16} /> {address}
+                  <MapPinIcon className="w-4 h-4" /> {address}
                 </li>
               )}
             </ul>
@@ -259,16 +259,13 @@ export default function FooterUI({
           {/* Social Icons */}
           <div className="flex items-center gap-4" style={textStyles}>
             <InstagramIcon
-              size={18}
-              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors"
+              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
             <TwitterIcon
-              size={18}
-              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors"
+              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
             <LinkedinIcon
-              size={18}
-              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors"
+              className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
           </div>
         </div>

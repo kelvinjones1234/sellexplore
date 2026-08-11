@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronDown, Plus, Check, X } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "@/src/components/icons";
 import OptionModal from "./EditOptionModal";
 import { Product, ProductOption, ProductImage, Category } from "../types";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
@@ -327,7 +327,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 
@@ -368,13 +368,13 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                         className="absolute top-1 left-1 bg-red-500 text-white w-4 h-4 flex items-center justify-center rounded-full text-xs"
                         aria-label={`Delete image ${idx + 1}`}
                       >
-                        <X className="w-3 h-3" />
+                        <XIcon className="w-3 h-3" />
                       </button>
                     )}
 
                     {(currentProduct.thumbnailIndex ?? 0) === idx && (
                       <div className="absolute top-1 right-1 bg-[var(--color-brand-primary)] text-white w-4 h-4 flex items-center justify-center rounded-full text-xs">
-                        <Check className="w-3 h-3" />
+                        <CheckIcon className="w-3 h-3" />
                       </div>
                     )}
                   </div>
@@ -389,7 +389,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                 className="w-16 h-16 flex-shrink-0 border-2 border-dashed hover:border-[var(--color-primary)] border-[var(--color-border)] rounded-lg flex items-center justify-center text-gray-400"
                 aria-label="Add more images"
               >
-                <Plus className="w-6 h-6" />
+                <PlusIcon className="w-6 h-6" />
               </button>
             </div>
             <p className="text-center text-xs text-[var(--color-text-muted)] mt-2">
@@ -452,7 +452,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                   aria-controls="pricing-section"
                 >
                   Product Pricing
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 ${isPricingOpen ? "rotate-180" : ""}`}
                   />
                 </button>
@@ -495,7 +495,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                   aria-controls="quantity-section"
                 >
                   Product Quantity
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 transition-transform ${
                       isQuantityOpen ? "rotate-180" : ""
                     }`}
@@ -577,7 +577,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                   aria-controls="options-section"
                 >
                   Product Options
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 ${isOptionsOpen ? "rotate-180" : ""}`}
                   />
                 </button>
@@ -657,7 +657,7 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
                   aria-controls="extra-info-section"
                 >
                   Extra Product Info
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 ${isExtraOpen ? "rotate-180" : ""}`}
                   />
                 </button>

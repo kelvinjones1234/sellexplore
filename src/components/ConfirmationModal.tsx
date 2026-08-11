@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, X } from "lucide-react";
+import { Loader2Icon, XIcon } from "@/src/components/icons";
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -186,7 +186,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             aria-label="Close dialog"
             disabled={isLoading}
           >
-            <X className="w-5 h-5" />
+            <XIcon className="w-5 h-5" />
           </button>
         </div>
 
@@ -225,7 +225,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2Icon className="w-4 h-4 animate-spin" />
                 {confirmText}...
               </>
             ) : (

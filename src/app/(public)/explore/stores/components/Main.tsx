@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ShoppingBag, ArrowRight, MapPin, Store } from "lucide-react";
+import { ArrowRightIcon, MapPinIcon, ShoppingBagIcon, StoreIcon } from "@/src/components/icons";
 import type { ExploreStore } from "@/src/actions/explore.actions";
 import { getStoreUrl } from "@/src/lib/site";
 
@@ -49,7 +49,7 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
           </p>
           {totalStores > 0 && (
             <div className="mt-6 inline-flex items-center gap-2 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-full px-4 py-1.5 text-sm text-[var(--color-text-secondary)]">
-              <Store size={16} className="text-[var(--color-brand-primary)]" />
+              <StoreIcon className="text-[var(--color-brand-primary)] w-4 h-4" />
               <span className="font-semibold text-[var(--color-text-primary)]">
                 {totalStores}
               </span>
@@ -95,9 +95,8 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Store
-                          className="text-[var(--color-text-muted)]"
-                          size={32}
+                        <StoreIcon
+                          className="text-[var(--color-text-muted)] w-8 h-8"
                         />
                       )}
                     </div>
@@ -118,7 +117,7 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
 
                     {vendor.location && (
                       <div className="flex items-center gap-1.5 text-[var(--color-text-secondary)] text-xs mb-4">
-                        <MapPin size={12} className="flex-shrink-0" />
+                        <MapPinIcon className="flex-shrink-0 w-3 h-3" />
                         <span className="truncate max-w-[120px]">
                           {vendor.location}
                         </span>
@@ -130,9 +129,8 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
                   <div className="bg-[var(--color-bg-secondary)] px-4 py-3 border-t border-[var(--color-border-default)] mt-auto">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 bg-[var(--color-bg-surface)] px-2.5 py-1 rounded-full border border-[var(--color-border-default)] shadow-sm">
-                        <ShoppingBag
-                          size={12}
-                          className="text-[var(--color-brand-primary)]"
+                        <ShoppingBagIcon
+                          className="text-[var(--color-brand-primary)] w-3 h-3"
                         />
                         <span className="text-xs font-bold text-[var(--color-text-primary)]">
                           {vendor.products_count}
@@ -140,7 +138,7 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
                       </div>
 
                       <div className="w-8 h-8 rounded-full bg-[var(--color-brand-primary)] flex items-center justify-center text-[var(--color-on-brand)] shadow-md -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-300">
-                        <ArrowRight size={16} />
+                        <ArrowRightIcon className="w-4 h-4" />
                       </div>
                     </div>
                   </div>
@@ -154,7 +152,7 @@ const StoreDirectory = ({ totalStores, vendors }: StoreDirectoryProps) => {
           /* Empty State */
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="bg-[var(--color-bg-secondary)] p-6 rounded-full mb-4">
-              <Store size={48} className="text-[var(--color-text-muted)]" />
+              <StoreIcon className="text-[var(--color-text-muted)] w-12 h-12" />
             </div>
             <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
               No stores found

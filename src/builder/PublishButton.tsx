@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { saveTemplateConfiguration } from "@/src/actions/template.actions";
-import { Save } from "lucide-react";
+import { SaveIcon } from "@/src/components/icons";
 import { sanitizePayload } from "./utils/Sanitize";
 
 interface PublishButtonProps { 
@@ -65,7 +65,7 @@ export default function PublishButton({ storeId, templateId }: PublishButtonProp
           : "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
       }`}
     >
-      <Save size={14} />
+      <SaveIcon className="w-3.5 h-3.5" />
       <span className="hidden lg:inline text-xs font-bold">
         {isPublishing ? "Publishing..." : "Publish"}
       </span>

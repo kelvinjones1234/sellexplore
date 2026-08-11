@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { ChevronLeft, ChevronRight, ArrowRight, Layers } from "lucide-react";
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 
 // --- TYPES & MOCK DATA ---
 interface MockCategory {
@@ -102,7 +102,7 @@ export default function CategoriesCanvas({
             aria-label="Scroll left"
             style={{ fontFamily: "var(--font-body, inherit)" }}
           >
-            <ChevronLeft className="w-4 h-4 @md:w-5 @md:h-5" />
+            <ChevronLeftIcon className="w-4 h-4 @md:w-5 @md:h-5" />
           </button>
           <button
             type="button"
@@ -112,7 +112,7 @@ export default function CategoriesCanvas({
             aria-label="Scroll right"
             style={{ fontFamily: "var(--font-body, inherit)" }}
           >
-            <ChevronRight className="w-4 h-4 @md:w-5 @md:h-5" />
+            <ChevronRightIcon className="w-4 h-4 @md:w-5 @md:h-5" />
           </button>
         </div>
       </div>
@@ -145,7 +145,7 @@ export default function CategoriesCanvas({
                 ) : (
                   // Updated fallback icon styling to use brand primary with explicit opacity class
                   <div className="absolute inset-0 w-full h-full flex items-center justify-center text-[var(--color-brand-primary,#f97316)] opacity-40">
-                    <Layers size={48} />
+                    <LayersIcon className="w-12 h-12" />
                   </div>
                 )}
 
@@ -174,7 +174,7 @@ export default function CategoriesCanvas({
                   </span>
                   {/* Updated icon circle to use brand primary for text and background hover */}
                   <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-all duration-300">
-                    <ArrowRight size={12} className="-ml-0.5" />
+                    <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
                   </div>
                 </div>
               </div>

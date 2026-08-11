@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/src/components/icons";
 
 interface Customer {
   id?: string | number;
@@ -42,7 +42,7 @@ const CustomerInformationModal: React.FC<CustomerInformationModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-primary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
             </button>
           </div>
         </div>

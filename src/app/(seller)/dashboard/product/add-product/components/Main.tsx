@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { X, ChevronDown, Plus, ImagePlus, Zap } from "lucide-react";
+import { ChevronDownIcon, ImagePlusIcon, PlusIcon, XIcon } from "@/src/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ProductDetailEditor from "./ProductDetailEditor";
@@ -84,7 +84,7 @@ const Header = () => (
       </div>
       <div className="flex items-center gap-2">
         <span className="text-[var(--color-brand-primary)]">⚡</span>
-        <ChevronDown className="w-4 h-4" />
+        <ChevronDownIcon className="w-4 h-4" />
       </div>
     </div>
   </header>
@@ -462,7 +462,7 @@ const SelectionView: React.FC<SelectionViewProps> = ({
   <div className="max-w-xl mx-auto py-6 px-4 sm:py-8">
     <div className="text-center mb-6">
       <div className="inline-flex items-center justify-center bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-full w-16 h-16 mb-4 shadow-sm">
-        <ImagePlus className="w-8 h-8 text-[var(--color-brand-primary)]" />
+        <ImagePlusIcon className="w-8 h-8 text-[var(--color-brand-primary)]" />
       </div>
       <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">
         Add media,
@@ -507,7 +507,7 @@ const SelectionView: React.FC<SelectionViewProps> = ({
               aria-label={`Remove product ${idx + 1}`}
               className="text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-bg-secondary)] p-1 rounded-full transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
             >
-              <X className="w-5 h-5" />
+              <XIcon className="w-5 h-5" />
             </button>
             <span className="text-[var(--color-text-secondary)] text-xs font-medium">
               Product {idx + 1}
@@ -519,7 +519,7 @@ const SelectionView: React.FC<SelectionViewProps> = ({
         onClick={() => fileInputRef.current?.click()}
         className="flex items-center justify-center gap-2 text-[var(--color-text-secondary)] py-4 border-2 border-dashed border-[var(--color-border-strong)] rounded-xl transition-colors cursor-pointer hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
       >
-        <Plus className="w-5 h-5" />
+        <PlusIcon className="w-5 h-5" />
         <span className="text-xs font-medium">
           {products.length > 0 ? "Add More Products" : "Add Products"}
         </span>

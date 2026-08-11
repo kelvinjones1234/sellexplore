@@ -10,8 +10,7 @@ import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import PageLoader from "@/src/components/PageLoader";
 import { useToast } from "@/src/context/ToastContext";
-import { CreditCardIcon } from "@/src/components/icons";
-import { ShieldCheck } from "lucide-react";
+import { CreditCardIcon, ShieldCheckIcon } from "@/src/components/icons";
 
 interface ConnectFormProps {
   onConnected: (account: {
@@ -190,7 +189,7 @@ const ConnectForm: React.FC<ConnectFormProps> = ({ onConnected }) => {
                 {accountNumber} · {bankName || "selected bank"}
               </p>
             </div>
-            <ShieldCheck className="w-5 h-5 text-[var(--color-success)] shrink-0" />
+            <ShieldCheckIcon className="w-5 h-5 text-[var(--color-success)] shrink-0" />
           </div>
         )}
 

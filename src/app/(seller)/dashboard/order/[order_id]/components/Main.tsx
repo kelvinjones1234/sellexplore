@@ -1,24 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  Copy,
-  ExternalLink,
-  Calendar,
-  CreditCard,
-  User,
-  Phone,
-  MapPin,
-  Truck,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  XCircle,
-  Info,
-  Tag,
-  ChevronDown,
-} from "lucide-react";
+import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, InfoIcon, Loader2Icon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import {
   getOrderByIdAction,
@@ -113,7 +96,7 @@ const DetailRow = ({
         aria-label={`Copy ${label.toLowerCase()}`}
         className="shrink-0 p-2 -m-2 text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] transition-colors rounded-lg"
       >
-        <Copy className="w-3.5 h-3.5" />
+        <CopyIcon className="w-3.5 h-3.5" />
       </button>
     )}
   </div>
@@ -201,7 +184,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
       <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] px-6">
         <div className="text-center max-w-sm">
           <div className="bg-red-50 text-red-500 w-11 h-11 rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-5 h-5" />
+            <AlertCircleIcon className="w-5 h-5" />
           </div>
           <h3 className="text-base font-semibold text-[var(--color-heading)]">
             Order not found
@@ -249,7 +232,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
             {/* <span className="text-sm font-medium">Quick Actions</span> */}
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDownIcon className="w-4 h-4" />
           </div>
         </div>
       </header>
@@ -273,7 +256,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                 </span>
               </div>
               <p className="text-sm text-[var(--color-text-muted)] mt-1.5 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5" />
+                <CalendarIcon className="w-3.5 h-3.5" />
                 {formatDate(order.createdAt)}
               </p>
             </div>
@@ -281,7 +264,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
               onClick={() => copyToClipboard(orderLink, "Order link")}
               className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-text-secondary)] border border-[var(--color-border-strong)] rounded-lg hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLinkIcon className="w-3.5 h-3.5" />
               Copy link
             </button>
           </div>
@@ -398,7 +381,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
               {order.orderNotes && (
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--color-heading)] mb-2 flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+                    <InfoIcon className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
                     Notes
                   </h2>
                   <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
@@ -416,12 +399,12 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                     Customer
                   </p>
                   <DetailRow
-                    icon={User}
+                    icon={UserIcon}
                     label="Name"
                     value={order.customer?.name || "Unknown"}
                   />
                   <DetailRow
-                    icon={Phone}
+                    icon={PhoneIcon}
                     label="Phone"
                     value={order.customer?.phone || "Not provided"}
                     mono
@@ -432,7 +415,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                   />
                   {order.customer?.email && (
                     <DetailRow
-                      icon={ExternalLink}
+                      icon={ExternalLinkIcon}
                       label="Email"
                       value={order.customer.email}
                     />
@@ -444,18 +427,18 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                     Delivery
                   </p>
                   <DetailRow
-                    icon={MapPin}
+                    icon={MapPinIcon}
                     label="Location"
                     value={order.deliveryArea?.location || "Not specified"}
                   />
                   <DetailRow
-                    icon={Truck}
+                    icon={TruckIcon}
                     label="Address"
                     value={order.customer?.address || "Not specified"}
                   />
                   {order.recipientType && (
                     <DetailRow
-                      icon={User}
+                      icon={UserIcon}
                       label="Recipient"
                       value={
                         <span className="capitalize">
@@ -471,7 +454,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                     Payment
                   </p>
                   <DetailRow
-                    icon={CreditCard}
+                    icon={CreditCardIcon}
                     label="Provider"
                     value={
                       <span className="capitalize">
@@ -481,7 +464,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                   />
                   {order.reference && (
                     <DetailRow
-                      icon={Copy}
+                      icon={CopyIcon}
                       label="Reference"
                       value={order.reference}
                       mono
@@ -493,7 +476,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                   )}
                   {order.coupon && (
                     <DetailRow
-                      icon={Tag}
+                      icon={TagIcon}
                       label="Coupon"
                       value={
                         <span className="text-[var(--color-brand-primary)]">
@@ -517,7 +500,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 flex flex-col sm:flex-row items-center gap-3">
             <p className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5 sm:mr-auto">
-              <AlertCircle className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+              <AlertCircleIcon className="w-3.5 h-3.5 text-orange-500 shrink-0" />
               This order needs a decision.
             </p>
             <div className="flex gap-2.5 w-full sm:w-auto">
@@ -527,9 +510,9 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                 className="flex-1 sm:flex-none h-11 px-4 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 active:scale-[0.98] transition-all disabled:opacity-60"
               >
                 {actionLoading === "cancel" ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2Icon className="w-4 h-4 animate-spin" />
                 ) : (
-                  <XCircle className="w-4 h-4" />
+                  <XCircleIcon className="w-4 h-4" />
                 )}
                 Cancel order
               </button>
@@ -539,9 +522,9 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
                 className="flex-1 sm:flex-none h-11 px-5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all disabled:opacity-60"
               >
                 {actionLoading === "fulfill" ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2Icon className="w-4 h-4 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2Icon className="w-4 h-4" />
                 )}
                 Mark fulfilled
               </button>

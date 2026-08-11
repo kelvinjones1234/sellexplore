@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, FileText, Check, Plus, LayoutTemplate } from "lucide-react";
+import { CheckIcon, FileTextIcon, LayoutTemplateIcon, PlusIcon, XIcon } from "@/src/components/icons";
 import BrandSettings from "./utils/BrandSettings";
 
 // --- TYPES ---
@@ -99,7 +99,7 @@ export const EditorPanel = ({
                   onClick={onClose}
                   className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
                 >
-                  <X size={16} strokeWidth={2} />
+                  <XIcon className="w-4 h-4" strokeWidth={2} />
                 </button>
               </div>
 
@@ -129,9 +129,9 @@ const PagesSettings = ({
   setActivePage: (val: string) => void;
 }) => {
   const pages = [
-    { id: "home", name: "Home", path: "/", icon: <FileText size={14} /> },
-    { id: "product-detail", name: "Product Detail", path: "/product", icon: <LayoutTemplate size={14} /> },
-    { id: "about", name: "About Us", path: "/about", icon: <FileText size={14} /> },
+    { id: "home", name: "Home", path: "/", icon: <FileTextIcon className="w-3.5 h-3.5" /> },
+    { id: "product-detail", name: "Product Detail", path: "/product", icon: <LayoutTemplateIcon className="w-3.5 h-3.5" /> },
+    { id: "about", name: "About Us", path: "/about", icon: <FileTextIcon className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -153,7 +153,7 @@ const PagesSettings = ({
               <div className={`p-1.5 rounded-md ${isActive ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)]" : "bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
                 {page.icon}
               </div>
-              {isActive && <Check size={14} className="text-[var(--color-brand-primary)]" strokeWidth={3} />}
+              {isActive && <CheckIcon className="text-[var(--color-brand-primary)] w-3.5 h-3.5" strokeWidth={3} />}
             </div>
             
             <div className="flex flex-col">
@@ -170,7 +170,7 @@ const PagesSettings = ({
 
       {/* Add New Page Button - Compact */}
       <button className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]">
-        <Plus size={16} />
+        <PlusIcon className="w-4 h-4" />
         <span className="text-xs font-semibold">New Page</span>
       </button>
     </div>

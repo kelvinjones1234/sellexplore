@@ -1,38 +1,44 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  Plus,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Copy,
-  CreditCard,
-  Clock,
-  TrendingUp,
-  Download,
-  Settings,
-  RefreshCw,
-  MoreHorizontal,
-  Loader2,
-} from "lucide-react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  BanknoteIcon,
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  CopyIcon,
+  CreditCardIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  InfoIcon,
+  LandmarkIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+} from "@/src/components/icons";
 import WalletSetupFlow from "./WalletSetupFlow";
 import ChangePinModal from "./ChangePinModal";
 import ContactSupportModal from "./ContactSupportModal";
 import UpdateWalletDetailsModal from "./UpdateWalletDetailsModal";
 import WithdrawModal from "./WithdrawalModal";
-import type { WalletStatusResult, WalletTransaction } from "@/src/actions/wallet.actions";
+import type {
+  WalletStatusResult,
+  WalletTransaction,
+} from "@/src/actions/wallet.actions";
 import {
   getWalletStatusAction,
   getTransactionsAction,
 } from "@/src/actions/wallet.actions";
 
-// Interface defined locally to enforce strict typing for UI logic
-// type: "sent" | "received" | "withdrawal" | "deposit";
 export type Transaction = WalletTransaction;
 
 interface QuickAction {
@@ -40,13 +46,13 @@ interface QuickAction {
   title: string;
   icon: React.ReactNode;
   description: string;
-  action: string;
   color: string;
 }
 
 type WalletStatus = WalletStatusResult;
 
 const Main = () => {
+  const router = useRouter();
   const [expandedSections, setExpandedSections] = useState<string[]>([
     "balance-overview",
     "recent-transactions",
@@ -103,24 +109,34 @@ const Main = () => {
 
   const quickActions: QuickAction[] = [
     {
-      id: "send",
-      title: "Send Money",
-      icon: <ArrowUpRight className="w-5 h-5" />,
-      description: "Transfer to wallet or bank",
-      action: "Send",
+      id: "withdraw",
+      title: "Withdraw",
+      icon: <ArrowUpRightIcon className="w-5 h-5" />,
+      description: "Withdraw to your bank",
       color: "var(--color-brand-primary)",
     },
     {
-      id: "withdraw",
-      title: "Withdraw",
-      icon: <CreditCard className="w-5 h-5" />,
-      description: "Withdraw to your bank account",
-      action: "Withdraw",
+      id: "transactions",
+      title: "Transactions",
+      icon: <ListChecksIcon className="w-5 h-5" />,
+      description: "View full history",
       color: "var(--color-accent)",
     },
+    {
+      id: "change-pin",
+      title: "Change PIN",
+      icon: <SettingsIcon className="w-5 h-5" />,
+      description: "Update your wallet PIN",
+      color: "var(--color-info)",
+    },
+    {
+      id: "update-details",
+      title: "Bank Details",
+      icon: <CreditCardIcon className="w-5 h-5" />,
+      description: "Update settlement bank",
+      color: "var(--color-success)",
+    },
   ];
-
-  const router = useRouter();
 
   const fetchWalletStatus = useCallback(async () => {
     try {
@@ -141,7 +157,6 @@ const Main = () => {
   }, []);
 
   const fetchTransactions = useCallback(async () => {
-    if (!walletStatus.activated) return;
     try {
       const res = await getTransactionsAction({});
       if (!res.success) {
@@ -151,64 +166,23 @@ const Main = () => {
       setTransactions(res.transactions);
     } catch (err) {
       console.error("Failed to fetch transactions:", err);
-    } finally {
-      setLoading(false);
     }
-  }, [walletStatus.activated]);
-
-  useEffect(() => {
-    let cancelled = false;
-    getWalletStatusAction()
-      .then((res) => {
-        if (cancelled) return;
-        if (!res.success) {
-          console.error("Failed to fetch wallet status:", res.error);
-          return;
-        }
-        setWalletStatus(res.wallet);
-        if (!res.wallet.activated) {
-          setIsWalletSetupOpen(true);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) console.error("Failed to fetch wallet status:", err);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
+    fetchWalletStatus();
+  }, [fetchWalletStatus]);
+
+  useEffect(() => {
     if (!walletStatus.activated) return;
-    let cancelled = false;
-    getTransactionsAction({})
-      .then((res) => {
-        if (cancelled) return;
-        if (!res.success) {
-          console.error("Failed to fetch transactions:", res.error);
-          return;
-        }
-        setTransactions(res.transactions);
-      })
-      .catch((err) => {
-        if (!cancelled) console.error("Failed to fetch transactions:", err);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [walletStatus.activated]);
+    fetchTransactions();
+  }, [walletStatus.activated, fetchTransactions]);
 
   const toggleSection = (sectionId: string) => {
     setExpandedSections((prev) =>
       prev.includes(sectionId)
         ? prev.filter((id) => id !== sectionId)
-        : [...prev, sectionId]
+        : [...prev, sectionId],
     );
   };
 
@@ -237,28 +211,59 @@ const Main = () => {
 
   const getTransactionIcon = (type: string, status: string) => {
     if (status === "pending")
-      return <Clock className="w-4 h-4 text-[var(--color-warning)]" />;
+      return <ClockIcon className="w-4 h-4 text-[var(--color-warning)]" />;
     if (status === "failed")
-      return <ExternalLink className="w-4 h-4 text-[var(--color-danger)]" />;
+      return (
+        <ExternalLinkIcon className="w-4 h-4 text-[var(--color-danger)]" />
+      );
 
     switch (type) {
-      case "sent":
-        return <ArrowUpRight className="w-4 h-4 text-[var(--color-danger)]" />;
       case "received":
         return (
-          <ArrowDownLeft className="w-4 h-4 text-[var(--color-success)]" />
+          <ArrowDownLeftIcon className="w-4 h-4 text-[var(--color-success)]" />
         );
       case "withdrawal":
-        return <CreditCard className="w-4 h-4 text-[var(--color-accent)]" />;
+        return (
+          <CreditCardIcon className="w-4 h-4 text-[var(--color-accent)]" />
+        );
       case "deposit":
-        return <Plus className="w-4 h-4 text-[var(--color-brand-primary)]" />;
+        return (
+          <PlusIcon className="w-4 h-4 text-[var(--color-brand-primary)]" />
+        );
       default:
-        return <MoreHorizontal className="w-4 h-4" />;
+        return <MoreHorizontalIcon className="w-4 h-4" />;
     }
   };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
+  };
+
+  const exportStatements = () => {
+    if (transactions.length === 0) return;
+    const header = ["Date", "Type", "Description", "Reference", "Status", "Amount"];
+    const rows = transactions.map((t) => [
+      new Date(t.timestamp).toISOString(),
+      t.type,
+      t.description,
+      t.paystack_reference ?? "",
+      t.status,
+      (t.type === "withdrawal" ? -1 : 1) * t.amount,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wallet-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleRequestPinReset = () => {
@@ -282,25 +287,46 @@ const Main = () => {
   };
 
   const handleQuickAction = (actionId: string) => {
+    if (actionId === "transactions") {
+      router.push("/dashboard/payment/wallet/transactions");
+      return;
+    }
+    if (!walletStatus.activated) {
+      setIsWalletSetupOpen(true);
+      return;
+    }
     if (actionId === "withdraw") {
-      if (!walletStatus.activated) {
-        setIsWalletSetupOpen(true);
-        return;
-      }
       setIsWithdrawOpen(true);
+    } else if (actionId === "change-pin") {
+      setIsChangePinOpen(true);
+    } else if (actionId === "update-details") {
+      setIsUpdateDetailsOpen(true);
     }
   };
 
-  const filteredTransactions = transactions.filter((transaction) => {
-    if (selectedFilter === "all") return true;
-    return transaction.type === selectedFilter;
-  });
+  const filteredTransactions = useMemo(
+    () =>
+      transactions.filter(
+        (transaction) =>
+          selectedFilter === "all" || transaction.type === selectedFilter,
+      ),
+    [transactions, selectedFilter],
+  );
+
+  const typeCounts = useMemo(
+    () => ({
+      all: transactions.length,
+      received: transactions.filter((t) => t.type === "received").length,
+      withdrawal: transactions.filter((t) => t.type === "withdrawal").length,
+    }),
+    [transactions],
+  );
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
+          <Loader2Icon className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
           <span className="text-[var(--color-text-secondary)] font-medium">
             Loading wallet...
           </span>
@@ -310,7 +336,7 @@ const Main = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-primary)]">
+    <div className="min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)]">
       {/* Modals */}
       <WalletSetupFlow
         isOpen={isWalletSetupOpen}
@@ -328,7 +354,7 @@ const Main = () => {
         onClose={() => setIsUpdateDetailsOpen(false)}
         banks={banks}
         initialBankCode={walletStatus.bank_code || "058"}
-        initialAccountNumber={walletStatus.account_number || "2087654321"}
+        initialAccountNumber={walletStatus.account_number || ""}
       />
       <WithdrawModal
         isOpen={isWithdrawOpen}
@@ -336,29 +362,49 @@ const Main = () => {
         balance={walletStatus.balance || 0}
         onSuccess={handleWithdrawSuccess}
       />
-      {/* Header */}
-      <header className="bg-[var(--color-bg-primary)] py-3 px-4 sticky top-0 z-40 border-b border-[var(--color-border-default)]">
-        <div className="flex items-center justify-between">
-          <h1 className="font-semibold text-[var(--color-text-primary)]">
-            My Wallet
-          </h1>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchWalletStatus}
-              className="p-2 hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
-            >
-              <RefreshCw className="w-4 h-4 text-[var(--color-text-secondary)]" />
-            </button>
-            <button
-              onClick={() => setIsChangePinOpen(true)}
-              className="p-2 hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
-            >
-              <Settings className="w-4 h-4 text-[var(--color-text-secondary)]" />
-            </button>
+
+      {/* Breadcrumb */}
+      <div className="sticky top-0 z-50">
+        <header className="bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+              <Link
+                href="/dashboard"
+                className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+              >
+                Dashboard
+              </Link>
+              <span>›</span>
+              <Link
+                href="/dashboard/payment"
+                className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+              >
+                Payment
+              </Link>
+              <span>›</span>
+              <span>Wallet</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={fetchWalletStatus}
+                aria-label="Refresh wallet"
+                className="p-2 hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
+              >
+                <RefreshCwIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
+              </button>
+              <button
+                onClick={() => setIsChangePinOpen(true)}
+                aria-label="Change PIN"
+                className="p-2 hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
+              >
+                <SettingsIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
-      <div className="px-4 py-6">
+        </header>
+      </div>
+
+      <div className="px-2 pt-12 pb-24 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Main Wallet */}
           <div className="lg:col-span-2 space-y-6">
@@ -369,20 +415,14 @@ const Main = () => {
                 className="w-full flex items-center justify-between p-4 lg:p-6 hover:bg-[var(--color-bg-secondary)] transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center"
-                    style={{
-                      backgroundColor: "var(--color-success)20",
-                      color: "var(--color-success)",
-                    }}
-                  >
-                    <span className="font-bold">💰</span>
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--color-success)/10] text-[var(--color-success)]">
+                    <BanknoteIcon className="w-4 h-4" strokeWidth={2} />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
                     Wallet Balance
                   </h2>
                 </div>
-                <ChevronDown
+                <ChevronDownIcon
                   className={`w-5 h-5 text-[var(--color-text-secondary)] transition-transform ${
                     expandedSections.includes("balance-overview")
                       ? "rotate-180"
@@ -395,52 +435,67 @@ const Main = () => {
                 <div className="border-t border-[var(--color-border-default)] p-4 lg:p-6">
                   {/* Main Balance Display */}
                   <div className="flex flex-col items-center justify-center text-center mb-6 space-y-3">
-                    {/* Available Balance */}
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-[var(--color-text-secondary)]">
                         Available Balance
                       </span>
                       <button
                         onClick={() => setShowBalance(!showBalance)}
+                        aria-label={
+                          showBalance ? "Hide balance" : "Show balance"
+                        }
                         className="p-1 hover:bg-[var(--color-bg-secondary)] rounded transition-colors"
                       >
                         {showBalance ? (
-                          <Eye className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                          <EyeIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                         ) : (
-                          <EyeOff className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                          <EyeOffIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                         )}
                       </button>
                     </div>
 
-                    {/* Balance Amount */}
-                    <h3 className="text-3xl lg:text-4xl font-bold text-[var(--color-text-primary)]">
-                      {showBalance && walletStatus.balance
+                    <h3 className="text-3xl lg:text-4xl font-bold text-[var(--color-text-primary)] tabular-nums tracking-tight">
+                      {showBalance
                         ? formatAmount(walletStatus.balance)
-                        : "*****"}
+                        : "••••••"}
                     </h3>
 
-                    {/* Account Details */}
-                    <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                      <span>{walletStatus.account_number || "2087654321"}</span>
+                    {walletStatus.activated && walletStatus.account_number ? (
+                      <>
+                        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                          <span className="tabular-nums">
+                            {walletStatus.account_number}
+                          </span>
+                          <button
+                            onClick={() =>
+                              copyToClipboard(
+                                walletStatus.account_number || "",
+                              )
+                            }
+                            aria-label="Copy account number"
+                            className="p-1 hover:bg-[var(--color-bg-secondary)] rounded transition-colors"
+                          >
+                            <CopyIcon className="w-3 h-3" />
+                          </button>
+                        </div>
+                        {walletStatus.bank_name && (
+                          <p className="text-xs text-[var(--color-text-muted)]">
+                            {walletStatus.bank_name}
+                          </p>
+                        )}
+                        <button
+                          onClick={() => setIsUpdateDetailsOpen(true)}
+                          className="text-sm text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                        >
+                          Update Details
+                        </button>
+                      </>
+                    ) : (
                       <button
-                        onClick={() =>
-                          copyToClipboard(
-                            walletStatus.account_number || "2087654321"
-                          )
-                        }
-                        className="p-1 hover:bg-[var(--color-bg-secondary)] rounded transition-colors"
+                        onClick={() => setIsWalletSetupOpen(true)}
+                        className="text-sm font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
                       >
-                        <Copy className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    {/* Update Details */}
-                    {walletStatus.activated && (
-                      <button
-                        onClick={() => setIsUpdateDetailsOpen(true)}
-                        className="text-sm text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)]"
-                      >
-                        Update Details
+                        Set up your wallet
                       </button>
                     )}
                   </div>
@@ -450,14 +505,12 @@ const Main = () => {
                     {quickActions.map((action) => (
                       <button
                         key={action.id}
-                        className="flex flex-col items-center gap-2 p-4 rounded-xl border border-[var(--color-border-default)] hover:bg-[var(--color-bg-secondary)] transition-colors"
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl border border-[var(--color-border-default)] hover:bg-[var(--color-bg-secondary)] hover:border-[var(--color-brand-primary)]/40 transition-colors"
                         onClick={() => handleQuickAction(action.id)}
                       >
                         <div
-                          className="w-12 h-12 rounded-full flex items-center justify-center text-[var(--color-on-brand)]"
-                          style={{
-                            backgroundColor: action.color,
-                          }}
+                          className="w-11 h-11 rounded-full flex items-center justify-center text-[var(--color-on-brand)]"
+                          style={{ backgroundColor: action.color }}
                         >
                           {action.icon}
                         </div>
@@ -481,14 +534,8 @@ const Main = () => {
                 className="w-full flex items-center justify-between p-4 lg:p-6 hover:bg-[var(--color-bg-secondary)] transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center"
-                    style={{
-                      backgroundColor: "var(--color-accent)20",
-                      color: "var(--color-accent)",
-                    }}
-                  >
-                    <span className="font-bold">📋</span>
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--color-accent)/10] text-[var(--color-accent)]">
+                    <ListChecksIcon className="w-4 h-4" strokeWidth={2} />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
                     Recent Transactions
@@ -498,13 +545,14 @@ const Main = () => {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      router.push("/transactions");
+                      router.push("/dashboard/payment/wallet/transactions");
                     }}
-                    className="text-sm text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                    className="flex items-center gap-0.5 text-sm text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
                   >
                     View All
+                    <ChevronRightIcon className="w-4 h-4" />
                   </button>
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 text-[var(--color-text-secondary)] transition-transform ${
                       expandedSections.includes("recent-transactions")
                         ? "rotate-180"
@@ -518,46 +566,56 @@ const Main = () => {
                 <div className="border-t border-[var(--color-border-default)]">
                   {/* Filter Tabs */}
                   <div className="flex items-center gap-2 p-4 border-b border-[var(--color-border-default)] overflow-x-auto">
-                    {["all", "received", "withdrawal"].map(
-                      (filter) => (
-                        <button
-                          key={filter}
-                          onClick={() => setSelectedFilter(filter)}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-                            selectedFilter === filter
-                              ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)]"
-                              : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
+                    {["all", "received", "withdrawal"].map((filter) => (
+                      <button
+                        key={filter}
+                        onClick={() => setSelectedFilter(filter)}
+                        className={`px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border transition-colors ${
+                          selectedFilter === filter
+                            ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] border-[var(--color-brand-primary)]"
+                            : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)] hover:border-[var(--color-brand-primary)]/50"
+                        }`}
+                      >
+                        {filter === "all" ? "All" : filter.charAt(0).toUpperCase() + filter.slice(1)}
+                        <span
+                          className={`ml-1.5 tabular-nums ${
+                            selectedFilter === filter ? "opacity-90" : "opacity-60"
                           }`}
                         >
-                          {filter.charAt(0).toUpperCase() + filter.slice(1)}
-                        </button>
-                      )
-                    )}
+                          {typeCounts[filter as keyof typeof typeCounts]}
+                        </span>
+                      </button>
+                    ))}
                   </div>
 
                   {/* Transactions List */}
                   <div className="divide-y divide-[var(--color-border-default)]">
                     {filteredTransactions.length === 0 ? (
-                      <div className="p-4 text-center text-[var(--color-text-secondary)]">
-                        No transactions found
+                      <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
+                        <div className="w-10 h-10 rounded-full bg-[var(--color-bg-secondary)] flex items-center justify-center">
+                          <ListChecksIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
+                        </div>
+                        <p className="text-sm text-[var(--color-text-secondary)]">
+                          No transactions found
+                        </p>
                       </div>
                     ) : (
                       filteredTransactions.map((transaction) => (
                         <div
                           key={transaction.id}
-                          className="flex items-center gap-4 p-4 hover:bg-[var(--color-bg-secondary)] transition-colors"
+                          className="flex items-center gap-4 p-4 hover:bg-[var(--color-bg-secondary)]/60 transition-colors"
                         >
                           <div className="flex-shrink-0">
                             <div className="w-10 h-10 bg-[var(--color-bg-secondary)] rounded-full flex items-center justify-center">
                               {getTransactionIcon(
                                 transaction.type,
-                                transaction.status
+                                transaction.status,
                               )}
                             </div>
                           </div>
 
                           <div className="flex-1 min-w-0">
-                            <h3 className="font-medium text-[var(--color-text-primary)] text-sm">
+                            <h3 className="font-medium text-[var(--color-text-primary)] text-sm truncate">
                               {transaction.description}
                             </h3>
                             <div className="flex items-center gap-2 mt-1">
@@ -569,7 +627,7 @@ const Main = () => {
                                   <span className="text-xs text-[var(--color-text-muted)]">
                                     •
                                   </span>
-                                  <span className="text-xs text-[var(--color-text-secondary)]">
+                                  <span className="text-xs text-[var(--color-text-secondary)] truncate">
                                     {transaction.recipient}
                                   </span>
                                 </>
@@ -577,9 +635,9 @@ const Main = () => {
                             </div>
                           </div>
 
-                          <div className="flex flex-col items-end">
+                          <div className="flex flex-col items-end gap-1">
                             <span
-                              className={`font-semibold text-sm ${
+                              className={`font-semibold text-sm tabular-nums ${
                                 transaction.type === "withdrawal"
                                   ? "text-[var(--color-danger)]"
                                   : "text-[var(--color-success)]"
@@ -589,14 +647,17 @@ const Main = () => {
                               {formatAmount(transaction.amount)}
                             </span>
                             <span
-                              className={`text-xs px-2 py-0.5 rounded-full ${
+                              className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
                                 transaction.status === "completed"
                                   ? "bg-[var(--color-success)/10] text-[var(--color-success)]"
                                   : transaction.status === "pending"
-                                  ? "bg-[var(--color-warning)/10] text-[var(--color-warning)]"
-                                  : "bg-[var(--color-danger)/10] text-[var(--color-danger)]"
+                                    ? "bg-[var(--color-warning)/10] text-[var(--color-warning)]"
+                                    : "bg-[var(--color-danger)/10] text-[var(--color-danger)]"
                               }`}
                             >
+                              {transaction.status === "completed" && (
+                                <CheckCircle2Icon className="w-3 h-3" />
+                              )}
                               {transaction.status}
                             </span>
                           </div>
@@ -609,31 +670,109 @@ const Main = () => {
             </div>
           </div>
 
-          {/* Right Column - Wallet Tools & Info */}
+          {/* Right Column - Settlement Account & Tools */}
           <div className="space-y-6">
-            {/* Wallet Tools */}
+            {/* Settlement Account */}
             <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-xs border border-[var(--color-border-default)] p-4 lg:p-6">
               <div className="flex items-center gap-2 mb-4">
+                <LandmarkIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
                 <h3 className="font-semibold text-[var(--color-text-primary)]">
-                  Wallet Tools
+                  Settlement Account
                 </h3>
               </div>
 
+              {walletStatus.activated && walletStatus.bank_name ? (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-[11px] font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+                      Bank
+                    </p>
+                    <p className="text-sm font-medium text-[var(--color-text-primary)] mt-1">
+                      {walletStatus.bank_name}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+                        Account Number
+                      </p>
+                      <p className="text-sm font-medium text-[var(--color-text-primary)] mt-1 tabular-nums">
+                        {walletStatus.account_number ?? "—"}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() =>
+                        copyToClipboard(walletStatus.account_number ?? "")
+                      }
+                      aria-label="Copy account number"
+                      className="p-1.5 hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
+                    >
+                      <CopyIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                    </button>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+                      Account Name
+                    </p>
+                    <p className="text-sm font-medium text-[var(--color-text-primary)] mt-1">
+                      {walletStatus.account_name ?? "—"}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setIsUpdateDetailsOpen(true)}
+                    className="text-sm font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                  >
+                    Update Details
+                  </button>
+                </div>
+              ) : (
+                <div className="py-4 flex flex-col items-center gap-3 text-center">
+                  <div className="w-10 h-10 rounded-full bg-[var(--color-bg-secondary)] flex items-center justify-center">
+                    <LandmarkIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
+                  </div>
+                  <p className="text-sm text-[var(--color-text-secondary)]">
+                    No settlement account set up yet.
+                  </p>
+                  <button
+                    onClick={() => setIsWalletSetupOpen(true)}
+                    className="text-sm font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                  >
+                    Set up wallet
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Wallet Tools */}
+            <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-xs border border-[var(--color-border-default)] p-4 lg:p-6">
+              <h3 className="font-semibold text-[var(--color-text-primary)] mb-2">
+                Wallet Tools
+              </h3>
+
               <div className="space-y-3">
-                <button className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group">
+                <button
+                  onClick={exportStatements}
+                  disabled={transactions.length === 0}
+                  className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-[var(--color-text-secondary)]"
+                >
                   <div className="flex items-center gap-3">
-                    <Download className="w-4 h-4" />
+                    <DownloadIcon className="w-4 h-4" />
                     <span>Export Statements</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRightIcon className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
 
-                <button className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group">
+                <button
+                  onClick={() =>
+                    router.push("/dashboard/payment/wallet/transactions")
+                  }
+                  className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group"
+                >
                   <div className="flex items-center gap-3">
-                    <TrendingUp className="w-4 h-4" />
-                    <span>Spending Analytics</span>
+                    <ListChecksIcon className="w-4 h-4" />
+                    <span>View Transactions</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRightIcon className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
 
                 <button
@@ -641,10 +780,10 @@ const Main = () => {
                   className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group"
                 >
                   <div className="flex items-center gap-3">
-                    <Settings className="w-4 h-4" />
+                    <SettingsIcon className="w-4 h-4" />
                     <span>Change PIN</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRightIcon className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
 
                 <button
@@ -652,10 +791,10 @@ const Main = () => {
                   className="w-full flex items-center justify-between py-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors group"
                 >
                   <div className="flex items-center gap-3">
-                    <Settings className="w-4 h-4" />
-                    <span>Reset PIN</span>
+                    <InfoIcon className="w-4 h-4" />
+                    <span>Request PIN Reset</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <ChevronRightIcon className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
               </div>
             </div>

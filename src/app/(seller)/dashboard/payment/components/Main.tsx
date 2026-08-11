@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDownIcon } from "@/src/components/icons";
 import PageLoader from "@/src/components/PageLoader";
 import { getPaymentSettingsAction } from "@/src/actions/payment.actions";
 import ConnectForm from "./ConnectForm";
@@ -81,7 +81,7 @@ const Main = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-warning)]">⚡</span>
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
           </div>
         </div>
       </header>

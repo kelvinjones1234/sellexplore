@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, Loader2, X } from "lucide-react";
+import { ChevronDownIcon, Loader2Icon, XIcon } from "@/src/components/icons";
 import ProductCouponModal from "./ProductCouponModal";
 import { useToast } from "@/src/context/ToastContext";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
@@ -141,7 +141,7 @@ const AddCouponModal: React.FC<AddCouponModalProps> = ({
                 className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
               </button>
             </div>
 
@@ -173,7 +173,7 @@ const AddCouponModal: React.FC<AddCouponModalProps> = ({
                   aria-controls="discount-section"
                 >
                   Discount Settings
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 transition-transform ${
                       isDiscountOpen ? "rotate-180" : ""
                     }`}
@@ -207,7 +207,7 @@ const AddCouponModal: React.FC<AddCouponModalProps> = ({
                   aria-controls="validity-section"
                 >
                   Validity Period
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 transition-transform ${
                       isValidityOpen ? "rotate-180" : ""
                     }`}
@@ -243,7 +243,7 @@ const AddCouponModal: React.FC<AddCouponModalProps> = ({
                   aria-controls="settings-section"
                 >
                   Coupon Settings
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={`w-5 h-5 transition-transform ${
                       isSettingsOpen ? "rotate-180" : ""
                     }`}
@@ -297,7 +297,7 @@ const AddCouponModal: React.FC<AddCouponModalProps> = ({
                 disabled={isSubmitting}
                 className="px-4 py-2 hover:bg-[var(--color-brand-hover)] bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm transition disabled:opacity-50 flex items-center gap-2"
               >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isSubmitting && <Loader2Icon className="w-4 h-4 animate-spin" />}
                 {isSubmitting ? "Saving..." : "Save"}
               </button>
             </div>

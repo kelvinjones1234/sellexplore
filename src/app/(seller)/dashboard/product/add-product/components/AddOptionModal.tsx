@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Plus } from "lucide-react";
+import { PlusIcon, XIcon } from "@/src/components/icons";
 import FancySelect from "./FancySelect";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
@@ -219,7 +219,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
         </div>
@@ -237,7 +237,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                 }}
                 className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] cursor-pointer hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] focus-visible:outline-offset-2"
               >
-                <Plus className="w-8 h-8 mb-2" />
+                <PlusIcon className="w-8 h-8 mb-2" />
                 <span className="text-sm font-semibold">New Option</span>
                 <span className="text-xs text-center">
                   Create a new set of product options
@@ -308,7 +308,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                 className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer hover:text-[var(--color-brand-hover)]"
                 aria-label="Add another option"
               >
-                <Plus className="w-4 h-4" />
+                <PlusIcon className="w-4 h-4" />
                 Add Another
               </button>
 

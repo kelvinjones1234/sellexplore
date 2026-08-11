@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Check, ArrowRight, ListChecks } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, ListChecksIcon } from "@/src/components/icons";
 
 interface ProgressScreenProps {
   goNext: () => void;
@@ -29,7 +29,7 @@ const ProgressScreen: React.FC<ProgressScreenProps> = ({
       {/* Header Section (Uniform Style) */}
       <div className="mb-8 text-center">
         <div className="w-16 h-16 bg-gradient-to-br from-[#47BDA2] to-[#2e9e85] text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-md">
-          <ListChecks className="w-8 h-8" />
+          <ListChecksIcon className="w-8 h-8" />
         </div>
         <h1 className="text-xl font-bold text-[var(--color-heading)] mb-2">
           Setup in Progress
@@ -84,7 +84,7 @@ const ProgressScreen: React.FC<ProgressScreenProps> = ({
                 }`}
               >
                 {item.completed && (
-                  <Check className="w-3 h-3" strokeWidth={3} />
+                  <CheckIcon className="w-3 h-3" strokeWidth={3} />
                 )}
               </div>
             </div>
@@ -98,7 +98,7 @@ const ProgressScreen: React.FC<ProgressScreenProps> = ({
         className="w-full py-3 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] shadow-lg shadow-[var(--color-brand-primary)]/20 rounded-xl font-medium hover:bg-[var(--color-brand-hover)] transition-all active:scale-95 flex items-center justify-center gap-2"
       >
         <span>Continue Setup</span>
-        <ArrowRight className="w-5 h-5" />
+        <ArrowRightIcon className="w-5 h-5" />
       </button>
     </div>
   );

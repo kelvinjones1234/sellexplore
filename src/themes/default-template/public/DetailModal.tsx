@@ -1,14 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  X,
-  ShoppingCart,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Minus,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { formatNaira, Product } from "./product";
 import OptionModal from "./OptionModal";
@@ -131,7 +124,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
             aria-label="Close modal"
             className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
           >
-            <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+            <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
           </button>
         </div>
       </div>
@@ -148,14 +141,14 @@ const DetailModal: React.FC<DetailModalProps> = ({
                   aria-label="Previous image"
                   className="absolute left-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  <ChevronLeftIcon className="w-5 h-5" />
                 </button>
                 <button
                   onClick={nextImage}
                   aria-label="Next image"
                   className="absolute right-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
                 >
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRightIcon className="w-5 h-5" />
                 </button>
               </>
             )}
@@ -287,7 +280,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
                       className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
                       aria-label="Decrease quantity"
                     >
-                      <Minus size={16} />
+                      <MinusIcon className="w-4 h-4" />
                     </button>
                     <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
                       {totalQuantity}
@@ -297,7 +290,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
                       className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
                       aria-label="Increase quantity"
                     >
-                      <Plus size={16} />
+                      <PlusIcon className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -306,7 +299,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
                   onClick={handleAddToCart}
                   className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
                 >
-                  <ShoppingCart className="w-5 h-5" />
+                  <ShoppingCartIcon className="w-5 h-5" />
                   {hasOptions ? "Select Options" : "Add To Cart"}
                 </button>
               )}
@@ -326,7 +319,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
                   className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
                   aria-label="Decrease quantity"
                 >
-                  <Minus size={16} />
+                  <MinusIcon className="w-4 h-4" />
                 </button>
                 <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
                   {totalQuantity}
@@ -336,7 +329,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
                   className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
                   aria-label="Increase quantity"
                 >
-                  <Plus size={16} />
+                  <PlusIcon className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -345,7 +338,7 @@ const DetailModal: React.FC<DetailModalProps> = ({
               onClick={handleAddToCart}
               className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
             >
-              <ShoppingCart className="w-5 h-5" />
+              <ShoppingCartIcon className="w-5 h-5" />
               {hasOptions ? "Select Options" : "Add To Cart"}
             </button>
           )}

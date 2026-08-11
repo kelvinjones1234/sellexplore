@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Plus, Loader2 } from "lucide-react";
+import { Loader2Icon, PlusIcon, XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { createCategoryAction } from "@/src/actions/category.actions";
 
@@ -163,7 +163,7 @@ export default function CreateCategoryModal({
                 aria-label="Close modal"
                 disabled={isLoading}
               >
-                <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
               </button>
             </div>
 
@@ -216,7 +216,7 @@ export default function CreateCategoryModal({
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center text-[var(--color-text-muted)]">
-                        <Plus className="w-8 h-8 mb-2" />
+                        <PlusIcon className="w-8 h-8 mb-2" />
                         <p className="text-sm">
                           <span className="font-semibold">Click to upload</span>{" "}
                           or drag and drop
@@ -259,7 +259,7 @@ export default function CreateCategoryModal({
                 >
                   {isLoading ? (
                     <>
-                      <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4 text-[var(--color-on-brand)]" />
+                      <Loader2Icon className="animate-spin -ml-1 mr-2 h-4 w-4 text-[var(--color-on-brand)]" />
                       Creating...
                     </>
                   ) : (

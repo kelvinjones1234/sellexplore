@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Plus, Loader2 } from "lucide-react";
+import { Loader2Icon, PlusIcon, XIcon } from "@/src/components/icons";
 import FancySelect from "../add-product/components/FancySelect";
 import { Product, ProductOption } from "../types";
 import { useToast } from "@/src/context/ToastContext";
@@ -310,7 +310,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 
@@ -341,7 +341,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                 }}
                 className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition"
               >
-                <Plus className="w-8 h-8 mb-2" />
+                <PlusIcon className="w-8 h-8 mb-2" />
                 <span className="text-sm font-semibold">Existing Options</span>
                 <span className="text-xs text-center mt-1">
                   Edit existing product options
@@ -413,7 +413,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
                 className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold flex items-center gap-2 hover:text-[var(--color-brand-hover)]"
                 aria-label="Add another option"
               >
-                <Plus className="w-4 h-4" />
+                <PlusIcon className="w-4 h-4" />
                 Add Another
               </button>
 
@@ -516,7 +516,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
               className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition disabled:opacity-50 flex items-center gap-2"
               aria-label="Save option"
             >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isSubmitting && <Loader2Icon className="w-4 h-4 animate-spin" />}
               {isSubmitting ? "Saving..." : "Done"}
             </button>
           </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ShoppingBag, ArrowRight } from "lucide-react";
+import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import EditableButton from "@/src/builder/utils/EditableButton";
@@ -268,7 +268,7 @@ const HeroCanvas = ({
               <EditableButton
                 id="hero-1-btn-1"
                 defaultText={buttonOne}
-                icon={<ShoppingBag size={20} className="shrink-0" />}
+                icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
                 iconPosition="left"
                 // 🟢 Removed font-bold so the toolbar takes control
                 className={`flex items-center gap-2 px-10 py-4 rounded-full text-white bg-gradient-to-r ${accentGradient} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
@@ -280,7 +280,7 @@ const HeroCanvas = ({
               <EditableButton
                 id="hero-1-btn-2"
                 defaultText={buttonTwo}
-                icon={<ArrowRight size={20} className="shrink-0" />}
+                icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
                 iconPosition="right"
                 // 🟢 Removed font-bold so the toolbar takes control
                 className={`flex items-center gap-2 px-10 py-4 rounded-full text-white bg-gradient-to-r ${accentGradient} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}

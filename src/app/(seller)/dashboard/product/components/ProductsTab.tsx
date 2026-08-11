@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Package, Trash2 } from "lucide-react";
+import { AlertTriangleIcon, PackageIcon, Trash2Icon } from "@/src/components/icons";
 
 import { Product, ProductImage, ProductOption } from "../types";
 import ProductActions from "./ProductActions";
@@ -191,7 +191,7 @@ const ProductsTab: React.FC<{
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <AlertTriangle className="h-6 w-6 text-red-500" />
+          <AlertTriangleIcon className="h-6 w-6 text-red-500" />
         </div>
         <div>
           <p className="text-[var(--color-text-primary)] font-medium mb-1">
@@ -233,7 +233,7 @@ const ProductsTab: React.FC<{
               disabled={isDeleting}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2Icon className="w-3.5 h-3.5" />
               Bulk Delete
             </button>
           </div>
@@ -269,7 +269,7 @@ const ProductsTab: React.FC<{
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Package className="w-6 h-6 text-[var(--color-text-secondary)]" />
+                    <PackageIcon className="w-6 h-6 text-[var(--color-text-secondary)]" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -368,7 +368,7 @@ const ProductsTab: React.FC<{
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Package className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                        <PackageIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
                       )}
                     </div>
                   </td>
@@ -507,7 +507,7 @@ const ProductsTab: React.FC<{
         cancelText="Cancel"
         isLoading={isDeleting}
         error={deleteError}
-        icon={<Trash2 className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-5 h-5" />}
       />
     </div>
   );
@@ -515,7 +515,7 @@ const ProductsTab: React.FC<{
 
 const EmptyState: React.FC = () => (
   <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--color-text-muted)]">
-    <Package className="w-8 h-8 opacity-20" />
+    <PackageIcon className="w-8 h-8 opacity-20" />
     <p className="text-sm">No products found.</p>
   </div>
 );

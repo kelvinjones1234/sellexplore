@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PackageOpen } from "lucide-react";
+import { PackageOpenIcon } from "@/src/components/icons";
 import { UIProduct } from "./catalog";
 import ProductCardUI from "./ProductCardUI";
 
@@ -47,7 +47,7 @@ export default function ProductGridUI({
 
       {products.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
-          <PackageOpen className="w-12 h-12 text-[#9ca3af] mb-3" />
+          <PackageOpenIcon className="w-12 h-12 text-[#9ca3af] mb-3" />
           <p className="text-[#4b5563] text-sm font-medium">{emptyText}</p>
         </div>
       ) : (

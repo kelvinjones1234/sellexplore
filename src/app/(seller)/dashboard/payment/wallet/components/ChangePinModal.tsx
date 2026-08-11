@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/src/components/icons";
 import {
   changePinAction,
   validatePinAction,
@@ -150,7 +150,7 @@ const ChangePinModal: React.FC<ChangePinModalProps> = ({ isOpen, onClose }) => {
               aria-label="Close modal"
               disabled={loading}
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
 

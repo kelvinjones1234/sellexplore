@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, Plus, Trash2, Edit2, X, Image as ImageIcon } from "lucide-react";
+import { ChevronDownIcon, EditIcon, ImageIcon, PlusIcon, Trash2Icon, XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
@@ -99,7 +99,7 @@ const ProductDetailEditor = ({
             title="Remove Product"
             aria-label="Remove Product"
           >
-            <Trash2 className="w-5 h-5" />
+            <Trash2Icon className="w-5 h-5" />
           </button>
         </div>
 
@@ -152,7 +152,7 @@ const ProductDetailEditor = ({
                 title="Remove image"
                 aria-label="Remove image"
               >
-                <X className="w-3.5 h-3.5" />
+                <XIcon className="w-3.5 h-3.5" />
               </button>
             </div>
           ))}
@@ -162,7 +162,7 @@ const ProductDetailEditor = ({
             aria-label="Add more images"
             className="w-16 h-16 flex-shrink-0 border-2 border-dashed border-[var(--color-border-strong)] rounded-xl flex flex-col items-center justify-center text-[var(--color-text-secondary)] cursor-pointer transition-colors hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5"
           >
-            <Plus className="w-5 h-5 mb-0.5" />
+            <PlusIcon className="w-5 h-5 mb-0.5" />
             <span className="text-[10px] font-medium">Add</span>
           </button>
         </div>
@@ -213,7 +213,7 @@ const ProductDetailEditor = ({
               className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Pricing
-              <ChevronDown
+              <ChevronDownIcon
                 className={`w-5 h-5 transition-transform duration-200 ${isPricingOpen ? "rotate-180" : ""}`}
               />
             </button>
@@ -244,7 +244,7 @@ const ProductDetailEditor = ({
               className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Inventory
-              <ChevronDown
+              <ChevronDownIcon
                 className={`w-5 h-5 transition-transform duration-200 ${isQuantityOpen ? "rotate-180" : ""}`}
               />
             </button>
@@ -334,7 +334,7 @@ const ProductDetailEditor = ({
               className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Variants & Options
-              <ChevronDown
+              <ChevronDownIcon
                 className={`w-5 h-5 transition-transform duration-200 ${isOptionsOpen ? "rotate-180" : ""}`}
               />
             </button>
@@ -356,14 +356,14 @@ const ProductDetailEditor = ({
                             className="text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors cursor-pointer"
                             aria-label="Edit option"
                           >
-                            <Edit2 className="w-4 h-4" />
+                            <EditIcon className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => removeOption(idx)}
                             className="text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] transition-colors cursor-pointer"
                             aria-label="Remove option"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2Icon className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -393,11 +393,11 @@ const ProductDetailEditor = ({
                   >
                     {currentProduct.details.options?.length > 0 ? (
                       <>
-                        <Edit2 className="w-4 h-4" /> Replace Option Set
+                        <EditIcon className="w-4 h-4" /> Replace Option Set
                       </>
                     ) : (
                       <>
-                        <Plus className="w-4 h-4" /> Add Options
+                        <PlusIcon className="w-4 h-4" /> Add Options
                       </>
                     )}
                   </button>
@@ -413,7 +413,7 @@ const ProductDetailEditor = ({
               className="w-full px-4 py-3.5 text-left text-sm text-[var(--color-text-primary)] font-semibold flex justify-between items-center cursor-pointer bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] transition-colors"
             >
               Extra Product Info
-              <ChevronDown
+              <ChevronDownIcon
                 className={`w-5 h-5 transition-transform duration-200 ${isExtraOpen ? "rotate-180" : ""}`}
               />
             </button>

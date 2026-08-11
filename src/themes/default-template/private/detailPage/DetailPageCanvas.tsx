@@ -1,10 +1,5 @@
 import React from "react";
-import {
-  ShoppingCart,
-  ChevronLeft,
-  ChevronRight,
-  ShoppingBag,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { Product } from "../../public/product";
 
 // --- MOCK DATA (builder preview only) ---
@@ -140,13 +135,13 @@ export default function ProductDetailCanvas({
                   aria-label="Previous image"
                   className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg-surface)] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
                 >
-                  <ChevronLeft className="w-5 h-5 text-[var(--color-text-primary)]" />
+                  <ChevronLeftIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
                 </button>
                 <button
                   aria-label="Next image"
                   className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg-surface)] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
                 >
-                  <ChevronRight className="w-5 h-5 text-[var(--color-text-primary)]" />
+                  <ChevronRightIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
                 </button>
               </>
             )}
@@ -289,7 +284,7 @@ export default function ProductDetailCanvas({
                 className="w-full bg-[var(--color-brand-primary)] hover:opacity-90 text-white py-4 rounded-xl text-sm font-bold transition flex items-center justify-center gap-3 shadow-sm cursor-default"
                 style={{ fontFamily: "var(--font-body, inherit)" }}
               >
-                <ShoppingCart className="w-5 h-5" />
+                <ShoppingCartIcon className="w-5 h-5" />
                 {hasOptions ? "Select Options" : "Add To Cart"}
               </button>
             </div>
@@ -337,7 +332,7 @@ const ProductCardCanvas = ({ product }: { product: Product }) => {
             className="w-full py-2 bg-white/95 backdrop-blur-sm text-black text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-2"
             style={{ fontFamily: "var(--font-body, inherit)" }}
           >
-            <ShoppingBag size={14} />
+            <ShoppingBagIcon className="w-3.5 h-3.5" />
             Quick Add
           </button>
         </div>

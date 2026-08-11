@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { XIcon } from "@/src/components/icons";
 import CustomerInformationModal from "../../customers/components/CustomerInformationModal";
 import Link from "next/link";
 import { OrderListItem } from "../../types";
@@ -41,7 +41,7 @@ const CartDetailsModal: React.FC<CartDetailsModalProps> = ({
                 className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
               </button>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import React, { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { X, Menu, Search as SearchIcon, ShoppingCart } from "lucide-react";
+import { MenuIcon, SearchIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 
 // ── TYPES & INTERFACES ──
 interface NavItem {
@@ -58,7 +58,7 @@ export const CartButton: React.FC<{ count?: number }> = ({ count = 0 }) => {
       className="relative p-2 ml-1 rounded-lg hover:bg-[#f1f5f9] hover:text-[#f97316] text-[#4b5563] transition-colors"
       aria-label="Toggle cart"
     >
-      <ShoppingCart size={20} />
+      <ShoppingCartIcon className="w-5 h-5" />
       {count > 0 && (
         <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
           {count}
@@ -99,7 +99,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
             onClick={toggleMenu}
             className="p-1.5 rounded-full hover:bg-[#f1f5f9] border border-[#d1d5db] transition"
           >
-            <X size={18} className="text-[#4b5563]" />
+            <XIcon className="text-[#4b5563] w-[18px] h-[18px]" />
           </button>
         </div>
 
@@ -170,7 +170,7 @@ const Nav: React.FC<NavProps> = ({
           onClick={() => setIsSearchOpen(true)}
           className="p-2 rounded-lg text-[#4b5563] hover:bg-[#f1f5f9] hover:text-[#f97316] transition-colors"
         >
-          <SearchIcon size={20} />
+          <SearchIcon className="w-5 h-5" />
         </button>
 
         <CartButton count={3} />
@@ -180,7 +180,7 @@ const Nav: React.FC<NavProps> = ({
           onClick={toggleMobileMenu}
           className="@md:hidden ml-1 p-2 text-[#4b5563] hover:bg-[#f1f5f9] hover:text-[#f97316] rounded-lg transition-colors"
         >
-          <Menu size={20} />
+          <MenuIcon className="w-5 h-5" />
         </button>
       </div>
 
@@ -191,7 +191,7 @@ const Nav: React.FC<NavProps> = ({
           className="absolute inset-y-0 right-4 left-4 @sm:right-6 @sm:left-6 flex items-center bg-[#f8fbfd] z-50"
         >
           <div className="flex items-center w-full gap-2">
-            <SearchIcon size={18} className="text-[#9ca3af] shrink-0" />
+            <SearchIcon className="text-[#9ca3af] shrink-0 w-[18px] h-[18px]" />
             <input
               type="text"
               placeholder="Search products..."
@@ -204,7 +204,7 @@ const Nav: React.FC<NavProps> = ({
               onClick={() => setIsSearchOpen(false)}
               className="p-1 rounded-lg hover:bg-[#f1f5f9] text-[#4b5563]"
             >
-              <X size={18} />
+              <XIcon className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>

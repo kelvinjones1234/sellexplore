@@ -2,15 +2,7 @@
 import { useState } from "react";
 import { submitVerificationAction } from "@/src/actions/verification.actions";
 import { useRouter } from "next/navigation";
-import {
-  BadgeCheck,
-  User,
-  Landmark,
-  Fingerprint,
-  MapPin,
-  Pencil,
-  Loader2,
-} from "lucide-react";
+import { BadgeCheckIcon, FingerprintIcon, LandmarkIcon, Loader2Icon, MapPinIcon, EditIcon, UserIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -111,7 +103,7 @@ const InformationSummary: React.FC<InformationSummaryProps> = ({ userData }) => 
       {/* Header */}
       <div className="mb-8 text-center">
         <div className="w-14 h-14 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center mx-auto mb-4">
-          <BadgeCheck className="w-7 h-7 text-[var(--color-success)]" />
+          <BadgeCheckIcon className="w-7 h-7 text-[var(--color-success)]" />
         </div>
         <h2 className="text-xl font-bold text-[var(--color-text-primary)] mb-2">
           Information Summary
@@ -124,23 +116,23 @@ const InformationSummary: React.FC<InformationSummaryProps> = ({ userData }) => 
       {/* Summary Card */}
       <div className="w-full bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-2xl p-6 shadow-sm divide-y divide-[var(--color-border-default)]">
         {/* Basic Information */}
-        <SummarySection title="Basic Information" icon={User}>
+        <SummarySection title="Basic Information" icon={UserIcon}>
           <SummaryField label="First Name" value={userData.firstName} />
           <SummaryField label="Last Name" value={userData.lastName} />
         </SummarySection>
 
         {/* BVN Information */}
-        <SummarySection title="BVN Information" icon={Landmark}>
+        <SummarySection title="BVN Information" icon={LandmarkIcon}>
           <SummaryField label="BVN" value={maskId(userData.bvn)} fullWidth />
         </SummarySection>
 
         {/* NIN Information */}
-        <SummarySection title="NIN Information" icon={Fingerprint}>
+        <SummarySection title="NIN Information" icon={FingerprintIcon}>
           <SummaryField label="NIN" value={maskId(userData.nin)} fullWidth />
         </SummarySection>
 
         {/* Address Information */}
-        <SummarySection title="Address Information" icon={MapPin}>
+        <SummarySection title="Address Information" icon={MapPinIcon}>
           <SummaryField label="City" value={userData.city} />
           <SummaryField label="State" value={userData.state} />
           <SummaryField label="LGA" value={userData.lga} />
@@ -155,7 +147,7 @@ const InformationSummary: React.FC<InformationSummaryProps> = ({ userData }) => 
           onClick={handleEdit}
           className="flex-1 py-3 px-4 rounded-xl text-sm font-medium bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)] hover:bg-[var(--color-bg-surface)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Pencil className="w-4 h-4" />
+          <EditIcon className="w-4 h-4" />
           Edit
         </button>
         <button
@@ -166,7 +158,7 @@ const InformationSummary: React.FC<InformationSummaryProps> = ({ userData }) => 
         >
           {isSubmitting ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2Icon className="w-4 h-4 animate-spin" />
               Submitting...
             </>
           ) : (

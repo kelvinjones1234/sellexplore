@@ -7,7 +7,7 @@ import BvnScreen from "./BvnScreen";
 import AddressScreen from "./AddressScreen";
 import InformationSummary from "./InformationSummary";
 import ProgressScreen from "./ProgressScreen";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@/src/components/icons";
 import { getVerificationSummaryAction } from "@/src/actions/verification.actions";
 
 import { useRouter } from "next/navigation";
@@ -216,7 +216,7 @@ const KycMain = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-secondary)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
           </div>
         </div>
       </header>
@@ -243,7 +243,7 @@ const KycMain = () => {
               disabled={currentStep === 0}
               className="p-2 rounded-full bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeftIcon className="w-5 h-5" />
             </button>
             <button
               onClick={goNext}
@@ -253,7 +253,7 @@ const KycMain = () => {
               }
               className="p-2 rounded-full bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] disabled:opacity-40"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRightIcon className="w-5 h-5" />
             </button>
           </div>
         </footer>

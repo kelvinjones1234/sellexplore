@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { MapPin, ChevronDown, ShoppingCart, AlertTriangle } from "lucide-react";
+import { AlertTriangleIcon, ChevronDownIcon, MapPinIcon, ShoppingCartIcon } from "@/src/components/icons";
 import Link from "next/link";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
@@ -76,7 +76,7 @@ const Main: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <AlertTriangle className="h-6 w-6 text-red-500" />
+          <AlertTriangleIcon className="h-6 w-6 text-red-500" />
         </div>
         <div>
           <p className="text-[var(--color-text-primary)] font-medium mb-1">
@@ -110,7 +110,7 @@ const Main: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDownIcon className="w-4 h-4" />
           </div>
         </div>
       </header>
@@ -132,7 +132,7 @@ const Main: React.FC = () => {
 
         {orders.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-[var(--color-text-muted)]">
-            <ShoppingCart className="w-8 h-8 opacity-20" />
+            <ShoppingCartIcon className="w-8 h-8 opacity-20" />
             <p className="text-sm">No carts found.</p>
           </div>
         ) : (
@@ -236,7 +236,7 @@ const Main: React.FC = () => {
 
                       <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                         <div className="flex items-center">
-                          <MapPin className="w-4 h-4 mr-2" />
+                          <MapPinIcon className="w-4 h-4 mr-2" />
                           {order.deliveryArea?.location || "Not specified"}
                         </div>
                       </td>

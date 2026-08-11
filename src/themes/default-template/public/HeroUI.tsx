@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShoppingBag, ArrowRight } from "lucide-react";
+import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import Link from "next/link";
 
 // --- PRESETS & CONFIGURATION ---
@@ -290,7 +290,7 @@ export default function HeroUI({
                 ...getFormatStyles(buttonOneFormats, "bold"),
               }}
             >
-              <ShoppingBag size={20} className="shrink-0" />
+              <ShoppingBagIcon className="shrink-0 w-5 h-5" />
               <span>{buttonOne}</span>
             </Link>
 
@@ -308,7 +308,7 @@ export default function HeroUI({
               }}
             >
               <span>{buttonTwo}</span>
-              <ArrowRight size={20} className="shrink-0" />
+              <ArrowRightIcon className="shrink-0 w-5 h-5" />
             </Link>
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Minus, Plus, Trash2, ArrowRight, Tag, Loader2 } from "lucide-react";
+import { ArrowRightIcon, Loader2Icon, MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
 import { CalculatedCartItem, CouponData } from "./types";
 import { formatNaira } from "../product";
 
@@ -42,7 +42,7 @@ export default function CartReviewStep({
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <div className="w-16 h-16 bg-[var(--color-bg-secondary)] rounded-full flex items-center justify-center mb-4">
-          <Tag className="text-[var(--color-text-secondary)] opacity-50" size={32} />
+          <TagIcon className="text-[var(--color-text-secondary)] opacity-50 w-8 h-8" />
         </div>
         <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
           Your cart is empty
@@ -98,7 +98,7 @@ export default function CartReviewStep({
                   className="text-[var(--color-text-secondary)] hover:text-red-500 transition-colors p-1 -mr-1 -mt-1"
                   aria-label="Remove item"
                 >
-                  <Trash2 size={16} />
+                  <Trash2Icon className="w-4 h-4" />
                 </button>
               </div>
 
@@ -125,7 +125,7 @@ export default function CartReviewStep({
                     className="text-[var(--color-on-brand)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                     aria-label="Decrease quantity"
                   >
-                    <Minus size={10} />
+                    <MinusIcon className="w-2.5 h-2.5" />
                   </button>
                   <span className="text-[var(--color-on-brand)] font-semibold text-[10px] min-w-[16px] text-center select-none">
                     {item.quantity}
@@ -135,7 +135,7 @@ export default function CartReviewStep({
                     className="text-[var(--color-on-brand)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                     aria-label="Increase quantity"
                   >
-                    <Plus size={10} />
+                    <PlusIcon className="w-2.5 h-2.5" />
                   </button>
                 </div>
               </div>
@@ -148,9 +148,8 @@ export default function CartReviewStep({
       <div className="py-4 border-t border-[var(--color-border-default)]">
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Tag
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]"
+            <TagIcon
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)] w-4 h-4"
             />
             <input
               type="text"
@@ -165,7 +164,7 @@ export default function CartReviewStep({
             disabled={!couponCode || couponLoading}
             className="px-4 py-2 bg-[var(--color-text-primary)] text-white text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center"
           >
-            {couponLoading ? <Loader2 size={16} className="animate-spin" /> : "Apply"}
+            {couponLoading ? <Loader2Icon className="animate-spin w-4 h-4" /> : "Apply"}
           </button>
         </div>
         {couponError && <p className="text-xs text-red-500 mt-2">{couponError}</p>}
@@ -202,7 +201,7 @@ export default function CartReviewStep({
           className="w-full py-3.5 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-xl font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-lg"
         >
           Checkout Now
-          <ArrowRight size={18} />
+          <ArrowRightIcon className="w-[18px] h-[18px]" />
         </button>
       </div>
     </div>

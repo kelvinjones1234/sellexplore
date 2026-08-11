@@ -1,5 +1,5 @@
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { Check, ChevronDown } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "@/src/components/icons";
 import { useState } from "react";
 
 const FONT_OPTIONS = [
@@ -51,9 +51,8 @@ const BrandSettings = () => {
                   style={{ backgroundColor: color }}
                 >
                   {isActive && (
-                    <Check
-                      size={12}
-                      className="absolute inset-0 m-auto text-white mix-blend-difference"
+                    <CheckIcon
+                      className="absolute inset-0 m-auto text-white mix-blend-difference w-3 h-3"
                       strokeWidth={3}
                     />
                   )}
@@ -83,9 +82,8 @@ const BrandSettings = () => {
                   style={{ backgroundColor: color }}
                 >
                   {isActive && (
-                    <Check
-                      size={12}
-                      className="absolute inset-0 m-auto text-white mix-blend-difference"
+                    <CheckIcon
+                      className="absolute inset-0 m-auto text-white mix-blend-difference w-3 h-3"
                       strokeWidth={3}
                     />
                   )}
@@ -121,9 +119,8 @@ const BrandSettings = () => {
                 {FONT_OPTIONS.find((f) => f.value === globalBrand.headingFont)
                   ?.label || "Select Font"}
               </span>
-              <ChevronDown
-                size={16}
-                className="text-[var(--color-text-muted)]"
+              <ChevronDownIcon
+                className="text-[var(--color-text-muted)] w-4 h-4"
               />
             </button>
 
@@ -170,9 +167,8 @@ const BrandSettings = () => {
                 {FONT_OPTIONS.find((f) => f.value === globalBrand.bodyFont)
                   ?.label || "Select Font"}
               </span>
-              <ChevronDown
-                size={16}
-                className="text-[var(--color-text-muted)]"
+              <ChevronDownIcon
+                className="text-[var(--color-text-muted)] w-4 h-4"
               />
             </button>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Trash2, Edit, Package } from "lucide-react";
+import { EditIcon, PackageIcon, Trash2Icon } from "@/src/components/icons";
 import { useToast } from "@/src/context/ToastContext"; // Adjusted import path
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import PageLoader from "@/src/components/PageLoader";
@@ -226,7 +226,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <Package className="h-6 w-6 text-[var(--color-danger)]" />
+          <PackageIcon className="h-6 w-6 text-[var(--color-danger)]" />
         </div>
         <div>
           <p className="text-[var(--color-text-primary)] font-medium mb-1">
@@ -268,7 +268,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
               disabled={isDeleting}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2Icon className="w-3.5 h-3.5" />
               Bulk Delete
             </button>
           </div>
@@ -309,13 +309,13 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                     onClick={() => onEditCoupon(coupon)}
                     className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                   >
-                    <Edit className="w-4 h-4" />
+                    <EditIcon className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => openSingleDeleteModal(coupon)}
                     className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2Icon className="w-4 h-4" />
                   </button>
                 </div>
                 <span
@@ -432,13 +432,13 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
                         onClick={() => onEditCoupon(coupon)}
                         className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                       >
-                        <Edit className="w-4 h-4" />
+                        <EditIcon className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => openSingleDeleteModal(coupon)}
                         className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2Icon className="w-4 h-4" />
                       </button>
                     </div>
                   </td>
@@ -540,7 +540,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         cancelText="Cancel"
         isLoading={isDeleting}
         error={deleteError}
-        icon={<Trash2 className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-5 h-5" />}
       />
     </div>
   );
@@ -550,7 +550,7 @@ export default CouponsTab;
 
 const EmptyState: React.FC = () => (
   <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--color-text-muted)]">
-    <Package className="w-8 h-8 opacity-20" />
+    <PackageIcon className="w-8 h-8 opacity-20" />
     <p className="text-sm">No coupons found.</p>
   </div>
 );

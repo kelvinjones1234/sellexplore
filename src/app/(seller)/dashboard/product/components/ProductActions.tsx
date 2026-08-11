@@ -9,7 +9,7 @@
 //   Trash2,
 //   Copy,
 //   Star,
-// } from "lucide-react";
+// } from "@/src/components/icons";
 
 // import { Product } from "../types";
 
@@ -279,15 +279,7 @@
 
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-import {
-  MoreHorizontal,
-  ExternalLink,
-  Link as LinkIcon,
-  Edit,
-  Trash2,
-  Copy,
-  Star,
-} from "lucide-react";
+import { CopyIcon, EditIcon, ExternalLinkIcon, LinkIcon, MoreHorizontalIcon, StarIcon, Trash2Icon } from "@/src/components/icons";
 
 import { Product } from "../types";
 
@@ -459,19 +451,19 @@ const ProductActions = ({
   const mobileMenuContent = (
     <>
       <button className={menuBtnClass}>
-        <Star className="w-4 h-4" /> Feature Item
+        <StarIcon className="w-4 h-4" /> Feature Item
       </button>
       <button className={menuBtnClass}>
         <LinkIcon className="w-4 h-4" /> Copy Link
       </button>
       <button onClick={handleEdit} className={menuBtnClass}>
-        <Edit className="w-4 h-4" /> Edit Item
+        <EditIcon className="w-4 h-4" /> Edit Item
       </button>
       <button onClick={handleDuplicate} className={menuBtnClass}>
-        <Copy className="w-4 h-4" /> Duplicate Item
+        <CopyIcon className="w-4 h-4" /> Duplicate Item
       </button>
       <button className={menuBtnClass}>
-        <ExternalLink className="w-4 h-4" /> Share Item
+        <ExternalLinkIcon className="w-4 h-4" /> Share Item
       </button>
       
       <div className="border-t border-[var(--color-border-default)] my-1" />
@@ -480,7 +472,7 @@ const ProductActions = ({
         onClick={handleDelete}
         className="w-full flex items-center gap-[var(--space-3)] px-[var(--space-3)] py-[var(--space-2)] text-left text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 rounded-[var(--radius-sm)] text-sm font-medium transition-colors focus:outline-none focus:bg-[var(--color-danger)]/10"
       >
-        <Trash2 className="w-4 h-4" /> Delete Item
+        <Trash2Icon className="w-4 h-4" /> Delete Item
       </button>
       
       <div className="border-t border-[var(--color-border-default)] my-1" />
@@ -511,13 +503,13 @@ const ProductActions = ({
   const desktopMoreMenuContent = (
     <>
       <button className={menuBtnClass}>
-        <Star className="w-4 h-4" /> Feature Item
+        <StarIcon className="w-4 h-4" /> Feature Item
       </button>
       <button className={menuBtnClass}>
         <LinkIcon className="w-4 h-4" /> Copy Link
       </button>
       <button className={menuBtnClass}>
-        <ExternalLink className="w-4 h-4" /> Share Item
+        <ExternalLinkIcon className="w-4 h-4" /> Share Item
       </button>
     </>
   );
@@ -555,7 +547,7 @@ const ProductActions = ({
           onClick={toggleMenu}
           className={rowBtnClass}
         >
-          <MoreHorizontal className="w-5 h-5 text-[var(--color-text-secondary)]" />
+          <MoreHorizontalIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
         </button>
         {menuContainer(mobileMenuContent)}
       </>
@@ -569,7 +561,7 @@ const ProductActions = ({
         onClick={handleEdit}
         className={rowBtnClass}
       >
-        <Edit className="w-4 h-4 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
+        <EditIcon className="w-4 h-4 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
       </button>
       
       <button
@@ -577,7 +569,7 @@ const ProductActions = ({
         onClick={handleDuplicate}
         className={rowBtnClass}
       >
-        <Copy className="w-4 h-4 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
+        <CopyIcon className="w-4 h-4 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
       </button>
       
       <button
@@ -585,7 +577,7 @@ const ProductActions = ({
         onClick={handleDelete}
         className="p-1.5 hover:bg-[var(--color-danger)]/10 rounded-[var(--radius-md)] transition-colors focus:outline-none focus:ring-[var(--focus-ring-width)] focus:ring-[var(--color-danger)]"
       >
-        <Trash2 className="w-4 h-4 text-[var(--color-danger)]" />
+        <Trash2Icon className="w-4 h-4 text-[var(--color-danger)]" />
       </button>
       
       <button
@@ -594,7 +586,7 @@ const ProductActions = ({
         title="More actions"
         className={rowBtnClass}
       >
-        <MoreHorizontal className="w-5 h-5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
+        <MoreHorizontalIcon className="w-5 h-5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]" />
       </button>
       
       {menuContainer(desktopMoreMenuContent)}

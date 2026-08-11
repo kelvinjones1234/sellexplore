@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { ChevronLeft, ChevronRight, ArrowRight, Layers } from "lucide-react";
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 
 /* =======================
    TYPES & MOCK DATA
@@ -135,7 +135,7 @@ export default function CategoriesUI({
             className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--categories-accent)] text-[#1f2937] hover:text-[var(--categories-accent)] active:scale-95 transition-all shadow-sm cursor-pointer"
             aria-label="Scroll left"
           >
-            <ChevronLeft className="w-4 h-4 md:w-5 md:h-5" />
+            <ChevronLeftIcon className="w-4 h-4 md:w-5 md:h-5" />
           </button>
           <button
             type="button"
@@ -143,7 +143,7 @@ export default function CategoriesUI({
             className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--categories-accent)] text-[#1f2937] hover:text-[var(--categories-accent)] active:scale-95 transition-all shadow-sm cursor-pointer"
             aria-label="Scroll right"
           >
-            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
+            <ChevronRightIcon className="w-4 h-4 md:w-5 md:h-5" />
           </button>
         </div>
       </div>
@@ -178,7 +178,7 @@ export default function CategoriesUI({
                     className="absolute inset-0 w-full h-full flex items-center justify-center opacity-40"
                     style={{ color: "var(--categories-accent)" }}
                   >
-                    <Layers size={48} />
+                    <LayersIcon className="w-12 h-12" />
                   </div>
                 )}
 
@@ -209,7 +209,7 @@ export default function CategoriesUI({
                   </span>
                   
                   <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--categories-accent)] group-hover:bg-[var(--categories-accent)] group-hover:text-white transition-all duration-300">
-                    <ArrowRight size={12} className="-ml-0.5" />
+                    <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
                   </div>
                 </div>
               </div>

@@ -11,7 +11,8 @@ import {
   SettingsIcon,
   ShoppingCartIcon,
   UsersIcon,
-  ZapIcon,
+  RocketIcon,
+  RefreshCwIcon,
   UserIcon,
   TruckIcon,
   ChevronDownIcon,
@@ -27,7 +28,7 @@ const navLinks = [
   {
     href: "/dashboard/get-started",
     label: "Get Started",
-    icon: ZapIcon,
+    icon: RocketIcon,
   },
   {
     href: "/dashboard",
@@ -74,7 +75,7 @@ const navLinks = [
   {
     href: "/dashboard/subscription",
     label: "Subscription",
-    icon: CreditCardIcon,
+    icon: RefreshCwIcon,
   },
 ];
 

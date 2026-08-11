@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Heart } from "lucide-react";
+import { HeartIcon } from "@/src/components/icons";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import ProductCardUI from "./ProductCardUI";
 import { categoryFilterOptions, UIProduct, UICategory } from "./catalog";
@@ -76,7 +76,7 @@ export default function FeaturedUI({
       >
         <div className="text-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
           <div className="text-[#9ca3af] mb-3 flex justify-center">
-            <Heart className="w-16 h-16 opacity-50" />
+            <HeartIcon className="w-16 h-16 opacity-50" />
           </div>
           <p className="text-[#4b5563] text-lg font-medium">
             No featured products available

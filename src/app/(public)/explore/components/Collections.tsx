@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Store, Layers, ArrowUpRight } from "lucide-react";
+import { ArrowUpRightIcon, LayersIcon, StoreIcon } from "@/src/components/icons";
 import Link from "next/link";
 
 // --- Helper to handle image URLs ---
@@ -90,9 +90,8 @@ const Collections = ({ allStoresData, niches }: CollectionsProps) => {
                         />
                       </div>
                     ) : (
-                      <Store
-                        size={120}
-                        className="text-[var(--color-text-muted)]"
+                      <StoreIcon
+                        className="text-[var(--color-text-muted)] w-[120px] h-[120px]"
                       />
                     );
                   })()}
@@ -125,9 +124,8 @@ const Collections = ({ allStoresData, niches }: CollectionsProps) => {
                 </div>
 
                 <div className="w-12 h-12 rounded-full bg-[var(--color-bg-primary)] shadow-md flex items-center justify-center border border-[var(--color-border-default)]">
-                  <ArrowUpRight
-                    className="text-[var(--color-brand-primary)]"
-                    size={20}
+                  <ArrowUpRightIcon
+                    className="text-[var(--color-brand-primary)] w-5 h-5"
                   />
                 </div>
               </div>
@@ -157,9 +155,8 @@ const Collections = ({ allStoresData, niches }: CollectionsProps) => {
                 {/* Header */}
                 <div className="flex justify-between items-start">
                   <div className="p-2 bg-[var(--color-bg-primary)]/80 backdrop-blur-sm rounded-2xl w-fit shadow-sm">
-                    <Layers
-                      size={20}
-                      className="text-[var(--color-brand-primary)]"
+                    <LayersIcon
+                      className="text-[var(--color-brand-primary)] w-5 h-5"
                     />
                   </div>
                   <span className="text-xs font-bold bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] px-2 py-1 rounded-lg border border-[var(--color-border-default)]">

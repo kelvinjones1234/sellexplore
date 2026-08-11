@@ -2,22 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Image as ImageIcon,
-  Layers,
-  Plus,
-  Trash2,
-  Film,
-  Upload,
-  Monitor,
-  Smartphone,
-  Loader2,
-  Link as LinkIcon,
-} from "lucide-react";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, FilmIcon, ImageIcon, LayersIcon, LinkIcon, Loader2Icon, MonitorIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, XIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { OverlayType } from "../../themes/default-template/private/landingPage/Hero";
 
@@ -137,7 +122,7 @@ export default function SectionSidebar() {
               onClick={() => setSelectedSectionId(null)}
               className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
             >
-              <X size={16} />
+              <XIcon className="w-4 h-4" />
             </button>
           </div>
 
@@ -153,9 +138,9 @@ export default function SectionSidebar() {
                   title="Currently editing for this device"
                 >
                   {activeBreakpoint === "mobile" ? (
-                    <Smartphone size={12} />
+                    <SmartphoneIcon className="w-3 h-3" />
                   ) : (
-                    <Monitor size={12} />
+                    <MonitorIcon className="w-3 h-3" />
                   )}
                   {activeBreakpoint}
                 </div>
@@ -177,9 +162,9 @@ export default function SectionSidebar() {
                         : "text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent"
                     }`}
                   >
-                    {pos === "left" && <AlignLeft size={16} />}
-                    {pos === "center" && <AlignCenter size={16} />}
-                    {pos === "right" && <AlignRight size={16} />}
+                    {pos === "left" && <AlignLeftIcon className="w-4 h-4" />}
+                    {pos === "center" && <AlignCenterIcon className="w-4 h-4" />}
+                    {pos === "right" && <AlignRightIcon className="w-4 h-4" />}
                   </button>
                 ))}
               </div>
@@ -192,8 +177,7 @@ export default function SectionSidebar() {
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.05em]">
                   <ImageIcon
-                    size={14}
-                    className="text-[var(--color-text-muted)]"
+                    className="text-[var(--color-text-muted)] w-3.5 h-3.5"
                   />
                   Background Media
                 </label>
@@ -220,7 +204,7 @@ export default function SectionSidebar() {
                         className="p-2 bg-[var(--color-danger)] text-[var(--color-on-danger)] rounded-full hover:opacity-90 transition-opacity shadow-lg transform hover:scale-105"
                         title="Remove image"
                       >
-                        <Trash2 size={14} />
+                        <Trash2Icon className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -229,7 +213,7 @@ export default function SectionSidebar() {
                 {/* Uploading Skeleton */}
                 {isUploading && (
                   <div className="flex flex-col items-center justify-center gap-2 aspect-square rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] animate-pulse shadow-inner">
-                    <Loader2 className="w-5 h-5 text-[var(--color-brand-primary)] animate-spin" />
+                    <Loader2Icon className="w-5 h-5 text-[var(--color-brand-primary)] animate-spin" />
                   </div>
                 )}
 
@@ -239,7 +223,7 @@ export default function SectionSidebar() {
                     onClick={() => setIsAddingImage(true)}
                     className="flex flex-col items-center justify-center gap-1.5 aspect-square rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all"
                   >
-                    <Plus size={18} />
+                    <PlusIcon className="w-[18px] h-[18px]" />
                     <span className="text-xs font-semibold uppercase tracking-wider">
                       Add
                     </span>
@@ -257,7 +241,7 @@ export default function SectionSidebar() {
                     className="p-3 bg-[var(--color-bg-secondary)] rounded-xl border border-[var(--color-border-default)] space-y-3"
                   >
                     <label className="flex items-center justify-center w-full bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] py-2 rounded-lg text-xs font-semibold hover:bg-[var(--color-brand-hover)] cursor-pointer transition-colors shadow-sm">
-                      <Upload size={14} className="mr-2" />
+                      <UploadIcon className="mr-2 w-3.5 h-3.5" />
                       Upload from Computer
                       <input
                         type="file"
@@ -278,8 +262,7 @@ export default function SectionSidebar() {
                     <div className="flex gap-2">
                       <div className="relative flex-1">
                         <LinkIcon
-                          size={12}
-                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
+                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-3 h-3"
                         />
                         <input
                           type="text"
@@ -308,9 +291,8 @@ export default function SectionSidebar() {
               {images.length > 1 && (
                 <div className="pt-2 flex items-center justify-between">
                   <label className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)]">
-                    <Film
-                      size={14}
-                      className="text-[var(--color-text-muted)]"
+                    <FilmIcon
+                      className="text-[var(--color-text-muted)] w-3.5 h-3.5"
                     />
                     Transition Style
                   </label>
@@ -338,7 +320,7 @@ export default function SectionSidebar() {
             {/* --- Overlay Presets Section --- */}
             <div className="space-y-4 pb-6">
               <label className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.05em]">
-                <Layers size={14} className="text-[var(--color-text-muted)]" />
+                <LayersIcon className="text-[var(--color-text-muted)] w-3.5 h-3.5" />
                 Atmospheric Overlay
               </label>
 

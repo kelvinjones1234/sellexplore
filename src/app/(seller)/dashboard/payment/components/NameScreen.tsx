@@ -3,7 +3,7 @@ import { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { submitNameAction } from "@/src/actions/verification.actions";
 
-import { User, ArrowRight, AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, Loader2Icon, UserIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -71,7 +71,7 @@ const NameScreen: React.FC<NameScreenProps> = ({
       {/* Header Section (Uniform Style) */}
       <div className="mb-8 text-center">
         <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-md">
-          <User className="w-8 h-8" />
+          <UserIcon className="w-8 h-8" />
         </div>
         <h2 className="text-xl font-bold text-[var(--color-heading)] mb-2">
           Legal Identity
@@ -87,7 +87,7 @@ const NameScreen: React.FC<NameScreenProps> = ({
         <div className="bg-amber-50  border border-[var(--color-border-default)] rounded-xl p-4 mb-6 flex gap-3 items-start">
           <div className="text-sm text-amber-900">
             <div className="font-semibold mb-4 flex gap-2 items-center">
-              <AlertTriangle className="w-4 h-4 text-[var(--color-warning)] shrink-0 mt-0.5" />
+              <AlertTriangleIcon className="w-4 h-4 text-[var(--color-warning)] shrink-0 mt-0.5" />
               <p>Important!</p>
             </div>
             <ul className="list-disc list-inside opacity-90 space-y-1 text-xs sm:text-sm">
@@ -138,13 +138,13 @@ const NameScreen: React.FC<NameScreenProps> = ({
         >
           {loading ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" />
+              <Loader2Icon className="w-5 h-5 animate-spin" />
               <span>Verifying...</span>
             </>
           ) : (
             <>
               <span>Continue</span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRightIcon className="w-5 h-5" />
             </>
           )}
         </button>

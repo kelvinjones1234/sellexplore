@@ -1,5 +1,5 @@
 import React from "react";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { MailIcon, MapPinIcon, PhoneIcon } from "@/src/components/icons";
 
 /* =======================
    SOCIAL ICONS (Inline SVGs to fix Lucide export errors)
@@ -121,13 +121,13 @@ export default function FooterCanvas() {
             </h4>
             <ul className="flex flex-col gap-3 text-sm text-[var(--color-text-secondary)]">
               <li className="flex items-center gap-2">
-                <Mail size={16} /> hello@mybrand.com
+                <MailIcon className="w-4 h-4" /> hello@mybrand.com
               </li>
               <li className="flex items-center gap-2">
-                <Phone size={16} /> +234 800 000 0000
+                <PhoneIcon className="w-4 h-4" /> +234 800 000 0000
               </li>
               <li className="flex items-center gap-2">
-                <MapPin size={16} /> Lagos, Nigeria
+                <MapPinIcon className="w-4 h-4" /> Lagos, Nigeria
               </li>
             </ul>
           </div>
@@ -142,16 +142,13 @@ export default function FooterCanvas() {
           {/* Replaced Lucide icons with custom SVGs */}
           <div className="flex items-center gap-4 text-[var(--color-text-secondary)]">
             <InstagramIcon
-              size={18}
-              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors"
+              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
             <TwitterIcon
-              size={18}
-              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors"
+              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
             <LinkedinIcon
-              size={18}
-              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors"
+              className="hover:text-[var(--color-brand-primary)] cursor-pointer transition-colors w-[18px] h-[18px]"
             />
           </div>
         </div>

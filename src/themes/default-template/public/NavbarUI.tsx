@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import Link from "next/link";
-import { X, Menu, Search as SearchIcon, ShoppingCart } from "lucide-react";
+import { MenuIcon, SearchIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { useCartDrawer } from "./CartDrawerContext";
 
@@ -53,7 +53,7 @@ const CartButton: React.FC<{ count?: number }> = ({ count = 0 }) => {
       className="relative p-2 ml-1 rounded-lg hover:text-[var(--color-brand-primary)] text-[var(--color-text-secondary)] transition-colors"
       aria-label="Open cart"
     >
-      <ShoppingCart size={20} />
+      <ShoppingCartIcon className="w-5 h-5" />
       {count > 0 && (
         <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
           {count}
@@ -92,7 +92,7 @@ const MobileNavbar: React.FC<{
             onClick={toggleMenu}
             className="p-1.5 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
           >
-            <X size={18} className="text-[var(--color-text-secondary)]" />
+            <XIcon className="text-[var(--color-text-secondary)] w-[18px] h-[18px]" />
           </button>
         </div>
         <nav className="flex-1 px-5 py-8 overflow-y-auto">
@@ -170,7 +170,7 @@ const Nav: React.FC<{
           onClick={() => setIsSearchOpen(true)}
           className="p-2 rounded-lg text-[var(--color-text-secondary)]  hover:text-[var(--color-brand-primary)] transition-colors"
         >
-          <SearchIcon size={20} />
+          <SearchIcon className="w-5 h-5" />
         </button>
 
         <CartButton count={cartCount} />
@@ -179,7 +179,7 @@ const Nav: React.FC<{
           onClick={toggleMobileMenu}
           className="md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
         >
-          <Menu size={20} />
+          <MenuIcon className="w-5 h-5" />
         </button>
       </div>
 
@@ -190,8 +190,7 @@ const Nav: React.FC<{
         >
           <div className="flex items-center w-full gap-2">
             <SearchIcon
-              size={18}
-              className="text-[var(--color-text-muted)] shrink-0"
+              className="text-[var(--color-text-muted)] shrink-0 w-[18px] h-[18px]"
             />
             <input
               type="text"
@@ -204,7 +203,7 @@ const Nav: React.FC<{
               onClick={() => setIsSearchOpen(false)}
               className="p-1 rounded-lg text-[var(--color-text-secondary)]"
             >
-              <X size={18} />
+              <XIcon className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>

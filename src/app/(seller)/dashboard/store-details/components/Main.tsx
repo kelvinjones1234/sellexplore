@@ -1,16 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Store,
-  Phone,
-  MapPin,
-  Link2,
-  FileText,
-  ChevronDown,
-  Loader2,
-  AlertCircle,
-} from "lucide-react";
+import { AlertCircleIcon, ChevronDownIcon, FileTextIcon, LinkIcon, Loader2Icon, MapPinIcon, PhoneIcon, StoreIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import Link from "next/link";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
@@ -169,7 +160,7 @@ const Main = () => {
         <Icon className="w-5 h-5 text-[var(--color-text-secondary)]" />
         {title}
       </span>
-      <ChevronDown
+      <ChevronDownIcon
         className={`w-5 h-5 transition-transform ${isOpen ? "rotate-180" : ""}`}
       />
     </button>
@@ -193,7 +184,7 @@ const Main = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-warning)]">⚡</span>
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
           </div>
         </div>
       </header>
@@ -215,7 +206,7 @@ const Main = () => {
                 "Basic Information",
                 isBasicOpen,
                 () => setIsBasicOpen(!isBasicOpen),
-                Store,
+                StoreIcon,
               )}
               {isBasicOpen && (
                 <div className="py-2 space-y-3">
@@ -227,7 +218,7 @@ const Main = () => {
                   />
                   {errors.storeName && (
                     <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
+                      <AlertCircleIcon className="w-3 h-3" />
                       {errors.storeName}
                     </p>
                   )}
@@ -247,7 +238,7 @@ const Main = () => {
                 "About Store",
                 isAboutOpen,
                 () => setIsAboutOpen(!isAboutOpen),
-                FileText,
+                FileTextIcon,
               )}
               {isAboutOpen && (
                 <div className="py-2">
@@ -267,7 +258,7 @@ const Main = () => {
                 "Contact Information",
                 isContactOpen,
                 () => setIsContactOpen(!isContactOpen),
-                Phone,
+                PhoneIcon,
               )}
               {isContactOpen && (
                 <div className="py-2 space-y-3">
@@ -280,7 +271,7 @@ const Main = () => {
                   />
                   {errors.phone && (
                     <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
+                      <AlertCircleIcon className="w-3 h-3" />
                       {errors.phone}
                     </p>
                   )}
@@ -295,7 +286,7 @@ const Main = () => {
                   />
                   {errors.contactEmail && (
                     <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
+                      <AlertCircleIcon className="w-3 h-3" />
                       {errors.contactEmail}
                     </p>
                   )}
@@ -309,7 +300,7 @@ const Main = () => {
                 "Location",
                 isLocationOpen,
                 () => setIsLocationOpen(!isLocationOpen),
-                MapPin,
+                MapPinIcon,
               )}
               {isLocationOpen && (
                 <div className="py-2 space-y-3">
@@ -321,7 +312,7 @@ const Main = () => {
                   />
                   {errors.location && (
                     <p className="text-xs text-[var(--color-danger)] mt-1 flex items-center gap-1">
-                      <AlertCircle className="w-3 h-3" />
+                      <AlertCircleIcon className="w-3 h-3" />
                       {errors.location}
                     </p>
                   )}
@@ -341,7 +332,7 @@ const Main = () => {
                 "Social Links",
                 isSocialOpen,
                 () => setIsSocialOpen(!isSocialOpen),
-                Link2,
+                LinkIcon,
               )}
               {isSocialOpen && (
                 <div className="py-2 space-y-3">
@@ -373,7 +364,7 @@ const Main = () => {
             onClick={handleSave}
             disabled={saving || !hasUnsavedChanges}
           >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            {saving && <Loader2Icon className="w-4 h-4 animate-spin" />}
             {saving ? "Saving..." : "Save Changes"}
           </button>
         </div>

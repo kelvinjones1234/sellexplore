@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ShoppingCart,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Minus,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { formatNaira, Product } from "./product";
 import ProductCardUI from "./ProductCardUI";
@@ -160,14 +154,14 @@ export default function ProductDetailUI({
                   aria-label="Previous image"
                   className="absolute left-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  <ChevronLeftIcon className="w-5 h-5" />
                 </button>
                 <button
                   onClick={nextImage}
                   aria-label="Next image"
                   className="absolute right-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
                 >
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRightIcon className="w-5 h-5" />
                 </button>
               </>
             )}
@@ -300,7 +294,7 @@ export default function ProductDetailUI({
                       className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
                       aria-label="Decrease quantity"
                     >
-                      <Minus size={16} />
+                      <MinusIcon className="w-4 h-4" />
                     </button>
                     <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
                       {totalQuantity}
@@ -310,7 +304,7 @@ export default function ProductDetailUI({
                       className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
                       aria-label="Increase quantity"
                     >
-                      <Plus size={16} />
+                      <PlusIcon className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -319,7 +313,7 @@ export default function ProductDetailUI({
                   onClick={() => handleAddToCart(product)}
                   className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
                 >
-                  <ShoppingCart className="w-5 h-5" />
+                  <ShoppingCartIcon className="w-5 h-5" />
                   {hasOptions ? "Select Options" : "Add To Cart"}
                 </button>
               )}
@@ -339,7 +333,7 @@ export default function ProductDetailUI({
                   className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
                   aria-label="Decrease quantity"
                 >
-                  <Minus size={16} />
+                  <MinusIcon className="w-4 h-4" />
                 </button>
                 <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
                   {totalQuantity}
@@ -349,7 +343,7 @@ export default function ProductDetailUI({
                   className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
                   aria-label="Increase quantity"
                 >
-                  <Plus size={16} />
+                  <PlusIcon className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -358,7 +352,7 @@ export default function ProductDetailUI({
               onClick={() => handleAddToCart(product)}
               className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
             >
-              <ShoppingCart className="w-5 h-5" />
+              <ShoppingCartIcon className="w-5 h-5" />
               {hasOptions ? "Select Options" : "Add To Cart"}
             </button>
           )}

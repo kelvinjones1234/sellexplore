@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { formatNaira, Product, ProductOption } from "./product";
 
@@ -125,7 +125,7 @@ const OptionModal = ({
               className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
             </button>
           </div>
         </div>
@@ -177,7 +177,7 @@ const OptionModal = ({
                             className="p-2 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
                             aria-label="Decrease quantity"
                           >
-                            <Minus size={14} />
+                            <MinusIcon className="w-3.5 h-3.5" />
                           </button>
                           <span className="px-3 py-1 text-sm text-[var(--color-brand-primary)]">
                             {quantity}
@@ -187,7 +187,7 @@ const OptionModal = ({
                             className="p-2 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
                             aria-label="Increase quantity"
                           >
-                            <Plus size={14} />
+                            <PlusIcon className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>

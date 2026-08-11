@@ -1,15 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ShoppingBag,
-  Users,
-  CheckCircle,
-  ChevronDown,
-  Banknote,
-  Loader2,
-  TrendingUp,
-} from "lucide-react";
+import { BanknoteIcon, CheckCircle2Icon, ChevronDownIcon, Loader2Icon, ShoppingBagIcon, TrendingUpIcon, UsersIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import {
@@ -174,28 +166,28 @@ const Main: React.FC = () => {
 
   const statCards = [
     {
-      icon: ShoppingBag,
+      icon: ShoppingBagIcon,
       label: "Total Orders",
       value: stats.totalOrders.toLocaleString(),
       iconColor: "text-blue-500",
       bg: "bg-blue-50 dark:bg-blue-500/10",
     },
     {
-      icon: Banknote,
+      icon: BanknoteIcon,
       label: "Total Volume",
       value: formatCurrency(stats.totalVolume),
       iconColor: "text-purple-500",
       bg: "bg-purple-50 dark:bg-purple-500/10",
     },
     {
-      icon: Users,
+      icon: UsersIcon,
       label: "Customers",
       value: stats.customers.toLocaleString(),
       iconColor: "text-orange-500",
       bg: "bg-orange-50 dark:bg-orange-500/10",
     },
     {
-      icon: CheckCircle,
+      icon: CheckCircle2Icon,
       label: "Fulfilled",
       value: stats.fulfilled.toLocaleString(),
       iconColor: "text-emerald-500",
@@ -221,7 +213,7 @@ const Main: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
             {/* <span className="text-sm font-medium">Quick Actions</span> */}
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDownIcon className="w-4 h-4" />
           </div>
         </div>
       </header>
@@ -324,7 +316,7 @@ const Main: React.FC = () => {
                   12 months
                 </p>
               </div>
-              <TrendingUp className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+              <TrendingUpIcon className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
             </div>
 
             <div className="flex-1 flex items-end gap-1 h-16 border-b border-[var(--color-border-default)]/60 pb-1 relative group">
@@ -368,7 +360,7 @@ const Main: React.FC = () => {
           <div className="min-h-[450px]">
             {listLoading ? (
               <div className="flex flex-col items-center justify-center h-[450px] text-[var(--color-text-muted)]">
-                <Loader2 className="w-5 h-5 animate-spin text-[var(--color-brand-primary)] mb-3" />
+                <Loader2Icon className="w-5 h-5 animate-spin text-[var(--color-brand-primary)] mb-3" />
                 <span className="text-[13px]">Loading records...</span>
               </div>
             ) : error ? (
@@ -380,7 +372,7 @@ const Main: React.FC = () => {
             ) : orders.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-[450px] text-center px-4">
                 <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-xl flex items-center justify-center mb-3 border border-[var(--color-border-default)]">
-                  <ShoppingBag className="w-5 h-5 text-[var(--color-text-muted)]" />
+                  <ShoppingBagIcon className="w-5 h-5 text-[var(--color-text-muted)]" />
                 </div>
                 <h3 className="text-[14px] font-medium text-[var(--color-text-primary)] mb-1">
                   No {STATUS_META[activeTab].label.toLowerCase()} orders

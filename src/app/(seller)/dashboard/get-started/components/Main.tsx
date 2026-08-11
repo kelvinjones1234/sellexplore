@@ -1,11 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import {
-  Check,
-  ChevronDown,
-  ExternalLink,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ExternalLinkIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import PageLoader from "@/src/components/PageLoader";
 import {
@@ -170,7 +165,7 @@ const Main = () => {
           </h1>
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-primary)]">⚡</span>
-            <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)]" />
+            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
           </div>
         </div>
       </header>
@@ -199,13 +194,13 @@ const Main = () => {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-[var(--color-success-bg)] rounded-full flex items-center justify-center">
-                    <Check className="w-5 h-5 text-[var(--color-success)]" />
+                    <CheckIcon className="w-5 h-5 text-[var(--color-success)]" />
                   </div>
                   <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">
                     Finish setting up
                   </h2>
                 </div>
-                <ChevronDown
+                <ChevronDownIcon
                   className={`w-5 h-5 text-[var(--color-text-muted)] transition-transform ${
                     expandedSections.includes("finish-setup")
                       ? "rotate-180"
@@ -244,7 +239,7 @@ const Main = () => {
                         <div className="flex-shrink-0 mt-0.5">
                           {item.status === "completed" ? (
                             <div className="w-5 h-5 bg-[var(--color-success)] rounded-full flex items-center justify-center">
-                              <Check className="w-3 h-3 text-white" />
+                              <CheckIcon className="w-3 h-3 text-white" />
                             </div>
                           ) : (
                             <div className="w-5 h-5 border-2 border-[var(--color-border-strong)] rounded-full" />
@@ -308,7 +303,7 @@ const Main = () => {
                     Learn how it works on Sellexplore
                   </h2>
                 </div>
-                <ChevronDown
+                <ChevronDownIcon
                   className={`w-5 h-5 text-[var(--color-text-muted)] transition-transform ${
                     expandedSections.includes("learn-how") ? "rotate-180" : ""
                   }`}
@@ -340,7 +335,7 @@ const Main = () => {
                     className="flex items-center justify-between py-2 text-sm text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] group"
                   >
                     <span>{faq.question}</span>
-                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <ExternalLinkIcon className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </a>
                 ))}
               </div>
@@ -367,7 +362,7 @@ const Main = () => {
 
               <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--color-border-strong)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded-lg text-sm font-medium">
                 Find Answers
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRightIcon className="w-4 h-4" />
               </button>
             </div>
 
@@ -390,7 +385,7 @@ const Main = () => {
 
               <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[var(--color-border-strong)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded-lg text-sm font-medium">
                 Get Support
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRightIcon className="w-4 h-4" />
               </button>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import React, { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import Link from "next/link";
 
@@ -71,7 +71,7 @@ export default function TemplateGalleryClient({ initialTemplates }: Props) {
           <div className="flex items-center gap-2">
             <span className="text-[var(--color-brand-primary)]">⚡</span>
             {/* <span className="text-sm font-medium">Quick Actions</span> */}
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDownIcon className="w-4 h-4" />
           </div>
         </div>
       </div>
@@ -224,13 +224,13 @@ function CarouselSection({
             onClick={() => scroll("left")}
             className="w-7 h-7 rounded-full bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)]"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeftIcon className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => scroll("right")}
             className="w-7 h-7 rounded-full bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)]"
           >
-            <ChevronRight size={14} />
+            <ChevronRightIcon className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -300,7 +300,7 @@ function TemplateCard({ template }: { template: Template }) {
           >
             {isNavigating ? (
               <>
-                <Loader2 size={12} className="animate-spin" />
+                <Loader2Icon className="animate-spin w-3 h-3" />
                 Loading...
               </>
             ) : (

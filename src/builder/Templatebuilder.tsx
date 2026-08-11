@@ -2,20 +2,7 @@
 
 import { useStore } from "zustand";
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Monitor,
-  Smartphone,
-  ChevronLeft,
-  Palette,
-  LayoutTemplate,
-  Undo,
-  Redo,
-  Play,
-  Minus,
-  Plus,
-  ChevronDown,
-  Files,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon, FilesIcon, LayoutTemplateIcon, MinusIcon, MonitorIcon, PaletteIcon, PlayIcon, PlusIcon, RedoIcon, SmartphoneIcon, UndoIcon } from "@/src/components/icons";
 import { BuilderRegistry } from "@/src/themes/registry";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -182,7 +169,7 @@ export default function Templatebuilder({
             href="/dashboard/store-settings/store-appearance/templates"
             className="rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] transition-colors"
           >
-            <ChevronLeft size={18} />
+            <ChevronLeftIcon className="w-[18px] h-[18px]" />
           </Link>
           <div className="flex flex-col">
             <h1 className="text-xs font-bold text-[var(--color-text-primary)] truncate max-w-[100px] sm:max-w-xs">
@@ -203,7 +190,7 @@ export default function Templatebuilder({
               }}
               className={`p-1.5 rounded-md transition-all ${device === "desktop" ? "bg-[var(--color-bg-primary)] text-[var(--color-brand-primary)] shadow-sm" : "text-[var(--color-text-muted)]"}`}
             >
-              <Monitor size={14} />
+              <MonitorIcon className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => {
@@ -212,7 +199,7 @@ export default function Templatebuilder({
               }}
               className={`p-1.5 rounded-md transition-all ${device === "mobile" ? "bg-[var(--color-bg-primary)] text-[var(--color-brand-primary)] shadow-sm" : "text-[var(--color-text-muted)]"}`}
             >
-              <Smartphone size={14} />
+              <SmartphoneIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -223,18 +210,18 @@ export default function Templatebuilder({
             disabled={pastStates.length === 0}
             className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
-            <Undo size={16} />
+            <UndoIcon className="w-4 h-4" />
           </button>
           <button
             onClick={() => redo()}
             disabled={futureStates.length === 0}
             className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
-            <Redo size={16} />
+            <RedoIcon className="w-4 h-4" />
           </button>
           <div className="w-px h-5 bg-[var(--color-border-default)] hidden sm:block" />
           <button className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5">
-            <Play size={14} />
+            <PlayIcon className="w-3.5 h-3.5" />
             <span className="hidden lg:inline text-xs font-bold">
               Preview
             </span>
@@ -340,7 +327,7 @@ export default function Templatebuilder({
             onClick={handleZoomOut}
             className="p-1.5 rounded hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]"
           >
-            <Minus size={15} />
+            <MinusIcon className="w-[15px] h-[15px]" />
           </button>
           <div className="relative">
             <button
@@ -348,7 +335,7 @@ export default function Templatebuilder({
               className="px-3 py-1.5 rounded hover:bg-[var(--color-bg-secondary)] flex items-center gap-1 min-w-[70px] justify-center font-medium text-[var(--color-text-primary)]"
             >
               <span>{zoom === "fit" ? "Fit" : `${zoom}%`}</span>
-              <ChevronDown size={14} className="opacity-50" />
+              <ChevronDownIcon className="opacity-50 w-3.5 h-3.5" />
             </button>
             <AnimatePresence>
               {isZoomMenuOpen && (
@@ -395,7 +382,7 @@ export default function Templatebuilder({
             onClick={handleZoomIn}
             className="p-1.5 rounded hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]"
           >
-            <Plus size={15} />
+            <PlusIcon className="w-[15px] h-[15px]" />
           </button>
         </div>
 
@@ -412,19 +399,19 @@ export default function Templatebuilder({
       {/* ── BOTTOM NAV ── */}
       <nav className="flex-none h-16 bg-[var(--color-bg-surface)] border-t border-[var(--color-border-default)] flex items-center justify-center gap-6 z-40 relative shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
         <BottomMenuButton
-          icon={<LayoutTemplate size={20} strokeWidth={1.75} />}
+          icon={<LayoutTemplateIcon className="w-5 h-5" strokeWidth={1.75} />}
           label="Templates"
           isActive={activeTab === "templates"}
           onClick={() => setActiveTab("templates")}
         />
         <BottomMenuButton
-          icon={<Files size={20} strokeWidth={1.75} />}
+          icon={<FilesIcon className="w-5 h-5" strokeWidth={1.75} />}
           label="Pages"
           isActive={activeTab === "pages"}
           onClick={() => setActiveTab("pages")}
         />
         <BottomMenuButton
-          icon={<Palette size={20} strokeWidth={1.75} />}
+          icon={<PaletteIcon className="w-5 h-5" strokeWidth={1.75} />}
           label="Brand"
           isActive={activeTab === "brand"}
           onClick={() => setActiveTab("brand")}

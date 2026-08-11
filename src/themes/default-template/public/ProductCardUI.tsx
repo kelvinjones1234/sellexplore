@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useCallback, useMemo } from "react";
-import { ShoppingCart, ShoppingBag, Plus, Minus } from "lucide-react";
+import { MinusIcon, PlusIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { useQuickView } from "./QuickViewContext";
 import { UIProduct } from "./catalog";
@@ -175,7 +175,7 @@ const ProductCardUI = memo(function ProductCardUI({
 
         <div className="space-y-1 sm:space-y-2 mb-3">
           <div className="flex items-center gap-1">
-            <ShoppingBag size={10} style={{ color: accent }} />
+            <ShoppingBagIcon className="w-2.5 h-2.5" style={{ color: accent }} />
             <span
               className="font-bold text-xs truncate"
               style={{ color: accent }}
@@ -212,7 +212,7 @@ const ProductCardUI = memo(function ProductCardUI({
                 aria-label="Select options"
               >
                 <span className="inline font-medium">Select</span>
-                <ShoppingCart size={12} />
+                <ShoppingCartIcon className="w-3 h-3" />
               </button>
             ) : (
               <button
@@ -221,7 +221,7 @@ const ProductCardUI = memo(function ProductCardUI({
                 aria-label="Add to cart"
               >
                 <span className="inline font-medium">Add</span>
-                <ShoppingCart size={12} />
+                <ShoppingCartIcon className="w-3 h-3" />
               </button>
             )
           ) : hasOptions ? (
@@ -237,7 +237,7 @@ const ProductCardUI = memo(function ProductCardUI({
                 className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full p-1.5 transition-transform hover:scale-110 cursor-pointer border-none shadow-md"
                 aria-label="Manage options"
               >
-                <ShoppingCart size={12} />
+                <ShoppingCartIcon className="w-3 h-3" />
               </button>
             </div>
           ) : (
@@ -250,7 +250,7 @@ const ProductCardUI = memo(function ProductCardUI({
                 className="text-[var(--color-on-brand)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Decrease quantity"
               >
-                <Minus size={10} />
+                <MinusIcon className="w-2.5 h-2.5" />
               </button>
               <span className="text-[var(--color-on-brand)] font-semibold text-[10px] min-w-[16px] text-center select-none">
                 {totalQuantity}
@@ -260,7 +260,7 @@ const ProductCardUI = memo(function ProductCardUI({
                 className="text-[var(--color-on-brand)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Increase quantity"
               >
-                <Plus size={10} />
+                <PlusIcon className="w-2.5 h-2.5" />
               </button>
             </div>
           )}

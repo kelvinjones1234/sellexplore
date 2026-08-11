@@ -3,7 +3,7 @@ import { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { submitAddressAction } from "@/src/actions/verification.actions";
-import { MapPin, Loader2 } from "lucide-react";
+import { Loader2Icon, MapPinIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -81,7 +81,7 @@ const [street, setStreet] = useState<string>(
       {/* Header Section (Uniform Style) */}
       <div className="mb-8 text-center">
         <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-md">
-          <MapPin className="w-8 h-8" />
+          <MapPinIcon className="w-8 h-8" />
         </div>
         <h2 className="text-xl font-bold text-[var(--color-heading)] mb-2">
           Final Step
@@ -170,7 +170,7 @@ const [street, setStreet] = useState<string>(
           >
             {loading ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2Icon className="w-5 h-5 animate-spin" />
                 <span>Submitting...</span>
               </>
             ) : (

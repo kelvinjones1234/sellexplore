@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { submitBvnAction } from "@/src/actions/verification.actions";
-import { ShieldCheck, ArrowRight, Loader2, Lock, AlertCircle } from "lucide-react";
+import { AlertCircleIcon, ArrowRightIcon, Loader2Icon, LockIcon, ShieldCheckIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -81,7 +81,7 @@ const BvnScreen: React.FC<BvnScreenProps> = ({
       {/* Header Section (Uniform Style) */}
       <div className="mb-8 text-center">
         <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-md">
-          <ShieldCheck className="w-8 h-8" />
+          <ShieldCheckIcon className="w-8 h-8" />
         </div>
         <h2 className="text-xl font-bold text-[var(--color-heading)] mb-2">
           Identity Verification
@@ -96,7 +96,7 @@ const BvnScreen: React.FC<BvnScreenProps> = ({
         
         {/* Security Note */}
         <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 mb-6 flex gap-3 items-start">
-          <Lock className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          <LockIcon className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-sm text-emerald-900">
             <p className="font-semibold mb-1">Your data is secure</p>
             <p className="opacity-90 text-xs sm:text-sm">
@@ -120,7 +120,7 @@ const BvnScreen: React.FC<BvnScreenProps> = ({
         {/* Error Message */}
         {error && (
           <div className="mt-4 text-red-600 text-xs bg-red-50 p-4 rounded-lg border border-red-100 flex gap-2 items-start">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -133,13 +133,13 @@ const BvnScreen: React.FC<BvnScreenProps> = ({
         >
           {loading ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" />
+              <Loader2Icon className="w-5 h-5 animate-spin" />
               <span>Verifying...</span>
             </>
           ) : (
             <>
               <span>Verify & Continue</span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRightIcon className="w-5 h-5" />
             </>
           )}
         </button>

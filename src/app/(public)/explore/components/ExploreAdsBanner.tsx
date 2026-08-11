@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from "react";
 import { motion, AnimatePresence, PanInfo, Variants } from "framer-motion";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ExternalLink, Pause } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, PauseIcon } from "@/src/components/icons";
 import type { ExploreBannerItem } from "@/src/actions/explore.actions";
 
 // --- HELPER FUNCTION ---
@@ -187,7 +187,7 @@ const ExploreAdsBanner = ({ items = [] }: ExploreAdsBannerProps) => {
           whileTap={{ scale: 0.9 }}
           aria-label="Previous slide"
         >
-          <ChevronLeft size={24} />
+          <ChevronLeftIcon className="w-6 h-6" />
         </motion.button>
         <motion.button
           onClick={() => paginate(1)}
@@ -196,7 +196,7 @@ const ExploreAdsBanner = ({ items = [] }: ExploreAdsBannerProps) => {
           whileTap={{ scale: 0.9 }}
           aria-label="Next slide"
         >
-          <ChevronRight size={24} />
+          <ChevronRightIcon className="w-6 h-6" />
         </motion.button>
       </div>
 
@@ -216,7 +216,7 @@ const ExploreAdsBanner = ({ items = [] }: ExploreAdsBannerProps) => {
               className="w-full sm:w-auto group inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 font-bold text-[.7rem] sm:text-xs rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300"
             >
               Explore Now{" "}
-              <ExternalLink size={16} className="sm:w-[18px] sm:h-[18px]" />
+              <ExternalLinkIcon className="sm:w-[18px] sm:h-[18px] w-4 h-4" />
             </motion.button>
           </Link>
         </motion.div>
@@ -239,7 +239,7 @@ const ExploreAdsBanner = ({ items = [] }: ExploreAdsBannerProps) => {
 
       {isPaused && (
         <div className="absolute top-4 right-4 z-30 px-3 py-1 rounded-full text-[10px] sm:text-xs text-white bg-black/40 backdrop-blur-sm flex items-center gap-1 border border-white/10">
-          <Pause size={10} className="sm:w-3 sm:h-3" />
+          <PauseIcon className="sm:w-3 sm:h-3 w-2.5 h-2.5" />
           <span className="hidden sm:inline">Paused</span>
         </div>
       )}

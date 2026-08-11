@@ -8,7 +8,7 @@ import React, {
   useEffect,
   useRef,
 } from "react";
-import { CheckCircle2, XCircle, AlertTriangle, Info, X } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, InfoIcon, XCircleIcon, XIcon } from "@/src/components/icons";
 
 type ToastType = "success" | "error" | "warning" | "info";
 
@@ -76,25 +76,25 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
   // Semantic mappings pulling STRICTLY from your global.css
   const themeMap = {
     success: {
-      icon: <CheckCircle2 className="w-5 h-5 text-[var(--color-success)]" />,
+      icon: <CheckCircle2Icon className="w-5 h-5 text-[var(--color-success)]" />,
       bg: "bg-[var(--color-success)]",
       text: "text-[var(--color-success)]",
       softBg: "bg-[var(--color-success)]/10",
     },
     error: {
-      icon: <XCircle className="w-5 h-5 text-[var(--color-danger)]" />,
+      icon: <XCircleIcon className="w-5 h-5 text-[var(--color-danger)]" />,
       bg: "bg-[var(--color-danger)]",
       text: "text-[var(--color-danger)]",
       softBg: "bg-[var(--color-danger)]/10",
     },
     warning: {
-      icon: <AlertTriangle className="w-5 h-5 text-[var(--color-warning)]" />,
+      icon: <AlertTriangleIcon className="w-5 h-5 text-[var(--color-warning)]" />,
       bg: "bg-[var(--color-warning)]",
       text: "text-[var(--color-warning)]",
       softBg: "bg-[var(--color-warning)]/10",
     },
     info: {
-      icon: <Info className="w-5 h-5 text-[var(--color-info)]" />,
+      icon: <InfoIcon className="w-5 h-5 text-[var(--color-info)]" />,
       bg: "bg-[var(--color-info)]",
       text: "text-[var(--color-info)]",
       softBg: "bg-[var(--color-info)]/10",
@@ -174,7 +174,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
           className="shrink-0 p-1.5 -mr-1.5 -mt-1.5 rounded-[var(--radius-md)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] transition-colors focus:outline-none focus:ring-[var(--focus-ring-width)] focus:ring-[var(--focus-ring-color)]"
           aria-label="Close"
         >
-          <X className="w-4 h-4" />
+          <XIcon className="w-4 h-4" />
         </button>
       </div>
 

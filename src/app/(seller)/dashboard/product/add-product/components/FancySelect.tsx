@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, Plus } from "lucide-react";
+import { PlusIcon, SearchIcon } from "@/src/components/icons";
 import CreateCategoryModal from "./CreateCategoryModal";
 
 // Simplified interface without the generic type to fix the IntrinsicAttributes error
@@ -108,7 +108,7 @@ export default function FancySelect({
           <div className="absolute mt-1 w-full bg-[var(--color-bg-surface)] border-[var(--color-border-default)] border rounded-lg shadow-lg z-10">
             {/* Search bar */}
             <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border-strong)]">
-              <Search className="h-4 w-4 text-[var(--color-text-secondary)]" />
+              <SearchIcon className="h-4 w-4 text-[var(--color-text-secondary)]" />
               <input
                 type="text"
                 placeholder="Search for categories"
@@ -151,7 +151,7 @@ export default function FancySelect({
                 }}
                 className="w-full px-3 py-2 text-sm cursor-pointer hover:text-[var(--color-brand-hover)] text-[var(--color-brand-primary)] font-medium border-t border-[var(--color-border-default)] hover:bg-[var(--color-bg-secondary)] flex items-center justify-center gap-1"
               >
-                <Plus className="h-4 w-4" /> Create new category
+                <PlusIcon className="h-4 w-4" /> Create new category
               </button>
             )}
           </div>

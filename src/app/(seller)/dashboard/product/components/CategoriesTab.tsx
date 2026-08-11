@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ExternalLink, Edit, Package, Trash2 } from "lucide-react";
+import { EditIcon, ExternalLinkIcon, PackageIcon, Trash2Icon } from "@/src/components/icons";
 import { Category } from "../types";
 import { useToast } from "@/src/context/ToastContext";
 import {
@@ -184,7 +184,7 @@ const CategoriesTab: React.FC<{
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <Package className="h-6 w-6 text-[var(--color-danger)]" />
+          <PackageIcon className="h-6 w-6 text-[var(--color-danger)]" />
         </div>
         <div>
           <p className="text-[var(--color-text-primary)] font-medium mb-1">
@@ -226,7 +226,7 @@ const CategoriesTab: React.FC<{
               disabled={isDeleting}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2Icon className="w-3.5 h-3.5" />
               Bulk Delete
             </button>
           </div>
@@ -256,7 +256,7 @@ const CategoriesTab: React.FC<{
                       className="w-full h-full object-cover rounded-lg"
                     />
                   ) : (
-                    <Package className="w-6 h-6 text-[var(--color-text-secondary)]" />
+                    <PackageIcon className="w-6 h-6 text-[var(--color-text-secondary)]" />
                   )}
                 </div>
                 <div className="text-xs min-w-0">
@@ -276,21 +276,21 @@ const CategoriesTab: React.FC<{
                   rel="noopener noreferrer"
                   aria-label={`View category ${category.name}`}
                 >
-                  <ExternalLink className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                  <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                 </a>
                 <button
                   onClick={() => onEditCategory(category)}
                   className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
                   aria-label={`Edit category ${category.name}`}
                 >
-                  <Edit className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                  <EditIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                 </button>
                 <button
                   onClick={() => openSingleDeleteModal(category)}
                   className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors"
                   aria-label={`Delete category ${category.name}`}
                 >
-                  <Trash2 className="w-4 h-4 text-red-500" />
+                  <Trash2Icon className="w-4 h-4 text-red-500" />
                 </button>
               </div>
             </div>
@@ -354,7 +354,7 @@ const CategoriesTab: React.FC<{
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <Package className="w-5 h-5 text-[var(--color-text-secondary)]" />
+                      <PackageIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
                     )}
                   </div>
                 </td>
@@ -378,7 +378,7 @@ const CategoriesTab: React.FC<{
                     rel="noopener noreferrer"
                     aria-label={`View category ${category.name}`}
                   >
-                    <ExternalLink className="w-4 h-4 text-[var(--color-text-secondary)]" />
+                    <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                   </a>
                 </td>
 
@@ -390,14 +390,14 @@ const CategoriesTab: React.FC<{
                       className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
                       aria-label={`Edit category ${category.name}`}
                     >
-                      <Edit className="w-4 h-4" />
+                      <EditIcon className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => openSingleDeleteModal(category)}
                       className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
                       aria-label={`Delete category ${category.name}`}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2Icon className="w-4 h-4" />
                     </button>
                   </div>
                 </td>
@@ -505,7 +505,7 @@ const CategoriesTab: React.FC<{
         cancelText="Cancel"
         isLoading={isDeleting}
         error={deleteError}
-        icon={<Trash2 className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-5 h-5" />}
       />
     </div>
   );
@@ -513,7 +513,7 @@ const CategoriesTab: React.FC<{
 
 const EmptyState: React.FC = () => (
   <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--color-text-muted)]">
-    <Package className="w-8 h-8 opacity-20" />
+    <PackageIcon className="w-8 h-8 opacity-20" />
     <p className="text-sm">No categories found.</p>
   </div>
 );

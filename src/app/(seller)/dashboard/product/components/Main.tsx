@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Search, ChevronDown, ExternalLink, Plus, Package } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, PackageIcon, PlusIcon, SearchIcon } from "@/src/components/icons";
 import CategoryManager from "./CategoryManager";
 import { Product, Category, ProductImage } from "../types";
 import EditProductModal from "./EditProductModal";
@@ -386,7 +386,7 @@ const Main: React.FC = () => {
               onClick={() => setIsSearchVisible(!isSearchVisible)}
               aria-label="Toggle search"
             >
-              <Search className="w-5 h-5" />
+              <SearchIcon className="w-5 h-5" />
             </button>
             <div className="relative z-30">
               <button
@@ -409,7 +409,7 @@ const Main: React.FC = () => {
                 {(selectedTab === "categories" ||
                   selectedTab === "coupons") && (
                   <span className="md:hidden flex items-center justify-center">
-                    <Plus className="w-5 h-5" />
+                    <PlusIcon className="w-5 h-5" />
                   </span>
                 )}
                 <span
@@ -472,7 +472,7 @@ const Main: React.FC = () => {
           className="group flex items-center gap-3 px-3 py-2 text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] rounded-md text-xs md:text-sm font-medium transition-colors"
         >
           {/* Added missing icon for alignment consistency */}
-          <Plus className="w-4 h-4 text-[var(--color-brand-primary)]  transition-colors" />
+          <PlusIcon className="w-4 h-4 text-[var(--color-brand-primary)]  transition-colors" />
           Add New Product
         </Link>
 
@@ -481,12 +481,12 @@ const Main: React.FC = () => {
 
         {/* Secondary Actions: Tightened border-radius and smooth color transitions */}
         <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
-          <Package className="w-4 h-4" />
+          <PackageIcon className="w-4 h-4" />
           Import Products
         </button>
 
         <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
-          <ExternalLink className="w-4 h-4" />
+          <ExternalLinkIcon className="w-4 h-4" />
           Export Products
         </button>
         

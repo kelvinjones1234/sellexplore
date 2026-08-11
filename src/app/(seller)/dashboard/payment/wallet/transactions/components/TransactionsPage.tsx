@@ -8,7 +8,6 @@ import {
   ArrowUpRightIcon,
   BanknoteIcon,
   CheckCircle2Icon,
-  ChevronRightIcon,
   ClockIcon,
   CreditCardIcon,
   Loader2Icon,

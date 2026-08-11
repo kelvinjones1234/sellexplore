@@ -26,6 +26,7 @@ async function getAuthStore() {
       socialLinks: true,
       logo: true,
       coverImage: true,
+      maintenanceMode: true,
     },
   });
 
@@ -202,6 +203,7 @@ export async function updateStoreDetailsAction(input: UpdateStoreDetailsInput) {
 export interface StoreBrandingData {
   logo: string | null;
   coverImage: string | null;
+  maintenanceMode: boolean;
 }
 
 export interface StoreBrandingResult {
@@ -218,6 +220,7 @@ export async function getStoreBrandingAction(): Promise<StoreBrandingResult> {
       store: {
         logo: store.logo ?? null,
         coverImage: store.coverImage ?? null,
+        maintenanceMode: store.maintenanceMode,
       },
     };
   } catch (error: unknown) {
@@ -244,7 +247,7 @@ export async function updateStoreBrandingAction(input: {
     const updated = await prisma.store.update({
       where: { id: storeId },
       data: updateData,
-      select: { logo: true, coverImage: true },
+      select: { logo: true, coverImage: true, maintenanceMode: true },
     });
 
     revalidatePath("/dashboard/store-settings");
@@ -255,8 +258,39 @@ export async function updateStoreBrandingAction(input: {
       store: {
         logo: updated.logo,
         coverImage: updated.coverImage,
+        maintenanceMode: updated.maintenanceMode,
       },
     };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+// ----------------------------------------------------------------------
+// MAINTENANCE MODE
+// ----------------------------------------------------------------------
+export interface MaintenanceModeResult {
+  success: boolean;
+  maintenanceMode?: boolean;
+  error?: string;
+}
+
+export async function setStoreMaintenanceModeAction(
+  enabled: boolean,
+): Promise<MaintenanceModeResult> {
+  try {
+    const store = await getAuthStore();
+
+    await prisma.store.update({
+      where: { id: store.id },
+      data: { maintenanceMode: enabled },
+    });
+
+    revalidatePath("/dashboard/store-settings");
+    // Storefront is served under both /[slug] and (via proxy) subdomains.
+    revalidatePath(`/${store.slug}`);
+
+    return { success: true, maintenanceMode: enabled };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
   }

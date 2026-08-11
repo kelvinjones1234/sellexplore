@@ -3,10 +3,14 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/src/lib/auth";
 import { PublicRegistry } from "@/src/themes/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/themes/default-template/public/QuickViewContext";
 import { CartDrawerProvider } from "@/src/themes/default-template/public/CartDrawerContext";
+import MaintenancePage from "./maintenance";
 
 interface StoreLayoutProps {
   children: React.ReactNode;
@@ -80,6 +84,27 @@ export default async function PublicStoreLayout({
     "--font-body": globalTheme.bodyFont || "Inter, sans-serif",
   } as React.CSSProperties;
 
+  // Maintenance mode: visitors get a branded "offline" page; the store owner
+  // (logged-in session matching the store's ownerId) can still preview the
+  // storefront with a notice bar so they can verify changes before going live.
+  let isOwnerPreview = false;
+  if (storeData.maintenanceMode) {
+    const session = await getServerSession(authOptions);
+    isOwnerPreview = !!session?.user?.id && session.user.id === storeData.ownerId;
+
+    if (!isOwnerPreview) {
+      return (
+        <MaintenancePage
+          storeName={storeData.store_name}
+          logo={storeData.logo}
+          contactEmail={storeData.contactEmail}
+          phone={storeData.phone}
+          themeStyles={themeStyles as Record<string, string>}
+        />
+      );
+    }
+  }
+
   const Theme =
     PublicRegistry[templateId as keyof typeof PublicRegistry] ||
     PublicRegistry["default-template"];
@@ -91,6 +116,19 @@ export default async function PublicStoreLayout({
       style={themeStyles}
       className="flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased"
     >
+      {isOwnerPreview && (
+        <Link
+          href="/dashboard/store-settings"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border-b border-[var(--color-brand-primary)]/20 hover:bg-[var(--color-brand-primary)]/15 transition-colors"
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full animate-pulse"
+            style={{ backgroundColor: "var(--color-brand-primary)" }}
+          />
+          Maintenance mode is on — this is a preview. Visitors see an offline
+          page. Click to manage.
+        </Link>
+      )}
       <QuickViewProvider>
         <CartDrawerProvider storeSlug={resolvedParams.store}>
           <LayoutWrapper

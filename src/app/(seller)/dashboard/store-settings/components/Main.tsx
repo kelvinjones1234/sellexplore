@@ -2,16 +2,49 @@
 
 import React, { useEffect, useState, ChangeEvent } from "react";
 
-import { CameraIcon, ChevronDownIcon, CreditCardIcon, EditIcon, ExternalLinkIcon, Loader2Icon, MapPinIcon, PaletteIcon, ShoppingCartIcon, StoreIcon, UsersIcon } from "@/src/components/icons";
+import { CameraIcon, ChevronDownIcon, CreditCardIcon, EditIcon, ExternalLinkIcon, Loader2Icon, MapPinIcon, PaletteIcon, ShieldIcon, ShoppingCartIcon, StoreIcon, UsersIcon } from "@/src/components/icons";
 
 import Link from "next/link";
 import PageLoader from "@/src/components/PageLoader";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getStoreBrandingAction,
   updateStoreBrandingAction,
+  setStoreMaintenanceModeAction,
 } from "@/src/actions/storeDetails.actions";
 import { getApexDomain } from "@/src/lib/site";
+
+// ─── Toggle switch (matches profile-settings) ──────────────────────
+const Toggle = ({
+  checked,
+  onToggle,
+  disabled,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label="Toggle maintenance mode"
+    onClick={onToggle}
+    disabled={disabled}
+    className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-primary)] disabled:opacity-60 disabled:cursor-not-allowed ${
+      checked
+        ? "bg-[var(--color-brand-primary)]"
+        : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
+    }`}
+  >
+    <span
+      className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${
+        checked ? "translate-x-[18px]" : "translate-x-0"
+      }`}
+    />
+  </button>
+);
 
 // ─── Image Upload Helper ───────────────────────────────────────────
 // Uploads a file via the shared upload endpoint and returns its URL.
@@ -42,12 +75,20 @@ export default function Main() {
   const { showToast } = useToast();
   const [coverImage, setCoverImage] = useState("/api/placeholder/1200/300");
   const [profileImage, setProfileImage] = useState("/api/placeholder/80/80");
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   // Loading states
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Maintenance confirmation modal + saving state
+  const [maintenanceModal, setMaintenanceModal] = useState<{
+    open: boolean;
+    enabling: boolean;
+  }>({ open: false, enabling: false });
+  const [isUpdatingMaintenance, setIsUpdatingMaintenance] = useState(false);
 
   // === Fetch Functions ===
   const fetchBranding = async () => {
@@ -58,9 +99,10 @@ export default function Main() {
       if (!result.success || !result.store) {
         throw new Error(result.error || "Failed to load store branding.");
       }
-      const { logo, coverImage } = result.store;
+      const { logo, coverImage, maintenanceMode } = result.store;
       if (logo) setProfileImage(logo);
       if (coverImage) setCoverImage(coverImage);
+      setMaintenanceMode(maintenanceMode);
     } catch (err: unknown) {
       setError(
         (err instanceof Error ? err.message : null) ||
@@ -74,6 +116,41 @@ export default function Main() {
   useEffect(() => {
     fetchBranding();
   }, []);
+
+  // === Maintenance Mode ===
+  const handleConfirmMaintenance = async () => {
+    const target = maintenanceModal.enabling;
+    setIsUpdatingMaintenance(true);
+    setMaintenanceModal((m) => ({ ...m, open: false }));
+
+    const previous = maintenanceMode;
+    setMaintenanceMode(target);
+
+    try {
+      const result = await setStoreMaintenanceModeAction(target);
+      if (!result.success) {
+        throw new Error(result.error || "Failed to update maintenance mode.");
+      }
+      showToast(
+        "Success",
+        target
+          ? "Your storefront is now in maintenance mode."
+          : "Your storefront is now live to customers.",
+        "success",
+      );
+    } catch (err: unknown) {
+      setMaintenanceMode(previous);
+      showToast(
+        "Error",
+        err instanceof Error
+          ? err.message
+          : "Failed to update maintenance mode.",
+        "error",
+      );
+    } finally {
+      setIsUpdatingMaintenance(false);
+    }
+  };
 
   // === Upload + Persist Function ===
   const handleImageUpload = async (
@@ -338,6 +415,75 @@ export default function Main() {
                   Manage Subscription <ExternalLinkIcon className="w-3 h-3" />
                 </button>
               </div>
+              <div className="p-6 border-t border-[var(--color-border-strong)]">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`p-2 rounded-lg ${
+                      maintenanceMode
+                        ? "bg-[var(--color-warning)]/10"
+                        : "bg-[var(--color-bg-secondary)]"
+                    }`}
+                  >
+                    <ShieldIcon
+                      className={`w-5 h-5 ${
+                        maintenanceMode
+                          ? "text-[var(--color-warning)]"
+                          : "text-[var(--color-text-secondary)]"
+                      }`}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-sm text-[var(--color-text-primary)]">
+                      Maintenance Mode
+                    </h3>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                      maintenanceMode
+                        ? "bg-[var(--color-warning)]/10 text-[var(--color-warning)]"
+                        : "bg-[var(--color-success)]/10 text-[var(--color-success)]"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        maintenanceMode
+                          ? "bg-[var(--color-warning)]"
+                          : "bg-[var(--color-success)]"
+                      }`}
+                    />
+                    {maintenanceMode ? "Offline" : "Live"}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed mt-2">
+                  Temporarily take your storefront offline while you make
+                  changes. Visitors see a maintenance page until you turn it
+                  back on.
+                </p>
+                <div className="mt-4 flex items-center justify-between gap-4">
+                  <p className="text-xs text-[var(--color-text-secondary)]">
+                    {isUpdatingMaintenance ? (
+                      <span className="inline-flex items-center gap-2 text-[var(--color-text-muted)]">
+                        <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                        Saving…
+                      </span>
+                    ) : maintenanceMode ? (
+                      "Your storefront is offline for visitors."
+                    ) : (
+                      "Your storefront is visible to customers."
+                    )}
+                  </p>
+                  <Toggle
+                    checked={maintenanceMode}
+                    disabled={isUpdatingMaintenance}
+                    onToggle={() =>
+                      setMaintenanceModal({
+                        open: true,
+                        enabling: !maintenanceMode,
+                      })
+                    }
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -395,6 +541,41 @@ export default function Main() {
           </div>
         </div>
       </div>
+
+      {/* Maintenance Mode Confirmation */}
+      <ConfirmationModal
+        isOpen={maintenanceModal.open}
+        onClose={() =>
+          setMaintenanceModal((m) => ({ ...m, open: false }))
+        }
+        onConfirm={handleConfirmMaintenance}
+        title={
+          maintenanceModal.enabling
+            ? "Turn on maintenance mode?"
+            : "Turn off maintenance mode?"
+        }
+        description={
+          maintenanceModal.enabling ? (
+            <>
+              Your storefront will go <strong>offline</strong> and visitors will
+              see a maintenance page. Your products and orders stay intact, and
+              you can still preview your store while signed in.
+            </>
+          ) : (
+            <>
+              Your storefront will become <strong>live</strong> and visible to
+              customers again immediately.
+            </>
+          )
+        }
+        confirmText={
+          maintenanceModal.enabling ? "Turn on maintenance" : "Go live"
+        }
+        cancelText="Cancel"
+        confirmVariant={maintenanceModal.enabling ? "danger" : "brand"}
+        isLoading={isUpdatingMaintenance}
+        icon={<ShieldIcon className="w-5 h-5" />}
+      />
     </div>
   );
 }

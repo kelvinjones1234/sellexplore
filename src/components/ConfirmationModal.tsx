@@ -16,6 +16,7 @@ interface ConfirmationModalProps {
   icon?: React.ReactNode;
   error?: string | null;
   confirmDisabled?: boolean;
+  confirmVariant?: "danger" | "brand";
   children?: React.ReactNode;
 }
 
@@ -31,6 +32,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   icon,
   error = null,
   confirmDisabled = false,
+  confirmVariant = "danger",
   children,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -44,11 +46,19 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   const [isExiting, setIsExiting] = useState(false);
 
   // Semantic mapping pulling STRICTLY from your global.css tokens
-  const theme = {
-    confirmBtn: "bg-[var(--color-danger)] text-[var(--color-on-danger)] hover:opacity-90",
-    iconBg: "bg-[var(--color-danger)]/10",
-    iconColor: "text-[var(--color-danger)]",
-  };
+  const theme =
+    confirmVariant === "brand"
+      ? {
+          confirmBtn:
+            "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]",
+          iconBg: "bg-[var(--color-brand-primary)]/10",
+          iconColor: "text-[var(--color-brand-primary)]",
+        }
+      : {
+          confirmBtn: "bg-[var(--color-danger)] text-[var(--color-on-danger)] hover:opacity-90",
+          iconBg: "bg-[var(--color-danger)]/10",
+          iconColor: "text-[var(--color-danger)]",
+        };
 
   // Hydration fix for portals
   useEffect(() => {

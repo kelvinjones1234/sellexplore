@@ -1,7 +1,10 @@
 // src/lib/data-fetchers.ts
+import { cache } from "react";
 import { prisma } from "@/src/lib/prisma";
 
-export async function getCachedStoreData(slugOrId: string) {
+// React cache() dedupes concurrent calls within a single request, so the
+// storefront layout, page, and generateMetadata share one DB query per load.
+export const getCachedStoreData = cache(async (slugOrId: string) => {
   try {
     const store = await prisma.store.findFirst({
       where: {
@@ -28,6 +31,6 @@ export async function getCachedStoreData(slugOrId: string) {
     console.error("Error fetching store data:", error);
     return null;
   }
-}
+});
 
 

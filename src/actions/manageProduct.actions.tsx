@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
@@ -21,7 +22,7 @@ export async function getProductsAction(
     const storeId = await getAuthStoreId();
     const skip = (page - 1) * itemsPerPage;
 
-    const whereClause: any = { storeId };
+    const whereClause: Prisma.ProductWhereInput = { storeId };
 
     if (searchQuery) {
       whereClause.name = {
@@ -220,6 +221,13 @@ export async function updateProductAction(formData: FormData) {
     const extraInfo = formData.get("extraInfo") as string | null;
     const categoryId = formData.get("categoryId") as string;
 
+    if (!Number.isFinite(price) || price < 0) {
+      throw new Error("Enter a valid product price.");
+    }
+    if (!Number.isFinite(quantity) || quantity < 0) {
+      throw new Error("Enter a valid product quantity.");
+    }
+
     // Verify ownership before update
     const existingProduct = await prisma.product.findUnique({
       where: { id },
@@ -227,6 +235,17 @@ export async function updateProductAction(formData: FormData) {
 
     if (!existingProduct || existingProduct.storeId !== storeId) {
       throw new Error("Product not found or unauthorized");
+    }
+
+    // The category must belong to this store — never trust an arbitrary id.
+    if (categoryId) {
+      const category = await prisma.productCategory.findFirst({
+        where: { id: categoryId, storeId },
+        select: { id: true },
+      });
+      if (!category) {
+        throw new Error("Selected category is invalid.");
+      }
     }
 
     // 2. Perform the database update for primitive fields

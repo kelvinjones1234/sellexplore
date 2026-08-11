@@ -29,12 +29,40 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  if (event.event !== "charge.success") {
-    // Acknowledge other events (transfer.*, etc.) without processing them.
+  const payload = event.data;
+
+  // Transfer events settle wallet withdrawals. Without this the withdrawal
+  // stays "pending" forever and never hits the ledger.
+  if (
+    event.event === "transfer.success" ||
+    event.event === "transfer.failed"
+  ) {
+    const reference = payload?.reference;
+    if (!reference) {
+      return NextResponse.json({ error: "Missing reference" }, { status: 400 });
+    }
+
+    const status = event.event === "transfer.success" ? "success" : "failed";
+    const updated = await prisma.paymentTransaction.updateMany({
+      where: { reference, kind: "withdrawal" },
+      data: { status },
+    });
+
+    if (updated.count === 0) {
+      return NextResponse.json(
+        { error: "Transaction not found" },
+        { status: 404 },
+      );
+    }
+
     return NextResponse.json({ received: true });
   }
 
-  const payload = event.data;
+  if (event.event !== "charge.success") {
+    // Acknowledge other events (charge.failed, etc.) without processing them.
+    return NextResponse.json({ received: true });
+  }
+
   const reference = payload?.reference;
   if (!reference) {
     return NextResponse.json({ error: "Missing reference" }, { status: 400 });
@@ -47,6 +75,23 @@ export async function POST(req: NextRequest) {
 
   if (!transaction) {
     return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+  }
+
+  // Reconcile the charged amount against the expected total (the linked
+  // order's server-computed total when available, else the recorded attempt).
+  const expectedKobo = transaction.order
+    ? Math.round(Number(transaction.order.total) * 100)
+    : Math.round(Number(transaction.amount) * 100);
+  const chargedKobo = Number(payload?.amount);
+
+  if (!Number.isFinite(chargedKobo) || chargedKobo !== expectedKobo) {
+    console.warn("Webhook amount mismatch", {
+      reference,
+      expectedKobo,
+      chargedKobo,
+    });
+    // Do not confirm the payment — the amount does not match what was owed.
+    return NextResponse.json({ received: true });
   }
 
   await prisma.paymentTransaction.update({

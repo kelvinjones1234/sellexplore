@@ -32,13 +32,19 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const STORAGE_KEY = "shoppingCart";
+// Each storefront gets its own cart so items from store A never bleed into
+// the checkout of store B. Derived from the first path segment (the slug).
+function getStorageKey(): string {
+  if (typeof window === "undefined") return "shoppingCart";
+  const storeSegment = window.location.pathname.split("/")[1] || "";
+  return storeSegment ? `shoppingCart:${storeSegment}` : "shoppingCart";
+}
 
 const EMPTY_CART: CartItem[] = [];
 
 function loadInitialCart(): CartItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey());
     return raw ? (JSON.parse(raw) as CartItem[]) : [];
   } catch {
     return [];
@@ -69,7 +75,7 @@ const cartStore = {
   set(next: CartItem[]) {
     cartStore.cart = next;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(getStorageKey(), JSON.stringify(next));
     } catch {
       // storage unavailable (e.g. private mode)
     }

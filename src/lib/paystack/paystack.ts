@@ -391,10 +391,12 @@ export function verifyWebhookSignature(
   const signature = xPaystackSignature ?? "";
   const webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   if (!webhookSecret) {
-    console.warn(
-      "PAYSTACK_WEBHOOK_SECRET is not configured; webhook signature skipped.",
+    // Fail closed: without the shared secret there is no way to authenticate
+    // the request, so reject it rather than trusting an unverified payload.
+    console.error(
+      "PAYSTACK_WEBHOOK_SECRET is not configured; rejecting webhook.",
     );
-    return true;
+    return false;
   }
 
   const hash = crypto

@@ -26,13 +26,19 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
   // page always reflects real, working data (scoped to the selected store).
   const catalog = buildCatalogFromStore(storeData);
 
-  // Cast configuration to `any` to bypass TypeScript strict errors on the Prisma object
-  const config = (storeData.configuration as any) || {};
+  // Cast configuration to a typed shape — the Prisma Json fields are not
+  // strongly typed, but the shape is known.
+  interface StoredConfig {
+    templateId?: string;
+    pages?: { route: string; layout: unknown }[];
+  }
+
+  const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
   
   const templateId = config?.templateId || "default-template";
 
   // Safely find the specific layout saved for the Home Page route ("/")
-  const homePageData = config?.pages?.find((page: any) => page.route === "/");
+  const homePageData = config?.pages?.find((page) => page.route === "/");
   const customLayout = homePageData?.layout || null; 
 
   const Theme =

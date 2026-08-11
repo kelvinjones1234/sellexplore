@@ -34,13 +34,77 @@ export async function getOptionTemplatesAction() {
   }
 }
 
-export async function createProductsAction(productsPayload: any[]) {
+interface CreateProductImageInput {
+  preview?: string;
+  progress?: number;
+  uploadedUrl: string;
+}
+
+interface CreateProductInput {
+  details: {
+    name: string;
+    description?: string | null;
+    price: number | string;
+    discountPrice?: number | string | null;
+    quantity: number | string;
+    availability?: boolean;
+    featured?: boolean;
+    hot_deal?: boolean;
+    recent?: boolean;
+    extraInfo?: string | null;
+    category: string;
+    options?: {
+      options?: string[];
+      as_template?: boolean;
+      template_name?: string | null;
+    }[];
+  };
+  images: CreateProductImageInput[];
+  thumbnailIndex?: number;
+}
+
+export async function createProductsAction(productsPayload: CreateProductInput[]) {
   try {
     const storeId = await getAuthStoreId();
 
+    if (!Array.isArray(productsPayload) || productsPayload.length === 0) {
+      throw new Error("No products to save.");
+    }
+
+    // Validate every product server-side before writing anything.
+    const categoryIds = new Set<string>();
+    for (const product of productsPayload) {
+      const price = Number(product?.details?.price);
+      const quantity = Number(product?.details?.quantity);
+      if (!Number.isFinite(price) || price < 0)
+        throw new Error("Enter a valid product price.");
+      if (!Number.isFinite(quantity) || quantity < 0)
+        throw new Error("Enter a valid product quantity.");
+
+      const categoryId = product?.details?.category as string | undefined;
+      if (categoryId) categoryIds.add(categoryId);
+
+      for (const img of product?.images ?? []) {
+        if (!/^https?:\/\/.+/.test(img.uploadedUrl ?? "")) {
+          throw new Error("One or more product images are invalid.");
+        }
+      }
+    }
+
+    // Every referenced category must belong to this store — otherwise a seller
+    // could point products at another tenant's categories.
+    if (categoryIds.size > 0) {
+      const owned = await prisma.productCategory.count({
+        where: { id: { in: Array.from(categoryIds) }, storeId },
+      });
+      if (owned !== categoryIds.size) {
+        throw new Error("One or more selected categories are invalid.");
+      }
+    }
+
     const createdProducts = await prisma.$transaction(
       productsPayload.map((product) => {
-        const { details, images, thumbnailIndex } = product;
+        const { details } = product;
 
         return prisma.product.create({
           data: {
@@ -60,13 +124,13 @@ export async function createProductsAction(productsPayload: any[]) {
             categoryId: details.category,
 
             images: {
-              create: images.map((img: any, idx: number) => {
+              create: product.images.map((img, idx) => {
                 if (img.uploadedUrl?.startsWith("blob:")) {
                   throw new Error("Cannot save local blob URL. Ensure uploads finish.");
                 }
                 return {
                   url: img.uploadedUrl, 
-                  isThumbnail: idx === thumbnailIndex,
+                  isThumbnail: idx === product.thumbnailIndex,
                   order: idx,
                 };
               }),
@@ -74,7 +138,7 @@ export async function createProductsAction(productsPayload: any[]) {
 
             options: {
               create:
-                details.options?.map((opt: any) => ({
+                product.details.options?.map((opt) => ({
                   // REMOVED the 'name' field completely.
                   // Now it perfectly matches your updated Prisma schema.
                   options: opt.options || [],

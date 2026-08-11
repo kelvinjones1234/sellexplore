@@ -3,7 +3,8 @@
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
-import { verifyBvn, verifyNin } from "@/src/lib/korapay/korapay";
+import { verifyBvn, verifyNin, isKycDemo } from "@/src/lib/korapay/korapay";
+import { encryptSensitive, maskSensitive } from "@/src/lib/kyc-crypto";
 
 // ----------------------------------------------------------------------
 // Helpers
@@ -31,8 +32,8 @@ export async function getVerificationSummaryAction() {
       summary: {
         first_name: verification.firstName ?? "",
         last_name: verification.lastName ?? "",
-        bvn: verification.bvn ?? "",
-        nin: verification.nin ?? "",
+        bvn: maskSensitive(verification.bvn ?? ""),
+        nin: maskSensitive(verification.nin ?? ""),
         state: verification.state ?? "",
         lga: verification.lga ?? "",
         city: verification.city ?? "",
@@ -102,9 +103,9 @@ export async function submitBvnAction(input: {
     await prisma.storeVerification.update({
       where: { id: verification.id },
       data: {
-        bvn,
+        bvn: encryptSensitive(bvn),
         bvnVerified: result.verified,
-        provider: process.env.KYC_MODE === "live" ? "korapay" : "demo",
+        provider: isKycDemo() ? "demo" : "korapay",
       },
     });
 
@@ -115,7 +116,7 @@ export async function submitBvnAction(input: {
       message: result.verified
         ? "BVN verified successfully."
         : "Verification failed. The name provided did not match the name on record.",
-      bvn,
+      bvn: maskSensitive(bvn),
     };
   } catch (error: unknown) {
     return { success: false as const, error: errorMessage(error) };
@@ -147,9 +148,9 @@ export async function submitNinAction(input: {
     await prisma.storeVerification.update({
       where: { id: verification.id },
       data: {
-        nin,
+        nin: encryptSensitive(nin),
         ninVerified: result.verified,
-        provider: process.env.KYC_MODE === "live" ? "korapay" : "demo",
+        provider: isKycDemo() ? "demo" : "korapay",
       },
     });
 
@@ -160,7 +161,7 @@ export async function submitNinAction(input: {
       message: result.verified
         ? "NIN verified successfully."
         : "Verification failed. The name provided did not match the name on record.",
-      nin,
+      nin: maskSensitive(nin),
     };
   } catch (error: unknown) {
     return { success: false as const, error: errorMessage(error) };

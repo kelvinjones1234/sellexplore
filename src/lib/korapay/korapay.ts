@@ -18,7 +18,10 @@ export const KORA_BASE_URL = "https://api.korapay.com/merchant/api/v1";
 const SECRET = process.env.KORA_SECRET_KEY ?? "";
 
 export function isKycDemo() {
-  return (process.env.KYC_MODE ?? "demo").toLowerCase() === "demo";
+  const mode = (process.env.KYC_MODE ?? "").trim().toLowerCase();
+  if (mode) return mode === "demo";
+  // Fail safe: real verification in production unless explicitly set to "demo".
+  return process.env.NODE_ENV !== "production";
 }
 
 function header(): Record<string, string> {

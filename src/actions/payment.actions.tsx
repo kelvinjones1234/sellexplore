@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { getPlatformCommission } from "@/src/lib/platform";
 import {
   createSubaccount,
   deactivateSubaccount,
@@ -17,12 +18,6 @@ import {
 // ----------------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------------
-
-/** Platform commission (%) routed to the main account on each sale. */
-function getPlatformCommission() {
-  const raw = Number(process.env.PLATFORM_COMMISSION_PERCENT ?? 5);
-  return Number.isFinite(raw) && raw >= 0 ? Math.min(raw, 100) : 5;
-}
 
 function serializeAccount(account: {
   id: string;

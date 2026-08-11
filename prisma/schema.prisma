@@ -78,6 +78,8 @@ model Store {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 model StoreConfiguration {
@@ -170,6 +172,7 @@ model ProductCategory {
 
   @@unique([storeId, name])
   @@unique([storeId, slug])
+  @@index([storeId])
   @@map("categories")
 }
 
@@ -225,6 +228,7 @@ model Image {
 
   createdAt DateTime @default(now())
 
+  @@index([productId])
   @@map("images")
 }
 
@@ -244,6 +248,7 @@ model ProductOption {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([productId])
   @@map("product_options")
 }
 
@@ -308,6 +313,7 @@ model Customer {
   updatedAt DateTime @updatedAt
 
   @@index([storeId])
+  @@unique([storeId, phone])
   @@map("customers")
 }
 
@@ -345,6 +351,8 @@ model Order {
 
   @@index([storeId])
   @@index([customerId])
+  @@index([storeId, status])
+  @@index([storeId, paymentStatus])
   @@map("orders")
 }
 
@@ -455,6 +463,7 @@ model PaymentTransaction {
 
   @@index([orderId])
   @@index([storeId])
+  @@index([storeId, kind, status])
   @@map("payment_transactions")
 }
 

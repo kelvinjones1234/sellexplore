@@ -15,19 +15,12 @@ export async function findOrCreateCustomer({
   email,
   address,
 }: FindOrCreateCustomerInput) {
-  const existing = await prisma.customer.findFirst({
-    where: { storeId, phone },
-  });
-
-  if (existing) {
-    return prisma.customer.update({
-      where: { id: existing.id },
-      data: { name, email: email || null, address: address || "" },
-    });
-  }
-
-  return prisma.customer.create({
-    data: {
+  // Atomic upsert against the unique (storeId, phone) constraint — no
+  // read-then-write race that could create duplicate customers.
+  return prisma.customer.upsert({
+    where: { storeId_phone: { storeId, phone } },
+    update: { name, email: email || null, address: address || "" },
+    create: {
       storeId,
       name,
       phone,

@@ -15,7 +15,6 @@
     "@prisma/client": "^7.8.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@types/pg": "^8.20.0",
-    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "framer-motion": "^12.42.2",
     "next": "^16.2.10",
@@ -30,7 +29,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/bcrypt": "^6.0.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/react": "^19",

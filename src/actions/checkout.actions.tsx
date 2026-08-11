@@ -165,8 +165,17 @@ export async function createOrderAction(payload: {
 
     let discount = 0;
     if (couponId) {
+      // Re-validate on the server: only an active, in-window coupon may
+      // discount the order, even if the client passes a stale coupon id.
+      const now = new Date();
       const coupon = await prisma.coupon.findFirst({
-        where: { id: couponId, storeId },
+        where: {
+          id: couponId,
+          storeId,
+          is_active: true,
+          valid_from: { lte: now },
+          valid_until: { gte: now },
+        },
       });
       if (coupon) {
         if (coupon.discount_amount) {
@@ -248,6 +257,17 @@ export async function createOrderAction(payload: {
   }
 }
 
+async function restoreOrderStock(
+  items: { productId: string; quantity: number }[],
+) {
+  for (const item of items) {
+    await prisma.product.updateMany({
+      where: { id: item.productId },
+      data: { quantity: { increment: item.quantity } },
+    });
+  }
+}
+
 export async function verifyPaymentAction(
   reference: string,
 ): Promise<{ success: boolean }> {
@@ -256,7 +276,13 @@ export async function verifyPaymentAction(
 
     const order = await prisma.order.findUnique({
       where: { reference },
-      select: { id: true, paymentStatus: true, status: true },
+      select: {
+        id: true,
+        total: true,
+        paymentStatus: true,
+        status: true,
+        items: { select: { productId: true, quantity: true } },
+      },
     });
 
     if (!order) throw new Error("Order not found.");
@@ -280,7 +306,34 @@ export async function verifyPaymentAction(
     }
 
     const data = await response.json();
-    const success = data?.status === true && data?.data?.status === "success";
+    const isSuccess = data?.status === true && data?.data?.status === "success";
+
+    // The charged amount is the source of truth. Never confirm an order for a
+    // different amount than the server-computed order total.
+    const expectedKobo = Math.round(Number(order.total) * 100);
+    const chargedKobo = Number(data?.data?.amount);
+    const amountMatches =
+      Number.isFinite(chargedKobo) && chargedKobo === expectedKobo;
+
+    const success = isSuccess && amountMatches;
+
+    if (isSuccess && !amountMatches) {
+      // Money moved at Paystack but not for this order's total — record the
+      // real charge, keep the order unpaid, and surface it to the seller.
+      await prisma.paymentTransaction.updateMany({
+        where: { reference },
+        data: {
+          status: "failed",
+          amount: data?.data?.amount ? String(data.data.amount / 100) : undefined,
+          fees: data?.data?.fees ? String(data.data.fees / 100) : undefined,
+        },
+      });
+      throw new Error(
+        "Payment amount did not match the order total. The store has been notified.",
+      );
+    }
+
+    const wasPending = order.paymentStatus === "pending";
 
     await prisma.order.update({
       where: { id: order.id },
@@ -301,6 +354,12 @@ export async function verifyPaymentAction(
           : undefined,
       },
     });
+
+    if (!success && wasPending) {
+      // Payment failed or was abandoned — release the reserved stock exactly
+      // once, so it can be resold.
+      await restoreOrderStock(order.items);
+    }
 
     return { success };
   } catch (error) {

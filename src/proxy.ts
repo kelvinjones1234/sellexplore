@@ -1,10 +1,46 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 
+// Per-IP throttle on auth callbacks (login brute-force mitigation). In-memory
+// state is per-instance; acceptable for a single deployment, upgrade to a
+// shared store (Upstash/Redis) when running multiple instances.
+const AUTH_MAX_ATTEMPTS = 5;
+const AUTH_WINDOW_MS = 60_000;
+const authAttempts = new Map<string, number[]>();
+
+function isAuthRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const windowStart = now - AUTH_WINDOW_MS;
+  const timestamps = (authAttempts.get(ip) || []).filter(
+    (t) => t > windowStart,
+  );
+  if (timestamps.length >= AUTH_MAX_ATTEMPTS) {
+    authAttempts.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  authAttempts.set(ip, timestamps);
+  return false;
+}
+
 export default withAuth(
   function middleware(req) {
     const url = req.nextUrl;
     const hostname = req.headers.get("host") || "";
+
+    // Rate limit login/signup API callbacks before anything else.
+    if (req.method === "POST" && url.pathname.startsWith("/api/auth")) {
+      const ip =
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        "unknown";
+      if (isAuthRateLimited(ip)) {
+        return NextResponse.json(
+          { error: "Too many attempts. Please try again later." },
+          { status: 429 },
+        );
+      }
+    }
 
     // ==========================================
     // 1. SUBDOMAIN ROUTING (Public Storefronts)

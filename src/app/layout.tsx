@@ -6,14 +6,36 @@ import { Inter, DM_Sans } from "next/font/google";
 import { Providers } from "../context/Providers";
 import { ToastProvider } from "../context/ToastContext";
 
+function siteUrl(): string {
+  const domain = process.env.NEXT_PUBLIC_SITE_DOMAIN || "sellexplore.com";
+  return domain.startsWith("http") ? domain : `https://${domain}`;
+}
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: "SellExplore — Sell Online Without a Website",
+    template: "%s | SellExplore",
+  },
+  description:
+    "Create a free online store in minutes. Sell to customers across Nigeria with payment links, order tracking, and built-in delivery.",
+  applicationName: "SellExplore",
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    siteName: "SellExplore",
+    title: "SellExplore — Sell Online Without a Website",
+    description:
+      "Create a free online store in minutes. Sell to customers across Nigeria with payment links, order tracking, and built-in delivery.",
+  },
 };
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dmsans" });
 
 export const viewport: Viewport = {
-  // ... your viewport stays the same
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

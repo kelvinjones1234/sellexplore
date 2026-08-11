@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { getPlatformCommission } from "@/src/lib/platform";
 import {
   createTransferRecipient,
   initiateTransfer,
@@ -32,18 +33,39 @@ function round2(value: number) {
 // Ledger helpers
 // ----------------------------------------------------------------------
 
+// The platform commission is split off by Paystack at charge time (subaccount
+// split), so the seller only ever receives (amount - commission). Fees are
+// borne by the main account by default. Pending withdrawals are reserved so a
+// concurrent withdrawal can never spend the same money twice.
+function computeLedgerBalance(txns: {
+  amount: { toString(): string };
+  status: string;
+  kind: string;
+}[]): number {
+  const commission = getPlatformCommission();
+  const netMultiplier = 1 - commission / 100;
+
+  let balance = 0;
+  for (const t of txns) {
+    const amount = Number(t.amount);
+    if (t.kind === "withdrawal") {
+      // Reservations (pending) and settled withdrawals both reduce the balance.
+      if (t.status === "success" || t.status === "pending") {
+        balance -= amount;
+      }
+    } else if (t.status === "success") {
+      balance += amount * netMultiplier;
+    }
+  }
+  return round2(balance);
+}
+
 async function getLedger(storeId: string) {
   const txns = await prisma.paymentTransaction.findMany({
     where: { storeId },
     select: { amount: true, status: true, kind: true },
   });
-
-  let balance = 0;
-  for (const t of txns) {
-    if (t.status !== "success") continue;
-    balance += Number(t.amount) * (t.kind === "withdrawal" ? -1 : 1);
-  }
-  return round2(balance);
+  return computeLedgerBalance(txns);
 }
 
 async function getOrCreateWallet(storeId: string) {
@@ -249,16 +271,48 @@ export async function updateWalletDetailsAction(input: {
     const storeId = await getAuthStoreId();
     const wallet = await getOrCreateWallet(storeId);
 
-    const data: Record<string, string> = {};
-    if (input.bank_name !== undefined) data.bankName = input.bank_name.trim();
-    if (input.bank_code !== undefined) data.bankCode = input.bank_code.trim();
-    if (input.account_number !== undefined) {
-      if (!/^\d{10}$/.test(input.account_number.trim()))
-        throw new Error("Enter a valid 10-digit account number.");
-      data.accountNumber = input.account_number.trim();
+    const data: Record<string, string | null> = {};
+
+    const newCode = input.bank_code?.trim();
+    const newNumber = input.account_number?.trim();
+    const codeChanged =
+      newCode !== undefined && newCode !== (wallet.bankCode ?? "");
+    const accountChanged =
+      newNumber !== undefined && newNumber !== (wallet.accountNumber ?? "");
+
+    if (input.bank_code !== undefined) {
+      if (!newCode) throw new Error("Select your settlement bank.");
+      data.bankCode = newCode;
     }
-    if (input.account_name !== undefined)
-      data.accountName = input.account_name.trim();
+    if (input.account_number !== undefined) {
+      if (!/^\d{10}$/.test(newNumber ?? ""))
+        throw new Error("Enter a valid 10-digit account number.");
+      data.accountNumber = newNumber ?? "";
+    }
+
+    if (codeChanged || accountChanged) {
+      // Never trust client-supplied names — re-resolve the account on the
+      // server and refresh the cached Paystack recipient for the new account.
+      const [banks, resolved] = await Promise.all([
+        listBanks("NGN"),
+        resolveAccountNumber({
+          bankCode: newCode ?? wallet.bankCode ?? "",
+          accountNumber: newNumber ?? wallet.accountNumber ?? "",
+        }),
+      ]);
+      const bankName = banks.find((b) => b.code === newCode)?.name ?? "";
+      if (!bankName) throw new Error("Select a valid settlement bank.");
+
+      data.bankName = bankName;
+      data.bankCode = newCode ?? wallet.bankCode ?? "";
+      data.accountNumber = newNumber ?? wallet.accountNumber ?? "";
+      data.accountName = resolved.account_name;
+      data.recipientCode = null; // old recipient is bound to the old account
+    } else {
+      if (input.bank_name !== undefined) data.bankName = input.bank_name.trim();
+      if (input.account_name !== undefined)
+        data.accountName = input.account_name.trim();
+    }
 
     await prisma.wallet.update({ where: { id: wallet.id }, data });
     revalidatePath("/dashboard/payment/wallet");
@@ -292,13 +346,43 @@ export async function withdrawAction(input: {
     if (!wallet.bankCode || !wallet.accountNumber || !wallet.accountName)
       throw new Error("Complete your settlement bank details first.");
 
-    const balance = await getLedger(storeId);
-    if (amount > balance)
-      throw new Error(
-        `Insufficient balance. Available: ₦${balance.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-        })}`,
-      );
+    const reference = `SEXTX${Date.now()}_${Math.floor(
+      Math.random() * 1000000,
+    )}`;
+    const amountInKobo = Math.round(amount * 100);
+
+    // Check the balance and create the reservation in a single serializable
+    // transaction so two concurrent withdrawals cannot both pass the balance
+    // check and over-withdraw.
+    const txn = await prisma.$transaction(
+      async (tx) => {
+        const rows = await tx.paymentTransaction.findMany({
+          where: { storeId },
+          select: { amount: true, status: true, kind: true },
+        });
+        const balance = computeLedgerBalance(rows);
+
+        if (amount > balance) {
+          throw new Error(
+            `Insufficient balance. Available: ₦${balance.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+            })}`,
+          );
+        }
+
+        return tx.paymentTransaction.create({
+          data: {
+            storeId,
+            reference,
+            status: "pending",
+            kind: "withdrawal",
+            recipient: wallet.accountName,
+            amount: amount.toFixed(2),
+          },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    );
 
     // Paystack transfer recipient is created once, then reused.
     let recipientCode = wallet.recipientCode;
@@ -314,22 +398,6 @@ export async function withdrawAction(input: {
         data: { recipientCode },
       });
     }
-
-    const reference = `SEXTX${Date.now()}_${Math.floor(
-      Math.random() * 1000000,
-    )}`;
-    const amountInKobo = Math.round(amount * 100);
-
-    const txn = await prisma.paymentTransaction.create({
-      data: {
-        storeId,
-        reference,
-        status: "pending",
-        kind: "withdrawal",
-        recipient: wallet.accountName,
-        amount: amount.toFixed(2),
-      },
-    });
 
     try {
       await initiateTransfer({

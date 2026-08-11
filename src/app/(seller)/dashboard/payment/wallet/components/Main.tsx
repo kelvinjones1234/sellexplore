@@ -19,12 +19,12 @@ import {
   InfoIcon,
   LandmarkIcon,
   ListChecksIcon,
-  Loader2Icon,
   MoreHorizontalIcon,
   PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
 } from "@/src/components/icons";
+import PageLoader from "@/src/components/PageLoader";
 import WalletSetupFlow from "./WalletSetupFlow";
 import ChangePinModal from "./ChangePinModal";
 import ContactSupportModal from "./ContactSupportModal";
@@ -323,16 +323,7 @@ const Main = () => {
   );
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[var(--color-bg-primary)] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2Icon className="w-8 h-8 animate-spin text-[var(--color-brand-primary)]" />
-          <span className="text-[var(--color-text-secondary)] font-medium">
-            Loading wallet...
-          </span>
-        </div>
-      </div>
-    );
+    return <PageLoader message="Loading wallet..." />;
   }
 
   return (

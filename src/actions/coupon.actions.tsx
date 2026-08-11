@@ -46,6 +46,38 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+// Validate discount fields and that every linked product belongs to the store.
+async function validateCouponPayload(
+  storeId: string,
+  payload: CouponPayload,
+) {
+  if (payload.discount_amount !== null && payload.discount_percentage !== null) {
+    throw new Error("Choose either a fixed amount or a percentage discount, not both.");
+  }
+  if (payload.discount_amount !== null && payload.discount_amount < 0) {
+    throw new Error("Discount amount cannot be negative.");
+  }
+  if (
+    payload.discount_percentage !== null &&
+    (payload.discount_percentage < 0 || payload.discount_percentage > 100)
+  ) {
+    throw new Error("Percentage discount must be between 0 and 100.");
+  }
+  if (new Date(payload.valid_until) <= new Date(payload.valid_from)) {
+    throw new Error("The end date must be after the start date.");
+  }
+
+  const productIds = payload.products.filter(Boolean);
+  if (productIds.length > 0) {
+    const owned = await prisma.product.count({
+      where: { id: { in: productIds }, storeId },
+    });
+    if (owned !== new Set(productIds).size) {
+      throw new Error("One or more selected products are invalid.");
+    }
+  }
+}
+
 function toCouponDTO(coupon: CouponRecord): CouponDTO {
   return {
     id: coupon.id,
@@ -103,6 +135,7 @@ export async function getCouponsAction(
 export async function createCouponAction(payload: CouponPayload) {
   try {
     const storeId = await getAuthStoreId();
+    await validateCouponPayload(storeId, payload);
 
     const coupon = await prisma.coupon.create({
       data: {
@@ -141,6 +174,8 @@ export async function updateCouponAction(id: string, payload: CouponPayload) {
     if (!existingCoupon || existingCoupon.storeId !== storeId) {
       throw new Error("Coupon not found or unauthorized");
     }
+
+    await validateCouponPayload(storeId, payload);
 
     const coupon = await prisma.coupon.update({
       where: { id },

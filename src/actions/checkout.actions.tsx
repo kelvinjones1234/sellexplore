@@ -3,6 +3,13 @@
 import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
 import { errorMessage } from "@/src/lib/error-message";
+import { createInvoiceForOrder } from "@/src/lib/invoices/invoice.service";
+import { buildBuyerInvoiceUrl } from "@/src/lib/invoices/auth";
+import { getStoreUrl } from "@/src/lib/site";
+import {
+  syncInvoiceAfterPayment,
+  syncInvoiceForOrderStatus,
+} from "@/src/lib/invoices/invoice.service";
 import type {
   CouponData,
   OrderItemInput,
@@ -12,11 +19,11 @@ import type {
 async function getStoreId(storeSlug: string) {
   const store = await prisma.store.findUnique({
     where: { slug: storeSlug },
-    select: { id: true },
+    select: { id: true, slug: true },
   });
 
   if (!store) throw new Error("Store not found.");
-  return store.id;
+  return store;
 }
 
 export async function applyCouponAction(
@@ -24,7 +31,8 @@ export async function applyCouponAction(
   code: string,
 ): Promise<CouponData> {
   try {
-    const storeId = await getStoreId(storeSlug);
+    const store = await getStoreId(storeSlug);
+    const storeId = store.id;
 
     if (!code) throw new Error("Coupon code is invalid.");
 
@@ -68,7 +76,8 @@ export async function createCheckoutCustomerAction(payload: {
       throw new Error("storeSlug, name, phone and address are required.");
     }
 
-    const storeId = await getStoreId(storeSlug);
+    const store = await getStoreId(storeSlug);
+    const storeId = store.id;
 
     const customer = await findOrCreateCustomer({
       storeId,
@@ -111,7 +120,8 @@ export async function createOrderAction(payload: {
       throw new Error("storeSlug, items and customerId are required.");
     }
 
-    const storeId = await getStoreId(storeSlug);
+    const store = await getStoreId(storeSlug);
+    const storeId = store.id;
 
     if (reference) {
       const existing = await prisma.order.findUnique({
@@ -238,7 +248,26 @@ export async function createOrderAction(payload: {
           .catch((err) => console.warn("link paymentTransaction", err));
       }
 
+      // Generate the canonical invoice for this order inside the same
+      // transaction as the order insert, so the money snapshot and the invoice
+      // are always consistent and no retry can produce a duplicate.
+      const invoice = await createInvoiceForOrder(tx, {
+        orderId: created.id,
+        storeId,
+        customerId,
+        subtotal: subtotal.toFixed(2),
+        discount: discount.toFixed(2),
+        deliveryFee: deliveryFee.toFixed(2),
+        total: total.toFixed(2),
+        notes: orderNotes || null,
+      });
+
       return created;
+    });
+
+    const invoice = await prisma.invoice.findUnique({
+      where: { orderId: order.id },
+      select: { id: true },
     });
 
     return {
@@ -250,6 +279,10 @@ export async function createOrderAction(payload: {
       discount: String(order.discount),
       deliveryFee: String(order.deliveryFee),
       total: String(order.total),
+      invoiceId: invoice?.id ?? null,
+      invoiceUrl: invoice
+        ? buildBuyerInvoiceUrl(invoice.id, getStoreUrl(store.slug))
+        : null,
     };
   } catch (error) {
     console.error("createOrder", error);
@@ -354,6 +387,24 @@ export async function verifyPaymentAction(
           : undefined,
       },
     });
+
+    // Keep the canonical invoice in lockstep with the confirmed payment
+    // (idempotent; delivers the invoice email exactly once on success).
+    if (success) {
+      await syncInvoiceAfterPayment(order.id).catch((error) => {
+        console.error("invoice sync after payment failed", {
+          orderId: order.id,
+          error,
+        });
+      });
+    } else {
+      await syncInvoiceForOrderStatus(order.id).catch((error) => {
+        console.error("invoice status sync failed", {
+          orderId: order.id,
+          error,
+        });
+      });
+    }
 
     if (!success && wasPending) {
       // Payment failed or was abandoned — release the reserved stock exactly

@@ -395,7 +395,7 @@ const Main = () => {
         </header>
       </div>
 
-      <div className="px-2 pt-12 pb-24 space-y-6">
+      <div className="px-2 pt-12 pb-24 space-y-6 mx-auto max-w-6xl">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Main Wallet */}
           <div className="lg:col-span-2 space-y-6">

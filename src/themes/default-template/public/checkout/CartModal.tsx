@@ -281,6 +281,14 @@ export default function CartModal({
               <p className="text-sm text-[var(--color-text-secondary)] mt-1">
                 Total: {formatNaira(Number(successOrder.total))}
               </p>
+              {successOrder.invoiceUrl && (
+                <a
+                  href={successOrder.invoiceUrl}
+                  className="mt-3 text-sm font-medium text-[var(--color-brand-primary)] underline-offset-2 hover:underline"
+                >
+                  View invoice
+                </a>
+              )}
               <button
                 onClick={onClose}
                 className="mt-6 px-6 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90"

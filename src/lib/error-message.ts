@@ -25,8 +25,12 @@ function looksInternal(error: Error): boolean {
   const message = error.message || "";
   if (INTERNAL_MARKERS.some((re) => re.test(message))) return true;
 
-  const stack = error.stack || "";
-  if (stack.includes("node_modules")) return true;
+  // NOTE: do NOT classify by error.stack. Inside Next.js server actions/routes
+  // every thrown Error's stack contains node_modules/next framework frames, so
+  // a stack heuristic masks clean, intentional errors (e.g. "Your current
+  // password is incorrect.") into the generic fallback. Real internal failures
+  // (Prisma/DB, provider noise) are already caught above by name, code, and
+  // message markers.
 
   return false;
 }

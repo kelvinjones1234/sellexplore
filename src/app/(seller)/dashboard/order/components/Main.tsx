@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BanknoteIcon, CheckCircle2Icon, ChevronDownIcon, Loader2Icon, ShoppingBagIcon, TrendingUpIcon, UsersIcon } from "@/src/components/icons";
+import { BanknoteIcon, CheckCircle2Icon, ChevronDownIcon, FileTextIcon, Loader2Icon, ShoppingBagIcon, TrendingUpIcon, UsersIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import {
@@ -275,7 +275,7 @@ const Main: React.FC = () => {
       </div>
 
       {/* Main Container */}
-      <div className="px-2 pt-12 pb-24 space-y-6">
+      <div className="px-2 pt-12 pb-24 space-y-6 mx-auto max-w-6xl">
         {/* Top Widgets Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Stats Cards (3/4 width on desktop) */}
@@ -428,6 +428,17 @@ const Main: React.FC = () => {
                           <span className="text-[13px] font-medium text-[var(--color-text-primary)] tabular-nums">
                             {order.reference || order.id.slice(0, 8)}
                           </span>
+                          {order.invoice && (
+                            <a
+                              href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                              title="Download invoice PDF"
+                            >
+                              <FileTextIcon className="w-3 h-3" />
+                              {order.invoice.number}
+                            </a>
+                          )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex flex-col">

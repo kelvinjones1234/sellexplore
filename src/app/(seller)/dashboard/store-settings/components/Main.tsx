@@ -13,7 +13,7 @@ import {
   updateStoreBrandingAction,
   setStoreMaintenanceModeAction,
 } from "@/src/actions/storeDetails.actions";
-import { getApexDomain } from "@/src/lib/site";
+import { getStoreDomain, getStoreUrl } from "@/src/lib/site";
 
 // ─── Toggle switch (matches profile-settings) ──────────────────────
 const Toggle = ({
@@ -76,6 +76,7 @@ export default function Main() {
   const [coverImage, setCoverImage] = useState("/api/placeholder/1200/300");
   const [profileImage, setProfileImage] = useState("/api/placeholder/80/80");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [slug, setSlug] = useState("");
 
   // Loading states
   const [isUploadingCover, setIsUploadingCover] = useState(false);
@@ -99,7 +100,8 @@ export default function Main() {
       if (!result.success || !result.store) {
         throw new Error(result.error || "Failed to load store branding.");
       }
-      const { logo, coverImage, maintenanceMode } = result.store;
+      const { slug, logo, coverImage, maintenanceMode } = result.store;
+      setSlug(slug);
       if (logo) setProfileImage(logo);
       if (coverImage) setCoverImage(coverImage);
       setMaintenanceMode(maintenanceMode);
@@ -205,6 +207,17 @@ export default function Main() {
         ? setIsUploadingCover(false)
         : setIsUploadingLogo(false);
       event.target.value = "";
+    }
+  };
+
+  // === Copy Store Link ===
+  const handleCopyStoreLink = async () => {
+    if (!slug) return;
+    try {
+      await navigator.clipboard.writeText(getStoreUrl(slug));
+      showToast("Success", "Store link copied to clipboard", "success");
+    } catch {
+      showToast("Error", "Could not copy store link", "error");
     }
   };
 
@@ -379,13 +392,22 @@ export default function Main() {
                 </h3>
                 <div className="space-y-3">
                   <div>
-                    <span className="text-xs font-medium bg-[var(--color-brand-light)] text-[var(--color-brand-dark)] px-2 py-1 rounded">
+                    <button
+                      type="button"
+                      onClick={handleCopyStoreLink}
+                      className="text-xs font-medium bg-[var(--color-brand-light)] text-[var(--color-brand-dark)] px-2 py-1 rounded hover:bg-[var(--color-brand-hover)] hover:text-[var(--color-on-brand)] transition-colors cursor-pointer"
+                    >
                       COPY LINK
-                    </span>
-                    <div className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                      <span>{getApexDomain()}/gents</span>
+                    </button>
+                    <a
+                      href={slug ? getStoreUrl(slug) : "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] hover:underline w-fit"
+                    >
+                      <span>{slug ? getStoreDomain(slug) : getStoreDomain("store")}</span>
                       <ExternalLinkIcon className="w-3 h-3" />
-                    </div>
+                    </a>
                   </div>
                 </div>
                 <div className="mt-4 border-t border-[var(--color-border-strong)]">

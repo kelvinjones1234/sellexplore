@@ -34,7 +34,7 @@ const INVOICE_WITH_RELATIONS = {
       },
     },
   },
-} as const satisfies Prisma.InvoiceFindUniqueArgs;
+} as const satisfies Prisma.InvoiceFindManyArgs;
 
 export interface CreateInvoiceInput {
   orderId: string;
@@ -109,10 +109,10 @@ export async function ensureInvoiceForOrder(
         orderId: order.id,
         storeId: order.storeId,
         customerId: order.customerId,
-        subtotal: order.subtotal,
-        discount: order.discount,
-        deliveryFee: order.deliveryFee,
-        total: order.total,
+        subtotal: order.subtotal.toString(),
+        discount: order.discount.toString(),
+        deliveryFee: order.deliveryFee.toString(),
+        total: order.total.toString(),
         notes: order.orderNotes,
       });
       const status = resolveInvoiceStatusFromOrder(order.status);

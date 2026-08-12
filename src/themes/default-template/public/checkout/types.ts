@@ -55,6 +55,8 @@ export interface OrderResult {
   deliveryFee: string;
   total: string;
   items?: OrderItemInput[];
+  invoiceId?: string | null;
+  invoiceUrl?: string | null;
 }
 
 export type CheckoutStep = "review" | "purchase" | "extra" | "summary";

@@ -458,7 +458,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
+      <div className="flex-none shrink-0 sticky bottom-0 flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4 z-10">
         {/* Items per page selector */}
         <div className="flex items-center gap-2">
           <span className="text-xs text-[var(--color-text-secondary)]">

@@ -61,6 +61,38 @@ export async function getProductsAction(
 }
 
 // ----------------------------------------------------------------------
+// READ: Get Single Product by ID (scoped to the authenticated store)
+// ----------------------------------------------------------------------
+export async function getProductByIdAction(productId: string) {
+  try {
+    const storeId = await getAuthStoreId();
+
+    const product = await prisma.product.findFirst({
+      where: { id: productId, storeId },
+      include: {
+        images: { orderBy: { order: "asc" } },
+        options: true,
+        category: true,
+      },
+    });
+
+    if (!product) {
+      throw new Error("Product not found");
+    }
+
+    // Format Decimal types to strings for the client to prevent hydration errors
+    return {
+      ...product,
+      price: product.price.toString(),
+      discountPrice: product.discountPrice?.toString() || null,
+    };
+  } catch (error: unknown) {
+    console.error("Error fetching product:", error);
+    throw new Error(errorMessage(error) || "Failed to fetch product");
+  }
+}
+
+// ----------------------------------------------------------------------
 // CREATE: Duplicate Product
 // ----------------------------------------------------------------------
 export async function duplicateProductAction(productId: string) {

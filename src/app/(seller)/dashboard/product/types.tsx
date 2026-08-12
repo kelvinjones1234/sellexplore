@@ -49,4 +49,7 @@ export interface Product {
   
   images: ProductImage[];
   options: ProductOption[];
+
+  createdAt: string;
+  updatedAt: string;
 }

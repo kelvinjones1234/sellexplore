@@ -4,6 +4,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone", // CRITICAL: Tells Next to bundle exactly what is needed for Docker
 
+  // @react-pdf/renderer embeds its fonts at build time, so there is no runtime
+  // font discovery to strip — unlike pdfkit. Keep it external to avoid bundling
+  // its node runtime helpers and keep the renderer as a plain node module.
+  serverExternalPackages: ["@react-pdf/renderer"],
+
   images: {
     remotePatterns: [
       {

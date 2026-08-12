@@ -201,6 +201,7 @@ export async function updateStoreDetailsAction(input: UpdateStoreDetailsInput) {
 // BRANDING: Logo + Cover Image
 // ----------------------------------------------------------------------
 export interface StoreBrandingData {
+  slug: string;
   logo: string | null;
   coverImage: string | null;
   maintenanceMode: boolean;
@@ -218,6 +219,7 @@ export async function getStoreBrandingAction(): Promise<StoreBrandingResult> {
     return {
       success: true,
       store: {
+        slug: store.slug,
         logo: store.logo ?? null,
         coverImage: store.coverImage ?? null,
         maintenanceMode: store.maintenanceMode,
@@ -247,7 +249,7 @@ export async function updateStoreBrandingAction(input: {
     const updated = await prisma.store.update({
       where: { id: storeId },
       data: updateData,
-      select: { logo: true, coverImage: true, maintenanceMode: true },
+      select: { slug: true, logo: true, coverImage: true, maintenanceMode: true },
     });
 
     revalidatePath("/dashboard/store-settings");
@@ -256,6 +258,7 @@ export async function updateStoreBrandingAction(input: {
     return {
       success: true,
       store: {
+        slug: updated.slug,
         logo: updated.logo,
         coverImage: updated.coverImage,
         maintenanceMode: updated.maintenanceMode,

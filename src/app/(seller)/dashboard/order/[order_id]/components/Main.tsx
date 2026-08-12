@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, InfoIcon, Loader2Icon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
+import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, Loader2Icon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import {
   getOrderByIdAction,
@@ -217,7 +217,7 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
     <div className="min-h-screen bg-[var(--color-bg-primary)] flex flex-col">
       {/* Header */}
 
-      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-50">
+      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-40">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Link href="/dashboard/order">
@@ -267,6 +267,13 @@ const Main: React.FC<{ orderId: string }> = ({ orderId }) => {
               <ExternalLinkIcon className="w-3.5 h-3.5" />
               Copy link
             </button>
+            <a
+              href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)] rounded-lg hover:bg-[var(--color-brand-primary)]/5 transition-colors"
+            >
+              <FileTextIcon className="w-3.5 h-3.5" />
+              Download invoice
+            </a>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">

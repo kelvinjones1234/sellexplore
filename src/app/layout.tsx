@@ -14,7 +14,7 @@ function siteUrl(): string {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "SellExplore — Sell Online Without a Website",
+    default: "SellExplore | Sell Online Without a Website",
     template: "%s | SellExplore",
   },
   description:
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "SellExplore",
-    title: "SellExplore — Sell Online Without a Website",
+    title: "SellExplore | Sell Online Without a Website",
     description:
       "Create a free online store in minutes. Sell to customers across Nigeria with payment links, order tracking, and built-in delivery.",
   },

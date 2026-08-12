@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { syncInvoiceForOrderStatus } from "@/src/lib/invoices/invoice.service";
 
 const ALLOWED_STATUSES = [
   "pending",
@@ -99,6 +100,7 @@ export async function getOrdersAction(params: {
           customer: true,
           deliveryArea: true,
           items: { select: { id: true } },
+          invoice: { select: { id: true, number: true, status: true } },
         },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -137,6 +139,13 @@ export async function getOrdersAction(params: {
           }
         : null,
       itemsCount: o.items.length,
+      invoice: o.invoice
+        ? {
+            id: o.invoice.id,
+            number: o.invoice.number,
+            status: o.invoice.status,
+          }
+        : null,
     }));
 
     return { results, count };
@@ -165,6 +174,7 @@ export async function getOrderByIdAction(orderId: string) {
             product: { include: { images: true } },
           },
         },
+        invoice: { select: { id: true, number: true, status: true } },
       },
     });
 
@@ -203,6 +213,13 @@ export async function getOrderByIdAction(orderId: string) {
         : null,
       coupon: order.coupon
         ? { id: order.coupon.id, code: order.coupon.code }
+        : null,
+      invoice: order.invoice
+        ? {
+            id: order.invoice.id,
+            number: order.invoice.number,
+            status: order.invoice.status,
+          }
         : null,
       items: order.items.map((item) => ({
         id: item.id,
@@ -249,6 +266,11 @@ export async function updateOrderStatusAction(
       where: { id: orderId },
       data: { status },
       select: { id: true, status: true },
+    });
+
+    // Keep the canonical invoice lifecycle status in sync (e.g. cancelled).
+    await syncInvoiceForOrderStatus(orderId).catch((error) => {
+      console.error("invoice status sync failed", { orderId, error });
     });
 
     revalidatePath("/dashboard/order");

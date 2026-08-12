@@ -170,7 +170,7 @@ const Main = () => {
         </div>
       </header>
 
-      <div className="px-2 py-6 lg:py-8">
+      <div className="px-2 py-6 lg:py-8 mx-auto max-w-6xl">
         {/* Welcome Section */}
         <div className="mb-8">
           <h1 className="text-2xl lg:text-3xl font-bold text-[var(--color-text-primary)] mb-2 flex items-center gap-2">

@@ -352,8 +352,8 @@ const Main: React.FC = () => {
   }
 
   return (
-    /* Changed to h-screen flex flex-col to perfectly constrain the layout height */
-    <div className="h-screen flex flex-col bg-[var(--color-bg-secondary)] relative overflow-hidden">
+    /* Constrain to the parent scrollport so inner tables scroll and the pagination bar stays pinned at the bottom */
+    <div className="h-full flex flex-col bg-[var(--color-bg-secondary)] relative overflow-hidden">
       
       {/* HEADER SECTION - flex-none so it doesn't shrink or grow */}
       <div className="flex-none z-40 bg-[var(--color-bg-surface)]">

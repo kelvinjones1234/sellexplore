@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   ChevronDownIcon,
   CreditCardIcon,
+  FileTextIcon,
   LayoutDashboardIcon,
   PackageIcon,
   SettingsIcon,
@@ -47,6 +48,11 @@ const navLinks = [
     label: "Orders",
     icon: ShoppingCartIcon,
     children: [
+      {
+        href: "/dashboard/order/invoices",
+        label: "Invoices",
+        icon: FileTextIcon,
+      },
       {
         href: "/dashboard/order/cart",
         label: "Cart",
@@ -110,7 +116,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
 
       {/* Mobile Menu - slides from left */}
       <div
-        className={`absolute top-0 left-0 h-full w-80 max-w-[85vw] bg-[var(--color-bg-surface)] shadow-2xl transform transition-transform duration-300 ${
+        className={`absolute top-0 left-0 h-full w-80 max-w-[85vw] bg-[var(--color-bg-surface)] shadow-2xl transform transition-transform duration-300 z-50 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >

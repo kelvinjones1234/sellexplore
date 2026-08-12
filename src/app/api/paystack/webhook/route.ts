@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { verifyWebhookSignature } from "@/src/lib/paystack/paystack";
+import { syncInvoiceAfterPayment } from "@/src/lib/invoices/invoice.service";
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -116,6 +117,17 @@ export async function POST(req: NextRequest) {
         data: { paymentStatus: "paid", status: "processing" },
       });
     }
+
+    // Keep the canonical invoice in lockstep with the confirmed payment:
+    // idempotent (never duplicates the invoice), synchronizes lifecycle, and
+    // delivers the buyer invoice email exactly once. A delivery hiccup here
+    // must never fail the webhook, so failures are logged and swallowed.
+    await syncInvoiceAfterPayment(transaction.orderId).catch((error) => {
+      console.error("invoice sync after payment failed", {
+        orderId: transaction.orderId,
+        error,
+      });
+    });
   }
 
   return NextResponse.json({ received: true });

@@ -17,6 +17,7 @@ import {
   TruckIcon,
   ChevronDownIcon,
   StoreIcon,
+  FileTextIcon,
 } from "../../../components/icons";
 
 interface SidebarProps {
@@ -45,6 +46,11 @@ const navLinks = [
     label: "Orders",
     icon: TruckIcon,
     children: [
+      {
+        href: "/dashboard/order/invoices",
+        label: "Invoices",
+        icon: FileTextIcon,
+      },
       {
         href: "/dashboard/order/cart",
         label: "Cart",

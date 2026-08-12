@@ -23,6 +23,7 @@ const PageLoader: React.FC<LoaderProps> = ({
             src="/favicon.png"
             alt="Loading"
             fill
+            sizes="48px"
             className="object-contain animate-fade-pulse"
             priority
           />

@@ -275,7 +275,7 @@ const TransactionsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="px-2 pt-12 pb-24 space-y-6">
+      <div className="px-2 pt-12 pb-24 space-y-6 mx-auto max-w-6xl">
         {error ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-center">
             <div className="w-12 h-12 rounded-full bg-[var(--color-danger)/10] flex items-center justify-center">

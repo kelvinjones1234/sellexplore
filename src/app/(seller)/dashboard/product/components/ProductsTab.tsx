@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { AlertTriangleIcon, PackageIcon, Trash2Icon } from "@/src/components/icons";
 
 import { Product, ProductImage, ProductOption } from "../types";
@@ -54,7 +56,12 @@ const ProductsTab: React.FC<{
   getThumbnail,
 }) => {
   const { showToast } = useToast();
+  const router = useRouter();
   const totalPages = Math.ceil(productTotal / itemsPerPage);
+
+  const openProductDetail = (productId: string) => {
+    router.push(`/dashboard/product/${productId}`);
+  };
 
   const checkboxClass =
     "h-4 w-4 rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] accent-[var(--color-brand-primary)] cursor-pointer focus:ring-1 focus:ring-[var(--color-brand-primary)] focus:outline-none";
@@ -258,36 +265,43 @@ const ProductsTab: React.FC<{
                   onChange={(e) =>
                     handleRowSelect(product.id, e.target.checked)
                   }
+                  onClick={(e) => e.stopPropagation()}
                   aria-label={`Select ${product.name}`}
                   className={checkboxClass}
                 />
-                <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] overflow-hidden">
-                  {thumbnail ? (
-                    <img
-                      src={thumbnail}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <PackageIcon className="w-6 h-6 text-[var(--color-text-secondary)]" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] md:text-sm font-medium text-[var(--color-text-primary)] truncate">
-                    {product.name}
-                  </p>
-                  <p className="text-[11px] md:text-xs tabular-nums text-[var(--color-text-secondary)] mt-0.5">
-                    {formatPrice(product.price, "NGN")}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
-                      Qty: {product.quantity}
-                    </span>
-                    <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
-                      Options: {countOptions(product.options)}
-                    </span>
+                <button
+                  onClick={() => openProductDetail(product.id)}
+                  className="flex items-center gap-3 flex-1 min-w-0 text-left active:bg-[var(--color-bg-surface)] rounded-lg -mx-1 px-1 py-1"
+                >
+                  <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] overflow-hidden">
+                    {thumbnail ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumbnail}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <PackageIcon className="w-6 h-6 text-[var(--color-text-secondary)]" />
+                    )}
                   </div>
-                </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13px] md:text-sm font-medium text-[var(--color-text-primary)] truncate">
+                      {product.name}
+                    </p>
+                    <p className="text-[11px] md:text-xs tabular-nums text-[var(--color-text-secondary)] mt-0.5">
+                      {formatPrice(product.price, "NGN")}
+                    </p>
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
+                        Qty: {product.quantity}
+                      </span>
+                      <span className="inline-flex rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
+                        Options: {countOptions(product.options)}
+                      </span>
+                    </div>
+                  </div>
+                </button>
                 <ProductActions
                   product={product}
                   variant="mobile"
@@ -346,7 +360,17 @@ const ProductsTab: React.FC<{
               return (
                 <tr
                   key={product.id}
-                  className="hover:bg-[var(--color-bg-surface)] group"
+                  onClick={() => openProductDetail(product.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openProductDetail(product.id);
+                    }
+                  }}
+                  tabIndex={0}
+                  role="link"
+                  aria-label={`View ${product.name} details`}
+                  className="hover:bg-[var(--color-bg-surface)] group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
                 >
                   <td className="sticky left-0 z-20 w-12 px-4 py-3 bg-[var(--color-bg-primary)] group-hover:bg-[var(--color-bg-surface)] border-b border-r border-[var(--color-border-default)]">
                     <input
@@ -355,6 +379,7 @@ const ProductsTab: React.FC<{
                       onChange={(e) =>
                         handleRowSelect(product.id, e.target.checked)
                       }
+                      onClick={(e) => e.stopPropagation()}
                       aria-label={`Select ${product.name}`}
                       className={checkboxClass}
                     />
@@ -373,9 +398,13 @@ const ProductsTab: React.FC<{
                     </div>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                    <span className="text-sm font-medium text-[var(--color-text-primary)]">
+                    <Link
+                      href={`/dashboard/product/${product.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-sm font-medium text-[var(--color-text-primary)] hover:text-[var(--color-brand-primary)] hover:underline transition-colors"
+                    >
                       {product.name}
-                    </span>
+                    </Link>
                   </td>
                   <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
                     <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
@@ -425,10 +454,10 @@ const ProductsTab: React.FC<{
       </div>
 
       {/* Pagination Footer */}
-      <div className="flex-none flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
+      <div className="flex-none shrink-0 sticky bottom-0 flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4 z-10">
         <div className="flex items-center gap-2">
           <span className="text-xs text-[var(--color-text-secondary)]">
-            Rows per page:
+            Items per page:
           </span>
           <select
             value={itemsPerPage}

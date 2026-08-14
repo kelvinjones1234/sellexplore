@@ -1,10 +1,10 @@
 import React from "react";
-import Main from "./components/Main";
+import GetStartedView from "./components/GetStartedPage";
 
 const GetStarted = () => {
   return (
     <div>
-      <Main />
+      <GetStartedView />
     </div>
   );
 };

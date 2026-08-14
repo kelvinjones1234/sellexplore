@@ -7,12 +7,12 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/src/lib/auth";
-import { PublicRegistry } from "@/src/themes/registry";
+import { PublicRegistry } from "@/src/templates/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { QuickViewProvider } from "@/src/themes/default-template/public/QuickViewContext";
-import { CartDrawerProvider } from "@/src/themes/default-template/public/CartDrawerContext";
+import { QuickViewProvider } from "@/src/templates/default-template/public/QuickViewContext";
+import { CartDrawerProvider } from "@/src/templates/default-template/public/CartDrawerContext";
 import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
-import { migrateNavigation, migrateTheme } from "@/src/lib/schema-version";
+import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
 import MaintenancePage from "./maintenance";
 
 interface StoreLayoutProps {
@@ -20,7 +20,7 @@ interface StoreLayoutProps {
   params: Promise<{ store: string }>;
 }
 
-interface GlobalTheme {
+interface GlobalTemplate {
   backgroundColor?: string;
   textColor?: string;
   primaryColor?: string;
@@ -76,9 +76,9 @@ export default async function PublicStoreLayout({
   );
 
   const config = (storeData.configuration ?? {}) as {
-    draftGlobalTheme?: unknown;
+    draftGlobalTemplate?: unknown;
     draftNavigation?: unknown;
-    globalTheme?: unknown;
+    globalTemplate?: unknown;
     navigation?: unknown;
     templateId?: string;
     schemaVersion?: number;
@@ -86,12 +86,12 @@ export default async function PublicStoreLayout({
 
   const schemaVersion = config.schemaVersion;
 
-  const globalTheme = migrateTheme(
+  const globalTemplate = migrateGlobalTemplate(
     isDraftPreview
-      ? pickDraftOrLive(config.draftGlobalTheme, config.globalTheme ?? {})
-      : config.globalTheme ?? {},
+      ? pickDraftOrLive(config.draftGlobalTemplate, config.globalTemplate ?? {})
+      : config.globalTemplate ?? {},
     schemaVersion,
-  ) as GlobalTheme;
+  ) as GlobalTemplate;
   const templateId = config?.templateId || "default-template";
 
   const storedNav = migrateNavigation(
@@ -118,12 +118,12 @@ export default async function PublicStoreLayout({
         ];
 
   const themeStyles = {
-    "--color-bg-primary": globalTheme.backgroundColor || "#ffffff",
-    "--color-text-primary": globalTheme.textColor || "#1f2937",
-    "--color-brand-primary": globalTheme.primaryColor || "#ea580c",
-    "--color-brand-secondary": globalTheme.secondaryColor || "#3b82f6",
-    "--font-heading": globalTheme.headingFont || "'Playfair Display', serif",
-    "--font-body": globalTheme.bodyFont || "Inter, sans-serif",
+    "--color-bg-primary": globalTemplate.backgroundColor || "#ffffff",
+    "--color-text-primary": globalTemplate.textColor || "#1f2937",
+    "--color-brand-primary": globalTemplate.primaryColor || "#ea580c",
+    "--color-brand-secondary": globalTemplate.secondaryColor || "#3b82f6",
+    "--font-heading": globalTemplate.headingFont || "'Playfair Display', serif",
+    "--font-body": globalTemplate.bodyFont || "Inter, sans-serif",
   } as React.CSSProperties;
 
   // Maintenance mode: visitors get a branded "offline" page; the store owner

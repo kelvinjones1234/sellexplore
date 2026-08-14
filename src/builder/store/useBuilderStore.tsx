@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { temporal } from "zundo";
-import { DEFAULT_HOME_SECTIONS } from "@/src/themes/default-template/sections";
+import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/sections";
 
 export type Breakpoint = "desktop" | "mobile";
 export type Alignment = "left" | "center" | "right" | "justify";

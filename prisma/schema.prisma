@@ -105,7 +105,7 @@ model StoreConfiguration {
   schemaVersion Int @default(1)
 
   // Store-wide custom colors/fonts chosen by the user
-  globalTheme Json @default("{}")
+  globalTemplate Json @default("{}")
 
   // Store-wide navigation menu edited in the builder (array of {label, href})
   navigation Json @default("[]")
@@ -114,7 +114,7 @@ model StoreConfiguration {
   // The builder edits these draft fields; Publish copies them into the live
   // columns above. Preview renders the drafts so nothing reaches the live
   // storefront until the seller explicitly publishes.
-  draftGlobalTheme Json @default("{}")
+  draftGlobalTemplate Json @default("{}")
   draftNavigation  Json @default("[]")
 
   // Published snapshots used for rollback (one row per publish)
@@ -156,11 +156,11 @@ model DesignVersion {
   // data as-is; the schemaVersion lets readers migrate old snapshots too.
   schemaVersion Int @default(1)
 
-  // Full snapshot of what was live at publish time (theme + navigation +
-  // the layout of every page on that template)
-  theme      Json
-  navigation Json @default("[]")
-  pages      Json // array of { route, name, layout }
+  // Full snapshot of what was live at publish time (global template +
+  // navigation + the layout of every page on that template)
+  globalTemplate Json
+  navigation      Json @default("[]")
+  pages           Json // array of { route, name, layout }
 
   createdAt DateTime @default(now())
 

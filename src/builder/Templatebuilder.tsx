@@ -16,7 +16,7 @@ import {
   SmartphoneIcon,
   UndoIcon,
 } from "@/src/components/icons";
-import { BuilderRegistry } from "@/src/themes/registry";
+import { BuilderRegistry } from "@/src/templates/registry";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import BottomMenuButton from "./BottomMenuButton";
@@ -74,6 +74,7 @@ export default function Templatebuilder({
   initialData,
 }: TemplatebuilderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const setInitialState = useBuilderStore((state) => state.setInitialState);
   const setStoreInfo = useBuilderStore((state) => state.setStoreInfo);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -90,6 +91,10 @@ export default function Templatebuilder({
   useEffect(() => {
     setActiveBreakpoint(device);
   }, [device, setActiveBreakpoint]);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const [activeTemplate, setActiveTemplate] = useState<string>(
     templateId || "default-template",
@@ -273,14 +278,14 @@ export default function Templatebuilder({
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 w-1/3">
           <button
             onClick={() => undo()}
-            disabled={pastStates.length === 0}
+            disabled={!mounted || pastStates.length === 0}
             className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
             <UndoIcon className="w-4 h-4" />
           </button>
           <button
             onClick={() => redo()}
-            disabled={futureStates.length === 0}
+            disabled={!mounted || futureStates.length === 0}
             className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
             <RedoIcon className="w-4 h-4" />

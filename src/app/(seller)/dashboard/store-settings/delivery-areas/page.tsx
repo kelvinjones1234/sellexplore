@@ -1,12 +1,12 @@
 import React from "react";
-import Main from "./components/Main";
+import DeliveryAreasPage from "./components/DeliveryAreasPage";
 
-const DeliveryAreasPage = () => {
+const DeliveryAreasRoute = () => {
   return (
     <div>
-      <Main />
+      <DeliveryAreasPage />
     </div>
   );
 };
 
-export default DeliveryAreasPage;
+export default DeliveryAreasRoute;

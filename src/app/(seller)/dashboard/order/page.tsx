@@ -1,10 +1,10 @@
 import React from 'react'
-import Main from './components/Main'
+import OrdersPage from './components/OrdersPage'
 
 const OrderPage = () => {
   return (
     <div>
-      <Main />
+      <OrdersPage />
     </div>
   )
 }

@@ -10,9 +10,9 @@ import { authOptions } from "@/src/lib/auth";
 type StoreLike = {
   ownerId: string;
   configuration?: {
-    draftGlobalTheme?: unknown;
+    draftGlobalTemplate?: unknown;
     draftNavigation?: unknown;
-    globalTheme?: unknown;
+    globalTemplate?: unknown;
     navigation?: unknown;
     pages?: {
       route: string;

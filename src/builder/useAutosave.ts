@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBuilderStore } from "./store/useBuilderStore";
-import { saveTemplateDraft } from "@/src/actions/template.actions";
+import { saveTemplateDraftAction } from "@/src/actions/template.actions";
 import { getPageById } from "./pageRegistry";
 import { sanitizePayload } from "./utils/Sanitize";
 
@@ -19,7 +19,7 @@ interface UseAutosaveOptions {
 
 /**
  * Debounced draft autosave for the builder. Any persisted builder state
- * change schedules a saveTemplateDraft call after a quiet period. Selection
+ * change schedules a saveTemplateDraftAction call after a quiet period. Selection
  * and viewport-only changes (selectedSectionId, activeBreakpoint, bounds,
  * snap lines) are excluded from the fingerprint so clicking around the canvas
  * never triggers a write. Exposes `flush()` for PublishButton to force-save
@@ -77,7 +77,7 @@ export function useAutosave({
     if (!enabledRef.current || !storeIdRef.current) return;
     const payload = buildPayload();
     setStatus("saving");
-    const result = await saveTemplateDraft(
+    const result = await saveTemplateDraftAction(
       templateIdRef.current || "default-template",
       payload.pageInfo.path,
       payload.pageInfo.name,

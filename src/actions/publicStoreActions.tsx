@@ -2,7 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 
-export async function getPublicDeliveryAreas(storeSlug: string) {
+export async function getPublicDeliveryAreasAction(storeSlug: string) {
   try {
     // 1. Find the store by its unique slug
     const store = await prisma.store.findUnique({

@@ -1,10 +1,10 @@
 import React from "react";
-import Main from "./components/Main";
+import CustomersPage from "./components/CustomersPage";
 
 const CustomerPages = () => {
   return (
     <div>
-      <Main />
+      <CustomersPage />
     </div>
   );
 };

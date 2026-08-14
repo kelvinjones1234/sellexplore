@@ -1,9 +1,10 @@
 // src/lib/validate-payload.ts
 // Server-side validation + sanitization for the template-builder payloads
-// (layout, theme, navigation). The builder also sanitizes client-side, but
-// that can be bypassed by calling the server actions directly, so every
-// payload is re-checked here at the trust boundary. Invalid or oversized
-// payloads are rejected with a user-facing message instead of being stored.
+// (layout, global template, navigation). The builder also sanitizes
+// client-side, but that can be bypassed by calling the server actions
+// directly, so every payload is re-checked here at the trust boundary.
+// Invalid or oversized payloads are rejected with a user-facing message
+// instead of being stored.
 
 export interface ValidationResult<T> {
   ok: boolean;
@@ -48,8 +49,9 @@ const LAYOUT_KEYS: Record<string, LayoutShape> = {
   activeBreakpoint: "string",
 };
 
-// The only theme fields the storefront reads from globalTheme / draftGlobalTheme.
-const THEME_KEYS = new Set([
+// The only global template fields the storefront reads from
+// globalTemplate / draftGlobalTemplate.
+const GLOBAL_TEMPLATE_KEYS = new Set([
   "primaryColor",
   "secondaryColor",
   "backgroundColor",
@@ -163,16 +165,18 @@ export function validateLayout(value: unknown): ValidationResult<Record<string, 
 }
 
 /**
- * Validate + sanitize the global theme. Only the six known CSS-var fields are
- * kept; every value must be a string.
+ * Validate + sanitize the global template. Only the six known CSS-var fields
+ * are kept; every value must be a string.
  */
-export function validateTheme(value: unknown): ValidationResult<Record<string, unknown>> {
+export function validateGlobalTemplate(
+  value: unknown,
+): ValidationResult<Record<string, unknown>> {
   if (!isPlainObject(value)) {
-    return { ok: false, error: "Theme must be a JSON object." };
+    return { ok: false, error: "Global template must be a JSON object." };
   }
   const cleaned: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value)) {
-    if (!THEME_KEYS.has(key)) continue;
+    if (!GLOBAL_TEMPLATE_KEYS.has(key)) continue;
     if (typeof entry === "string") cleaned[key] = entry;
   }
   return { ok: true, value: cleaned };

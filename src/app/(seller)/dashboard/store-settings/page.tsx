@@ -1,12 +1,12 @@
 import React from "react";
-import Main from "./components/Main";
+import StoreSettingsPage from "./components/StoreSettingsPage";
 
-const GetStartedPage = () => {
+const StoreSettingsRoute = () => {
   return (
     <div>
-      <Main />
+      <StoreSettingsPage />
     </div>
   );
 };
 
-export default GetStartedPage;
+export default StoreSettingsRoute;

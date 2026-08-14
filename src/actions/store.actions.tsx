@@ -22,7 +22,7 @@ interface CreateStoreResult {
   };
 } 
 
-export async function createStore(
+export async function createStoreAction(
   input: CreateStoreInput
 ): Promise<CreateStoreResult> {
   try {

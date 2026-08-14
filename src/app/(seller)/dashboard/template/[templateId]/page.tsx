@@ -4,7 +4,7 @@ import { authOptions } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import Templatebuilder from "@/src/builder/Templatebuilder";
 // 1. Import your database fetch action (adjust path if necessary)
-import { getStoreDesign } from "@/src/actions/template.actions";
+import { getStoreDesignAction } from "@/src/actions/template.actions";
 
 export default async function TemplatePage({
   params,
@@ -24,7 +24,7 @@ export default async function TemplatePage({
 
   // 2. Resolve the ACTUAL store belonging to the logged-in user.
   // The templateId in the URL is just the blueprint/template being edited —
-  // it is NOT the storeId, and must never be passed to getStoreDesign directly.
+  // it is NOT the storeId, and must never be passed to getStoreDesignAction directly.
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect("/signin");
@@ -55,7 +55,7 @@ export default async function TemplatePage({
   const templateName = template?.name || "Template";
 
   // 4. Fetch the existing layout from the database using the REAL storeId
-  const initialData = await getStoreDesign(storeId, "/");
+  const initialData = await getStoreDesignAction(storeId, "/");
 
   return (
     <main className="h-full w-full">

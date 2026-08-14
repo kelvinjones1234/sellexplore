@@ -1,8 +1,8 @@
 import React from "react";
-import Main from "./components/Main";
+import StoreDetailsView from "./components/StoreDetailsPage";
 
 const StoreDetailsPage = () => {
-  return <Main />;
+  return <StoreDetailsView />;
 };
 
 export default StoreDetailsPage;

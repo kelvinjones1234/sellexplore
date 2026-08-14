@@ -1,8 +1,8 @@
 import React from 'react'
-import Main from './components/Main'
+import ProductsPage from './components/ProductsPage'
 
 const ProductPage = () => {
-  return <Main />
+  return <ProductsPage />
 }
 
 export default ProductPage

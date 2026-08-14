@@ -1,5 +1,5 @@
-import Main from "./components/Main";
+import ProfileSettingsPage from "./components/ProfileSettingsPage";
 
 export default function ProfilePage() {
-  return <Main />;
+  return <ProfileSettingsPage />;
 }

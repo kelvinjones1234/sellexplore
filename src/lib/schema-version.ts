@@ -13,7 +13,7 @@ export const CURRENT_SCHEMA_VERSION = 1;
 export const LEGACY_SCHEMA_VERSION = 1;
 
 type Layout = Record<string, unknown>;
-type Theme = Record<string, unknown>;
+type GlobalTemplate = Record<string, unknown>;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
@@ -44,17 +44,22 @@ function applyLayoutMigrationStep(layout: Layout, from: number): Layout {
   }
 }
 
-// ─── Theme migrations ────────────────────────────────────────────────────────
-function migrateThemeFrom1(theme: Theme): Theme {
-  return theme;
+// ─── Global template migrations ─────────────────────────────────────────────
+function migrateGlobalTemplateFrom1(
+  globalTemplate: GlobalTemplate,
+): GlobalTemplate {
+  return globalTemplate;
 }
 
-function applyThemeMigrationStep(theme: Theme, from: number): Theme {
+function applyGlobalTemplateMigrationStep(
+  globalTemplate: GlobalTemplate,
+  from: number,
+): GlobalTemplate {
   switch (from) {
     case 1:
-      return migrateThemeFrom1(theme);
+      return migrateGlobalTemplateFrom1(globalTemplate);
     default:
-      return theme;
+      return globalTemplate;
   }
 }
 
@@ -79,19 +84,20 @@ export function migrateLayout(
 }
 
 /**
- * Upgrade a stored theme from its recorded schema version to the current
- * version. Theme values that are not plain objects pass through unchanged.
+ * Upgrade a stored global template from its recorded schema version to the
+ * current version. Global template values that are not plain objects pass
+ * through unchanged.
  */
-export function migrateTheme(
-  theme: unknown,
+export function migrateGlobalTemplate(
+  globalTemplate: unknown,
   storedVersion: number | null | undefined,
 ): unknown {
-  if (!isPlainObject(theme)) return theme;
+  if (!isPlainObject(globalTemplate)) return globalTemplate;
   const from = storedVersion ?? LEGACY_SCHEMA_VERSION;
 
-  let current = withVersion(theme, from);
+  let current = withVersion(globalTemplate, from);
   for (let version = from; version < CURRENT_SCHEMA_VERSION; version++) {
-    current = applyThemeMigrationStep(current, version);
+    current = applyGlobalTemplateMigrationStep(current, version);
   }
   return current;
 }

@@ -6,7 +6,7 @@ import FancySelect from "./FancySelect";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import { getOptionTemplatesAction } from "@/src/actions/addProduct.actions";
-import { ProductOption } from "./Main"; // Imported the interface
+import { ProductOption } from "./AddProductForm"; // Imported the interface
 
 interface OptionModalProps {
   isOpen: boolean;

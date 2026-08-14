@@ -1,11 +1,11 @@
 import { getAllStoresAction } from "@/src/actions/explore.actions";
-import StoreDirectory from "./components/Main";
+import StoreDirectoryPage from "./components/StoreDirectoryPage";
 
 export default async function StoresPage() {
   const data = await getAllStoresAction();
 
   return (
-    <StoreDirectory
+    <StoreDirectoryPage
       totalStores={data.totalStores}
       vendors={data.stores}
     />

@@ -2,7 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 
-export async function getActiveTemplates() {
+export async function getActiveTemplatesAction() {
   try {
     const templates = await prisma.template.findMany({
       where: {

@@ -128,7 +128,7 @@ function LoginForm() {
   );
 }
 
-export default function Main() {
+export default function SigninPage() {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left Pane - Marketing/Branding */}

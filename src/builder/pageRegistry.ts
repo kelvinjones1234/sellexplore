@@ -1,6 +1,6 @@
 // src/builder/pageRegistry.ts
 // Single source of truth for the pages a storefront template ships.
-// The builder canvas registry (src/themes/registry.tsx) must expose the same
+// The builder canvas registry (src/templates/registry.tsx) must expose the same
 // page ids under `pages`, and the storefront must be able to resolve a URL to
 // the saved StorePage layout by `path`.
 

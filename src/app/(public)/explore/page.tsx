@@ -1,11 +1,11 @@
-import Main from "./components/Main";
+import ExploreHomePage from "./components/ExploreHomePage";
 import { getExplorePageData } from "@/src/actions/explore.actions";
 
 export default async function ExplorePage() {
   const data = await getExplorePageData();
 
   return (
-    <Main
+    <ExploreHomePage
       featuredVendors={data.featuredStores}
       niches={data.niches}
       allStoresData={{

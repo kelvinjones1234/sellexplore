@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { ClockIcon, RefreshCwIcon } from "@/src/components/icons";
-import { getDesignVersions, rollbackDesign } from "@/src/actions/template.actions";
+import { getDesignVersionsAction, rollbackDesignAction } from "@/src/actions/template.actions";
 
 interface Version {
   id: string;
@@ -14,10 +14,15 @@ export default function VersionHistory() {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const loadVersions = async () => {
     setLoading(true);
-    const result = await getDesignVersions();
+    const result = await getDesignVersionsAction();
     if (result.success) {
       setVersions(result.versions as Version[]);
     }
@@ -33,7 +38,7 @@ export default function VersionHistory() {
       return;
     }
     setRestoringId(versionId);
-    const result = await rollbackDesign(versionId);
+    const result = await rollbackDesignAction(versionId);
     alert(result.message);
     setRestoringId(null);
   };
@@ -52,7 +57,7 @@ export default function VersionHistory() {
         </div>
         <button
           onClick={loadVersions}
-          disabled={loading}
+          disabled={!mounted || loading}
           className="p-1.5 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors disabled:opacity-50"
           title="Refresh versions"
         >

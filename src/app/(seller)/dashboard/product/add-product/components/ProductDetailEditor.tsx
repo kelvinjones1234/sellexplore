@@ -6,7 +6,7 @@ import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import OptionModal from "./AddOptionModal";
-import { ProductFormValues, ProductOption, CategoryResponse, ImageData } from "./Main";
+import { ProductFormValues, ProductOption, CategoryResponse, ImageData } from "./AddProductForm";
 
 const ProductDetailEditor = ({
   products,

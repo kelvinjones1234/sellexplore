@@ -1,10 +1,10 @@
 import React from "react";
-import Main from "./components/Main";
+import AddProductForm from "./components/AddProductForm";
 
 const AddProductPage = () => {
   return (
     <div>
-      <Main />
+      <AddProductForm />
     </div>
   );
 };

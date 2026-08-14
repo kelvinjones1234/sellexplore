@@ -1,5 +1,5 @@
 import React from "react";
-import Main from "./components/Main";
+import InvoiceDetailView from "./components/InvoiceDetailPage";
 
 interface InvoiceDetailPageProps {
   params: Promise<{ invoiceId: string }>;
@@ -7,7 +7,7 @@ interface InvoiceDetailPageProps {
 
 const InvoiceDetailPage = async ({ params }: InvoiceDetailPageProps) => {
   const { invoiceId } = await params;
-  return <Main invoiceId={invoiceId} />;
+  return <InvoiceDetailView invoiceId={invoiceId} />;
 };
 
 export default InvoiceDetailPage;

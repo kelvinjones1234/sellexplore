@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { publishTemplate } from "@/src/actions/template.actions";
+import { publishTemplateAction } from "@/src/actions/template.actions";
 import { SaveIcon } from "@/src/components/icons";
 
 interface PublishButtonProps {
@@ -26,7 +26,7 @@ export default function PublishButton({
 
       // 2. Promote draft -> live for every page + theme + navigation, and
       // record a version snapshot for rollback.
-      const result = await publishTemplate(
+      const result = await publishTemplateAction(
         templateId || "default-template",
       );
 

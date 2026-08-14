@@ -7,8 +7,8 @@ import { useToast } from "@/src/context/ToastContext";
 import { statesInNigeria } from "../../../constants/statesInNigeria";
 import FloatingLabelInput from "../../../components/FloatingLabelInput";
 import FloatingLabelSelect from "../../../components/FloatingLabelSelect";
-import { getNiches } from "../../../actions/getNiche.actions";
-import { createStore } from "../../../actions/store.actions";
+import { getNichesAction } from "../../../actions/getNiche.actions";
+import { createStoreAction } from "../../../actions/store.actions";
 
 interface Niche {
   id: string;
@@ -38,7 +38,7 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     const fetchNiches = async () => {
-      const result = await getNiches();
+      const result = await getNichesAction();
       if (result.success && result.niches) {
         setNiches(result.niches);
       }
@@ -75,7 +75,7 @@ export default function OnboardingPage() {
 
     setIsLoading(true);
 
-    const result = await createStore({
+    const result = await createStoreAction({
       storeName: formData.storeName.trim(),
       slug: generateSlug(formData.storeName),
       nicheId: formData.niche,

@@ -11,7 +11,7 @@ interface NicheResult {
   }[];
 }
 
-export async function getNiches(): Promise<NicheResult> {
+export async function getNichesAction(): Promise<NicheResult> {
   try {
     const niches = await prisma.niche.findMany({
       select: {

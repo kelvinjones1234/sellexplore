@@ -7,9 +7,9 @@ import {
   parsePayloadJson,
   validateLayout,
   validateNavigation,
-  validateTheme,
+  validateGlobalTemplate,
 } from "@/src/lib/validate-payload";
-import { CURRENT_SCHEMA_VERSION, migrateLayout, migrateNavigation, migrateTheme } from "@/src/lib/schema-version";
+import { CURRENT_SCHEMA_VERSION, migrateLayout, migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
 
 // Prisma types JsonValue includes null, but the write-side InputJsonValue does
 // not, so values read back from Json columns need a cast when written again.
@@ -19,12 +19,12 @@ const asJson = (value: unknown): any => value as any;
 // ─── 1. SAVE STORE DRAFT (Seller saving their in-progress design) ───
 // The builder autosaves to draft fields; nothing reaches the live storefront
 // until the seller publishes.
-export async function saveTemplateDraft(
+export async function saveTemplateDraftAction(
   templateSlug: string,
   route: string,
   pageName: string,
   layoutPayloadStr: string,
-  globalThemePayloadStr: string,
+  globalTemplatePayloadStr: string,
   navigationPayloadStr?: string,
 ) {
   try {
@@ -51,8 +51,8 @@ export async function saveTemplateDraft(
     // directly, so every payload is re-checked here at the trust boundary.
     const parsedLayout = parsePayloadJson(layoutPayloadStr, "Layout");
     if (!parsedLayout.ok) return { success: false, message: parsedLayout.error };
-    const parsedTheme = parsePayloadJson(globalThemePayloadStr, "Theme");
-    if (!parsedTheme.ok) return { success: false, message: parsedTheme.error };
+    const parsedGlobalTemplate = parsePayloadJson(globalTemplatePayloadStr, "GlobalTemplate");
+    if (!parsedGlobalTemplate.ok) return { success: false, message: parsedGlobalTemplate.error };
     const parsedNavigation =
       navigationPayloadStr === undefined || navigationPayloadStr === null
         ? { ok: true as const, value: undefined }
@@ -65,9 +65,9 @@ export async function saveTemplateDraft(
     if (!validatedLayout.ok) {
       return { success: false, message: validatedLayout.error };
     }
-    const validatedTheme = validateTheme(parsedTheme.value);
-    if (!validatedTheme.ok) {
-      return { success: false, message: validatedTheme.error };
+    const validatedGlobalTemplate = validateGlobalTemplate(parsedGlobalTemplate.value);
+    if (!validatedGlobalTemplate.ok) {
+      return { success: false, message: validatedGlobalTemplate.error };
     }
     const validatedNavigation =
       parsedNavigation.value === undefined
@@ -78,14 +78,14 @@ export async function saveTemplateDraft(
     }
 
     const layoutPayload = validatedLayout.value;
-    const globalThemePayload = validatedTheme.value;
+    const globalTemplatePayload = validatedGlobalTemplate.value;
     const navigationPayload = validatedNavigation?.value;
 
-    // Upsert the Store Configuration, storing the *draft* theme & navigation.
+    // Upsert the Store Configuration, storing the *draft* template & navigation.
     const storeConfig = await prisma.storeConfiguration.upsert({
       where: { storeId: realStoreId },
       update: {
-        draftGlobalTheme: asJson(globalThemePayload),
+        draftGlobalTemplate: asJson(globalTemplatePayload),
         templateId: templateSlug,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         ...(navigationPayload !== undefined
@@ -94,7 +94,7 @@ export async function saveTemplateDraft(
       },
       create: {
         storeId: realStoreId,
-        draftGlobalTheme: asJson(globalThemePayload),
+        draftGlobalTemplate: asJson(globalTemplatePayload),
         templateId: templateSlug,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         draftNavigation: asJson(navigationPayload ?? []),
@@ -126,13 +126,13 @@ export async function saveTemplateDraft(
 
     return { success: true, message: "Draft saved." };
   } catch (error) {
-    console.error("[saveTemplateDraft] Database Error Saving Draft:", error);
+    console.error("[saveTemplateDraftAction] Database Error Saving Draft:", error);
     return { success: false, message: "Failed to save draft." };
   }
 }
 
 // ─── 2. PUBLISH DRAFT → LIVE (promotes every page + theme + navigation) ───
-export async function publishTemplate(templateSlug: string) {
+export async function publishTemplateAction(templateSlug: string) {
   try {
     const auth = await requireAuthUserId();
     if (!auth.ok) {
@@ -161,26 +161,28 @@ export async function publishTemplate(templateSlug: string) {
 
     // Re-validate every stored draft before it reaches the live storefront.
     // Drafts that are empty/null fall back to the live value; non-empty drafts
-    // must pass the same validation as saveTemplateDraft or publish is aborted.
-    const isEmptyTheme =
-      !storeConfig.draftGlobalTheme ||
-      (typeof storeConfig.draftGlobalTheme === "object" &&
-        Object.keys(storeConfig.draftGlobalTheme).length === 0);
+    // must pass the same validation as saveTemplateDraftAction or publish is aborted.
+    const isEmptyGlobalTemplate =
+      !storeConfig.draftGlobalTemplate ||
+      (typeof storeConfig.draftGlobalTemplate === "object" &&
+        Object.keys(storeConfig.draftGlobalTemplate).length === 0);
     const isEmptyNav =
       !Array.isArray(storeConfig.draftNavigation) ||
       storeConfig.draftNavigation.length === 0;
 
-    let themeToPublish: unknown = storeConfig.globalTheme;
+    let globalTemplateToPublish: unknown = storeConfig.globalTemplate;
     let navToPublish: unknown = storeConfig.navigation;
-    if (!isEmptyTheme) {
-      const validatedTheme = validateTheme(storeConfig.draftGlobalTheme);
-      if (!validatedTheme.ok) {
+    if (!isEmptyGlobalTemplate) {
+      const validatedGlobalTemplate = validateGlobalTemplate(
+        storeConfig.draftGlobalTemplate,
+      );
+      if (!validatedGlobalTemplate.ok) {
         return {
           success: false,
-          message: `Cannot publish: ${validatedTheme.error}`,
+          message: `Cannot publish: ${validatedGlobalTemplate.error}`,
         };
       }
-      themeToPublish = validatedTheme.value;
+      globalTemplateToPublish = validatedGlobalTemplate.value;
     }
     if (!isEmptyNav) {
       const validatedNav = validateNavigation(storeConfig.draftNavigation);
@@ -215,7 +217,7 @@ export async function publishTemplate(templateSlug: string) {
     await prisma.storeConfiguration.update({
       where: { id: storeConfig.id },
       data: {
-        globalTheme: asJson(themeToPublish),
+        globalTemplate: asJson(globalTemplateToPublish),
         navigation: asJson(navToPublish),
         templateId: templateSlug,
         schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -262,7 +264,7 @@ export async function publishTemplate(templateSlug: string) {
           hour: "2-digit",
           minute: "2-digit",
         })}`,
-        theme: asJson(storeConfig.draftGlobalTheme),
+        globalTemplate: asJson(storeConfig.draftGlobalTemplate),
         navigation: asJson(storeConfig.draftNavigation),
         pages: publishedPages,
         schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -280,13 +282,13 @@ export async function publishTemplate(templateSlug: string) {
       message: "Design published to your live storefront!",
     };
   } catch (error) {
-    console.error("[publishTemplate] Database Error Publishing:", error);
+    console.error("[publishTemplateAction] Database Error Publishing:", error);
     return { success: false, message: "Failed to publish design." };
   }
 }
 
 // ─── 3. LIST PUBLISHED VERSIONS (for rollback) ───
-export async function getDesignVersions() {
+export async function getDesignVersionsAction() {
   try {
     const auth = await requireAuthUserId();
     if (!auth.ok) return { success: false, message: auth.message, versions: [] };
@@ -316,13 +318,13 @@ export async function getDesignVersions() {
       })),
     };
   } catch (error) {
-    console.error("[getDesignVersions] Failed to fetch versions:", error);
+    console.error("[getDesignVersionsAction] Failed to fetch versions:", error);
     return { success: false, message: "Failed to fetch versions.", versions: [] };
   }
 }
 
 // ─── 4. ROLLBACK TO A PUBLISHED VERSION ───
-export async function rollbackDesign(versionId: string) {
+export async function rollbackDesignAction(versionId: string) {
   try {
     const auth = await requireAuthUserId();
     if (!auth.ok) {
@@ -350,9 +352,12 @@ export async function rollbackDesign(versionId: string) {
       return { success: false, message: "Version not found." };
     }
 
-    // Restore live theme + navigation from the snapshot, migrating any older
-    // snapshot so rollback never reintroduces a stale shape.
-    const restoredTheme = migrateTheme(version.theme, version.schemaVersion);
+    // Restore live global template + navigation from the snapshot, migrating
+    // any older snapshot so rollback never reintroduces a stale shape.
+    const restoredGlobalTemplate = migrateGlobalTemplate(
+      version.globalTemplate,
+      version.schemaVersion,
+    );
     const restoredNav = migrateNavigation(
       version.navigation,
       version.schemaVersion,
@@ -361,7 +366,7 @@ export async function rollbackDesign(versionId: string) {
     await prisma.storeConfiguration.update({
       where: { id: storeConfig.id },
       data: {
-        globalTheme: asJson(restoredTheme),
+        globalTemplate: asJson(restoredGlobalTemplate),
         navigation: asJson(restoredNav),
         schemaVersion: CURRENT_SCHEMA_VERSION,
       },
@@ -412,7 +417,7 @@ export async function rollbackDesign(versionId: string) {
       message: "Rolled back to the selected published version.",
     };
   } catch (error) {
-    console.error("[rollbackDesign] Database Error Rolling Back:", error);
+    console.error("[rollbackDesignAction] Database Error Rolling Back:", error);
     return { success: false, message: "Failed to roll back design." };
   }
 }
@@ -421,7 +426,7 @@ export async function rollbackDesign(versionId: string) {
 // The builder edits a draft that is separate from the live storefront. When a
 // draft exists it takes priority; otherwise fall back to the live values so a
 // fresh store still hydrates the canvas with something.
-export async function getStoreDesign(storeId: string, route: string = "/") {
+export async function getStoreDesignAction(storeId: string, route: string = "/") {
   try {
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: storeId },
@@ -437,10 +442,10 @@ export async function getStoreDesign(storeId: string, route: string = "/") {
       return { theme: null, layout: null, navigation: null };
     }
 
-    const hasDraftTheme =
-      storeConfig.draftGlobalTheme &&
-      typeof storeConfig.draftGlobalTheme === "object" &&
-      Object.keys(storeConfig.draftGlobalTheme).length > 0;
+    const hasDraftGlobalTemplate =
+      storeConfig.draftGlobalTemplate &&
+      typeof storeConfig.draftGlobalTemplate === "object" &&
+      Object.keys(storeConfig.draftGlobalTemplate).length > 0;
     const hasDraftNav =
       Array.isArray(storeConfig.draftNavigation) &&
       storeConfig.draftNavigation.length > 0;
@@ -454,10 +459,10 @@ export async function getStoreDesign(storeId: string, route: string = "/") {
     const pageVersion = page?.schemaVersion ?? storeConfig.schemaVersion;
 
     return {
-      theme: migrateTheme(
-        hasDraftTheme
-          ? storeConfig.draftGlobalTheme
-          : storeConfig.globalTheme,
+      theme: migrateGlobalTemplate(
+        hasDraftGlobalTemplate
+          ? storeConfig.draftGlobalTemplate
+          : storeConfig.globalTemplate,
         storeConfig.schemaVersion,
       ),
       layout: migrateLayout(
@@ -474,7 +479,7 @@ export async function getStoreDesign(storeId: string, route: string = "/") {
       schemaVersion: CURRENT_SCHEMA_VERSION,
     };
   } catch (error) {
-    console.error("[getStoreDesign] Failed to fetch store design:", error);
+    console.error("[getStoreDesignAction] Failed to fetch store design:", error);
     return { theme: null, layout: null, navigation: null };
   }
 }

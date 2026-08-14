@@ -1,7 +1,7 @@
 // src/app/authentication/register/page.tsx
-import Main from "./Main";
+import SignupPage from "./SignupPage";
 
 export default function RegisterPage() {
-  return <Main />;
+  return <SignupPage />;
 }
  

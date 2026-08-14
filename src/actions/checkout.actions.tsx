@@ -14,7 +14,7 @@ import type {
   CouponData,
   OrderItemInput,
   OrderResult,
-} from "@/src/themes/default-template/public/checkout/types";
+} from "@/src/templates/default-template/public/checkout/types";
 
 async function getStoreId(storeSlug: string) {
   const store = await prisma.store.findUnique({

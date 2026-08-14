@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { PublicRegistry } from "@/src/themes/registry";
+import { PublicRegistry } from "@/src/templates/registry";
 import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
 
 interface StorePageProps {

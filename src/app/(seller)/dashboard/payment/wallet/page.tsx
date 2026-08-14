@@ -1,10 +1,10 @@
 import React from 'react'
-import Main from './components/Main'
+import WalletView from './components/WalletPage'
 
 const WalletPage = () => {
   return (
     <div>
-      <Main />
+      <WalletView />
     </div>
   )
 }

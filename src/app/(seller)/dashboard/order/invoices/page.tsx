@@ -1,8 +1,8 @@
 import React from "react";
-import Main from "./components/Main";
+import InvoicesPage from "./components/InvoicesPage";
 
-const InvoicesPage = () => {
-  return <Main />;
+const InvoicesRoute = () => {
+  return <InvoicesPage />;
 };
 
-export default InvoicesPage;
+export default InvoicesRoute;

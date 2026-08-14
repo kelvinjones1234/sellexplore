@@ -2,7 +2,20 @@
 
 import { useStore } from "zustand";
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronDownIcon, ChevronLeftIcon, FilesIcon, LayoutTemplateIcon, MinusIcon, MonitorIcon, PaletteIcon, PlayIcon, PlusIcon, RedoIcon, SmartphoneIcon, UndoIcon } from "@/src/components/icons";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  FilesIcon,
+  LayoutTemplateIcon,
+  MinusIcon,
+  MonitorIcon,
+  PaletteIcon,
+  PlayIcon,
+  PlusIcon,
+  RedoIcon,
+  SmartphoneIcon,
+  UndoIcon,
+} from "@/src/components/icons";
 import { BuilderRegistry } from "@/src/themes/registry";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,15 +29,19 @@ import SectionSidebar from "./utils/SectionSidebar";
 
 // 1. Import the PublishButton we made! (Adjust the path if yours is saved elsewhere)
 import PublishButton from "./PublishButton";
+import { useAutosave, type AutosaveStatus } from "./useAutosave";
 
-const DUMMY_THEME = {
-  colors: {
-    primary: "#f97316",
-    background: "#ffffff",
-    text: "#1f2937",
-  },
-  typography: { heading: "Inter", body: "Inter" },
-};
+// Derive a sensible secondary tone from a chosen hex color (darkens light
+// surfaces, lightens dark surfaces) so the canvas bg/text hierarchy stays
+// readable regardless of the seller's pick.
+function isLightHex(hex: string): boolean {
+  const m = hex.replace("#", "");
+  if (m.length !== 6) return true;
+  const r = parseInt(m.slice(0, 2), 16);
+  const g = parseInt(m.slice(2, 4), 16);
+  const b = parseInt(m.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 145;
+}
 
 type TabType = "templates" | "pages" | "brand" | null;
 
@@ -32,9 +49,19 @@ interface TemplatebuilderProps {
   storeId: string;
   templateId?: string;
   templateName?: string;
+  storeSlug?: string;
+  storeInfo?: {
+    storeName?: string;
+    description?: string;
+    contactEmail?: string;
+    phone?: string;
+    address?: string;
+    logo?: string;
+  };
   initialData: {
     theme: any;
     layout: any;
+    navigation?: any;
   };
 }
 
@@ -42,22 +69,31 @@ export default function Templatebuilder({
   storeId,
   templateId,
   templateName,
+  storeSlug,
+  storeInfo,
   initialData,
 }: TemplatebuilderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const setInitialState = useBuilderStore((state) => state.setInitialState);
+  const setStoreInfo = useBuilderStore((state) => state.setStoreInfo);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [activeTab, setActiveTab] = useState<TabType>("pages");
   const setActiveBreakpoint = useBuilderStore(
     (state) => state.setActiveBreakpoint,
   );
 
+  // Make the seller's saved store details available to canvases (footer etc.).
+  useEffect(() => {
+    if (storeInfo) setStoreInfo(storeInfo);
+  }, [storeInfo, setStoreInfo]);
+
   useEffect(() => {
     setActiveBreakpoint(device);
   }, [device, setActiveBreakpoint]);
 
-  const [activeTemplate, setActiveTemplate] =
-    useState<string>(templateId || "default-template");
+  const [activeTemplate, setActiveTemplate] = useState<string>(
+    templateId || "default-template",
+  );
   const [activePage, setActivePage] = useState<string>("home");
 
   const setSelectedBlockId = useBuilderStore(
@@ -74,9 +110,45 @@ export default function Templatebuilder({
   const [calculatedZoom, setCalculatedZoom] = useState<number>(100);
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
 
+  // Draft autosave: any persisted change is debounced and saved to the
+  // draft columns. PublishButton flushes this before promoting to live.
+  const {
+    status: autosaveStatus,
+    lastSavedAt,
+    flush: flushAutosave,
+  } = useAutosave({
+    storeId,
+    templateId: activeTemplate,
+    activePage,
+    enabled: isHydrated,
+  });
+
   const baseWidth = device === "desktop" ? 1200 : 375;
   const baseHeight = device === "desktop" ? 2000 : 812;
   const zoomPresets = [25, 50, 75, 100, 125, 150];
+
+  // 🟢 NEW: State and Ref for dynamic canvas height
+  const [contentHeight, setContentHeight] = useState(baseHeight);
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  // 🟢 NEW: Reset height baseline when switching devices
+  useEffect(() => {
+    setContentHeight(baseHeight);
+  }, [baseHeight]);
+
+  // 🟢 NEW: ResizeObserver to track exact content height
+  // 🟢 UPDATED: Let the content dictate the height, with a smaller 600px fallback
+  useEffect(() => {
+    if (!canvasRef.current) return;
+    const observer = new ResizeObserver((entries) => {
+      for (let entry of entries) {
+        // Use 600px as a sensible minimum so empty canvases don't vanish
+        setContentHeight(Math.max(600, entry.target.scrollHeight));
+      }
+    });
+    observer.observe(canvasRef.current);
+    return () => observer.disconnect();
+  }, []); // Removed baseHeight dependency
 
   useEffect(() => {
     const handleResize = () => {
@@ -103,7 +175,11 @@ export default function Templatebuilder({
   useEffect(() => {
     // 🟢 Added a check for initialData to prevent crashes
     if (!isHydrated && initialData) {
-      setInitialState(initialData.layout, initialData.theme);
+      setInitialState(
+        initialData.layout,
+        initialData.theme,
+        initialData.navigation,
+      );
       setIsHydrated(true);
     }
   }, [initialData, setInitialState, isHydrated]);
@@ -133,33 +209,22 @@ export default function Templatebuilder({
   const CurrentTheme =
     BuilderRegistry[activeTemplate as keyof typeof BuilderRegistry] ||
     BuilderRegistry["default-template"];
-  const ActiveLayout = CurrentTheme?.BuilderLayout; // ✅ Use BuilderLayout
+  const ActiveLayout = CurrentTheme?.BuilderLayout;
   const ActivePageContent =
     CurrentTheme?.pages?.[activePage as keyof typeof CurrentTheme.pages];
-
-  // if (!isHydrated) {
-  //   return (
-  //     <div className="flex items-center justify-center h-screen w-full bg-[var(--color-bg-primary)]">
-  //       <div className="animate-pulse flex flex-col items-center gap-4">
-  //         <div className="w-8 h-8 border-4 border-gray-300 border-t-[var(--color-brand-primary)] rounded-full animate-spin" />
-  //         <p className="text-sm text-gray-500 font-medium">
-  //           Loading workspace...
-  //         </p>
-  //       </div>
-  //     </div>
-  //   );
-  // }
 
   useEffect(() => {
     if (!isHydrated) {
       // Fallback to empty objects if initialData is null/undefined from the database
       const layoutToLoad = initialData?.layout || {};
       const themeToLoad = initialData?.theme || null;
+      const navigationToLoad = initialData?.navigation || null;
 
-      setInitialState(layoutToLoad, themeToLoad);
+      setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
       setIsHydrated(true);
     }
   }, [initialData, setInitialState, isHydrated]);
+
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-primary)] font-sans overflow-hidden text-[var(--color-text-primary)]">
       {/* ── TOP BAR ── */}
@@ -175,9 +240,10 @@ export default function Templatebuilder({
             <h1 className="text-xs font-bold text-[var(--color-text-primary)] truncate max-w-[100px] sm:max-w-xs">
               {templateName || "Modern Marketplace"}
             </h1>
-            <span className="text-[.6rem] md:text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
-              Unsaved changes
-            </span>
+            <AutosaveIndicator
+              status={autosaveStatus}
+              lastSavedAt={lastSavedAt}
+            />
           </div>
         </div>
 
@@ -220,13 +286,25 @@ export default function Templatebuilder({
             <RedoIcon className="w-4 h-4" />
           </button>
           <div className="w-px h-5 bg-[var(--color-border-default)] hidden sm:block" />
-          <button className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5">
-            <PlayIcon className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline text-xs font-bold">
-              Preview
-            </span>
-          </button>
-          <PublishButton storeId={storeId} templateId={templateId} />
+          {storeSlug && (
+            <Link
+              href={`/${storeSlug}?preview=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5"
+            >
+              <PlayIcon className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline text-xs font-bold">
+                Preview
+              </span>
+            </Link>
+          )}
+          <PublishButton
+            storeId={storeId}
+            templateId={templateId}
+            activePage={activePage}
+            onBeforePublish={flushAutosave}
+          />
         </div>
       </div>
 
@@ -253,40 +331,44 @@ export default function Templatebuilder({
               className="m-auto shrink-0 transition-all duration-300 ease-out relative"
               style={{
                 width: `${baseWidth * (calculatedZoom / 100)}px`,
-                height: `${baseHeight * (calculatedZoom / 100)}px`,
+                // 🟢 UPDATED: Using dynamic contentHeight
+                height: `${contentHeight * (calculatedZoom / 100)}px`,
               }}
             >
               <div
                 id="builder-canvas"
+                ref={canvasRef} // 🟢 UPDATED: Attach the ref
                 className={`
                   @container
                   absolute top-0 left-0 origin-top-left bg-white
                   shadow-[0_4px_30px_rgba(0,0,0,0.1)]
                   transition-all duration-300 ease-out flex flex-col overflow-hidden border-[4px] border-[var(--color-border-strong)]
-                  ${device === "mobile" ? "rounded-[2rem]  shadow-2xl" : "rounded-[2rem] "}
+                  ${device === "mobile" ? "rounded-[2rem] shadow-2xl" : "rounded-[2rem]"}
                 `}
                 style={
                   {
                     width: `${baseWidth}px`,
-                    height: `${baseHeight}px`,
+                    // 🟢 UPDATED: Use the same sensible minimum instead of 2000px
+                    minHeight: "600px",
+                    height: "max-content",
                     transform: `scale(${calculatedZoom / 100})`,
 
-                    // Backgrounds & Surfaces
-                    "--color-bg-surface": DUMMY_THEME.colors.background,
-                    "--color-bg-primary": DUMMY_THEME.colors.background,
-                    "--color-bg-secondary":
-                      DUMMY_THEME.colors.background === "#ffffff"
-                        ? "#f8fafc"
-                        : "#1e293b",
+                    // Backgrounds & Surfaces (from the seller's Brand settings)
+                    "--color-bg-surface": globalBrand.backgroundColor,
+                    "--color-bg-primary": globalBrand.backgroundColor,
+                    "--color-bg-secondary": isLightHex(
+                      globalBrand.backgroundColor,
+                    )
+                      ? "#f1f5f9"
+                      : "#1e293b",
 
                     // Base Typography Colors
-                    "--color-text-primary": DUMMY_THEME.colors.text,
-                    "--color-text-secondary":
-                      DUMMY_THEME.colors.text === "#1f2937"
-                        ? "#4b5563"
-                        : "#94a3b8",
+                    "--color-text-primary": globalBrand.textColor,
+                    "--color-text-secondary": isLightHex(globalBrand.textColor)
+                      ? "#4b5563"
+                      : "#cbd5e1",
 
-                    // 🟢 Dynamic Global Brand Variables
+                    // Dynamic Global Brand Variables
                     "--color-brand-primary": globalBrand.primaryColor,
                     "--color-brand-secondary": globalBrand.secondaryColor,
                     "--font-heading": globalBrand.headingFont,
@@ -294,14 +376,15 @@ export default function Templatebuilder({
                   } as React.CSSProperties
                 }
               >
-                <div className="w-full h-full flex flex-col overflow-y-auto overflow-x-hidden bg-[var(--color-bg-primary)]">
+                {/* 🟢 UPDATED: Removed h-full and overflow-y-auto so the canvas natural stretches */}
+                <div className="w-full min-h-full flex flex-col overflow-x-hidden bg-[var(--color-bg-primary)]">
                   <SnapLinesOverlay />
                   {ActiveLayout ? (
                     <ActiveLayout>
                       {ActivePageContent ? (
                         <ActivePageContent />
                       ) : (
-                        <div className="flex items-center justify-center h-full">
+                        <div className="flex items-center justify-center h-full min-h-[500px]">
                           <h2 className="text-xl font-bold text-[var(--color-text-muted)]">
                             Page "{activePage}" not found
                           </h2>
@@ -309,7 +392,7 @@ export default function Templatebuilder({
                       )}
                     </ActiveLayout>
                   ) : (
-                    <div className="flex items-center justify-center h-full">
+                    <div className="flex items-center justify-center h-full min-h-[500px]">
                       <h2 className="text-xl font-bold text-[var(--color-danger)]">
                         Theme "{activeTemplate}" not found
                       </h2>
@@ -418,5 +501,59 @@ export default function Templatebuilder({
         />
       </nav>
     </div>
+  );
+}
+
+/* =======================
+   AUTOSAVE STATUS INDICATOR
+   Replaces the misleading hardcoded "Unsaved changes" label with the real
+   draft-save state driven by useAutosave.
+======================= */
+function AutosaveIndicator({
+  status,
+  lastSavedAt,
+}: {
+  status: AutosaveStatus;
+  lastSavedAt: number | null;
+}) {
+  const copy: Record<AutosaveStatus, string> = {
+    idle: "Draft",
+    saving: "Saving…",
+    saved: "Draft saved",
+    unsaved: "Unsaved changes",
+    error: "Save failed",
+  };
+
+  const dotColor: Record<AutosaveStatus, string> = {
+    idle: "var(--color-text-muted)",
+    saving: "var(--color-brand-primary)",
+    saved: "#22c55e",
+    unsaved: "var(--color-brand-primary)",
+    error: "var(--color-danger)",
+  };
+
+  const pulse = status === "saving" || status === "unsaved";
+
+  const relativeTime =
+    status === "saved" && lastSavedAt
+      ? ` · ${Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000))}s ago`
+      : "";
+
+  return (
+    <span
+      className="flex items-center gap-1 text-[.6rem] md:text-xs text-[var(--color-text-muted)]"
+      title={
+        status === "saved" && lastSavedAt
+          ? new Date(lastSavedAt).toLocaleString()
+          : copy[status]
+      }
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full inline-block ${pulse ? "animate-pulse" : ""}`}
+        style={{ backgroundColor: dotColor[status] }}
+      />
+      {copy[status]}
+      {relativeTime}
+    </span>
   );
 }

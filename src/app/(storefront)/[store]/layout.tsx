@@ -4,12 +4,15 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/src/lib/auth";
 import { PublicRegistry } from "@/src/themes/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/themes/default-template/public/QuickViewContext";
 import { CartDrawerProvider } from "@/src/themes/default-template/public/CartDrawerContext";
+import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
+import { migrateNavigation, migrateTheme } from "@/src/lib/schema-version";
 import MaintenancePage from "./maintenance";
 
 interface StoreLayoutProps {
@@ -30,8 +33,6 @@ interface NavItem {
   label: string;
   href: string;
 }
-
-type StoredNavigation = { navigation?: NavItem[] };
 
 export async function generateMetadata({
   params,
@@ -64,16 +65,57 @@ export default async function PublicStoreLayout({
 
   if (!storeData) notFound();
 
-  const globalTheme = (storeData.configuration?.globalTheme ?? {}) as GlobalTheme;
-  const templateId = storeData.configuration?.templateId || "default-template";
+  // Draft preview: ?preview=1 lets the owner (and only the owner) inspect the
+  // unpublished draft — draft theme + navigation — instead of the live ones.
+  // The query string is surfaced here via a header set by src/proxy.ts because
+  // Next.js does not pass searchParams to layouts.
+  const requestHeaders = await headers();
+  const isDraftPreview = await isPreviewRequest(
+    storeData,
+    requestHeaders.get("x-draft-preview") ?? undefined,
+  );
 
+  const config = (storeData.configuration ?? {}) as {
+    draftGlobalTheme?: unknown;
+    draftNavigation?: unknown;
+    globalTheme?: unknown;
+    navigation?: unknown;
+    templateId?: string;
+    schemaVersion?: number;
+  };
+
+  const schemaVersion = config.schemaVersion;
+
+  const globalTheme = migrateTheme(
+    isDraftPreview
+      ? pickDraftOrLive(config.draftGlobalTheme, config.globalTheme ?? {})
+      : config.globalTheme ?? {},
+    schemaVersion,
+  ) as GlobalTheme;
+  const templateId = config?.templateId || "default-template";
+
+  const storedNav = migrateNavigation(
+    (isDraftPreview
+      ? pickDraftOrLiveArray(
+          config.draftNavigation as { label: string; href: string }[] | undefined,
+          Array.isArray(config.navigation)
+            ? (config.navigation as { label: string; href: string }[])
+            : [],
+        )
+      : Array.isArray(config.navigation)
+        ? (config.navigation as { label: string; href: string }[])
+        : []) as NavItem[],
+    schemaVersion,
+  );
   const navItems =
-    (storeData.configuration as unknown as StoredNavigation)?.navigation || [
-      { label: "Home", href: "/" },
-      { label: "Store", href: "/store" },
-      { label: "About", href: "/about" },
-      { label: "Contact", href: "/contact" },
-    ];
+    storedNav.length > 0
+      ? storedNav
+      : [
+          { label: "Home", href: "/" },
+          { label: "Store", href: "/store" },
+          { label: "About", href: "/about" },
+          { label: "Contact", href: "/contact" },
+        ];
 
   const themeStyles = {
     "--color-bg-primary": globalTheme.backgroundColor || "#ffffff",
@@ -127,6 +169,20 @@ export default async function PublicStoreLayout({
           />
           Maintenance mode is on — this is a preview. Visitors see an offline
           page. Click to manage.
+        </Link>
+      )}
+
+      {isDraftPreview && (
+        <Link
+          href={`/${resolvedParams.store}`}
+          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border-b border-[var(--color-brand-primary)]/20 hover:bg-[var(--color-brand-primary)]/15 transition-colors"
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full animate-pulse"
+            style={{ backgroundColor: "var(--color-brand-primary)" }}
+          />
+          Draft preview — you are viewing unpublished changes. Click to exit
+          preview.
         </Link>
       )}
       <QuickViewProvider>

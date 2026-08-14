@@ -5,6 +5,7 @@ import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { makeUniqueProductSlug } from "@/src/lib/product-slug";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -112,10 +113,17 @@ export async function duplicateProductAction(productId: string) {
       throw new Error("Product not found or unauthorized");
     }
 
-    // 2. Create the copy
+    // 2. Create the copy (duplicate gets its own unique slug)
+    const duplicateSlug = await makeUniqueProductSlug(
+      prisma,
+      storeId,
+      `${originalProduct.name} (Copy)`,
+    );
+
     const duplicatedProduct = await prisma.product.create({
       data: {
         name: `${originalProduct.name} (Copy)`,
+        slug: duplicateSlug,
         description: originalProduct.description,
         price: originalProduct.price,
         discountPrice: originalProduct.discountPrice,
@@ -280,11 +288,18 @@ export async function updateProductAction(formData: FormData) {
       }
     }
 
+    // If the name changed, keep the public URL slug in sync (unique per store).
+    let nextSlug = existingProduct.slug;
+    if (existingProduct.name !== name) {
+      nextSlug = await makeUniqueProductSlug(prisma, storeId, name, id);
+    }
+
     // 2. Perform the database update for primitive fields
     await prisma.product.update({
       where: { id },
       data: {
         name,
+        slug: nextSlug,
         description,
         price,
         quantity,

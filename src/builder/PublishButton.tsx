@@ -1,52 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { saveTemplateConfiguration } from "@/src/actions/template.actions";
+import { publishTemplate } from "@/src/actions/template.actions";
 import { SaveIcon } from "@/src/components/icons";
-import { sanitizePayload } from "./utils/Sanitize";
 
-interface PublishButtonProps { 
+interface PublishButtonProps {
   storeId: string;
   templateId?: string;
+  activePage?: string;
+  onBeforePublish?: () => Promise<void>;
 }
 
-export default function PublishButton({ storeId, templateId }: PublishButtonProps) {
+export default function PublishButton({
+  templateId,
+  onBeforePublish,
+}: PublishButtonProps) {
   const [isPublishing, setIsPublishing] = useState(false);
 
   const handlePublish = async () => {
     setIsPublishing(true);
 
     try {
-      const rawState = useBuilderStore.getState();
-      const cleanState = JSON.parse(JSON.stringify(rawState));
+      // 1. Flush any pending autosave so the latest draft is in the DB.
+      if (onBeforePublish) await onBeforePublish();
 
-      // 1. Extract the theme payload
-      const themePayload = cleanState.globalBrand;
-
-      // 2. Delete temporary UI states
-      delete cleanState.selectedBlockId;
-      delete cleanState.selectedSectionId;
-      delete cleanState.isEditingText;
-      delete cleanState.activeSnapLines;
-
-      // 3. Delete globalBrand from layout so it isn't duplicated
-      delete cleanState.globalBrand;
-
-      // 4. Sanitize
-      const sanitizedLayout = sanitizePayload(cleanState);
-      const sanitizedTheme = sanitizePayload(themePayload);
-
-      // 5. Send to server
-      await saveTemplateConfiguration(
+      // 2. Promote draft -> live for every page + theme + navigation, and
+      // record a version snapshot for rollback.
+      const result = await publishTemplate(
         templateId || "default-template",
-        "/",
-        "Home",
-        JSON.stringify(sanitizedLayout || {}),
-        JSON.stringify(sanitizedTheme || {}),
       );
 
-      alert("Successfully published to your live storefront!");
+      if (result.success) {
+        alert(result.message);
+      } else {
+        alert(result.message);
+      }
     } catch (error) {
       console.error("Publishing failed:", error);
       alert("Error publishing template. Check the console.");

@@ -170,7 +170,7 @@ const GalleryCard = ({
           : "hover:ring-1 hover:ring-[var(--color-brand-primary)]"
       }`}
     >
-      <div className="absolute inset-0 bg-[var(--color-bg-secondary)] pointer-events-none">
+      <div className="absolute inset-0 bg-[#f1f5f9] pointer-events-none">
         {images.map((img: string, idx: number) => {
           const isActive = idx === currentIndex;
           const isKenBurns = animationStyle === "ken-burns";
@@ -178,7 +178,7 @@ const GalleryCard = ({
 
           // Standard tailwind classes for all images
           let className =
-            "absolute inset-0 object-cover w-full h-full transform-gpu bg-[var(--color-bg-secondary)] ";
+            "absolute inset-0 object-cover w-full h-full transform-gpu bg-[#f1f5f9] ";
           let inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
 
           if (isAnimated) {
@@ -246,7 +246,7 @@ export default function AboutCanvas({
     (heroProps.overlayStyle as keyof typeof OVERLAY_PRESETS) || "frosted-glass";
 
   return (
-    <div className="@container w-full h-full min-h-screen bg-[var(--color-bg-primary)] pb-24 transition-all">
+    <div className="@container w-full h-full min-h-screen bg-white pb-24 transition-all">
       {/* ────── 1. HERO SECTION ────── */}
       <div
         onClick={(e) => {
@@ -255,7 +255,7 @@ export default function AboutCanvas({
           setSelectedBlockId(null);
           setIsEditingText(false);
         }}
-        className={`relative w-full h-[35vh] min-h-[300px] @lg:h-[45vh] flex items-center justify-center overflow-hidden bg-[var(--color-bg-secondary)] cursor-pointer transition-all ${
+        className={`relative w-full h-[35vh] min-h-[300px] @lg:h-[45vh] flex items-center justify-center overflow-hidden bg-[#f1f5f9] cursor-pointer transition-all ${
           selectedSectionId === heroSectionId
             ? "ring-2 ring-blue-500 ring-inset"
             : ""
@@ -295,7 +295,7 @@ export default function AboutCanvas({
             id={`${heroSectionId}-intro`}
             as="h2"
             defaultText={store.about_store}
-            className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight block"
+            className="text-2xl @md:text-3xl @lg:text-4xl text-[#1f2937] leading-snug @lg:leading-tight tracking-tight block"
             resizable={true}
             minWidth={300}
             maxWidth={900}
@@ -315,7 +315,7 @@ export default function AboutCanvas({
         </div>
 
         {/* ────── 4. WHAT WE OFFER SECTION ────── */}
-        <div className="mt-20 @lg:mt-32 pt-12 border-t border-[var(--color-border-default)]">
+        <div className="mt-20 @lg:mt-32 pt-12 border-t border-[#e5e7eb]">
           <div className="grid grid-cols-1 @md:grid-cols-12 gap-8 @lg:gap-16">
             {/* Left Sidebar (Titles) */}
             <div className="@md:col-span-4 flex flex-col gap-2">
@@ -323,14 +323,14 @@ export default function AboutCanvas({
                 id={`${heroSectionId}-challenge-label`}
                 as="span"
                 defaultText="The Challenge"
-                className="text-xs uppercase tracking-widest text-[var(--color-text-muted)] block"
+                className="text-xs uppercase tracking-widest text-[#9ca3af] block"
                 resizable={false}
               />
               <EditableText
                 id={`${heroSectionId}-offer-title`}
                 as="h3"
                 defaultText="What We Offer"
-                className="text-3xl @lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight block"
+                className="text-3xl @lg:text-4xl text-[#1f2937] tracking-tight leading-tight block"
                 resizable={true}
                 minWidth={150}
               />
@@ -342,7 +342,7 @@ export default function AboutCanvas({
                 id={`${heroSectionId}-offer-desc`}
                 as="p"
                 defaultText={store.description}
-                className="text-xl @lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight block"
+                className="text-xl @lg:text-2xl text-[#1f2937] leading-relaxed tracking-tight block"
                 resizable={true}
                 minWidth={250}
                 maxWidth={800}
@@ -351,7 +351,7 @@ export default function AboutCanvas({
                 id={`${heroSectionId}-offer-story`}
                 as="p"
                 defaultText={store.story}
-                className="text-sm @lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl block"
+                className="text-sm @lg:text-base text-[#4b5563] leading-loose max-w-3xl block"
                 resizable={true}
                 minWidth={250}
                 maxWidth={800}

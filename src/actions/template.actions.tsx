@@ -1,24 +1,38 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { requireAuthUserId } from "@/src/lib/server-auth";
+import {
+  parsePayloadJson,
+  validateLayout,
+  validateNavigation,
+  validateTheme,
+} from "@/src/lib/validate-payload";
+import { CURRENT_SCHEMA_VERSION, migrateLayout, migrateNavigation, migrateTheme } from "@/src/lib/schema-version";
 
-// ─── 1. SAVE STORE CONFIGURATION (Seller saving their design) ───
-export async function saveTemplateConfiguration(
+// Prisma types JsonValue includes null, but the write-side InputJsonValue does
+// not, so values read back from Json columns need a cast when written again.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const asJson = (value: unknown): any => value as any;
+
+// ─── 1. SAVE STORE DRAFT (Seller saving their in-progress design) ───
+// The builder autosaves to draft fields; nothing reaches the live storefront
+// until the seller publishes.
+export async function saveTemplateDraft(
   templateSlug: string,
   route: string,
   pageName: string,
   layoutPayloadStr: string,
   globalThemePayloadStr: string,
+  navigationPayloadStr?: string,
 ) {
   try {
-    // 1. Authenticate using NextAuth v4 securely on the server
     const auth = await requireAuthUserId();
     if (!auth.ok) {
       return { success: false, message: auth.message };
     }
 
-    // 2. Find the actual Store belonging to this user
     const userStore = await prisma.store.findFirst({
       where: { ownerId: auth.userId },
     });
@@ -32,24 +46,62 @@ export async function saveTemplateConfiguration(
 
     const realStoreId = userStore.id;
 
-    const layoutPayload = JSON.parse(layoutPayloadStr);
-    const globalThemePayload = JSON.parse(globalThemePayloadStr);
+    // Server-side validation of everything the client sends. The builder also
+    // sanitizes client-side, but that can be bypassed by calling this action
+    // directly, so every payload is re-checked here at the trust boundary.
+    const parsedLayout = parsePayloadJson(layoutPayloadStr, "Layout");
+    if (!parsedLayout.ok) return { success: false, message: parsedLayout.error };
+    const parsedTheme = parsePayloadJson(globalThemePayloadStr, "Theme");
+    if (!parsedTheme.ok) return { success: false, message: parsedTheme.error };
+    const parsedNavigation =
+      navigationPayloadStr === undefined || navigationPayloadStr === null
+        ? { ok: true as const, value: undefined }
+        : parsePayloadJson<unknown>(navigationPayloadStr, "Navigation");
+    if (!parsedNavigation.ok) {
+      return { success: false, message: parsedNavigation.error };
+    }
 
-    // 3. Upsert the Store Configuration to save the global theme & link the template used
+    const validatedLayout = validateLayout(parsedLayout.value);
+    if (!validatedLayout.ok) {
+      return { success: false, message: validatedLayout.error };
+    }
+    const validatedTheme = validateTheme(parsedTheme.value);
+    if (!validatedTheme.ok) {
+      return { success: false, message: validatedTheme.error };
+    }
+    const validatedNavigation =
+      parsedNavigation.value === undefined
+        ? undefined
+        : validateNavigation(parsedNavigation.value);
+    if (validatedNavigation && !validatedNavigation.ok) {
+      return { success: false, message: validatedNavigation.error };
+    }
+
+    const layoutPayload = validatedLayout.value;
+    const globalThemePayload = validatedTheme.value;
+    const navigationPayload = validatedNavigation?.value;
+
+    // Upsert the Store Configuration, storing the *draft* theme & navigation.
     const storeConfig = await prisma.storeConfiguration.upsert({
       where: { storeId: realStoreId },
       update: {
-        globalTheme: globalThemePayload,
-        templateId: templateSlug, // Save the template slug (registry key) they started from
+        draftGlobalTheme: asJson(globalThemePayload),
+        templateId: templateSlug,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        ...(navigationPayload !== undefined
+          ? { draftNavigation: asJson(navigationPayload) }
+          : {}),
       },
       create: {
         storeId: realStoreId,
-        globalTheme: globalThemePayload,
+        draftGlobalTheme: asJson(globalThemePayload),
         templateId: templateSlug,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        draftNavigation: asJson(navigationPayload ?? []),
       },
     });
 
-    // 4. Upsert the specific Store Page layout for this route
+    // Upsert the specific Store Page *draft* layout for this route.
     await prisma.storePage.upsert({
       where: {
         storeConfigurationId_route: {
@@ -58,31 +110,319 @@ export async function saveTemplateConfiguration(
         },
       },
       update: {
-        layout: layoutPayload,
+        draftLayout: asJson(layoutPayload),
         name: pageName,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
       },
       create: {
         storeConfigurationId: storeConfig.id,
         route: route,
         name: pageName,
-        layout: layoutPayload,
+        layout: asJson(layoutPayload),
+        draftLayout: asJson(layoutPayload),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
       },
     });
 
-    return { success: true, message: "Store design saved successfully!" };
+    return { success: true, message: "Draft saved." };
   } catch (error) {
-    console.error(
-      "[saveTemplateConfiguration] Database Error Saving Store Design:",
-      error,
-    );
-    return { success: false, message: "Failed to save store design." };
+    console.error("[saveTemplateDraft] Database Error Saving Draft:", error);
+    return { success: false, message: "Failed to save draft." };
   }
 }
 
-// ─── 2. FETCH STORE DESIGN (For rendering the live store or builder) ───
+// ─── 2. PUBLISH DRAFT → LIVE (promotes every page + theme + navigation) ───
+export async function publishTemplate(templateSlug: string) {
+  try {
+    const auth = await requireAuthUserId();
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
+    const userStore = await prisma.store.findFirst({
+      where: { ownerId: auth.userId },
+    });
+
+    if (!userStore) {
+      return {
+        success: false,
+        message: "You must create a store before publishing a design!",
+      };
+    }
+
+    const storeConfig = await prisma.storeConfiguration.findUnique({
+      where: { storeId: userStore.id },
+      include: { pages: true },
+    });
+
+    if (!storeConfig) {
+      return { success: false, message: "No draft found to publish." };
+    }
+
+    // Re-validate every stored draft before it reaches the live storefront.
+    // Drafts that are empty/null fall back to the live value; non-empty drafts
+    // must pass the same validation as saveTemplateDraft or publish is aborted.
+    const isEmptyTheme =
+      !storeConfig.draftGlobalTheme ||
+      (typeof storeConfig.draftGlobalTheme === "object" &&
+        Object.keys(storeConfig.draftGlobalTheme).length === 0);
+    const isEmptyNav =
+      !Array.isArray(storeConfig.draftNavigation) ||
+      storeConfig.draftNavigation.length === 0;
+
+    let themeToPublish: unknown = storeConfig.globalTheme;
+    let navToPublish: unknown = storeConfig.navigation;
+    if (!isEmptyTheme) {
+      const validatedTheme = validateTheme(storeConfig.draftGlobalTheme);
+      if (!validatedTheme.ok) {
+        return {
+          success: false,
+          message: `Cannot publish: ${validatedTheme.error}`,
+        };
+      }
+      themeToPublish = validatedTheme.value;
+    }
+    if (!isEmptyNav) {
+      const validatedNav = validateNavigation(storeConfig.draftNavigation);
+      if (!validatedNav.ok) {
+        return {
+          success: false,
+          message: `Cannot publish: ${validatedNav.error}`,
+        };
+      }
+      navToPublish = validatedNav.value;
+    }
+
+    const validatedPageLayouts = new Map<string, unknown>();
+    for (const page of storeConfig.pages) {
+      const isEmptyLayout =
+        !page.draftLayout ||
+        (typeof page.draftLayout === "object" &&
+          !Array.isArray(page.draftLayout) &&
+          Object.keys(page.draftLayout).length === 0);
+      if (isEmptyLayout) continue;
+      const validated = validateLayout(page.draftLayout);
+      if (!validated.ok) {
+        return {
+          success: false,
+          message: `Cannot publish: invalid layout on "${page.name}". ${validated.error}`,
+        };
+      }
+      validatedPageLayouts.set(page.route, validated.value);
+    }
+
+    // Promote draft fields to their live counterparts.
+    await prisma.storeConfiguration.update({
+      where: { id: storeConfig.id },
+      data: {
+        globalTheme: asJson(themeToPublish),
+        navigation: asJson(navToPublish),
+        templateId: templateSlug,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      },
+    });
+
+    // Promote each page's draft layout (using the sanitized, validated value
+    // so unknown keys never reach the live storefront). Pages with an empty
+    // draft are left untouched so a fresh store's live layout isn't erased.
+    const publishedPages = storeConfig.pages
+      .filter((page) => validatedPageLayouts.has(page.route))
+      .map((page) => ({
+        route: page.route,
+        name: page.name,
+        layout: asJson(validatedPageLayouts.get(page.route)),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      }));
+
+    for (const page of publishedPages) {
+      await prisma.storePage.update({
+        where: {
+          storeConfigurationId_route: {
+            storeConfigurationId: storeConfig.id,
+            route: page.route,
+          },
+        },
+        data: {
+          layout: page.layout,
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        },
+      });
+    }
+
+    // Record a snapshot for rollback.
+    const now = new Date();
+    await prisma.designVersion.create({
+      data: {
+        storeConfigurationId: storeConfig.id,
+        name: `Published ${now.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })} · ${now.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`,
+        theme: asJson(storeConfig.draftGlobalTheme),
+        navigation: asJson(storeConfig.draftNavigation),
+        pages: publishedPages,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      },
+    });
+
+    // The live storefront changed: purge any cached rendering of the store.
+    // The storefront is served both at /[slug] and (via the proxy) subdomains,
+    // both of which resolve to the /[store] route group that revalidatePath
+    // covers. Draft-only changes never need this — previews always read fresh.
+    revalidatePath(`/${userStore.slug}`);
+
+    return {
+      success: true,
+      message: "Design published to your live storefront!",
+    };
+  } catch (error) {
+    console.error("[publishTemplate] Database Error Publishing:", error);
+    return { success: false, message: "Failed to publish design." };
+  }
+}
+
+// ─── 3. LIST PUBLISHED VERSIONS (for rollback) ───
+export async function getDesignVersions() {
+  try {
+    const auth = await requireAuthUserId();
+    if (!auth.ok) return { success: false, message: auth.message, versions: [] };
+
+    const userStore = await prisma.store.findFirst({
+      where: { ownerId: auth.userId },
+    });
+    if (!userStore) return { success: true, versions: [] };
+
+    const storeConfig = await prisma.storeConfiguration.findUnique({
+      where: { storeId: userStore.id },
+    });
+    if (!storeConfig) return { success: true, versions: [] };
+
+    const versions = await prisma.designVersion.findMany({
+      where: { storeConfigurationId: storeConfig.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, name: true, createdAt: true },
+    });
+
+    return {
+      success: true,
+      versions: versions.map((v) => ({
+        id: v.id,
+        name: v.name,
+        createdAt: v.createdAt.toISOString(),
+      })),
+    };
+  } catch (error) {
+    console.error("[getDesignVersions] Failed to fetch versions:", error);
+    return { success: false, message: "Failed to fetch versions.", versions: [] };
+  }
+}
+
+// ─── 4. ROLLBACK TO A PUBLISHED VERSION ───
+export async function rollbackDesign(versionId: string) {
+  try {
+    const auth = await requireAuthUserId();
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
+    const userStore = await prisma.store.findFirst({
+      where: { ownerId: auth.userId },
+    });
+    if (!userStore) {
+      return { success: false, message: "Store not found." };
+    }
+
+    const storeConfig = await prisma.storeConfiguration.findUnique({
+      where: { storeId: userStore.id },
+    });
+    if (!storeConfig) {
+      return { success: false, message: "No configuration found." };
+    }
+
+    const version = await prisma.designVersion.findFirst({
+      where: { id: versionId, storeConfigurationId: storeConfig.id },
+    });
+    if (!version) {
+      return { success: false, message: "Version not found." };
+    }
+
+    // Restore live theme + navigation from the snapshot, migrating any older
+    // snapshot so rollback never reintroduces a stale shape.
+    const restoredTheme = migrateTheme(version.theme, version.schemaVersion);
+    const restoredNav = migrateNavigation(
+      version.navigation,
+      version.schemaVersion,
+    );
+
+    await prisma.storeConfiguration.update({
+      where: { id: storeConfig.id },
+      data: {
+        globalTheme: asJson(restoredTheme),
+        navigation: asJson(restoredNav),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      },
+    });
+
+    // Restore each page's live layout from the snapshot.
+    const pages = (version.pages as Array<{
+      route: string;
+      name: string;
+      layout: unknown;
+      schemaVersion?: number;
+    }>) || [];
+
+    for (const page of pages) {
+      const restoredLayout = migrateLayout(
+        page.layout,
+        page.schemaVersion ?? version.schemaVersion,
+      );
+      await prisma.storePage.upsert({
+        where: {
+          storeConfigurationId_route: {
+            storeConfigurationId: storeConfig.id,
+            route: page.route,
+          },
+        },
+        update: {
+          layout: asJson(restoredLayout),
+          name: page.name,
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        },
+        create: {
+          storeConfigurationId: storeConfig.id,
+          route: page.route,
+          name: page.name,
+          layout: asJson(restoredLayout),
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        },
+      });
+    }
+
+    // The live storefront changed: purge any cached rendering of the store.
+    // Rollback writes straight to the live columns, so the same invalidation
+    // as publish is required for the change to be visible.
+    revalidatePath(`/${userStore.slug}`);
+
+    return {
+      success: true,
+      message: "Rolled back to the selected published version.",
+    };
+  } catch (error) {
+    console.error("[rollbackDesign] Database Error Rolling Back:", error);
+    return { success: false, message: "Failed to roll back design." };
+  }
+}
+
+// ─── 5. FETCH STORE DESIGN (For rendering the builder — returns drafts) ───
+// The builder edits a draft that is separate from the live storefront. When a
+// draft exists it takes priority; otherwise fall back to the live values so a
+// fresh store still hydrates the canvas with something.
 export async function getStoreDesign(storeId: string, route: string = "/") {
   try {
-    // Fetch the store configuration and include ONLY the requested page route
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: storeId },
       include: {
@@ -93,18 +433,48 @@ export async function getStoreDesign(storeId: string, route: string = "/") {
       },
     });
 
-    // If no config exists yet, return nulls safely
     if (!storeConfig) {
-      return { theme: null, layout: null };
+      return { theme: null, layout: null, navigation: null };
     }
 
+    const hasDraftTheme =
+      storeConfig.draftGlobalTheme &&
+      typeof storeConfig.draftGlobalTheme === "object" &&
+      Object.keys(storeConfig.draftGlobalTheme).length > 0;
+    const hasDraftNav =
+      Array.isArray(storeConfig.draftNavigation) &&
+      storeConfig.draftNavigation.length > 0;
+
+    const page = storeConfig.pages[0];
+    const hasDraftLayout =
+      page?.draftLayout &&
+      typeof page.draftLayout === "object" &&
+      Object.keys(page.draftLayout).length > 0;
+
+    const pageVersion = page?.schemaVersion ?? storeConfig.schemaVersion;
+
     return {
-      theme: storeConfig.globalTheme,
-      layout: storeConfig.pages[0]?.layout || null,
+      theme: migrateTheme(
+        hasDraftTheme
+          ? storeConfig.draftGlobalTheme
+          : storeConfig.globalTheme,
+        storeConfig.schemaVersion,
+      ),
+      layout: migrateLayout(
+        hasDraftLayout ? page?.draftLayout : page?.layout || null,
+        pageVersion,
+      ),
+      navigation: migrateNavigation(
+        hasDraftNav
+          ? storeConfig.draftNavigation
+          : storeConfig.navigation || null,
+        storeConfig.schemaVersion,
+      ),
       templateId: storeConfig.templateId,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
     };
   } catch (error) {
     console.error("[getStoreDesign] Failed to fetch store design:", error);
-    return { theme: null, layout: null };
+    return { theme: null, layout: null, navigation: null };
   }
 }

@@ -28,6 +28,18 @@ export default withAuth(
     const url = req.nextUrl;
     const hostname = req.headers.get("host") || "";
 
+    // Surface ?preview=1 to server components (layouts don't receive
+    // searchParams) by injecting a request header the layout can read.
+    let requestHeaders = req.headers;
+    if (url.searchParams.get("preview") === "1") {
+      requestHeaders = new Headers(requestHeaders);
+      requestHeaders.set("x-draft-preview", "1");
+    }
+    const withPreview = () =>
+      requestHeaders === req.headers
+        ? NextResponse.next()
+        : NextResponse.next({ request: { headers: requestHeaders } });
+
     // Rate limit login/signup API callbacks before anything else.
     if (req.method === "POST" && url.pathname.startsWith("/api/auth")) {
       const ip =
@@ -74,6 +86,7 @@ export default withAuth(
       // Rewrite the request internally to /[subdomain]/...
       return NextResponse.rewrite(
         new URL(`/${subdomain}${url.pathname}${url.search}`, req.url),
+        { request: { headers: requestHeaders } },
       );
     }
 
@@ -99,7 +112,7 @@ export default withAuth(
           userRole === "SUPER_ADMIN" ? "/admin/dashboard" : "/dashboard";
         return NextResponse.redirect(new URL(redirectTo, req.url));
       }
-      return NextResponse.next();
+      return withPreview();
     }
 
     // Protect Admin Routes
@@ -110,7 +123,7 @@ export default withAuth(
       if (userRole !== "SUPER_ADMIN") {
         return NextResponse.redirect(new URL("/dashboard", req.url));
       }
-      return NextResponse.next();
+      return withPreview();
     }
 
     // Protect Seller Routes
@@ -121,10 +134,10 @@ export default withAuth(
       if (userRole === "SUPER_ADMIN") {
         return NextResponse.redirect(new URL("/admin/dashboard", req.url));
       }
-      return NextResponse.next();
+      return withPreview();
     }
 
-    return NextResponse.next();
+    return withPreview();
   },
   {
     callbacks: {

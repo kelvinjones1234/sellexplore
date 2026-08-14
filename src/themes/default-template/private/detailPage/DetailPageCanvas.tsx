@@ -1,6 +1,7 @@
 import React from "react";
-import { ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { Product } from "../../public/product";
+import ProductCardCanvas from "../ProductCardCanvas";
 
 // --- MOCK DATA (builder preview only) ---
 const MOCK_PRODUCT: Product = {
@@ -124,33 +125,33 @@ export default function ProductDetailCanvas({
   const mainImage = product.images[0]?.image || "/placeholder.png";
 
   return (
-    <div className="relative w-full min-h-screen bg-[var(--color-bg-primary)] pb-12 pt-[8rem]">
+    <div className="relative w-full bg-white pb-10 pt-[8rem]">
       <div className="w-full px-4">
-        <div className="max-w-[1200px] mx-auto w-full flex flex-col lg:flex-row gap-8 lg:gap-12">
+        <div className="max-w-[1200px] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
           {/* LEFT – IMAGES */}
-          <div className="relative bg-[var(--color-bg-surface)] py-6 flex-1 lg:w-1/2">
+          <div className="relative bg-[#f8fbfd] py-6 flex-1 @lg:w-1/2">
             {product.images.length > 1 && (
               <>
                 <button
                   aria-label="Previous image"
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg-surface)] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
                 >
-                  <ChevronLeftIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
+                  <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
                 <button
                   aria-label="Next image"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg-surface)] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
                 >
-                  <ChevronRightIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
+                  <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
               </>
             )}
 
-            <div className="rounded-2xl overflow-hidden shadow-sm bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)]">
+            <div className="rounded-2xl overflow-hidden shadow-sm bg-[#f1f5f9] border border-[#e5e7eb]">
               <img
                 src={mainImage}
                 alt={product.name}
-                className="w-full h-[350px] lg:h-[500px] object-cover"
+                className="w-full h-[350px] @lg:h-[500px] object-cover"
               />
             </div>
 
@@ -162,7 +163,7 @@ export default function ProductDetailCanvas({
                     className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all cursor-default shrink-0 ${
                       idx === 0
                         ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
-                        : "border-[var(--color-border-default)] opacity-70"
+                        : "border-[#e5e7eb] opacity-70"
                     }`}
                   >
                     <img
@@ -177,10 +178,10 @@ export default function ProductDetailCanvas({
           </div>
 
           {/* RIGHT – DETAILS */}
-          <div className="py-2 lg:py-6 space-y-6 flex-1 lg:w-1/2 flex flex-col">
-            <div className="space-y-1 lg:space-y-2 text-[var(--color-text-primary)]">
+          <div className="py-2 @lg:py-6 space-y-6 flex-1 @lg:w-1/2 flex flex-col">
+            <div className="space-y-1 @lg:space-y-2 text-[#1f2937]">
               <h1
-                className="text-2xl lg:text-3xl font-bold capitalize text-[var(--color-text-primary)] tracking-tight"
+                className="text-2xl @lg:text-3xl font-bold capitalize text-[#1f2937] tracking-tight"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               >
                 {product.name}
@@ -191,10 +192,10 @@ export default function ProductDetailCanvas({
                 </span>
                 {discountPrice !== null && (
                   <>
-                    <span className="text-sm text-[var(--color-text-muted)] line-through">
+                    <span className="text-sm text-[#9ca3af] line-through">
                       ₦ {price.toLocaleString()}
                     </span>
-                    <span className="bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider">
+                    <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider">
                       {discountPercent}% OFF
                     </span>
                   </>
@@ -202,19 +203,19 @@ export default function ProductDetailCanvas({
               </div>
             </div>
 
-            <div className="space-y-3 pt-4 border-t border-[var(--color-border-default)]">
+            <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
               {product.colors && product.colors.length > 0 && (
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                <div className="text-sm font-medium text-[#1f2937]">
                   Color —{" "}
-                  <span className="text-[var(--color-text-secondary)]">
+                  <span className="text-[#4b5563]">
                     {product.colors.join(", ")}
                   </span>
                 </div>
               )}
               {product.length && (
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                <div className="text-sm font-medium text-[#1f2937]">
                   Length —{" "}
-                  <span className="text-[var(--color-text-secondary)]">
+                  <span className="text-[#4b5563]">
                     {product.length}
                   </span>
                 </div>
@@ -233,12 +234,12 @@ export default function ProductDetailCanvas({
             {product.description && (
               <div className="space-y-2 pt-4">
                 <h3
-                  className="text-sm font-bold text-[var(--color-text-primary)] uppercase tracking-wider"
+                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                 >
                   Description
                 </h3>
-                <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
+                <p className="text-sm text-[#4b5563] leading-relaxed">
                   {product.description}
                 </p>
               </div>
@@ -247,7 +248,7 @@ export default function ProductDetailCanvas({
             <div className="space-y-3 pt-4">
               <div className="flex items-center justify-between">
                 <h3
-                  className="text-sm font-bold text-[var(--color-text-primary)] uppercase tracking-wider"
+                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                 >
                   Options
@@ -258,7 +259,7 @@ export default function ProductDetailCanvas({
                   </span>
                 )}
               </div>
-              <div className="w-full flex items-center justify-between p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-strong)] rounded-xl cursor-default">
+              <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-xl cursor-default">
                 <div className="flex items-center gap-3">
                   <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
                     <div className="bg-slate-300 rounded-sm"></div>
@@ -266,12 +267,12 @@ export default function ProductDetailCanvas({
                     <div className="bg-slate-500 rounded-sm"></div>
                     <div className="bg-slate-600 rounded-sm"></div>
                   </div>
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <span className="text-sm font-semibold text-[#1f2937]">
                     {hasOptions ? "Select Variant" : "No Options"}
                   </span>
                 </div>
                 {hasOptions && (
-                  <span className="text-xs font-medium text-[var(--color-text-muted)] bg-[var(--color-bg-secondary)] px-2 py-1 rounded-md">
+                  <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md">
                     {product.options.length} Available
                   </span>
                 )}
@@ -294,16 +295,26 @@ export default function ProductDetailCanvas({
 
       {/* ────── RECOMMENDED PRODUCTS ────── */}
       {recommended.length > 0 && (
-        <div className="max-w-[1200px] mx-auto mt-16 lg:mt-24 mb-8 px-4 border-t border-[var(--color-border-default)] pt-10">
+        <div className="max-w-[1200px] mx-auto mt-16 @lg:mt-24 mb-8 px-4 border-t border-[#e5e7eb] pt-10">
           <h2
-            className="text-lg font-bold text-[var(--color-text-primary)] mb-6"
+            className="text-lg font-bold text-[#1f2937] mb-6"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             Recommended Items
           </h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-4 gap-4 @sm:gap-6">
             {recommended.map((rec) => (
-              <ProductCardCanvas key={rec.id} product={rec} />
+              <ProductCardCanvas
+                key={rec.id}
+                product={{
+                  id: rec.id,
+                  name: rec.name,
+                  price: rec.price,
+                  discount_price: rec.discount_price,
+                  image: rec.images[0]?.image,
+                  category: rec.category?.name,
+                }}
+              />
             ))}
           </div>
         </div>
@@ -311,57 +322,3 @@ export default function ProductDetailCanvas({
     </div>
   );
 }
-
-/* =======================
-   SUB-COMPONENT: STATIC PRODUCT CARD
-======================= */
-const ProductCardCanvas = ({ product }: { product: Product }) => {
-  const hasDiscount = !!product.discount_price;
-  const displayPrice = hasDiscount ? product.discount_price! : product.price;
-
-  return (
-    <div className="group flex flex-col bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-xl overflow-hidden hover:shadow-md transition-shadow cursor-default">
-      <div className="relative aspect-square overflow-hidden bg-[var(--color-bg-secondary)]">
-        <img
-          src={product.images[0]?.image}
-          alt={product.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
-          <button
-            className="w-full py-2 bg-white/95 backdrop-blur-sm text-black text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-2"
-            style={{ fontFamily: "var(--font-body, inherit)" }}
-          >
-            <ShoppingBagIcon className="w-3.5 h-3.5" />
-            Quick Add
-          </button>
-        </div>
-      </div>
-
-      <div className="p-4 flex flex-col flex-1 gap-1">
-        <h3
-          className="text-sm font-medium text-[var(--color-text-primary)] line-clamp-1"
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
-          {product.name}
-        </h3>
-        <div className="flex items-center gap-2 mt-auto pt-2">
-          {hasDiscount ? (
-            <>
-              <span className="text-sm font-bold text-[var(--color-brand-primary)]">
-                ₦ {displayPrice.toLocaleString()}
-              </span>
-              <span className="text-[10px] text-[var(--color-text-muted)] line-through">
-                {product.price.toLocaleString()}
-              </span>
-            </>
-          ) : (
-            <span className="text-sm font-bold text-[var(--color-text-primary)]">
-              ₦ {product.price.toLocaleString()}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};

@@ -31,6 +31,7 @@ export interface ExploreStoreRef {
 
 export interface ExploreFeaturedProduct {
   id: string;
+  slug: string;
   name: string;
   store_name: string;
   store_slug: string;
@@ -121,6 +122,7 @@ export async function getExplorePageData(): Promise<ExplorePageData> {
         where: { availability: true, adminFeatured: true },
         select: {
           id: true,
+          slug: true,
           name: true,
           price: true,
           discountPrice: true,
@@ -180,6 +182,7 @@ export async function getExplorePageData(): Promise<ExplorePageData> {
 
       return {
         id: product.id,
+        slug: product.slug,
         name: product.name,
         store_name: product.store.store_name,
         store_slug: product.store.slug,

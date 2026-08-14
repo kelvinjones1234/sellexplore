@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/server-auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { makeUniqueProductSlug } from "@/src/lib/product-slug";
 
 // --- NEW REAL TEMPLATE ACTION ---
 export async function getOptionTemplatesAction() {
@@ -102,13 +103,26 @@ export async function createProductsAction(productsPayload: CreateProductInput[]
       }
     }
 
+    // Generate a unique, URL-safe slug for every product before writing.
+    // The slug is what public URLs use (never the internal CUID).
+    const slugResults: string[] = [];
+    for (const product of productsPayload) {
+      const slug = await makeUniqueProductSlug(
+        prisma,
+        storeId,
+        product.details.name,
+      );
+      slugResults.push(slug);
+    }
+
     const createdProducts = await prisma.$transaction(
-      productsPayload.map((product) => {
+      productsPayload.map((product, idx) => {
         const { details } = product;
 
         return prisma.product.create({
           data: {
             name: details.name,
+            slug: slugResults[idx],
             description: details.description,
             price: Number(details.price),
             discountPrice: details.discountPrice

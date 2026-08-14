@@ -1,16 +1,23 @@
-// src/app/(storefront)/[store]/product/[productId]/page.tsx
+// src/app/(storefront)/[store]/product/[productSlug]/page.tsx
+//
+// Public product detail page. The URL uses the product's public slug (never
+// the internal CUID), so storefront URLs don't leak database ids. The route
+// resolves the slug scoped to the store and renders the themed detail UI.
 
 import { notFound } from "next/navigation";
 import { prisma } from "@/src/lib/prisma";
 import { flattenOptions, Product } from "@/src/themes/default-template/public/product";
 import { PublicRegistry } from "@/src/themes/registry";
+import { isPreviewRequest } from "@/src/lib/preview";
+import { migrateLayout } from "@/src/lib/schema-version";
 
 // 1. Update the interface: params is now a Promise
 interface ProductPageProps {
   params: Promise<{
     store: string;
-    productId: string;
+    productSlug: string;
   }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Helper function to map Prisma data to the exact interface expected by ProductDetailUI
@@ -48,13 +55,13 @@ const mapProductForUI = (dbProduct: DbProductForUI): Product => {
   };
 };
 
-export default async function StoreProductPage({ params }: ProductPageProps) {
+export default async function StoreProductPage({ params, searchParams }: ProductPageProps) {
   // 2. Await the params Promise BEFORE accessing its properties
   const resolvedParams = await params;
 
   // Extract the variables safely
   const storeSlug = resolvedParams.store;
-  const currentProductId = resolvedParams.productId;
+  const currentProductSlug = resolvedParams.productSlug;
 
   // 3. Fetch the store using the unwrapped slug
   const storeData = await prisma.store.findUnique({
@@ -74,17 +81,42 @@ export default async function StoreProductPage({ params }: ProductPageProps) {
     return notFound();
   }
 
+  // Draft preview: ?preview=1 lets the owner inspect the unpublished detail
+  // page draft layout instead of the live one.
+  const resolvedSearchParams = await searchParams;
+  const isDraftPreview = await isPreviewRequest(
+    storeData,
+    resolvedSearchParams?.preview,
+  );
+
   const detailPageLayout = storeData.configuration?.pages?.find(
     (page) => page.route === "/product/[id]" || page.name === "Detail Page",
   );
 
-  const customLayout = detailPageLayout?.layout || "{}";
+  const draftLayout = detailPageLayout?.draftLayout;
+  const hasDraft =
+    draftLayout &&
+    typeof draftLayout === "object" &&
+    Object.keys(draftLayout as object).length > 0;
 
-  // 4. Fetch the actual product data using the unwrapped productId
+  const schemaVersion = storeData.configuration?.schemaVersion;
+
+  const customLayout = migrateLayout(
+    isDraftPreview
+      ? hasDraft
+        ? draftLayout
+        : detailPageLayout?.layout || "{}"
+      : detailPageLayout?.layout || "{}",
+    schemaVersion,
+  );
+
+  // 4. Fetch the actual product data using the slug (scoped to the store)
   const productData = await prisma.product.findUnique({
     where: {
-      id: currentProductId,
-      storeId: storeData.id,
+      storeId_slug: {
+        storeId: storeData.id,
+        slug: currentProductSlug,
+      },
     },
     include: {
       images: true,

@@ -180,3 +180,10 @@ html.dark {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Builder canvas: text selection always uses the seller's selected brand
+   color (never the browser/system default, never dark-mode tinted). */
+#builder-canvas ::selection {
+  background-color: var(--color-brand-primary, #f97316);
+  color: var(--color-on-brand, #ffffff);
+}

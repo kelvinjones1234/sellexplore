@@ -1,7 +1,10 @@
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckIcon, FileTextIcon, LayoutTemplateIcon, PlusIcon, XIcon } from "@/src/components/icons";
+import { CheckIcon, ChevronDownIcon, FileTextIcon, LayoutTemplateIcon, LinkIcon, PlusIcon, Trash2Icon, XIcon } from "@/src/components/icons";
 import BrandSettings from "./utils/BrandSettings";
+import VersionHistory from "./utils/VersionHistory";
+import { PAGE_REGISTRY } from "./pageRegistry";
+import { useBuilderStore, type NavItem } from "./store/useBuilderStore";
 
 // --- TYPES ---
 type TabType = "templates" | "pages" | "brand" | null;
@@ -128,50 +131,157 @@ const PagesSettings = ({
   activePage: string;
   setActivePage: (val: string) => void;
 }) => {
-  const pages = [
-    { id: "home", name: "Home", path: "/", icon: <FileTextIcon className="w-3.5 h-3.5" /> },
-    { id: "product-detail", name: "Product Detail", path: "/product", icon: <LayoutTemplateIcon className="w-3.5 h-3.5" /> },
-    { id: "about", name: "About Us", path: "/about", icon: <FileTextIcon className="w-3.5 h-3.5" /> },
-  ];
+  const pages = PAGE_REGISTRY.map((page) => ({
+    ...page,
+    icon:
+      page.id === "product-detail" ? (
+        <LayoutTemplateIcon className="w-3.5 h-3.5" />
+      ) : (
+        <FileTextIcon className="w-3.5 h-3.5" />
+      ),
+  }));
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-      {pages.map((page) => {
-        const isActive = activePage === page.id;
+    <div className="flex flex-col gap-8">
+      {/* Pages grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        {pages.map((page) => {
+          const isActive = activePage === page.id;
 
-        return (
-          <div
-            key={page.id}
-            onClick={() => setActivePage(page.id)}
-            className={`group relative flex flex-col p-3 rounded-xl border transition-all cursor-pointer ${
-              isActive
-                ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/5"
-                : "border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)]"
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className={`p-1.5 rounded-md ${isActive ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)]" : "bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
-                {page.icon}
+          return (
+            <div
+              key={page.id}
+              onClick={() => setActivePage(page.id)}
+              className={`group relative flex flex-col p-3 rounded-xl border transition-all cursor-pointer ${
+                isActive
+                  ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/5"
+                  : "border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)]"
+              }`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className={`p-1.5 rounded-md ${isActive ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)]" : "bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
+                  {page.icon}
+                </div>
+                {isActive && <CheckIcon className="text-[var(--color-brand-primary)] w-3.5 h-3.5" strokeWidth={3} />}
               </div>
-              {isActive && <CheckIcon className="text-[var(--color-brand-primary)] w-3.5 h-3.5" strokeWidth={3} />}
-            </div>
-            
-            <div className="flex flex-col">
-              <span className={`text-xs font-semibold ${isActive ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
-                {page.name}
-              </span>
-              <span className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                {page.path}
-              </span>
-            </div>
-          </div>
-        );
-      })}
 
-      {/* Add New Page Button - Compact */}
-      <button className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]">
-        <PlusIcon className="w-4 h-4" />
-        <span className="text-xs font-semibold">New Page</span>
+              <div className="flex flex-col">
+                <span className={`text-xs font-semibold ${isActive ? "text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]"}`}>
+                  {page.name}
+                </span>
+                <span className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  {page.path}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Add New Page Button - Compact */}
+        <button className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]">
+          <PlusIcon className="w-4 h-4" />
+          <span className="text-xs font-semibold">New Page</span>
+        </button>
+      </div>
+
+      <NavigationEditor />
+
+      <VersionHistory />
+    </div>
+  );
+};
+
+/* =======================
+   NAVIGATION EDITOR
+======================= */
+const NavigationEditor = () => {
+  const navigation = useBuilderStore((state) => state.navigation);
+  const updateNavItem = useBuilderStore((state) => state.updateNavItem);
+  const addNavItem = useBuilderStore((state) => state.addNavItem);
+  const removeNavItem = useBuilderStore((state) => state.removeNavItem);
+  const moveNavItem = useBuilderStore((state) => state.moveNavItem);
+
+  const handleMove = (index: number, dir: -1 | 1) => {
+    const to = index + dir;
+    if (to < 0 || to >= navigation.length) return;
+    moveNavItem(index, to);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start justify-between">
+        <div className="flex flex-col">
+          <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+            Navigation Menu
+          </h4>
+          <span className="text-xs text-[var(--color-text-muted)] mt-0.5">
+            Shown in the header of every page. Links open on your storefront.
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {navigation.map((item: NavItem, index: number) => (
+          <div
+            key={index}
+            className="flex items-center gap-2 p-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] transition-colors focus-within:border-[var(--color-brand-primary)]"
+          >
+            <div className="flex flex-col gap-0.5 shrink-0">
+              <button
+                onClick={() => handleMove(index, -1)}
+                disabled={index === 0}
+                className="p-1 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                title="Move up"
+              >
+                <ChevronDownIcon className="w-3 h-3 rotate-180" strokeWidth={2} />
+              </button>
+              <button
+                onClick={() => handleMove(index, 1)}
+                disabled={index === navigation.length - 1}
+                className="p-1 rounded-md hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                title="Move down"
+              >
+                <ChevronDownIcon className="w-3 h-3" strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-1.5">
+              <input
+                type="text"
+                value={item.label}
+                onChange={(e) => updateNavItem(index, { label: e.target.value })}
+                placeholder="Label"
+                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg px-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors"
+              />
+              <div className="relative">
+                <LinkIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-3 h-3" />
+                <input
+                  type="text"
+                  value={item.href}
+                  onChange={(e) => updateNavItem(index, { href: e.target.value })}
+                  placeholder="/path"
+                  className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg pl-7 pr-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={() => removeNavItem(index)}
+              className="p-2 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 transition-colors shrink-0"
+              title="Remove link"
+            >
+              <Trash2Icon className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <button
+        onClick={addNavItem}
+        className="flex items-center justify-center gap-1.5 w-full py-2.5 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all"
+      >
+        <PlusIcon className="w-3.5 h-3.5" />
+        Add Link
       </button>
     </div>
   );

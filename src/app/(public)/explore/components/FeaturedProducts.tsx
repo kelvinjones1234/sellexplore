@@ -8,6 +8,7 @@ import Link from "next/link";
 // --- Types (Matched to server actions) ---
 export interface FeaturedProduct {
   id: string;
+  slug: string;
   name: string;
   store_name: string;
   store_slug: string;
@@ -26,6 +27,7 @@ interface FeaturedProductsProps {
 const FALLBACK_PRODUCTS: FeaturedProduct[] = [
   {
     id: "fallback-camera",
+    slug: "vintage-camera-collection",
     name: "Vintage Camera Collection",
     price: "245000.00",
     thumbnail:
@@ -36,6 +38,7 @@ const FALLBACK_PRODUCTS: FeaturedProduct[] = [
   },
   {
     id: "fallback-gaming",
+    slug: "gaming-setup",
     name: "Gaming Setup",
     price: "78900.00",
     discount_price: "75000.00",
@@ -48,6 +51,7 @@ const FALLBACK_PRODUCTS: FeaturedProduct[] = [
   },
   {
     id: "fallback-watch",
+    slug: "luxury-watch",
     name: "Luxury Watch",
     price: "342000.00",
     thumbnail:
@@ -58,6 +62,7 @@ const FALLBACK_PRODUCTS: FeaturedProduct[] = [
   },
   {
     id: "fallback-furniture",
+    slug: "antique-furniture",
     name: "Antique Furniture",
     price: "198700.00",
     thumbnail:
@@ -140,7 +145,7 @@ const FeaturedProducts = ({ products }: FeaturedProductsProps) => {
                 </div>
 
                 <Link
-                  href={getProductUrl(product.store_slug, product.id)}
+                  href={getProductUrl(product.store_slug, product.slug)}
                   className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full md:rounded-2xl p-2 md:px-2 md:py-1  transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1"
                 >
                   <span className="hidden md:inline">View</span>

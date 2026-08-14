@@ -1,9 +1,55 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { temporal } from "zundo";
+import { DEFAULT_HOME_SECTIONS } from "@/src/themes/default-template/sections";
 
 export type Breakpoint = "desktop" | "mobile";
 export type Alignment = "left" | "center" | "right" | "justify";
+
+export interface NavItem {
+  label: string;
+  href: string;
+  disabled?: boolean;
+}
+
+export const DEFAULT_NAV_ITEMS: NavItem[] = [
+  { label: "Home", href: "/" },
+  { label: "Store", href: "/store" },
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+];
+
+/** Seller-entered store details used to auto-fill canvas content (e.g. the
+ *  footer's brand name, description, email, phone, address). Read-only in the
+ *  builder — edited in dashboard store settings. */
+export interface StoreInfo {
+  storeName: string;
+  description: string;
+  contactEmail: string;
+  phone: string;
+  address: string;
+  logo: string;
+}
+
+export const DEFAULT_STORE_INFO: StoreInfo = {
+  storeName: "",
+  description: "",
+  contactEmail: "",
+  phone: "",
+  address: "",
+  logo: "",
+};
+
+/**
+ * The default ordered list of sections for each page. Consumers render
+ * sections in this order (or the seller's saved pageSections order) by
+ * looking each id up in their section registry.
+ */
+export { DEFAULT_HOME_SECTIONS };
+
+const DEFAULT_PAGE_SECTIONS: Record<string, string[]> = {
+  home: DEFAULT_HOME_SECTIONS,
+};
 
 export interface SizeState {
   width?: number;
@@ -34,9 +80,30 @@ export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 interface BuilderState {
   blocks: any[];
 
+  navigation: NavItem[];
+  setNavigation: (items: NavItem[]) => void;
+  updateNavItem: (index: number, patch: Partial<NavItem>) => void;
+  addNavItem: () => void;
+  removeNavItem: (index: number) => void;
+  moveNavItem: (from: number, to: number) => void;
+
+  // Read-only store details (from dashboard store settings) used to auto-fill
+  // canvas content like the footer brand/contact columns.
+  storeInfo: StoreInfo;
+  setStoreInfo: (info: Partial<StoreInfo>) => void;
+
+  // Ordered, per-page section lists (e.g. home -> ["hero-1", "items-group", ...])
+  pageSections: Record<string, string[]>;
+  setPageSections: (pageId: string, sections: string[]) => void;
+  addSection: (pageId: string, sectionId: string) => void;
+  removeSection: (pageId: string, sectionId: string) => void;
+  moveSection: (pageId: string, from: number, to: number) => void;
+
   globalBrand: {
     primaryColor: string;
     secondaryColor: string;
+    backgroundColor: string;
+    textColor: string;
     headingFont: string;
     bodyFont: string;
   };
@@ -103,7 +170,7 @@ interface BuilderState {
   setSelectedSectionId: (id: string | null) => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   updateSectionProp: (sectionId: string, propKey: string, value: any) => void;
-  setInitialState: (layout: any, theme: any) => void;
+  setInitialState: (layout: any, theme: any, navigation?: any) => void;
   // Actions
   updateContent: (id: string, value: string, breakpoint?: Breakpoint) => void;
   getContent: (
@@ -161,6 +228,111 @@ export const useBuilderStore = create<BuilderState>()(
   temporal(
     devtools((set, get) => ({
       blocks: [],
+      navigation: DEFAULT_NAV_ITEMS,
+      setNavigation: (items) =>
+        set({ navigation: items }, false, "setNavigation"),
+      updateNavItem: (index, patch) =>
+        set(
+          (state) => ({
+            navigation: state.navigation.map((item, i) =>
+              i === index ? { ...item, ...patch } : item,
+            ),
+          }),
+          false,
+          "updateNavItem",
+        ),
+      addNavItem: () =>
+        set(
+          (state) => ({
+            navigation: [
+              ...state.navigation,
+              { label: "New Link", href: "/" },
+            ],
+          }),
+          false,
+          "addNavItem",
+        ),
+      removeNavItem: (index) =>
+        set(
+          (state) => ({
+            navigation: state.navigation.filter((_, i) => i !== index),
+          }),
+          false,
+          "removeNavItem",
+        ),
+      moveNavItem: (from, to) =>
+        set(
+          (state) => {
+            const next = [...state.navigation];
+            const [moved] = next.splice(from, 1);
+            if (!moved) return {};
+            next.splice(to, 0, moved);
+            return { navigation: next };
+          },
+          false,
+          "moveNavItem",
+        ),
+      storeInfo: DEFAULT_STORE_INFO,
+      setStoreInfo: (info) =>
+        set(
+          (state) => ({ storeInfo: { ...state.storeInfo, ...info } }),
+          false,
+          "setStoreInfo",
+        ),
+      pageSections: DEFAULT_PAGE_SECTIONS,
+      setPageSections: (pageId, sections) =>
+        set(
+          (state) => ({
+            pageSections: { ...state.pageSections, [pageId]: sections },
+          }),
+          false,
+          "setPageSections",
+        ),
+      addSection: (pageId, sectionId) =>
+        set(
+          (state) => {
+            const current = state.pageSections[pageId] || [];
+            if (current.includes(sectionId)) return {};
+            return {
+              pageSections: {
+                ...state.pageSections,
+                [pageId]: [...current, sectionId],
+              },
+            };
+          },
+          false,
+          "addSection",
+        ),
+      removeSection: (pageId, sectionId) =>
+        set(
+          (state) => {
+            const current = state.pageSections[pageId] || [];
+            if (current.length <= 1) return {};
+            return {
+              pageSections: {
+                ...state.pageSections,
+                [pageId]: current.filter((id) => id !== sectionId),
+              },
+            };
+          },
+          false,
+          "removeSection",
+        ),
+      moveSection: (pageId, from, to) =>
+        set(
+          (state) => {
+            const current = state.pageSections[pageId] || [];
+            const next = [...current];
+            const [moved] = next.splice(from, 1);
+            if (!moved) return {};
+            next.splice(to, 0, moved);
+            return {
+              pageSections: { ...state.pageSections, [pageId]: next },
+            };
+          },
+          false,
+          "moveSection",
+        ),
       content: {
         "hero-1-headline": "Elevate Your Lifestyle",
         "hero-1-subheading":
@@ -200,6 +372,12 @@ export const useBuilderStore = create<BuilderState>()(
           position: "start",
           backgroundImage:
             "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
+        },
+        "footer-1": {
+          navLinks: DEFAULT_NAV_ITEMS.map((item) => ({
+            label: item.label,
+            url: item.href,
+          })),
         },
       },
 
@@ -473,7 +651,7 @@ export const useBuilderStore = create<BuilderState>()(
         ),
 
       // 🟢 NEW: Hydrate from Database (ADD THIS!)
-      setInitialState: (layout, theme) =>
+      setInitialState: (layout, theme, navigation) =>
         set(
           (state) => {
             // 1. Merge the database theme with default theme
@@ -481,16 +659,38 @@ export const useBuilderStore = create<BuilderState>()(
               ? { ...state.globalBrand, ...theme }
               : state.globalBrand;
 
-            // 2. If the layout is completely empty, just return the theme
+            // 2. Hydrate the store-wide navigation (falls back to defaults)
+            const mergedNav =
+              navigation && Array.isArray(navigation) && navigation.length > 0
+                ? navigation
+                : state.navigation;
+
+            // 3. Merge per-page section orders (falls back to defaults for
+            // pages a seller never customized)
+            const savedPageSections = layout?.pageSections || {};
+            const mergedPageSections = {
+              ...DEFAULT_PAGE_SECTIONS,
+              ...(savedPageSections && typeof savedPageSections === "object"
+                ? savedPageSections
+                : {}),
+            };
+
+            // 4. If the layout is completely empty, just return the theme
             if (!layout || Object.keys(layout).length === 0) {
-              return { globalBrand: mergedBrand };
+              return {
+                globalBrand: mergedBrand,
+                navigation: mergedNav,
+                pageSections: mergedPageSections,
+              };
             }
 
-            // 3. Otherwise, overwrite the Zustand state with the saved DB layout,
+            // 5. Otherwise, overwrite the Zustand state with the saved DB layout,
             // ensuring we keep the theme we just merged.
             return {
               ...layout,
               globalBrand: mergedBrand,
+              navigation: mergedNav,
+              pageSections: mergedPageSections,
             };
           },
           false,
@@ -500,6 +700,8 @@ export const useBuilderStore = create<BuilderState>()(
       globalBrand: {
         primaryColor: "#f97316", // Default Orange
         secondaryColor: "#3b82f6", // Default Blue
+        backgroundColor: "#ffffff", // Default White
+        textColor: "#1f2937", // Default Slate-800
         headingFont: "'Playfair Display', serif",
         bodyFont: "Inter, sans-serif",
       },

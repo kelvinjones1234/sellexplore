@@ -55,7 +55,6 @@ export default async function TemplatePage({
   const templateName = template?.name || "Template";
 
   // 4. Fetch the existing layout from the database using the REAL storeId
-  // (Passing "/" assuming it's the home/default page being built)
   const initialData = await getStoreDesign(storeId, "/");
 
   return (
@@ -65,6 +64,15 @@ export default async function TemplatePage({
         storeId={storeId}
         templateId={activeTemplate}
         templateName={templateName}
+        storeSlug={userStore.slug}
+        storeInfo={{
+          storeName: userStore.store_name,
+          description: userStore.description ?? "",
+          contactEmail: userStore.contactEmail ?? "",
+          phone: userStore.phone ?? "",
+          address: userStore.address ?? "",
+          logo: userStore.logo ?? "",
+        }}
         initialData={initialData}
       />
     </main>

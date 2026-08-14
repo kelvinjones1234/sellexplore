@@ -14,6 +14,7 @@ import {
   UIProduct,
 } from "./catalog";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
+import { DEFAULT_HOME_SECTIONS } from "@/src/themes/default-template/sections";
 
 interface LandingPageUIProps {
   storeData: any;
@@ -49,6 +50,17 @@ export default function LandingPageUI({
 
   const heroProps = sectionProps["hero-1"] || {};
   const footerProps = sectionProps["footer-1"] || {};
+
+  // Footer links: prefer per-page custom links, else fall back to the
+  // store-wide navigation saved from the builder.
+  const storeNavigation = storeData.configuration?.navigation || [];
+  const footerNavLinks =
+    Array.isArray(footerProps.navLinks) && footerProps.navLinks.length > 0
+      ? footerProps.navLinks
+      : storeNavigation.map((item: { label: string; href: string }) => ({
+          label: item.label,
+          url: item.href,
+        }));
 
   const itemsGroupAllProps = sectionProps["items-group-all"] || {};
   const itemsGroupFeaturedProps = sectionProps["items-group-featured"] || {};
@@ -86,6 +98,162 @@ export default function LandingPageUI({
   const featuredCount = featured.length;
   const recentCount = recent.length;
 
+  // Sections render in the order the seller saved in the builder. For stores
+  // that never customized section order, fall back to the template default.
+  const savedOrder = layout.pageSections?.home;
+  const sectionOrder =
+    Array.isArray(savedOrder) && savedOrder.length > 0
+      ? savedOrder
+      : DEFAULT_HOME_SECTIONS;
+
+  const sectionRenderer: Record<string, React.ReactNode> = {
+    "hero-1": (
+      <HeroUI
+        headline={finalHeadline}
+        subheading={finalSubheading}
+        buttonOne={content["hero-1-button-1"] || "Shop Now"}
+        buttonTwo={content["hero-1-button-2"] || "Learn More"}
+        backgroundImages={heroProps.backgroundImages}
+        backgroundImage={heroProps.backgroundImage}
+        overlayStyle={heroProps.overlayStyle}
+        position={heroProps.position}
+        headingTextColor={textColor["hero-1-headline"]}
+        subheadingTextColor={textColor["hero-1-subheading"]}
+        headingFontFamily={fontFamily["hero-1-headline"]}
+        headingFormats={textFormats["hero-1-headline"]}
+        subheadingFontFamily={fontFamily["hero-1-subheading"]}
+        subheadingFormats={textFormats["hero-1-subheading"]}
+        buttonOneTextColor={textColor["hero-1-button-1"]}
+        buttonOneFontFamily={fontFamily["hero-1-button-1"]}
+        buttonOneFormats={textFormats["hero-1-button-1"]}
+        buttonOneBgColor={buttonBackgrounds["hero-1-button-1"]}
+        buttonOneBorderWidth={buttonBorderWidths["hero-1-button-1"]}
+        buttonTwoTextColor={textColor["hero-1-button-2"]}
+        buttonTwoFontFamily={fontFamily["hero-1-button-2"]}
+        buttonTwoFormats={textFormats["hero-1-button-2"]}
+        buttonTwoBgColor={buttonBackgrounds["hero-1-button-2"]}
+        buttonTwoBorderWidth={buttonBorderWidths["hero-1-button-2"]}
+      />
+    ),
+    "items-group": (
+      <ItemsGroupUI
+        allItems={{
+          ...toBanner(
+            "All Items",
+            allItemsCount,
+            products[0]?.image ?? null,
+            `/${storeSlug}`,
+          ),
+          backgroundImages: pickGroupImages(
+            itemsGroupAllProps,
+            products[0]?.image ?? null,
+          ),
+          backgroundAnimation: itemsGroupAllProps.backgroundAnimation,
+        }}
+        featuredItems={{
+          ...toBanner(
+            "Featured",
+            featuredCount,
+            (featured[0]?.image ?? products[0]?.image) || null,
+            `/${storeSlug}`,
+          ),
+          backgroundImages: pickGroupImages(
+            itemsGroupFeaturedProps,
+            (featured[0]?.image ?? products[0]?.image) || null,
+          ),
+          backgroundAnimation: itemsGroupFeaturedProps.backgroundAnimation,
+        }}
+        recentItems={{
+          ...toBanner(
+            "Recent",
+            recentCount,
+            (recent[0]?.image ?? products[0]?.image) || null,
+            `/${storeSlug}`,
+          ),
+          backgroundImages: pickGroupImages(
+            itemsGroupRecentProps,
+            (recent[0]?.image ?? products[0]?.image) || null,
+          ),
+          backgroundAnimation: itemsGroupRecentProps.backgroundAnimation,
+        }}
+        titleTextColor={textColor["items-group-title"]}
+        titleFontFamily={fontFamily["items-group-title"]}
+        titleFormats={textFormats["items-group-title"]}
+        countTextColor={textColor["items-group-count"]}
+        countFontFamily={fontFamily["items-group-count"]}
+        countFormats={textFormats["items-group-count"]}
+        accentColor={primaryColor}
+      />
+    ),
+    "featured-1": (featuredCount > 0 || allItemsCount > 0) && (
+      <>
+        <FeaturedUI
+          title={content["featured-1-title"]}
+          products={featured.length ? featured : products}
+          categories={categories}
+          storeSlug={storeSlug}
+          titleTextColor={textColor["featured-1-title"]}
+          titleFontFamily={fontFamily["featured-1-title"]}
+          titleFormats={textFormats["featured-1-title"]}
+          accentColor={primaryColor}
+        />
+        {hotDeals.length > 0 && (
+          <ProductGridUI
+            title="Hot Deals"
+            products={hotDeals}
+            storeSlug={storeSlug}
+            accentColor={primaryColor}
+            emptyText="No hot deals available right now."
+          />
+        )}
+      </>
+    ),
+    "categories-1": categories.length > 0 && (
+      <>
+        <CategoriesUI
+          title={content["categories-1-title"]}
+          categories={categories}
+          titleTextColor={textColor["categories-1-title"]}
+          titleFontFamily={fontFamily["categories-1-title"]}
+          titleFormats={textFormats["categories-1-title"]}
+          itemTextColor={textColor["categories-1-items"]}
+          itemFontFamily={fontFamily["categories-1-items"]}
+          itemFormats={textFormats["categories-1-items"]}
+          accentColor={primaryColor}
+        />
+        {recentCount > 0 && (
+          <ProductGridUI
+            title="Recently Added"
+            products={recent}
+            storeSlug={storeSlug}
+            accentColor={primaryColor}
+            emptyText="No recently added products yet."
+          />
+        )}
+      </>
+    ),
+    "footer-1": (
+      <FooterUI
+        brandName={content["footer-1-brand"] || storeData.store_name}
+        description={content["footer-1-desc"]}
+        email={content["footer-1-email"]}
+        phone={content["footer-1-phone"]}
+        address={content["footer-1-address"]}
+        navLinks={footerNavLinks}
+        brandNameColor={textColor["footer-1-brand"]}
+        brandNameFontFamily={fontFamily["footer-1-brand"]}
+        brandNameFormats={textFormats["footer-1-brand"]}
+        headingColor={textColor["footer-1-heading"]}
+        headingFontFamily={fontFamily["footer-1-heading"]}
+        headingFormats={textFormats["footer-1-heading"]}
+        textColor={textColor["footer-1-text"]}
+        textFontFamily={fontFamily["footer-1-text"]}
+        textFormats={textFormats["footer-1-text"]}
+        accentColor={primaryColor}
+      />
+    ),
+  };
+
   return (
     <div
       style={
@@ -97,147 +265,14 @@ export default function LandingPageUI({
       }
     >
       <main>
-        <HeroUI
-          headline={finalHeadline}
-          subheading={finalSubheading}
-          buttonOne={content["hero-1-button-1"] || "Shop Now"}
-          buttonTwo={content["hero-1-button-2"] || "Learn More"}
-          backgroundImages={heroProps.backgroundImages}
-          backgroundImage={heroProps.backgroundImage}
-          overlayStyle={heroProps.overlayStyle}
-          position={heroProps.position}
-          headingTextColor={textColor["hero-1-headline"]}
-          subheadingTextColor={textColor["hero-1-subheading"]}
-          headingFontFamily={fontFamily["hero-1-headline"]}
-          headingFormats={textFormats["hero-1-headline"]}
-          subheadingFontFamily={fontFamily["hero-1-subheading"]}
-          subheadingFormats={textFormats["hero-1-subheading"]}
-          buttonOneTextColor={textColor["hero-1-button-1"]}
-          buttonOneFontFamily={fontFamily["hero-1-button-1"]}
-          buttonOneFormats={textFormats["hero-1-button-1"]}
-          buttonOneBgColor={buttonBackgrounds["hero-1-button-1"]}
-          buttonOneBorderWidth={buttonBorderWidths["hero-1-button-1"]}
-          buttonTwoTextColor={textColor["hero-1-button-2"]}
-          buttonTwoFontFamily={fontFamily["hero-1-button-2"]}
-          buttonTwoFormats={textFormats["hero-1-button-2"]}
-          buttonTwoBgColor={buttonBackgrounds["hero-1-button-2"]}
-          buttonTwoBorderWidth={buttonBorderWidths["hero-1-button-2"]}
-        />
-
-        <ItemsGroupUI
-          allItems={{
-            ...toBanner(
-              "All Items",
-              allItemsCount,
-              products[0]?.image ?? null,
-              `/${storeSlug}`,
+        {sectionOrder.map(
+          (sectionId) =>
+            sectionRenderer[sectionId] && (
+              <React.Fragment key={sectionId}>
+                {sectionRenderer[sectionId]}
+              </React.Fragment>
             ),
-            backgroundImages: pickGroupImages(
-              itemsGroupAllProps,
-              products[0]?.image ?? null,
-            ),
-            backgroundAnimation: itemsGroupAllProps.backgroundAnimation,
-          }}
-          featuredItems={{
-            ...toBanner(
-              "Featured",
-              featuredCount,
-              (featured[0]?.image ?? products[0]?.image) || null,
-              `/${storeSlug}`,
-            ),
-            backgroundImages: pickGroupImages(
-              itemsGroupFeaturedProps,
-              (featured[0]?.image ?? products[0]?.image) || null,
-            ),
-            backgroundAnimation: itemsGroupFeaturedProps.backgroundAnimation,
-          }}
-          recentItems={{
-            ...toBanner(
-              "Recent",
-              recentCount,
-              (recent[0]?.image ?? products[0]?.image) || null,
-              `/${storeSlug}`,
-            ),
-            backgroundImages: pickGroupImages(
-              itemsGroupRecentProps,
-              (recent[0]?.image ?? products[0]?.image) || null,
-            ),
-            backgroundAnimation: itemsGroupRecentProps.backgroundAnimation,
-          }}
-          titleTextColor={textColor["items-group-title"]}
-          titleFontFamily={fontFamily["items-group-title"]}
-          titleFormats={textFormats["items-group-title"]}
-          countTextColor={textColor["items-group-count"]}
-          countFontFamily={fontFamily["items-group-count"]}
-          countFormats={textFormats["items-group-count"]}
-          accentColor={primaryColor}
-        />
-
-        {(featuredCount > 0 || allItemsCount > 0) && (
-          <FeaturedUI
-            title={content["featured-1-title"]}
-            products={featured.length ? featured : products}
-            categories={categories}
-            storeSlug={storeSlug}
-            titleTextColor={textColor["featured-1-title"]}
-            titleFontFamily={fontFamily["featured-1-title"]}
-            titleFormats={textFormats["featured-1-title"]}
-            accentColor={primaryColor}
-          />
         )}
-
-        {hotDeals.length > 0 && (
-          <ProductGridUI
-            title="Hot Deals"
-            products={hotDeals}
-            storeSlug={storeSlug}
-            accentColor={primaryColor}
-            emptyText="No hot deals available right now."
-          />
-        )}
-
-        {categories.length > 0 && (
-          <CategoriesUI
-            title={content["categories-1-title"]}
-            categories={categories}
-            titleTextColor={textColor["categories-1-title"]}
-            titleFontFamily={fontFamily["categories-1-title"]}
-            titleFormats={textFormats["categories-1-title"]}
-            itemTextColor={textColor["categories-1-items"]}
-            itemFontFamily={fontFamily["categories-1-items"]}
-            itemFormats={textFormats["categories-1-items"]}
-            accentColor={primaryColor}
-          />
-        )}
-
-        {recentCount > 0 && (
-          <ProductGridUI
-            title="Recently Added"
-            products={recent}
-            storeSlug={storeSlug}
-            accentColor={primaryColor}
-            emptyText="No recently added products yet."
-          />
-        )}
-
-        <FooterUI
-          brandName={content["footer-1-brand"] || storeData.store_name}
-          description={content["footer-1-desc"]}
-          email={content["footer-1-email"]}
-          phone={content["footer-1-phone"]}
-          address={content["footer-1-address"]}
-          navLinks={footerProps.navLinks}
-          brandNameColor={textColor["footer-1-brand"]}
-          brandNameFontFamily={fontFamily["footer-1-brand"]}
-          brandNameFormats={textFormats["footer-1-brand"]}
-          headingColor={textColor["footer-1-heading"]}
-          headingFontFamily={fontFamily["footer-1-heading"]}
-          headingFormats={textFormats["footer-1-heading"]}
-          textColor={textColor["footer-1-text"]}
-          textFontFamily={fontFamily["footer-1-text"]}
-          textFormats={textFormats["footer-1-text"]}
-          accentColor={primaryColor}
-        />
       </main>
     </div>
   );

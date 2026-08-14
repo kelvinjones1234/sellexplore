@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
+import ProductCardCanvas, { CanvasCardProduct } from "../ProductCardCanvas";
 
 // --- TYPES & MOCK DATA ---
 interface MockCategory {
@@ -49,6 +50,53 @@ const MOCK_CATEGORIES: MockCategory[] = [
   },
 ];
 
+// Mock "recently added" products rendered below the categories row, mirroring
+// the public home page's Recently Added grid.
+const MOCK_RECENT_PRODUCTS: CanvasCardProduct[] = [
+  {
+    id: "r1",
+    name: "Premium Wireless Headphones",
+    price: 299.99,
+    discount_price: 249.99,
+    image:
+      "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80",
+    category: "Electronics",
+  },
+  {
+    id: "r2",
+    name: "Minimalist Watch",
+    price: 145,
+    image:
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80",
+    category: "Accessories",
+  },
+  {
+    id: "r3",
+    name: "Smart Fitness Tracker",
+    price: 89.99,
+    image:
+      "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b0?w=800&q=80",
+    category: "Electronics",
+  },
+  {
+    id: "r4",
+    name: "Leather Crossbody Bag",
+    price: 195,
+    image:
+      "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80",
+    category: "Apparel",
+  },
+  {
+    id: "r5",
+    name: "Polarized Sunglasses",
+    price: 120,
+    discount_price: 96,
+    image:
+      "https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=800&q=80",
+    category: "Accessories",
+  },
+];
+
 interface CategoriesCanvasProps {
   categories?: MockCategory[];
 }
@@ -76,6 +124,7 @@ export default function CategoriesCanvas({
   };
 
   return (
+    <>
     <section
       className="w-full max-w-[1200px] mx-auto mt-12 mb-12 bg-white"
       // Apply the global body font to the main wrapper so children inherit it
@@ -183,5 +232,24 @@ export default function CategoriesCanvas({
         </div>
       </div>
     </section>
+
+    {/* ────── RECENTLY ADDED ────── */}
+    <section
+      className="w-full max-w-[1200px] mx-auto mb-12 px-0 bg-white"
+      style={{ fontFamily: "var(--font-body, inherit)" }}
+    >
+      <h2
+        className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] mb-6 px-4 @sm:px-6"
+        style={{ fontFamily: "var(--font-heading, inherit)" }}
+      >
+        Recently Added
+      </h2>
+      <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5 gap-4 @sm:gap-6 px-4 @sm:px-6">
+        {MOCK_RECENT_PRODUCTS.map((product) => (
+          <ProductCardCanvas key={product.id} product={product} />
+        ))}
+      </div>
+    </section>
+    </>
   );
 }

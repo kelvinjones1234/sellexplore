@@ -4,6 +4,7 @@ import React, { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { MenuIcon, SearchIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 
 // ── TYPES & INTERFACES ──
 interface NavItem {
@@ -11,13 +12,6 @@ interface NavItem {
   href: string;
   disabled?: boolean;
 }
-
-const DEFAULT_NAV_ITEMS: NavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "Store", href: "/store" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
-];
 
 interface MobileNavbarProps {
   isOpen: boolean;
@@ -34,19 +28,33 @@ interface NavProps {
 
 // ── 1. LOGO COMPONENT ──
 export const Logo: React.FC = () => {
+  const storeLogo = useBuilderStore((state) => state.storeInfo.logo);
+
   return (
     <div className="flex items-center gap-2 cursor-pointer">
-      <Image
-        src="/site-logo.ico"
-        alt="Store Logo"
-        width={40}
-        height={40}
-        className="object-contain rounded-md"
-        priority
-        onError={(e) => {
-          e.currentTarget.style.display = "none";
-        }}
-      />
+      {storeLogo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={storeLogo}
+          alt="Store Logo"
+          className="w-10 h-10 object-contain rounded-md"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : (
+        <Image
+          src="/site-logo.ico"
+          alt="Store Logo"
+          width={40}
+          height={40}
+          className="object-contain rounded-md"
+          priority
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -55,12 +63,12 @@ export const Logo: React.FC = () => {
 export const CartButton: React.FC<{ count?: number }> = ({ count = 0 }) => {
   return (
     <button
-      className="relative p-2 ml-1 rounded-lg hover:bg-[#f1f5f9] hover:text-[#f97316] text-[#4b5563] transition-colors"
+      className="relative p-2 ml-1 rounded-lg hover:text-[var(--color-brand-primary)] text-[#4b5563] transition-colors"
       aria-label="Toggle cart"
     >
       <ShoppingCartIcon className="w-5 h-5" />
       {count > 0 && (
-        <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+        <span className="absolute -top-1 -right-1 w-4 h-4 bg-[var(--color-brand-secondary)] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
           {count}
         </span>
       )}
@@ -97,9 +105,9 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
           <h2 className="text-sm text-[#4b5563] font-semibold">Navigation</h2>
           <button
             onClick={toggleMenu}
-            className="p-1.5 rounded-full hover:bg-[#f1f5f9] border border-[#d1d5db] transition"
+            className="p-1.5 rounded-full border border-[#d1d5db] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] transition"
           >
-            <XIcon className="text-[#4b5563] w-[18px] h-[18px]" />
+            <XIcon className="text-current w-[18px] h-[18px]" />
           </button>
         </div>
 
@@ -115,7 +123,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
                     if (disabled) e.preventDefault();
                     else toggleMenu();
                   }}
-                  className={`block font-semibold text-sm text-[#4b5563] hover:text-[#f97316] transition-colors ${
+                  className={`block font-semibold text-sm text-[#4b5563] hover:text-[var(--color-brand-primary)] transition-colors ${
                     disabled ? "opacity-40 cursor-not-allowed" : ""
                   }`}
                 >
@@ -151,7 +159,7 @@ const Nav: React.FC<NavProps> = ({
           <Link
             key={href}
             href={href}
-            className="hover:text-[#f97316] font-medium text-sm transition-colors"
+            className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors"
           >
             {label}
           </Link>
@@ -168,7 +176,7 @@ const Nav: React.FC<NavProps> = ({
       >
         <button
           onClick={() => setIsSearchOpen(true)}
-          className="p-2 rounded-lg text-[#4b5563] hover:bg-[#f1f5f9] hover:text-[#f97316] transition-colors"
+          className="p-2 rounded-lg text-[#4b5563] hover:text-[var(--color-brand-primary)] transition-colors"
         >
           <SearchIcon className="w-5 h-5" />
         </button>
@@ -178,7 +186,7 @@ const Nav: React.FC<NavProps> = ({
         {/* Hamburger Menu */}
         <button
           onClick={toggleMobileMenu}
-          className="@md:hidden ml-1 p-2 text-[#4b5563] hover:bg-[#f1f5f9] hover:text-[#f97316] rounded-lg transition-colors"
+          className="@md:hidden ml-1 p-2 text-[#4b5563] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
         >
           <MenuIcon className="w-5 h-5" />
         </button>
@@ -202,7 +210,7 @@ const Nav: React.FC<NavProps> = ({
             />
             <button
               onClick={() => setIsSearchOpen(false)}
-              className="p-1 rounded-lg hover:bg-[#f1f5f9] text-[#4b5563]"
+              className="p-1 rounded-lg text-[#4b5563] hover:text-[var(--color-brand-primary)]"
             >
               <XIcon className="w-[18px] h-[18px]" />
             </button>
@@ -217,6 +225,8 @@ const Nav: React.FC<NavProps> = ({
 export default function NavbarCanvas() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  const navItems = useBuilderStore((state) => state.navigation);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen((prev) => !prev);
@@ -235,7 +245,7 @@ export default function NavbarCanvas() {
             toggleMobileMenu={toggleMobileMenu}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}
-            navItems={DEFAULT_NAV_ITEMS}
+            navItems={navItems}
           />
         </header>
       </div>
@@ -244,7 +254,7 @@ export default function NavbarCanvas() {
       <MobileNavbar
         isOpen={isMobileMenuOpen}
         toggleMenu={toggleMobileMenu}
-        navItems={DEFAULT_NAV_ITEMS}
+        navItems={navItems}
       />
     </>
   );

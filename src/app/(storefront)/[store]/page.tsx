@@ -4,14 +4,20 @@ import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/themes/default-template/public/catalog";
 import { PublicRegistry } from "@/src/themes/registry";
+import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
+import { migrateLayout } from "@/src/lib/schema-version";
 
 interface StorefrontProps {
   params: Promise<{
     store: string;
   }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function StorefrontPage({ params }: StorefrontProps) {
+export default async function StorefrontPage({
+  params,
+  searchParams,
+}: StorefrontProps) {
   const resolvedParams = await params;
   const subdomain = resolvedParams.store;
 
@@ -20,6 +26,14 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
   if (!storeData) {
     notFound();
   }
+
+  // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
+  // layout instead of the live one.
+  const resolvedSearchParams = await searchParams;
+  const isDraftPreview = await isPreviewRequest(
+    storeData,
+    resolvedSearchParams?.preview,
+  );
 
   // Build this store's catalog (own products/categories + featured/hot/recent)
   // from the already-fetched store data — no second DB round-trip, so the home
@@ -30,7 +44,8 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
   // strongly typed, but the shape is known.
   interface StoredConfig {
     templateId?: string;
-    pages?: { route: string; layout: unknown }[];
+    schemaVersion?: number;
+    pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
   }
 
   const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
@@ -39,7 +54,13 @@ export default async function StorefrontPage({ params }: StorefrontProps) {
 
   // Safely find the specific layout saved for the Home Page route ("/")
   const homePageData = config?.pages?.find((page) => page.route === "/");
-  const customLayout = homePageData?.layout || null; 
+  const liveLayout = homePageData?.layout || null;
+  const customLayout = migrateLayout(
+    isDraftPreview
+      ? pickDraftOrLive(homePageData?.draftLayout, liveLayout)
+      : liveLayout,
+    config?.schemaVersion,
+  ); 
 
   const Theme =
     PublicRegistry[templateId as keyof typeof PublicRegistry] ||

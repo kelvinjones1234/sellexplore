@@ -18,9 +18,9 @@ export function getStoreUrl(storeSlug: string): string {
   return `${PROTOCOL}://${getStoreDomain(storeSlug)}/`;
 }
 
-/** Full product URL inside a store. */
-export function getProductUrl(storeSlug: string, productId: string): string {
-  return `${PROTOCOL}://${getStoreDomain(storeSlug)}/product/${productId}`;
+/** Full product URL inside a store. `productSlug` is the SEO slug, never the CUID. */
+export function getProductUrl(storeSlug: string, productSlug: string): string {
+  return `${PROTOCOL}://${getStoreDomain(storeSlug)}/product/${productSlug}`;
 }
 
 /** Base domain (the apex domain, no subdomain). */

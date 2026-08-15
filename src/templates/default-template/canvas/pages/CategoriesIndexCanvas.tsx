@@ -2,7 +2,9 @@
 
 import React, { useState } from "react";
 import { PackageOpenIcon, SearchIcon, XIcon } from "@/src/components/icons";
-import ProductCardCanvas, { CanvasCardProduct } from "../sections/ProductCardCanvas";
+import ProductCardCanvas, {
+  CanvasCardProduct,
+} from "../sections/ProductCardCanvas";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
@@ -187,7 +189,8 @@ export default function CategoriesIndexCanvas() {
       ? [heroProps.backgroundImage]
       : [DEFAULT_BANNER_IMAGE]);
   const currentHeroImage = heroImages[0];
-  const activeOverlayStyle = (heroProps.overlayStyle as keyof typeof OVERLAY_PRESETS) || "frosted-glass";
+  const activeOverlayStyle =
+    (heroProps.overlayStyle as keyof typeof OVERLAY_PRESETS) || "frosted-glass";
 
   const handleSelect = () => {
     setSelectedSectionId(sectionId);
@@ -208,26 +211,26 @@ export default function CategoriesIndexCanvas() {
   const selectedCategoryName =
     selectedCategory === "all"
       ? "All Products"
-      : MOCK_CATEGORIES.find((c) => c.name === selectedCategory)?.name ??
-        "Products";
+      : (MOCK_CATEGORIES.find((c) => c.name === selectedCategory)?.name ??
+        "Products");
 
   const filteredProducts = MOCK_PRODUCTS.filter((p) => {
     if (selectedCategory !== "all" && p.category !== selectedCategory) {
       return false;
     }
     if (!normalizedQuery) return true;
-    return `${p.name} ${p.category ?? ""}`.toLowerCase().includes(
-      normalizedQuery,
-    );
+    return `${p.name} ${p.category ?? ""}`
+      .toLowerCase()
+      .includes(normalizedQuery);
   });
 
   return (
     <div
       className="@container w-full h-full min-h-screen bg-white pb-24"
-        style={
-          {
-            color: "#1f2937",
-            "--color-border-default": "#e5e7eb",
+      style={
+        {
+          color: "#1f2937",
+          "--color-border-default": "#e5e7eb",
           "--color-border-strong": "#d1d5db",
           "--color-bg-primary": "#ffffff",
           "--color-bg-secondary": "#f1f5f9",
@@ -242,7 +245,9 @@ export default function CategoriesIndexCanvas() {
       <div
         onClick={handleSelect}
         className={`relative w-full min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh] overflow-hidden bg-[#f1f5f9] cursor-pointer transition-all ${
-          isSelected ? "ring-2 ring-[var(--color-brand-primary)] ring-inset" : ""
+          isSelected
+            ? "ring-2 ring-[var(--color-brand-primary)] ring-inset"
+            : ""
         }`}
       >
         {currentHeroImage && (
@@ -252,7 +257,8 @@ export default function CategoriesIndexCanvas() {
               alt="Categories banner"
               className="w-full h-full object-cover pointer-events-none"
             />
-            {OVERLAY_PRESETS[activeOverlayStyle] ?? OVERLAY_PRESETS["frosted-glass"]}
+            {OVERLAY_PRESETS[activeOverlayStyle] ??
+              OVERLAY_PRESETS["frosted-glass"]}
           </div>
         )}
 
@@ -262,7 +268,9 @@ export default function CategoriesIndexCanvas() {
             className="text-xs mb-4 flex items-center gap-1.5 text-white/70 uppercase tracking-wider font-semibold"
           >
             <span className="hover:text-white transition-colors">Home</span>
-            <span aria-hidden className="text-white/40">/</span>
+            <span aria-hidden className="text-white/40">
+              /
+            </span>
             <span className="text-white">Categories</span>
           </nav>
 
@@ -285,7 +293,6 @@ export default function CategoriesIndexCanvas() {
             minWidth={200}
             maxWidth={700}
           />
-
         </div>
       </div>
 
@@ -298,7 +305,7 @@ export default function CategoriesIndexCanvas() {
               name="productSearch"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search products…"
+              placeholder="Search products..."
               aria-label="Search products"
             />
             {query ? (
@@ -339,7 +346,8 @@ export default function CategoriesIndexCanvas() {
               {selectedCategoryName}
             </h2>
             <span className="text-sm font-medium text-[#6b7280]">
-              Showing {filteredProducts.length} {filteredProducts.length === 1 ? "result" : "results"}
+              Showing {filteredProducts.length}{" "}
+              {filteredProducts.length === 1 ? "result" : "results"}
             </span>
           </div>
 

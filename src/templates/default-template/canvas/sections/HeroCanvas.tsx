@@ -118,13 +118,6 @@ const ALIGN_MAP = {
   },
 };
 
-// Helper to inject a tailwind prefix (like @md:) into a space-separated string of classes
-const addPrefix = (classes: string, prefix: string) =>
-  classes
-    .split(" ")
-    .map((c) => `${prefix}:${c}`)
-    .join(" ");
-
 const EMPTY_PROPS = {};
 
 const HeroCanvas = ({
@@ -163,9 +156,6 @@ const HeroCanvas = ({
   // Mobile styles inherit from desktop unless explicitly set
   const dPos = (posConfig.desktop as keyof typeof ALIGN_MAP) || "left";
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
-
-  const mobileStyles = ALIGN_MAP[mPos];
-  const desktopStyles = ALIGN_MAP[dPos];
 
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
   const buttonAlign = `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
@@ -224,7 +214,6 @@ const HeroCanvas = ({
                 className="absolute inset-0 object-cover w-full h-full transform-gpu"
                 style={{
                   opacity,
-
                   transform: scale,
                   transition,
                   zIndex: isActive ? 1 : 0,
@@ -240,7 +229,7 @@ const HeroCanvas = ({
       </div>
 
       {/* The rigid coordinate frame both Canvas and Public UI anchor absolute
-          coordinates to. CanvasNode measures drags relative to this box. */}
+          coordinates to. CanvasNode measures drags relative to this box[cite: 4]. */}
       <div
         data-layout-frame="hero"
         className={`relative z-20 w-full h-full max-w-[1000px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}

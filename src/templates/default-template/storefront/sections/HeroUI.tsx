@@ -180,7 +180,7 @@ export default function HeroUI({
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
   // If a node was dragged/resized in the builder, its absolute coordinates
-  // (saved as % of the 1000px layout frame) fully dictate its placement. Any
+  // (saved as pixels in the 1000px layout frame) fully dictate its placement. Any
   // ALIGN_MAP flex/margin/text-align class would fight those coordinates, so
   // they are stripped for exactly the nodes that carry custom spatial data.
   const headlineSpatial = hasElementSpatialData(layout, "hero-1-headline");
@@ -302,10 +302,10 @@ export default function HeroUI({
       </div>
 
       {/* The rigid coordinate frame both Canvas and Public UI anchor absolute
-          coordinates to. MUST stay pixel-identical to HeroCanvas. */}
+          coordinates to. MUST stay pixel-identical to HeroCanvas.[cite: 3] */}
       <div
         data-layout-frame="hero"
-        className={`relative z-20 h-full w-full max-w-[1000px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+        className={`relative z-20 h-full w-full max-w-[1200px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
       >
         <div className="relative w-full h-full flex flex-col justify-center pointer-events-none">
           <h1

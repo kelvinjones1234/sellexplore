@@ -239,8 +239,8 @@ export default function CanvasNavbar() {
   return (
     <>
       <div className="absolute top-0 w-full z-50 flex justify-center px-4 pt-4 md:pt-6">
-        <header className="w-full bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[1200px] transition-shadow shadow-sm">
-          <Nav
+        <header className="w-full bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[1000px] transition-shadow shadow-sm">
+          <Nav 
             toggleMobileMenu={toggleMobileMenu}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}

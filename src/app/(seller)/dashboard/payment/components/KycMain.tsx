@@ -206,7 +206,7 @@ const KycMain = () => {
       <header className="sticky top-0 bg-[var(--color-bg-primary)] border-b border-[var(--color-border-default)] px-4 py-3 z-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-            <Link href="/dashboard/my-store/">
+            <Link href="/dashboard/store-settings/">
               <span className="font-medium text-[var(--color-text-primary)] hover:text-[var(--color-brand-primary)] transition-colors">
                 Store Settings
               </span>

@@ -78,7 +78,6 @@ function TextEditToolbar() {
     (state) => state.updateButtonRadius,
   );
 
-  const isEditingText = useBuilderStore((state) => state.isEditingText);
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
   const activeBreakpoint = useBuilderStore((state) => state.activeBreakpoint);
 
@@ -170,7 +169,7 @@ function TextEditToolbar() {
 
   return (
     <AnimatePresence>
-      {isEditingText && selectedBlockId && (
+      {selectedBlockId && (
         <motion.div
           initial={{ y: -30, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -182,7 +181,7 @@ function TextEditToolbar() {
             mass: 0.8,
           }}
           // FIXED: Fixed the "top-" typo to "top-6"
-          className="absolute top-6 left-0 right-0 z-[60] flex justify-center px-3 pointer-events-none"
+          className="absolute top- left-0 right-0 z-[60] flex justify-center px-3 pointer-events-none"
         >
           {/* FIXED: Added strict max-width constraints for mobile so it knows when to scroll */}
           <div className="relative w-full max-w-[calc(100vw-24px)] md:max-w-fit pointer-events-auto">

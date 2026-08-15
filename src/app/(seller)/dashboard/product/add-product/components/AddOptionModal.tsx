@@ -155,7 +155,6 @@ const OptionModal: React.FC<OptionModalProps> = ({
           : null,
       };
 
-      console.log("Saving new option:", newOption);
       onSave(newOption);
     } else if (view === "template") {
       if (!selectedTemplate) {
@@ -197,7 +196,6 @@ const OptionModal: React.FC<OptionModalProps> = ({
           : null,
       };
 
-      console.log("Saving template option:", newOption);
       onSave(newOption);
     }
 

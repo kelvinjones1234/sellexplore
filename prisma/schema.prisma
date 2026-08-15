@@ -30,6 +30,21 @@ model User {
   updatedAt DateTime @updatedAt
 
   stores Store[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  usedAt    DateTime?
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 model Store {
@@ -85,6 +100,7 @@ model Store {
   updatedAt DateTime @updatedAt
 
   @@index([ownerId])
+  @@index([nicheId])
 }
 
 model StoreConfiguration {
@@ -297,6 +313,7 @@ model ProductOption {
   // New fields to support the Option Templates feature
   asTemplate   Boolean @default(false)
   templateName String?
+  note         String?
 
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -305,6 +322,7 @@ model ProductOption {
   updatedAt DateTime @updatedAt
 
   @@index([productId])
+  @@index([asTemplate])
   @@map("product_options")
 }
 

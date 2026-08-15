@@ -9,8 +9,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/src/lib/auth";
 import { PublicRegistry } from "@/src/templates/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { QuickViewProvider } from "@/src/templates/default-template/public/QuickViewContext";
-import { CartDrawerProvider } from "@/src/templates/default-template/public/CartDrawerContext";
+import { QuickViewProvider } from "@/src/templates/default-template/storefront/sections/QuickViewContext";
+import { CartDrawerProvider } from "@/src/templates/default-template/storefront/sections/CartDrawerContext";
 import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
 import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
 import MaintenancePage from "./maintenance";
@@ -112,9 +112,8 @@ export default async function PublicStoreLayout({
       ? storedNav
       : [
           { label: "Home", href: "/" },
-          { label: "Store", href: "/store" },
+          { label: "Categories", href: "/categories" },
           { label: "About", href: "/about" },
-          { label: "Contact", href: "/contact" },
         ];
 
   const themeStyles = {

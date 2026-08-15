@@ -7,13 +7,11 @@ import { Product, ProductOption } from "../types";
 import { useToast } from "@/src/context/ToastContext";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
-
-// TODO: Import your Next.js Server Actions here
-// import {
-//   getOptionTemplatesAction,
-//   createProductOptionAction,
-//   updateProductOptionAction,
-// } from "@/app/actions/option.actions";
+import { getOptionTemplatesAction } from "@/src/actions/addProduct.actions";
+import {
+  createProductOptionAction,
+  updateProductOptionAction,
+} from "@/src/actions/manageProduct.actions";
 
 interface OptionModalProps {
   isOpen: boolean;
@@ -75,19 +73,10 @@ const OptionModal: React.FC<OptionModalProps> = ({
   useEffect(() => {
     const fetchTemplates = async () => {
       try {
-        // TODO: Replace with actual Server Action
-        // const templates = await getOptionTemplatesAction();
-        const templates: any[] = []; // Placeholder
-
-        setTemplateOptions(
-          templates
-            .filter((tpl) => tpl.templateName && tpl.asTemplate)
-            .map((tpl) => ({
-              value: tpl.templateName,
-              label: tpl.templateName,
-              options: tpl.options || [],
-            })),
-        );
+        const result = await getOptionTemplatesAction();
+        if (result.success && result.templates) {
+          setTemplateOptions(result.templates);
+        }
       } catch (err: unknown) {
         console.error("Failed to load option templates:", err);
         setError("Failed to load option templates.");
@@ -168,7 +157,13 @@ const OptionModal: React.FC<OptionModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      let savedOption: any; // Temporarily any until types are updated
+      let savedOption: {
+        id?: string;
+        options?: string[];
+        templateName?: string | null;
+        asTemplate?: boolean;
+        note?: string | null;
+      } | null = null;
 
       // Use string for cuid
       const productId = initialOption?.id || "";
@@ -210,12 +205,36 @@ const OptionModal: React.FC<OptionModalProps> = ({
           options: cleanedOptions,
           templateName: saveAsTemplate ? templateName : null,
           asTemplate: saveAsTemplate,
+          note: note.trim() || null,
         };
 
         if (initialOption?.options?.[0]?.id) {
-          // TODO: savedOption = await updateProductOptionAction(initialOption.options[0].id, optionData);
+          const result = await updateProductOptionAction(
+            initialOption.options[0].id,
+            optionData,
+          );
+          if (!result.success) throw new Error(result.error || "Update failed");
+          savedOption = result.data
+            ? {
+                id: result.data.id,
+                options: result.data.options,
+                templateName: result.data.templateName,
+                asTemplate: result.data.asTemplate,
+                note: result.data.note,
+              }
+            : null;
         } else {
-          // TODO: savedOption = await createProductOptionAction(optionData);
+          const result = await createProductOptionAction(optionData);
+          if (!result.success) throw new Error(result.error || "Create failed");
+          savedOption = result.data
+            ? {
+                id: result.data.id,
+                options: result.data.options,
+                templateName: result.data.templateName,
+                asTemplate: result.data.asTemplate,
+                note: result.data.note,
+              }
+            : null;
         }
       } else if (view === "template" && inputMode === "template") {
         if (!selectedTemplate) {
@@ -249,12 +268,36 @@ const OptionModal: React.FC<OptionModalProps> = ({
           options: selectedTemplateData.options || [],
           templateName: selectedTemplate,
           asTemplate: false,
+          note: note.trim() || null,
         };
 
         if (initialOption?.options?.[0]?.id) {
-          // TODO: savedOption = await updateProductOptionAction(initialOption.options[0].id, optionData);
+          const result = await updateProductOptionAction(
+            initialOption.options[0].id,
+            optionData,
+          );
+          if (!result.success) throw new Error(result.error || "Update failed");
+          savedOption = result.data
+            ? {
+                id: result.data.id,
+                options: result.data.options,
+                templateName: result.data.templateName,
+                asTemplate: result.data.asTemplate,
+                note: result.data.note,
+              }
+            : null;
         } else {
-          // TODO: savedOption = await createProductOptionAction(optionData);
+          const result = await createProductOptionAction(optionData);
+          if (!result.success) throw new Error(result.error || "Create failed");
+          savedOption = result.data
+            ? {
+                id: result.data.id,
+                options: result.data.options,
+                templateName: result.data.templateName,
+                asTemplate: result.data.asTemplate,
+                note: result.data.note,
+              }
+            : null;
         }
       } else {
         setError("Invalid option configuration");
@@ -262,23 +305,19 @@ const OptionModal: React.FC<OptionModalProps> = ({
         return;
       }
 
-      // Mocking the saved object for UI continuity until backend is wired
-      const mockSavedOption = savedOption || {
-        id: "temp-cuid-123",
-        options: optionNames
-          .map((opt) => (opt.price ? `${opt.option}:${opt.price}` : opt.option))
-          .filter((o) => o !== ""),
-        templateName: saveAsTemplate ? templateName : selectedTemplate || null,
-        asTemplate: saveAsTemplate,
-      };
+      if (!savedOption?.id) {
+        throw new Error("The option could not be saved.");
+      }
 
       const newOption: ProductOption = {
-        id: mockSavedOption.id,
+        id: savedOption.id,
         productId: productId,
-        options: mockSavedOption.options,
-        templateName: mockSavedOption.templateName || null,
-        asTemplate: mockSavedOption.asTemplate || false,
-        note: note.trim() ? { note: note.trim() } : undefined,
+        options: savedOption.options ?? [],
+        templateName: savedOption.templateName || null,
+        asTemplate: savedOption.asTemplate || false,
+        note: savedOption.note?.trim()
+          ? { note: savedOption.note.trim() }
+          : undefined,
       };
 
       showToast("Success", "Option saved successfully", "success");

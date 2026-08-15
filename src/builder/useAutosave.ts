@@ -37,13 +37,19 @@ export function useAutosave({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const storeIdRef = useRef(storeId);
   const templateIdRef = useRef(templateId);
-  const activePageRef = useRef(activePage);
   const enabledRef = useRef(enabled);
+  const activePageRef = useRef(activePage);
+  // Captured when a change is scheduled so a debounced save still targets the
+  // page whose edits it carries, even if the seller switches pages mid-debounce.
+  const scheduledPagePathRef = useRef<string | null>(null);
+  const scheduledPageNameRef = useRef<string | null>(null);
+  // Tracks whether any unsaved change is currently pending (timer armed).
+  const hasPendingChangeRef = useRef(false);
 
   storeIdRef.current = storeId;
   templateIdRef.current = templateId;
-  activePageRef.current = activePage;
   enabledRef.current = enabled;
+  activePageRef.current = activePage;
 
   const buildPayload = () => {
     const rawState = useBuilderStore.getState();
@@ -63,10 +69,7 @@ export function useAutosave({
     const sanitizedTheme = sanitizePayload(themePayload);
     const sanitizedNavigation = sanitizePayload(navigationPayload);
 
-    const pageInfo = getPageById(activePageRef.current);
-
     return {
-      pageInfo,
       layout: JSON.stringify(sanitizedLayout || {}),
       theme: JSON.stringify(sanitizedTheme || {}),
       navigation: JSON.stringify(sanitizedNavigation || []),
@@ -77,23 +80,54 @@ export function useAutosave({
     if (!enabledRef.current || !storeIdRef.current) return;
     const payload = buildPayload();
     setStatus("saving");
+
+    // The builder store is one global snapshot that holds every page's content
+    // (home, categories, about, product detail). Each page is persisted under
+    // its OWN route so edits made on one page never overwrite the saved layout
+    // of another (e.g. editing Categories must not clobber Home's draft). The
+    // storefront then resolves the correct per-page layout by route. We save
+    // only the currently-active page to keep page customizations independent.
+    const activePageInfo = getPageById(activePageRef.current);
+    const route = scheduledPagePathRef.current ?? activePageInfo.path;
+    const pageName = scheduledPageNameRef.current ?? activePageInfo.name;
+    // Only one page's content is in the store at a time; once the pending
+    // change for that page is persisted, drop the captured target so a later
+    // flush() (e.g. publish) always targets the currently-active page.
+    scheduledPagePathRef.current = null;
+    scheduledPageNameRef.current = null;
+    hasPendingChangeRef.current = false;
+
     const result = await saveTemplateDraftAction(
       templateIdRef.current || "default-template",
-      payload.pageInfo.path,
-      payload.pageInfo.name,
+      route,
+      pageName,
       payload.layout,
       payload.theme,
       payload.navigation,
     );
-    if (result.success) {
+
+    if (!result.success) {
+      setStatus("error");
+    } else {
       setStatus("saved");
       setLastSavedAt(Date.now());
-    } else {
-      setStatus("error");
     }
   }, []);
 
   const flush = useCallback(async () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    await saveNow();
+  }, [saveNow]);
+
+  // Flush only when there is an actual pending change. Used when switching
+  // pages so page A's edits are persisted to page A's route before the store
+  // is reset with page B's content (avoids a stray save of A's content to B's
+  // route, and avoids needless writes when the page was never edited).
+  const flushIfPending = useCallback(async () => {
+    if (!hasPendingChangeRef.current) return;
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -145,6 +179,12 @@ export function useAutosave({
 
       setStatus("unsaved");
       if (timerRef.current) clearTimeout(timerRef.current);
+      // Capture the page whose content changed NOW so the pending save writes
+      // to the right route even if the seller switches pages mid-debounce.
+      const activePageInfo = getPageById(activePageRef.current);
+      scheduledPagePathRef.current = activePageInfo.path;
+      scheduledPageNameRef.current = activePageInfo.name;
+      hasPendingChangeRef.current = true;
       timerRef.current = setTimeout(() => {
         saveNow();
       }, DEBOUNCE_MS);
@@ -159,5 +199,5 @@ export function useAutosave({
     };
   }, [enabled, saveNow]);
 
-  return { status, lastSavedAt, flush };
+  return { status, lastSavedAt, flush, flushIfPending };
 }

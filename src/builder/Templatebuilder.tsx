@@ -30,6 +30,8 @@ import SectionSidebar from "./utils/SectionSidebar";
 // 1. Import the PublishButton we made! (Adjust the path if yours is saved elsewhere)
 import PublishButton from "./PublishButton";
 import { useAutosave, type AutosaveStatus } from "./useAutosave";
+import { getStoreDesignAction } from "@/src/actions/template.actions";
+import { getPageById } from "./pageRegistry";
 
 // Derive a sensible secondary tone from a chosen hex color (darkens light
 // surfaces, lightens dark surfaces) so the canvas bg/text hierarchy stays
@@ -121,6 +123,7 @@ export default function Templatebuilder({
     status: autosaveStatus,
     lastSavedAt,
     flush: flushAutosave,
+    flushIfPending,
   } = useAutosave({
     storeId,
     templateId: activeTemplate,
@@ -132,17 +135,16 @@ export default function Templatebuilder({
   const baseHeight = device === "desktop" ? 2000 : 812;
   const zoomPresets = [25, 50, 75, 100, 125, 150];
 
-  // 🟢 NEW: State and Ref for dynamic canvas height
+  // State and ref for dynamic canvas height
   const [contentHeight, setContentHeight] = useState(baseHeight);
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // 🟢 NEW: Reset height baseline when switching devices
+  // Reset height baseline when switching devices
   useEffect(() => {
     setContentHeight(baseHeight);
   }, [baseHeight]);
 
-  // 🟢 NEW: ResizeObserver to track exact content height
-  // 🟢 UPDATED: Let the content dictate the height, with a smaller 600px fallback
+  // ResizeObserver lets the content dictate the height, with a 600px fallback
   useEffect(() => {
     if (!canvasRef.current) return;
     const observer = new ResizeObserver((entries) => {
@@ -178,16 +180,53 @@ export default function Templatebuilder({
   }, [zoom, device, baseWidth, baseHeight]);
 
   useEffect(() => {
-    // 🟢 Added a check for initialData to prevent crashes
-    if (!isHydrated && initialData) {
-      setInitialState(
-        initialData.layout,
-        initialData.theme,
-        initialData.navigation,
-      );
+    if (!isHydrated) {
+      // Fallback to empty objects if initialData is null/undefined from the
+      // database. This is the SINGLE hydration entry point: it deeply merges
+      // the saved page layout (content, positions, sizes, elementBounds) into
+      // the store exactly once. Guarded by isHydrated so a re-render can never
+      // re-run it and wipe already-hydrated state with empty maps.
+      const layoutToLoad = initialData?.layout || {};
+      const themeToLoad = initialData?.theme || null;
+      const navigationToLoad = initialData?.navigation || null;
+
+      setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
       setIsHydrated(true);
     }
   }, [initialData, setInitialState, isHydrated]);
+
+  // When the seller switches pages, load that page's OWN saved draft layout
+  // from the DB (each page now persists under its own route). This keeps the
+  // canvas in sync with what the storefront resolves for that route, so
+  // per-page edits are shown and saved independently.
+  const firstPageLoadRef = useRef(true);
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (firstPageLoadRef.current) {
+      firstPageLoadRef.current = false;
+      return;
+    }
+    const page = getPageById(activePage);
+    let cancelled = false;
+    // Persist any unsaved edits from the page we're leaving to ITS route before
+    // the store is reset with the next page's content.
+    flushIfPending();
+    getStoreDesignAction(storeId, page.path)
+      .then((data) => {
+        if (cancelled) return;
+        // Always hydrate the target page. Passing an empty/null layout resets
+        // all page-scoped slices (content, sectionProps, text styles, buttons,
+        // element geometry) so a page with no saved customization starts clean
+        // instead of inheriting the previous page's content.
+        setInitialState(data?.layout || null, data?.theme, data?.navigation);
+      })
+      .catch((error) => {
+        console.error("Failed to load page layout:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage, isHydrated, storeId, setInitialState]);
 
   const handleZoomOut = () => {
     if (zoom === "fit") {
@@ -217,18 +256,6 @@ export default function Templatebuilder({
   const ActiveLayout = CurrentTheme?.BuilderLayout;
   const ActivePageContent =
     CurrentTheme?.pages?.[activePage as keyof typeof CurrentTheme.pages];
-
-  useEffect(() => {
-    if (!isHydrated) {
-      // Fallback to empty objects if initialData is null/undefined from the database
-      const layoutToLoad = initialData?.layout || {};
-      const themeToLoad = initialData?.theme || null;
-      const navigationToLoad = initialData?.navigation || null;
-
-      setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
-      setIsHydrated(true);
-    }
-  }, [initialData, setInitialState, isHydrated]);
 
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-primary)] font-sans overflow-hidden text-[var(--color-text-primary)]">
@@ -293,7 +320,7 @@ export default function Templatebuilder({
           <div className="w-px h-5 bg-[var(--color-border-default)] hidden sm:block" />
           {storeSlug && (
             <Link
-              href={`/${storeSlug}?preview=1`}
+              href={`/${storeSlug}${getPageById(activePage).path === "/" ? "" : getPageById(activePage).path}?preview=1`}
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 sm:px-3 sm:py-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors flex items-center gap-1.5"
@@ -323,7 +350,7 @@ export default function Templatebuilder({
           backgroundSize: "16px 16px",
         }}
       >
-        {/* 🟢 FIX: Added onClick to the scrollable background area to clear selection */}
+        {/* Clicking the scrollable background clears the current selection */}
         <div
           className="absolute inset-0 overflow-auto"
           onClick={() => {
@@ -336,13 +363,12 @@ export default function Templatebuilder({
               className="m-auto shrink-0 transition-all duration-300 ease-out relative"
               style={{
                 width: `${baseWidth * (calculatedZoom / 100)}px`,
-                // 🟢 UPDATED: Using dynamic contentHeight
                 height: `${contentHeight * (calculatedZoom / 100)}px`,
               }}
             >
               <div
                 id="builder-canvas"
-                ref={canvasRef} // 🟢 UPDATED: Attach the ref
+                ref={canvasRef}
                 className={`
                   @container
                   absolute top-0 left-0 origin-top-left bg-white
@@ -350,13 +376,12 @@ export default function Templatebuilder({
                   transition-all duration-300 ease-out flex flex-col overflow-hidden border-[4px] border-[var(--color-border-strong)]
                   ${device === "mobile" ? "rounded-[2rem] shadow-2xl" : "rounded-[2rem]"}
                 `}
-                style={
-                  {
-                    width: `${baseWidth}px`,
-                    // 🟢 UPDATED: Use the same sensible minimum instead of 2000px
-                    minHeight: "600px",
-                    height: "max-content",
-                    transform: `scale(${calculatedZoom / 100})`,
+                  style={
+                    {
+                      width: `${baseWidth}px`,
+                      minHeight: "600px",
+                      height: "max-content",
+                      transform: `scale(${calculatedZoom / 100})`,
 
                     // Backgrounds & Surfaces (from the seller's Brand settings)
                     "--color-bg-surface": globalBrand.backgroundColor,
@@ -381,7 +406,7 @@ export default function Templatebuilder({
                   } as React.CSSProperties
                 }
               >
-                {/* 🟢 UPDATED: Removed h-full and overflow-y-auto so the canvas natural stretches */}
+                {/* Content stretches naturally; no fixed height or overflow */}
                 <div className="w-full min-h-full flex flex-col overflow-x-hidden bg-[var(--color-bg-primary)]">
                   <SnapLinesOverlay />
                   {ActiveLayout ? (

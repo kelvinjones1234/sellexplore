@@ -1,23 +1,28 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { temporal } from "zundo";
-import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/sections";
+import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/config";
 
 export type Breakpoint = "desktop" | "mobile";
 export type Alignment = "left" | "center" | "right" | "justify";
 
 export interface NavItem {
+  id?: string;
   label: string;
   href: string;
   disabled?: boolean;
 }
 
 export const DEFAULT_NAV_ITEMS: NavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "Store", href: "/store" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { id: "nav-home", label: "Home", href: "/" },
+  { id: "nav-categories", label: "Categories", href: "/categories" },
+  { id: "nav-about", label: "About", href: "/about" },
 ];
+
+/** Ensure every nav item has a stable id so reordered lists keep correct
+ *  React keys. Existing ids are preserved; missing ones get a fresh uuid. */
+const withNavIds = (items: NavItem[]): NavItem[] =>
+  items.map((item) => (item.id ? item : { ...item, id: crypto.randomUUID() }));
 
 /** Seller-entered store details used to auto-fill canvas content (e.g. the
  *  footer's brand name, description, email, phone, address). Read-only in the
@@ -78,8 +83,6 @@ const DEFAULT_SIZE: SizeState = { fontScale: 1 };
 export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 
 interface BuilderState {
-  blocks: any[];
-
   navigation: NavItem[];
   setNavigation: (items: NavItem[]) => void;
   updateNavItem: (index: number, patch: Partial<NavItem>) => void;
@@ -163,7 +166,7 @@ interface BuilderState {
   isEditingText: boolean;
   activeBreakpoint: Breakpoint;
 
-  // --- 🟢 NEW: Section Sidebar Controls ---
+  // --- Section Sidebar Controls ---
   selectedSectionId: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sectionProps: Record<string, Record<string, any>>;
@@ -227,10 +230,9 @@ interface BuilderState {
 export const useBuilderStore = create<BuilderState>()(
   temporal(
     devtools((set, get) => ({
-      blocks: [],
       navigation: DEFAULT_NAV_ITEMS,
       setNavigation: (items) =>
-        set({ navigation: items }, false, "setNavigation"),
+        set({ navigation: withNavIds(items) }, false, "setNavigation"),
       updateNavItem: (index, patch) =>
         set(
           (state) => ({
@@ -246,7 +248,7 @@ export const useBuilderStore = create<BuilderState>()(
           (state) => ({
             navigation: [
               ...state.navigation,
-              { label: "New Link", href: "/" },
+              { id: crypto.randomUUID(), label: "New Link", href: "/" },
             ],
           }),
           false,
@@ -364,7 +366,7 @@ export const useBuilderStore = create<BuilderState>()(
       isEditingText: false,
       activeBreakpoint: "desktop",
 
-      // --- 🟢 NEW: Section Initial State ---
+      // --- Section Initial State ---
       selectedSectionId: null,
       sectionProps: {
         "hero-1": {
@@ -630,28 +632,83 @@ export const useBuilderStore = create<BuilderState>()(
       setActiveBreakpoint: (bp) =>
         set({ activeBreakpoint: bp }, false, "setActiveBreakpoint"),
 
-      // --- 🟢 NEW: Section Actions ---
-      // --- 🟢 NEW: Section Actions ---
-      setSelectedSectionId: (id) =>
-        set({ selectedSectionId: id }, false, "setSelectedSectionId"),
+// --- Section Actions ---
+  setSelectedSectionId: (id) =>
+    set({ selectedSectionId: id }, false, "setSelectedSectionId"),
 
-      updateSectionProp: (sectionId, propKey, value) =>
-        set(
-          (state) => ({
-            sectionProps: {
-              ...state.sectionProps,
-              [sectionId]: {
-                ...(state.sectionProps[sectionId] || {}),
-                [propKey]: value,
-              },
-            },
-          }),
-          false,
-          "updateSectionProp",
-        ),
+  updateSectionProp: (sectionId, propKey, value) =>
+    set(
+      (state) => ({
+        sectionProps: {
+          ...state.sectionProps,
+          [sectionId]: {
+            ...(state.sectionProps[sectionId] || {}),
+            [propKey]: value,
+          },
+        },
+      }),
+      false,
+      "updateSectionProp",
+    ),
 
-      // 🟢 NEW: Hydrate from Database (ADD THIS!)
-      setInitialState: (layout, theme, navigation) =>
+  // Initialize from server payload (hydration)
+  initialize: (initialData: Partial<BuilderState>) => {
+    set({
+      content: initialData.content || {},
+      mobileContent: initialData.mobileContent || {},
+      positions: initialData.positions || {},
+      sizes: initialData.sizes || {},
+      elementBounds: initialData.elementBounds || {},
+      textColor: initialData.textColor || {},
+      fontFamily: initialData.fontFamily || {},
+      textFormats: initialData.textFormats || {},
+      textAlign: initialData.textAlign || {},
+      fontSize: initialData.fontSize || {},
+      lineHeight: initialData.lineHeight || {},
+      letterSpacing: initialData.letterSpacing || {},
+      textTransform: initialData.textTransform || {},
+      buttonBackgrounds: initialData.buttonBackgrounds || {},
+      buttonBorderColors: initialData.buttonBorderColors || {},
+      buttonBorderWidths: initialData.buttonBorderWidths || {},
+      buttonRadii: initialData.buttonRadii || {},
+      buttonLinks: initialData.buttonLinks || {},
+      zIndex: initialData.zIndex || {},
+      isHidden: initialData.isHidden || {},
+      sectionProps: initialData.sectionProps || {},
+      pageSections: initialData.pageSections || DEFAULT_PAGE_SECTIONS,
+    });
+  },
+
+  // Get layout payload for saving to database
+  getLayoutPayload: () => {
+    const state = get();
+    return {
+      content: state.content,
+      mobileContent: state.mobileContent,
+      positions: state.positions,
+      sizes: state.sizes,
+      elementBounds: state.elementBounds,
+      textColor: state.textColor,
+      fontFamily: state.fontFamily,
+      textFormats: state.textFormats,
+      textAlign: state.textAlign,
+      fontSize: state.fontSize,
+      lineHeight: state.lineHeight,
+      letterSpacing: state.letterSpacing,
+      textTransform: state.textTransform,
+      buttonBackgrounds: state.buttonBackgrounds,
+      buttonBorderColors: state.buttonBorderColors,
+      buttonBorderWidths: state.buttonBorderWidths,
+      buttonRadii: state.buttonRadii,
+      buttonLinks: state.buttonLinks,
+      zIndex: state.zIndex,
+      isHidden: state.isHidden,
+      sectionProps: state.sectionProps,
+      pageSections: state.pageSections,
+    };
+  },
+
+  setInitialState: (layout, theme, navigation) =>
         set(
           (state) => {
             // 1. Merge the database theme with default theme
@@ -660,10 +717,11 @@ export const useBuilderStore = create<BuilderState>()(
               : state.globalBrand;
 
             // 2. Hydrate the store-wide navigation (falls back to defaults)
-            const mergedNav =
+            const mergedNav = withNavIds(
               navigation && Array.isArray(navigation) && navigation.length > 0
                 ? navigation
-                : state.navigation;
+                : state.navigation,
+            );
 
             // 3. Merge per-page section orders (falls back to defaults for
             // pages a seller never customized)
@@ -675,19 +733,88 @@ export const useBuilderStore = create<BuilderState>()(
                 : {}),
             };
 
-            // 4. If the layout is completely empty, just return the theme
+            // 4. Every page owns its own content/styling slices. Start from a
+            // clean slate for the page being loaded so switching pages never
+            // inherits the previous page's content (which used to leak into the
+            // new page's saved layout). Canvases render their own defaults via
+            // EditableText `defaultText` / prop fallbacks when these are empty.
+            const cleanPage: Record<string, unknown> = {
+              content: {},
+              mobileContent: {},
+              sectionProps: {},
+              textColor: {},
+              fontFamily: {},
+              textFormats: {},
+              textTransform: {},
+              fontSize: {},
+              lineHeight: {},
+              letterSpacing: {},
+              textAlign: {},
+              buttonBackgrounds: {},
+              buttonBorderColors: {},
+              buttonBorderWidths: {},
+              buttonRadii: {},
+              buttonLinks: {},
+              sizes: {},
+              positions: {},
+              zIndex: {},
+              isHidden: {},
+              elementBounds: {},
+              pageSections: mergedPageSections,
+            };
+
+            // 5. If the layout is empty/null, this page simply has no saved
+            // customization yet — return the clean page + theme/navigation.
             if (!layout || Object.keys(layout).length === 0) {
               return {
+                ...cleanPage,
                 globalBrand: mergedBrand,
                 navigation: mergedNav,
-                pageSections: mergedPageSections,
               };
             }
 
-            // 5. Otherwise, overwrite the Zustand state with the saved DB layout,
-            // ensuring we keep the theme we just merged.
+            // 6. Otherwise overwrite with the saved DB layout, keeping the
+            // theme/navigation we just merged. Unknown top-level keys in the
+            // layout are spread as-is for forward compatibility. Positions,
+            // sizes, and elementBounds are persisted per-page exactly as they
+            // were dragged in the canvas so a refresh restores the same
+            // absolute placement.
+            const hydrated = { ...cleanPage, ...layout };
+
+            // 7. Defensive re-merge of the geometry slices: even if a saved
+            // layout is missing one of these keys entirely (older drafts), the
+            // hydrated store must still own a usable empty map, never the
+            // previous page's data.
+            for (const key of [
+              "content",
+              "mobileContent",
+              "sectionProps",
+              "textColor",
+              "fontFamily",
+              "textFormats",
+              "textTransform",
+              "fontSize",
+              "lineHeight",
+              "letterSpacing",
+              "textAlign",
+              "buttonBackgrounds",
+              "buttonBorderColors",
+              "buttonBorderWidths",
+              "buttonRadii",
+              "buttonLinks",
+              "sizes",
+              "positions",
+              "zIndex",
+              "isHidden",
+              "elementBounds",
+            ] as const) {
+              if (typeof hydrated[key] !== "object" || hydrated[key] === null) {
+                hydrated[key] = cleanPage[key];
+              }
+            }
+
             return {
-              ...layout,
+              ...hydrated,
               globalBrand: mergedBrand,
               navigation: mergedNav,
               pageSections: mergedPageSections,
@@ -717,8 +844,8 @@ export const useBuilderStore = create<BuilderState>()(
     })),
     {
       partialize: (state) => {
-        // 🟢 FIX: Added selectedSectionId to the ignored list!
-        // We don't want to create an Undo step just because the user clicked on a section background
+        // Transient UI state is excluded so interactions (selection, drag
+        // snap lines, breakpoint toggles) don't create undo steps.
         const {
           elementBounds,
           activeSnapLines,
@@ -731,6 +858,23 @@ export const useBuilderStore = create<BuilderState>()(
         return rest;
       },
       equality: (pastState, currentState) => {
+        // Fast path: an unchanged slice keeps its reference, so if every key
+        // points to the same value as before, nothing meaningful changed and
+        // we skip the (expensive) JSON.stringify. Fall back to a deep compare
+        // only when a slice was actually replaced.
+        if (pastState === currentState) return true;
+        const pastKeys = Object.keys(pastState);
+        if (pastKeys.length !== Object.keys(currentState).length) {
+          return JSON.stringify(pastState) === JSON.stringify(currentState);
+        }
+        let identical = true;
+        for (const key of pastKeys) {
+          if (pastState[key as keyof typeof pastState] !== currentState[key as keyof typeof pastState]) {
+            identical = false;
+            break;
+          }
+        }
+        if (identical) return true;
         return JSON.stringify(pastState) === JSON.stringify(currentState);
       },
       limit: 10,

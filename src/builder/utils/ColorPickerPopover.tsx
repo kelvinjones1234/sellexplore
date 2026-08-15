@@ -59,7 +59,6 @@ export default function ColorPickerPopover({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          console.log("Color button clicked! Changing state to:", !isOpen); // <-- ADD THIS
           setIsOpen(!isOpen);
         }}
         className="w-5 h-5 rounded-full border border-[var(--color-border-default)] shadow-sm focus:outline-none hover:scale-110 transition-transform"

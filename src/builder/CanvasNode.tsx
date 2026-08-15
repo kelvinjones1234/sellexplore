@@ -25,6 +25,18 @@ const HANDLE_CURSOR: Record<HandleKey, string> = {
   sw: "nwse-resize",
 };
 
+// The coordinate frame every drag measurement is relative to. Sections mark
+// their rigid content wrapper with `data-layout-frame` (e.g. the hero's
+// `max-w-[1000px]` container). Falling back to #builder-canvas keeps
+// sections without a frame working as before, but the reference FRAME is what
+// guarantees Canvas ↔ Public UI 1:1 parity: both anchor absolute coordinates
+// to the exact same box.
+function getLayoutFrame(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  const frame = el.closest("[data-layout-frame]") as HTMLElement | null;
+  return frame || document.getElementById("builder-canvas");
+}
+
 const RESIZE_HANDLES: HandleKey[] = [
   "n",
   "s",
@@ -189,7 +201,7 @@ export function CanvasNode({
   selectionPaddingY = 0,
   cornerMode = "scale",
   onClick,
-  onDoubleClick, // <--- 2. YOU MUST ADD THIS HERE!
+  onDoubleClick,
   className = "",
   style,
   children,
@@ -277,7 +289,7 @@ export function CanvasNode({
   const latestSizeRef = useRef({ width, height, fontScale });
   const baseCoords = useRef({ x: 0, y: 0 });
 
-  // 2. 🟢 FIX: Update the dependency array to only watch the primitive numbers
+  // Watch only the primitive numbers so we don't sync on every store update
   useEffect(() => {
     if (activeHandle !== null || isMoving) return;
 
@@ -403,15 +415,18 @@ export function CanvasNode({
     updatePosition,
   ]); // Added activeBreakpoint and updatePosition to ensure they are never stale
   // ── CONSTANT BOUNDS REPORTING ──
-  // Sends the true absolute Canvas coordinates to the store so snapping works
+  // Sends the true frame-absolute Canvas coordinates to the store so snapping
+  // works and so the Public UI can reproduce the exact same placement. All
+  // coordinates are measured relative to the section's `data-layout-frame`
+  // (the max-w-[1000px] content wrapper), NOT the 1200px screen canvas.
   const reportBounds = useCallback(() => {
     const el = elementRef.current;
-    const canvas = document.getElementById("builder-canvas");
-    if (!el || !canvas) return;
+    const frame = getLayoutFrame(el);
+    if (!el || !frame) return;
 
-    const cRect = canvas.getBoundingClientRect();
+    const cRect = frame.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
-    const scale = cRect.width / canvas.offsetWidth || 1;
+    const scale = cRect.width / frame.offsetWidth || 1;
 
     updateElementBounds(id, activeBreakpoint, {
       x: (elRect.left - cRect.left) / scale,
@@ -445,8 +460,7 @@ export function CanvasNode({
     (e: React.PointerEvent) => {
       const target = e.target as HTMLElement;
 
-      // 1. 🟢 FIX: Removed `|| !isSelected`
-      // Now you can grab and drag an unselected element in one fluid motion with a single click!
+      // An unselected element can be grabbed and dragged in one fluid motion
       if (!movable) return;
       if (target.closest('[role="slider"]')) return;
 
@@ -455,16 +469,18 @@ export function CanvasNode({
 
       if (isContentEditable && !isDragHandle) return;
 
-      // 2. 🟢 FIX: Removed `e.preventDefault()`
-      // This allows the browser to successfully register native Double Clicks so you can enter text-edit mode!
+      // No preventDefault here: this lets the browser register native double
+      // clicks so the user can still enter text-edit mode.
       e.stopPropagation();
 
-      // 1. Calculate Base Coordinates before moving
-      const canvas = document.getElementById("builder-canvas");
-      if (canvas && elementRef.current) {
-        const cRect = canvas.getBoundingClientRect();
+      // 1. Calculate Base Coordinates before moving. Measured against the
+      // section's layout frame (max-w-[1000px]) so the drop x/y match the
+      // coordinate space the storefront resolves percentages from.
+      const frame = getLayoutFrame(elementRef.current);
+      if (frame && elementRef.current) {
+        const cRect = frame.getBoundingClientRect();
         const elRect = elementRef.current.getBoundingClientRect();
-        const scale = cRect.width / canvas.offsetWidth || 1;
+        const scale = cRect.width / frame.offsetWidth || 1;
 
         // Actual current X/Y minus the transform offset gives us the base DOM layout position
         baseCoords.current = {
@@ -514,10 +530,10 @@ export function CanvasNode({
     };
 
     const applyMove = (e: PointerEvent) => {
-      // ── GET CURRENT CANVAS ZOOM SCALE ──
-      const canvas = document.getElementById("builder-canvas");
-      const scale = canvas
-        ? canvas.getBoundingClientRect().width / canvas.offsetWidth
+      // ── GET CURRENT CANVAS ZOOM SCALE (relative to the layout frame) ──
+      const frame = getLayoutFrame(elementRef.current);
+      const scale = frame
+        ? frame.getBoundingClientRect().width / frame.offsetWidth
         : 1;
 
       // ── HANDLE MOVE & SNAPPING ──
@@ -531,7 +547,7 @@ export function CanvasNode({
         const rawOffsetX = origin.offsetX + dx;
         const rawOffsetY = origin.offsetY + dy;
 
-        // Calculate absolute Canvas X/Y to feed into snapping engine
+        // Calculate absolute Frame X/Y to feed into snapping engine
         const rawCanvasX = baseCoords.current.x + rawOffsetX;
         const rawCanvasY = baseCoords.current.y + rawOffsetY;
 
@@ -543,11 +559,11 @@ export function CanvasNode({
           {} as Record<string, BoundingBox>,
         );
 
-        // 🟢 FIX: Grab the canvas dimensions so we can snap to the center!
-        const canvasWidth = canvas ? canvas.offsetWidth : undefined;
-        const canvasHeight = canvas ? canvas.offsetHeight : undefined;
+        // Grab the frame dimensions so we can snap to the center
+        const canvasWidth = frame ? frame.offsetWidth : undefined;
+        const canvasHeight = frame ? frame.offsetHeight : undefined;
 
-        // 🟢 FIX: Pass the canvas dimensions at the end of calculateSnapping
+        // Pass the frame dimensions to calculateSnapping
         const { snappedX, snappedY, lines } = calculateSnapping(
           id,
           rawCanvasX,
@@ -559,7 +575,7 @@ export function CanvasNode({
           canvasHeight,
         );
 
-        // 🟢 FIXED: Instant 1:1 tracking. We set the state immediately
+        // Instant 1:1 tracking: set the state immediately
         setOffsetX(snappedX - baseCoords.current.x);
         setOffsetY(snappedY - baseCoords.current.y);
 
@@ -568,7 +584,7 @@ export function CanvasNode({
 
         setOffsetX(nextX);
         setOffsetY(nextY);
-        latestPosRef.current = { x: nextX, y: nextY }; // Save for the drop!
+        latestPosRef.current = { x: nextX, y: nextY }; // Saved for the drop
 
         setActiveSnapLines(lines);
 
@@ -601,7 +617,7 @@ export function CanvasNode({
         setWidth(result.width);
         setHeight(result.height);
         setSnapped(result.snapped);
-        // 🟢 Save for the drop!
+        // Save for the drop
         latestSizeRef.current = {
           width: result.width,
           height: result.height,
@@ -623,7 +639,7 @@ export function CanvasNode({
         setWidth(result.width);
         setHeight(result.height);
         setSnapped(result.snapped);
-        // 🟢 Save for the drop!
+        // Save for the drop
         latestSizeRef.current = {
           width: result.width,
           height: result.height,
@@ -646,7 +662,7 @@ export function CanvasNode({
         rafRef.current = null;
       }
 
-      // 🟢 FIX: Save to global store using our refs so the element stays exactly where dropped
+      // Save to the global store from our refs so the element stays where dropped
       if (isMoving) {
         updatePosition(id, activeBreakpoint, {
           x: latestPosRef.current.x,
@@ -836,7 +852,7 @@ export function CanvasNode({
         </span>
       )}
 
-      {/* 🟢 NEW Editor UI: Canva-style Drag Handle */}
+      {/* Canva-style drag handle */}
       {isSelected && movable && !isMoving && (
         <div
           data-drag-handle="true"

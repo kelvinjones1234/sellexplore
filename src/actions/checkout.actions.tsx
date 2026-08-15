@@ -14,16 +14,60 @@ import type {
   CouponData,
   OrderItemInput,
   OrderResult,
-} from "@/src/templates/default-template/public/checkout/types";
+} from "@/src/templates/default-template/storefront/sections/checkout/types";
+import { sendWhatsAppOrderNotification } from "@/src/lib/whatsapp";
 
 async function getStoreId(storeSlug: string) {
   const store = await prisma.store.findUnique({
     where: { slug: storeSlug },
-    select: { id: true, slug: true },
+    select: {
+      id: true,
+      slug: true,
+      store_name: true,
+      phone: true,
+    },
   });
 
   if (!store) throw new Error("Store not found.");
   return store;
+}
+
+// Builds the human-readable "2x Leather Jackets, 1x Shoes" summary from the
+// confirmed order items + product names, then dispatches the WhatsApp
+// 'new_order_alert' template to the seller. Never throws to the caller; any
+// error is caught inside sendWhatsAppOrderNotification and logged.
+async function dispatchWhatsAppOrderAlert({
+  store,
+  order,
+  orderItems,
+  productMap,
+}: {
+  store: { store_name: string; phone: string | null };
+  order: { id: string; total: unknown };
+  orderItems: { productId: string; quantity: number }[];
+  productMap: Map<string, { id: string; name: string }>;
+}) {
+  if (!store.phone) return;
+
+  const itemsSummary = orderItems
+    .map((item) => {
+      const product = productMap.get(item.productId);
+      return `${item.quantity}x ${product?.name ?? "Item"}`;
+    })
+    .join(", ");
+
+  const totalAmount = new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+  }).format(Number(order.total));
+
+  await sendWhatsAppOrderNotification({
+    sellerPhone: store.phone,
+    orderId: order.id,
+    storeName: store.store_name,
+    itemsSummary,
+    totalAmount,
+  });
 }
 
 export async function applyCouponAction(
@@ -144,7 +188,7 @@ export async function createOrderAction(payload: {
     const productIds = items.map((i) => i.id);
     const products = await prisma.product.findMany({
       where: { id: { in: productIds }, storeId },
-      select: { id: true, price: true, discountPrice: true, quantity: true },
+      select: { id: true, name: true, price: true, discountPrice: true, quantity: true },
     });
     if (products.length !== productIds.length) {
       throw new Error("One or more products are not available from this store.");
@@ -240,12 +284,18 @@ export async function createOrderAction(payload: {
       });
 
       if (created.reference) {
-        await tx.paymentTransaction
-          .updateMany({
-            where: { reference: created.reference },
-            data: { orderId: created.id },
-          })
-          .catch((err) => console.warn("link paymentTransaction", err));
+        // Link the payment transaction to the order inside the same
+        // transaction. A failure here must abort the order — otherwise an
+        // order could exist with no way to match its payment later.
+        const linked = await tx.paymentTransaction.updateMany({
+          where: { reference: created.reference },
+          data: { orderId: created.id },
+        });
+        if (linked.count === 0) {
+          throw new Error(
+            `No payment transaction found for reference ${created.reference}`,
+          );
+        }
       }
 
       // Generate the canonical invoice for this order inside the same
@@ -268,6 +318,17 @@ export async function createOrderAction(payload: {
     const invoice = await prisma.invoice.findUnique({
       where: { orderId: order.id },
       select: { id: true },
+    });
+
+    // Best-effort WhatsApp seller alert. Runs AFTER the order + invoice are
+    // committed so a Meta failure can never roll back or block the checkout.
+    dispatchWhatsAppOrderAlert({
+      store,
+      order,
+      orderItems,
+      productMap,
+    }).catch((error) => {
+      console.error("[checkout] WhatsApp alert dispatch failed:", error);
     });
 
     return {

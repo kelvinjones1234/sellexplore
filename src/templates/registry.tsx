@@ -1,33 +1,26 @@
 // ./templates/registry.tsx
+//
+// Platform-level template registry. Each template exposes the standardized
+// DefaultTemplate shape (config / canvas / storefront) defined in its own
+// registry.ts. Thin compatibility accessors (BuilderLayout / StorefrontLayout /
+// pages) are kept so routes and the builder keep working while migrating.
 
-import BuilderLayout from "./default-template/BuilderLayout";
-import AboutPageCanvas from "./default-template/private/aboutPage/AboutPageCanvas";
-import DetailPageCanvas from "./default-template/private/detailPage/DetailPageCanvas";
-import LandingPageCanvas from "./default-template/private/landingPage/LandingPageCanvas";
-
-import StorefrontLayout from "./default-template/StorefrontLayout";
-import LandingPageUI from "./default-template/public/LandingPageUI";
-import ProductDetailUI from "./default-template/public/ProductDetailUI";
-import AboutUI from "./default-template/public/AboutUI";
+import { DefaultTemplate } from "./default-template/registry";
 
 export const BuilderRegistry = {
   "default-template": {
-    BuilderLayout: BuilderLayout,
-    pages: {
-      home: LandingPageCanvas,
-      "product-detail": DetailPageCanvas,
-      about: AboutPageCanvas,
-    },
+    BuilderLayout: DefaultTemplate.canvas.layout,
+    pages: DefaultTemplate.canvas.pages,
   },
 };
 
 export const PublicRegistry = {
   "default-template": {
-    StorefrontLayout: StorefrontLayout,
-    pages: {
-      home: LandingPageUI,
-      "product-detail": ProductDetailUI,
-      about: AboutUI,
-    },
+    StorefrontLayout: DefaultTemplate.storefront.layout,
+    pages: DefaultTemplate.storefront.pages,
   },
+};
+
+export const TemplateRegistry = {
+  "default-template": DefaultTemplate,
 };

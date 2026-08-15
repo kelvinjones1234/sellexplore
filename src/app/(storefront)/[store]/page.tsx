@@ -2,7 +2,7 @@
 
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { buildCatalogFromStore } from "@/src/templates/default-template/public/catalog";
+import { buildCatalogFromStore } from "@/src/templates/default-template/shared/catalog";
 import { PublicRegistry } from "@/src/templates/registry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";

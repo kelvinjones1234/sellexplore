@@ -140,7 +140,7 @@ export default function EditableButton({
       cornerMode="scale"
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      // 🟢 FIX 1: Set this to an empty string so the wrapper doesn't duplicate the button styles!
+      // Empty string so the wrapper doesn't duplicate the button styles
       className=""
       style={style}
       {...canvasProps}
@@ -168,11 +168,11 @@ export default function EditableButton({
           }),
           color: activeTextColor || style?.color || "inherit",
 
-          // 🟢 Background & Radius
+          // Background & Radius
           ...(activeBgColor && { background: activeBgColor }),
           ...(activeRadius && { borderRadius: activeRadius }),
 
-          // 🟢 NEW: Border Styles
+          // Border Styles
           ...(activeBorderWidth && {
             borderWidth: activeBorderWidth,
             borderStyle: activeBorderWidth !== "0px" ? "solid" : "none",
@@ -210,7 +210,7 @@ export default function EditableButton({
             <button
               data-snap-target="button"
               style={computedStyle}
-              // 🟢 FIX 2: Added focus:outline-none focus:ring-0 to kill the browser's native blue focus ring
+              // focus:outline-none/focus:ring-0 kill the browser's native blue focus ring
               className={`${className} w-full h-full focus:outline-none focus:ring-0 transition-[font-size] duration-150 ease-out`}
             >
               {iconPosition === "left" && icon}

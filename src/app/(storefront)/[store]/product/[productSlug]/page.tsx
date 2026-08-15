@@ -6,7 +6,7 @@
 
 import { notFound } from "next/navigation";
 import { prisma } from "@/src/lib/prisma";
-import { flattenOptions, Product } from "@/src/templates/default-template/public/product";
+import { flattenOptions, Product } from "@/src/templates/default-template/shared/product";
 import { PublicRegistry } from "@/src/templates/registry";
 import { isPreviewRequest } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";

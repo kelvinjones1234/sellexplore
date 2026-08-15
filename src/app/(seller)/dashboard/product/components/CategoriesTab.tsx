@@ -10,6 +10,7 @@ import {
 } from "@/src/actions/category.actions";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import PageLoader from "@/src/components/PageLoader";
+import { getStoreUrl } from "@/src/lib/site";
 
 type DeleteTarget =
   | { kind: "single"; category: Category }
@@ -27,6 +28,7 @@ const CategoriesTab: React.FC<{
   error: string | null;
   fetchCategories: () => Promise<void>;
   onEditCategory: (category: Category) => void;
+  storeSlug?: string | null;
 }> = ({
   categories,
   categoryPage,
@@ -38,9 +40,17 @@ const CategoriesTab: React.FC<{
   error,
   fetchCategories,
   onEditCategory,
+  storeSlug,
 }) => {
   const { showToast } = useToast();
   const totalPages = Math.ceil(categoryTotal / itemsPerPage);
+
+  const storefrontBase = storeSlug
+    ? getStoreUrl(storeSlug)
+    : "/dashboard/product";
+
+  const categoryStorefrontUrl = (categorySlug?: string) =>
+    categorySlug ? `${storefrontBase}categories/${categorySlug}` : null;
 
   const checkboxClass =
     "h-4 w-4 rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] accent-[var(--color-brand-primary)] cursor-pointer focus:ring-1 focus:ring-[var(--color-brand-primary)] focus:outline-none";
@@ -269,8 +279,9 @@ const CategoriesTab: React.FC<{
                 </div>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
+                {categoryStorefrontUrl(category.slug) && (
                 <a
-                  href={`/categories/${category.slug}`}
+                  href={categoryStorefrontUrl(category.slug)!}
                   className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -278,6 +289,7 @@ const CategoriesTab: React.FC<{
                 >
                   <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                 </a>
+                )}
                 <button
                   onClick={() => onEditCategory(category)}
                   className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
@@ -371,8 +383,9 @@ const CategoriesTab: React.FC<{
 
                 {/* Separated Link Column */}
                 <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
+                  {categoryStorefrontUrl(category.slug) && (
                   <a
-                    href={`/categories/${category.slug}`}
+                    href={categoryStorefrontUrl(category.slug)!}
                     className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors inline-flex"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -380,6 +393,7 @@ const CategoriesTab: React.FC<{
                   >
                     <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
                   </a>
+                  )}
                 </td>
 
                 {/* Separated Actions Column (Edit & Delete) */}

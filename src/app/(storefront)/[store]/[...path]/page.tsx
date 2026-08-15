@@ -2,15 +2,21 @@ import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { PublicRegistry } from "@/src/templates/registry";
 import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
+import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
+import { migrateLayout } from "@/src/lib/schema-version";
 
 interface StorePageProps {
   params: Promise<{
     store: string;
     path: string[];
   }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function StorePage({ params }: StorePageProps) {
+export default async function StorePage({
+  params,
+  searchParams,
+}: StorePageProps) {
   const { store, path } = await params;
 
   const route = "/" + path.join("/");
@@ -23,7 +29,8 @@ export default async function StorePage({ params }: StorePageProps) {
 
   const config = (storeData.configuration ?? {}) as unknown as {
     templateId?: string;
-    pages?: { route: string; layout: unknown }[];
+    schemaVersion?: number;
+    pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
   };
 
   const templateId = config?.templateId || "default-template";
@@ -34,10 +41,28 @@ export default async function StorePage({ params }: StorePageProps) {
   const PageComponent = (Theme.pages as Record<string, any>)?.[pageInfo.id];
   if (!PageComponent) notFound();
 
+  // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
+  // layout instead of the live one.
+  const resolvedSearchParams = await searchParams;
+  const isDraftPreview = await isPreviewRequest(
+    storeData,
+    resolvedSearchParams?.preview,
+  );
+
   const savedPage = config?.pages?.find((page) => page.route === route);
-  const customLayout = savedPage?.layout || null;
+  const liveLayout = savedPage?.layout || null;
+  const customLayout = migrateLayout(
+    isDraftPreview
+      ? pickDraftOrLive(savedPage?.draftLayout, liveLayout)
+      : liveLayout,
+    config?.schemaVersion,
+  );
 
   return (
-    <PageComponent storeData={storeData} customLayout={customLayout} />
+    <PageComponent
+      storeData={storeData}
+      customLayout={customLayout}
+      storeSlug={store}
+    />
   );
 }

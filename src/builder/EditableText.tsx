@@ -16,6 +16,7 @@ export interface EditableTextProps extends Omit<
 > {
   as?: React.ElementType;
   defaultText: string;
+  readOnly?: boolean;
 }
 
 const EMPTY_ARRAY: string[] = [];
@@ -24,6 +25,7 @@ export default function EditableText({
   id,
   as: Tag = "p",
   defaultText,
+  readOnly = false,
   className = "",
   style,
   ...canvasProps
@@ -53,12 +55,12 @@ export default function EditableText({
   const activeTextColor = useBuilderStore((state) => state.textColor?.[id]);
 
   const textAlign = useBuilderStore((state) => {
-    if (!state.textAlign) return style?.textAlign; // 🟢 Removed "left" fallback
+    if (!state.textAlign) return style?.textAlign;
     return (
       state.textAlign[id]?.[state.activeBreakpoint] ??
       state.textAlign[id]?.desktop ??
       style?.textAlign
-    ); // 🟢 Removed "left" fallback
+    );
   });
 
   const activeFormats = useBuilderStore(
@@ -107,7 +109,7 @@ export default function EditableText({
 
   // 1. Auto-focus and place cursor at the end when double-clicked
   useEffect(() => {
-    if (isEditingThis && visibleRef.current) {
+    if (isEditingThis && !readOnly && visibleRef.current) {
       visibleRef.current.focus();
       const selection = window.getSelection();
       const range = document.createRange();
@@ -116,7 +118,7 @@ export default function EditableText({
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-  }, [isEditingThis]);
+  }, [isEditingThis, readOnly]);
 
   const elementLabel =
     typeof Tag === "string" && /^h[1-6]$/.test(Tag)
@@ -149,9 +151,10 @@ export default function EditableText({
   // 4. Save content back to store when the user clicks away
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLElement>) => {
+      if (readOnly) return;
       updateContent(id, e.currentTarget.innerText, activeBreakpoint);
     },
-    [id, activeBreakpoint, updateContent],
+    [id, activeBreakpoint, readOnly, updateContent],
   );
 
   return (
@@ -205,7 +208,7 @@ export default function EditableText({
               aria-hidden="true"
               className={className}
               style={{
-                ...style, // 🟢 FIX: We ONLY pass the raw parent style here! No computed styles!
+                ...style, // Only the raw parent style, no computed styles
                 position: "absolute",
                 visibility: "hidden",
                 pointerEvents: "none",
@@ -221,11 +224,11 @@ export default function EditableText({
             <Tag
               data-snap-target="text"
               ref={visibleRef as any}
-              contentEditable={isEditingThis}
+              contentEditable={isEditingThis && !readOnly}
               suppressContentEditableWarning={true}
               onBlur={handleBlur}
-              style={computedStyle} // 🟢 The visible tag still gets the full computed styles
-              className={`${className} w-full h-full outline-none transition-[font-size] duration-150 ease-out ${isEditingThis ? "cursor-text" : "cursor-move"}`}
+              style={computedStyle} // The visible tag still gets the full computed styles
+              className={`${className} w-full h-full outline-none transition-[font-size] duration-150 ease-out ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
             >
               {textValue}
             </Tag>

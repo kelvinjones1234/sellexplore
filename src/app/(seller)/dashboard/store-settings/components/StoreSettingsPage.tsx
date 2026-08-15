@@ -230,7 +230,7 @@ export default function StoreSettingsPage() {
         "Storefront customisation, theme, and overall appearance.",
       action: "Edit Store Design",
       color: "var(--color-brand-primary)",
-      link: "store-settings/store-appearance/templates",
+      link: "/dashboard/store-settings/store-appearance/templates",
     },
     {
       icon: StoreIcon,
@@ -255,7 +255,7 @@ export default function StoreSettingsPage() {
       description: "Set areas you want to with corresponding fees",
       action: "Manage Delivery Areas",
       color: "var(--color-success)",
-      link: "store-settings/delivery-areas",
+      link: "/dashboard/store-settings/delivery-areas",
     },
     {
       icon: UsersIcon,
@@ -271,7 +271,8 @@ export default function StoreSettingsPage() {
       description: "Configure Whatsapp numbers, Instagram, Delivery & Pickup",
       action: "Manage Checkout",
       color: "var(--color-danger)",
-      link: "my-store/checkout-options",
+      // TODO: Point to a real checkout-options page once it exists.
+      // link: "my-store/checkout-options",
     },
   ];
 

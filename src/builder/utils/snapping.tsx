@@ -10,8 +10,8 @@ export function calculateSnapping(
   width: number,
   height: number,
   allBounds: Record<string, BoundingBox>,
-  canvasWidth?: number, // 🟢 NEW: Pass canvas width
-  canvasHeight?: number, // 🟢 NEW: Pass canvas height
+  canvasWidth?: number, // Passed so elements can snap to the canvas center
+  canvasHeight?: number,
 ): { snappedX: number; snappedY: number; lines: SnapLine[] } {
   const activeLeft = newX;
   const activeRight = newX + width;

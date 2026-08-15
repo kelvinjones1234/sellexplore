@@ -58,6 +58,7 @@ interface CreateProductInput {
       options?: string[];
       as_template?: boolean;
       template_name?: string | null;
+      note?: string | { note: string } | null;
     }[];
   };
   images: CreateProductImageInput[];
@@ -158,6 +159,10 @@ export async function createProductsAction(productsPayload: CreateProductInput[]
                   options: opt.options || [],
                   asTemplate: opt.as_template || false,
                   templateName: opt.template_name || null,
+                  note:
+                    typeof opt.note === "string"
+                      ? opt.note
+                      : opt.note?.note ?? null,
                 })) || [],
             },
           },

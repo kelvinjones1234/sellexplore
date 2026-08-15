@@ -28,7 +28,7 @@ const GeneralFooter = () => {
         <div className="relative w-full aspect-video rounded-[3rem] bg-[var(--color-bg-surface)] overflow-hidden border-4 border-[var(--color-on-brand)]/20">
           {/* Note: Ensure the image path is correct in your public folder */}
           <Image
-            src="/sample-video-thumbnail.jpg"
+            src="/image1.jpg"
             alt="Sellexplore demo video"
             fill
             className="object-cover"

@@ -295,13 +295,6 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
         .filter((img) => img.isNew && !img.toDelete && img.file)
         .map((img) => img.file as File);
 
-      // --- DEBUG LOGS ---
-      console.log("🔵 [EditProductModal] Save Triggered");
-      console.log("├─ All images in state:", currentProduct.images);
-      console.log("├─ Extracted Files to Upload:", filesToUpload);
-      console.log("└─ Deleted Image IDs:", currentProduct.deletedImageIds);
-      // ------------------
-
       // Pass the fully updated product state (including deletedImageIds) to the parent
       onSave(currentProduct, filesToUpload);
     }

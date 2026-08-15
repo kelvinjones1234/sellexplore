@@ -12,8 +12,10 @@ export interface BuilderPage {
 
 export const PAGE_REGISTRY: BuilderPage[] = [
   { id: "home", name: "Home", path: "/" },
-  { id: "product-detail", name: "Product Detail", path: "/product/[id]" },
   { id: "about", name: "About Us", path: "/about" },
+  { id: "categories-index", name: "Categories", path: "/categories" },
+  { id: "category-detail", name: "Category Detail", path: "/categories/[slug]" },
+  { id: "product-detail", name: "Product Detail", path: "/product/[id]" },
 ];
 
 export function getPageById(id: string): BuilderPage {

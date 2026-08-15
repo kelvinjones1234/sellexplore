@@ -33,7 +33,7 @@ import type { CouponDTO } from "@/src/actions/coupon.actions";
 
 const TAB_STORAGE_KEY = "selectedTab";
 
-const ProductsPage: React.FC = () => {
+const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) => {
   const { showToast } = useToast();
   const logout = () => signOut();
 
@@ -561,6 +561,7 @@ const ProductsPage: React.FC = () => {
               setCategoryToEdit(category);
               setIsCategoryModalOpen(true);
             }}
+            storeSlug={storeSlug}
           />
         )}
         {selectedTab === "discounts" && (

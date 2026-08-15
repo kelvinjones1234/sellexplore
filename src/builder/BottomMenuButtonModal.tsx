@@ -223,7 +223,7 @@ const NavigationEditor = () => {
       <div className="flex flex-col gap-2">
         {navigation.map((item: NavItem, index: number) => (
           <div
-            key={index}
+            key={item.id ?? index}
             className="flex items-center gap-2 p-2 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] transition-colors focus-within:border-[var(--color-brand-primary)]"
           >
             <div className="flex flex-col gap-0.5 shrink-0">

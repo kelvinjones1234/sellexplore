@@ -390,3 +390,97 @@ export async function updateProductAction(formData: FormData) {
     throw new Error(errorMessage(error) || "Failed to update product");
   }
 }
+
+// ----------------------------------------------------------------------
+// PRODUCT OPTIONS (single-option edit from the product detail view)
+// ----------------------------------------------------------------------
+
+interface ProductOptionInput {
+  productId: string;
+  options: string[];
+  templateName?: string | null;
+  asTemplate?: boolean;
+  note?: string | null;
+}
+
+// Reads a single option by id, scoped to the authenticated seller's store so a
+// seller can never read another tenant's option.
+async function getOwnedOption(optionId: string) {
+  const storeId = await getAuthStoreId();
+  return prisma.productOption.findFirst({
+    where: {
+      id: optionId,
+      product: { storeId },
+    },
+  });
+}
+
+export async function createProductOptionAction(
+  input: ProductOptionInput,
+) {
+  try {
+    const storeId = await getAuthStoreId();
+    const product = await prisma.product.findFirst({
+      where: { id: input.productId, storeId },
+      select: { id: true },
+    });
+    if (!product) throw new Error("Product not found.");
+
+    const created = await prisma.productOption.create({
+      data: {
+        productId: input.productId,
+        options: Array.isArray(input.options) ? input.options : [],
+        templateName: input.templateName || null,
+        asTemplate: !!input.asTemplate,
+        note: input.note || null,
+      },
+    });
+
+    revalidatePath("/dashboard/product");
+    return { success: true, data: created };
+  } catch (error: unknown) {
+    console.error("createProductOptionAction", error);
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+export async function updateProductOptionAction(
+  optionId: string,
+  input: ProductOptionInput,
+) {
+  try {
+    const owned = await getOwnedOption(optionId);
+    if (!owned) throw new Error("Option not found.");
+
+    const updated = await prisma.productOption.update({
+      where: { id: optionId },
+      data: {
+        options: Array.isArray(input.options) ? input.options : [],
+        templateName: input.templateName ?? owned.templateName,
+        asTemplate: input.asTemplate ?? owned.asTemplate,
+        note: input.note ?? owned.note,
+      },
+    });
+
+    revalidatePath("/dashboard/product");
+    return { success: true, data: updated };
+  } catch (error: unknown) {
+    console.error("updateProductOptionAction", error);
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+export async function deleteProductOptionAction(optionId: string) {
+  try {
+    const owned = await getOwnedOption(optionId);
+    if (!owned) throw new Error("Option not found.");
+
+    await prisma.productOption.delete({ where: { id: optionId } });
+
+    revalidatePath("/dashboard/product");
+    return { success: true };
+  } catch (error: unknown) {
+    console.error("deleteProductOptionAction", error);
+    return { success: false, error: errorMessage(error) };
+  }
+}

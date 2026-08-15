@@ -13,7 +13,7 @@ export interface NavItem {
   disabled?: boolean;
 }
  
-interface StorefrontNavbarProps {
+interface StorefrontNavbarProps { 
   storeName: string;
   logoUrl?: string;
   navItems?: NavItem[];

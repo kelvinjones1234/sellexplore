@@ -164,7 +164,7 @@ export default function EditableText({
       cornerMode="scale"
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      className={className}
+      className="" // FIX: Removed className={className} to prevent double margins!
       style={style}
       {...canvasProps}
     >

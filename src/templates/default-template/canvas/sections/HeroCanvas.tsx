@@ -1,60 +1,13 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import EditableButton from "@/src/builder/utils/EditableButton";
 
-export const OVERLAY_PRESETS = {
-  "frosted-glass": ( 
-    <>
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[8px] z-10" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 z-10" />
-    </>
-  ),
-  "classic-noir": (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent z-10" />
-    </>
-  ),
-  "warm-cinematic": (
-    <>
-      <div className="absolute inset-0 bg-amber-950/30 mix-blend-multiply z-10" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10" />
-    </>
-  ),
-  "accent-glow": (accentGradient: string) => (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10" />
-      <div
-        className={`absolute inset-0 bg-gradient-to-t ${accentGradient} opacity-20 mix-blend-overlay z-10`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 z-10" />
-    </>
-  ),
-  subtle: (
-    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10" />
-  ),
-};
+import { OVERLAY_PRESETS, OverlayType, PublicHeroProps } from "../../storefront/sections/HeroUI";
 
-export type OverlayType = keyof typeof OVERLAY_PRESETS;
 
-interface HeroCanvasProps {
-  height?: string;
-  headline?: string;
-  subheading?: string;
-  buttonOne?: string;
-  buttonTwo?: string;
-  backgroundImage?: string;
-  position?: "start" | "center" | "end" | "left" | "right";
-  headingTextColor?: string;
-  subheadingTextColor?: string;
-  accentGradient?: string;
-  overlayStyle?: OverlayType;
-}
-
-// Map alignment keys to actual Tailwind classes
 const ALIGN_MAP = {
   start: {
     mobile: {
@@ -118,6 +71,36 @@ const ALIGN_MAP = {
   },
 };
 
+const DESKTOP_BASE_WIDTH = 1200;
+
+function useDesignFrameScale(baseWidth: number) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [isDesktop, setIsDesktop] = useState(true);
+
+  useLayoutEffect(() => {
+    const mq = window.matchMedia("(min-width: 641px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      const nextScale = width ? Math.min(width / baseWidth, 1) : 1;
+      if (width) setScale(nextScale);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [baseWidth]);
+
+  return { viewportRef, scale, isDesktop };
+}
+
 const EMPTY_PROPS = {};
 
 const HeroCanvas = ({
@@ -128,18 +111,17 @@ const HeroCanvas = ({
   buttonTwo = "Learn More",
   backgroundImage = "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
   position = "left",
-  // ✅ Hardcoded hex colors from your globals.css to bypass theme mode
   headingTextColor = "#f8fafc",
   subheadingTextColor = "#cbd5e1",
   accentGradient = "from-[#f97316] to-[#ea580c]",
   overlayStyle = "frosted-glass",
-}: HeroCanvasProps) => {
+}: PublicHeroProps) => {
   const sectionId = "hero-1";
 
-  const props = useBuilderStore(
+  // Pulling store state and props for the editor
+  const storeProps = useBuilderStore(
     (state) => state.sectionProps[sectionId] || EMPTY_PROPS,
   );
-
   const setSelectedSectionId = useBuilderStore(
     (state) => state.setSelectedSectionId,
   );
@@ -149,32 +131,48 @@ const HeroCanvas = ({
   );
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
 
-  const rawPosition = props.position || position;
+  // Position parsing identical to UI
+  const rawPosition = storeProps.position || position;
   const posConfig =
     typeof rawPosition === "string" ? { desktop: rawPosition } : rawPosition;
-
-  // Mobile styles inherit from desktop unless explicitly set
   const dPos = (posConfig.desktop as keyof typeof ALIGN_MAP) || "left";
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
+  // The critical scaling hook to map editor size exactly to output bounds
+  const { viewportRef, scale, isDesktop } =
+    useDesignFrameScale(DESKTOP_BASE_WIDTH);
+
+  // Styling alignments
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
   const buttonAlign = `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
   const textMargin = `${ALIGN_MAP[mPos].mobile.margin} ${ALIGN_MAP[dPos].desktop.margin}`;
-  const activeOverlayStyle =
-    (props.overlayStyle as OverlayType) || overlayStyle;
 
-  // Animation & Image Array Logic
+  // Property fallbacks to sync live edits instantly in canvas
+  const activeOverlayStyle =
+    (storeProps.overlayStyle as OverlayType) || overlayStyle;
+  const hTextColor = storeProps.headingTextColor || headingTextColor;
+  const hFont = storeProps.headingFontFamily || "var(--font-heading, inherit)";
+  const sTextColor = storeProps.subheadingTextColor || subheadingTextColor;
+  const sFont = storeProps.subheadingFontFamily || "var(--font-body, inherit)";
+  const b1Bg = storeProps.buttonOneBgColor;
+  const b1Color = storeProps.buttonOneTextColor || "#ffffff";
+  const b2Bg = storeProps.buttonTwoBgColor;
+  const b2Color = storeProps.buttonTwoTextColor || "#ffffff";
+
   const images =
-    props.backgroundImages ||
-    (props.backgroundImage ? [props.backgroundImage] : [backgroundImage]);
-  const animationStyle = props.backgroundAnimation || "crossfade";
+    storeProps.backgroundImages ||
+    (storeProps.backgroundImage
+      ? [storeProps.backgroundImage]
+      : [backgroundImage]);
+  const animationStyle = storeProps.backgroundAnimation || "crossfade";
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
     if (images.length <= 1 || animationStyle === "none") return;
-    const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % images.length);
-    }, 5000);
+    const timer = setInterval(
+      () => setCurrentIndex((prev) => (prev + 1) % images.length),
+      5000,
+    );
     return () => clearInterval(timer);
   }, [images.length, animationStyle]);
 
@@ -186,103 +184,147 @@ const HeroCanvas = ({
         setSelectedBlockId(null);
         setIsEditingText(false);
       }}
-      // ✅ Added "text-white" to break inheritance from PrivateLayout
-      // The dark surface is intentional over a hero image; without one it falls
-      // back to the theme surface so the light-only template never shows black.
-      className={`relative w-full ${height} overflow-hidden ${
+      className={`relative w-full ${storeProps.height || height} overflow-hidden @container cursor-pointer transition-all ${
         images.length > 0
           ? "bg-black text-white"
           : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
-      } @container cursor-pointer transition-all ${
-        selectedSectionId === sectionId ? "ring-2 ring-blue-500 ring-inset" : ""
-      }`}
+      } ${selectedSectionId === sectionId ? "ring-2 ring-blue-500 ring-inset" : ""}`}
     >
       <div className="absolute inset-0 z-0 pointer-events-none">
-        {images.length > 0 && <div className="absolute inset-0 bg-black">
-          {images.map((img: string, idx: number) => {
-            const isActive = idx === currentIndex;
-            const isKenBurns = animationStyle === "ken-burns";
-            const scale = isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
-            const opacity = isActive ? 1 : 0;
-            const transition = `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`;
-
-            return (
-              <img
-                key={idx}
-                src={img}
-                alt={`Hero ${idx}`}
-                className="absolute inset-0 object-cover w-full h-full transform-gpu"
-                style={{
-                  opacity,
-                  transform: scale,
-                  transition,
-                  zIndex: isActive ? 1 : 0,
-                }}
-              />
-            );
-          })}
-        </div>}
-
+        {images.length > 0 && (
+          <div className="absolute inset-0 bg-black">
+            {images.map((img: string, idx: number) => {
+              const isActive = idx === currentIndex;
+              const isKenBurns = animationStyle === "ken-burns";
+              return (
+                <img
+                  key={idx}
+                  src={img}
+                  alt={`Hero ${idx}`}
+                  className="absolute inset-0 object-cover w-full h-full transform-gpu"
+                  style={{
+                    opacity: isActive ? 1 : 0,
+                    transform:
+                      isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
+                    transition: `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`,
+                    zIndex: isActive ? 1 : 0,
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
         {activeOverlayStyle === "accent-glow"
           ? OVERLAY_PRESETS["accent-glow"](accentGradient)
-          : OVERLAY_PRESETS[activeOverlayStyle]}
+          : OVERLAY_PRESETS[activeOverlayStyle!]}
       </div>
 
-      {/* The rigid coordinate frame both Canvas and Public UI anchor absolute
-          coordinates to. CanvasNode measures drags relative to this box[cite: 4]. */}
       <div
-        data-layout-frame="hero"
-        className={`relative z-20 w-full h-full max-w-[1000px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+        ref={viewportRef}
+        className="relative z-20 h-full w-full flex items-center justify-center overflow-hidden"
       >
-        <div className="max-w-3xl w-full">
-          <EditableText
-            id="hero-1-headline"
-            as="h1"
-            defaultText={headline}
-            className="text-5xl @md:text-7xl @lg:text-8xl mb-6 tracking-tight leading-tight"
-            style={{ color: headingTextColor }}
-            resizable={true}
-            minWidth={200}
-            maxWidth={900}
-            selectionPaddingY={-4}
-          />
-          <EditableText
-            id="hero-1-subheading"
-            as="p"
-            defaultText={subheading}
-            className={`text-lg @md:text-xl mb-10 leading-relaxed ${textMargin}`}
-            style={{ color: subheadingTextColor }}
-            resizable={true}
-            minWidth={150}
-            maxWidth={700}
-          />
+        {/* DESIGN FRAME: 1200px scaled box for accurate desktop wrapping logic */}
+        <div
+          className="@container flex flex-col justify-center"
+          style={
+            isDesktop
+              ? {
+                  width: DESKTOP_BASE_WIDTH,
+                  flexShrink: 0,
+                  transform: `scale(${scale})`,
+                }
+              : { width: "100%" }
+          }
+        >
+          {/* LAYOUT FRAME: The reference target for user dragged elements */}
           <div
-            className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300`}
+            data-layout-frame="hero"
+            className={`relative w-full max-w-[1000px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
           >
-            <div
-              className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300`}
-            >
-              <EditableButton
-                id="hero-1-button-1"
-                defaultText={buttonOne}
-                icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
-                iconPosition="left"
-                className={`flex items-center gap-2 px-10 py-4 rounded-full text-white bg-gradient-to-r ${accentGradient} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+            <div className="max-w-3xl w-full">
+              <EditableText
+                id="hero-1-headline"
+                as="h1"
+                defaultText={headline}
+                className="text-5xl @md:text-7xl @lg:text-8xl mb-6 tracking-tight leading-tight"
+                style={{
+                  color: hTextColor,
+                  fontFamily: hFont,
+                  fontWeight: "bold",
+                }}
                 resizable={true}
-                minWidth={120}
-                maxWidth={300}
+                minWidth={200}
+                maxWidth={900}
+                selectionPaddingY={-4}
               />
-
-              <EditableButton
-                id="hero-1-button-2"
-                defaultText={buttonTwo}
-                icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
-                iconPosition="right"
-                className={`flex items-center gap-2 px-10 py-4 rounded-full text-white bg-gradient-to-r ${accentGradient} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+              <EditableText
+                id="hero-1-subheading"
+                as="p"
+                defaultText={subheading}
+                className={`text-lg @md:text-xl mb-[4rem] leading-relaxed ${textMargin}`}
+                style={{
+                  color: sTextColor,
+                  fontFamily: sFont,
+                  fontWeight: "normal",
+                }}
                 resizable={true}
-                minWidth={120}
-                maxWidth={300}
+                minWidth={150}
+                maxWidth={700}
               />
+              <div
+                className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300`}
+              >
+                <EditableButton
+                  id="hero-1-button-1"
+                  defaultText={buttonOne}
+                  icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
+                  iconPosition="left"
+                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!b1Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+                  style={{
+                    color: b1Color,
+                    backgroundColor: b1Bg,
+                    borderWidth:
+                      storeProps.buttonOneBorderWidth,
+                    borderStyle:
+                      storeProps.buttonOneBorderWidth 
+                        ? "solid"
+                        : "none",
+                    borderColor: "currentColor",
+                    fontFamily:
+                      storeProps.buttonOneFontFamily ||
+                      "var(--font-body, inherit)",
+                    fontWeight: "bold",
+                  }}
+                  resizable={true}
+                  minWidth={120}
+                  maxWidth={300}
+                />
+                <EditableButton
+                  id="hero-1-button-2"
+                  defaultText={buttonTwo}
+                  icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
+                  iconPosition="right"
+                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!b2Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+                  style={{
+                    color: b2Color,
+                    backgroundColor: b2Bg,
+                    borderWidth:
+                      storeProps.buttonTwoBorderWidth ,
+                    borderStyle:
+                      storeProps.buttonTwoBorderWidth
+                        ? "solid"
+                        : "none",
+                    borderColor: "currentColor",
+                    fontFamily:
+                      storeProps.buttonTwoFontFamily ||
+                      "var(--font-body, inherit)",
+                    fontWeight: "bold",
+                  }}
+                  resizable={true}
+                  minWidth={120}
+                  maxWidth={300}
+                />
+              </div>
             </div>
           </div>
         </div>

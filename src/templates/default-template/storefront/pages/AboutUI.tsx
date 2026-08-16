@@ -7,6 +7,7 @@
 
 import React from "react";
 import { resolveElementStyles, MobileLayoutStyles } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 
 interface AboutUIProps {
   storeData?: any;
@@ -103,6 +104,35 @@ const styles = {
   offerStory: resolveElementStyles(layout, `${heroSectionId}-offer-story`),
 };
 
+const {
+  ref: titleRef,
+  style: titleStyle,
+} = useScaledTextStyle(layout, `${heroSectionId}-title`, styles.title);
+const {
+  ref: introRef,
+  style: introStyle,
+} = useScaledTextStyle(layout, `${heroSectionId}-intro`, styles.intro);
+const {
+  ref: challengeLabelRef,
+  style: challengeLabelStyle,
+} = useScaledTextStyle(
+  layout,
+  `${heroSectionId}-challenge-label`,
+  styles.challengeLabel,
+);
+const {
+  ref: offerTitleRef,
+  style: offerTitleStyle,
+} = useScaledTextStyle(layout, `${heroSectionId}-offer-title`, styles.offerTitle);
+const {
+  ref: offerDescRef,
+  style: offerDescStyle,
+} = useScaledTextStyle(layout, `${heroSectionId}-offer-desc`, styles.offerDesc);
+const {
+  ref: offerStoryRef,
+  style: offerStoryStyle,
+} = useScaledTextStyle(layout, `${heroSectionId}-offer-story`, styles.offerStory);
+
   return (
     <div>
       {/* ────── 1. HERO ────── */}
@@ -117,8 +147,9 @@ const styles = {
         {OVERLAY_PRESETS[activeOverlay] ?? OVERLAY_PRESETS["frosted-glass"]}
         <h1
           data-layout-node={`${heroSectionId}-title`}
+          ref={titleRef}
           className="relative z-20 max-w-[800px] text-center px-4 text-4xl md:text-5xl lg:text-7xl text-white tracking-tight drop-shadow-md"
-          style={styles.title}
+          style={titleStyle}
         >
           {content[`${heroSectionId}-title`] || "Our Story"}
         </h1>
@@ -130,8 +161,9 @@ const styles = {
         <div className="max-w-3xl mb-12 lg:mb-16">
           <h2
             data-layout-node={`${heroSectionId}-intro`}
+            ref={introRef}
             className="text-2xl md:text-3xl lg:text-4xl text-[var(--color-text-primary)] leading-snug lg:leading-tight tracking-tight"
-            style={styles.intro}
+            style={introStyle}
           >
             {content[`${heroSectionId}-intro`] || aboutText || `Welcome to ${storeName}`}
           </h2>
@@ -167,15 +199,17 @@ const styles = {
             <div className="md:col-span-4 flex flex-col gap-2">
               <span
                 data-layout-node={`${heroSectionId}-challenge-label`}
+                ref={challengeLabelRef}
                 className="text-xs uppercase tracking-widest text-[var(--color-text-muted)]"
-                style={styles.challengeLabel}
+                style={challengeLabelStyle}
               >
                 {content[`${heroSectionId}-challenge-label`] || "The Challenge"}
               </span>
               <h3
                 data-layout-node={`${heroSectionId}-offer-title`}
+                ref={offerTitleRef}
                 className="text-3xl lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight"
-                style={styles.offerTitle}
+                style={offerTitleStyle}
               >
                 {content[`${heroSectionId}-offer-title`] || "What We Offer"}
               </h3>
@@ -184,8 +218,9 @@ const styles = {
             <div className="md:col-span-8 flex flex-col gap-6">
               <p
                 data-layout-node={`${heroSectionId}-offer-desc`}
+                ref={offerDescRef}
                 className="text-xl lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight"
-                style={styles.offerDesc}
+                style={offerDescStyle}
               >
                 {content[`${heroSectionId}-offer-desc`] ||
                   aboutText ||
@@ -193,8 +228,9 @@ const styles = {
               </p>
               <p
                 data-layout-node={`${heroSectionId}-offer-story`}
+                ref={offerStoryRef}
                 className="text-sm lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl"
-                style={styles.offerStory}
+                style={offerStoryStyle}
               >
                 {content[`${heroSectionId}-offer-story`] || story || `Learn more about ${storeName} and what makes us different.`}
               </p>

@@ -88,7 +88,7 @@ export default function CategoryDetailCanvas({
   const activeImage = (props.backgroundImage as string) || category.image || null;
 
   return (
-    <div className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] pt-[8rem]">
+    <div className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] pt-[8rem] @container">
       {/* Category header / banner */}
       <div
         onClick={(e) => {
@@ -112,7 +112,7 @@ export default function CategoryDetailCanvas({
           </div>
         )}
         <div
-          className="relative max-w-[1200px] mx-auto px-4 sm:px-6 py-14 sm:py-20"
+          className="relative max-w-[1200px] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
           style={{
             color: activeImage ? "#ffffff" : "var(--color-text-primary)",
             backgroundColor: activeImage ? undefined : "#f8fbfd",
@@ -137,7 +137,7 @@ export default function CategoryDetailCanvas({
             id={`${sectionId}-title`}
             as="h1"
             defaultText={category.name}
-            className="text-2xl sm:text-4xl font-bold mb-2 block"
+            className="text-2xl @sm:text-4xl font-bold mb-2 block"
             resizable={true}
             minWidth={150}
             maxWidth={600}
@@ -146,7 +146,7 @@ export default function CategoryDetailCanvas({
             id={`${sectionId}-description`}
             as="p"
             defaultText={category.description}
-            className="max-w-xl text-sm sm:text-base opacity-90 block"
+            className="max-w-xl text-sm @sm:text-base opacity-90 block"
             resizable={true}
             minWidth={150}
             maxWidth={700}
@@ -158,7 +158,7 @@ export default function CategoryDetailCanvas({
       </div>
 
       {/* Product grid */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8">
         {products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
             <PackageOpenIcon className="w-12 h-12 text-[#9ca3af] mb-3" />
@@ -167,7 +167,7 @@ export default function CategoryDetailCanvas({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5 gap-4 @sm:gap-6">
             {products.map((product) => (
               <ProductCardCanvas key={product.id} product={product} />
             ))}

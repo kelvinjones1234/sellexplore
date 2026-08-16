@@ -31,7 +31,7 @@ export default function HomeUI({
   const globalTemplate = (storeData.configuration?.globalTemplate as any) || {};
   const bodyFont = globalTemplate.bodyFont || "inherit";
   const headingFont = globalTemplate.headingFont || "inherit";
-  const primaryColor = globalTemplate.primaryColor || "#3b82f6";
+  const primaryColor = globalTemplate.primaryColor || "#f97316";
 
   // 2. Extract layout and sections (already resolved for us in page.tsx)
   const layout = customLayout || {};

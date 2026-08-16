@@ -7,6 +7,7 @@ import {
   resolveTextStyles,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 import type { CategoryItem } from "../../shared/types";
 
 /* =======================
@@ -78,6 +79,18 @@ export default function CategoriesUI({
 }: CategoriesUIProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
+  const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
+    layout,
+    "categories-1-title",
+    {
+      fontFamily: titleFontFamily || "var(--font-heading, inherit)",
+      ...resolveTextStyles(layout, "categories-1-title", undefined, {
+        fontWeight: "600",
+      }),
+      ...resolveSpatialStyles(layout, "categories-1-title"),
+    },
+  );
+
   if (!categories?.length) return null;
 
   // Handle smooth horizontal scrolling
@@ -101,14 +114,9 @@ export default function CategoriesUI({
       <div className="flex items-center justify-between mb-8 px-4 @sm:px-6">
         <h2
           data-layout-node="categories-1-title"
+          ref={titleRef}
           className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2"
-          style={{
-            fontFamily: titleFontFamily || "var(--font-heading, inherit)",
-            ...resolveTextStyles(layout, "categories-1-title", undefined, {
-              fontWeight: "600",
-            }),
-            ...resolveSpatialStyles(layout, "categories-1-title"),
-          }}
+          style={titleStyle}
         >
           {title}
         </h2>

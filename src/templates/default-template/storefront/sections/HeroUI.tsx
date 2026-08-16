@@ -9,6 +9,10 @@ import {
   hasElementSpatialData,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import { DESIGN_WIDTH } from "../../shared/designConstants";
+
+
 
 export const OVERLAY_PRESETS = {
   "frosted-glass": (
@@ -143,28 +147,24 @@ export interface PublicHeroProps {
   buttonTwoBorderWidth?: string;
 }
 
-const DESKTOP_BASE_WIDTH = 1200;
-
 function useDesignFrameScale(baseWidth: number) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [isDesktop, setIsDesktop] = useState(true);
 
   useLayoutEffect(() => {
-    const mq = window.matchMedia("(min-width: 641px)");
-    const update = () => setIsDesktop(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
-  useLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
+    // Desktop vs mobile is driven by the layout container (the canvas pre-sizes
+    // it to the device design width), NOT the window — so the editor's mobile
+    // simulator collapses the hero exactly like a phone, and the 641px window
+    // check that used to leak into it is gone. Aligned to the `@md`=768
+    // container-query breakpoint that the alignment classes switch on.
     const observer = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width;
-      const nextScale = width ? Math.min(width / baseWidth, 1) : 1;
-      if (width) setScale(nextScale);
+      if (!width) return;
+      setIsDesktop(width >= 768);
+      setScale(Math.min(width / baseWidth, 1));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -207,7 +207,7 @@ export default function HeroUI({
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
   const { viewportRef, scale, isDesktop } =
-    useDesignFrameScale(DESKTOP_BASE_WIDTH);
+    useDesignFrameScale(DESIGN_WIDTH);
 
   const headlineSpatial = hasElementSpatialData(layout, "hero-1-headline");
   const subheadingSpatial = hasElementSpatialData(layout, "hero-1-subheading");
@@ -284,6 +284,37 @@ export default function HeroUI({
     ),
   };
 
+  const scaled = {
+    headline: useScaledTextStyle(layout, "hero-1-headline", {
+      color: headingTextColor,
+      fontFamily: headingFontFamily || "var(--font-heading, inherit)",
+      ...styles.headline,
+    }),
+    subheading: useScaledTextStyle(layout, "hero-1-subheading", {
+      color: subheadingTextColor,
+      fontFamily: subheadingFontFamily || "var(--font-body, inherit)",
+      ...styles.subheading,
+    }),
+    buttonOne: useScaledTextStyle(layout, "hero-1-button-1", {
+      color: buttonOneTextColor || "#ffffff",
+      backgroundColor: buttonOneBgColor,
+      borderWidth: buttonOneBorderWidth,
+      borderStyle: buttonOneBorderWidth ? "solid" : "none",
+      borderColor: "currentColor",
+      fontFamily: buttonOneFontFamily || "var(--font-body, inherit)",
+      ...styles.buttonOne,
+    }),
+    buttonTwo: useScaledTextStyle(layout, "hero-1-button-2", {
+      color: buttonTwoTextColor || "#ffffff",
+      backgroundColor: buttonTwoBgColor,
+      borderWidth: buttonTwoBorderWidth,
+      borderStyle: buttonTwoBorderWidth ? "solid" : "none",
+      borderColor: "currentColor",
+      fontFamily: buttonTwoFontFamily || "var(--font-body, inherit)",
+      ...styles.buttonTwo,
+    }),
+  };
+
   return (
     <section
       className={`relative w-full ${height} overflow-hidden ${images.length > 0 ? "bg-black text-white" : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"} transition-all`}
@@ -330,7 +361,7 @@ export default function HeroUI({
           style={
             isDesktop
               ? {
-                  width: DESKTOP_BASE_WIDTH,
+                  width: DESIGN_WIDTH,
                   flexShrink: 0,
                   transform: `scale(${scale})`,
                 }
@@ -339,34 +370,30 @@ export default function HeroUI({
         >
           <div
             data-layout-frame="hero"
-            className={`relative w-full max-w-[1200px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
           >
             <div className="max-w-3xl w-full pointer-events-none">
-              <h1
-                data-layout-node="hero-1-headline"
-                className="text-5xl @md:text-7xl @lg:text-8xl mb-6 tracking-tight leading-tight pointer-events-auto"
-                style={{
-                  color: headingTextColor,
-                  fontFamily:
-                    headingFontFamily || "var(--font-heading, inherit)",
-                  ...styles.headline,
-                }}
-              >
-                {resolvedHeadline}
-              </h1>
+              <div className="mb-6">
+                <h1
+                  data-layout-node="hero-1-headline"
+                  ref={scaled.headline.ref}
+                  className="text-5xl @md:text-7xl @lg:text-8xl tracking-tight leading-tight pointer-events-auto"
+                  style={scaled.headline.style}
+                >
+                  {resolvedHeadline}
+                </h1>
+              </div>
 
-              <p
-                data-layout-node="hero-1-subheading"
-                className={`text-lg @md:text-xl mb-10 leading-relaxed ${textMargin} pointer-events-auto`}
-                style={{
-                  color: subheadingTextColor,
-                  fontFamily:
-                    subheadingFontFamily || "var(--font-body, inherit)",
-                  ...styles.subheading,
-                }}
-              >
-                {resolvedSubheading}
-              </p>
+              <div className="mb-[4rem]">
+                <p
+                  data-layout-node="hero-1-subheading"
+                  ref={scaled.subheading.ref}
+                  className={`text-lg @md:text-xl leading-relaxed ${textMargin} pointer-events-auto`}
+                  style={scaled.subheading.style}
+                >
+                  {resolvedSubheading}
+                </p>
+              </div>
 
               <div
                 className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300 pointer-events-auto`}
@@ -374,38 +401,22 @@ export default function HeroUI({
                 <Link
                   href={buttonOneLink}
                   data-layout-node="hero-1-button-1"
-                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!buttonOneBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
-                  style={{
-                    color: buttonOneTextColor || "#ffffff",
-                    backgroundColor: buttonOneBgColor,
-                    borderWidth: buttonOneBorderWidth,
-                    borderStyle: buttonOneBorderWidth ? "solid" : "none",
-                    borderColor: "currentColor",
-                    fontFamily:
-                      buttonOneFontFamily || "var(--font-body, inherit)",
-                    ...styles.buttonOne,
-                  }}
+                  ref={scaled.buttonOne.ref}
+                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white w-fit shrink-0 ${!buttonOneBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
+                  style={scaled.buttonOne.style}
                 >
                   <ShoppingBagIcon className="shrink-0 w-5 h-5" />
-                  <span>{resolvedButtonOne}</span>
+                  <span className="whitespace-nowrap">{resolvedButtonOne}</span>
                 </Link>
 
                 <Link
                   href={buttonTwoLink}
                   data-layout-node="hero-1-button-2"
-                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!buttonTwoBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
-                  style={{
-                    color: buttonTwoTextColor || "#ffffff",
-                    backgroundColor: buttonTwoBgColor,
-                    borderWidth: buttonTwoBorderWidth,
-                    borderStyle: buttonTwoBorderWidth ? "solid" : "none",
-                    borderColor: "currentColor",
-                    fontFamily:
-                      buttonTwoFontFamily || "var(--font-body, inherit)",
-                    ...styles.buttonTwo,
-                  }}
+                  ref={scaled.buttonTwo.ref}
+                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white w-fit shrink-0 ${!buttonTwoBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
+                  style={scaled.buttonTwo.style}
                 >
-                  <span>{resolvedButtonTwo}</span>
+                  <span className="whitespace-nowrap">{resolvedButtonTwo}</span>
                   <ArrowRightIcon className="shrink-0 w-5 h-5" />
                 </Link>
               </div>

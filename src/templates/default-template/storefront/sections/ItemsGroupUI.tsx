@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { ArrowUpRightIcon } from "@/src/components/icons";
 import Link from "next/link";
 import { resolveElementStyles, MobileLayoutStyles } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 import type { CardItem } from "../../shared/types";
 
 /* =======================
@@ -213,6 +214,27 @@ const Card = ({
     | OverlayType
     | undefined;
 
+  const { ref: countRef, style: countStyle } = useScaledTextStyle(
+    layout,
+    `${id}-count`,
+    {
+      fontFamily: styles.countFontFamily || "var(--font-body, inherit)",
+      ...resolveElementStyles(layout, `${id}-count`, styles.countTextColor, {
+        fontWeight: "bold",
+      }),
+    },
+  );
+  const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
+    layout,
+    `${id}-title`,
+    {
+      fontFamily: styles.titleFontFamily || "var(--font-heading, inherit)",
+      ...resolveElementStyles(layout, `${id}-title`, styles.titleTextColor, {
+        fontWeight: "bold",
+      }),
+    },
+  );
+
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
@@ -294,27 +316,17 @@ const Card = ({
           >
             <p
               data-layout-node={`${id}-count`}
+              ref={countRef}
               className={`text-white/80 font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count}`}
-              style={{
-                fontFamily:
-                  styles.countFontFamily || "var(--font-body, inherit)",
-                ...resolveElementStyles(layout, `${id}-count`, styles.countTextColor, {
-                  fontWeight: "bold",
-                }),
-              }}
+              style={countStyle}
             >
               {item.count}
             </p>
             <h3
               data-layout-node={`${id}-title`}
+              ref={titleRef}
               className={`font-bold text-white leading-[1.1] drop-shadow-md ${sizeClasses.title}`}
-              style={{
-                fontFamily:
-                  styles.titleFontFamily || "var(--font-heading, inherit)",
-                ...resolveElementStyles(layout, `${id}-title`, styles.titleTextColor, {
-                  fontWeight: "bold",
-                }),
-              }}
+              style={titleStyle}
             >
               {item.title}
             </h3>

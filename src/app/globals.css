@@ -97,6 +97,18 @@
   --focus-ring-offset: 2px;
   --focus-ring-color: var(--color-accent);
   --scale-pressed: 0.98;
+
+  /* ============================================================
+     DESIGN / LAYOUT FRAME CONSTANTS
+     Mirror of shared/designConstants.ts — keep the two in sync.
+     The layout frame is the coordinate space persisted element
+     geometry is interpreted against. Canvas and Storefront must
+     anchor to the same values.
+     ============================================================ */
+  --design-width: 1200px;
+  --mobile-design-width: 375px;
+  --layout-frame-width: 1200px;
+  --mobile-layout-frame-width: 375px;
 }
 
 /* === Dark Mode (deep navy theme) === */

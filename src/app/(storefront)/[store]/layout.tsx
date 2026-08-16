@@ -119,7 +119,7 @@ export default async function PublicStoreLayout({
   const themeStyles = {
     "--color-bg-primary": globalTemplate.backgroundColor || "#ffffff",
     "--color-text-primary": globalTemplate.textColor || "#1f2937",
-    "--color-brand-primary": globalTemplate.primaryColor || "#ea580c",
+    "--color-brand-primary": globalTemplate.primaryColor || "#f97316",
     "--color-brand-secondary": globalTemplate.secondaryColor || "#3b82f6",
     "--font-heading": globalTemplate.headingFont || "'Playfair Display', serif",
     "--font-body": globalTemplate.bodyFont || "Inter, sans-serif",

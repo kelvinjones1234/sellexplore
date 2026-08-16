@@ -6,6 +6,7 @@ import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import EditableButton from "@/src/builder/utils/EditableButton";
 
 import { OVERLAY_PRESETS, OverlayType, PublicHeroProps } from "../../storefront/sections/HeroUI";
+import { DESIGN_WIDTH } from "../../shared/designConstants";
 
 
 const ALIGN_MAP = {
@@ -71,7 +72,7 @@ const ALIGN_MAP = {
   },
 };
 
-const DESKTOP_BASE_WIDTH = 1200;
+const EMPTY_PROPS = {};
 
 function useDesignFrameScale(baseWidth: number) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -79,20 +80,17 @@ function useDesignFrameScale(baseWidth: number) {
   const [isDesktop, setIsDesktop] = useState(true);
 
   useLayoutEffect(() => {
-    const mq = window.matchMedia("(min-width: 641px)");
-    const update = () => setIsDesktop(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
-  useLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
+    // Desktop vs mobile is driven by the layout container (the canvas pre-sizes
+    // it to the device design width), NOT the window — so the editor's mobile
+    // simulator collapses the hero exactly like a phone. Aligned to the
+    // `@md`=768 container-query breakpoint the alignment classes switch on.
     const observer = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width;
-      const nextScale = width ? Math.min(width / baseWidth, 1) : 1;
-      if (width) setScale(nextScale);
+      if (!width) return;
+      setIsDesktop(width >= 768);
+      setScale(Math.min(width / baseWidth, 1));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -100,8 +98,6 @@ function useDesignFrameScale(baseWidth: number) {
 
   return { viewportRef, scale, isDesktop };
 }
-
-const EMPTY_PROPS = {};
 
 const HeroCanvas = ({
   height = "h-[85vh] min-h-[500px]",
@@ -140,7 +136,7 @@ const HeroCanvas = ({
 
   // The critical scaling hook to map editor size exactly to output bounds
   const { viewportRef, scale, isDesktop } =
-    useDesignFrameScale(DESKTOP_BASE_WIDTH);
+    useDesignFrameScale(DESIGN_WIDTH);
 
   // Styling alignments
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
@@ -223,13 +219,16 @@ const HeroCanvas = ({
         ref={viewportRef}
         className="relative z-20 h-full w-full flex items-center justify-center overflow-hidden"
       >
-        {/* DESIGN FRAME: 1200px scaled box for accurate desktop wrapping logic */}
+        {/* DESIGN FRAME: 1200px scaled box for accurate desktop wrapping logic.
+            Injected px-4/@md:px-8 horizontal padding so the canvas hero mirrors
+            the live storefront (which centers this frame inside a wider
+            viewport, giving the heading breathing room from the section edges). */}
         <div
-          className="@container flex flex-col justify-center"
+          className="@container flex flex-col justify-center px-4 @md:px-8"
           style={
             isDesktop
               ? {
-                  width: DESKTOP_BASE_WIDTH,
+                  width: DESIGN_WIDTH,
                   flexShrink: 0,
                   transform: `scale(${scale})`,
                 }
@@ -239,38 +238,42 @@ const HeroCanvas = ({
           {/* LAYOUT FRAME: The reference target for user dragged elements */}
           <div
             data-layout-frame="hero"
-            className={`relative w-full max-w-[1000px] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
           >
             <div className="max-w-3xl w-full">
-              <EditableText
-                id="hero-1-headline"
-                as="h1"
-                defaultText={headline}
-                className="text-5xl @md:text-7xl @lg:text-8xl mb-6 tracking-tight leading-tight"
-                style={{
-                  color: hTextColor,
-                  fontFamily: hFont,
-                  fontWeight: "bold",
-                }}
-                resizable={true}
-                minWidth={200}
-                maxWidth={900}
-                selectionPaddingY={-4}
-              />
-              <EditableText
-                id="hero-1-subheading"
-                as="p"
-                defaultText={subheading}
-                className={`text-lg @md:text-xl mb-[4rem] leading-relaxed ${textMargin}`}
-                style={{
-                  color: sTextColor,
-                  fontFamily: sFont,
-                  fontWeight: "normal",
-                }}
-                resizable={true}
-                minWidth={150}
-                maxWidth={700}
-              />
+              <div className="mb-6">
+                <EditableText
+                  id="hero-1-headline"
+                  as="h1"
+                  defaultText={headline}
+                  className="text-5xl @md:text-7xl @lg:text-8xl tracking-tight leading-tight"
+                  style={{
+                    color: hTextColor,
+                    fontFamily: hFont,
+                    fontWeight: "bold",
+                  }}
+                  resizable={true}
+                  minWidth={200}
+                  maxWidth={900}
+                  selectionPaddingY={-4}
+                />
+              </div>
+              <div className="mb-[4rem]">
+                <EditableText
+                  id="hero-1-subheading"
+                  as="p"
+                  defaultText={subheading}
+                  className={`text-lg @md:text-xl leading-relaxed ${textMargin}`}
+                  style={{
+                    color: sTextColor,
+                    fontFamily: sFont,
+                    fontWeight: "normal",
+                  }}
+                  resizable={true}
+                  minWidth={150}
+                  maxWidth={700}
+                />
+              </div>
               <div
                 className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300`}
               >

@@ -7,6 +7,7 @@ import {
   resolveTextStyles,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 
 /* =======================
    SOCIAL ICONS (Inline SVGs)
@@ -144,6 +145,27 @@ export default function FooterUI({
     }),
   };
 
+  const { ref: brandRef, style: brandStyle } = useScaledTextStyle(
+    layout,
+    "footer-1-brand",
+    {
+      color: brandNameColor || "#111827", // text-primary equivalent
+      fontFamily: brandNameFontFamily || "var(--font-heading, inherit)",
+      ...resolveTextStyles(layout, "footer-1-brand", undefined, {
+        fontWeight: "700",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-brand"),
+    },
+  );
+  const { ref: descRef, style: descStyle } = useScaledTextStyle(
+    layout,
+    "footer-1-desc",
+    {
+      ...textStyles,
+      ...resolveSpatialStyles(layout, "footer-1-desc"),
+    },
+  );
+
   return (
     <footer
       className="w-full py-12 px-4 mt-12 transition-colors duration-300"
@@ -163,26 +185,17 @@ export default function FooterUI({
           <div className="flex flex-col gap-4">
             <h3
               data-layout-node="footer-1-brand"
+              ref={brandRef}
               className="text-xl"
-              style={{
-                color: brandNameColor || "#111827", // text-primary equivalent
-                fontFamily:
-                  brandNameFontFamily || "var(--font-heading, inherit)",
-                ...resolveTextStyles(layout, "footer-1-brand", undefined, {
-                  fontWeight: "700",
-                }),
-                ...resolveSpatialStyles(layout, "footer-1-brand"),
-              }}
+              style={brandStyle}
             >
               {brandName}
             </h3>
             <p
               data-layout-node="footer-1-desc"
+              ref={descRef}
               className="text-sm leading-relaxed"
-              style={{
-                ...textStyles,
-                ...resolveSpatialStyles(layout, "footer-1-desc"),
-              }}
+              style={descStyle}
             >
               {description}
             </p>

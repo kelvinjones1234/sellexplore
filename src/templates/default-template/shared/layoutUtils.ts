@@ -1,9 +1,16 @@
 import React from "react";
+import { LAYOUT_REFERENCE_WIDTH } from "./designConstants";
 
 export type LayoutBreakpoint = "desktop" | "mobile";
 
-export const LAYOUT_REFERENCE_WIDTH = 1200;
-export const LAYOUT_REFERENCE_WIDTH_MOBILE = 375;
+export {
+  DESIGN_WIDTH,
+  MOBILE_DESIGN_WIDTH,
+  LAYOUT_FRAME_WIDTH,
+  MOBILE_LAYOUT_FRAME_WIDTH,
+  LAYOUT_REFERENCE_WIDTH,
+  LAYOUT_REFERENCE_WIDTH_MOBILE,
+} from "./designConstants";
 
 export interface LayoutNodePosition {
   x?: number;
@@ -123,6 +130,62 @@ export function resolveTextStyles(
   return style;
 }
 
+export interface ResolvedSpatial {
+  hasData: boolean;
+  translateX: number | undefined;
+  translateY: number | undefined;
+  width: number | undefined;
+  height: number | undefined;
+  fontScale: number | undefined;
+}
+
+function resolveSpatial(
+  layout: LayoutShape,
+  id: string,
+  breakpoint: LayoutBreakpoint,
+  aliases?: string[],
+): ResolvedSpatial {
+  const ids = [id, ...(aliases ?? [])];
+  const pos = ids.reduce(
+    (acc, i) => acc ?? layout.positions?.[i]?.[breakpoint],
+    undefined as LayoutNodePosition | undefined,
+  );
+  const size = ids.reduce(
+    (acc, i) => acc ?? layout.sizes?.[i]?.[breakpoint],
+    undefined as LayoutNodeSize | undefined,
+  );
+  const bounds = ids.reduce(
+    (acc, i) => acc ?? layout.elementBounds?.[i]?.[breakpoint],
+    undefined as LayoutNodeBounds | undefined,
+  );
+
+  return {
+    hasData: Boolean(pos || size || bounds),
+    translateX: pos?.x,
+    translateY: pos?.y,
+    width: size?.width ?? bounds?.width,
+    height: size?.height ?? bounds?.height,
+    fontScale: size?.fontScale,
+  };
+}
+
+// The canvas and the storefront must interpret persisted geometry the same
+// way: an element keeps its natural flow slot and is visually displaced via a
+// transform. Using `position: absolute` here would (a) rip the element out of
+// its flow position, displacing siblings, and (b) anchor to a different frame
+// than the canvas measures against. translate() is frame-independent, so no
+// data migration is required.
+function applyLayerStyles(
+  layout: LayoutShape,
+  id: string,
+  style: React.CSSProperties,
+): void {
+  // The canvas honors per-node layering + visibility; the storefront must too.
+  if (layout.isHidden?.[id]) style.display = "none";
+  const z = layout.zIndex?.[id];
+  if (z != null) style.zIndex = z;
+}
+
 export function resolveElementStyles(
   layout: LayoutShape | null | undefined,
   id: string,
@@ -134,46 +197,32 @@ export function resolveElementStyles(
   const style = resolveTextStyles(layout, id, fallbackColor, defaults);
   if (!layout) return style;
 
-  const ids = [id, ...(aliases ?? [])];
-  const bounds = ids.reduce(
-    (acc, i) => acc ?? layout.elementBounds?.[i]?.desktop,
-    undefined as LayoutNodeBounds | undefined,
-  );
-  const pos = ids.reduce(
-    (acc, i) => acc ?? layout.positions?.[i]?.desktop,
-    undefined as LayoutNodePosition | undefined,
-  );
-  const size = ids.reduce(
-    (acc, i) => acc ?? layout.sizes?.[i]?.desktop,
-    undefined as LayoutNodeSize | undefined,
-  );
+  const spatial = resolveSpatial(layout, id, "desktop", aliases);
 
-  const hasSpatialData = bounds || pos || size;
-
-  if (!hasSpatialData) {
+  if (!spatial.hasData) {
     style.position = "relative";
     style.zIndex = 20;
+    applyLayerStyles(layout, id, style);
     return style;
   }
 
-  // Force absolute positioning, reset margins, and elevate z-index
-  style.position = "absolute";
+  // In-flow positioning, displaced from the natural slot like the canvas.
+  style.position = "relative";
   style.zIndex = 30;
   style.margin = "0px";
 
-  const left = bounds?.x ?? pos?.x;
-  const top = bounds?.y ?? pos?.y;
+  const transforms: string[] = [];
+  if (spatial.translateX != null || spatial.translateY != null) {
+    transforms.push(
+      `translate(${spatial.translateX ?? 0}px, ${spatial.translateY ?? 0}px)`,
+    );
+  }
+  if (transforms.length) style.transform = transforms.join(" ");
 
-  // RESTORED PIXEL-PERFECT COORDINATES
-  if (left != null) style.left = `${left}px`;
-  if (top != null) style.top = `${top}px`;
+  if (spatial.width != null) style.width = `${spatial.width}px`;
+  if (spatial.height != null) style.height = `${spatial.height}px`;
 
-  const width = bounds?.width ?? size?.width;
-  const height = bounds?.height ?? size?.height;
-
-  // RESTORED PIXEL-PERFECT DIMENSIONS
-  if (width != null) style.width = `${width}px`;
-  if (height != null) style.height = `${height}px`;
+  applyLayerStyles(layout, id, style);
 
   return style;
 }
@@ -201,22 +250,36 @@ export function resolveSpatialStyles(
   const style: React.CSSProperties = {};
   if (!layout) return style;
 
-  const pos = layout.positions?.[id]?.[breakpoint];
-  const size = layout.sizes?.[id]?.[breakpoint];
+  const spatial = resolveSpatial(layout, id, breakpoint);
   const transforms: string[] = [];
 
-  if (pos && (pos.x || pos.y)) {
-    transforms.push(`translate(${pos.x ?? 0}px, ${pos.y ?? 0}px)`);
-  }
-  if (size?.fontScale && size.fontScale !== 1) {
-    transforms.push(`scale(${size.fontScale})`);
+  if (spatial.translateX != null || spatial.translateY != null) {
+    transforms.push(
+      `translate(${spatial.translateX ?? 0}px, ${spatial.translateY ?? 0}px)`,
+    );
   }
   if (transforms.length) style.transform = transforms.join(" ");
 
-  if (size?.width) style.width = `${size.width}px`;
-  if (size?.height) style.height = `${size.height}px`;
+  if (spatial.width != null) style.width = `${spatial.width}px`;
+  if (spatial.height != null) style.height = `${spatial.height}px`;
+
+  applyLayerStyles(layout, id, style);
 
   return style;
+}
+
+// A node's corner-scale factor (canvas EditableText: effectiveFontSize =
+// measuredBase × fontScale). The storefront reads this and applies the same
+// multiplier to the element's computed font-size; `transform: scale()` is NOT
+// equivalent because it leaves the layout box unscaled and changes line-breaks.
+export function resolveFontScale(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  breakpoint: LayoutBreakpoint = "desktop",
+): number | undefined {
+  if (!layout) return undefined;
+  const scale = layout.sizes?.[id]?.[breakpoint]?.fontScale;
+  return scale != null && Number.isFinite(scale) ? scale : undefined;
 }
 
 export function MobileLayoutStyles({
@@ -229,28 +292,39 @@ export function MobileLayoutStyles({
   if (!layout) return null;
 
   const rules = ids.flatMap((id) => {
-    const pos = layout.positions?.[id]?.mobile;
-    const size = layout.sizes?.[id]?.mobile;
-    const bounds = layout.elementBounds?.[id]?.mobile;
+    const spatial = resolveSpatial(layout, id, "mobile");
     const decls: string[] = [];
 
-    if (bounds || pos || size) {
-      decls.push("position:absolute!important; margin:0px!important;");
+    if (spatial.hasData) {
+      decls.push("position:relative!important; margin:0px!important;");
     }
 
-    const mLeft = bounds?.x ?? pos?.x;
-    const mTop = bounds?.y ?? pos?.y;
+    // Desktop-only geometry must not leak into the mobile layout. The canvas's
+    // mobile preview renders unsized nodes at 100% width (CanvasNode), so when
+    // a width/height was injected from the desktop elementBounds fallback and
+    // there is no explicit desktop `sizes` width and no mobile geometry, the
+    // storefront clears it — otherwise stale desktop boxes overflow a phone.
+    const desktopSizesWidth = layout.sizes?.[id]?.desktop?.width;
+    const boundsOnlyWidth =
+      desktopSizesWidth == null &&
+      layout.elementBounds?.[id]?.desktop?.width != null;
+    if (!spatial.hasData && boundsOnlyWidth) {
+      decls.push("width:auto!important; height:auto!important;");
+    }
 
-    // RESTORED PIXEL-PERFECT COORDINATES FOR MOBILE
-    if (mLeft != null) decls.push(`left:${mLeft}px!important;`);
-    if (mTop != null) decls.push(`top:${mTop}px!important;`);
+    // In-flow displacement on mobile, mirroring the canvas's mobile preview.
+    if (spatial.translateX != null || spatial.translateY != null) {
+      decls.push(
+        `transform:translate(${spatial.translateX ?? 0}px, ${spatial.translateY ?? 0}px)!important;`,
+      );
+    }
 
-    const mWidth = bounds?.width ?? size?.width;
-    const mHeight = bounds?.height ?? size?.height;
+    if (spatial.width != null) decls.push(`width:${spatial.width}px!important;`);
+    if (spatial.height != null) decls.push(`height:${spatial.height}px!important;`);
 
-    // RESTORED PIXEL-PERFECT DIMENSIONS FOR MOBILE
-    if (mWidth != null) decls.push(`width:${mWidth}px!important;`);
-    if (mHeight != null) decls.push(`height:${mHeight}px!important;`);
+    if (layout.isHidden?.[id]) decls.push("display:none!important;");
+    const z = layout.zIndex?.[id];
+    if (z != null) decls.push(`z-index:${z}!important;`);
 
     const fontSize = layout.fontSize?.[id]?.mobile;
     if (fontSize != null) decls.push(`font-size:${fontSize}px!important;`);
@@ -269,6 +343,9 @@ export function MobileLayoutStyles({
   return React.createElement(
     "style",
     null,
-    `@media (max-width:640px){${rules.join("")}}`,
+    // Aligned to the container-query mobile variant (tailwind `md` = 768):
+    // the canvas's mobile preview collapses at <768 container, so mobile
+    // geometry must activate in the same viewport window on the storefront.
+    `@media (max-width:767.98px){${rules.join("")}}`,
   );
 }

@@ -5,6 +5,13 @@ import Link from "next/link";
 import { PackageOpenIcon } from "@/src/components/icons";
 import { UIProduct, formatPrice } from "../../shared/catalog";
 import ProductCardUI from "../sections/ProductCardUI";
+import {
+  resolveContent,
+  resolveTextStyles,
+  resolveSpatialStyles,
+  MobileLayoutStyles,
+} from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 
 interface CategoryDetailUIProps {
   storeData: any;
@@ -29,6 +36,35 @@ export default function CategoryDetailUI({
   const primaryColor = globalTemplate.primaryColor || "#f97316";
 
   const accent = primaryColor;
+
+  // Mirrors the CategoryDetailCanvas editable nodes ("category-detail-1-*").
+  const sectionId = "category-detail-1";
+  const layout = customLayout;
+  const title = resolveContent(layout, `${sectionId}-title`, categoryName);
+  const description = resolveContent(
+    layout,
+    `${sectionId}-description`,
+    categoryDescription || "",
+  );
+
+  const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
+    layout,
+    `${sectionId}-title`,
+    {
+      fontFamily: "var(--font-heading, inherit)",
+      ...resolveTextStyles(layout, `${sectionId}-title`),
+      ...resolveSpatialStyles(layout, `${sectionId}-title`),
+    },
+  );
+  const { ref: descriptionRef, style: descriptionStyle } = useScaledTextStyle(
+    layout,
+    `${sectionId}-description`,
+    {
+      fontFamily: "var(--font-body, inherit)",
+      ...resolveTextStyles(layout, `${sectionId}-description`),
+      ...resolveSpatialStyles(layout, `${sectionId}-description`),
+    },
+  );
 
   return (
     <div className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] pt-[8rem]">
@@ -70,14 +106,21 @@ export default function CategoryDetailUI({
             <span className="font-medium">{categoryName}</span>
           </nav>
           <h1
-            className="text-2xl sm:text-4xl font-bold mb-2"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
+            data-layout-node={`${sectionId}-title`}
+            ref={titleRef}
+            className="text-2xl sm:text-4xl font-bold mb-2 block"
+            style={titleStyle}
           >
-            {categoryName}
+            {title}
           </h1>
-          {categoryDescription && (
-            <p className="max-w-xl text-sm sm:text-base opacity-90">
-              {categoryDescription}
+          {description && (
+            <p
+              data-layout-node={`${sectionId}-description`}
+              ref={descriptionRef}
+              className="max-w-xl text-sm sm:text-base opacity-90 block"
+              style={descriptionStyle}
+            >
+              {description}
             </p>
           )}
           <p className="mt-2 text-sm" style={{ opacity: 0.85 }}>
@@ -115,6 +158,10 @@ export default function CategoryDetailUI({
           </div>
         )}
       </section>
+      <MobileLayoutStyles
+        layout={layout}
+        ids={[`${sectionId}-title`, `${sectionId}-description`]}
+      />
     </div>
   );
 }

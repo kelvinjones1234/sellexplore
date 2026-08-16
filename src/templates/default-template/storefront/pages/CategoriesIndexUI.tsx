@@ -25,6 +25,7 @@ import {
   resolveTextStyles,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 
 interface CategoriesIndexUIProps {
   storeData?: any;
@@ -75,6 +76,25 @@ export default function CategoriesIndexUI({
   const content = layout.content || {};
   const sectionProps = layout.sectionProps || {};
   const sectionId = "categories-page-1";
+
+  const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
+    layout,
+    `${sectionId}-title`,
+    {
+      fontFamily: "var(--font-heading, inherit)",
+      ...resolveTextStyles(layout, `${sectionId}-title`),
+      ...resolveSpatialStyles(layout, `${sectionId}-title`),
+    },
+  );
+  const { ref: subtitleRef, style: subtitleStyle } = useScaledTextStyle(
+    layout,
+    `${sectionId}-subtitle`,
+    {
+      fontFamily: "var(--font-body, inherit)",
+      ...resolveTextStyles(layout, `${sectionId}-subtitle`),
+      ...resolveSpatialStyles(layout, `${sectionId}-subtitle`),
+    },
+  );
 
   const heroProps = sectionProps[sectionId] || {};
   const heroImages =
@@ -164,24 +184,18 @@ export default function CategoriesIndexUI({
 
           <h1
             data-layout-node={`${sectionId}-title`}
+            ref={titleRef}
             className="text-3xl @sm:text-4xl @md:text-5xl font-extrabold text-white tracking-tight drop-shadow-sm mb-3 block"
-            style={{
-              fontFamily: "var(--font-heading, inherit)",
-              ...resolveTextStyles(layout, `${sectionId}-title`),
-              ...resolveSpatialStyles(layout, `${sectionId}-title`),
-            }}
+            style={titleStyle}
           >
             {title}
           </h1>
 
           <p
             data-layout-node={`${sectionId}-subtitle`}
+            ref={subtitleRef}
             className="max-w-2xl text-sm @sm:text-base @md:text-lg text-white/90 drop-shadow-sm leading-relaxed block"
-            style={{
-              fontFamily: "var(--font-body, inherit)",
-              ...resolveTextStyles(layout, `${sectionId}-subtitle`),
-              ...resolveSpatialStyles(layout, `${sectionId}-subtitle`),
-            }}
+            style={subtitleStyle}
           >
             {content[`${sectionId}-subtitle`] ||
               "Explore every category and find exactly what you're looking for."}

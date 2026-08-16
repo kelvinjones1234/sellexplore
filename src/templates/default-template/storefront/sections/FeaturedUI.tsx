@@ -10,6 +10,7 @@ import {
   resolveTextStyles,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
 
 const DEFAULT_CATEGORIES = [{ value: "all", label: "All Categories" }];
 
@@ -54,6 +55,18 @@ export default function FeaturedUI({
     return product.category === selectedCategory;
   });
 
+  const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
+    layout,
+    "featured-1-title",
+    {
+      fontFamily: titleFontFamily || "var(--font-heading, inherit)",
+      ...resolveTextStyles(layout, "featured-1-title", undefined, {
+        fontWeight: "600",
+      }),
+      ...resolveSpatialStyles(layout, "featured-1-title"),
+    },
+  );
+
   // Empty State
   if (!products || products.length === 0) {
     return (
@@ -86,14 +99,9 @@ export default function FeaturedUI({
       <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
         <h2
           data-layout-node="featured-1-title"
+          ref={titleRef}
           className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)]"
-          style={{
-            fontFamily: titleFontFamily || "var(--font-heading, inherit)",
-            ...resolveTextStyles(layout, "featured-1-title", undefined, {
-              fontWeight: "600",
-            }),
-            ...resolveSpatialStyles(layout, "featured-1-title"),
-          }}
+          style={titleStyle}
         >
           {title}
         </h2>

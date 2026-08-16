@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, FilmIcon, ImageIcon, LayersIcon, LinkIcon, Loader2Icon, MonitorIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, XIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { OverlayType } from "../../templates/default-template/canvas/sections/HeroCanvas";
+import { OverlayType } from "../../templates/default-template/storefront/sections/HeroUI";
 
 const OVERLAY_OPTIONS: { value: OverlayType; label: string; desc: string }[] = [
   {

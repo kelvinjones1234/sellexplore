@@ -25,16 +25,14 @@ const HANDLE_CURSOR: Record<HandleKey, string> = {
   sw: "nwse-resize",
 };
 
-// The coordinate frame every drag measurement is relative to. Sections mark
-// their rigid content wrapper with `data-layout-frame` (e.g. the hero's
-// `max-w-[1000px]` container). Falling back to #builder-canvas keeps
-// sections without a frame working as before, but the reference FRAME is what
-// guarantees Canvas ↔ Public UI 1:1 parity: both anchor absolute coordinates
-// to the exact same box.
-function getLayoutFrame(el: HTMLElement | null): HTMLElement | null {
-  if (!el) return null;
-  const frame = el.closest("[data-layout-frame]") as HTMLElement | null;
-  return frame || document.getElementById("builder-canvas");
+// Every drag measurement is relative to #builder-canvas — the page origin in
+// design pixels. Sections used to mark their own `data-layout-frame` (e.g. the
+// hero's centered container) and measure against it, which mixed two coordinate
+// spaces in the snapping engine (frame-relative hero bounds vs canvas-relative
+// section bounds). Placement is now reproduce by translate offsets, which are
+// frame-independent, so all drag/snap math is anchored to the page origin.
+function getCanvasFrame(): HTMLElement | null {
+  return document.getElementById("builder-canvas");
 }
 
 const RESIZE_HANDLES: HandleKey[] = [
@@ -415,13 +413,13 @@ export function CanvasNode({
     updatePosition,
   ]); // Added activeBreakpoint and updatePosition to ensure they are never stale
   // ── CONSTANT BOUNDS REPORTING ──
-  // Sends the true frame-absolute Canvas coordinates to the store so snapping
-  // works and so the Public UI can reproduce the exact same placement. All
-  // coordinates are measured relative to the section's `data-layout-frame`
-  // (the max-w-[1000px] content wrapper), NOT the 1200px screen canvas.
+  // Sends the true page-relative (canvas-origin) coordinates to the store so
+  // snapping compares every element in one shared space. The Public UI
+  // reproduces placement via positions (translate), so these bounds feed the
+  // snapping engine rather than layout directly.
   const reportBounds = useCallback(() => {
     const el = elementRef.current;
-    const frame = getLayoutFrame(el);
+    const frame = getCanvasFrame();
     if (!el || !frame) return;
 
     const cRect = frame.getBoundingClientRect();
@@ -473,10 +471,10 @@ export function CanvasNode({
       // clicks so the user can still enter text-edit mode.
       e.stopPropagation();
 
-      // 1. Calculate Base Coordinates before moving. Measured against the
-      // section's layout frame (max-w-[1000px]) so the drop x/y match the
-      // coordinate space the storefront resolves percentages from.
-      const frame = getLayoutFrame(elementRef.current);
+      // 1. Calculate Base Coordinates before moving. Measured against the page
+      // origin so the drop x/y match the coordinate space the storefront
+      // re-applies via positions (translate).
+      const frame = getCanvasFrame();
       if (frame && elementRef.current) {
         const cRect = frame.getBoundingClientRect();
         const elRect = elementRef.current.getBoundingClientRect();
@@ -530,8 +528,8 @@ export function CanvasNode({
     };
 
     const applyMove = (e: PointerEvent) => {
-      // ── GET CURRENT CANVAS ZOOM SCALE (relative to the layout frame) ──
-      const frame = getLayoutFrame(elementRef.current);
+      // ── GET CURRENT CANVAS ZOOM SCALE ──
+      const frame = getCanvasFrame();
       const scale = frame
         ? frame.getBoundingClientRect().width / frame.offsetWidth
         : 1;

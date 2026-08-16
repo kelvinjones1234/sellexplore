@@ -32,6 +32,10 @@ import PublishButton from "./PublishButton";
 import { useAutosave, type AutosaveStatus } from "./useAutosave";
 import { getStoreDesignAction } from "@/src/actions/template.actions";
 import { getPageById } from "./pageRegistry";
+import {
+  DESIGN_WIDTH,
+  MOBILE_DESIGN_WIDTH,
+} from "@/src/templates/default-template/shared/designConstants";
 
 // Derive a sensible secondary tone from a chosen hex color (darkens light
 // surfaces, lightens dark surfaces) so the canvas bg/text hierarchy stays
@@ -131,7 +135,7 @@ export default function Templatebuilder({
     enabled: isHydrated,
   });
 
-  const baseWidth = device === "desktop" ? 1200 : 375;
+  const baseWidth = device === "desktop" ? DESIGN_WIDTH : MOBILE_DESIGN_WIDTH;
   const baseHeight = device === "desktop" ? 2000 : 812;
   const zoomPresets = [25, 50, 75, 100, 125, 150];
 

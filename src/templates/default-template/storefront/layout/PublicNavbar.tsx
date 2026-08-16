@@ -234,7 +234,7 @@ export default function PublicNavbar({
     <>
       <div className="absolute top-0 w-full z-50 flex justify-center px-4 pt-4 md:pt-6">
         {/* Removed dark:bg-black/90 from the header class below */}
-        <header className="w-full bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[1200px] transition-shadow shadow-sm">
+        <header className="w-full bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm">
           <Nav
             storeName={storeName}
             logoUrl={logoUrl}

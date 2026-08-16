@@ -225,7 +225,6 @@ const Nav: React.FC<NavProps> = ({
     </div>
   );
 };
-
 // ── 5. MAIN EXPORT COMPONENT ──
 export default function CanvasNavbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -238,9 +237,10 @@ export default function CanvasNavbar() {
   };
   return (
     <>
-      <div className="absolute top-0 w-full z-50 flex justify-center px-4 @md:px-8 pt-4 md:pt-6">
-        <header className="w-full bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm">
-          <Nav 
+      {/* Changed `sticky` to `fixed left-0` and removed `h-0 -mb-2` */}
+      <div className="fixed top-0 left-0 w-full z-50 flex justify-center px-4 @md:px-8 pointer-events-none">
+        <header className="w-full mt-4 @md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm pointer-events-auto">
+          <Nav
             toggleMobileMenu={toggleMobileMenu}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}

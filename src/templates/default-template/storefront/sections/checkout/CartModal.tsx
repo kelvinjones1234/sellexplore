@@ -9,6 +9,7 @@ import {
   applyCouponAction,
   createCheckoutCustomerAction,
   createOrderAction,
+  linkOrderToPaymentAction,
   verifyPaymentAction,
 } from "@/src/actions/checkout.actions";
 import { initializeCheckoutPaymentAction } from "@/src/actions/payment.actions";
@@ -74,6 +75,7 @@ export default function CartModal({
 
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [successOrder, setSuccessOrder] = useState<OrderResult | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<OrderResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -172,7 +174,37 @@ export default function CartModal({
     }
   };
 
+  const buildOrderInput = (reference?: string) => ({
+    storeSlug,
+    items: cart.map((i) => ({
+      id: i.id,
+      option: i.selectedOption || undefined,
+      quantity: i.quantity,
+      price: i.price,
+      discountPrice: i.discount_price,
+    })),
+    customerId: customerId as string,
+    deliveryAreaId:
+      delivery.recipientType === "home" && delivery.deliveryAreaId
+        ? delivery.deliveryAreaId
+        : undefined,
+    couponId: coupon?.id,
+    recipientType: delivery.recipientType,
+    orderNotes: orderNotes || undefined,
+    reference,
+  });
+
+  // Order-first checkout: the order is created (and the seller's WhatsApp
+  // alert fires) BEFORE the Paystack payment is initialized, so a payment
+  // hiccup can never prevent the order notification.
   const handleInitializePayment = async () => {
+    if (!customerId) throw new Error("Missing customer information.");
+
+    if (!pendingOrder) {
+      const order = await createOrderAction(buildOrderInput());
+      setPendingOrder(order);
+    }
+
     const res = await initializeCheckoutPaymentAction({
       storeSlug,
       email: customer.email || "customer@example.com",
@@ -193,30 +225,24 @@ export default function CartModal({
     return res.reference;
   };
 
-  const handlePaymentSuccess = async (reference: string) => {    setBusy(true);
+  const handlePaymentSuccess = async (reference: string) => {
+    setBusy(true);
     setError("");
     try {
-      const order = await createOrderAction({
-        storeSlug,
-        items: cart.map((i) => ({
-          id: i.id,
-          option: i.selectedOption || undefined,
-          quantity: i.quantity,
-          price: i.price,
-          discountPrice: i.discount_price,
-        })),
-        customerId: customerId as string,
-        deliveryAreaId:
-          delivery.recipientType === "home" && delivery.deliveryAreaId
-            ? delivery.deliveryAreaId
-            : undefined,
-        couponId: coupon?.id,
-        recipientType: delivery.recipientType,
-        orderNotes: orderNotes || undefined,
-        reference,
-      });
+      // The order was already created up-front; link this payment to it and
+      // reconcile. Falls back to the original create-then-pay flow if the
+      // order wasn't created first (e.g. legacy callers).
+      let order = pendingOrder;
+      if (!order) {
+        order = await createOrderAction(buildOrderInput(reference));
+      } else if (reference) {
+        await linkOrderToPaymentAction(order.id, reference);
+      }
       setSuccessOrder(order);
-      await verifyPaymentAction(reference);
+      setPendingOrder(null);
+      if (reference) {
+        await verifyPaymentAction(reference);
+      }
       clearCart();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place your order.");
@@ -354,6 +380,9 @@ export default function CartModal({
                   onBack={() => setStep("extra")}
                   onPaymentSuccess={handlePaymentSuccess}
                   onPaymentClose={() => setError("")}
+                  onPaymentError={(message) =>
+                    setError(message)
+                  }
                   onInitializePayment={handleInitializePayment}
                 />
               )}

@@ -15,6 +15,7 @@ interface OrderSummaryStepProps {
   onBack: () => void;
   onPaymentSuccess: (reference: string) => void;
   onPaymentClose: () => void;
+  onPaymentError: (message: string) => void;
   onInitializePayment?: () => Promise<string>;
 }
 
@@ -28,6 +29,7 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
   onBack,
   onPaymentSuccess,
   onPaymentClose,
+  onPaymentError,
   onInitializePayment,
 }) => {
   const metadata = {
@@ -85,6 +87,7 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
           initializeTransaction={onInitializePayment}
           onSuccess={(resp) => onPaymentSuccess(resp.reference)}
           onClose={onPaymentClose}
+          onError={onPaymentError}
         >
           Pay & Place Order
         </PaystackButton>

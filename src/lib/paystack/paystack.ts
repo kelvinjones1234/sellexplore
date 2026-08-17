@@ -4,28 +4,17 @@
 // Never import this module from a client component — the secret key must
 // stay on the server. All callers are server actions / route handlers.
 
+import { isPlatformLive } from "@/src/lib/platform-mode";
+
 export const PAYSTACK_BASE_URL = "https://api.paystack.co";
 
 const SECRET = process.env.PAYSTACK_SECRET_KEY ?? "";
 
-// ----------------------------------------------------------------------
-// Demo / live mode
-// ----------------------------------------------------------------------
-// Paystack is gated behind PAYSTACK_MODE so the app is fully functional
-// during local development without real credentials:
-//
-//   PAYSTACK_MODE=demo   → simulated responses, no network calls. Works with
-//                          fake/placeholder keys.
-//   PAYSTACK_MODE=live   → real API calls authenticated with PAYSTACK_SECRET_KEY.
-//
-// When the variable is omitted the mode is inferred from the runtime:
-// development → demo, production → live. This means a deploy "just works"
-// against real Paystack with no extra config, and a stale demo flag can never
-// leak into production by accident (you must explicitly opt in with demo).
+// Paystack follows the platform-wide PLATFORM_MODE switch
+// (see src/lib/platform-mode.ts): demo → simulated responses, live → real
+// API calls authenticated with PAYSTACK_SECRET_KEY.
 export function isPaystackLive(): boolean {
-  const mode = process.env.PAYSTACK_MODE;
-  if (mode) return mode.toLowerCase() === "live";
-  return process.env.NODE_ENV === "production";
+  return isPlatformLive();
 }
 
 function demoId(prefix: string, seed: string) {

@@ -16,6 +16,7 @@ interface PaystackButtonProps {
   metadata?: Record<string, unknown>;
   onSuccess: PaystackOnSuccess;
   onClose?: () => void;
+  onError?: (message: string) => void;
   children?: React.ReactNode;
   /**
    * Optional server-side transaction initializer. When provided, it is
@@ -77,6 +78,7 @@ export default function PaystackButton({
   metadata,
   onSuccess,
   onClose,
+  onError,
   children,
   initializeTransaction,
 }: PaystackButtonProps) {
@@ -112,6 +114,7 @@ export default function PaystackButton({
     } catch (err) {
       console.error("Failed to initialize transaction:", err);
       setProcessing(false);
+      onError?.(err instanceof Error ? err.message : "Payment could not be initialized.");
       return;
     }
 

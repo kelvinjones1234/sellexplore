@@ -25,6 +25,8 @@ async function getStoreId(storeSlug: string) {
       slug: true,
       store_name: true,
       phone: true,
+      logo: true,
+      owner: { select: { notifications: true } },
     },
   });
 
@@ -32,22 +34,32 @@ async function getStoreId(storeSlug: string) {
   return store;
 }
 
+// True when the store owner enabled the "New orders" notification toggle
+// (Profile → Notifications). WhatsApp order alerts respect this preference.
+function wantsNewOrderNotifications(notifications: unknown): boolean {
+  if (typeof notifications !== "object" || notifications === null) return false;
+  return (notifications as Record<string, boolean>)["new_order"] === true;
+}
+
 // Builds the human-readable "2x Leather Jackets, 1x Shoes" summary from the
 // confirmed order items + product names, then dispatches the WhatsApp
 // 'new_order_alert' template to the seller. Never throws to the caller; any
 // error is caught inside sendWhatsAppOrderNotification and logged.
+// Skips dispatch when the store has no phone number or the owner has not
+// enabled the "New orders" notification preference.
 async function dispatchWhatsAppOrderAlert({
   store,
   order,
   orderItems,
   productMap,
 }: {
-  store: { store_name: string; phone: string | null };
+  store: { store_name: string; phone: string | null; logo: string | null; owner: { notifications: unknown } };
   order: { id: string; total: unknown };
   orderItems: { productId: string; quantity: number }[];
   productMap: Map<string, { id: string; name: string }>;
 }) {
   if (!store.phone) return;
+  if (!wantsNewOrderNotifications(store.owner.notifications)) return;
 
   const itemsSummary = orderItems
     .map((item) => {
@@ -67,6 +79,7 @@ async function dispatchWhatsAppOrderAlert({
     storeName: store.store_name,
     itemsSummary,
     totalAmount,
+    headerImageUrl: store.logo ?? undefined,
   });
 }
 
@@ -348,6 +361,36 @@ export async function createOrderAction(payload: {
   } catch (error) {
     console.error("createOrder", error);
     throw new Error(errorMessage(error, "Could not place your order."));
+  }
+}
+
+// Links a payment transaction to an already-created order and adopts its
+// reference. Used when the order is placed BEFORE the payment is initialized
+// (order-first checkout), so a successful payment can still be reconciled.
+export async function linkOrderToPaymentAction(
+  orderId: string,
+  reference: string,
+): Promise<{ success: boolean }> {
+  try {
+    if (!orderId || !reference) {
+      throw new Error("orderId and reference are required.");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({
+        where: { id: orderId },
+        data: { reference },
+      });
+      await tx.paymentTransaction.updateMany({
+        where: { reference },
+        data: { orderId },
+      });
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error("linkOrderToPayment", error);
+    throw new Error(errorMessage(error, "Could not link payment to order."));
   }
 }
 

@@ -4,7 +4,8 @@
 // Never import this module from a client component — the secret key must
 // stay on the server. All callers are server actions.
 //
-// Two modes, controlled by the KYC_MODE env var (default "demo"):
+// Mode follows the platform-wide PLATFORM_MODE switch
+// (see src/lib/platform-mode.ts):
 //   demo  → no network calls; every well-formed ID verifies against the
 //           submitted names. Used for local development & QA.
 //   live  → real BVN/NIN lookups against Kora's Identity API.
@@ -13,15 +14,15 @@
 //   BVN → POST https://api.korapay.com/merchant/api/v1/identities/ng/bvn
 //   NIN → POST https://api.korapay.com/merchant/api/v1/identities/ng/nin
 
+import { isPlatformDemo } from "@/src/lib/platform-mode";
+
 export const KORA_BASE_URL = "https://api.korapay.com/merchant/api/v1";
 
 const SECRET = process.env.KORA_SECRET_KEY ?? "";
 
 export function isKycDemo() {
-  const mode = (process.env.KYC_MODE ?? "").trim().toLowerCase();
-  if (mode) return mode === "demo";
-  // Fail safe: real verification in production unless explicitly set to "demo".
-  return process.env.NODE_ENV !== "production";
+  // Fail safe: real verification in production unless explicitly demo.
+  return isPlatformDemo();
 }
 
 function header(): Record<string, string> {

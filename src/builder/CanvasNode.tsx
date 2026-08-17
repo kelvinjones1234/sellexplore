@@ -753,9 +753,13 @@ export function CanvasNode({
       onDoubleClick={onDoubleClick}
       style={{
         ...style,
-        display: isHidden ? "none" : isMobilePreview ? "block" : "inline-block",
+        display: isHidden
+          ? "none"
+          : (style?.display ?? (isMobilePreview ? "block" : "inline-block")),
         zIndex: isSelected ? 999 : zIndex,
-        width: width ? `${width}px` : isMobilePreview ? "100%" : "fit-content",
+        width: width
+          ? `${width}px`
+          : (style?.width ?? (isMobilePreview || style?.display === "block" ? "100%" : "fit-content")),
         minHeight: height ? `${height}px` : undefined,
         minWidth,
         verticalAlign: "top",
@@ -765,7 +769,7 @@ export function CanvasNode({
           : undefined,
         willChange: isBusy ? "transform" : undefined,
       }}
-      className={`relative group outline-none ${isBusy ? "" : "transition-[width,min-height,transform,box-shadow] duration-150 ease-out"} ${isMobilePreview ? "block w-full" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
+      className={`relative group outline-none ${isBusy ? "" : "transition-[width,min-height,transform,box-shadow] duration-150 ease-out"} ${isMobilePreview || style?.display === "block" ? "block w-full" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
     >
       {/* Dynamic Injection of the Child Component (The Picture) */}
       {children({ fontScale, isBusy, isSelected })}

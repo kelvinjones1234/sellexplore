@@ -450,6 +450,8 @@ export default function Templatebuilder({
                       : "#1e293b",
 
                     // Dynamic Global Brand Variables
+                    "--color-text-primary":
+                      globalBrand.textColor || "#1f2937",
                     "--color-brand-primary": globalBrand.primaryColor,
                     "--color-brand-secondary": globalBrand.secondaryColor,
                     "--font-heading": globalBrand.headingFont,

@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 import ProductCardCanvas, { CanvasCardProduct } from "./ProductCardCanvas";
+import EditableText from "@/src/builder/EditableText";
 
 // --- TYPES & MOCK DATA ---
 interface MockCategory {
@@ -132,14 +133,16 @@ export default function CategoriesCanvas({
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-8 px-4 @sm:px-6">
-        <h2
-          // Updated to use the brand primary variable
-          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2"
-          // Override with the global heading font specifically for titles
+        <EditableText
+          id="categories-1-title"
+          as="h2"
+          defaultText="Browse Categories"
+          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2 block"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
-          Browse Categories
-        </h2>
+          resizable={true}
+          minWidth={150}
+          maxWidth={500}
+        />
 
         {/* Functional Navigation Buttons */}
         <div className="flex gap-2">

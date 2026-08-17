@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { ArrowUpRightIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import EditableText from "@/src/builder/EditableText";
 import type { CardItem } from "../../shared/types";
 
 /* =======================
@@ -82,19 +83,10 @@ const ItemsGroupCanvas = ({
       className="w-full max-w-[1200px] mx-auto p-4"
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
-      {/* Mobile Layout (Stacked) */}
-      <div className="flex flex-col gap-4 @lg:hidden">
-        <Card id="items-group-all" item={allItems} />
-        <div className="grid grid-cols-2 gap-4">
-          <Card id="items-group-featured" item={featuredItems} isSmall />
-          <Card id="items-group-recent" item={recentItems} isSmall />
-        </div>
-      </div>
-
-      {/* Desktop Layout (Bento Grid Style) */}
-      <div className="hidden @lg:grid @lg:grid-cols-2 @lg:gap-6 h-[600px]">
+      {/* Unified Responsive Bento Grid Layout */}
+      <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
         <Card id="items-group-all" item={allItems} isLarge />
-        <div className="flex flex-col gap-6 h-full">
+        <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
           <Card id="items-group-featured" item={featuredItems} isMedium />
           <Card id="items-group-recent" item={recentItems} isMedium />
         </div>
@@ -145,13 +137,32 @@ const Card = ({
     return () => clearInterval(timer);
   }, [images.length, animationStyle]);
 
-  const sizeClasses = isSmall
-    ? { wrapper: "h-52 @md:h-60", icon: "w-10 h-10 top-3 right-3", iconSvg: "w-4 h-4", padding: "p-4", title: "text-lg", count: "text-[10px]" }
+  const sizeClasses = isLarge
+    ? {
+        wrapper: "h-64 @md:h-80 @lg:h-full",
+        icon: "w-10 h-10 top-3 right-3 @lg:w-16 @lg:h-16 @lg:top-6 @lg:right-6",
+        iconSvg: "w-4 h-4 @lg:w-6 @lg:h-6",
+        padding: "p-4 @md:p-6 @lg:p-10",
+        title: "text-2xl @md:text-3xl @lg:text-5xl",
+        count: "text-[10px] @lg:text-sm",
+      }
     : isMedium
-    ? { wrapper: "h-[calc(50%-0.75rem)] min-h-[288px]", icon: "w-12 h-12 top-4 right-4", iconSvg: "w-5 h-5", padding: "p-6", title: "text-2xl", count: "text-xs" }
-    : isLarge
-    ? { wrapper: "h-full", icon: "w-16 h-16 top-6 right-6", iconSvg: "w-6 h-6", padding: "p-10", title: "text-5xl", count: "text-sm" }
-    : { wrapper: "h-64", icon: "w-12 h-12 top-4 right-4", iconSvg: "w-5 h-5", padding: "p-6", title: "text-2xl", count: "text-xs" };
+      ? {
+          wrapper: "h-52 @md:h-60 @lg:h-[calc(50%-0.75rem)] @lg:min-h-[288px]",
+          icon: "w-10 h-10 top-3 right-3 @lg:w-12 @lg:h-12 @lg:top-4 @lg:right-4",
+          iconSvg: "w-4 h-4 @lg:w-5 @lg:h-5",
+          padding: "p-4 @lg:p-6",
+          title: "text-lg @lg:text-2xl",
+          count: "text-[10px] @lg:text-xs",
+        }
+      : {
+          wrapper: "h-52 @md:h-60",
+          icon: "w-10 h-10 top-3 right-3",
+          iconSvg: "w-4 h-4",
+          padding: "p-4",
+          title: "text-lg",
+          count: "text-[10px]",
+        };
 
   return (
     <div className="h-full">
@@ -207,12 +218,36 @@ const Card = ({
           </div>
 
           <div className={`absolute bottom-0 left-0 right-0 z-20 ${sizeClasses.padding}`}>
-            <p className={`text-white/80 font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count}`}>
-              {item.count}
-            </p>
-            <h3 className={`font-bold text-white leading-[1.1] drop-shadow-md ${sizeClasses.title}`} style={{ fontFamily: "var(--font-heading, inherit)" }}>
-              {item.title}
-            </h3>
+            <EditableText
+              id={`${id}-count`}
+              as="p"
+              defaultText={item.count}
+              className={`font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
+              style={{
+                display: "block",
+                width: "100%",
+                color: "rgba(255, 255, 255, 0.8)",
+                fontFamily: "var(--font-body, inherit)",
+              }}
+              resizable={true}
+              minWidth={80}
+              maxWidth={300}
+            />
+            <EditableText
+              id={`${id}-title`}
+              as="h3"
+              defaultText={item.title}
+              className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
+              style={{
+                display: "block",
+                width: "100%",
+                color: "#ffffff",
+                fontFamily: "var(--font-heading, inherit)",
+              }}
+              resizable={true}
+              minWidth={100}
+              maxWidth={400}
+            />
             <div className="mt-4 h-[1px] w-0 bg-white/40 transition-all duration-700 ease-in-out group-hover:w-full" />
           </div>
         </div>

@@ -42,6 +42,9 @@ export default function HomeUI({
   const fontFamily = layout.fontFamily || {};
   const buttonBackgrounds = layout.buttonBackgrounds || {};
   const buttonBorderWidths = layout.buttonBorderWidths || {};
+  const buttonBorderColors = layout.buttonBorderColors || {};
+  const buttonRadii = layout.buttonRadii || {};
+  const buttonLinks = layout.buttonLinks || {};
 
   const heroProps = sectionProps["hero-1"] || {};
   const footerProps = sectionProps["footer-1"] || {};
@@ -128,10 +131,16 @@ export default function HomeUI({
         buttonOneFontFamily={fontFamily["hero-1-button-1"]}
         buttonOneBgColor={buttonBackgrounds["hero-1-button-1"]}
         buttonOneBorderWidth={buttonBorderWidths["hero-1-button-1"]}
+        buttonOneBorderColor={buttonBorderColors["hero-1-button-1"]}
+        buttonOneRadius={buttonRadii["hero-1-button-1"]}
+        buttonOneLink={buttonLinks["hero-1-button-1"]}
         buttonTwoTextColor={textColor["hero-1-button-2"]}
         buttonTwoFontFamily={fontFamily["hero-1-button-2"]}
         buttonTwoBgColor={buttonBackgrounds["hero-1-button-2"]}
         buttonTwoBorderWidth={buttonBorderWidths["hero-1-button-2"]}
+        buttonTwoBorderColor={buttonBorderColors["hero-1-button-2"]}
+        buttonTwoRadius={buttonRadii["hero-1-button-2"]}
+        buttonTwoLink={buttonLinks["hero-1-button-2"]}
       />
     ),
     "items-group": (
@@ -176,10 +185,10 @@ export default function HomeUI({
           ),
           backgroundAnimation: itemsGroupRecentProps.backgroundAnimation,
         }}
-        titleTextColor={textColor["items-group-title"]}
-        titleFontFamily={fontFamily["items-group-title"]}
-        countTextColor={textColor["items-group-count"]}
-        countFontFamily={fontFamily["items-group-count"]}
+        titleTextColor={textColor["items-group-title"] || textColor["items-group-all-title"]}
+        titleFontFamily={fontFamily["items-group-title"] || fontFamily["items-group-all-title"]}
+        countTextColor={textColor["items-group-count"] || textColor["items-group-all-count"]}
+        countFontFamily={fontFamily["items-group-count"] || fontFamily["items-group-all-count"]}
         accentColor={primaryColor}
       />
     ),

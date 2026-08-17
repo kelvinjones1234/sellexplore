@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, HeartIcon } from "@/src/components/icons";
 import ProductCardCanvas from "./ProductCardCanvas";
+import EditableText from "@/src/builder/EditableText";
 
 // --- TYPES & MOCK DATA ---
 interface MockProduct {
@@ -114,14 +115,16 @@ const FeaturedCanvas = ({
     >
       {/* Header */}
       <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
-        <h2
-          // Updated: Replaced hardcoded text-[#f97316] with the dynamic brand CSS variable
-          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)]"
-          // Override with the global heading font specifically for titles
+        <EditableText
+          id="featured-1-title"
+          as="h2"
+          defaultText="Featured Items"
+          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
-          Featured Items
-        </h2>
+          resizable={true}
+          minWidth={120}
+          maxWidth={400}
+        />
 
         {/* Canvas Category Filter (light-only, does NOT follow theme) */}
         <div className="w-full @sm:w-[12rem] @md:w-[20rem]">

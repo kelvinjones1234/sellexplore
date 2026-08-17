@@ -141,10 +141,14 @@ export interface PublicHeroProps {
   buttonOneFontFamily?: string;
   buttonOneBgColor?: string;
   buttonOneBorderWidth?: string;
+  buttonOneBorderColor?: string;
+  buttonOneRadius?: string;
   buttonTwoTextColor?: string;
   buttonTwoFontFamily?: string;
   buttonTwoBgColor?: string;
   buttonTwoBorderWidth?: string;
+  buttonTwoBorderColor?: string;
+  buttonTwoRadius?: string;
 }
 
 function useDesignFrameScale() {
@@ -175,10 +179,14 @@ export default function HeroUI({
   buttonOneFontFamily,
   buttonOneBgColor,
   buttonOneBorderWidth,
+  buttonOneBorderColor,
+  buttonOneRadius,
   buttonTwoTextColor,
   buttonTwoFontFamily,
   buttonTwoBgColor,
   buttonTwoBorderWidth,
+  buttonTwoBorderColor,
+  buttonTwoRadius,
 }: PublicHeroProps) {
   const posConfig: { desktop: string; mobile?: string } =
     typeof position === "string" ? { desktop: position } : position;
@@ -278,7 +286,8 @@ export default function HeroUI({
       backgroundColor: buttonOneBgColor,
       borderWidth: buttonOneBorderWidth,
       borderStyle: buttonOneBorderWidth ? "solid" : "none",
-      borderColor: "currentColor",
+      borderColor: buttonOneBorderColor || "currentColor",
+      borderRadius: buttonOneRadius,
       fontFamily: buttonOneFontFamily || "var(--font-body, inherit)",
       ...styles.buttonOne,
     }),
@@ -287,7 +296,8 @@ export default function HeroUI({
       backgroundColor: buttonTwoBgColor,
       borderWidth: buttonTwoBorderWidth,
       borderStyle: buttonTwoBorderWidth ? "solid" : "none",
-      borderColor: "currentColor",
+      borderColor: buttonTwoBorderColor || "currentColor",
+      borderRadius: buttonTwoRadius,
       fontFamily: buttonTwoFontFamily || "var(--font-body, inherit)",
       ...styles.buttonTwo,
     }),

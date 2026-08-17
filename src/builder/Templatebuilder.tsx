@@ -26,6 +26,7 @@ import TextEditToolbar from "./TextEditToolbar";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import SnapLinesOverlay from "./utils/SnapLinesOverlay";
 import SectionSidebar from "./utils/SectionSidebar";
+import { useToast } from "@/src/context/ToastContext";
 
 // 1. Import the PublishButton we made! (Adjust the path if yours is saved elsewhere)
 import PublishButton from "./PublishButton";
@@ -35,6 +36,8 @@ import { getPageById } from "./pageRegistry";
 import {
   DESIGN_WIDTH,
   MOBILE_DESIGN_WIDTH,
+  BUILDER_CANVAS_WIDTH,
+  BUILDER_CANVAS_SCALE,
 } from "@/src/templates/default-template/shared/designConstants";
 
 // Derive a sensible secondary tone from a chosen hex color (darkens light
@@ -111,9 +114,10 @@ export default function Templatebuilder({
     (state) => state.setSelectedBlockId,
   );
 
-  const { undo, redo, pastStates, futureStates } = useStore(
+  const { undo, redo, pastStates, futureStates, clear: clearHistory } = useStore(
     useBuilderStore.temporal,
   );
+  const { showToast } = useToast();
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
   const globalBrand = useBuilderStore((state) => state.globalBrand);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -135,7 +139,34 @@ export default function Templatebuilder({
     enabled: isHydrated,
   });
 
-  const baseWidth = device === "desktop" ? DESIGN_WIDTH : MOBILE_DESIGN_WIDTH;
+  // Alert the seller the moment a draft save fails so they don't lose work
+  // silently. Only fires on a transition INTO "error", not on mount.
+  const prevAutosaveStatusRef = useRef(autosaveStatus);
+  useEffect(() => {
+    if (
+      autosaveStatus === "error" &&
+      prevAutosaveStatusRef.current !== "error"
+    ) {
+      showToast(
+        "Draft not saved",
+        "We couldn't save your latest changes. Check your connection, then make another edit to retry.",
+        "error",
+      );
+    }
+    prevAutosaveStatusRef.current = autosaveStatus;
+  }, [autosaveStatus, showToast]);
+
+  // The visible canvas frame is BUILDER_CANVAS_WIDTH (1200px) on desktop, while
+  // the canvas itself renders the full DESIGN_WIDTH (1920px) design surface
+  // scaled down by BUILDER_CANVAS_SCALE — so the storefront viewport fits the
+  // builder canvas at the same visual proportions as production. Mobile is
+  // authored and displayed 1:1 at MOBILE_DESIGN_WIDTH.
+  const visualBaseWidth =
+    device === "desktop" ? BUILDER_CANVAS_WIDTH : MOBILE_DESIGN_WIDTH;
+  const logicalCanvasWidth =
+    device === "desktop" ? DESIGN_WIDTH : MOBILE_DESIGN_WIDTH;
+  const designToCanvasScale =
+    device === "desktop" ? BUILDER_CANVAS_SCALE : 1;
   const baseHeight = device === "desktop" ? 2000 : 812;
   const zoomPresets = [25, 50, 75, 100, 125, 150];
 
@@ -148,18 +179,22 @@ export default function Templatebuilder({
     setContentHeight(baseHeight);
   }, [baseHeight]);
 
-  // ResizeObserver lets the content dictate the height, with a 600px fallback
+  // ResizeObserver lets the content dictate the height, with a 600px visual
+  // fallback (converted to logical px) so empty canvases don't vanish
   useEffect(() => {
     if (!canvasRef.current) return;
     const observer = new ResizeObserver((entries) => {
-      for (let entry of entries) {
-        // Use 600px as a sensible minimum so empty canvases don't vanish
-        setContentHeight(Math.max(600, entry.target.scrollHeight));
+      for (const entry of entries) {
+        // scrollHeight is in logical design px (the canvas is scaled visually);
+        // 600 / scale keeps the on-screen minimum at ~600px.
+        setContentHeight(
+          Math.max(600 / designToCanvasScale, entry.target.scrollHeight),
+        );
       }
     });
     observer.observe(canvasRef.current);
     return () => observer.disconnect();
-  }, []); // Removed baseHeight dependency
+  }, [designToCanvasScale]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -169,7 +204,7 @@ export default function Templatebuilder({
       const availWidth = Math.max(clientWidth - padding, 200);
 
       if (zoom === "fit") {
-        const zoomW = (availWidth / baseWidth) * 100;
+        const zoomW = (availWidth / visualBaseWidth) * 100;
         setCalculatedZoom(Math.min(Math.floor(zoomW), 100));
       } else {
         setCalculatedZoom(zoom);
@@ -181,7 +216,7 @@ export default function Templatebuilder({
     if (workspaceRef.current) observer.observe(workspaceRef.current);
 
     return () => observer.disconnect();
-  }, [zoom, device, baseWidth, baseHeight]);
+  }, [zoom, device, visualBaseWidth, baseHeight]);
 
   useEffect(() => {
     if (!isHydrated) {
@@ -195,6 +230,10 @@ export default function Templatebuilder({
       const navigationToLoad = initialData?.navigation || null;
 
       setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
+      // The hydration write itself is not a user edit: make the hydrated
+      // state the undo baseline so the undo/redo buttons stay disabled until
+      // the seller actually changes something.
+      clearHistory();
       setIsHydrated(true);
     }
   }, [initialData, setInitialState, isHydrated]);
@@ -223,6 +262,9 @@ export default function Templatebuilder({
         // element geometry) so a page with no saved customization starts clean
         // instead of inheriting the previous page's content.
         setInitialState(data?.layout || null, data?.theme, data?.navigation);
+        // Reset the undo baseline to this freshly loaded page: history from
+        // the previous page no longer applies once its content is gone.
+        clearHistory();
       })
       .catch((error) => {
         console.error("Failed to load page layout:", error);
@@ -308,14 +350,20 @@ export default function Templatebuilder({
 
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 w-1/3">
           <button
-            onClick={() => undo()}
+            onClick={() => {
+              undo();
+              showToast("Change undone", undefined, "info");
+            }}
             disabled={!mounted || pastStates.length === 0}
             className={`p-2 rounded-md transition-colors ${pastStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
             <UndoIcon className="w-4 h-4" />
           </button>
           <button
-            onClick={() => redo()}
+            onClick={() => {
+              redo();
+              showToast("Change redone", undefined, "info");
+            }}
             disabled={!mounted || futureStates.length === 0}
             className={`p-2 rounded-md transition-colors ${futureStates.length > 0 ? "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]" : "text-[var(--color-text-muted)] cursor-not-allowed"}`}
           >
@@ -366,8 +414,8 @@ export default function Templatebuilder({
             <div
               className="m-auto shrink-0 transition-all duration-300 ease-out relative"
               style={{
-                width: `${baseWidth * (calculatedZoom / 100)}px`,
-                height: `${contentHeight * (calculatedZoom / 100)}px`,
+                width: `${visualBaseWidth * (calculatedZoom / 100)}px`,
+                height: `${contentHeight * designToCanvasScale * (calculatedZoom / 100)}px`,
               }}
             >
               <div
@@ -375,6 +423,7 @@ export default function Templatebuilder({
                 ref={canvasRef}
                 className={`
                   @container
+                  template-light
                   absolute top-0 left-0 origin-top-left bg-white
                   shadow-[0_4px_30px_rgba(0,0,0,0.1)]
                   transition-all duration-300 ease-out flex flex-col overflow-hidden border-[4px] border-[var(--color-border-strong)]
@@ -382,25 +431,23 @@ export default function Templatebuilder({
                 `}
                 style={
                   {
-                    width: `${baseWidth}px`,
-                    minHeight: "600px",
+                    width: `${logicalCanvasWidth}px`,
+                    minHeight: `${600 / designToCanvasScale}px`,
                     height: "max-content",
-                    transform: `scale(${calculatedZoom / 100})`,
+                    transform: `scale(${(designToCanvasScale * calculatedZoom) / 100})`,
 
                     // Backgrounds & Surfaces (from the seller's Brand settings)
-                    "--color-bg-surface": globalBrand.backgroundColor,
+                    // Note: --color-bg-surface, --color-text-primary and
+                    // --color-text-secondary are intentionally NOT overridden —
+                    // the storefront inherits the globals.css defaults, so the
+                    // canvas must too, or navbar/search/drawer surfaces and text
+                    // diverge from the public UI.
                     "--color-bg-primary": globalBrand.backgroundColor,
                     "--color-bg-secondary": isLightHex(
                       globalBrand.backgroundColor,
                     )
                       ? "#f1f5f9"
                       : "#1e293b",
-
-                    // Base Typography Colors
-                    "--color-text-primary": globalBrand.textColor,
-                    "--color-text-secondary": isLightHex(globalBrand.textColor)
-                      ? "#4b5563"
-                      : "#cbd5e1",
 
                     // Dynamic Global Brand Variables
                     "--color-brand-primary": globalBrand.primaryColor,

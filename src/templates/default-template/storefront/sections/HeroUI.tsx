@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import Link from "next/link";
 import {
@@ -10,7 +10,7 @@ import {
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
 import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
-import { DESIGN_WIDTH } from "../../shared/designConstants";
+import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
 
 
 
@@ -147,30 +147,9 @@ export interface PublicHeroProps {
   buttonTwoBorderWidth?: string;
 }
 
-function useDesignFrameScale(baseWidth: number) {
+function useDesignFrameScale() {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  const [isDesktop, setIsDesktop] = useState(true);
-
-  useLayoutEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    // Desktop vs mobile is driven by the layout container (the canvas pre-sizes
-    // it to the device design width), NOT the window — so the editor's mobile
-    // simulator collapses the hero exactly like a phone, and the 641px window
-    // check that used to leak into it is gone. Aligned to the `@md`=768
-    // container-query breakpoint that the alignment classes switch on.
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (!width) return;
-      setIsDesktop(width >= 768);
-      setScale(Math.min(width / baseWidth, 1));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [baseWidth]);
-
-  return { viewportRef, scale, isDesktop };
+  return { viewportRef };
 }
 
 export default function HeroUI({
@@ -206,8 +185,7 @@ export default function HeroUI({
   const dPos = (posConfig.desktop as keyof typeof ALIGN_MAP) || "left";
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
-  const { viewportRef, scale, isDesktop } =
-    useDesignFrameScale(DESIGN_WIDTH);
+  const { viewportRef } = useDesignFrameScale();
 
   const headlineSpatial = hasElementSpatialData(layout, "hero-1-headline");
   const subheadingSpatial = hasElementSpatialData(layout, "hero-1-subheading");
@@ -358,15 +336,11 @@ export default function HeroUI({
       >
         <div
           className="@container flex flex-col justify-center"
-          style={
-            isDesktop
-              ? {
-                  width: DESIGN_WIDTH,
-                  flexShrink: 0,
-                  transform: `scale(${scale})`,
-                }
-              : { width: "100%" }
-          }
+          style={{
+            width: "100%",
+            maxWidth: DESIGN_WIDTH,
+            flexShrink: 0,
+          }}
         >
           <div
             data-layout-frame="hero"
@@ -377,7 +351,7 @@ export default function HeroUI({
                 <h1
                   data-layout-node="hero-1-headline"
                   ref={scaled.headline.ref}
-                  className="text-5xl @md:text-7xl @lg:text-8xl tracking-tight leading-tight pointer-events-auto"
+                  className={`${HERO_TYPE_SCALE.headline} pointer-events-auto`}
                   style={scaled.headline.style}
                 >
                   {resolvedHeadline}
@@ -388,7 +362,7 @@ export default function HeroUI({
                 <p
                   data-layout-node="hero-1-subheading"
                   ref={scaled.subheading.ref}
-                  className={`text-lg @md:text-xl leading-relaxed ${textMargin} pointer-events-auto`}
+                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin} pointer-events-auto`}
                   style={scaled.subheading.style}
                 >
                   {resolvedSubheading}

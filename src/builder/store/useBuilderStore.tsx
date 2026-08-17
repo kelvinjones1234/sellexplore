@@ -204,7 +204,7 @@ interface BuilderState {
     breakpoint: Breakpoint,
     align: Alignment,
   ) => void;
-  toggleTextFormat: (id: string, format: string) => void;
+  setTextFormat: (id: string, format: string, enabled: boolean) => void;
   updateLineHeight: (id: string, breakpoint: Breakpoint, val: number) => void;
   updateLetterSpacing: (
     id: string,
@@ -549,17 +549,28 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "updateTextAlign",
         ),
-      toggleTextFormat: (id, format) =>
+      setTextFormat: (id, format, enabled) =>
         set(
           (state) => {
+            // The requested `enabled` derives from the *effective* rendered
+            // state (a default-bold heading has no stored formats yet), so it
+            // must always be written explicitly — no early return. Writing an
+            // empty array pins the node as "explicitly not bold".
             const currentFormats = state.textFormats[id] || [];
-            const nextFormats = currentFormats.includes(format)
-              ? currentFormats.filter((f) => f !== format)
-              : [...currentFormats, format];
-            return { textFormats: { ...state.textFormats, [id]: nextFormats } };
+            const nextFormats = enabled
+              ? currentFormats.includes(format)
+                ? currentFormats
+                : [...currentFormats, format]
+              : currentFormats.filter((f) => f !== format);
+            return {
+              textFormats: {
+                ...state.textFormats,
+                [id]: nextFormats,
+              },
+            };
           },
           false,
-          "toggleTextFormat",
+          "setTextFormat",
         ),
       updateLineHeight: (id, breakpoint, val) =>
         set(

@@ -105,9 +105,9 @@
      geometry is interpreted against. Canvas and Storefront must
      anchor to the same values.
      ============================================================ */
-  --design-width: 1200px;
+  --design-width: 1920px;
   --mobile-design-width: 375px;
-  --layout-frame-width: 1200px;
+  --layout-frame-width: 1168px;
   --mobile-layout-frame-width: 375px;
 }
 
@@ -167,6 +167,33 @@ html.dark {
      Elevation kept identical to light; rgba(0,0,0,...) shadows read
      correctly against your dark surfaces too since they're diffuse
      drop shadows, not surface tints. Revisit if cards feel too flat. */
+}
+
+/* ── Default template: ALWAYS light ──
+   No component or page in the default storefront template may follow the
+   app's light/dark toggle — the template is light-mode only. Custom props
+   declared here (on the template root) beat the html.dark :root values for
+   every descendant, so next-themes toggling cannot re-theme the builder
+   canvas or the public storefront. Brand/theme overrides applied via inline
+   style (themeStyles / globalBrand) still win where intended. */
+.template-light {
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f1f5f9;
+  --color-bg-surface: #f8fbfd;
+
+  --color-text-primary: #1f2937;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #9ca3af;
+
+  --color-brand-primary: var(--dynamic-brand-light);
+  --color-brand-hover: #a34828;
+  --color-brand-light: #fdba74;
+  --color-brand-dark: #c2410c;
+  --color-on-brand: #ffffff;
+
+  --color-border-default: #e5e7eb;
+  --color-border-strong: #d1d5db;
+  --color-shadow-default: rgba(0, 0, 0, 0.08);
 }
 
 @layer base {

@@ -259,7 +259,7 @@ export default function CategoriesIndexUI({
               {selectedCategoryName}
             </h2>
             <span
-              className="text-sm font-medium text-[var(--color-text-secondary)]"
+              className="text-sm font-medium text-[#6b7280]"
               style={{
                 fontFamily: "var(--font-body, inherit)",
                 ...resolveTextStyles(layout, `${sectionId}-results`),
@@ -291,7 +291,7 @@ export default function CategoriesIndexUI({
                     setQuery("");
                     setSelectedCategory("all");
                   }}
-                  className="mt-5 px-5 py-2 text-sm font-semibold text-[var(--color-bg-primary)] bg-[var(--color-brand-primary)] rounded-full hover:opacity-90 transition-opacity shadow-sm"
+                  className="mt-5 px-5 py-2 text-sm font-semibold text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full hover:bg-[var(--color-brand-light)] transition-colors shadow-sm"
                 >
                   Clear all filters
                 </button>

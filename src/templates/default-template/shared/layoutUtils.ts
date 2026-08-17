@@ -89,11 +89,10 @@ export function resolveTextStyles(
 ): React.CSSProperties {
   const style: React.CSSProperties = {};
 
-  if (defaults?.fontWeight) style.fontWeight = defaults.fontWeight;
-  if (defaults?.fontStyle) style.fontStyle = defaults.fontStyle;
-  if (defaults?.textDecoration) style.textDecoration = defaults.textDecoration;
-
   if (!layout) {
+    if (defaults?.fontWeight) style.fontWeight = defaults.fontWeight;
+    if (defaults?.fontStyle) style.fontStyle = defaults.fontStyle;
+    if (defaults?.textDecoration) style.textDecoration = defaults.textDecoration;
     if (fallbackColor) style.color = fallbackColor;
     return style;
   }
@@ -106,11 +105,22 @@ export function resolveTextStyles(
   const fontSize = desktop(layout.fontSize?.[id]);
   if (fontSize != null) style.fontSize = `${fontSize}px`;
 
+  // A persisted textFormats array is the source of truth for weight, style,
+  // and decoration (a defined-but-empty array means "explicitly off", so the
+  // bold toggle can undo a default-bold heading). Only fall back to the
+  // caller's defaults when no format data has been saved.
   const formats = layout.textFormats?.[id];
-  if (Array.isArray(formats) && formats.length > 0) {
-    if (formats.includes("bold")) style.fontWeight = "bold";
-    if (formats.includes("italic")) style.fontStyle = "italic";
-    if (formats.includes("underline")) style.textDecoration = "underline";
+  if (Array.isArray(formats)) {
+    style.fontWeight = formats.includes("bold") ? "bold" : "normal";
+    style.fontStyle = formats.includes("italic") ? "italic" : "normal";
+    style.textDecoration = formats.includes("underline")
+      ? "underline"
+      : "none";
+  } else {
+    if (defaults?.fontWeight) style.fontWeight = defaults.fontWeight;
+    if (defaults?.fontStyle) style.fontStyle = defaults.fontStyle;
+    if (defaults?.textDecoration)
+      style.textDecoration = defaults.textDecoration;
   }
 
   const textTransform = desktop(layout.textTransform?.[id]);
@@ -139,6 +149,13 @@ export interface ResolvedSpatial {
   fontScale: number | undefined;
 }
 
+// elementBounds are the editor's *measured* bounding boxes — they feed the
+// snapping engine and are persisted for drag-snapping only. They are a snapshot
+// taken at the 1920px design frame, so the storefront must NOT pin text boxes to
+// them: with the fluid type scale (cqw units) the font shrinks with the
+// container, and a fixed elementBounds height would leave a stale gap below a
+// heading that has collapsed to fewer lines. Only explicit authored geometry
+// (`sizes`) and displacement (`positions`) apply; boxes follow their content.
 function resolveSpatial(
   layout: LayoutShape,
   id: string,
@@ -154,6 +171,8 @@ function resolveSpatial(
     (acc, i) => acc ?? layout.sizes?.[i]?.[breakpoint],
     undefined as LayoutNodeSize | undefined,
   );
+  // Still read bounds so `hasData`/layering matches the canvas, but bounds are
+  // never used for width/height (see comment above).
   const bounds = ids.reduce(
     (acc, i) => acc ?? layout.elementBounds?.[i]?.[breakpoint],
     undefined as LayoutNodeBounds | undefined,
@@ -163,8 +182,8 @@ function resolveSpatial(
     hasData: Boolean(pos || size || bounds),
     translateX: pos?.x,
     translateY: pos?.y,
-    width: size?.width ?? bounds?.width,
-    height: size?.height ?? bounds?.height,
+    width: size?.width,
+    height: size?.height,
     fontScale: size?.fontScale,
   };
 }
@@ -268,6 +287,29 @@ export function resolveSpatialStyles(
   return style;
 }
 
+// Vertical-only variant of the spatial resolver. Layouts that right-anchor a
+// node (e.g. the category hero's "title left, description right" flex row) own
+// the horizontal placement, so the authored translateX — which was measured
+// against the canvas's fixed-width mock title — must NOT also apply, or the
+// node double-shifts (or overflows) against the real, variable-width title.
+export function resolveVerticalDisplacement(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  breakpoint: LayoutBreakpoint = "desktop",
+): React.CSSProperties {
+  const style: React.CSSProperties = {};
+  if (!layout) return style;
+
+  const spatial = resolveSpatial(layout, id, breakpoint);
+  if (spatial.translateY != null) {
+    style.transform = `translateY(${spatial.translateY}px)`;
+  }
+
+  applyLayerStyles(layout, id, style);
+
+  return style;
+}
+
 // A node's corner-scale factor (canvas EditableText: effectiveFontSize =
 // measuredBase × fontScale). The storefront reads this and applies the same
 // multiplier to the element's computed font-size; `transform: scale()` is NOT
@@ -301,9 +343,10 @@ export function MobileLayoutStyles({
 
     // Desktop-only geometry must not leak into the mobile layout. The canvas's
     // mobile preview renders unsized nodes at 100% width (CanvasNode), so when
-    // a width/height was injected from the desktop elementBounds fallback and
-    // there is no explicit desktop `sizes` width and no mobile geometry, the
-    // storefront clears it — otherwise stale desktop boxes overflow a phone.
+    // a desktop `sizes` width or elementBounds-only box exists and there is no
+    // mobile geometry, the storefront clears it — otherwise stale desktop boxes
+    // overflow a phone. (resolveSpatial no longer injects elementBounds width/
+    // height, so this fires only for legacy saved bounds.)
     const desktopSizesWidth = layout.sizes?.[id]?.desktop?.width;
     const boundsOnlyWidth =
       desktopSizesWidth == null &&

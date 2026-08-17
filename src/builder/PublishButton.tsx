@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { publishTemplateAction } from "@/src/actions/template.actions";
-import { SaveIcon } from "@/src/components/icons";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
+import { useToast } from "@/src/context/ToastContext";
+import { RocketIcon, SaveIcon } from "@/src/components/icons";
 
 interface PublishButtonProps {
   storeId: string;
@@ -16,6 +18,8 @@ export default function PublishButton({
   onBeforePublish,
 }: PublishButtonProps) {
   const [isPublishing, setIsPublishing] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const { showToast } = useToast();
 
   const handlePublish = async () => {
     setIsPublishing(true);
@@ -31,32 +35,62 @@ export default function PublishButton({
       );
 
       if (result.success) {
-        alert(result.message);
+        showToast(
+          "Storefront published",
+          result.message,
+          "success",
+        );
       } else {
-        alert(result.message);
+        showToast(
+          "Publish failed",
+          result.message,
+          "error",
+        );
       }
     } catch (error) {
       console.error("Publishing failed:", error);
-      alert("Error publishing template. Check the console.");
+      showToast(
+        "Publish failed",
+        "Something went wrong while publishing. Check the console.",
+        "error",
+      );
     } finally {
       setIsPublishing(false);
+      setShowConfirm(false);
     }
   };
 
   return (
-    <button
-      onClick={handlePublish}
-      disabled={isPublishing}
-      className={`p-2 sm:px-3 sm:py-1.5 rounded-md shadow-sm flex items-center gap-1.5 transition-colors ${
-        isPublishing
-          ? "bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] border border-[var(--color-border-default)] cursor-not-allowed shadow-none"
-          : "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
-      }`}
-    >
-      <SaveIcon className="w-3.5 h-3.5" />
-      <span className="hidden lg:inline text-xs font-bold">
-        {isPublishing ? "Publishing..." : "Publish"}
-      </span>
-    </button>
+    <>
+      <button
+        onClick={() => setShowConfirm(true)}
+        disabled={isPublishing}
+        className={`p-2 sm:px-3 sm:py-1.5 rounded-md shadow-sm flex items-center gap-1.5 transition-colors ${
+          isPublishing
+            ? "bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] border border-[var(--color-border-default)] cursor-not-allowed shadow-none"
+            : "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
+        }`}
+      >
+        <SaveIcon className="w-3.5 h-3.5" />
+        <span className="hidden lg:inline text-xs font-bold">
+          {isPublishing ? "Publishing..." : "Publish"}
+        </span>
+      </button>
+
+      <ConfirmationModal
+        isOpen={showConfirm}
+        onClose={() => {
+          if (!isPublishing) setShowConfirm(false);
+        }}
+        onConfirm={handlePublish}
+        title="Publish your storefront?"
+        description="Your current draft becomes the live store. Visitors will see these changes immediately, and a new version snapshot is created so you can restore it later."
+        confirmText="Publish"
+        cancelText="Not yet"
+        confirmVariant="brand"
+        isLoading={isPublishing}
+        icon={<RocketIcon className="w-5 h-5" />}
+      />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import Link from "next/link";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 import {
   resolveSpatialStyles,
@@ -50,7 +51,7 @@ export interface CategoriesUIProps {
   layout?: any;
   title?: string;
   categories?: CategoryItem[];
-  
+
   // Brand Customization Props
   titleTextColor?: string;
   titleFontFamily?: string;
@@ -151,8 +152,9 @@ export default function CategoriesUI({
           className="flex overflow-x-auto gap-4 @sm:gap-6 px-4 @sm:px-6 pb-8 pt-2 scrollbar-hide snap-x snap-mandatory scroll-pl-4 @sm:scroll-pl-6 w-full"
         >
           {categories.map((cat) => (
-            <div
+            <Link
               key={cat.id}
+              href={`/categories/${cat.slug}`}
               className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-3xl border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
             >
               {/* Image Container */}
@@ -206,7 +208,7 @@ export default function CategoriesUI({
                   </div>
                 </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>

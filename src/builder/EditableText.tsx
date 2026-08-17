@@ -1,6 +1,10 @@
 "use client";
 
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import {
+  deriveStyleFormats,
+  setEffectiveFormats,
+} from "@/src/builder/store/textFormatsRegistry";
 import { CanvasNode, CanvasNodeProps } from "./CanvasNode";
 import {
   useCallback,
@@ -18,8 +22,6 @@ export interface EditableTextProps extends Omit<
   defaultText: string;
   readOnly?: boolean;
 }
-
-const EMPTY_ARRAY: string[] = [];
 
 export default function EditableText({
   id,
@@ -63,22 +65,34 @@ export default function EditableText({
     );
   });
 
-  const activeFormats = useBuilderStore(
-    (state) => state.textFormats?.[id] ?? EMPTY_ARRAY,
-  );
+  const activeFormats = useBuilderStore((state) => state.textFormats?.[id]);
+
+  // The formats actually applied to the rendered node: the persisted array when
+  // it exists, otherwise the caller's default (headings and default-bold text
+  // carry their weight through style, invisible to `textFormats`). Published to
+  // the toolbar so B/I/U reflect what is really on the canvas.
+  const effectiveFormats: string[] = Array.isArray(activeFormats)
+    ? activeFormats
+    : deriveStyleFormats(style, isHeading);
+
+  useLayoutEffect(() => {
+    setEffectiveFormats(id, effectiveFormats);
+  }, [id, effectiveFormats]);
 
   const activeLineHeight = useBuilderStore((state) => {
     const pb = state.lineHeight?.[id];
-    return (
-      pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.lineHeight ?? 1.2
-    );
+    // Only an explicitly stored (or section-provided) value is pinned as an
+    // inline style. With no value the Tailwind utility on className owns the
+    // line-height (e.g. leading-tight / leading-relaxed), exactly like the
+    // storefront — an inline 1.2 fallback would silently override the class.
+    return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.lineHeight;
   });
 
   const activeLetterSpacing = useBuilderStore((state) => {
     const pb = state.letterSpacing?.[id];
-    return (
-      pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing ?? 0
-    );
+    // Same rule as line-height: pin only explicit values so tracking-*
+    // utilities survive on the canvas and match the storefront.
+    return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing;
   });
 
   const setSelectedBlockId = useBuilderStore(
@@ -176,6 +190,23 @@ export default function EditableText({
 
         const computedStyle: React.CSSProperties = {
           ...style,
+          // A persisted textFormats array is the source of truth for weight,
+          // style, and decoration (defined-but-empty = "explicitly off", so the
+          // bold toggle can undo a default-bold heading). With no saved formats
+          // the caller's default style applies.
+          ...(Array.isArray(activeFormats)
+            ? {
+                fontWeight: activeFormats.includes("bold")
+                  ? "bold"
+                  : "normal",
+                fontStyle: activeFormats.includes("italic")
+                  ? "italic"
+                  : "normal",
+                textDecoration: activeFormats.includes("underline")
+                  ? "underline"
+                  : "none",
+              }
+            : {}),
           fontSize: activeCustomFontSize
             ? `${activeCustomFontSize}px`
             : computedFontSize,
@@ -183,20 +214,16 @@ export default function EditableText({
           textTransform:
             activeTextTransform as React.CSSProperties["textTransform"],
           textAlign: textAlign as React.CSSProperties["textAlign"],
-          ...(activeFormats.includes("bold") && { fontWeight: "bold" }),
-          ...(activeFormats.includes("italic") && { fontStyle: "italic" }),
-          ...(activeFormats.includes("underline") && {
-            textDecoration: "underline",
-          }),
           color: activeTextColor || style?.color || "inherit",
-          lineHeight: activeLineHeight,
-          letterSpacing: `${activeLetterSpacing}px`,
+          ...(activeLineHeight != null && { lineHeight: activeLineHeight }),
+          ...(activeLetterSpacing != null && {
+            letterSpacing: `${activeLetterSpacing}px`,
+          }),
           wordBreak: "break-word",
           whiteSpace: "pre-wrap",
           margin: 0,
           padding: 0,
           textIndent: 0,
-          marginLeft: textAlign === "left" || !textAlign ? "-0.04em" : "0",
           outline: "none",
         };
 
@@ -223,6 +250,7 @@ export default function EditableText({
             {/* Note: {textValue} is kept on the same line as <Tag> to prevent JSX from injecting physical spaces */}
             <Tag
               data-snap-target="text"
+              data-layout-node={id}
               ref={visibleRef as any}
               contentEditable={isEditingThis && !readOnly}
               suppressContentEditableWarning={true}

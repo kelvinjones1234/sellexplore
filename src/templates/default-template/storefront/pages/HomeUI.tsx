@@ -142,7 +142,7 @@ export default function HomeUI({
             itemsGroupAllTitle,
             itemsGroupAllCount,
             products[0]?.image ?? null,
-            `/${storeSlug}`,
+            `/`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupAllProps,
@@ -155,7 +155,7 @@ export default function HomeUI({
             itemsGroupFeaturedTitle,
             itemsGroupFeaturedCount,
             (featured[0]?.image ?? products[0]?.image) || null,
-            `/${storeSlug}`,
+            `/`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupFeaturedProps,
@@ -168,7 +168,7 @@ export default function HomeUI({
             itemsGroupRecentTitle,
             itemsGroupRecentCount,
             (recent[0]?.image ?? products[0]?.image) || null,
-            `/${storeSlug}`,
+            `/`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupRecentProps,

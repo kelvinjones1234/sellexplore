@@ -7,65 +7,16 @@ import ProductCardCanvas, {
 } from "../sections/ProductCardCanvas";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-
-// --- Mock Data (builder preview only) ---
-const MOCK_CATEGORY: { name: string; description: string; image: string | null } = {
-  name: "Electronics",
-  description:
-    "Explore our curated collection of gadgets, audio, and smart devices.",
-  image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=800&q=80",
-};
-
-const MOCK_PRODUCTS: CanvasCardProduct[] = [
-  {
-    id: "d1",
-    name: "Premium Wireless Headphones",
-    price: 299.99,
-    discount_price: 249.99,
-    image:
-      "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80",
-    category: "Electronics",
-  },
-  {
-    id: "d2",
-    name: "Smart Fitness Tracker",
-    price: 89.99,
-    image:
-      "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b0?w=800&q=80",
-    category: "Electronics",
-  },
-  {
-    id: "d3",
-    name: "Portable Bluetooth Speaker",
-    price: 129,
-    discount_price: 99,
-    image:
-      "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=800&q=80",
-    category: "Electronics",
-  },
-  {
-    id: "d4",
-    name: "4K Action Camera",
-    price: 349,
-    image:
-      "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=800&q=80",
-    category: "Electronics",
-  },
-  {
-    id: "d5",
-    name: "Mechanical Keyboard",
-    price: 149,
-    image:
-      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800&q=80",
-    category: "Electronics",
-  },
-];
+import {
+  DEFAULT_CATEGORY,
+  DEFAULT_CATEGORY_PRODUCTS,
+} from "../../shared/categoryDetailDefaults";
 
 const EMPTY_PROPS = {};
 
 export default function CategoryDetailCanvas({
-  category = MOCK_CATEGORY,
-  products = MOCK_PRODUCTS,
+  category = DEFAULT_CATEGORY,
+  products = DEFAULT_CATEGORY_PRODUCTS,
 }: {
   category?: { name: string; description: string; image: string | null };
   products?: CanvasCardProduct[];
@@ -112,7 +63,7 @@ export default function CategoryDetailCanvas({
           </div>
         )}
         <div
-          className="relative max-w-[1200px] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
+          className="relative max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
           style={{
             color: activeImage ? "#ffffff" : "var(--color-text-primary)",
             backgroundColor: activeImage ? undefined : "#f8fbfd",
@@ -158,7 +109,7 @@ export default function CategoryDetailCanvas({
       </div>
 
       {/* Product grid */}
-      <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8">
+      <div className="max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-8">
         {products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
             <PackageOpenIcon className="w-12 h-12 text-[#9ca3af] mb-3" />

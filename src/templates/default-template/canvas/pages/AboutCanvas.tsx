@@ -2,50 +2,11 @@
 import React, { useState, useEffect } from "react";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { resolveAboutDefaults } from "../../shared/aboutDefaults";
 
-// --- Types ---
-export interface StoreData {
-  id: number;
-  store_name: string;
-  phone: string;
-  description: string;
-  country: string;
-  state: string;
-  address: string;
-  business_category: string;
-  product_types: string[];
-  story: string;
-  about_store: string;
-  image_one: string;
-  image_two: string;
-  image_three: string;
-  delivery_time: string;
-  policy: string;
-}
-
-// --- Dummy Data ---
-const MOCK_STORE_DATA: StoreData = {
-  id: 4,
-  store_name: "Modern Essentials",
-  phone: "08141772672",
-  description:
-    "We specialize in transforming visions into reality. Explore our portfolio of innovative architectural and interior design projects crafted with precision.",
-  country: "Nigeria",
-  state: "FCT",
-  address: "Suite 009 Rock of Ages Mall Utako Abuja",
-  business_category: "Interior Design",
-  product_types: [],
-  story:
-    "Explanation of how personal information is used to maintain the security of interior agency systems, prevent unauthorized access or fraud, and protect against other unlawful activities. Assurance that personal information will only be collected and used for purposes consistent with individuals' consent or preferences, where applicable, and in accordance with applicable privacy laws and regulations.",
-  about_store:
-    "At NextSpace, we are passionate about creating exceptional interior and designs that elevate lifestyles and enrich experiences.",
-  image_one:
-    "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&q=80&w=1600",
-  image_two: "",
-  image_three: "",
-  delivery_time: "",
-  policy: "",
-};
+// Default hero background used when the seller hasn't set one (placeholder).
+const DEFAULT_HERO_IMAGE =
+  "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&q=80&w=1600";
 
 // --- Gallery Layout Data ---
 const MASONRY_IMAGES = [
@@ -212,14 +173,12 @@ const GalleryCard = ({
   );
 };
 
-interface AboutCanvasProps {
-  store?: StoreData;
-}
-
-export default function AboutCanvas({
-  store = MOCK_STORE_DATA,
-}: AboutCanvasProps) {
+// The canvas renders the same shared placeholder content as the public UI, so
+// an unsaved About page looks identical in the builder and in production.
+export default function AboutCanvas() {
   const heroSectionId = "about-1";
+  const storeName = useBuilderStore((state) => state.storeInfo.storeName);
+  const defaults = resolveAboutDefaults(storeName);
 
   const allSectionProps = useBuilderStore((state) => state.sectionProps);
   const heroProps = allSectionProps[heroSectionId] || EMPTY_PROPS;
@@ -238,8 +197,8 @@ export default function AboutCanvas({
     heroProps.backgroundImages ||
     (heroProps.backgroundImage
       ? [heroProps.backgroundImage]
-      : [store.image_one]);
-  const currentHeroImage = heroImages[0] || store.image_one;
+      : [DEFAULT_HERO_IMAGE]);
+  const currentHeroImage = heroImages[0] || DEFAULT_HERO_IMAGE;
 
   const activeOverlayStyle =
     (heroProps.overlayStyle as keyof typeof OVERLAY_PRESETS) || "frosted-glass";
@@ -277,7 +236,7 @@ export default function AboutCanvas({
           <EditableText
             id={`${heroSectionId}-title`}
             as="h1"
-            defaultText="Our Story"
+            defaultText={defaults.title}
             className="text-4xl @md:text-5xl @lg:text-7xl text-white tracking-tight drop-shadow-md text-center"
             resizable={true}
             minWidth={200}
@@ -293,7 +252,7 @@ export default function AboutCanvas({
           <EditableText
             id={`${heroSectionId}-intro`}
             as="h2"
-            defaultText={store.about_store}
+            defaultText={defaults.intro}
             className="text-2xl @md:text-3xl @lg:text-4xl text-[#1f2937] leading-snug @lg:leading-tight tracking-tight block"
             resizable={true}
             minWidth={300}
@@ -321,14 +280,14 @@ export default function AboutCanvas({
               <EditableText
                 id={`${heroSectionId}-challenge-label`}
                 as="span"
-                defaultText="The Challenge"
+                defaultText={defaults.challengeLabel}
                 className="text-xs uppercase tracking-widest text-[#9ca3af] block"
                 resizable={false}
               />
               <EditableText
                 id={`${heroSectionId}-offer-title`}
                 as="h3"
-                defaultText="What We Offer"
+                defaultText={defaults.offerTitle}
                 className="text-3xl @lg:text-4xl text-[#1f2937] tracking-tight leading-tight block"
                 resizable={true}
                 minWidth={150}
@@ -340,7 +299,7 @@ export default function AboutCanvas({
               <EditableText
                 id={`${heroSectionId}-offer-desc`}
                 as="p"
-                defaultText={store.description}
+                defaultText={defaults.offerDesc}
                 className="text-xl @lg:text-2xl text-[#1f2937] leading-relaxed tracking-tight block"
                 resizable={true}
                 minWidth={250}
@@ -349,7 +308,7 @@ export default function AboutCanvas({
               <EditableText
                 id={`${heroSectionId}-offer-story`}
                 as="p"
-                defaultText={store.story}
+                defaultText={defaults.offerStory}
                 className="text-sm @lg:text-base text-[#4b5563] leading-loose max-w-3xl block"
                 resizable={true}
                 minWidth={250}

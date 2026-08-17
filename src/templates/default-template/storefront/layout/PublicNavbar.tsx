@@ -142,12 +142,12 @@ const Nav: React.FC<{
   const searchRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="relative flex items-center justify-between w-full h-14 px-4 sm:px-6 py-10">
+    <div className="relative flex items-center justify-between w-full h-14 px-4 @sm:px-6 py-10">
       <div className="flex-shrink-0">
         <Logo storeName={storeName} logoUrl={logoUrl} />
       </div>
 
-      <nav className="hidden md:flex flex-1 text-[var(--color-text-secondary)] justify-center space-x-8">
+      <nav className="hidden @md:flex flex-1 text-[var(--color-text-secondary)] justify-center space-x-8">
         {navItems.map(({ label, href }) => (
           <Link
             key={href}
@@ -177,7 +177,7 @@ const Nav: React.FC<{
 
         <button
           onClick={toggleMobileMenu}
-          className="md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
+          className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
         >
           <MenuIcon className="w-5 h-5" />
         </button>
@@ -186,7 +186,7 @@ const Nav: React.FC<{
       {isSearchOpen && (
         <div
           ref={searchRef}
-          className="absolute inset-y-0 right-4 left-4 sm:right-6 sm:left-6 flex items-center bg-[var(--color-bg-surface)] z-50 rounded-full px-2"
+          className="absolute inset-y-0 right-4 left-4 @sm:right-6 @sm:left-6 flex items-center bg-[var(--color-bg-surface)] z-50 rounded-full px-2"
         >
           <div className="flex items-center w-full gap-2">
             <SearchIcon
@@ -233,8 +233,8 @@ export default function PublicNavbar({
   return (
     <>
       {/* Changed `sticky` to `fixed left-0` and removed `h-0 -mb-2` */}
-      <div className="fixed top-0 left-0 w-full z-50 flex justify-center px-4 md:px-8 pointer-events-none">
-        <header className="w-full mt-4 md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm pointer-events-auto">
+      <div className="fixed top-0 left-0 w-full z-50 flex justify-center px-4 @md:px-8 pointer-events-none @container">
+        <header className="w-full mt-4 @md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm pointer-events-auto">
           <Nav
             storeName={storeName}
             logoUrl={logoUrl}

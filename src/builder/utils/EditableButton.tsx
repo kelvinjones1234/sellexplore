@@ -2,6 +2,10 @@
 
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
+  deriveStyleFormats,
+  setEffectiveFormats,
+} from "@/src/builder/store/textFormatsRegistry";
+import {
   useCallback,
   useLayoutEffect,
   useRef,
@@ -18,8 +22,6 @@ export interface EditableButtonProps extends Omit<
   icon?: React.ReactNode;
   iconPosition?: "left" | "right";
 }
-
-const EMPTY_ARRAY: string[] = [];
 
 export default function EditableButton({
   id,
@@ -58,14 +60,24 @@ export default function EditableButton({
     return pb?.[state.activeBreakpoint] ?? pb?.desktop;
   });
   const activeTextColor = useBuilderStore((state) => state.textColor?.[id]);
-  const activeFormats = useBuilderStore(
-    (state) => state.textFormats?.[id] ?? EMPTY_ARRAY,
-  );
+  const activeFormats = useBuilderStore((state) => state.textFormats?.[id]);
+
+  // The formats actually applied to the rendered button: the persisted array
+  // when it exists, otherwise the caller's default style (buttons are
+  // default-bold via `style`). Published to the toolbar so B/I/U reflect what
+  // is really on the canvas.
+  const effectiveFormats: string[] = Array.isArray(activeFormats)
+    ? activeFormats
+    : deriveStyleFormats(style);
+
+  useLayoutEffect(() => {
+    setEffectiveFormats(id, effectiveFormats);
+  }, [id, effectiveFormats]);
   const activeLetterSpacing = useBuilderStore((state) => {
     const pb = state.letterSpacing?.[id];
-    return (
-      pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing ?? 0
-    );
+    // Only pin an explicit value; otherwise tracking-* utilities on className
+    // keep the canvas button in sync with the storefront.
+    return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing;
   });
 
   const setSelectedBlockId = useBuilderStore(
@@ -155,17 +167,29 @@ export default function EditableButton({
 
         const computedStyle: React.CSSProperties = {
           ...style,
+          // A persisted textFormats array is the source of truth for weight,
+          // style, and decoration (defined-but-empty = "explicitly off", so the
+          // bold toggle can undo a default-bold button). With no saved formats
+          // the caller's default style applies.
+          ...(Array.isArray(activeFormats)
+            ? {
+                fontWeight: activeFormats.includes("bold")
+                  ? "bold"
+                  : "normal",
+                fontStyle: activeFormats.includes("italic")
+                  ? "italic"
+                  : "normal",
+                textDecoration: activeFormats.includes("underline")
+                  ? "underline"
+                  : "none",
+              }
+            : {}),
           fontSize: activeCustomFontSize
             ? `${activeCustomFontSize}px`
             : computedFontSize,
           fontFamily: activeFontFamily || style?.fontFamily || defaultFont,
           textTransform:
             activeTextTransform as React.CSSProperties["textTransform"],
-          ...(activeFormats.includes("bold") && { fontWeight: "bold" }),
-          ...(activeFormats.includes("italic") && { fontStyle: "italic" }),
-          ...(activeFormats.includes("underline") && {
-            textDecoration: "underline",
-          }),
           color: activeTextColor || style?.color || "inherit",
 
           // Background & Radius
@@ -179,7 +203,9 @@ export default function EditableButton({
           }),
           ...(activeBorderColor && { borderColor: activeBorderColor }),
 
-          letterSpacing: `${activeLetterSpacing}px`,
+          ...(activeLetterSpacing != null && {
+            letterSpacing: `${activeLetterSpacing}px`,
+          }),
           outline: "none",
         };
 
@@ -209,6 +235,7 @@ export default function EditableButton({
             {/* Visible Canvas Button */}
             <button
               data-snap-target="button"
+              data-layout-node={id}
               style={computedStyle}
               // focus:outline-none/focus:ring-0 kill the browser's native blue focus ring
               className={`${className} w-full h-full focus:outline-none focus:ring-0 transition-[font-size] duration-150 ease-out`}

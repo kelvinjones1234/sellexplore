@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, FilmIcon, ImageIcon, LayersIcon, LinkIcon, Loader2Icon, MonitorIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, XIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { useToast } from "@/src/context/ToastContext";
 import { OverlayType } from "../../templates/default-template/storefront/sections/HeroUI";
 
 const OVERLAY_OPTIONS: { value: OverlayType; label: string; desc: string }[] = [
@@ -27,6 +28,7 @@ const OVERLAY_OPTIONS: { value: OverlayType; label: string; desc: string }[] = [
 ];
 
 export default function SectionSidebar() {
+  const { showToast } = useToast();
   const selectedSectionId = useBuilderStore((state) => state.selectedSectionId);
   const setSelectedSectionId = useBuilderStore(
     (state) => state.setSelectedSectionId,
@@ -58,15 +60,27 @@ export default function SectionSidebar() {
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
-  const handleAddImage = (url: string) => {
-    if (url.trim() && images.length < 3) {
-      updateSectionProp(selectedSectionId!, "backgroundImages", [
-        ...images,
-        url.trim(),
-      ]);
-      setNewImageUrl("");
-      setIsAddingImage(false);
+  const handleAddImage = (url: string, source: "url" | "upload" = "url") => {
+    if (images.length >= 3) {
+      showToast(
+        "Limit reached",
+        "A section can hold up to 3 background images. Remove one to add another.",
+        "warning",
+      );
+      return;
     }
+    if (!url.trim()) return;
+    updateSectionProp(selectedSectionId!, "backgroundImages", [
+      ...images,
+      url.trim(),
+    ]);
+    setNewImageUrl("");
+    setIsAddingImage(false);
+    showToast(
+      source === "upload" ? "Image uploaded" : "Image added",
+      "Your background will update on the canvas.",
+      "success",
+    );
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,9 +102,14 @@ export default function SectionSidebar() {
       if (!response.ok) throw new Error("Failed to upload to server");
 
       const data = await response.json();
-      if (data.url) handleAddImage(data.url);
+      if (data.url) handleAddImage(data.url, "upload");
     } catch (error) {
       console.error("Error uploading image:", error);
+      showToast(
+        "Upload failed",
+        "We couldn't upload that image. Try again or paste a URL instead.",
+        "error",
+      );
     } finally {
       setIsUploading(false);
       // Reset input value so the same file can be uploaded again if needed
@@ -101,6 +120,11 @@ export default function SectionSidebar() {
   const handleRemoveImage = (index: number) => {
     const updated = images.filter((_, i) => i !== index);
     updateSectionProp(selectedSectionId!, "backgroundImages", updated);
+    showToast(
+      "Image removed",
+      "It's gone from this section's background.",
+      "info",
+    );
   };
 
   return (

@@ -135,7 +135,7 @@ const ProductCardUI = memo(function ProductCardUI({
   const accent = accentColor || "var(--primary-color, #f97316)";
 
   return (
-    <div className="group bg-[var(--color-bg-surface)] rounded-3xl border border-[var(--color-border-default)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
+    <div className="group bg-[var(--color-bg-primary)] rounded-3xl border border-[var(--color-border-default)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
       {/* Discount Badge */}
       {hasDiscount && (
         <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger, #ef4444)] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
@@ -208,7 +208,7 @@ const ProductCardUI = memo(function ProductCardUI({
             hasOptions ? (
               <button
                 onClick={handleOpenOptions}
-                className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full md:rounded-2xl py-1 px-2 md:px-2 md:py-1 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
+                className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
                 aria-label="Select options"
               >
                 <span className="inline font-medium">Select</span>
@@ -217,7 +217,7 @@ const ProductCardUI = memo(function ProductCardUI({
             ) : (
               <button
                 onClick={handleAdd}
-                className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full md:rounded-2xl py-1 px-2 md:px-2 md:py-1 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
+                className="text-[var(--color-on-brand)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
                 aria-label="Add to cart"
               >
                 <span className="inline font-medium">Add</span>

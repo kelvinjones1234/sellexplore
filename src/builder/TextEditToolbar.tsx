@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ArrowUpDownIcon, BoldIcon, CaseSensitiveIcon, ChevronDownIcon, CircleOffIcon, ItalicIcon, LinkIcon, MonitorIcon, PaintBucketIcon, SmartphoneIcon, SpaceIcon, SquareDashedIcon, SquareIcon, Trash2Icon, type LucideIcon, UnderlineIcon, XIcon } from "@/src/components/icons";
 import { useBuilderStore, Alignment } from "@/src/builder/store/useBuilderStore";
+import {
+  getEffectiveFormats,
+  subscribeEffectiveFormats,
+} from "@/src/builder/store/textFormatsRegistry";
 import ColorPickerPopover from "./utils/ColorPickerPopover";
 
 interface ToggleButtonConfig {
@@ -84,7 +88,7 @@ function TextEditToolbar() {
   // Existing Actions
   const updateContent = useBuilderStore((state) => state.updateContent);
   const updateTextAlign = useBuilderStore((state) => state.updateTextAlign);
-  const toggleTextFormat = useBuilderStore((state) => state.toggleTextFormat);
+  const setTextFormat = useBuilderStore((state) => state.setTextFormat);
   const updateLineHeight = useBuilderStore((state) => state.updateLineHeight);
   const updateLetterSpacing = useBuilderStore(
     (state) => state.updateLetterSpacing,
@@ -117,13 +121,24 @@ function TextEditToolbar() {
     );
   });
 
-  const activeFormatsArray = useBuilderStore((state) => {
-    if (!selectedBlockId) return EMPTY_ARRAY;
-    return state.textFormats?.[selectedBlockId] ?? EMPTY_ARRAY;
-  });
-  const activeFormats = useMemo(
-    () => new Set(activeFormatsArray),
-    [activeFormatsArray],
+  // The toolbar reflects what is actually rendered. Default-bold elements
+  // (hero headline, buttons) carry their weight via the component's default
+  // style, not textFormats, so the stored array alone would lie about the
+  // state. Canvas nodes publish their effective formats to the registry after
+  // commit; this subscription stays honest for defaults AND explicit toggles.
+  const selectedId = selectedBlockId;
+  const subscribeEffective = useCallback(
+    (cb: () => void) => subscribeEffectiveFormats(cb),
+    [],
+  );
+  const getEffective = useCallback(
+    () => (selectedId ? getEffectiveFormats(selectedId) : EMPTY_ARRAY),
+    [selectedId],
+  );
+  const effectiveFormats = useSyncExternalStore(
+    subscribeEffective,
+    getEffective,
+    getEffective,
   );
 
   const currentLineHeight = useBuilderStore((state) => {
@@ -435,11 +450,13 @@ function TextEditToolbar() {
 
                 {/* Text Formats */}
                 {FORMAT_BUTTONS.map(({ key, icon: Icon, label }) => {
-                  const active = activeFormats.has(key);
+                  const active = effectiveFormats.includes(key);
                   return (
                     <button
                       key={key}
-                      onClick={() => toggleTextFormat(selectedBlockId, key)}
+                      onClick={() =>
+                        setTextFormat(selectedBlockId, key, !active)
+                      }
                       className={`p-1.5 rounded-lg transition-colors shrink-0 ${active ? "text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10" : "hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
                       title={label}
                     >

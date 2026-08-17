@@ -3,11 +3,14 @@
 // Public renderer for the About page. Mirrors the sections exposed by the
 // builder's AboutPageCanvas (hero, intro, gallery, what-we-offer) but reads
 // all customization from the saved StorePage layout instead of the builder
-// store, so it can render server-side on the live storefront.
+// store. Uses useScaledTextStyle (a client hook) so it must be a client
+// component; it still renders from server-fetched JSON props.
+"use client";
 
 import React from "react";
 import { resolveElementStyles, MobileLayoutStyles } from "../../shared/layoutUtils";
 import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import { resolveAboutDefaults } from "../../shared/aboutDefaults";
 
 interface AboutUIProps {
   storeData?: any;
@@ -73,14 +76,16 @@ const MASONRY_IMAGES = [
 ];
 
 export default function AboutUI({ storeData, customLayout }: AboutUIProps) {
-  const storeName = storeData?.store_name || storeData?.name || "Our Store";
-  const aboutText = storeData?.description || storeData?.about_store || "";
-  const story = storeData?.story || "";
+  const storeName = storeData?.store_name || storeData?.name || "";
   const heroImage = storeData?.logo || "";
 
   const layout = customLayout || {};
   const content = layout.content || {};
   const sectionProps = layout.sectionProps || {};
+
+  // Unsaved default content comes from the SAME shared placeholders as the
+  // canvas, so the About page renders identically in the builder and here.
+  const defaults = resolveAboutDefaults(storeName);
 
 const heroSectionId = "about-1";
 const heroProps = sectionProps[heroSectionId] || {};
@@ -134,9 +139,9 @@ const {
 } = useScaledTextStyle(layout, `${heroSectionId}-offer-story`, styles.offerStory);
 
   return (
-    <div>
+    <div className="@container">
       {/* ────── 1. HERO ────── */}
-      <div className="relative w-full h-[35vh] min-h-[300px] lg:h-[45vh] flex items-center justify-center overflow-hidden bg-[var(--color-bg-secondary)]">
+      <div className="relative w-full h-[35vh] min-h-[300px] @lg:h-[45vh] flex items-center justify-center overflow-hidden bg-[var(--color-bg-secondary)]">
         {activeHeroImage && (
           <img
             src={activeHeroImage}
@@ -148,29 +153,29 @@ const {
         <h1
           data-layout-node={`${heroSectionId}-title`}
           ref={titleRef}
-          className="relative z-20 max-w-[800px] text-center px-4 text-4xl md:text-5xl lg:text-7xl text-white tracking-tight drop-shadow-md"
+          className="relative z-20 max-w-[800px] text-center px-4 text-4xl @md:text-5xl @lg:text-7xl text-white tracking-tight drop-shadow-md"
           style={titleStyle}
         >
-          {content[`${heroSectionId}-title`] || "Our Story"}
+          {content[`${heroSectionId}-title`] || defaults.title}
         </h1>
       </div>
 
       {/* ────── 2. MAIN CONTENT ────── */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 lg:px-12 pt-12 lg:pt-20">
+      <div className="max-w-[1200px] mx-auto px-4 @sm:px-8 @lg:px-12 pt-12 @lg:pt-20">
         {/* INTRO */}
-        <div className="max-w-3xl mb-12 lg:mb-16">
+        <div className="max-w-3xl mb-12 @lg:mb-16">
           <h2
             data-layout-node={`${heroSectionId}-intro`}
             ref={introRef}
-            className="text-2xl md:text-3xl lg:text-4xl text-[var(--color-text-primary)] leading-snug lg:leading-tight tracking-tight"
+            className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight"
             style={introStyle}
           >
-            {content[`${heroSectionId}-intro`] || aboutText || `Welcome to ${storeName}`}
+            {content[`${heroSectionId}-intro`] || defaults.intro}
           </h2>
         </div>
 
         {/* ────── 3. GALLERY ────── */}
-        <div className="columns-2 md:columns-3 lg:columns-4 gap-4 lg:gap-6 space-y-4">
+        <div className="columns-2 @md:columns-3 @lg:columns-4 gap-4 @lg:gap-6 space-y-4">
           {MASONRY_IMAGES.map((img, idx) => {
             const cardProps = sectionProps[`about-gallery-${idx}`] || {};
             const images =
@@ -194,45 +199,43 @@ const {
         </div>
 
         {/* ────── 4. WHAT WE OFFER ────── */}
-        <div className="mt-20 lg:mt-32 pt-12 border-t border-[var(--color-border-default)]">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-16">
-            <div className="md:col-span-4 flex flex-col gap-2">
+        <div className="mt-20 @lg:mt-32 py-12 border-t border-[var(--color-border-default)]">
+          <div className="grid grid-cols-1 @md:grid-cols-12 gap-8 @lg:gap-16">
+            <div className="@md:col-span-4 flex flex-col gap-2">
               <span
                 data-layout-node={`${heroSectionId}-challenge-label`}
                 ref={challengeLabelRef}
                 className="text-xs uppercase tracking-widest text-[var(--color-text-muted)]"
                 style={challengeLabelStyle}
               >
-                {content[`${heroSectionId}-challenge-label`] || "The Challenge"}
+                {content[`${heroSectionId}-challenge-label`] || defaults.challengeLabel}
               </span>
               <h3
                 data-layout-node={`${heroSectionId}-offer-title`}
                 ref={offerTitleRef}
-                className="text-3xl lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight"
+                className="text-3xl @lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight"
                 style={offerTitleStyle}
               >
-                {content[`${heroSectionId}-offer-title`] || "What We Offer"}
+                {content[`${heroSectionId}-offer-title`] || defaults.offerTitle}
               </h3>
             </div>
 
-            <div className="md:col-span-8 flex flex-col gap-6">
+            <div className="@md:col-span-8 flex flex-col gap-6">
               <p
                 data-layout-node={`${heroSectionId}-offer-desc`}
                 ref={offerDescRef}
-                className="text-xl lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight"
+                className="text-xl @lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight"
                 style={offerDescStyle}
               >
-                {content[`${heroSectionId}-offer-desc`] ||
-                  aboutText ||
-                  `We specialize in delivering great products and experiences at ${storeName}.`}
+                {content[`${heroSectionId}-offer-desc`] || defaults.offerDesc}
               </p>
               <p
                 data-layout-node={`${heroSectionId}-offer-story`}
                 ref={offerStoryRef}
-                className="text-sm lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl"
+                className="text-sm @lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl"
                 style={offerStoryStyle}
               >
-                {content[`${heroSectionId}-offer-story`] || story || `Learn more about ${storeName} and what makes us different.`}
+                {content[`${heroSectionId}-offer-story`] || defaults.offerStory}
               </p>
             </div>
           </div>

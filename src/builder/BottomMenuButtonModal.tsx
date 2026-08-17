@@ -5,6 +5,7 @@ import BrandSettings from "./utils/BrandSettings";
 import VersionHistory from "./utils/VersionHistory";
 import { PAGE_REGISTRY } from "./pageRegistry";
 import { useBuilderStore, type NavItem } from "./store/useBuilderStore";
+import { useToast } from "@/src/context/ToastContext";
 
 // --- TYPES ---
 type TabType = "templates" | "pages" | "brand" | null;
@@ -131,6 +132,7 @@ const PagesSettings = ({
   activePage: string;
   setActivePage: (val: string) => void;
 }) => {
+  const { showToast } = useToast();
   const pages = PAGE_REGISTRY.map((page) => ({
     ...page,
     icon:
@@ -140,6 +142,17 @@ const PagesSettings = ({
         <FileTextIcon className="w-3.5 h-3.5" />
       ),
   }));
+
+  const handleSelectPage = (pageId: string) => {
+    if (activePage === pageId) return;
+    setActivePage(pageId);
+    const page = pages.find((p) => p.id === pageId);
+    showToast(
+      "Page switched",
+      page ? `Now editing "${page.name}"` : undefined,
+      "info",
+    );
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -151,7 +164,7 @@ const PagesSettings = ({
           return (
             <div
               key={page.id}
-              onClick={() => setActivePage(page.id)}
+              onClick={() => handleSelectPage(page.id)}
               className={`group relative flex flex-col p-3 rounded-xl border transition-all cursor-pointer ${
                 isActive
                   ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/5"
@@ -178,7 +191,16 @@ const PagesSettings = ({
         })}
 
         {/* Add New Page Button - Compact */}
-        <button className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]">
+        <button
+          onClick={() =>
+            showToast(
+              "Custom pages are on the way",
+              "For now, edit the built-in pages — Home, Categories, About and Product Detail.",
+              "info",
+            )
+          }
+          className="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all min-h-[85px]"
+        >
           <PlusIcon className="w-4 h-4" />
           <span className="text-xs font-semibold">New Page</span>
         </button>
@@ -195,6 +217,7 @@ const PagesSettings = ({
    NAVIGATION EDITOR
 ======================= */
 const NavigationEditor = () => {
+  const { showToast } = useToast();
   const navigation = useBuilderStore((state) => state.navigation);
   const updateNavItem = useBuilderStore((state) => state.updateNavItem);
   const addNavItem = useBuilderStore((state) => state.addNavItem);
@@ -205,6 +228,21 @@ const NavigationEditor = () => {
     const to = index + dir;
     if (to < 0 || to >= navigation.length) return;
     moveNavItem(index, to);
+  };
+
+  const handleAdd = () => {
+    addNavItem();
+    showToast("Link added", "Fill in the label and path, then it appears in the header.", "success");
+  };
+
+  const handleRemove = (index: number) => {
+    const item = navigation[index];
+    removeNavItem(index);
+    showToast(
+      "Link removed",
+      item?.label ? `"${item.label}" was removed from the header.` : undefined,
+      "info",
+    );
   };
 
   return (
@@ -266,7 +304,7 @@ const NavigationEditor = () => {
             </div>
 
             <button
-              onClick={() => removeNavItem(index)}
+              onClick={() => handleRemove(index)}
               className="p-2 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 transition-colors shrink-0"
               title="Remove link"
             >
@@ -277,7 +315,7 @@ const NavigationEditor = () => {
       </div>
 
       <button
-        onClick={addNavItem}
+        onClick={handleAdd}
         className="flex items-center justify-center gap-1.5 w-full py-2.5 rounded-xl border-2 border-dashed border-[var(--color-border-strong)] text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/5 transition-all"
       >
         <PlusIcon className="w-3.5 h-3.5" />

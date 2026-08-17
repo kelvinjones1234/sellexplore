@@ -21,7 +21,7 @@ export default function MaintenancePage({
   return (
     <div
       style={themeStyles}
-      className="min-h-screen flex flex-col items-center justify-center px-6 py-16 bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased"
+      className="template-light min-h-screen flex flex-col items-center justify-center px-6 py-16 bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased"
     >
       <div className="flex flex-col items-center text-center max-w-md">
         <div className="relative w-16 h-16 mb-8 animate-fade-in">

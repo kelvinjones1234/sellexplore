@@ -155,7 +155,7 @@ export default async function PublicStoreLayout({
   return (
     <div
       style={themeStyles}
-      className="flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased"
+      className="template-light flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased"
     >
       {isOwnerPreview && (
         <Link

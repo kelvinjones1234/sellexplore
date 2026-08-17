@@ -1,12 +1,12 @@
 "use client";
-import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import EditableButton from "@/src/builder/utils/EditableButton";
 
 import { OVERLAY_PRESETS, OverlayType, PublicHeroProps } from "../../storefront/sections/HeroUI";
-import { DESIGN_WIDTH } from "../../shared/designConstants";
+import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
 
 
 const ALIGN_MAP = {
@@ -74,29 +74,9 @@ const ALIGN_MAP = {
 
 const EMPTY_PROPS = {};
 
-function useDesignFrameScale(baseWidth: number) {
+function useDesignFrameScale() {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  const [isDesktop, setIsDesktop] = useState(true);
-
-  useLayoutEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    // Desktop vs mobile is driven by the layout container (the canvas pre-sizes
-    // it to the device design width), NOT the window — so the editor's mobile
-    // simulator collapses the hero exactly like a phone. Aligned to the
-    // `@md`=768 container-query breakpoint the alignment classes switch on.
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (!width) return;
-      setIsDesktop(width >= 768);
-      setScale(Math.min(width / baseWidth, 1));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [baseWidth]);
-
-  return { viewportRef, scale, isDesktop };
+  return { viewportRef };
 }
 
 const HeroCanvas = ({
@@ -134,9 +114,9 @@ const HeroCanvas = ({
   const dPos = (posConfig.desktop as keyof typeof ALIGN_MAP) || "left";
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
-  // The critical scaling hook to map editor size exactly to output bounds
-  const { viewportRef, scale, isDesktop } =
-    useDesignFrameScale(DESIGN_WIDTH);
+  // The design frame maps editor size to the output frame exactly; text scales
+  // with the design width, never the viewport.
+  const { viewportRef } = useDesignFrameScale();
 
   // Styling alignments
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
@@ -219,21 +199,19 @@ const HeroCanvas = ({
         ref={viewportRef}
         className="relative z-20 h-full w-full flex items-center justify-center overflow-hidden"
       >
-        {/* DESIGN FRAME: 1200px scaled box for accurate desktop wrapping logic.
-            Injected px-4/@md:px-8 horizontal padding so the canvas hero mirrors
-            the live storefront (which centers this frame inside a wider
-            viewport, giving the heading breathing room from the section edges). */}
+        {/* DESIGN FRAME: fills up to the 1920px design width without scaling, so
+            heading size stays constant across viewport widths. No horizontal
+            padding here — the storefront's design frame has none either, and
+            container-query units (cqw) resolve against the content box, so any
+            padding would shrink the design width and make fonts smaller than
+            the storefront's below 1920px. */}
         <div
-          className="@container flex flex-col justify-center px-4 @md:px-8"
-          style={
-            isDesktop
-              ? {
-                  width: DESIGN_WIDTH,
-                  flexShrink: 0,
-                  transform: `scale(${scale})`,
-                }
-              : { width: "100%" }
-          }
+          className="@container flex flex-col justify-center"
+          style={{
+            width: "100%",
+            maxWidth: DESIGN_WIDTH,
+            flexShrink: 0,
+          }}
         >
           {/* LAYOUT FRAME: The reference target for user dragged elements */}
           <div
@@ -246,7 +224,7 @@ const HeroCanvas = ({
                   id="hero-1-headline"
                   as="h1"
                   defaultText={headline}
-                  className="text-5xl @md:text-7xl @lg:text-8xl tracking-tight leading-tight"
+                  className={HERO_TYPE_SCALE.headline}
                   style={{
                     color: hTextColor,
                     fontFamily: hFont,
@@ -263,7 +241,7 @@ const HeroCanvas = ({
                   id="hero-1-subheading"
                   as="p"
                   defaultText={subheading}
-                  className={`text-lg @md:text-xl leading-relaxed ${textMargin}`}
+                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin}`}
                   style={{
                     color: sTextColor,
                     fontFamily: sFont,

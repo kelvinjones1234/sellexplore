@@ -14,14 +14,40 @@
 // (e.g. `max-w-[var(--layout-frame-width)]`). Keep the two in sync.
 
 // Design viewport widths (logical design pixels). These are the widths the
-// editor simulates and the coordinate space the design is authored in.
-export const DESIGN_WIDTH = 1200;
+// editor simulates and the coordinate space the design is authored in. The
+// desktop design viewport is 1920px; the builder canvas shows it scaled down
+// (see BUILDER_CANVAS_WIDTH / BUILDER_CANVAS_SCALE below).
+export const DESIGN_WIDTH = 1920;
 export const MOBILE_DESIGN_WIDTH = 375;
+
+// The visual width of the builder canvas frame. The canvas renders the full
+// DESIGN_WIDTH design surface at a computed scale so the desktop storefront
+// viewport (1920px) fits inside the ~1200px builder canvas. The mobile canvas
+// is authored and displayed 1:1 at MOBILE_DESIGN_WIDTH.
+export const BUILDER_CANVAS_WIDTH = 1200;
+export const BUILDER_CANVAS_SCALE = BUILDER_CANVAS_WIDTH / DESIGN_WIDTH;
 
 // The layout frame is the coordinate space persisted geometry is interpreted
 // against. It matches the design viewport width on each breakpoint.
 export const LAYOUT_FRAME_WIDTH = DESIGN_WIDTH;
 export const MOBILE_LAYOUT_FRAME_WIDTH = MOBILE_DESIGN_WIDTH;
+
+// The content frame — the centered column width that page-level "chrome"
+// (navbar pill, hero content) is clamped to within the wider DESIGN_WIDTH
+// viewport. Decoupled from DESIGN_WIDTH so the navbar/hero content sit as a
+// 1168px column on the 1920px desktop viewport (mirrored by --layout-frame-width).
+export const CONTENT_FRAME_WIDTH = 1168;
+export const CONTENT_FRAME_WIDTH_MOBILE = MOBILE_DESIGN_WIDTH;
+
+// Fluid type scale for the hero. Sized against the CONTAINER (cqw units), so
+// the builder canvas (1920px container) and the storefront at 1920px resolve
+// to the exact same computed size (WYSIWYG in sync), while the storefront
+// scales smoothly as its container narrows — no discrete breakpoint jumps that
+// leave an awkward empty line when a two-line heading collapses to one.
+export const HERO_TYPE_SCALE = {
+  headline: "text-[clamp(3rem,5.5cqw,6rem)] tracking-tight leading-tight",
+  subheading: "text-[clamp(1.125rem,1.25cqw,1.25rem)] leading-relaxed",
+} as const;
 
 // Reference widths used by the shared layout resolvers. Kept as aliases so the
 // existing API surface (`LAYOUT_REFERENCE_WIDTH` / `LAYOUT_REFERENCE_WIDTH_MOBILE`)

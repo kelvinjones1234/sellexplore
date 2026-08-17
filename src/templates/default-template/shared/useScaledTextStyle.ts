@@ -15,7 +15,7 @@ import {
 
 // Subscribes to a viewport media query without synchronously setting state
 // inside an effect (the react-hooks/set-state-in-effect-safe pattern).
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
     (callback: () => void) => {
       const mq = window.matchMedia(query);

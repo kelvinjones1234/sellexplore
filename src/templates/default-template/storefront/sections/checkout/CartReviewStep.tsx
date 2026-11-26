@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { ArrowRightIcon, Loader2Icon, MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
+import { ArrowRightIcon, MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { CalculatedCartItem, CouponData } from "./types";
 import { formatNaira } from "../../../shared/product";
 
@@ -48,7 +49,7 @@ export default function CartReviewStep({
           Your cart is empty
         </h3>
         <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-          Looks like you haven't added anything yet.
+          Looks like you haven&apos;t added anything yet.
         </p>
       </div>
     );
@@ -146,28 +147,28 @@ export default function CartReviewStep({
 
       {/* ─── COUPON CODE SECTION ────────────────────────────────── */}
       <div className="py-4 border-t border-[var(--color-border-default)]">
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <TagIcon
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)] w-4 h-4"
-            />
-            <input
+        <div className="flex items-start gap-2">
+          <div className="flex-1">
+            <FloatingLabelInput
               type="text"
+              name="couponCode"
               placeholder="Promo code"
               value={couponCode}
               onChange={(e) => onCouponCodeChange(e.target.value.toUpperCase())}
-              className="w-full pl-9 pr-3 py-2 bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] rounded-xl text-sm focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors"
+              icon={<TagIcon className="w-4 h-4" />}
+              error={couponError || undefined}
+              className="uppercase"
             />
           </div>
           <button
+            type="button"
             onClick={onApplyCoupon}
             disabled={!couponCode || couponLoading}
-            className="px-4 py-2 bg-[var(--color-text-primary)] text-white text-sm font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center"
+            className="h-12 px-4 bg-[var(--color-text-primary)] text-white text-sm font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center shrink-0"
           >
-            {couponLoading ? <Loader2Icon className="animate-spin w-4 h-4" /> : "Apply"}
+            {couponLoading ? "Applying..." : "Apply"}
           </button>
         </div>
-        {couponError && <p className="text-xs text-red-500 mt-2">{couponError}</p>}
         {coupon && (
           <p className="text-xs text-green-600 mt-2 font-medium">
             Coupon applied successfully!

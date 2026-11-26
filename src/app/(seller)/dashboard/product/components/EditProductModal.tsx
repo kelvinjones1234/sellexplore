@@ -1,14 +1,25 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "@/src/components/icons";
-import OptionModal from "./EditOptionModal";
-import { Product, ProductOption, ProductImage, Category } from "../types";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  EditIcon,
+  MinusIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
-import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
+import FancySelect from "../add-product/components/FancySelect";
+import { Product, ProductOption, ProductImage, Category } from "../types";
+import OptionModal from "./EditOptionModal";
+import {
+  CatalogModal,
+  DashSwitch,
+} from "./CatalogPrimitives";
 
-// --- TYPE FIXES START ---
 interface EditableProductImage extends ProductImage {
   preview?: string;
   file?: File | null;
@@ -17,20 +28,36 @@ interface EditableProductImage extends ProductImage {
   fileRefIndex?: number;
 }
 
-// Added deletedImageIds so the parent component knows what to delete in the DB
 interface EditableProduct extends Omit<Product, "images"> {
   images: EditableProductImage[];
   deletedImageIds?: string[];
   thumbnailIndex?: number;
 }
-// --- TYPE FIXES END ---
 
 interface EditProductModalProps {
   isOpen: boolean;
   onClose: () => void;
   product: Product | null;
-  onSave: (updatedProduct: any, newFiles: File[]) => void;
+  onSave: (updatedProduct: EditableProduct, newFiles: File[]) => void;
   categories: Category[];
+  isSaving?: boolean;
+}
+
+function buildEditableProduct(product: Product): EditableProduct {
+  const thumbnailIndex = product.images.findIndex((img) => img.isThumbnail);
+  return {
+    ...product,
+    images: product.images.map((img) => ({
+      ...img,
+      preview: img.url,
+      file: null,
+      isNew: false,
+      toDelete: false,
+      fileRefIndex: undefined,
+    })),
+    thumbnailIndex: thumbnailIndex !== -1 ? thumbnailIndex : 0,
+    deletedImageIds: [],
+  };
 }
 
 const EditProductModal: React.FC<EditProductModalProps> = ({
@@ -39,75 +66,86 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
   product,
   onSave,
   categories,
+  isSaving = false,
 }) => {
-  const [currentProduct, setCurrentProduct] = useState<EditableProduct | null>(
-    null,
+  const [session, setSession] = useState(0);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setSession((s) => s + 1);
+    }
+  }
+
+  if (!product) return null;
+
+  return (
+    <EditProductModalInner
+      key={`${product.id}-${session}`}
+      isOpen={isOpen}
+      onClose={onClose}
+      product={product}
+      onSave={onSave}
+      categories={categories}
+      isSaving={isSaving}
+    />
+  );
+};
+
+interface EditProductModalInnerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  product: Product;
+  onSave: (updatedProduct: EditableProduct, newFiles: File[]) => void;
+  categories: Category[];
+  isSaving: boolean;
+}
+
+const EditProductModalInner: React.FC<EditProductModalInnerProps> = ({
+  isOpen,
+  onClose,
+  product,
+  onSave,
+  categories,
+  isSaving,
+}) => {
+  const [currentProduct, setCurrentProduct] = useState<EditableProduct>(() =>
+    buildEditableProduct(product),
   );
 
-  const [isPricingOpen, setIsPricingOpen] = useState(false);
-  const [isQuantityOpen, setIsQuantityOpen] = useState(false);
+  const [isPricingOpen, setIsPricingOpen] = useState(true);
+  const [isQuantityOpen, setIsQuantityOpen] = useState(true);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [isExtraOpen, setIsExtraOpen] = useState(false);
   const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
-  const [editingOptionIndex, setEditingOptionIndex] = useState<number | null>(
-    null,
-  );
+  const [optionModalSession, setOptionModalSession] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const addMoreImagesRef = useRef<HTMLInputElement>(null);
   const blobUrlsRef = useRef<Set<string>>(new Set());
-
   const pendingFilesRef = useRef<File[]>([]);
 
   useEffect(() => {
-    if (product && isOpen) {
-      // Changed is_thumbnail to isThumbnail to match Prisma schema
-      const thumbnailIndex = product.images.findIndex(
-        (img: any) => img.isThumbnail,
-      );
-
-      setCurrentProduct({
-        ...product,
-        images: product.images.map((img) => ({
-          ...img,
-          preview: img.url, // Assuming the DB stores the URL in 'url' based on schema
-          file: null,
-          isNew: false,
-          toDelete: false,
-          fileRefIndex: undefined,
-        })),
-        thumbnailIndex: thumbnailIndex !== -1 ? thumbnailIndex : 0,
-        deletedImageIds: [],
-      });
-
-      pendingFilesRef.current = [];
-      setError(null);
-    }
-  }, [product, isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      blobUrlsRef.current.forEach((url) => {
+    const urls = blobUrlsRef.current;
+    return () => {
+      urls.forEach((url) => {
         try {
           URL.revokeObjectURL(url);
         } catch (e) {
           console.warn("Failed to revoke blob URL:", e);
         }
       });
-      blobUrlsRef.current.clear();
-      pendingFilesRef.current = [];
-    }
-  }, [isOpen]);
+      urls.clear();
+    };
+  }, []);
 
   const updateDetail = <K extends keyof EditableProduct>(
     key: K,
     value: EditableProduct[K],
   ) => {
-    if (currentProduct) {
-      setCurrentProduct({
-        ...currentProduct,
-        [key]: value,
-      });
-    }
+    setCurrentProduct((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
   };
 
   const handleSelectFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,50 +160,38 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
         blobUrlsRef.current.add(blobUrl);
 
         return {
-          id: undefined as any,
+          id: undefined,
           url: blobUrl,
           isThumbnail: false,
           preview: blobUrl,
-          file: file,
+          file,
           isNew: true,
           toDelete: false,
           fileRefIndex: startIndex + idx,
         };
       });
 
-      setCurrentProduct((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          images: [...prev.images, ...newImages],
-        };
-      });
+      setCurrentProduct((prev) => ({
+        ...prev,
+        images: [...prev.images, ...newImages],
+      }));
     }
     e.target.value = "";
   };
 
   const setThumbnail = (imgIndex: number) => {
-    if (currentProduct) {
-      const visibleImages = currentProduct.images.filter(
-        (img) => !img.toDelete,
-      );
-      const selectedImage = visibleImages[imgIndex];
+    const visibleImages = currentProduct.images.filter((img) => !img.toDelete);
+    const selectedImage = visibleImages[imgIndex];
+    if (!selectedImage) return;
 
-      if (!selectedImage) return;
-
-      // Update state locally without an API call
-      setCurrentProduct((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          images: prev.images.map((img) => ({
-            ...img,
-            isThumbnail: img === selectedImage,
-          })),
-          thumbnailIndex: imgIndex,
-        };
-      });
-    }
+    setCurrentProduct((prev) => ({
+      ...prev,
+      images: prev.images.map((img) => ({
+        ...img,
+        isThumbnail: img === selectedImage,
+      })),
+      thumbnailIndex: imgIndex,
+    }));
   };
 
   const deleteImage = (index: number) => {
@@ -173,12 +199,13 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
 
     const visibleImages = currentProduct.images.filter((img) => !img.toDelete);
     const imageToDelete = visibleImages[index];
-
     if (!imageToDelete) return;
 
     if (imageToDelete.isNew) {
       if (imageToDelete.fileRefIndex !== undefined) {
-        (pendingFilesRef.current as any)[imageToDelete.fileRefIndex] = null;
+        (pendingFilesRef.current as (File | null)[])[
+          imageToDelete.fileRefIndex
+        ] = null;
       }
 
       const updatedImages = currentProduct.images.filter(
@@ -196,13 +223,15 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
       setCurrentProduct({
         ...currentProduct,
         images: updatedImages,
-        thumbnailIndex: Math.min(
-          currentProduct.thumbnailIndex ?? 0,
-          updatedImages.filter((img) => !img.toDelete).length - 1,
+        thumbnailIndex: Math.max(
+          0,
+          Math.min(
+            currentProduct.thumbnailIndex ?? 0,
+            updatedImages.filter((img) => !img.toDelete).length - 1,
+          ),
         ),
       });
     } else {
-      // Local state update only. Add DB ID to deletedImageIds for the server action.
       const updatedImages = currentProduct.images.filter(
         (img) => img !== imageToDelete,
       );
@@ -210,9 +239,12 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
       setCurrentProduct({
         ...currentProduct,
         images: updatedImages,
-        thumbnailIndex: Math.min(
-          currentProduct.thumbnailIndex ?? 0,
-          updatedImages.filter((img) => !img.toDelete).length - 1,
+        thumbnailIndex: Math.max(
+          0,
+          Math.min(
+            currentProduct.thumbnailIndex ?? 0,
+            updatedImages.filter((img) => !img.toDelete).length - 1,
+          ),
         ),
         deletedImageIds: [
           ...(currentProduct.deletedImageIds || []),
@@ -222,25 +254,27 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
     }
   };
 
-  const addOption = (option: ProductOption) => {
+  const openOptionModal = () => {
+    setOptionModalSession((s) => s + 1);
+    setIsOptionModalOpen(true);
+  };
+
+  const closeOptionModal = () => {
+    setIsOptionModalOpen(false);
+    setError(null);
+  };
+
+  const handleSaveOption = (option: ProductOption) => {
     if (currentProduct) {
       setCurrentProduct({
         ...currentProduct,
         options: [option],
       });
     }
+    closeOptionModal();
   };
 
-  const editOption = (index: number, option: ProductOption) => {
-    if (currentProduct) {
-      setCurrentProduct({
-        ...currentProduct,
-        options: [option],
-      });
-    }
-  };
-
-  const deleteOption = (index: number) => {
+  const deleteOption = () => {
     if (currentProduct) {
       setCurrentProduct({
         ...currentProduct,
@@ -249,145 +283,157 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
     }
   };
 
-  const openOptionModal = (index?: number) => {
-    setEditingOptionIndex(index !== undefined ? index : null);
-    setIsOptionModalOpen(true);
-  };
-
-  const closeOptionModal = () => {
-    setIsOptionModalOpen(false);
-    setEditingOptionIndex(null);
-    setError(null);
-  };
-
-  const handleSaveOption = (option: ProductOption) => {
-    if (editingOptionIndex !== null) {
-      editOption(editingOptionIndex, option);
-    } else {
-      addOption(option);
-    }
-    closeOptionModal();
-  };
-
-  const validateProduct = (product: EditableProduct): string | null => {
-    if (!product.name.trim()) return "Product name is required";
-    if (!product.price || isNaN(Number(product.price)))
+  const validateProduct = (prod: EditableProduct): string | null => {
+    if (!prod.name.trim()) return "Product name is required";
+    if (!prod.price || isNaN(Number(prod.price)))
       return "Valid price is required";
     if (
-      product.discountPrice &&
-      (isNaN(Number(product.discountPrice)) ||
-        Number(product.discountPrice) >= Number(product.price))
+      prod.discountPrice &&
+      (isNaN(Number(prod.discountPrice)) ||
+        Number(prod.discountPrice) >= Number(prod.price))
     )
       return "Discount price must be less than regular price";
     return null;
   };
 
-  const handleSaveProduct = () => {
-    if (currentProduct) {
-      const validationError = validateProduct(currentProduct);
-      if (validationError) {
-        setError(validationError);
-        return;
-      }
+  const handleSaveProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentProduct) return;
 
-      // Extract files directly from the state
-      const filesToUpload = currentProduct.images
-        .filter((img) => img.isNew && !img.toDelete && img.file)
-        .map((img) => img.file as File);
-
-      // Pass the fully updated product state (including deletedImageIds) to the parent
-      onSave(currentProduct, filesToUpload);
+    const validationError = validateProduct(currentProduct);
+    if (validationError) {
+      setError(validationError);
+      return;
     }
+
+    const filesToUpload = currentProduct.images
+      .filter((img) => img.isNew && !img.toDelete && img.file)
+      .map((img) => img.file as File);
+
+    onSave(currentProduct, filesToUpload);
   };
 
-  if (!isOpen || !currentProduct) return null;
-
   const visibleImages = currentProduct.images.filter((img) => !img.toDelete);
+  const resolvedCategoryId =
+    currentProduct.categoryId ||
+    (typeof currentProduct.category === "object"
+      ? currentProduct.category?.id
+      : currentProduct.category) ||
+    "";
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-        <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <div className="flex justify-between items-center mb-">
-            <h2 className="text-md text-[var(--color-text-primary)]">
-              <span>
-                <strong> Product:</strong>
-              </span>{" "}
-              {currentProduct.name}
-            </h2>
+    <>
+      <CatalogModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Edit product"
+        subtitle={currentProduct.name || "Update product details"}
+        maxWidth="lg"
+        disableClose={isSaving}
+        footer={
+          <>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-              aria-label="Close modal"
+              disabled={isSaving}
+              className="dash-btn-secondary h-9 px-4 disabled:opacity-50"
             >
-              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              Cancel
             </button>
-          </div>
-
+            <button
+              type="submit"
+              form="edit-product-form"
+              disabled={isSaving}
+              className="dash-btn-primary shadow-none h-9 px-4 disabled:opacity-60"
+            >
+              {isSaving ? "Saving..." : "Save changes"}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="edit-product-form"
+          onSubmit={handleSaveProduct}
+          className="space-y-5"
+        >
           {error && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+            <div className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger)]/20 text-[12.5px] text-[var(--dash-danger)]">
               {error}
             </div>
           )}
-        </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          <div className="max-w-md mx-auto">
-            <div className="flex items-center gap-3 overflow-x-auto pb-2">
-              {visibleImages.length ? (
-                visibleImages.map((img, idx) => (
+          {/* Media Strip */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink-secondary)]">
+                Product media
+              </span>
+              <span className="text-[11.5px] text-[var(--dash-ink-muted)]">
+                Tap an image to set cover
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 overflow-x-auto pt-2.5 pb-1.5 px-1.5 -mx-1.5">
+              {visibleImages.map((img, idx) => {
+                const isCover = (currentProduct.thumbnailIndex ?? 0) === idx;
+                return (
                   <div
                     key={img.id || `new-${idx}-${img.preview}`}
-                    className="relative flex-shrink-0"
-                    onClick={() => setThumbnail(idx)}
-                    role="button"
-                    aria-label={`Select image ${idx + 1} as thumbnail`}
+                    className="relative shrink-0 group"
                   >
-                    <img
-                      src={img.preview || "/placeholder.png"}
-                      alt={`Product image ${idx + 1}`}
-                      className={`w-16 h-16 rounded-lg object-cover cursor-pointer border-2 ${
-                        (currentProduct.thumbnailIndex ?? 0) === idx
-                          ? "border-[var(--color-brand-primary)]"
-                          : "border-transparent"
+                    <button
+                      type="button"
+                      onClick={() => setThumbnail(idx)}
+                      aria-label={`Set image ${idx + 1} as cover`}
+                      className={`w-16 h-16 rounded-[10px] overflow-hidden block transition-colors duration-150 ${
+                        isCover
+                          ? "border-[1.5px] border-[var(--dash-brand)]"
+                          : "border border-[var(--dash-border-strong)] hover:border-[var(--dash-ink-tertiary)]"
                       }`}
-                    />
-                    {(currentProduct.thumbnailIndex ?? 0) !== idx && (
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={img.preview || "/placeholder.png"}
+                        alt={`Product visual ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+
+                    {!isCover && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteImage(idx);
                         }}
-                        className="absolute top-1 left-1 bg-red-500 text-white w-4 h-4 flex items-center justify-center rounded-full text-xs"
                         aria-label={`Delete image ${idx + 1}`}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white flex items-center justify-center transition-colors"
                       >
-                        <XIcon className="w-3 h-3" />
+                        <XIcon className="w-3 h-3" strokeWidth={2} />
                       </button>
                     )}
 
-                    {(currentProduct.thumbnailIndex ?? 0) === idx && (
-                      <div className="absolute top-1 right-1 bg-[var(--color-brand-primary)] text-white w-4 h-4 flex items-center justify-center rounded-full text-xs">
-                        <CheckIcon className="w-3 h-3" />
-                      </div>
+                    {isCover && (
+                      <span className="absolute bottom-1 left-1 right-1 text-center rounded-full bg-[var(--dash-brand)] text-white text-[9.5px] font-semibold tracking-wide py-0.5 pointer-events-none inline-flex items-center justify-center gap-0.5">
+                        <CheckIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
+                        Cover
+                      </span>
                     )}
                   </div>
-                ))
-              ) : (
-                <p className="text-xs text-[var(--color-text-secondary)]">
-                  No images available
-                </p>
-              )}
+                );
+              })}
+
               <button
+                type="button"
                 onClick={() => addMoreImagesRef.current?.click()}
-                className="w-16 h-16 flex-shrink-0 border-2 border-dashed hover:border-[var(--color-primary)] border-[var(--color-border)] rounded-lg flex items-center justify-center text-gray-400"
                 aria-label="Add more images"
+                className="w-16 h-16 shrink-0 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/40 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] flex flex-col items-center justify-center gap-0.5 transition-colors"
               >
-                <PlusIcon className="w-6 h-6" />
+                <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+                <span className="text-[10.5px] font-medium">Add</span>
               </button>
             </div>
-            <p className="text-center text-xs text-[var(--color-text-muted)] mt-2">
-              Click on the canvas with plus sign to add more images
-            </p>
+
             <input
               type="file"
               multiple
@@ -397,306 +443,314 @@ const EditProductModal: React.FC<EditProductModalProps> = ({
               ref={addMoreImagesRef}
               aria-hidden="true"
             />
+          </div>
 
-            <div className="mt-4 flex flex-col gap-4">
-              <div className="mb-3">
-                <FloatingLabelInput
-                  type="text"
-                  name="product-name"
-                  placeholder="Product Name"
-                  value={currentProduct.name}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    updateDetail("name", e.target.value)
-                  }
-                />
-              </div>
+          {/* Core Details */}
+          <div className="space-y-4">
+            <FloatingLabelInput
+              id="edit-product-name"
+              name="productName"
+              type="text"
+              placeholder="Product name"
+              aria-required="true"
+              value={currentProduct.name}
+              onChange={(e) => updateDetail("name", e.target.value)}
+            />
 
-              <div className="relative">
-                <FloatingLabelSelect
-                  name="category"
-                  options={categories.map((cat) => ({
-                    value: cat.id as string,
-                    label: cat.name,
-                    image: cat.image || undefined,
-                  }))}
-                  value={
-                    currentProduct.categoryId ||
-                    (typeof currentProduct.category === "object"
-                      ? (currentProduct.category as any)?.id
-                      : currentProduct.category) ||
-                    ""
-                  }
-                  onChange={(val) => updateDetail("categoryId", val as string)}
-                  placeholder="Select category"
-                />
-              </div>
+            <FancySelect
+              name="edit-product-category"
+              floatingLabel="Category"
+              options={categories.map((cat) => ({
+                value: cat.id,
+                label: cat.name,
+              }))}
+              value={resolvedCategoryId}
+              onChange={(val) => updateDetail("categoryId", val)}
+              placeholder="Select category"
+              margin="mb-0"
+            />
 
-              <FloatingLabelTextarea
-                placeholder="Product Description"
-                value={currentProduct.description || ""}
-                onChange={(e) => updateDetail("description", e.target.value)}
+            <FloatingLabelTextarea
+              id="edit-product-description"
+              name="description"
+              rows={3}
+              placeholder="Description"
+              value={currentProduct.description || ""}
+              onChange={(e) => updateDetail("description", e.target.value)}
+            />
+          </div>
+
+          {/* Pricing Accordion */}
+          <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsPricingOpen((v) => !v)}
+              aria-expanded={isPricingOpen}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--dash-surface-subtle)] transition-colors"
+            >
+              <span className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                Pricing
+              </span>
+              <ChevronDownIcon
+                strokeWidth={1.6}
+                className={`w-4 h-4 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+                  isPricingOpen ? "rotate-180" : ""
+                }`}
               />
-
-              <div className="pt-4">
-                <button
-                  onClick={() => setIsPricingOpen(!isPricingOpen)}
-                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
-                  aria-expanded={isPricingOpen}
-                  aria-controls="pricing-section"
-                >
-                  Product Pricing
-                  <ChevronDownIcon
-                    className={`w-5 h-5 ${isPricingOpen ? "rotate-180" : ""}`}
+            </button>
+            {isPricingOpen && (
+              <div className="px-4 pb-4 pt-3 border-t border-[var(--dash-border)] grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <FloatingLabelInput
+                  id="edit-price"
+                  name="price"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Price (NGN)"
+                  aria-required="true"
+                  value={String(currentProduct.price ?? "")}
+                  onChange={(e) => updateDetail("price", e.target.value)}
+                  className="tabular-nums"
+                />
+                <div>
+                  <FloatingLabelInput
+                    id="edit-discount-price"
+                    name="discountPrice"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Sale price (NGN)"
+                    value={String(currentProduct.discountPrice ?? "")}
+                    onChange={(e) =>
+                      updateDetail("discountPrice", e.target.value || null)
+                    }
+                    className="tabular-nums"
                   />
-                </button>
-                {isPricingOpen && (
-                  <div id="pricing-section" className="mt-2">
-                    <div className="mb-3">
-                      <FloatingLabelInput
-                        type="text"
-                        name="price"
-                        placeholder="Product Price NGN (No commas)"
-                        value={currentProduct.price as any}
-                        onChange={(e) =>
-                          updateDetail("price", e.target.value as any)
-                        }
-                      />
-                    </div>
-                    <div className="mb-3">
-                      <FloatingLabelInput
-                        type="text"
-                        name="discount-price"
-                        placeholder="Discount Price NGN (Optional)"
-                        value={(currentProduct.discountPrice as any) || ""}
-                        onChange={(e) =>
-                          updateDetail(
-                            "discountPrice",
-                            (e.target.value || null) as any,
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                )}
+                  <p className="dash-caption mt-1.5">Optional markdown price</p>
+                </div>
               </div>
+            )}
+          </div>
 
-              <div>
-                <button
-                  onClick={() => setIsQuantityOpen(!isQuantityOpen)}
-                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
-                  aria-expanded={isQuantityOpen}
-                  aria-controls="quantity-section"
-                >
-                  Product Quantity
-                  <ChevronDownIcon
-                    className={`w-5 h-5 transition-transform ${
-                      isQuantityOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {isQuantityOpen && (
-                  <div id="quantity-section" className="py-2">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="flex items-center gap-2 border border-[var(--color-border-strong)] rounded-xl px-1 py-1 w-fit">
-                        <button
-                          onClick={() =>
-                            updateDetail(
-                              "quantity",
-                              Math.max(0, Number(currentProduct.quantity) - 1),
-                            )
-                          }
-                          className="w-8 h-8 flex items-center justify-center rounded-md bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-lg font-bold"
-                          aria-label="Decrease quantity"
-                        >
-                          -
-                        </button>
-                        <span className="min-w-[20px] text-xs text-center">
-                          {currentProduct.quantity}
-                        </span>
-                        <button
-                          onClick={() =>
-                            updateDetail(
-                              "quantity",
-                              Number(currentProduct.quantity) + 1,
-                            )
-                          }
-                          className="w-8 h-8 flex items-center justify-center rounded-md bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-surface)] text-lg font-bold"
-                          aria-label="Increase quantity"
-                        >
-                          +
-                        </button>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs text-[var(--color-text-primary)]">
-                          Always available
-                        </label>
-                        <button
-                          onClick={() =>
-                            updateDetail(
-                              "availability",
-                              !currentProduct.availability,
-                            )
-                          }
-                          className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
-                            currentProduct.availability
-                              ? "bg-[var(--color-brand-primary)]"
-                              : "bg-[var(--color-bg-primary)]"
-                          }`}
-                          aria-label={`Toggle always available: ${
-                            currentProduct.availability ? "on" : "off"
-                          }`}
-                          role="switch"
-                          aria-checked={currentProduct.availability}
-                        >
-                          <span
-                            className={`w-4 h-4 bg-white rounded-full shadow-md transform transition-transform ${
-                              currentProduct.availability
-                                ? "translate-x-6"
-                                : "translate-x-0"
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <button
-                  onClick={() => setIsOptionsOpen(!isOptionsOpen)}
-                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
-                  aria-expanded={isOptionsOpen}
-                  aria-controls="options-section"
-                >
-                  Product Options
-                  <ChevronDownIcon
-                    className={`w-5 h-5 ${isOptionsOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {isOptionsOpen && (
-                  <div id="options-section" className="py-2">
-                    {currentProduct.options &&
-                    currentProduct.options.length > 0 ? (
-                      currentProduct.options.map((option, idx) => (
-                        <div
-                          key={option.id || `option-${idx}`}
-                          className="flex items-center gap-2 mb-2 cursor-pointer"
-                          onClick={() => openOptionModal(idx)}
-                        >
-                          <span>
-                            {option.templateName ? (
-                              <span>
-                                Template: {option.templateName} (
-                                {option.options
-                                  .map((opt) => {
-                                    const [name, price] = opt.includes(":")
-                                      ? opt.split(":")
-                                      : [opt, ""];
-                                    return price
-                                      ? `${name} (NGN ${price})`
-                                      : name;
-                                  })
-                                  .join(", ")}
-                                )
-                              </span>
-                            ) : (
-                              <span>
-                                {option.options
-                                  .map((opt) => {
-                                    const [name, price] = opt.includes(":")
-                                      ? opt.split(":")
-                                      : [opt, ""];
-                                    return price
-                                      ? `${name} (NGN ${price})`
-                                      : name;
-                                  })
-                                  .join(", ")}
-                              </span>
-                            )}
-                          </span>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteOption(idx);
-                            }}
-                            className="text-red-500 text-xs"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-xs text-[var(--color-text-secondary)]">
-                        No options available
-                      </p>
-                    )}
+          {/* Inventory Accordion */}
+          <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsQuantityOpen((v) => !v)}
+              aria-expanded={isQuantityOpen}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--dash-surface-subtle)] transition-colors"
+            >
+              <span className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                Inventory
+              </span>
+              <ChevronDownIcon
+                strokeWidth={1.6}
+                className={`w-4 h-4 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+                  isQuantityOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {isQuantityOpen && (
+              <div className="px-4 pb-4 pt-3 border-t border-[var(--dash-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <span className="block text-[12.5px] font-medium text-[var(--dash-ink-secondary)]">
+                    Stock quantity
+                  </span>
+                  <div className="inline-flex items-center rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] p-0.5">
                     <button
-                      onClick={() => openOptionModal()}
-                      className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold mt-2 flex items-center gap-2 hover:text-[var(--color-brand-hover)]"
-                      aria-label="Edit option"
+                      type="button"
+                      onClick={() =>
+                        updateDetail(
+                          "quantity",
+                          Math.max(0, Number(currentProduct.quantity) - 1),
+                        )
+                      }
+                      aria-label="Decrease quantity"
+                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150"
                     >
-                      Edit Option
+                      <MinusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </button>
+                    <span className="min-w-[40px] text-center text-[13.5px] font-semibold tabular-nums text-[var(--dash-ink)]">
+                      {currentProduct.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDetail(
+                          "quantity",
+                          Number(currentProduct.quantity) + 1,
+                        )
+                      }
+                      aria-label="Increase quantity"
+                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                    >
+                      <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
                   </div>
-                )}
-              </div>
+                </div>
 
-              <div>
-                <button
-                  onClick={() => setIsExtraOpen(!isExtraOpen)}
-                  className="w-full text-left text-sm py-3 text-[var(--color-text-primary)] flex justify-between items-center"
-                  aria-expanded={isExtraOpen}
-                  aria-controls="extra-info-section"
-                >
-                  Extra Product Info
-                  <ChevronDownIcon
-                    className={`w-5 h-5 ${isExtraOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {isExtraOpen && (
-                  <div id="extra-info-section" className="py-4">
-                    <FloatingLabelTextarea
-                      placeholder="Optional Product Settings"
-                      value={currentProduct.extraInfo || ""}
-                      onChange={(e) =>
-                        updateDetail("extraInfo", e.target.value)
-                      }
-                    />
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--dash-ink)]">
+                      Available for purchase
+                    </p>
+                    <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+                      Show product on storefront
+                    </p>
                   </div>
-                )}
+                  <DashSwitch
+                    checked={currentProduct.availability}
+                    onChange={() =>
+                      updateDetail("availability", !currentProduct.availability)
+                    }
+                    ariaLabel="Toggle product availability"
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
-        </div>
 
-        <div className="flex-shrink-0 p-6 pt-0">
-          <OptionModal
-            isOpen={isOptionModalOpen}
-            onClose={closeOptionModal}
-            onSave={handleSaveOption}
-            initialOption={currentProduct || undefined}
-          />
+          {/* Options Accordion */}
+          <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsOptionsOpen((v) => !v)}
+              aria-expanded={isOptionsOpen}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--dash-surface-subtle)] transition-colors"
+            >
+              <span className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                Options &amp; variants
+              </span>
+              <ChevronDownIcon
+                strokeWidth={1.6}
+                className={`w-4 h-4 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+                  isOptionsOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {isOptionsOpen && (
+              <div className="px-4 pb-4 pt-3 border-t border-[var(--dash-border)] space-y-3">
+                {currentProduct.options && currentProduct.options.length > 0 ? (
+                  currentProduct.options.map((option, idx) => (
+                    <div
+                      key={option.id || `option-${idx}`}
+                      className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-medium text-[var(--dash-ink)]">
+                          {option.templateName
+                            ? `Template: ${option.templateName}`
+                            : "Custom options"}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openOptionModal()}
+                            aria-label="Edit option"
+                            className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] transition-colors"
+                          >
+                            <EditIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={deleteOption}
+                            aria-label="Delete option"
+                            className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] transition-colors"
+                          >
+                            <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          </button>
+                        </div>
+                      </div>
 
-          <div className="mt-6 flex justify-end gap-4">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-primary)] rounded-lg text-sm transition"
-              aria-label="Cancel editing"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSaveProduct}
-              className="px-4 py-2 hover:bg-[var(--color-brand-hover)] bg-[var(--color-brand-primary)]  text-[var(--color-on-brand)] rounded-lg text-sm transition"
-              aria-label="Save product changes"
-            >
-              Save
-            </button>
+                      <div className="flex flex-wrap gap-1.5">
+                        {option.options.map((opt, i) => {
+                          const [name, price] = opt.includes(":")
+                            ? opt.split(":")
+                            : [opt, ""];
+                          return (
+                            <span
+                              key={i}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[12px] font-medium text-[var(--dash-ink)]"
+                            >
+                              <span>{name}</span>
+                              {price && (
+                                <span className="text-[11px] tabular-nums text-[var(--dash-brand)]">
+                                  +NGN {price}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-[12.5px] text-[var(--dash-ink-tertiary)]">
+                    No options added yet.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => openOptionModal()}
+                  className="dash-btn-secondary h-8 px-3.5 text-[12.5px] inline-flex items-center gap-1.5"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>
+                    {currentProduct.options?.length > 0
+                      ? "Edit options"
+                      : "Add options"}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
-    </div>
+
+          {/* Extra Info Accordion */}
+          <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsExtraOpen((v) => !v)}
+              aria-expanded={isExtraOpen}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--dash-surface-subtle)] transition-colors"
+            >
+              <span className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                Additional information
+              </span>
+              <ChevronDownIcon
+                strokeWidth={1.6}
+                className={`w-4 h-4 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+                  isExtraOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {isExtraOpen && (
+              <div className="px-4 pb-4 pt-3 border-t border-[var(--dash-border)]">
+                <div>
+                  <FloatingLabelTextarea
+                    id="edit-extra-info"
+                    name="extraInfo"
+                    rows={3}
+                    placeholder="Care notes or specs"
+                    value={currentProduct.extraInfo || ""}
+                    onChange={(e) => updateDetail("extraInfo", e.target.value)}
+                  />
+                  <p className="dash-caption mt-1.5">
+                    Optional details shown on the product page.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </form>
+      </CatalogModal>
+
+      <OptionModal
+        key={optionModalSession}
+        isOpen={isOptionModalOpen}
+        onClose={closeOptionModal}
+        onSave={handleSaveOption}
+        initialOption={currentProduct || undefined}
+      />
+    </>
   );
 };
 

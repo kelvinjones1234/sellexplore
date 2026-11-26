@@ -1,85 +1,90 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useTheme } from "next-themes";
+import React, { useState } from "react";
 import Link from "next/link";
-import { MenuIcon, MoonIcon, SunIcon } from "@/src/components/icons";
+import { usePathname } from "next/navigation";
+import { ArrowUpRightIcon, MenuIcon } from "@/src/components/icons";
 import MobileNavbar from "./DashboardMobileMenu";
 import { getStoreUrl } from "@/src/lib/site";
 
 interface DashboardNavbarProps {
   storeName?: string | null;
+  storeSlug?: string | null;
   storeLogo?: string | null;
 }
 
-const DashboardNavbar = ({ storeName, storeLogo }: DashboardNavbarProps) => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [mounted, setMounted] = useState(false); // ✅ Added mounted state
+const ROUTE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }> = [
+  { match: (p) => p.startsWith("/dashboard/get-started"), title: "Get Started" },
+  { match: (p) => p.startsWith("/dashboard/product/add-product"), title: "Add Product" },
+  { match: (p) => p.startsWith("/dashboard/product"), title: "Products" },
+  { match: (p) => p.startsWith("/dashboard/order/invoices"), title: "Invoices" },
+  { match: (p) => p.startsWith("/dashboard/order/cart"), title: "Cart" },
+  { match: (p) => p.startsWith("/dashboard/order/customers"), title: "Customers" },
+  { match: (p) => p.startsWith("/dashboard/order"), title: "Orders" },
+  { match: (p) => p.startsWith("/dashboard/payment/wallet"), title: "Wallet" },
+  { match: (p) => p.startsWith("/dashboard/payment"), title: "Payments" },
+  { match: (p) => p.startsWith("/dashboard/profile-settings"), title: "Profile" },
+  { match: (p) => p.startsWith("/dashboard/store-settings"), title: "Store Settings" },
+  { match: (p) => p.startsWith("/dashboard/store-details"), title: "Store Details" },
+  { match: (p) => p.startsWith("/dashboard/subscription"), title: "Subscription" },
+  { match: (p) => p.startsWith("/dashboard/template"), title: "Storefront Builder" },
+];
 
-  const { theme, setTheme } = useTheme();
+function getRouteTitle(pathname: string): string {
+  const matched = ROUTE_TITLES.find((item) => item.match(pathname));
+  return matched ? matched.title : "Dashboard";
+}
+
+const DashboardNavbar = ({
+  storeName,
+  storeSlug,
+  storeLogo,
+}: DashboardNavbarProps) => {
+  const pathname = usePathname();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen((prev) => !prev);
   };
 
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  };
-
-  // ✅ Set mounted to true once the browser has loaded
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+  const pageTitle = getRouteTitle(pathname);
+  const storeTarget = storeSlug || storeName;
 
   return (
-    <div className="p-2 items-center justify-between">
-      {/* Desktop Actions */}
-      <div className="flex items-center justify-between w-full">
-        <div className="flex gap-x-4">
-          {/* Mobile menu toggle button */}
+    <>
+      <header className="relative z-30 h-14 px-3 sm:px-6 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] shrink-0 flex items-center justify-between gap-3">
+        {/* Left: Mobile drawer button + contextual route title */}
+        <div className="flex items-center gap-2 min-w-0">
           <button
-            className="md:hidden hover:text-[var(--color-primary-hover)]"
+            type="button"
             onClick={toggleMobileMenu}
+            aria-label="Open navigation menu"
+            aria-expanded={isMobileMenuOpen}
+            className="md:hidden inline-flex items-center justify-center rounded-[10px] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
           >
-            <MenuIcon />
+            <MenuIcon className="w-5 h-5" strokeWidth={1.6} />
           </button>
-          <div className="flex items-center space-x-4 font-medium">
-            Vendor Dashboard
-          </div>
+
+          <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] truncate">
+            {pageTitle}
+          </span>
         </div>
 
-        <div className="flex gap-x-4 items-center">
-          <button
-            onClick={toggleTheme}
-            className="p-2 rounded-lg hover:text-[var(--color-primary-hover)] transition-colors flex items-center justify-center w-[38px] h-[38px]"
-          >
-            {/* ✅ Only render the icons if the component has mounted in the browser */}
-            {mounted ? (
-              theme === "light" || theme === "system" ? (
-                <MoonIcon width={22} height={22} />
-              ) : (
-                <SunIcon width={22} height={22} />
-              )
-            ) : (
-              // Invisible placeholder to prevent the button from changing size during hydration
-              <span className="w-[22px] h-[22px] block"></span>
-            )}
-          </button>
-
-          {storeName && (
+        {/* Right: Calm secondary View Store link */}
+        <div className="flex items-center gap-2 shrink-0">
+          {storeTarget && (
             <Link
-              href={getStoreUrl(storeName)}
+              href={getStoreUrl(storeTarget)}
               target="_blank"
               rel="noopener noreferrer"
+              className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3.5 text-[12.5px]"
             >
-              <div className="relative py-1 px-3 bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[clamp(.65rem,1.5vw,.8rem)] text-[var(--color-on-brand)] rounded-md transition-colors">
-                Visit Site
-              </div>
+              <span>View store</span>
+              <ArrowUpRightIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" strokeWidth={1.75} />
             </Link>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Mobile navbar overlay */}
       <MobileNavbar
@@ -88,7 +93,7 @@ const DashboardNavbar = ({ storeName, storeLogo }: DashboardNavbarProps) => {
         storeName={storeName}
         storeLogo={storeLogo}
       />
-    </div>
+    </>
   );
 };
 

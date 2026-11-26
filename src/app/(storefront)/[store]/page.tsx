@@ -3,7 +3,7 @@
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/templates/default-template/shared/catalog";
-import { PublicRegistry } from "@/src/templates/registry";
+import { getTemplate } from "@/src/templates/registry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 
@@ -62,11 +62,8 @@ export default async function StorefrontPage({
     config?.schemaVersion,
   ); 
 
-  const Theme =
-    PublicRegistry[templateId as keyof typeof PublicRegistry] ||
-    PublicRegistry["default-template"];
-
-  const HomePageComponent = Theme.pages.home;
+  const Theme = getTemplate(templateId);
+  const HomePageComponent = Theme.storefront.pages.home;
 
   if (!HomePageComponent) {
     notFound();

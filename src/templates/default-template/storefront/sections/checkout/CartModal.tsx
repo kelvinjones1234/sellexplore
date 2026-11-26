@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2Icon, Loader2Icon, XIcon } from "@/src/components/icons";
-import { useCart } from "@/src/context/CartContext";
+import { useCart, CartItem } from "@/src/context/CartContext";
 import { formatNaira } from "../../../shared/product";
-import { getPublicDeliveryAreasAction } from "@/src/actions/publicStoreActions";
+import {
+  getPublicDeliveryAreasAction,
+  refreshCartPricesAction,
+} from "@/src/actions/publicStoreActions";
 import {
   applyCouponAction,
   createCheckoutCustomerAction,
@@ -13,7 +16,7 @@ import {
   verifyPaymentAction,
 } from "@/src/actions/checkout.actions";
 import { initializeCheckoutPaymentAction } from "@/src/actions/payment.actions";
-import { 
+import {
   CalculatedCartItem,
   CheckoutStep,
   CouponData,
@@ -21,6 +24,7 @@ import {
   DeliveryForm,
   DeliveryOption,
   OrderResult,
+  PaymentMethodOption,
 } from "./types";
 import CartReviewStep from "./CartReviewStep";
 import PurchaseInfoStep from "./PurchaseInfoStep";
@@ -57,12 +61,16 @@ export default function CartModal({
   onClose,
   storeSlug,
 }: CartModalProps) {
-  const { cart, removeFromCart, updateQuantity, clearCart } = useCart();
+  const { cart, removeFromCart, updateQuantity, clearCart, setCartItems } =
+    useCart();
 
   const [step, setStep] = useState<CheckoutStep>("review");
   const [customer, setCustomer] = useState<CustomerForm>(EMPTY_CUSTOMER);
   const [delivery, setDelivery] = useState<DeliveryForm>(EMPTY_DELIVERY);
   const [orderNotes, setOrderNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethodOption>("online");
+  const [notice, setNotice] = useState("");
 
   const [coupon, setCoupon] = useState<CouponData | null>(null);
   const [couponCode, setCouponCode] = useState("");
@@ -79,6 +87,14 @@ export default function CartModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Latest cart snapshot for the price-reconcile effect without re-triggering
+  // the effect every time the cart changes (would otherwise loop).
+  const cartRef = useRef(cart);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
   useEffect(() => {
     if (!isOpen || !storeSlug) return;
     
@@ -94,7 +110,7 @@ export default function CartModal({
             setDeliveryAreas([]);
           }
         }
-      } catch (err) {
+      } catch {
         if (!cancelled) setDeliveryAreas([]);
       }
     };
@@ -105,6 +121,63 @@ export default function CartModal({
       cancelled = true;
     };
   }, [isOpen, storeSlug]);
+
+  // Reconcile the cart against the live catalog every time the modal opens so
+  // the checkout never charges off a stale price snapshot.
+  useEffect(() => {
+    if (!isOpen || !storeSlug) return;
+    let cancelled = false;
+
+    const refreshPrices = async () => {
+      const items = cartRef.current;
+      if (items.length === 0) return;
+      try {
+        const res = await refreshCartPricesAction(
+          storeSlug,
+          items.map((i) => ({ id: i.id, selectedOption: i.selectedOption })),
+        );
+        if (cancelled || !res.success) return;
+
+        const freshMap = new Map(res.items.map((r) => [r.id, r]));
+        setCartItems((prev) => {
+          const removed: string[] = [];
+          const next: CartItem[] = prev.flatMap((item) => {
+            const fresh = freshMap.get(item.id);
+            if (!fresh || fresh.available === false) {
+              removed.push(item.cartItemId);
+              return [];
+            }
+            const quantity =
+              fresh.quantity < item.quantity
+                ? Math.max(1, fresh.quantity)
+                : item.quantity;
+            return [
+              {
+                ...item,
+                price: fresh.price,
+                discount_price: fresh.discountPrice,
+                quantity,
+              },
+            ];
+          });
+          if (removed.length > 0) {
+            setNotice(
+              "Some items in your cart are no longer available and were removed.",
+            );
+          }
+          return next;
+        });
+      } catch {
+        // Non-blocking: the server still re-validates prices at order time.
+      }
+    };
+
+    refreshPrices();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, storeSlug, setCartItems]);
 
   if (!isOpen) return null;
 
@@ -174,7 +247,7 @@ export default function CartModal({
     }
   };
 
-  const buildOrderInput = (reference?: string) => ({
+  const buildOrderInput = (reference?: string, method?: PaymentMethodOption) => ({
     storeSlug,
     items: cart.map((i) => ({
       id: i.id,
@@ -192,18 +265,16 @@ export default function CartModal({
     recipientType: delivery.recipientType,
     orderNotes: orderNotes || undefined,
     reference,
+    paymentMethod: method || paymentMethod,
   });
 
-  // Order-first checkout: the order is created (and the seller's WhatsApp
-  // alert fires) BEFORE the Paystack payment is initialized, so a payment
-  // hiccup can never prevent the order notification.
+  // Payment-first checkout: initialize the payment (creating the pending
+  // transaction) and create the order LINKED to that reference BEFORE the
+  // Paystack popup opens. The seller's WhatsApp alert still fires before the
+  // buyer pays, and every webhook is now able to reconcile the order by
+  // reference — no race between the order and its payment.
   const handleInitializePayment = async () => {
     if (!customerId) throw new Error("Missing customer information.");
-
-    if (!pendingOrder) {
-      const order = await createOrderAction(buildOrderInput());
-      setPendingOrder(order);
-    }
 
     const res = await initializeCheckoutPaymentAction({
       storeSlug,
@@ -222,6 +293,14 @@ export default function CartModal({
       },
     });
     if (!res.success) throw new Error(res.error);
+
+    if (!pendingOrder) {
+      const order = await createOrderAction(
+        buildOrderInput(res.reference, "online"),
+      );
+      setPendingOrder(order);
+    }
+
     return res.reference;
   };
 
@@ -229,13 +308,12 @@ export default function CartModal({
     setBusy(true);
     setError("");
     try {
-      // The order was already created up-front; link this payment to it and
-      // reconcile. Falls back to the original create-then-pay flow if the
-      // order wasn't created first (e.g. legacy callers).
+      // The order was already created and linked to this reference up-front;
+      // if it wasn't (legacy callers), create it now.
       let order = pendingOrder;
       if (!order) {
-        order = await createOrderAction(buildOrderInput(reference));
-      } else if (reference) {
+        order = await createOrderAction(buildOrderInput(reference, "online"));
+      } else if (reference && !order.reference) {
         await linkOrderToPaymentAction(order.id, reference);
       }
       setSuccessOrder(order);
@@ -243,6 +321,23 @@ export default function CartModal({
       if (reference) {
         await verifyPaymentAction(reference);
       }
+      clearCart();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not place your order.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePlacePodOrder = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const order = await createOrderAction(
+        buildOrderInput(undefined, "cash_on_delivery"),
+      );
+      setSuccessOrder(order);
+      setPendingOrder(null);
       clearCart();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place your order.");
@@ -299,6 +394,12 @@ export default function CartModal({
               <h3 className="text-lg font-semibold">
                 Order placed successfully!
               </h3>
+              {successOrder.paymentMethod === "cash_on_delivery" && (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                  You&apos;ll pay{" "}
+                  {formatNaira(Number(successOrder.total))} on delivery.
+                </p>
+              )}
               {successOrder.reference && (
                 <p className="text-sm text-[var(--color-text-secondary)] mt-1">
                   Reference: {successOrder.reference}
@@ -377,18 +478,27 @@ export default function CartModal({
                   total={total}
                   customer={customer}
                   orderNotes={orderNotes}
+                  paymentMethod={paymentMethod}
+                  onPaymentMethodChange={setPaymentMethod}
                   onBack={() => setStep("extra")}
                   onPaymentSuccess={handlePaymentSuccess}
                   onPaymentClose={() => setError("")}
                   onPaymentError={(message) =>
                     setError(message)
                   }
+                  onPlacePodOrder={handlePlacePodOrder}
                   onInitializePayment={handleInitializePayment}
                 />
               )}
             </>
           )}
         </div>
+
+        {notice && (
+          <div className="px-5 pb-1">
+            <p className="text-xs text-amber-600 text-center">{notice}</p>
+          </div>
+        )}
 
         {error && (
           <div className="px-5 pb-3">

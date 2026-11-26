@@ -5,8 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth";
+import { getServerAuthSession } from "@/src/lib/auth";
 import { PublicRegistry } from "@/src/templates/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/templates/default-template/storefront/sections/QuickViewContext";
@@ -130,7 +129,7 @@ export default async function PublicStoreLayout({
   // storefront with a notice bar so they can verify changes before going live.
   let isOwnerPreview = false;
   if (storeData.maintenanceMode) {
-    const session = await getServerSession(authOptions);
+    const session = await getServerAuthSession();
     isOwnerPreview = !!session?.user?.id && session.user.id === storeData.ownerId;
 
     if (!isOwnerPreview) {

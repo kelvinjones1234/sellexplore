@@ -56,6 +56,7 @@ export interface OrderDetailItem {
 
 export interface OrderDetail extends OrderListItem {
   paymentProvider: string | null;
+  paymentMethod: string;
   coupon: { id: string; code: string } | null;
   items: OrderDetailItem[];
 }

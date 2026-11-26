@@ -3,7 +3,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
 import { makeUniqueProductSlug } from "@/src/lib/product-slug";
 

@@ -1,23 +1,35 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { EditIcon, ExternalLinkIcon, PackageIcon, Trash2Icon } from "@/src/components/icons";
-import { Category } from "../types";
+import {
+  ArrowUpRightIcon,
+  EditIcon,
+  LayersIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "@/src/components/icons";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
+import PageLoader from "@/src/components/PageLoader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   deleteCategoryAction,
   deleteCategoriesBulkAction,
 } from "@/src/actions/category.actions";
-import ConfirmationModal from "@/src/components/ConfirmationModal";
-import PageLoader from "@/src/components/PageLoader";
 import { getStoreUrl } from "@/src/lib/site";
+import { Category } from "../types";
+import {
+  CatalogBulkBar,
+  CatalogEmptyState,
+  CatalogErrorState,
+  CatalogPagination,
+  dashCheckboxClass,
+} from "./CatalogPrimitives";
 
 type DeleteTarget =
   | { kind: "single"; category: Category }
   | { kind: "bulk"; ids: string[] };
 
-// CategoriesTab Component
-const CategoriesTab: React.FC<{
+interface CategoriesTabProps {
   categories: Category[];
   categoryPage: number;
   setCategoryPage: React.Dispatch<React.SetStateAction<number>>;
@@ -28,8 +40,12 @@ const CategoriesTab: React.FC<{
   error: string | null;
   fetchCategories: () => Promise<void>;
   onEditCategory: (category: Category) => void;
+  onCreateCategory?: () => void;
   storeSlug?: string | null;
-}> = ({
+  searchQuery?: string;
+}
+
+const CategoriesTab: React.FC<CategoriesTabProps> = ({
   categories,
   categoryPage,
   setCategoryPage,
@@ -40,26 +56,21 @@ const CategoriesTab: React.FC<{
   error,
   fetchCategories,
   onEditCategory,
+  onCreateCategory,
   storeSlug,
+  searchQuery,
 }) => {
   const { showToast } = useToast();
   const totalPages = Math.ceil(categoryTotal / itemsPerPage);
 
-  const storefrontBase = storeSlug
-    ? getStoreUrl(storeSlug)
-    : "/dashboard/product";
-
   const categoryStorefrontUrl = (categorySlug?: string) =>
-    categorySlug ? `${storefrontBase}categories/${categorySlug}` : null;
+    storeSlug && categorySlug
+      ? `${getStoreUrl(storeSlug)}categories/${categorySlug}`
+      : null;
 
-  const checkboxClass =
-    "h-4 w-4 rounded border-[var(--color-border-default)] bg-[var(--color-bg-surface)] accent-[var(--color-brand-primary)] cursor-pointer focus:ring-1 focus:ring-[var(--color-brand-primary)] focus:outline-none";
-
-  // Selection State
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
-  // Delete State
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -77,7 +88,6 @@ const CategoriesTab: React.FC<{
     }
   }, [someSelected]);
 
-  // --- Selection Handlers ---
   const toggleRow = (id: string, checked: boolean) => {
     setSelectedIds((prev) =>
       checked ? [...prev, id] : prev.filter((x) => x !== id),
@@ -94,9 +104,6 @@ const CategoriesTab: React.FC<{
     }
   };
 
-  const clearSelection = () => setSelectedIds([]);
-
-  // --- Delete Handlers ---
   const openSingleDeleteModal = (category: Category) => {
     setDeleteError(null);
     setDeleteTarget({ kind: "single", category });
@@ -114,15 +121,6 @@ const CategoriesTab: React.FC<{
     setDeleteError(null);
   };
 
-  const confirmDelete = () => {
-    if (!deleteTarget) return;
-    if (deleteTarget.kind === "bulk") {
-      handleBulkDelete(deleteTarget.ids);
-    } else {
-      handleSingleDelete(deleteTarget.category.id);
-    }
-  };
-
   const handleSingleDelete = async (id: string) => {
     setIsDeleting(true);
     setDeleteError(null);
@@ -134,10 +132,11 @@ const CategoriesTab: React.FC<{
       }
       showToast("Deleted", "Category deleted successfully", "success");
       setDeleteTarget(null);
+      setSelectedIds((prev) => prev.filter((cid) => cid !== id));
       await fetchCategories();
-    } catch (error: unknown) {
+    } catch (err: unknown) {
       setDeleteError(
-        (error instanceof Error ? error.message : null) ||
+        (err instanceof Error ? err.message : null) ||
           "Failed to delete category",
       );
     } finally {
@@ -176,9 +175,9 @@ const CategoriesTab: React.FC<{
       setDeleteTarget(null);
       setSelectedIds(result.skipped?.map((s) => s.id) || []);
       await fetchCategories();
-    } catch (error: unknown) {
+    } catch (err: unknown) {
       setDeleteError(
-        (error instanceof Error ? error.message : null) ||
+        (err instanceof Error ? err.message : null) ||
           "Failed to delete categories",
       );
     } finally {
@@ -186,305 +185,305 @@ const CategoriesTab: React.FC<{
     }
   };
 
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.kind === "bulk") {
+      handleBulkDelete(deleteTarget.ids);
+    } else {
+      handleSingleDelete(deleteTarget.category.id);
+    }
+  };
+
   if (loading) {
-    return <PageLoader message="Loading categories..." className="min-h-[60vh]" />;
+    return (
+      <PageLoader message="Loading categories..." className="min-h-[360px]" />
+    );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <PackageIcon className="h-6 w-6 text-[var(--color-danger)]" />
-        </div>
-        <div>
-          <p className="text-[var(--color-text-primary)] font-medium mb-1">
-            Couldn&apos;t load categories
-          </p>
-          <p className="text-[var(--color-text-secondary)] text-sm">{error}</p>
-        </div>
-        <button
-          onClick={fetchCategories}
-          className="px-4 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-colors"
-        >
-          Retry
-        </button>
-      </div>
+      <CatalogErrorState
+        title="Could not load categories"
+        message={error}
+        onRetry={fetchCategories}
+      />
     );
   }
 
-  return (
-    <div className="h-full flex flex-col">
-      {/* Bulk Selection Toolbar */}
-      {selectedCount > 0 && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)]">
-          <span className="text-sm text-[var(--color-text-secondary)]">
-            <span className="font-medium text-[var(--color-text-primary)]">
-              {selectedCount}
-            </span>{" "}
-            {selectedCount === 1 ? "category selected" : "categories selected"}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={clearSelection}
-              disabled={isDeleting}
-              className="px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors disabled:opacity-50"
-            >
-              Clear
-            </button>
-            <button
-              onClick={openBulkDeleteModal}
-              disabled={isDeleting}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Trash2Icon className="w-3.5 h-3.5" />
-              Bulk Delete
-            </button>
-          </div>
-        </div>
+  const emptyState = searchQuery ? (
+    <CatalogEmptyState
+      icon={<LayersIcon className="w-5 h-5" strokeWidth={1.6} />}
+      title="No matching categories"
+      description={`No categories matched "${searchQuery}".`}
+    />
+  ) : (
+    <div className="flex flex-col items-center justify-center text-center py-10 px-4">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/illustrations/add-product.svg"
+        alt=""
+        aria-hidden="true"
+        width={800}
+        height={739}
+        className="w-full max-w-[200px] sm:max-w-[240px] h-auto"
+      />
+      <h3 className="dash-section-title mt-5">No categories yet</h3>
+      <p className="dash-body-sm mt-1 max-w-sm">
+        Group your products into categories to make browsing effortless.
+      </p>
+      {onCreateCategory && (
+        <button
+          type="button"
+          onClick={onCreateCategory}
+          className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 mt-4"
+        >
+          <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+          <span>New category</span>
+        </button>
       )}
+    </div>
+  );
 
-      {/* Mobile List View */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--color-border-strong)]">
-        {categories.length === 0 ? (
-          <EmptyState />
-        ) : (
-          categories.map((category) => (
-            <div key={category.id} className="flex items-center gap-3 px-4 py-4">
-              <input
-                type="checkbox"
-                checked={selectedIds.includes(category.id)}
-                onChange={(e) => toggleRow(category.id, e.target.checked)}
-                aria-label={`Select ${category.name}`}
-                className={checkboxClass}
-              />
-              <div className="flex-1 flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-lg flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] overflow-hidden">
-                  {category.image ? (
-                    <img
-                      src={`${category.image}`}
-                      alt={category.name}
-                      className="w-full h-full object-cover rounded-lg"
+  const iconBtnClass =
+    "w-8 h-8 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]";
+
+  return (
+    <div className="flex flex-col">
+      <CatalogBulkBar
+        selectedCount={selectedCount}
+        singularLabel="category"
+        pluralLabel="categories"
+        onClear={() => setSelectedIds([])}
+        onDelete={openBulkDeleteModal}
+        isDeleting={isDeleting}
+      />
+
+      {/* Mobile List */}
+      <div className="md:hidden divide-y divide-[var(--dash-border)]">
+        {categories.length === 0
+          ? emptyState
+          : categories.map((category) => {
+              const storefrontHref = categoryStorefrontUrl(category.slug);
+              return (
+                <div
+                  key={category.id}
+                  className="flex items-center gap-2 px-3 py-3 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                >
+                  <div className="flex items-center justify-center w-9 h-10 shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(category.id)}
+                      onChange={(e) => toggleRow(category.id, e.target.checked)}
+                      aria-label={`Select ${category.name}`}
+                      className={dashCheckboxClass}
                     />
-                  ) : (
-                    <PackageIcon className="w-6 h-6 text-[var(--color-text-secondary)]" />
-                  )}
+                  </div>
+
+                  <div className="flex-1 flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-black/10 shrink-0 overflow-hidden flex items-center justify-center">
+                      {category.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={category.image}
+                          alt={category.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <LayersIcon
+                          className="w-4 h-4 text-[var(--dash-ink-muted)]"
+                          strokeWidth={1.6}
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] truncate">
+                        {category.name}
+                      </p>
+                      <p className="text-[12px] tabular-nums text-[var(--dash-ink-tertiary)] mt-0.5">
+                        {category.product_count ?? 0}{" "}
+                        {(category.product_count ?? 0) === 1 ? "item" : "items"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {storefrontHref && (
+                      <a
+                        href={storefrontHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`View category ${category.name}`}
+                        className="w-9 h-9 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
+                      >
+                        <ArrowUpRightIcon className="w-4 h-4" strokeWidth={1.6} />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onEditCategory(category)}
+                      aria-label={`Edit category ${category.name}`}
+                      className="w-9 h-9 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    >
+                      <EditIcon className="w-4 h-4" strokeWidth={1.6} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openSingleDeleteModal(category)}
+                      aria-label={`Delete category ${category.name}`}
+                      className="w-9 h-9 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                    >
+                      <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
+                    </button>
+                  </div>
                 </div>
-                <div className="text-xs min-w-0">
-                  <p className="font-medium text-[var(--color-text-primary)] truncate">
-                    {category.name}
-                  </p>
-                  <p className="text-[var(--color-text-secondary)] py-2">
-                    {category.product_count ?? 0} items
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                {categoryStorefrontUrl(category.slug) && (
-                <a
-                  href={categoryStorefrontUrl(category.slug)!}
-                  className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`View category ${category.name}`}
-                >
-                  <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
-                </a>
-                )}
-                <button
-                  onClick={() => onEditCategory(category)}
-                  className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors"
-                  aria-label={`Edit category ${category.name}`}
-                >
-                  <EditIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
-                </button>
-                <button
-                  onClick={() => openSingleDeleteModal(category)}
-                  className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors"
-                  aria-label={`Delete category ${category.name}`}
-                >
-                  <Trash2Icon className="w-4 h-4 text-red-500" />
-                </button>
-              </div>
-            </div>
-          ))
+              );
+            })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block overflow-x-auto">
+        {categories.length === 0 ? (
+          emptyState
+        ) : (
+          <table className="w-full min-w-[700px] border-collapse">
+            <thead>
+              <tr className="bg-[var(--dash-surface-subtle)] border-b border-[var(--dash-border)]">
+                <th className="w-12 px-4 py-3 text-left">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    aria-label="Select all categories"
+                    className={dashCheckboxClass}
+                  />
+                </th>
+                <th className="py-3 px-4 text-left dash-overline">Category</th>
+                <th className="py-3 px-4 text-left dash-overline">Products</th>
+                <th className="py-3 px-4 text-left dash-overline">Storefront</th>
+                <th className="py-3 px-4 text-right dash-overline">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--dash-border)]">
+              {categories.map((category) => {
+                const storefrontHref = categoryStorefrontUrl(category.slug);
+                const count = category.product_count ?? 0;
+                return (
+                  <tr
+                    key={category.id}
+                    className="group hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                  >
+                    <td className="w-12 px-4 py-3.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(category.id)}
+                        onChange={(e) =>
+                          toggleRow(category.id, e.target.checked)
+                        }
+                        aria-label={`Select ${category.name}`}
+                        className={dashCheckboxClass}
+                      />
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-[8px] bg-[var(--dash-surface-subtle)] ring-1 ring-black/10 shrink-0 overflow-hidden flex items-center justify-center">
+                          {category.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={category.image}
+                              alt={category.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <LayersIcon
+                              className="w-4 h-4 text-[var(--dash-ink-muted)]"
+                              strokeWidth={1.6}
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] truncate max-w-[260px]">
+                            {category.name}
+                          </p>
+                          {category.description && (
+                            <p className="text-[12px] text-[var(--dash-ink-tertiary)] truncate max-w-[320px]">
+                              {category.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-inset)] text-[12px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+                        {count} {count === 1 ? "item" : "items"}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      {storefrontHref ? (
+                        <a
+                          href={storefrontHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View ${category.name} on storefront`}
+                          className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] transition-colors"
+                        >
+                          <span>View</span>
+                          <ArrowUpRightIcon
+                            className="w-3.5 h-3.5"
+                            strokeWidth={1.75}
+                          />
+                        </a>
+                      ) : (
+                        <span className="text-[12.5px] text-[var(--dash-ink-muted)]">
+                          —
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onEditCategory(category)}
+                          aria-label={`Edit category ${category.name}`}
+                          className={iconBtnClass}
+                        >
+                          <EditIcon className="w-4 h-4" strokeWidth={1.6} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openSingleDeleteModal(category)}
+                          aria-label={`Delete category ${category.name}`}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
+                        >
+                          <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </div>
 
-      {/* Desktop Table View */}
-      <div className="hidden md:block flex-1 min-h-0 overflow-auto bg-[var(--color-bg-primary)]">
-        <table className="w-full min-w-[800px] border-separate border-spacing-0">
-          <thead>
-            <tr>
-              <th className="sticky top-0 left-0 z-30 w-12 px-4 py-3 text-left bg-[var(--color-bg-secondary)] border-b border-r border-[var(--color-border-default)]">
-                <input
-                  ref={selectAllRef}
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={toggleAll}
-                  aria-label="Select all categories"
-                  className={checkboxClass}
-                />
-              </th>
-              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Image
-              </th>
-              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Category
-              </th>
-              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Items
-              </th>
-              <th className="sticky top-0 z-20 text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Link
-              </th>
-              <th className="sticky top-0 z-20 text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="text-[var(--color-text-secondary)]">
-            {categories.map((category) => (
-              <tr
-                key={category.id}
-                className="group hover:bg-[var(--color-bg-surface)] transition-colors"
-              >
-                <td className="sticky left-0 z-20 w-12 px-4 py-4 bg-[var(--color-bg-primary)] group-hover:bg-[var(--color-bg-surface)] border-b border-r border-[var(--color-border-default)]">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(category.id)}
-                    onChange={(e) => toggleRow(category.id, e.target.checked)}
-                    aria-label={`Select ${category.name}`}
-                    className={checkboxClass}
-                  />
-                </td>
-                <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
-                  <div className="w-10 h-10 rounded-md overflow-hidden flex-shrink-0 flex items-center justify-center border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)]">
-                    {category.image ? (
-                      <img
-                        src={`${category.image}`}
-                        alt={category.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <PackageIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
-                  <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                    {category.name}
-                  </span>
-                </td>
-                <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
-                  <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
-                    {category.product_count ?? 0}
-                  </span>
-                </td>
-
-                {/* Separated Link Column */}
-                <td className="px-4 py-4 border-b border-[var(--color-border-default)]">
-                  {categoryStorefrontUrl(category.slug) && (
-                  <a
-                    href={categoryStorefrontUrl(category.slug)!}
-                    className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors inline-flex"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`View category ${category.name}`}
-                  >
-                    <ExternalLinkIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
-                  </a>
-                  )}
-                </td>
-
-                {/* Separated Actions Column (Edit & Delete) */}
-                <td className="px-4 py-4 border-b border-[var(--color-border-default)] text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      onClick={() => onEditCategory(category)}
-                      className="p-1.5 hover:bg-[var(--color-bg-surface)] rounded-md transition-colors text-[var(--color-text-secondary)]"
-                      aria-label={`Edit category ${category.name}`}
-                    >
-                      <EditIcon className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => openSingleDeleteModal(category)}
-                      className="p-1.5 hover:bg-red-500/10 rounded-md transition-colors text-red-500"
-                      aria-label={`Delete category ${category.name}`}
-                    >
-                      <Trash2Icon className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {categories.length === 0 && (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="px-4 py-16 text-center text-[var(--color-text-muted)] border-b border-[var(--color-border-default)]"
-                >
-                  <EmptyState />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="flex-none shrink-0 sticky bottom-0 flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4 z-10">
-        {/* Items per page selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[var(--color-text-secondary)]">
-            Items per page:
-          </span>
-          <select
-            value={itemsPerPage}
-            onChange={(e) => {
-              const newSize = Number(e.target.value);
-              setItemsPerPage(newSize);
-              setCategoryPage(1);
-            }}
-            className="border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] rounded px-2 py-1 text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
-          >
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
-            <option value={100}>100</option>
-          </select>
-        </div>
-
-        {/* Pagination controls */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setCategoryPage((prev) => Math.max(prev - 1, 1))}
-            disabled={categoryPage === 1}
-            className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Previous
-          </button>
-
-          <span className="text-xs text-[var(--color-text-secondary)] px-2">
-            Page{" "}
-            <span className="font-medium text-[var(--color-text-primary)]">
-              {categoryPage}
-            </span>{" "}
-            of{" "}
-            <span className="font-medium text-[var(--color-text-primary)]">
-              {totalPages || 1}
-            </span>
-          </span>
-
-          <button
-            onClick={() =>
-              setCategoryPage((prev) => Math.min(prev + 1, totalPages))
-            }
-            disabled={categoryPage === totalPages || totalPages === 0}
-            className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      {categories.length > 0 && (
+        <CatalogPagination
+          page={categoryPage}
+          totalPages={totalPages}
+          totalItems={categoryTotal}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCategoryPage}
+          onItemsPerPageChange={(newSize) => {
+            setItemsPerPage(newSize);
+            setCategoryPage(1);
+          }}
+        />
+      )}
 
       <ConfirmationModal
         isOpen={!!deleteTarget}
@@ -492,26 +491,26 @@ const CategoriesTab: React.FC<{
         onConfirm={confirmDelete}
         title={
           deleteTarget?.kind === "bulk"
-            ? "Delete Categories"
-            : "Delete Category"
+            ? "Delete categories"
+            : "Delete category"
         }
         description={
           deleteTarget?.kind === "bulk" ? (
             <>
               Are you sure you want to delete{" "}
-              <span className="font-medium text-[var(--color-text-primary)]">
+              <span className="font-semibold text-[var(--dash-ink)]">
                 {deleteTarget.ids.length}
               </span>{" "}
-              {deleteTarget.ids.length === 1 ? "category" : "categories"}? This
-              action is irreversible and cannot be undone.
+              {deleteTarget.ids.length === 1 ? "category" : "categories"}?
+              Categories that still contain products will be skipped.
             </>
           ) : (
             <>
               Are you sure you want to delete{" "}
-              <span className="font-medium text-[var(--color-text-primary)]">
+              <span className="font-semibold text-[var(--dash-ink)]">
                 {deleteTarget?.category.name}
               </span>
-              ? This action is irreversible and cannot be undone.
+              ? This action cannot be undone.
             </>
           )
         }
@@ -519,17 +518,10 @@ const CategoriesTab: React.FC<{
         cancelText="Cancel"
         isLoading={isDeleting}
         error={deleteError}
-        icon={<Trash2Icon className="w-5 h-5" />}
+        icon={<Trash2Icon className="w-4 h-4" strokeWidth={1.75} />}
       />
     </div>
   );
 };
-
-const EmptyState: React.FC = () => (
-  <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--color-text-muted)]">
-    <PackageIcon className="w-8 h-8 opacity-20" />
-    <p className="text-sm">No categories found.</p>
-  </div>
-);
 
 export default CategoriesTab;

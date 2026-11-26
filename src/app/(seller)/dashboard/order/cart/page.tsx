@@ -1,12 +1,18 @@
-import React from 'react'
-import CartPage from './components/CartPage'
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import PageLoader from "@/src/components/PageLoader";
+import CartPage from "./components/CartPage";
 
-const OrderPage = () => {
+export const metadata: Metadata = {
+  title: "Carts",
+};
+
+const CartRoute = () => {
   return (
-    <div>
+    <Suspense fallback={<PageLoader message="Loading carts..." />}>
       <CartPage />
-    </div>
-  )
-}
+    </Suspense>
+  );
+};
 
-export default OrderPage
+export default CartRoute;

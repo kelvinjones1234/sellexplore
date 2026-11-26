@@ -12,58 +12,37 @@ interface GetStartedButtonProps {
   width?: string;
 }
 
-const GetStartedButton = ({
-  color = "bg-[#FF6F00]",
-  height = "py-3",
-  weight = "font-semibold",
-  children,
-  width = "w-auto",
-}: GetStartedButtonProps) => {
+const GetStartedButton = ({ children }: GetStartedButtonProps) => {
   const handleScrollToPricing = () => {
-    setTimeout(() => {
-      const pricingSection = document.getElementById("pricing");
-      if (pricingSection) {
-        pricingSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 0);
+    const pricingSection = document.getElementById("pricing");
+    if (pricingSection) {
+      pricingSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
 
   return (
-    <div className="flex flex-col font-bold xs:flex-row items-center gap-y-4 gap-x-4">
+    <div className="flex flex-row items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto">
       <button
+        type="button"
         onClick={handleScrollToPricing}
-        /* FIX: Removed transition-all. 
-           Used transition-[transform,shadow,opacity] to keep the button hover 
-           effects smooth without animating the theme color swap.
-        */
-        className={`my-3 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 
-             text-sm sm:text-base md:text-lg font-medium 
-             bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] 
-             shadow-md hover:bg-[var(--color-brand-hover)] hover:shadow-lg 
-             transition-[transform,shadow,opacity,filter] duration-300 group`}
+        className="btn-brand-pill h-11 sm:h-12 px-5 sm:px-6 type-body font-medium hover:bg-[var(--color-brand-hover)] active:scale-[0.96] transition-[transform,background-color] inline-flex items-center justify-center gap-1.5 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
       >
         {children || (
           <>
-            Get started for free
-            <ArrowRightIcon className="w-5 h-5 ml-1 transition-transform duration-200 group-hover:translate-x-1" />
+            <span>Start selling free</span>
+            <ArrowRightIcon
+              className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+              strokeWidth={1.75}
+            />
           </>
         )}
       </button>
 
-      <Link href="/signin">
-        <div
-          /* FIX: Removed transition-all.
-             Targeted specific properties for the hover border/shadow effect.
-          */
-          className={`my-3 inline-flex items-center justify-center rounded-full px-6 py-3
-               text-sm sm:text-base md:text-lg font-medium
-               border border-[var(--color-border-default)] 
-               text-black bg-white
-               hover:border-[var(--color-brand-primary)] 
-               transition-[border-color,shadow,transform,box-shadow] duration-300 shadow-sm hover:shadow-md`}
-        >
-          Sign in
-        </div>
+      <Link
+        href="/signin"
+        className="pill-control h-11 sm:h-12 px-5 sm:px-6 type-body font-medium text-ink hover:bg-[var(--color-canvas-mist)] active:scale-[0.96] transition-[transform,background-color] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+      >
+        Sign in
       </Link>
     </div>
   );

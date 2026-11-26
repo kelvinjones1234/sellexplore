@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, Loader2Icon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
+import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import {
   getOrderByIdAction,
+  refundOrderAction,
   updateOrderStatusAction,
 } from "@/src/actions/order.actions";
 import { useToast } from "@/src/context/ToastContext";
@@ -109,7 +110,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<
-    "cancel" | "fulfill" | null
+    "cancel" | "fulfill" | "refund" | null
   >(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -175,6 +176,34 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
     [order, router, showToast],
   );
 
+  const handleRefund = useCallback(async () => {
+    if (!order) return;
+    if (
+      !window.confirm(
+        "Refund this order? The reserved stock will be returned to your catalog.",
+      )
+    ) {
+      return;
+    }
+    try {
+      setActionLoading("refund");
+      await refundOrderAction(order.id);
+      setOrder((prev) =>
+        prev ? { ...prev, paymentStatus: "refunded" } : null,
+      );
+      showToast("Order refunded", "Payment status changed to refunded", "success");
+      router.refresh();
+    } catch (err: unknown) {
+      showToast(
+        "Couldn't refund order",
+        (err instanceof Error ? err.message : null) || "Please try again",
+        "error",
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  }, [order, router, showToast]);
+
   if (loading) {
     return <PageLoader message="Loading order..." />;
   }
@@ -205,6 +234,8 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
 
   const orderRef = order.reference || order.id.slice(0, 8);
   const isPaid = order.paymentStatus === "paid";
+  const isRefunded = order.paymentStatus === "refunded";
+  const isPod = order.paymentMethod === "cash_on_delivery";
   const status = statusMeta[order.status] ?? statusMeta.pending;
   const hasDiscount = parseFloat(order.discount) > 0;
   const orderLink =
@@ -259,7 +290,13 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                 <CalendarIcon className="w-3.5 h-3.5" />
                 {formatDate(order.createdAt)}
               </p>
+              {isPod && (
+                <span className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
+                  Cash on delivery
+                </span>
+              )}
             </div>
+            <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => copyToClipboard(orderLink, "Order link")}
               className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-text-secondary)] border border-[var(--color-border-strong)] rounded-lg hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
@@ -267,6 +304,22 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
               <ExternalLinkIcon className="w-3.5 h-3.5" />
               Copy link
             </button>
+            {isPaid && !isRefunded && (
+              <button
+                onClick={handleRefund}
+                disabled={actionLoading === "refund"}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-60 transition-colors"
+              >
+                {actionLoading === "refund" ? (
+                  "Refunding..."
+                ) : (
+                  <>
+                    <XCircleIcon className="w-3.5 h-3.5" />
+                    Refund
+                  </>
+                )}
+              </button>
+            )}
             <a
               href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
               className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)] rounded-lg hover:bg-[var(--color-brand-primary)]/5 transition-colors"
@@ -274,6 +327,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
               <FileTextIcon className="w-3.5 h-3.5" />
               Download invoice
             </a>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
@@ -343,13 +397,23 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                   </span>
                   <span
                     className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                      isPaid ? "text-emerald-700" : "text-red-600"
+                      isRefunded
+                        ? "text-gray-600"
+                        : isPaid
+                          ? "text-emerald-700"
+                          : "text-red-600"
                     }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${isPaid ? "bg-emerald-500" : "bg-red-500"}`}
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isRefunded
+                          ? "bg-gray-400"
+                          : isPaid
+                            ? "bg-emerald-500"
+                            : "bg-red-500"
+                      }`}
                     />
-                    {isPaid ? "Paid" : "Unpaid"}
+                    {isRefunded ? "Refunded" : isPaid ? "Paid" : "Unpaid"}
                   </span>
                 </div>
 
@@ -464,9 +528,13 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                     icon={CreditCardIcon}
                     label="Provider"
                     value={
-                      <span className="capitalize">
-                        {order.paymentProvider || "Paystack"}
-                      </span>
+                      isPod ? (
+                        <span className="capitalize">Cash on delivery</span>
+                      ) : (
+                        <span className="capitalize">
+                          {order.paymentProvider || "Paystack"}
+                        </span>
+                      )
                     }
                   />
                   {order.reference && (
@@ -517,11 +585,13 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                 className="flex-1 sm:flex-none h-11 px-4 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 active:scale-[0.98] transition-all disabled:opacity-60"
               >
                 {actionLoading === "cancel" ? (
-                  <Loader2Icon className="w-4 h-4 animate-spin" />
+                  "Cancelling..."
                 ) : (
-                  <XCircleIcon className="w-4 h-4" />
+                  <>
+                    <XCircleIcon className="w-4 h-4" />
+                    Cancel order
+                  </>
                 )}
-                Cancel order
               </button>
               <button
                 onClick={() => updateOrderStatus("fulfilled")}
@@ -529,11 +599,13 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                 className="flex-1 sm:flex-none h-11 px-5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all disabled:opacity-60"
               >
                 {actionLoading === "fulfill" ? (
-                  <Loader2Icon className="w-4 h-4 animate-spin" />
+                  "Updating..."
                 ) : (
-                  <CheckCircle2Icon className="w-4 h-4" />
+                  <>
+                    <CheckCircle2Icon className="w-4 h-4" />
+                    Mark fulfilled
+                  </>
                 )}
-                Mark fulfilled
               </button>
             </div>
           </div>

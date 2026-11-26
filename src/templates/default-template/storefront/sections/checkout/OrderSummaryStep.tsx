@@ -2,7 +2,7 @@
 
 import React from "react";
 import PaystackButton from "./PaystackButton";
-import { CustomerForm } from "./types";
+import { CustomerForm, PaymentMethodOption } from "./types";
 import { formatNaira } from "../../../shared/product";
 
 interface OrderSummaryStepProps {
@@ -12,10 +12,13 @@ interface OrderSummaryStepProps {
   total: number;
   customer: CustomerForm;
   orderNotes: string;
+  paymentMethod: PaymentMethodOption;
+  onPaymentMethodChange: (method: PaymentMethodOption) => void;
   onBack: () => void;
   onPaymentSuccess: (reference: string) => void;
   onPaymentClose: () => void;
   onPaymentError: (message: string) => void;
+  onPlacePodOrder: () => void;
   onInitializePayment?: () => Promise<string>;
 }
 
@@ -26,10 +29,13 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
   total,
   customer,
   orderNotes,
+  paymentMethod,
+  onPaymentMethodChange,
   onBack,
   onPaymentSuccess,
   onPaymentClose,
   onPaymentError,
+  onPlacePodOrder,
   onInitializePayment,
 }) => {
   const metadata = {
@@ -72,6 +78,47 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
         </div>
       </dl>
 
+      {/* ─── Payment method ─────────────────────────────────────── */}
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          Payment method
+        </p>
+        <label className="flex items-center gap-3 p-3 border border-[var(--color-border-default)] rounded-xl cursor-pointer hover:border-[var(--color-brand-primary)]/50 transition-colors">
+          <input
+            type="radio"
+            name="paymentMethod"
+            checked={paymentMethod === "online"}
+            onChange={() => onPaymentMethodChange("online")}
+            className="w-4 h-4 text-[var(--color-brand-primary)] border-[var(--color-border-strong)] focus:ring-[var(--color-brand-primary)]"
+          />
+          <div>
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">
+              Pay online now
+            </p>
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Secure card / bank / transfer via Paystack
+            </p>
+          </div>
+        </label>
+        <label className="flex items-center gap-3 p-3 border border-[var(--color-border-default)] rounded-xl cursor-pointer hover:border-[var(--color-brand-primary)]/50 transition-colors">
+          <input
+            type="radio"
+            name="paymentMethod"
+            checked={paymentMethod === "cash_on_delivery"}
+            onChange={() => onPaymentMethodChange("cash_on_delivery")}
+            className="w-4 h-4 text-[var(--color-brand-primary)] border-[var(--color-border-strong)] focus:ring-[var(--color-brand-primary)]"
+          />
+          <div>
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">
+              Pay on delivery
+            </p>
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Pay cash when your order is delivered
+            </p>
+          </div>
+        </label>
+      </div>
+
       <div className="flex gap-3">
         <button
           onClick={onBack}
@@ -79,18 +126,28 @@ const OrderSummaryStep: React.FC<OrderSummaryStepProps> = ({
         >
           Back
         </button>
-        <PaystackButton
-          email={customer.email || "customer@example.com"}
-          amount={Math.round(total * 100)}
-          className="flex-1 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90 transition-opacity disabled:opacity-50"
-          metadata={metadata}
-          initializeTransaction={onInitializePayment}
-          onSuccess={(resp) => onPaymentSuccess(resp.reference)}
-          onClose={onPaymentClose}
-          onError={onPaymentError}
-        >
-          Pay & Place Order
-        </PaystackButton>
+        {paymentMethod === "online" ? (
+          <PaystackButton
+            email={customer.email || "customer@example.com"}
+            amount={Math.round(total * 100)}
+            className="flex-1 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90 transition-opacity disabled:opacity-50"
+            metadata={metadata}
+            initializeTransaction={onInitializePayment}
+            onSuccess={(resp) => onPaymentSuccess(resp.reference)}
+            onClose={onPaymentClose}
+            onError={onPaymentError}
+          >
+            Pay & Place Order
+          </PaystackButton>
+        ) : (
+          <button
+            type="button"
+            onClick={onPlacePodOrder}
+            className="flex-1 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            Place Order — Pay on Delivery
+          </button>
+        )}
       </div>
     </div>
   );

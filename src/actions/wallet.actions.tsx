@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
+import { hashSecret, verifySecret } from "@/src/lib/auth/password";
 import { errorMessage } from "@/src/lib/error-message";
 import { getPlatformCommission } from "@/src/lib/platform";
 import {
@@ -11,7 +12,6 @@ import {
   listBanks,
   resolveAccountNumber,
 } from "@/src/lib/paystack/paystack";
-import bcrypt from "bcryptjs";
 
 // ----------------------------------------------------------------------
 // Helpers
@@ -87,7 +87,7 @@ async function verifyPin(storeId: string, pin: string, walletId: string) {
     );
   }
 
-  const ok = await bcrypt.compare(pin, wallet.pinHash);
+  const ok = await verifySecret(pin, wallet.pinHash);
   if (!ok) {
     const attempts = wallet.attempts + 1;
     await prisma.wallet.update({
@@ -191,7 +191,7 @@ export async function setupWalletAction(input: {
       throw new Error("Your wallet is already set up.");
     }
 
-    const pinHash = await bcrypt.hash(input.pin, 12);
+    const pinHash = await hashSecret(input.pin);
 
     await prisma.wallet.update({
       where: { id: wallet.id },
@@ -248,7 +248,7 @@ export async function changePinAction(input: {
 
     await prisma.wallet.update({
       where: { id: wallet.id },
-      data: { pinHash: await bcrypt.hash(input.new_pin, 12) },
+      data: { pinHash: await hashSecret(input.new_pin) },
     });
 
     return { success: true, message: "PIN changed successfully." };

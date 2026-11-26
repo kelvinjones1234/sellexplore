@@ -1,13 +1,24 @@
-import React from "react";
+import type { Metadata } from "next";
+import { getSetupProgressAction } from "@/src/actions/getStarted.actions";
 import GetStartedView from "./components/GetStartedPage";
 
-const GetStarted = () => {
+export const metadata: Metadata = {
+  title: "Get Started",
+};
+
+const GetStarted = async () => {
+  const res = await getSetupProgressAction();
+
   return (
-    <div>
-      <GetStartedView />
-    </div>
+    <GetStartedView
+      initialData={res.success ? (res.data ?? null) : null}
+      initialError={
+        res.success
+          ? null
+          : (res.error ?? "Unable to load your store setup checklist.")
+      }
+    />
   );
 };
 
 export default GetStarted;
- 

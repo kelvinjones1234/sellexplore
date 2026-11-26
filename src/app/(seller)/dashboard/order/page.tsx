@@ -1,12 +1,18 @@
-import React from 'react'
-import OrdersPage from './components/OrdersPage'
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import PageLoader from "@/src/components/PageLoader";
+import OrdersPage from "./components/OrdersPage";
+
+export const metadata: Metadata = {
+  title: "Orders",
+};
 
 const OrderPage = () => {
   return (
-    <div>
+    <Suspense fallback={<PageLoader message="Loading orders..." />}>
       <OrdersPage />
-    </div>
-  )
-}
+    </Suspense>
+  );
+};
 
-export default OrderPage
+export default OrderPage;

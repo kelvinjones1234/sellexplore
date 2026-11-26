@@ -1,87 +1,74 @@
 // src/app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { hash } from "bcryptjs";
 import { prisma } from "@/src/lib/prisma";
-
-// Simple in-memory rate limiter (per IP) for the public registration endpoint.
-// Suitable for a single-instance deployment; replace with a shared store
-// (Upstash/Redis) when running multiple instances.
-const REGISTER_MAX = 10; // attempts per window
-const REGISTER_WINDOW_MS = 60_000;
-
-const registerAttempts = new Map<string, number[]>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const windowStart = now - REGISTER_WINDOW_MS;
-  const timestamps = (registerAttempts.get(ip) || []).filter(
-    (t) => t > windowStart,
-  );
-
-  if (timestamps.length >= REGISTER_MAX) {
-    registerAttempts.set(ip, timestamps);
-    return true;
-  }
-
-  timestamps.push(now);
-  registerAttempts.set(ip, timestamps);
-  return false;
-}
+import { RATE_LIMITS } from "@/src/lib/auth/config";
+import { hashPassword } from "@/src/lib/auth/password";
+import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
+import {
+  isValidEmail,
+  normalizeEmail,
+  validateFullName,
+  validatePassword,
+} from "@/src/lib/auth/validation";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown";
+    const ip = getClientIp(req.headers);
+    const rate = checkRateLimit(
+      "auth:register",
+      ip,
+      RATE_LIMITS.registerIp.max,
+      RATE_LIMITS.registerIp.windowMs,
+    );
 
-    if (isRateLimited(ip)) {
+    if (!rate.allowed) {
       return NextResponse.json(
         { message: "Too many attempts. Please try again later." },
-        { status: 429 },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        },
       );
     }
 
     const body = await req.json();
 
-    // Validation
-    const email = String(body.email ?? "")
-      .trim()
-      .toLowerCase();
-    const password = body.password as string;
-    const full_name = body.full_name as string;
+    const email = normalizeEmail(body.email);
+    const password = typeof body.password === "string" ? body.password : "";
+    const nameCheck = validateFullName(body.full_name);
 
-    if (!email || !password || !full_name) {
+    if (!email || !password || !String(body.full_name ?? "").trim()) {
       return NextResponse.json(
         { message: "All fields are required." },
         { status: 400 },
       );
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       return NextResponse.json(
         { message: "Enter a valid email address." },
         { status: 400 },
       );
     }
 
-    if (String(password).length < 8) {
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) {
       return NextResponse.json(
-        { message: "Password must be at least 8 characters." },
+        { message: passwordCheck.error },
         { status: 400 },
       );
     }
 
-    if (String(full_name).trim().length < 2) {
+    if (!nameCheck.valid) {
       return NextResponse.json(
-        { message: "Enter your full name." },
+        { message: nameCheck.error },
         { status: 400 },
       );
     }
 
-    // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email },
+      select: { id: true },
     });
 
     if (existingUser) {
@@ -91,16 +78,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Hash password
-    const hashedPassword = await hash(password, 12);
+    const hashedPassword = await hashPassword(password);
 
-    // Create user
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
-        name: full_name,
+        name: nameCheck.value,
       },
+      select: { id: true },
     });
 
     return NextResponse.json(
@@ -110,9 +96,19 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 },
     );
-  } catch (error) {
-    console.error(error);
+  } catch (error: unknown) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+    if (code === "P2002") {
+      return NextResponse.json(
+        { message: "Email is already registered." },
+        { status: 409 },
+      );
+    }
 
+    console.error(error);
     return NextResponse.json(
       { message: "Internal Server Error" },
       { status: 500 },

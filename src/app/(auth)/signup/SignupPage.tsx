@@ -1,13 +1,37 @@
-// src/app/authentication/register/Main.tsx
 "use client";
 
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { EyeOffIcon, EyeIcon } from "../../../components/icons";
 
-import FloatingLabelInput from "../../../components/FloatingLabelInput";
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  EyeIcon,
+  EyeOffIcon,
+  Loader2Icon,
+} from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { useToast } from "@/src/context/ToastContext";
+import { PASSWORD_MIN_LENGTH } from "@/src/lib/auth/constants";
+import {
+  isValidEmail,
+  normalizeEmail,
+  validateFullName,
+  validatePassword,
+} from "@/src/lib/auth/validation";
+import AuthShell from "../components/AuthShell";
+
+const subscribeHydration = () => () => {};
+
+interface SignupFieldErrors {
+  fullName?: string;
+  email?: string;
+  password?: string;
+  form?: string;
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -18,16 +42,56 @@ export default function SignupPage() {
     email: "",
     password: "",
   });
-
+  const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const isHydrated = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+
+  const passwordReady =
+    formData.password.length >= PASSWORD_MIN_LENGTH &&
+    formData.password.trim().length > 0;
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      [name]: undefined,
+      form: undefined,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nameCheck = validateFullName(formData.fullName);
+    if (!nameCheck.valid) {
+      setFieldErrors({ fullName: nameCheck.error });
+      showToast("Registration Failed", nameCheck.error, "error");
+      return;
+    }
+
+    const email = normalizeEmail(formData.email);
+    if (!isValidEmail(email)) {
+      const msg = "Enter a valid email address.";
+      setFieldErrors({ email: msg });
+      showToast("Registration Failed", msg, "error");
+      return;
+    }
+
+    const passwordCheck = validatePassword(formData.password);
+    if (!passwordCheck.valid) {
+      setFieldErrors({ password: passwordCheck.error });
+      showToast("Registration Failed", passwordCheck.error, "error");
+      return;
+    }
+
+    setFieldErrors({});
     setIsLoading(true);
 
     try {
@@ -35,9 +99,9 @@ export default function SignupPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: formData.email.trim().toLowerCase(),
+          email,
           password: formData.password,
-          full_name: formData.fullName,
+          full_name: nameCheck.value,
         }),
       });
 
@@ -47,174 +111,193 @@ export default function SignupPage() {
         throw new Error(data.message || "Something went wrong");
       }
 
-      showToast(
-        "Account Created!",
-        "Redirecting you to onboarding...",
-        "success",
-      );
+      const signInResult = await signIn("credentials", {
+        redirect: false,
+        email,
+        password: formData.password,
+      });
 
-      setTimeout(() => {
-        // Redirect to onboarding page
+      if (signInResult?.error) {
+        showToast(
+          "Account Created!",
+          "Please sign in to set up your store.",
+          "success",
+        );
+        router.push("/signin");
+      } else {
+        showToast(
+          "Account Created!",
+          "Redirecting you to onboarding...",
+          "success",
+        );
+        router.refresh();
         router.push("/onboarding");
-      }, 1500);
+      }
     } catch (err: unknown) {
-      showToast(
-        "Registration Failed",
-        err instanceof Error ? err.message : "Something went wrong",
-        "error",
-      );
+      const message =
+        err instanceof Error ? err.message : "Something went wrong";
+      setFieldErrors({ form: message });
+      showToast("Registration Failed", message, "error");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-background">
-      {/* Left Pane - Marketing/Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-surface-container-low overflow-hidden items-center justify-center p-12">
-        <div className="absolute top-0 left-0 w-full h-full bg-linear-to-br from-primary/10 via-transparent to-secondary/10 opacity-50"></div>
-
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-primary/20 rounded-full blur-[100px] -z-10"></div>
-        <div className="absolute bottom-12 -right-12 w-64 h-64 bg-secondary/20 rounded-full blur-[80px] -z-10"></div>
-
-        <div className="relative z-10 max-w-md text-left">
-          <h1 className="text-4xl font-headline font-bold text-on-surface leading-tight mb-6">
-            Master your business. <br />
-            <span className="text-gradient">Zero stress.</span>
+    <AuthShell variant="signup">
+      <div>
+        <div>
+          <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-black text-balance">
+            Create your account
           </h1>
-          <p className="text-on-surface-variant text-lg leading-relaxed mb-8">
-            Join thousands of sellers securely managing their stores, locking
-            away funds, and tracking inventory seamlessly.
+          <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[#6e6a68] text-pretty">
+            Launch your free storefront in under 5 minutes.
           </p>
-
-          <div className="glass-card p-6 mt-12 w-80 transform -rotate-2">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary/10 dark:bg-primary/20 rounded-full flex items-center justify-center text-primary">
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <div>
-                <p className="font-bold text-on-surface text-sm">
-                  Seller Secured
-                </p>
-                <p className="text-xs text-on-surface-variant">
-                  PCI DSS Compliant Infrastructure
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
-      </div>
 
-      {/* Right Pane - Registration Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center pt-16 p-6 sm:p-12">
-        <div className="w-full max-w-md space-y-8">
-          <div className="text-center lg:text-left">
-            <h2 className="text-2xl sm:text-3xl font-headline font-bold text-on-surface">
-              Create your account
-            </h2>
-            <p className="text-sm text-on-surface-variant mt-2">
-              Get started in less than 2 minutes.
-            </p>
+        {fieldErrors.form && (
+          <div
+            role="alert"
+            className="mt-5 rounded-[14px] bg-[#fef2f2] border border-[#c83232]/20 px-3.5 py-2.5 flex items-start gap-2 text-[13px] font-medium tracking-[-0.01em] text-[#c83232]"
+          >
+            <AlertCircleIcon
+              className="w-4 h-4 shrink-0 mt-0.5"
+              strokeWidth={1.75}
+            />
+            <span>{fieldErrors.form}</span>
           </div>
+        )}
 
-          <form onSubmit={handleSubmit} className="space-y-5 mt-8">
-            <div className="grid grid-cols-1 gap-5">
+        <form
+          method="post"
+          onSubmit={handleSubmit}
+          noValidate
+          className="mt-6 space-y-4"
+        >
+          <FloatingLabelInput
+            type="text"
+            name="fullName"
+            autoComplete="name"
+            required
+            disabled={isLoading}
+            value={formData.fullName}
+            onChange={handleChange}
+            placeholder="Full Name"
+            error={fieldErrors.fullName}
+          />
+
+          <FloatingLabelInput
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            disabled={isLoading}
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="Email Address"
+            error={fieldErrors.email}
+          />
+
+          <div>
+            <div className="relative">
               <FloatingLabelInput
-                type="text"
-                name="fullName"
-                value={formData.fullName}
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete="new-password"
+                required
+                disabled={isLoading}
+                value={formData.password}
                 onChange={handleChange}
-                placeholder="Full Name"
+                placeholder="Secure Password"
+                error={fieldErrors.password}
+                className="pr-12"
               />
-
-              <FloatingLabelInput
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="Email Address"
-              />
-
-              <div className="relative">
-                <FloatingLabelInput
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Secure Password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary focus:outline-none transition-colors z-10"
-                >
-                  {showPassword ? (
-                    <EyeOffIcon className="w-5 h-5" />
-                  ) : (
-                    <EyeIcon className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={isLoading}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute right-1.5 top-6 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-[#6e6a68] hover:text-black active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
+              >
+                <span className="relative w-[18px] h-[18px]">
+                  <EyeIcon
+                    aria-hidden="true"
+                    strokeWidth={1.6}
+                    className={`absolute inset-0 w-[18px] h-[18px] transition-[opacity,transform,filter] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-opacity motion-reduce:scale-100 motion-reduce:blur-0 ${
+                      showPassword
+                        ? "opacity-0 scale-[0.25] blur-[4px]"
+                        : "opacity-100 scale-100 blur-0"
+                    }`}
+                  />
+                  <EyeOffIcon
+                    aria-hidden="true"
+                    strokeWidth={1.6}
+                    className={`absolute inset-0 w-[18px] h-[18px] transition-[opacity,transform,filter] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-opacity motion-reduce:scale-100 motion-reduce:blur-0 ${
+                      showPassword
+                        ? "opacity-100 scale-100 blur-0"
+                        : "opacity-0 scale-[0.25] blur-[4px]"
+                    }`}
+                  />
+                </span>
+              </button>
             </div>
 
+            {/* Password readiness indicator */}
+            <div className="mt-2 flex items-center justify-between gap-2 text-[12px] tracking-[-0.01em]">
+              {passwordReady ? (
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#16794f]">
+                  <CheckCircle2Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>Password strength looks good</span>
+                </span>
+              ) : (
+                <span className="text-[#6e6a68]">
+                  At least {PASSWORD_MIN_LENGTH} characters
+                </span>
+              )}
+              <span className="tabular-nums text-[#787574]">
+                {Math.min(formData.password.length, PASSWORD_MIN_LENGTH)}/
+                {PASSWORD_MIN_LENGTH}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-2">
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full bg-[var(--color-brand-primary)] px-8 py-4 rounded-full font-headline font-bold text-lg hover:-translate-y-0.5 transition-transform shadow-xl shadow-primary/20 mt-4 disabled:opacity-70 disabled:hover:translate-y-0 flex justify-center items-center gap-2"
+              disabled={isLoading || !isHydrated}
+              className="w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
             >
               {isLoading ? (
                 <>
-                  <svg
-                    className="animate-spin h-5 w-5"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Creating Account...
+                  <Loader2Icon
+                    className="w-4 h-4 animate-spin"
+                    strokeWidth={1.75}
+                  />
+                  <span>Creating account...</span>
                 </>
-              ) : ( 
-                "Create Account"
+              ) : (
+                <>
+                  <span>Create account</span>
+                  <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
+                </>
               )}
             </button>
-          </form>
+          </div>
+        </form>
 
-          <p className="text-center text-sm text-on-surface-variant mt-8 font-body">
-            Already have an account?{" "}
+        <div className="mt-6 pt-5 border-t border-[#ebebeb] text-center">
+          <p className="text-[13px] font-normal tracking-[-0.01em] text-[#6e6a68]">
+            Already selling on SellExplore?{" "}
             <Link
               href="/signin"
-              className="font-bold text-primary hover:text-primary-container transition-colors"
+              className="font-medium text-black hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
             >
-              Sign In
+              Sign in
             </Link>
           </p>
         </div>
       </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { submitNameAction } from "@/src/actions/verification.actions";
 
-import { AlertTriangleIcon, ArrowRightIcon, Loader2Icon, UserIcon } from "@/src/components/icons";
+import { AlertTriangleIcon, ArrowRightIcon, UserIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -137,10 +137,7 @@ const NameScreen: React.FC<NameScreenProps> = ({
           className="w-full mt-8 py-3 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] shadow-lg shadow-[var(--color-brand-primary)]/20 rounded-xl font-medium hover:bg-[var(--color-brand-hover)] transition-all active:scale-95 disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center gap-2"
         >
           {loading ? (
-            <>
-              <Loader2Icon className="w-5 h-5 animate-spin" />
-              <span>Verifying...</span>
-            </>
+            <span>Verifying...</span>
           ) : (
             <>
               <span>Continue</span>

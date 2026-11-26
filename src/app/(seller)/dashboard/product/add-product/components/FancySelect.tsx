@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
-import { PlusIcon, SearchIcon } from "@/src/components/icons";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  PlusIcon,
+  SearchIcon,
+  XIcon,
+} from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import CreateCategoryModal from "./CreateCategoryModal";
 
-// Simplified interface without the generic type to fix the IntrinsicAttributes error
 export interface FancySelectProps {
   name: string;
   options: { label: string; value: string; options?: string[] }[];
@@ -15,6 +21,8 @@ export interface FancySelectProps {
   margin?: string;
   disabled?: boolean;
   error?: string;
+  /** When set, the trigger renders with a floating label, matching FloatingLabelInput. */
+  floatingLabel?: string;
 }
 
 export default function FancySelect({
@@ -27,11 +35,39 @@ export default function FancySelect({
   margin,
   disabled = false,
   error,
+  floatingLabel,
 }: FancySelectProps) {
   const [open, setOpen] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalSession, setModalSession] = useState(0);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
 
   const filtered = options.filter((opt) =>
     opt.label.toLowerCase().includes(search.toLowerCase()),
@@ -39,126 +75,186 @@ export default function FancySelect({
 
   const selectedLabel = options.find((opt) => opt.value === value)?.label || "";
 
-  const handleCreateCategory = (name: string, image: File | null) => {
+  const handleCreateCategory = (catName: string, image: File | null) => {
     if (onCreateCategory) {
-      onCreateCategory(name, image);
+      onCreateCategory(catName, image);
     }
   };
 
   return (
-    <div className={`relative ${margin || "mb-3"}`}>
-      {error && <p className="text-[var(--color-danger)] text-sm mt-1">{error}</p>}
-      <div
-        className={`relative border border-[var(--color-border-strong)] rounded-lg ${
-          error
-            ? "border-[var(--color-danger)]"
-            : isFocused
-              ? "border-[var(--color-brand-primary)]"
-              : "border-[var(--color-border-default)]"
-        }`}
-      >
-        {/* Trigger */}
+    <div ref={wrapperRef} className={`relative ${margin ?? ""}`}>
+      {floatingLabel ? (
         <button
           type="button"
           id={name}
-          onClick={() => !disabled && setOpen(!open)}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          aria-label={floatingLabel}
+          onClick={() => !disabled && setOpen((prev) => !prev)}
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className={`block w-full h-[3.2rem] pt-6 pl-4 pr-10 pb-2 bg-transparent rounded-lg outline-none text-left cursor-pointer ${
-            disabled ? "opacity-70 cursor-not-allowed" : ""
+          className={`relative w-full h-12 px-4 pr-3 rounded-lg border bg-[var(--color-bg-primary)] text-left flex items-center justify-between gap-2 transition-colors duration-200 outline-none ${
+            error
+              ? "border-[var(--color-danger)]"
+              : open
+                ? "border-[var(--color-brand-primary)]"
+                : "border-[var(--color-border-strong)] hover:border-[var(--color-text-muted)] focus-visible:border-[var(--color-brand-primary)]"
+          } ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+        >
+          <span
+            className={`block flex-1 min-w-0 truncate text-sm text-[var(--color-text-primary)] ${
+              selectedLabel ? "pt-5" : ""
+            }`}
+          >
+            {selectedLabel}
+          </span>
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-4 top-1/2 origin-top-left select-none text-sm leading-none transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
+              open || selectedLabel
+                ? "-translate-y-[18px] scale-[0.78] font-medium"
+                : "-translate-y-1/2 scale-100"
+            } ${
+              error
+                ? "text-[var(--color-danger)]"
+                : open
+                  ? "text-[var(--color-brand-primary)]"
+                  : "text-[var(--color-text-secondary)]"
+            }`}
+          >
+            {floatingLabel}
+          </span>
+          <ChevronDownIcon
+            strokeWidth={1.6}
+            className={`w-4 h-4 shrink-0 text-[var(--color-text-secondary)] transition-transform duration-150 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+      ) : (
+      <button
+        type="button"
+        id={name}
+        onClick={() => !disabled && setOpen((prev) => !prev)}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`w-full h-10 px-3 rounded-[10px] border text-left flex items-center justify-between gap-2 transition-[background-color,border-color,box-shadow] duration-150 focus:outline-none ${
+          error
+            ? "bg-[var(--dash-surface-subtle)] border-[var(--dash-danger)] focus:ring-2 focus:ring-[var(--dash-danger)]/15"
+            : open
+              ? "bg-[var(--dash-surface)] border-[var(--dash-brand)] ring-2 ring-[var(--dash-brand)]/15"
+              : "bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface)] border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15"
+        } ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+      >
+        <span
+          className={`text-[16px] sm:text-[14px] truncate ${
+            selectedLabel
+              ? "text-[var(--dash-ink)]"
+              : "text-[var(--dash-ink-muted)]"
           }`}
         >
-          <span>{selectedLabel || ""}</span>
-        </button>
+          {selectedLabel || placeholder}
+        </span>
+        <ChevronDownIcon
+          strokeWidth={1.6}
+          className={`w-4 h-4 shrink-0 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      )}
 
-        {/* Floating Label */}
-        <label
-          htmlFor={name}
-          className={`absolute duration-300 transform ${
-            isFocused || value || open
-              ? "text-xs top-3 scale-75 -translate-y-1 z-10"
-              : "text-sm text-[var(--color-text-secondary)] top-1/2 -translate-y-1/2"
-          } left-4 origin-[0] pointer-events-none`}
+      {error && (
+        <p className="text-[12px] text-[var(--dash-danger)] mt-1">{error}</p>
+      )}
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 mt-1.5 z-30 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden"
         >
-          {placeholder}
-        </label>
-
-        {/* Dropdown Arrow */}
-        <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
-          <svg
-            className="w-5 h-5 text-[var(--color-text-secondary)]"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </div>
-
-        {/* Dropdown */}
-        {open && (
-          <div className="absolute mt-1 w-full bg-[var(--color-bg-surface)] border-[var(--color-border-default)] border rounded-lg shadow-lg z-10">
-            {/* Search bar */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border-strong)]">
-              <SearchIcon className="h-4 w-4 text-[var(--color-text-secondary)]" />
-              <input
-                type="text"
-                placeholder="Search for categories"
+          <div className="p-2 border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+            <div className="relative">
+              <FloatingLabelInput
+                type="search"
+                name={`${name}-search`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full outline-none text-sm bg-transparent"
+                placeholder="Search"
+                aria-label="Search options"
+                icon={<SearchIcon strokeWidth={1.6} />}
+                className="pr-9 [&::-webkit-search-cancel-button]:hidden"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
+                >
+                  <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              )}
             </div>
+          </div>
 
-            {/* Options */}
-            <div className="max-h-48 overflow-y-auto">
-              {filtered.length > 0 ? (
-                filtered.map((opt) => (
+          <div className="max-h-48 overflow-y-auto p-1">
+            {filtered.length > 0 ? (
+              filtered.map((opt) => {
+                const isSelected = value === opt.value;
+                return (
                   <button
                     key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => {
                       onChange(opt.value);
                       setOpen(false);
+                      setSearch("");
                     }}
-                    className={`w-full text-left px-3 py-2 text-sm cursor-pointer hover:bg-[var(--color-bg-secondary)] ${
-                      value === opt.value ? "font-medium" : ""
+                    className={`w-full flex items-center justify-between gap-2 text-left px-2.5 py-2 rounded-[8px] text-[13px] transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-ink)] font-medium"
+                        : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
-                    {opt.label}
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && (
+                      <CheckIcon
+                        className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
+                        strokeWidth={2}
+                      />
+                    )}
                   </button>
-                ))
-              ) : (
-                <p className="px-3 py-2 text-sm text-[var(--color-text-secondary)]">
-                  No results
-                </p>
-              )}
-            </div>
-
-            {/* Add new category */}
-            {onCreateCategory && (
-              <button
-                onClick={() => {
-                  setIsModalOpen(true);
-                  setOpen(false);
-                }}
-                className="w-full px-3 py-2 text-sm cursor-pointer hover:text-[var(--color-brand-hover)] text-[var(--color-brand-primary)] font-medium border-t border-[var(--color-border-default)] hover:bg-[var(--color-bg-secondary)] flex items-center justify-center gap-1"
-              >
-                <PlusIcon className="h-4 w-4" /> Create new category
-              </button>
+                );
+              })
+            ) : (
+              <p className="px-3 py-3 text-center text-[12.5px] text-[var(--dash-ink-muted)]">
+                No results
+              </p>
             )}
           </div>
-        )}
-      </div>
+
+          {onCreateCategory && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalSession((s) => s + 1);
+                setIsModalOpen(true);
+                setOpen(false);
+              }}
+              className="w-full px-3 py-2.5 text-[13px] font-medium text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/60 border-t border-[var(--dash-border)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Create new category</span>
+            </button>
+          )}
+        </div>
+      )}
 
       <CreateCategoryModal
+        key={modalSession}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleCreateCategory}

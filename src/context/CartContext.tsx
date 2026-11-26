@@ -26,6 +26,7 @@ interface CartContextType {
   removeFromCart: (cartItemId: string) => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   clearCart: () => void;
+  setCartItems: (updater: (items: CartItem[]) => CartItem[]) => void;
   getCartTotal: () => number;
   getCartItemCount: () => number;
 }
@@ -140,6 +141,14 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     cartStore.set([]);
   };
 
+  // Functional update used to reconcile cart items against fresh catalog
+  // pricing/stock without rewriting the whole context API.
+  const setCartItems = (
+    updater: (items: CartItem[]) => CartItem[],
+  ) => {
+    cartStore.set(updater(cartStore.getSnapshot()));
+  };
+
   const getCartTotal = () => {
     return cart.reduce((total, item) => {
       const price = item.discount_price ?? item.price;
@@ -159,6 +168,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         removeFromCart,
         updateQuantity,
         clearCart,
+        setCartItems,
         getCartTotal,
         getCartItemCount,
       }}

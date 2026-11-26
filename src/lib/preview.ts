@@ -4,8 +4,7 @@
 // session (mirrors the existing maintenance-mode owner preview). Non-owners
 // and requests without the flag always get the live storefront.
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth";
+import { getServerAuthSession } from "@/src/lib/auth";
 
 type StoreLike = {
   ownerId: string;
@@ -30,8 +29,8 @@ export async function isPreviewRequest(
   if (previewParam !== "1") return false;
   if (!storeData) return false;
 
-  const session = await getServerSession(authOptions);
-  return !!session?.user?.id && session.user.id === storeData.ownerId;
+  const session = await getServerAuthSession();
+  return Boolean(session?.user?.id && session.user.id === storeData.ownerId);
 }
 
 /** Pick the draft (preview) or live value for a storefront field. */

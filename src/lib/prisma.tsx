@@ -1,21 +1,31 @@
 // src/lib/db.ts
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
+import { Pool } from "pg"; 
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const isLocalhost = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(
-  process.env.DATABASE_URL?.replace("postgresql://", "").split("@")[1]?.split("/")[0] ?? "",
-);
+function isLocalDatabaseUrl(urlString?: string): boolean {
+  if (!urlString) return false;
+  try {
+    const { hostname } = new URL(urlString);
+    return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
+const isLocalhost = isLocalDatabaseUrl(process.env.DATABASE_URL);
 
 const prisma =
   globalForPrisma.prisma ??
   (() => {
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
+      max: process.env.NODE_ENV === "production" ? 5 : 10,
+      connectionTimeoutMillis: 10_000,
       ...(isLocalhost
         ? {}
         : {

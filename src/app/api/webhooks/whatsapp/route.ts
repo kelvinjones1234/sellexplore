@@ -1,16 +1,15 @@
 // src/app/api/webhooks/whatsapp/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, timingSafeEqual } from "crypto";
+import { safeCompareSecret, verifyHmacSignature } from "@/src/lib/auth/tokens";
 
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("hub.mode");
   const token = request.nextUrl.searchParams.get("hub.verify_token");
   const challenge = request.nextUrl.searchParams.get("hub.challenge");
 
-  // Secret string stored in .env (WHATSAAPP_VERIFY_TOKEN).
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
-  if (mode === "subscribe" && token === verifyToken) {
+  if (mode === "subscribe" && safeCompareSecret(verifyToken, token)) {
     // Meta requires the raw challenge string returned with an HTTP 200 status.
     return new NextResponse(challenge, { status: 200 });
   }
@@ -22,20 +21,13 @@ export async function GET(request: NextRequest) {
 // basic settings page). Used to verify the X-Hub-Signature-256 header on
 // every inbound POST so forged messages are rejected.
 function isSignatureValid(request: NextRequest, rawBody: Buffer): boolean {
-  const appSecret = process.env.WHATSAPP_APP_SECRET;
-  const signature = request.headers.get("x-hub-signature-256");
-  if (!appSecret || !signature) return false;
-
-  const expected = createHmac("sha256", appSecret)
-    .update(rawBody)
-    .digest("hex");
-  const received = signature.replace(/^sha256=/, "");
-
-  const expectedBuf = Buffer.from(expected);
-  const receivedBuf = Buffer.from(received);
-  if (expectedBuf.length !== receivedBuf.length) return false;
-
-  return timingSafeEqual(expectedBuf, receivedBuf);
+  return verifyHmacSignature({
+    payload: rawBody,
+    signature: request.headers.get("x-hub-signature-256"),
+    secret: process.env.WHATSAPP_APP_SECRET,
+    algorithm: "sha256",
+    prefix: "sha256=",
+  });
 }
 
 export async function POST(request: NextRequest) {

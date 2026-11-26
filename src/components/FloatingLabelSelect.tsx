@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ChevronDownIcon } from "./icons";
 
 interface Option {
@@ -8,6 +8,7 @@ interface Option {
   label: string;
   disabled?: boolean;
   image?: string;
+  style?: React.CSSProperties;
 }
 
 interface FloatingLabelSelectProps {
@@ -65,8 +66,9 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
   const openDropdown = useCallback(() => {
     if (disabled) return;
     measurePlacement();
+    setHighlightIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setOpen(true);
-  }, [disabled, measurePlacement]);
+  }, [disabled, measurePlacement, selectedIndex]);
 
   const closeDropdown = useCallback(() => {
     setOpen(false);
@@ -86,13 +88,6 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  // Start the highlight on the current selection (or the first option)
-  useEffect(() => {
-    if (open) {
-      setHighlightIndex(selectedIndex >= 0 ? selectedIndex : 0);
-    }
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the highlighted option in view as the user arrows through the list
   useEffect(() => {
@@ -159,12 +154,12 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
   return (
     <div ref={wrapperRef} className={`relative ${margin || ""}`}>
       <div
-        className={`relative border rounded-2xl ${
+        className={`relative border rounded-lg bg-[var(--color-bg-primary)] transition-colors duration-200 ${
           error
-            ? "border-red-500"
+            ? "border-[var(--color-danger)]"
             : isFocused || open
               ? "border-[var(--color-brand-primary)]"
-              : "border-[var(--color-border-strong)]"
+              : "border-[var(--color-border-strong)] hover:border-[var(--color-text-muted)]"
         }`}
       >
         {/* Trigger */}
@@ -184,12 +179,12 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
               ? `${listId}-option-${highlightIndex}`
               : undefined
           }
-          className={`block w-full h-[3rem] pt-6 pl-4 pr-10 pb-2 bg-transparent rounded-2xl text-left text-sm ${
+          className={`block w-full h-12 pt-5 pl-4 pr-10 pb-1.5 bg-transparent rounded-lg text-left text-sm outline-none ${
             disabled ? "opacity-70 cursor-not-allowed" : ""
           }`}
         >
           {selected ? (
-            <span className="flex items-center gap-2 text-[var(--color-body)]">
+            <span className="flex items-center gap-2 text-[var(--color-text-primary)]">
               {selected.image && (
                 <img
                   src={selected.image}
@@ -197,7 +192,9 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                   className="w-5 h-5 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
                 />
               )}
-              <span className="truncate">{selected.label}</span>
+              <span className="truncate" style={selected.style}>
+                {selected.label}
+              </span>
             </span>
           ) : null}
         </button>
@@ -205,10 +202,16 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         {/* Floating label */}
         <label
           htmlFor={fieldId}
-          className={`absolute left-4 transition-all duration-200 pointer-events-none ${
+          className={`absolute left-4 top-1/2 origin-top-left pointer-events-none select-none text-sm leading-none transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors ${
             isFocused || selected || open
-              ? "text-xs top-1 text-[var(--color-brand-primary)]"
-              : "text-sm top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]"
+              ? "-translate-y-[18px] scale-[0.78] font-medium"
+              : "-translate-y-1/2 scale-100"
+          } ${
+            error
+              ? "text-[var(--color-danger)]"
+              : isFocused || open
+                ? "text-[var(--color-brand-primary)]"
+                : "text-[var(--color-text-secondary)]"
           }`}
         >
           {placeholder}
@@ -217,7 +220,7 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         {/* Chevron */}
         <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
           <ChevronDownIcon
-            className={`w-5 h-5 text-[var(--color-text-secondary)] transition-transform duration-200 ${
+            className={`w-4 h-4 text-[var(--color-text-secondary)] transition-transform duration-200 ${
               open ? "rotate-180" : ""
             }`}
           />
@@ -230,7 +233,7 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
             role="listbox"
             aria-label={placeholder}
             style={{ maxHeight }}
-            className={`absolute z-20 w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-lg overflow-y-auto ${
+            className={`absolute z-50 w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-lg overflow-y-auto ${
               openUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
             }`}
           >
@@ -270,7 +273,9 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
                         className="w-6 h-6 rounded object-cover border border-[var(--color-border-default)] flex-shrink-0"
                       />
                     )}
-                    <span className="truncate">{opt.label}</span>
+                    <span className="truncate" style={opt.style}>
+                      {opt.label}
+                    </span>
                   </button>
                 </li>
               );
@@ -279,7 +284,9 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         )}
       </div>
 
-      {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+      {error && (
+        <p className="text-[var(--color-danger)] text-sm mt-1">{error}</p>
+      )}
     </div>
   );
 };

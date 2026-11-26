@@ -1,767 +1,3 @@
-// import React from "react";
-
-// export interface IconProps extends React.SVGProps<SVGSVGElement> {
-//   strokeWidth?: number | string;
-// }
-
-// export type LucideIcon = (props: IconProps) => React.JSX.Element;
-
-// /**
-//  * BESPOKE ICON SYSTEM — v2 (PREMIUM TIER)
-//  * ─────────────────────────────────────────────────────────────
-//  * A surgically precise, cohesive iconography suite designed for
-//  * modern, high-end interfaces.
-//  *
-//  *  - 24×24 pixel-perfect grid, constant 1.5px stroke default.
-//  *  - High-Contrast Accents: Shapes are pure stroke or utilize
-//  *    exactly one fully-solid accent mark (a dot, a chip, a badge)
-//  *    to anchor the visual focal point.
-//  *  - COMMERCE Signature (`CS_PATH`): A flawless rounded square
-//  *    with a razor-sharp 45° chamfered top-right corner.
-//  *  - SYSTEM/TRUST Signature (`HX_PATH`): A mathematically perfect
-//  *    hexagon core, replacing dated gear and padlock motifs.
-//  *  - Universal standard: stroke-linecap and stroke-linejoin
-//  *    set to 'round' to soften the strict geometry.
-//  */
-
-// const CS_PATH =
-//   "M5 3 h10 l6 6 v10 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z";
-// const HX_PATH = "M12 2.5 l8.5 5 v9 l-8.5 5 l-8.5 -5 v-9 Z";
-
-// export const ArrowRightIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="4" y1="12" x2="20" y2="12" />
-//     <path d="m14 6 6 6-6 6" />
-//   </svg>
-// );
-
-// export const CameraIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" />
-//     <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-//     <circle cx="12" cy="14" r="3.5" />
-//     <circle cx="18" cy="11" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const ChevronDownIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m5 9 7 7 7-7" />
-//   </svg>
-// );
-
-// export const ChevronLeftIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m15 19-7-7 7-7" />
-//   </svg>
-// );
-
-// export const ChevronRightIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m9 19 7-7-7-7" />
-//   </svg>
-// );
-
-// export const CreditCardIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="5" width="20" height="14" rx="3" />
-//     <line x1="2" y1="10" x2="22" y2="10" />
-//     <circle cx="7" cy="15" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const EditIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M17 3.5a2.1 2.1 0 0 1 3 3L7.5 19.5 3 21l1.5-4.5Z" />
-//     <path d="m14 7 3 3" />
-//   </svg>
-// );
-
-// export const ExternalLinkIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M14 4h6v6" />
-//     <path d="M10 14 20 4" />
-//     <path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" />
-//   </svg>
-// );
-
-// export const EyeIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M2 12c3-5.5 7-8 10-8s7 2.5 10 8c-3 5.5-7 8-10 8s-7-2.5-10-8Z" />
-//     <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const EyeOffIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M10.2 10.2A2.5 2.5 0 0 0 13.8 13.8" fill="currentColor" stroke="none" />
-//     <path d="M4 4c-1.2 1.9-2 4-2 8 3 5.5 7 8 10 8 2.2 0 4.2-.7 6-1.9" />
-//     <path d="M20 20c1.2-1.9 2-4 2-8-3-5.5-7-8-10-8-2.2 0-4.2.7-6 1.9" />
-//     <line x1="3" y1="3" x2="21" y2="21" />
-//   </svg>
-// );
-
-// export const InstagramIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="5" />
-//     <circle cx="12" cy="12" r="3.5" />
-//     <circle cx="17" cy="7" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const LayoutDashboardIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="7" height="9" rx="2" />
-//     <rect x="14" y="3" width="7" height="5" rx="2" fill="currentColor" stroke="none" />
-//     <rect x="14" y="11" width="7" height="10" rx="2" />
-//     <rect x="3" y="15" width="7" height="6" rx="2" />
-//   </svg>
-// );
-
-// export const LinkedinIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="4" />
-//     <line x1="8" y1="10.5" x2="8" y2="17" />
-//     <circle cx="8" cy="7.5" r="1.25" fill="currentColor" stroke="none" />
-//     <path d="M12 17v-4a2.5 2.5 0 0 1 5 0v4" />
-//     <line x1="12" y1="10.5" x2="12" y2="17" />
-//   </svg>
-// );
-
-// export const LogOutIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M10 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-//     <path d="m15 16 5-4-5-4" />
-//     <line x1="20" y1="12" x2="8" y2="12" />
-//   </svg>
-// );
-
-// export const MapPinIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M20 10c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 0 1 16 0Z" />
-//     <circle cx="12" cy="10" r="2.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const MenuIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="4" y1="6" x2="20" y2="6" />
-//     <line x1="4" y1="12" x2="16" y2="12" />
-//     <line x1="4" y1="18" x2="20" y2="18" />
-//   </svg>
-// );
-
-// export const MoonIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-//     <circle cx="19" cy="5" r="1" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PackageIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d={CS_PATH} />
-//     <line x1="5" y1="9" x2="15" y2="9" />
-//     <rect x="15" y="6" width="3" height="3" rx="1" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const SettingsIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d={HX_PATH} />
-//     <circle cx="12" cy="12" r="3.5" />
-//     <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const ShoppingCartIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M3 4h3l2.5 10.5a2 2 0 0 0 2 1.5h8a2 2 0 0 0 2-1.5L22 7H7" />
-//     <circle cx="10" cy="20" r="1.5" fill="currentColor" stroke="none" />
-//     <circle cx="18" cy="20" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const StoreIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d={CS_PATH} />
-//     <line x1="5" y1="10" x2="16" y2="10" />
-//     <line x1="12" y1="14" x2="12" y2="21" />
-//     <circle cx="18" cy="7" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const SunIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="4" />
-//     <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-//     <path d="M12 3v2M12 19v2M21 12h-2M5 12H3M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6" />
-//   </svg>
-// );
-
-// export const TruckIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="6" width="13" height="10" rx="2" />
-//     <path d="M15 10h3l3 3v3h-2" />
-//     <circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" />
-//     <circle cx="17" cy="18" r="2" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const TwitterIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M22 4s-.7 1.8-2 3c1.5 9-9 16-17 11a10 10 0 0 0 6-2c-3.5 0-5.5-2.5-5.5-5 1 .3 2 .3 3 0-3.5-1.5-5-5-5-8 1 1 2 1 3 1-3-2-4-5-2-8 3 4 8 6 12 7-1-4 3-7 6-5 1 0 2-1 2-1z" />
-//   </svg>
-// );
-
-// export const UserIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-//     <circle cx="12" cy="7" r="4" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const UsersIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-//     <circle cx="9" cy="7" r="4" fill="currentColor" stroke="none" />
-//     <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-//     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-//   </svg>
-// );
-
-// export const XIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="5" y1="5" x2="19" y2="19" />
-//     <line x1="19" y1="5" x2="5" y2="19" />
-//   </svg>
-// );
-
-// export const AlertCircleIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <line x1="12" y1="7" x2="12" y2="13" />
-//     <circle cx="12" cy="17" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const AlertTriangleIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m12 2.5 9.7 16.8a1.7 1.7 0 0 1-1.5 2.7H3.8a1.7 1.7 0 0 1-1.5-2.7Z" />
-//     <line x1="12" y1="9" x2="12" y2="14" />
-//     <circle cx="12" cy="18" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const AlignCenterIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="4" y1="6" x2="20" y2="6" />
-//     <line x1="7" y1="12" x2="17" y2="12" />
-//     <line x1="4" y1="18" x2="20" y2="18" />
-//   </svg>
-// );
-
-// export const AlignLeftIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="4" y1="6" x2="20" y2="6" />
-//     <line x1="4" y1="12" x2="14" y2="12" />
-//     <line x1="4" y1="18" x2="20" y2="18" />
-//   </svg>
-// );
-
-// export const AlignRightIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="4" y1="6" x2="20" y2="6" />
-//     <line x1="10" y1="12" x2="20" y2="12" />
-//     <line x1="4" y1="18" x2="20" y2="18" />
-//   </svg>
-// );
-
-// export const ArrowDownLeftIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M17 7 7 17" />
-//     <path d="M17 17H7V7" />
-//   </svg>
-// );
-
-// export const ArrowLeftIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m10 6-6 6 6 6" />
-//     <line x1="20" y1="12" x2="4" y2="12" />
-//   </svg>
-// );
-
-// export const ArrowUpDownIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m21 16-4 4-4-4" />
-//     <line x1="17" y1="20" x2="17" y2="4" />
-//     <path d="m3 8 4-4 4 4" />
-//     <line x1="7" y1="4" x2="7" y2="20" />
-//   </svg>
-// );
-
-// export const ArrowUpRightIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M7 7h10v10" />
-//     <path d="M7 17 17 7" />
-//   </svg>
-// );
-
-// export const BadgeCheckIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d={HX_PATH} />
-//     <path d="m9 12 2.5 2.5 4-4.5" />
-//   </svg>
-// );
-
-// export const BanknoteIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="6" width="20" height="12" rx="3" />
-//     <circle cx="12" cy="12" r="2.5" />
-//     <circle cx="6" cy="9" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const BellIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M6 8a6 6 0 0 1 12 0c0 5 2 7 2 7H4s2-2 2-7Z" />
-//     <circle cx="12" cy="19" r="2.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const BoldIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M7 12h6.5a3.5 3.5 0 0 0 0-7H7z" />
-//     <path d="M7 12h7a4 4 0 0 1 0 8H7z" />
-//   </svg>
-// );
-
-// export const CalendarIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="5" width="18" height="16" rx="3" />
-//     <line x1="3" y1="11" x2="21" y2="11" />
-//     <line x1="8" y1="3" x2="8" y2="6" />
-//     <line x1="16" y1="3" x2="16" y2="6" />
-//     <rect x="14" y="14" width="3" height="3" rx="1" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const CaseSensitiveIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m3 16 4-9 4 9" />
-//     <line x1="4.5" y1="13" x2="9.5" y2="13" />
-//     <circle cx="18" cy="13" r="3" />
-//     <line x1="21" y1="9" x2="21" y2="16" />
-//   </svg>
-// );
-
-// export const CheckCircle2Icon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <path d="m9 12 2.5 2.5 4-4.5" />
-//   </svg>
-// );
-
-// export const CheckIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M20 6 9 17l-5-5" />
-//   </svg>
-// );
-
-// export const CircleOffIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <line x1="4" y1="4" x2="20" y2="20" />
-//   </svg>
-// );
-
-// export const ClockIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <path d="M12 7v5l3 3" />
-//     <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const CopyIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="8" y="8" width="14" height="14" rx="3" />
-//     <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" />
-//   </svg>
-// );
-
-// export const DownloadIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-//     <path d="m7 11 5 5 5-5" />
-//     <line x1="12" y1="16" x2="12" y2="3" />
-//   </svg>
-// );
-
-// export const FileTextIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5Z" />
-//     <path d="M14 2v6h6" />
-//     <line x1="8" y1="13" x2="16" y2="13" />
-//     <line x1="8" y1="17" x2="12" y2="17" />
-//   </svg>
-// );
-
-// export const FilesIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M15.5 2H8.6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9.8a2 2 0 0 0 2-2V7.5Z" />
-//     <path d="M3 7.6v12.8a2 2 0 0 0 2 2h9.8" />
-//     <path d="M15.5 2v6h6" />
-//   </svg>
-// );
-
-// export const FilmIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="3" width="20" height="18" rx="3" />
-//     <line x1="7" y1="3" x2="7" y2="21" />
-//     <line x1="17" y1="3" x2="17" y2="21" />
-//     <line x1="2" y1="9" x2="7" y2="9" />
-//     <line x1="2" y1="15" x2="7" y2="15" />
-//     <line x1="17" y1="9" x2="22" y2="9" />
-//     <line x1="17" y1="15" x2="22" y2="15" />
-//   </svg>
-// );
-
-// export const FingerprintIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 21c-1-3-1.5-6-1.5-9a1.5 1.5 0 0 1 3 0c0 2 .2 4.2 1 6.2" />
-//     <path d="M7 19c-1-3-1.5-7-1.5-10a6.5 6.5 0 0 1 13 0" />
-//     <path d="M4 17c-.7-2.5-1-5.4-1-8a9 9 0 0 1 15.5-6" />
-//     <circle cx="12" cy="9" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const HeartIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z" />
-//   </svg>
-// );
-
-// export const ImageIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="3" />
-//     <circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" />
-//     <path d="m21 15-5-5L5 21" />
-//   </svg>
-// );
-
-// export const ImagePlusIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
-//     <path d="m21 15-4-4L6 21" />
-//     <circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" />
-//     <line x1="19" y1="3" x2="19" y2="9" />
-//     <line x1="16" y1="6" x2="22" y2="6" />
-//   </svg>
-// );
-
-// export const InfoIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <line x1="12" y1="16" x2="12" y2="11" />
-//     <circle cx="12" cy="7" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const ItalicIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="18" y1="4" x2="11" y2="4" />
-//     <line x1="13" y1="20" x2="6" y2="20" />
-//     <line x1="14.5" y1="4" x2="9.5" y2="20" />
-//   </svg>
-// );
-
-// export const LandmarkIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <polygon points="12 3 20 8 4 8" />
-//     <line x1="4" y1="21" x2="20" y2="21" />
-//     <line x1="7" y1="21" x2="7" y2="8" />
-//     <line x1="12" y1="21" x2="12" y2="8" />
-//     <line x1="17" y1="21" x2="17" y2="8" />
-//   </svg>
-// );
-
-// export const LayersIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <polygon points="12 2 2 7 12 12 22 7 12 2" />
-//     <path d="m2 12 10 5 10-5" />
-//     <path d="m2 17 10 5 10-5" />
-//   </svg>
-// );
-
-// export const LayoutTemplateIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="3" />
-//     <line x1="3" y1="9" x2="21" y2="9" />
-//     <line x1="9" y1="21" x2="9" y2="9" />
-//   </svg>
-// );
-
-// export const LinkIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
-//     <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
-//   </svg>
-// );
-
-// export const ListChecksIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="11" y1="6" x2="21" y2="6" />
-//     <line x1="11" y1="12" x2="21" y2="12" />
-//     <line x1="11" y1="18" x2="21" y2="18" />
-//     <path d="m3 6 1.5 1.5L7 5" />
-//     <path d="m3 12 1.5 1.5L7 11" />
-//     <path d="m3 18 1.5 1.5L7 17" />
-//   </svg>
-// );
-
-// export const Loader2Icon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M21 12a9 9 0 1 1-6.2-8.56" />
-//   </svg>
-// );
-
-// export const LockIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="4" y="10" width="16" height="11" rx="3" />
-//     <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-//     <circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const MailIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="4" width="20" height="16" rx="3" />
-//     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-//   </svg>
-// );
-
-// export const MinusIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="5" y1="12" x2="19" y2="12" />
-//   </svg>
-// );
-
-// export const MonitorIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="2" y="3" width="20" height="14" rx="3" />
-//     <line x1="8" y1="21" x2="16" y2="21" />
-//     <line x1="12" y1="17" x2="12" y2="21" />
-//   </svg>
-// );
-
-// export const MoreHorizontalIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
-//     <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-//     <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PackageOpenIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M4 8v8l8 4.5 8-4.5V8" />
-//     <path d="m4 8 8 4.5L20 8" />
-//     <path d="m7 5.5 5-2.5 5 2.5" />
-//     <line x1="12" y1="12.5" x2="12" y2="20.5" />
-//     <circle cx="12" cy="12.5" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PaintBucketIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z" />
-//     <line x1="2" y1="13" x2="15" y2="13" />
-//     <path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-4 2-4 .3 0 2 2.4 2 4Z" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PaletteIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 2a10 10 0 1 0 3.5 19.4 1.7 1.7 0 0 0-.6-3.3H13a2 2 0 0 1 0-4h4.5A3.5 3.5 0 0 0 21 10.5 8.5 8.5 0 0 0 12 2Z" />
-//     <circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none" />
-//     <circle cx="12" cy="6" r="1.25" fill="currentColor" stroke="none" />
-//     <circle cx="16" cy="10" r="1.25" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PauseIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
-//     <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PhoneIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z" />
-//   </svg>
-// );
-
-// export const PlayIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M6 4.5v15l14-7.5Z" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const PlusIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="5" y1="12" x2="19" y2="12" />
-//     <line x1="12" y1="5" x2="12" y2="19" />
-//   </svg>
-// );
-
-// export const RedoIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M21 7v6h-6" />
-//     <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.5l3 2.5" />
-//   </svg>
-// );
-
-// export const RefreshCwIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.7 2.7L3 8" />
-//     <path d="M3 3v5h5" />
-//   </svg>
-// );
-
-// export const RocketIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 2.5c3 4 4.5 8 4.5 11 0 2-1.2 3-2.2 3H9.7c-1 0-2.2-1-2.2-3 0-3 1.5-7 4.5-11Z" />
-//     <circle cx="12" cy="10.5" r="2" />
-//     <path d="M7.5 13.5c-2 0-3 1.3-2.5 3.2M16.5 13.5c2 0 3 1.3 2.5 3.2" />
-//     <path d="M12 16.5c-.8 1.5-1.2 2.8-1.2 3.8a1.2 1.2 0 0 0 2.4 0c0-1-.4-2.3-1.2-3.8Z" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const SaveIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-//     <rect x="8" y="13" width="8" height="7" rx="1" />
-//     <line x1="8" y1="3" x2="8" y2="7" />
-//   </svg>
-// );
-
-// export const SearchIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="11" cy="11" r="7.5" />
-//     <line x1="21" y1="21" x2="16.5" y2="16.5" />
-//   </svg>
-// );
-
-// export const ShieldCheckIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-//     <path d="m9 12 2.5 2.5 4-4.5" />
-//   </svg>
-// );
-
-// export const ShieldIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-//     <line x1="12" y1="8" x2="12" y2="15" />
-//   </svg>
-// );
-
-// export const ShoppingBagIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-//     <line x1="3" y1="6" x2="21" y2="6" />
-//     <path d="M16 10a4 4 0 0 1-8 0" />
-//     <circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const SmartphoneIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="5" y="2" width="14" height="20" rx="3" />
-//     <circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const SpaceIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M22 17v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1" />
-//   </svg>
-// );
-
-// export const SquareDashedIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="4 4" />
-//   </svg>
-// );
-
-// export const SquareIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <rect x="3" y="3" width="18" height="18" rx="3" />
-//   </svg>
-// );
-
-// export const StarIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12 2.5l3 6.3 6.7.9-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-.9Z" />
-//   </svg>
-// );
-
-// export const TagIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M12.6 2.6a2 2 0 0 0-1.4-.6H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z" />
-//     <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />
-//   </svg>
-// );
-
-// export const Trash2Icon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <line x1="3" y1="6" x2="21" y2="6" />
-//     <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-//     <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-//     <line x1="10" y1="11" x2="10" y2="17" />
-//     <line x1="14" y1="11" x2="14" y2="17" />
-//   </svg>
-// );
-
-// export const TrendingUpIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-//     <polyline points="16 7 22 7 22 13" />
-//   </svg>
-// );
-
-// export const UnderlineIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M6 4v6a6 6 0 0 0 12 0V4" />
-//     <line x1="4" y1="20" x2="20" y2="20" />
-//   </svg>
-// );
-
-// export const UndoIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M3 7v6h6" />
-//     <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.5L3 13" />
-//   </svg>
-// );
-
-// export const UploadIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-//     <polyline points="17 8 12 3 7 8" />
-//     <line x1="12" y1="3" x2="12" y2="15" />
-//   </svg>
-// );
-
-// export const XCircleIcon = ({ className = "w-6 h-6", strokeWidth = 1.5, ...props }: IconProps) => (
-//   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-//     <circle cx="12" cy="12" r="9.5" />
-//     <line x1="15" y1="9" x2="9" y2="15" />
-//     <line x1="9" y1="9" x2="15" y2="15" />
-//   </svg>
-// );
-
 import React from "react";
 
 export interface IconProps extends React.SVGProps<SVGSVGElement> {
@@ -771,2139 +7,1339 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
 export type LucideIcon = (props: IconProps) => React.JSX.Element;
 
 /**
- * BESPOKE ICON SYSTEM — v2 (PREMIUM TIER)
+ * SellExplore Soft-Solid Icon System
  * ─────────────────────────────────────────────────────────────
- * A surgically precise, cohesive iconography suite designed for
- * modern, high-end interfaces.
- *
- *  - 24×24 pixel-perfect grid, constant 1.5px stroke default.
- *  - High-Contrast Accents: Shapes are pure stroke or utilize
- *    exactly one fully-solid accent mark (a dot, a chip, a badge)
- *    to anchor the visual focal point.
- *  - COMMERCE Signature (`CS_PATH`): A flawless rounded square
- *    with a razor-sharp 45° chamfered top-right corner.
- *  - SYSTEM/TRUST Signature (`HX_PATH`): A mathematically perfect
- *    hexagon core, replacing dated gear and padlock motifs.
- *  - Universal standard: stroke-linecap and stroke-linejoin
- *    set to 'round' to soften the strict geometry.
+ * Matches the pillowy, soft-solid floating menu icons used on the
+ * landing and explore pages (`FloatingNavHeader`):
+ *  - 24×24 viewBox, single-color `currentColor` for all state styling.
+ *  - Plump rounded silhouettes with `evenodd` negative-space cutouts.
+ *  - Bold rounded geometry (2.4px–2.6px) for linear/directional glyphs.
+ *  - Consumes legacy `strokeWidth` props without forwarding so icon
+ *    weight remains uniform across the entire application.
  */
-
-const CS_PATH =
-  "M5 3 h10 l6 6 v10 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z";
-const HX_PATH = "M12 2.5 l8.5 5 v9 l-8.5 5 l-8.5 -5 v-9 Z";
-
-export const ArrowRightIcon = ({
+function SoftIcon({
   className = "w-6 h-6",
-  strokeWidth = 1.5,
+  strokeWidth,
+  children,
   ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="4" y1="12" x2="20" y2="12" />
-    <path d="m14 6 6 6-6 6" />
-  </svg>
-);
+}: IconProps & { children: React.ReactNode }) {
+  void strokeWidth;
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
 
-export const CameraIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" />
-    <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    <circle cx="12" cy="14" r="3.5" />
-    <circle cx="18" cy="11" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
+/* ============================================================================
+   CANONICAL FLOATING MENU ICONS
+   ============================================================================ */
 
-export const ChevronDownIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m5 9 7 7 7-7" />
-  </svg>
-);
-
-export const ChevronLeftIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m15 19-7-7 7-7" />
-  </svg>
-);
-
-export const ChevronRightIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m9 19 7-7-7-7" />
-  </svg>
-);
-
-export const CreditCardIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="5" width="20" height="14" rx="3" />
-    <line x1="2" y1="10" x2="22" y2="10" />
-    <circle cx="7" cy="15" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const EditIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M17 3.5a2.1 2.1 0 0 1 3 3L7.5 19.5 3 21l1.5-4.5Z" />
-    <path d="m14 7 3 3" />
-  </svg>
-);
-
-export const ExternalLinkIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M14 4h6v6" />
-    <path d="M10 14 20 4" />
-    <path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" />
-  </svg>
-);
-
-export const EyeIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M2 12c3-5.5 7-8 10-8s7 2.5 10 8c-3 5.5-7 8-10 8s-7-2.5-10-8Z" />
-    <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const EyeOffIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
+export const HomeIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
     <path
-      d="M10.2 10.2A2.5 2.5 0 0 0 13.8 13.8"
+      d="M12.4919 1.79131C12.1691 1.70937 11.8309 1.70937 11.508 1.79131C11.1337 1.88631 10.813 2.11797 10.5574 2.30261L10.4865 2.35369L1.91784 8.48811C1.46877 8.8096 1.36536 9.43427 1.68685 9.88333C2.00834 10.3324 2.633 10.4358 3.08207 10.1143L3.99997 9.45718L3.99997 15.2413C3.99995 16.0463 3.99994 16.7106 4.04416 17.2518C4.09009 17.8139 4.18865 18.3306 4.43594 18.816C4.81944 19.5686 5.43136 20.1805 6.18401 20.564C6.66934 20.8113 7.18604 20.9099 7.74814 20.9558C8.28933 21 8.95368 21 9.75864 21H14.2413C15.0463 21 15.7106 21 16.2518 20.9558C16.8139 20.9099 17.3306 20.8113 17.8159 20.564C18.5686 20.1805 19.1805 19.5686 19.564 18.816C19.8113 18.3306 19.9098 17.8139 19.9558 17.2518C20 16.7106 20 16.0463 20 15.2413V9.45718L20.9179 10.1143C21.3669 10.4358 21.9916 10.3324 22.3131 9.88333C22.6346 9.43427 22.5312 8.8096 22.0821 8.48811L13.5135 2.35369L13.4425 2.30261C13.187 2.11797 12.8663 1.88631 12.4919 1.79131Z"
       fill="currentColor"
-      stroke="none"
     />
-    <path d="M4 4c-1.2 1.9-2 4-2 8 3 5.5 7 8 10 8 2.2 0 4.2-.7 6-1.9" />
-    <path d="M20 20c1.2-1.9 2-4 2-8-3-5.5-7-8-10-8-2.2 0-4.2.7-6 1.9" />
-    <line x1="3" y1="3" x2="21" y2="21" />
-  </svg>
+  </SoftIcon>
 );
 
-export const InstagramIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="5" />
-    <circle cx="12" cy="12" r="3.5" />
-    <circle cx="17" cy="7" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const LayoutDashboardIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="7" height="9" rx="2" />
-    <rect
-      x="14"
-      y="3"
-      width="7"
-      height="5"
-      rx="2"
-      fill="currentColor"
-      stroke="none"
-    />
-    <rect x="14" y="11" width="7" height="10" rx="2" />
-    <rect x="3" y="15" width="7" height="6" rx="2" />
-  </svg>
-);
-
-export const LinkedinIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="4" />
-    <line x1="8" y1="10.5" x2="8" y2="17" />
-    <circle cx="8" cy="7.5" r="1.25" fill="currentColor" stroke="none" />
-    <path d="M12 17v-4a2.5 2.5 0 0 1 5 0v4" />
-    <line x1="12" y1="10.5" x2="12" y2="17" />
-  </svg>
-);
-
-export const LogOutIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M10 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-    <path d="m15 16 5-4-5-4" />
-    <line x1="20" y1="12" x2="8" y2="12" />
-  </svg>
-);
-
-export const MapPinIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M20 10c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 0 1 16 0Z" />
-    <circle cx="12" cy="10" r="2.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const MenuIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="4" y1="6" x2="20" y2="6" />
-    <line x1="4" y1="12" x2="16" y2="12" />
-    <line x1="4" y1="18" x2="20" y2="18" />
-  </svg>
-);
-
-export const MoonIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-    <circle cx="19" cy="5" r="1" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const PackageIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d={CS_PATH} />
-    <line x1="5" y1="9" x2="15" y2="9" />
-    <rect
-      x="15"
-      y="6"
-      width="3"
-      height="3"
-      rx="1"
-      fill="currentColor"
-      stroke="none"
-    />
-  </svg>
-);
-
-export const SettingsIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d={HX_PATH} />
-    <circle cx="12" cy="12" r="3.5" />
-    <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const ShoppingCartIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M3 4h3l2.5 10.5a2 2 0 0 0 2 1.5h8a2 2 0 0 0 2-1.5L22 7H7" />
-    <circle cx="10" cy="20" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="18" cy="20" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const StoreIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d={CS_PATH} />
-    <line x1="5" y1="10" x2="16" y2="10" />
-    <line x1="12" y1="14" x2="12" y2="21" />
-    <circle cx="18" cy="7" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const SunIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="4" />
-    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    <path d="M12 3v2M12 19v2M21 12h-2M5 12H3M18.4 5.6l-1.4 1.4M7 17l-1.4 1.4M18.4 18.4 17 17M7 7 5.6 5.6" />
-  </svg>
-);
-
-export const TruckIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="6" width="13" height="10" rx="2" />
-    <path d="M15 10h3l3 3v3h-2" />
-    <circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" />
-    <circle cx="17" cy="18" r="2" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const TwitterIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M22 4s-.7 1.8-2 3c1.5 9-9 16-17 11a10 10 0 0 0 6-2c-3.5 0-5.5-2.5-5.5-5 1 .3 2 .3 3 0-3.5-1.5-5-5-5-8 1 1 2 1 3 1-3-2-4-5-2-8 3 4 8 6 12 7-1-4 3-7 6-5 1 0 2-1 2-1z" />
-  </svg>
-);
-
-export const UserIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-    <circle cx="12" cy="7" r="4" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const UsersIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" fill="currentColor" stroke="none" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-export const XIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="5" y1="5" x2="19" y2="19" />
-    <line x1="19" y1="5" x2="5" y2="19" />
-  </svg>
-);
-
-export const AlertCircleIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <line x1="12" y1="7" x2="12" y2="13" />
-    <circle cx="12" cy="17" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const AlertTriangleIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m12 2.5 9.7 16.8a1.7 1.7 0 0 1-1.5 2.7H3.8a1.7 1.7 0 0 1-1.5-2.7Z" />
-    <line x1="12" y1="9" x2="12" y2="14" />
-    <circle cx="12" cy="18" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const AlignCenterIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="4" y1="6" x2="20" y2="6" />
-    <line x1="7" y1="12" x2="17" y2="12" />
-    <line x1="4" y1="18" x2="20" y2="18" />
-  </svg>
-);
-
-export const AlignLeftIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="4" y1="6" x2="20" y2="6" />
-    <line x1="4" y1="12" x2="14" y2="12" />
-    <line x1="4" y1="18" x2="20" y2="18" />
-  </svg>
-);
-
-export const AlignRightIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="4" y1="6" x2="20" y2="6" />
-    <line x1="10" y1="12" x2="20" y2="12" />
-    <line x1="4" y1="18" x2="20" y2="18" />
-  </svg>
-);
-
-export const ArrowDownLeftIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M17 7 7 17" />
-    <path d="M17 17H7V7" />
-  </svg>
-);
-
-export const ArrowLeftIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m10 6-6 6 6 6" />
-    <line x1="20" y1="12" x2="4" y2="12" />
-  </svg>
-);
-
-export const ArrowUpDownIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m21 16-4 4-4-4" />
-    <line x1="17" y1="20" x2="17" y2="4" />
-    <path d="m3 8 4-4 4 4" />
-    <line x1="7" y1="4" x2="7" y2="20" />
-  </svg>
-);
-
-export const ArrowUpRightIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M7 7h10v10" />
-    <path d="M7 17 17 7" />
-  </svg>
-);
-
-export const BadgeCheckIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d={HX_PATH} />
-    <path d="m9 12 2.5 2.5 4-4.5" />
-  </svg>
-);
-
-export const BanknoteIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="6" width="20" height="12" rx="3" />
-    <circle cx="12" cy="12" r="2.5" />
-    <circle cx="6" cy="9" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const BellIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M6 8a6 6 0 0 1 12 0c0 5 2 7 2 7H4s2-2 2-7Z" />
-    <circle cx="12" cy="19" r="2.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const BoldIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M7 12h6.5a3.5 3.5 0 0 0 0-7H7z" />
-    <path d="M7 12h7a4 4 0 0 1 0 8H7z" />
-  </svg>
-);
-
-export const CalendarIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="5" width="18" height="16" rx="3" />
-    <line x1="3" y1="11" x2="21" y2="11" />
-    <line x1="8" y1="3" x2="8" y2="6" />
-    <line x1="16" y1="3" x2="16" y2="6" />
-    <rect
-      x="14"
-      y="14"
-      width="3"
-      height="3"
-      rx="1"
-      fill="currentColor"
-      stroke="none"
-    />
-  </svg>
-);
-
-export const CaseSensitiveIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m3 16 4-9 4 9" />
-    <line x1="4.5" y1="13" x2="9.5" y2="13" />
-    <circle cx="18" cy="13" r="3" />
-    <line x1="21" y1="9" x2="21" y2="16" />
-  </svg>
-);
-
-export const CheckCircle2Icon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <path d="m9 12 2.5 2.5 4-4.5" />
-  </svg>
-);
-
-export const CheckIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
-
-export const CircleOffIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <line x1="4" y1="4" x2="20" y2="20" />
-  </svg>
-);
-
-export const ClockIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <path d="M12 7v5l3 3" />
-    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const CopyIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="8" y="8" width="14" height="14" rx="3" />
-    <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" />
-  </svg>
-);
-
-export const DownloadIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <path d="m7 11 5 5 5-5" />
-    <line x1="12" y1="16" x2="12" y2="3" />
-  </svg>
-);
-
-export const FileTextIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5Z" />
-    <path d="M14 2v6h6" />
-    <line x1="8" y1="13" x2="16" y2="13" />
-    <line x1="8" y1="17" x2="12" y2="17" />
-  </svg>
-);
-
-export const FilesIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M15.5 2H8.6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9.8a2 2 0 0 0 2-2V7.5Z" />
-    <path d="M3 7.6v12.8a2 2 0 0 0 2 2h9.8" />
-    <path d="M15.5 2v6h6" />
-  </svg>
-);
-
-export const FilmIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="3" width="20" height="18" rx="3" />
-    <line x1="7" y1="3" x2="7" y2="21" />
-    <line x1="17" y1="3" x2="17" y2="21" />
-    <line x1="2" y1="9" x2="7" y2="9" />
-    <line x1="2" y1="15" x2="7" y2="15" />
-    <line x1="17" y1="9" x2="22" y2="9" />
-    <line x1="17" y1="15" x2="22" y2="15" />
-  </svg>
-);
-
-export const FingerprintIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 21c-1-3-1.5-6-1.5-9a1.5 1.5 0 0 1 3 0c0 2 .2 4.2 1 6.2" />
-    <path d="M7 19c-1-3-1.5-7-1.5-10a6.5 6.5 0 0 1 13 0" />
-    <path d="M4 17c-.7-2.5-1-5.4-1-8a9 9 0 0 1 15.5-6" />
-    <circle cx="12" cy="9" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const HeartIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z" />
-  </svg>
-);
-
-export const ImageIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="3" />
-    <circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" />
-    <path d="m21 15-5-5L5 21" />
-  </svg>
-);
-
-export const ImagePlusIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
-    <path d="m21 15-4-4L6 21" />
-    <circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" />
-    <line x1="19" y1="3" x2="19" y2="9" />
-    <line x1="16" y1="6" x2="22" y2="6" />
-  </svg>
-);
-
-export const InfoIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <line x1="12" y1="16" x2="12" y2="11" />
-    <circle cx="12" cy="7" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const ItalicIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="18" y1="4" x2="11" y2="4" />
-    <line x1="13" y1="20" x2="6" y2="20" />
-    <line x1="14.5" y1="4" x2="9.5" y2="20" />
-  </svg>
-);
-
-export const LandmarkIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <polygon points="12 3 20 8 4 8" />
-    <line x1="4" y1="21" x2="20" y2="21" />
-    <line x1="7" y1="21" x2="7" y2="8" />
-    <line x1="12" y1="21" x2="12" y2="8" />
-    <line x1="17" y1="21" x2="17" y2="8" />
-  </svg>
-);
-
-export const LayersIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <polygon points="12 2 2 7 12 12 22 7 12 2" />
-    <path d="m2 12 10 5 10-5" />
-    <path d="m2 17 10 5 10-5" />
-  </svg>
-);
-
-export const LayoutTemplateIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="3" />
-    <line x1="3" y1="9" x2="21" y2="9" />
-    <line x1="9" y1="21" x2="9" y2="9" />
-  </svg>
-);
-
-export const LinkIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
-    <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
-  </svg>
-);
-
-export const ListChecksIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="11" y1="6" x2="21" y2="6" />
-    <line x1="11" y1="12" x2="21" y2="12" />
-    <line x1="11" y1="18" x2="21" y2="18" />
-    <path d="m3 6 1.5 1.5L7 5" />
-    <path d="m3 12 1.5 1.5L7 11" />
-    <path d="m3 18 1.5 1.5L7 17" />
-  </svg>
-);
-
-export const Loader2Icon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M21 12a9 9 0 1 1-6.2-8.56" />
-  </svg>
-);
-
-export const LockIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="4" y="10" width="16" height="11" rx="3" />
-    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-    <circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const MailIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="4" width="20" height="16" rx="3" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </svg>
-);
-
-export const MinusIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="5" y1="12" x2="19" y2="12" />
-  </svg>
-);
-
-export const MonitorIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="2" y="3" width="20" height="14" rx="3" />
-    <line x1="8" y1="21" x2="16" y2="21" />
-    <line x1="12" y1="17" x2="12" y2="21" />
-  </svg>
-);
-
-export const MoreHorizontalIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const PackageOpenIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M4 8v8l8 4.5 8-4.5V8" />
-    <path d="m4 8 8 4.5L20 8" />
-    <path d="m7 5.5 5-2.5 5 2.5" />
-    <line x1="12" y1="12.5" x2="12" y2="20.5" />
-    <circle cx="12" cy="12.5" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const PaintBucketIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z" />
-    <line x1="2" y1="13" x2="15" y2="13" />
+export const ExploreGridIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
     <path
-      d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-4 2-4 .3 0 2 2.4 2 4Z"
+      d="M4.28174 11.1675C3.5083 11.1675 2.92822 10.9777 2.5415 10.5981C2.16195 10.2114 1.97217 9.61702 1.97217 8.81494V4.32471C1.97217 3.52979 2.16195 2.93896 2.5415 2.55225C2.92822 2.16553 3.5083 1.97217 4.28174 1.97217H8.84717C9.62061 1.97217 10.2007 2.16553 10.5874 2.55225C10.9741 2.93896 11.1675 3.52979 11.1675 4.32471V8.81494C11.1675 9.61702 10.9741 10.2114 10.5874 10.5981C10.2007 10.9777 9.62061 11.1675 8.84717 11.1675H4.28174ZM15.1528 11.1675C14.3794 11.1675 13.7993 10.9777 13.4126 10.5981C13.0259 10.2114 12.8325 9.61702 12.8325 8.81494V4.32471C12.8325 3.52979 13.0259 2.93896 13.4126 2.55225C13.7993 2.16553 14.3794 1.97217 15.1528 1.97217H19.7183C20.4917 1.97217 21.0682 2.16553 21.4478 2.55225C21.8345 2.93896 22.0278 3.52979 22.0278 4.32471V8.81494C22.0278 9.61702 21.8345 10.2114 21.4478 10.5981C21.0682 10.9777 20.4917 11.1675 19.7183 11.1675H15.1528ZM4.28174 22.0278C3.5083 22.0278 2.92822 21.8345 2.5415 21.4478C2.16195 21.0682 1.97217 20.4774 1.97217 19.6753V15.1958C1.97217 14.4009 2.16195 13.8101 2.5415 13.4233C2.92822 13.0366 3.5083 12.8433 4.28174 12.8433H8.84717C9.62061 12.8433 10.2007 13.0366 10.5874 13.4233C10.9741 13.8101 11.1675 14.4009 11.1675 15.1958V19.6753C11.1675 20.4774 10.9741 21.0682 10.5874 21.4478C10.2007 21.8345 9.62061 22.0278 8.84717 22.0278H4.28174ZM15.1528 22.0278C14.3794 22.0278 13.7993 21.8345 13.4126 21.4478C13.0259 21.0682 12.8325 20.4774 12.8325 19.6753V15.1958C12.8325 14.4009 13.0259 13.8101 13.4126 13.4233C13.7993 13.0366 14.3794 12.8433 15.1528 12.8433H19.7183C20.4917 12.8433 21.0682 13.0366 21.4478 13.4233C21.8345 13.8101 22.0278 14.4009 22.0278 15.1958V19.6753C22.0278 20.4774 21.8345 21.0682 21.4478 21.4478C21.0682 21.8345 20.4917 22.0278 19.7183 22.0278H15.1528Z"
       fill="currentColor"
-      stroke="none"
     />
-  </svg>
+  </SoftIcon>
 );
 
-export const PaletteIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 2a10 10 0 1 0 3.5 19.4 1.7 1.7 0 0 0-.6-3.3H13a2 2 0 0 1 0-4h4.5A3.5 3.5 0 0 0 21 10.5 8.5 8.5 0 0 0 12 2Z" />
-    <circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none" />
-    <circle cx="12" cy="6" r="1.25" fill="currentColor" stroke="none" />
-    <circle cx="16" cy="10" r="1.25" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const PauseIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect
-      x="6"
-      y="5"
-      width="4"
-      height="14"
-      rx="1"
-      fill="currentColor"
-      stroke="none"
-    />
-    <rect
-      x="14"
-      y="5"
-      width="4"
-      height="14"
-      rx="1"
-      fill="currentColor"
-      stroke="none"
-    />
-  </svg>
-);
-
-export const PhoneIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z" />
-  </svg>
-);
-
-export const PlayIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M6 4.5v15l14-7.5Z" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-export const PlusIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="5" y1="12" x2="19" y2="12" />
-    <line x1="12" y1="5" x2="12" y2="19" />
-  </svg>
-);
-
-export const RedoIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M21 7v6h-6" />
-    <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.5l3 2.5" />
-  </svg>
-);
-
-export const RefreshCwIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.7 2.7L3 8" />
-    <path d="M3 3v5h5" />
-  </svg>
-);
-
-export const RocketIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 2.5c3 4 4.5 8 4.5 11 0 2-1.2 3-2.2 3H9.7c-1 0-2.2-1-2.2-3 0-3 1.5-7 4.5-11Z" />
-    <circle cx="12" cy="10.5" r="2" />
-    <path d="M7.5 13.5c-2 0-3 1.3-2.5 3.2M16.5 13.5c2 0 3 1.3 2.5 3.2" />
+export const ShoppingCartIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
     <path
-      d="M12 16.5c-.8 1.5-1.2 2.8-1.2 3.8a1.2 1.2 0 0 0 2.4 0c0-1-.4-2.3-1.2-3.8Z"
+      d="M7.2207 20.0986C8.244 20.0988 9.07399 20.9289 9.07422 21.9521C9.0741 22.9755 8.24407 23.8055 7.2207 23.8057C6.1974 23.8055 5.36731 22.9755 5.36719 21.9521C5.36742 20.9289 6.19747 20.0988 7.2207 20.0986ZM17.7764 20.0986C18.7997 20.0988 19.6297 20.9289 19.6299 21.9521C19.6298 22.9755 18.7997 23.8055 17.7764 23.8057C16.7531 23.8055 15.923 22.9755 15.9229 21.9521C15.9231 20.9289 16.7531 20.0988 17.7764 20.0986ZM4.34082 1.19824C4.78369 1.23766 5.15287 1.56749 5.23535 2.01172L5.88672 5.52441H19.5928C20.8152 5.52463 21.7515 6.61231 21.5703 7.82129L20.502 14.9443C20.2083 16.9022 18.5265 18.3512 16.5469 18.3516H9.5918C7.66976 18.3516 6.01889 16.9841 5.66113 15.0957L4.07324 6.71094L4.07227 6.70703L3.41992 3.19434H1.00391C0.451621 3.19434 0.00390625 2.74662 0.00390625 2.19434C0.00390625 1.64205 0.451621 1.19434 1.00391 1.19434H4.25195L4.34082 1.19824Z"
       fill="currentColor"
-      stroke="none"
     />
-  </svg>
+  </SoftIcon>
 );
 
-export const SaveIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-    <rect x="8" y="13" width="8" height="7" rx="1" />
-    <line x1="8" y1="3" x2="8" y2="7" />
-  </svg>
+export const TagIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M10.6719 2C11.4674 2.00008 12.2304 2.31637 12.793 2.87891L20.793 10.8789C21.9643 12.0504 21.9643 13.9496 20.793 15.1211L15.1211 20.793C13.9496 21.9643 12.0504 21.9643 10.8789 20.793L2.87891 12.793C2.31637 12.2304 2.00008 11.4674 2 10.6719V6.32812C2.00008 5.53258 2.31637 4.76957 2.87891 4.20703L4.20703 2.87891C4.76957 2.31637 5.53258 2.00008 6.32812 2H10.6719ZM8 6C6.89543 6 6 6.89543 6 8C6 9.10457 6.89543 10 8 10C9.10457 10 10 9.10457 10 8C10 6.89543 9.10457 6 8 6Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const SearchIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="11" cy="11" r="7.5" />
-    <line x1="21" y1="21" x2="16.5" y2="16.5" />
-  </svg>
+export const PackageIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M15.9297 3C16.9327 3.00002 17.8694 3.50136 18.4258 4.33594L20.4961 7.44141C20.8246 7.93419 21 8.51322 21 9.10547V17C21 19.2091 19.2091 21 17 21H7C4.79086 21 3 19.2091 3 17V9.10547C3.00002 8.51322 3.17539 7.93419 3.50391 7.44141L5.57422 4.33594C6.13061 3.50136 7.06727 3.00002 8.07031 3H15.9297ZM12 4C11.4477 4 11 4.44772 11 5V8H6C5.44772 8 5 8.44772 5 9C5 9.55228 5.44772 10 6 10H18C18.5523 10 19 9.55228 19 9C19 8.44772 18.5523 8 18 8H13V5C13 4.44772 12.5523 4 12 4Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const ShieldCheckIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-    <path d="m9 12 2.5 2.5 4-4.5" />
-  </svg>
+export const UserIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M12 11.5C14.4853 11.5 16.5 9.48528 16.5 7C16.5 4.51472 14.4853 2.5 12 2.5C9.51472 2.5 7.5 4.51472 7.5 7C7.5 9.48528 9.51472 11.5 12 11.5ZM4.5 19.2C4.5 15.9 7.85 13.5 12 13.5C16.15 13.5 19.5 15.9 19.5 19.2C19.5 20.1941 18.6941 21 17.7 21H6.3C5.30589 21 4.5 20.1941 4.5 19.2Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const ShieldIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-    <line x1="12" y1="8" x2="12" y2="15" />
-  </svg>
+export const UserPlusIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M10 11.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm-5.98 8.46c-.76 0-1.32-.68-1.12-1.42C3.74 15.42 6.6 13.5 10 13.5c3.4 0 6.26 1.92 7.1 5.04.2.74-.36 1.42-1.12 1.42H4.02ZM19 7.25a.9.9 0 0 1 .9.9v2.1h2.1a.9.9 0 1 1 0 1.8h-2.1v2.1a.9.9 0 1 1-1.8 0v-2.1H16a.9.9 0 1 1 0-1.8h2.1v-2.1a.9.9 0 0 1 .9-.9Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const ShoppingBagIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-    <line x1="3" y1="6" x2="21" y2="6" />
-    <path d="M16 10a4 4 0 0 1-8 0" />
-    <circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
+/* ============================================================================
+   COMMERCE, DASHBOARD & NAVIGATION SILHOUETTES
+   ============================================================================ */
+
+export const LayoutDashboardIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="2" y="2" width="9" height="11" rx="2.8" fill="currentColor" />
+    <rect x="13" y="2" width="9" height="7" rx="2.8" fill="currentColor" />
+    <rect x="13" y="11" width="9" height="11" rx="2.8" fill="currentColor" />
+    <rect x="2" y="15" width="9" height="7" rx="2.8" fill="currentColor" />
+  </SoftIcon>
 );
 
-export const SmartphoneIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="5" y="2" width="14" height="20" rx="3" />
-    <circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
+export const LayoutTemplateIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="2" y="2" width="20" height="7" rx="2.6" fill="currentColor" />
+    <rect x="2" y="11" width="7" height="11" rx="2.6" fill="currentColor" />
+    <rect x="11" y="11" width="11" height="11" rx="2.6" fill="currentColor" />
+  </SoftIcon>
 );
 
-export const SpaceIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M22 17v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1" />
-  </svg>
+export const StoreIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Soft scalloped canopy */}
+    <path
+      d="M5.2 2.5H18.8C19.8 2.5 20.68 3.14 21 4.08L21.9 6.8C22.25 7.88 21.45 9 20.32 9H3.68C2.55 9 1.75 7.88 2.1 6.8L3 4.08C3.32 3.14 4.2 2.5 5.2 2.5Z"
+      fill="currentColor"
+    />
+    {/* Storefront body with arched door cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M4 10.75H20V17.5C20 19.7091 18.2091 21.5 16 21.5H8C5.79086 21.5 4 19.7091 4 17.5V10.75ZM12 13.75C10.4812 13.75 9.25 14.9812 9.25 16.5V21.5H14.75V16.5C14.75 14.9812 13.5188 13.75 12 13.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const SquareDashedIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="4 4" />
-  </svg>
+export const ShoppingBagIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7.5 6.5V6C7.5 3.51472 9.51472 1.5 12 1.5C14.4853 1.5 16.5 3.51472 16.5 6V6.5H17.6C19.6 6.5 21.15 8.15 21 10.15L20.35 18.15C20.19 20.04 18.61 21.5 16.71 21.5H7.29C5.39 21.5 3.81 20.04 3.65 18.15L3 10.15C2.85 8.15 4.4 6.5 6.4 6.5H7.5ZM9.75 6V6.5H14.25V6C14.25 4.75736 13.2426 3.75 12 3.75C10.7574 3.75 9.75 4.75736 9.75 6ZM9 10.75C8.44772 10.75 8 11.1977 8 11.75C8 13.9591 9.79086 15.75 12 15.75C14.2091 15.75 16 13.9591 16 11.75C16 11.1977 15.5523 10.75 15 10.75C14.4477 10.75 14 11.1977 14 11.75C14 12.8546 13.1046 13.75 12 13.75C10.8954 13.75 10 12.8546 10 11.75C10 11.1977 9.55228 10.75 9 10.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const SquareIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="3" />
-  </svg>
+export const PackageOpenIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Open box flaps */}
+    <path
+      d="M11.1 2.45C11.66 2.15 12.34 2.15 12.9 2.45L19.95 6.2C20.84 6.67 20.84 7.95 19.95 8.42L12.9 12.17C12.34 12.47 11.66 12.47 11.1 12.17L4.05 8.42C3.16 7.95 3.16 6.67 4.05 6.2L11.1 2.45Z"
+      fill="currentColor"
+      fillOpacity="0.92"
+    />
+    {/* Lower left & right box walls separated by clean negative space */}
+    <path
+      d="M3.5 10.3C3.5 9.75 4.1 9.41 4.58 9.69L11.05 13.2V21.15C11.05 21.7 10.45 22.04 9.97 21.77L4.82 18.92C4.01 18.47 3.5 17.61 3.5 16.68V10.3Z"
+      fill="currentColor"
+    />
+    <path
+      d="M20.5 10.3C20.5 9.75 19.9 9.41 19.42 9.69L12.95 13.2V21.15C12.95 21.7 13.55 22.04 14.03 21.77L19.18 18.92C19.99 18.47 20.5 17.61 20.5 16.68V10.3Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const StarIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12 2.5l3 6.3 6.7.9-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-.9Z" />
-  </svg>
+export const TruckIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Cargo box */}
+    <rect x="1.5" y="4.5" width="13" height="11.5" rx="3" fill="currentColor" />
+    {/* Cab with rounded window cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M15.75 7.5H18.4C19.48 7.5 20.47 8.08 21 9.02L22.1 10.95C22.36 11.41 22.5 11.93 22.5 12.46V14.2C22.5 15.19 21.69 16 20.7 16H15.75V7.5ZM17.4 9.25C17.12 9.25 16.9 9.47 16.9 9.75V11.35C16.9 11.63 17.12 11.85 17.4 11.85H20.3L19.45 10.12C19.16 9.58 18.6 9.25 17.99 9.25H17.4Z"
+      fill="currentColor"
+    />
+    {/* Solid circular wheels */}
+    <circle cx="6.5" cy="18.5" r="2.3" fill="currentColor" />
+    <circle cx="17.5" cy="18.5" r="2.3" fill="currentColor" />
+  </SoftIcon>
 );
 
-export const TagIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M12.6 2.6a2 2 0 0 0-1.4-.6H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z" />
-    <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />
-  </svg>
+export const CreditCardIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 4.5H18.5C20.433 4.5 22 6.067 22 8V16C22 17.933 20.433 19.5 18.5 19.5H5.5C3.567 19.5 2 17.933 2 16V8C2 6.067 3.567 4.5 5.5 4.5ZM3.75 8.5V10.5H20.25V8.5H3.75ZM6.5 14C5.94772 14 5.5 14.4477 5.5 15C5.5 15.5523 5.94772 16 6.5 16H9.5C10.0523 16 10.5 15.5523 10.5 15C10.5 14.4477 10.0523 14 9.5 14H6.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const Trash2Icon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <line x1="3" y1="6" x2="21" y2="6" />
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    <line x1="10" y1="11" x2="10" y2="17" />
-    <line x1="14" y1="11" x2="14" y2="17" />
-  </svg>
+export const BanknoteIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 5H18.5C20.433 5 22 6.567 22 8.5V15.5C22 17.433 20.433 19 18.5 19H5.5C3.567 19 2 17.433 2 15.5V8.5C2 6.567 3.567 5 5.5 5ZM12 9.25C10.4812 9.25 9.25 10.4812 9.25 12C9.25 13.5188 10.4812 14.75 12 14.75C13.5188 14.75 14.75 13.5188 14.75 12C14.75 10.4812 13.5188 9.25 12 9.25ZM6 10.75C5.30964 10.75 4.75 11.3096 4.75 12C4.75 12.6904 5.30964 13.25 6 13.25C6.69036 13.25 7.25 12.6904 7.25 12C7.25 11.3096 6.69036 10.75 6 10.75ZM18 10.75C17.3096 10.75 16.75 11.3096 16.75 12C16.75 12.6904 17.3096 13.25 18 13.25C18.6904 13.25 19.25 12.6904 19.25 12C19.25 11.3096 18.6904 10.75 18 10.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const TrendingUpIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-    <polyline points="16 7 22 7 22 13" />
-  </svg>
+export const LandmarkIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Soft pediment roof */}
+    <path
+      d="M11.1 2.75C11.65 2.42 12.35 2.42 12.9 2.75L20.45 7.25C21.35 7.78 20.97 9.15 19.93 9.15H4.07C3.03 9.15 2.65 7.78 3.55 7.25L11.1 2.75Z"
+      fill="currentColor"
+    />
+    {/* Three chunky rounded pillars */}
+    <rect x="4.5" y="10.75" width="3.2" height="6.75" rx="1.2" fill="currentColor" />
+    <rect x="10.4" y="10.75" width="3.2" height="6.75" rx="1.2" fill="currentColor" />
+    <rect x="16.3" y="10.75" width="3.2" height="6.75" rx="1.2" fill="currentColor" />
+    {/* Base plinth */}
+    <rect x="2.5" y="18.75" width="19" height="2.75" rx="1.375" fill="currentColor" />
+  </SoftIcon>
 );
 
-export const UnderlineIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M6 4v6a6 6 0 0 0 12 0V4" />
-    <line x1="4" y1="20" x2="20" y2="20" />
-  </svg>
+export const UsersIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Primary user */}
+    <path
+      d="M9.5 11.5C11.7091 11.5 13.5 9.70914 13.5 7.5C13.5 5.29086 11.7091 3.5 9.5 3.5C7.29086 3.5 5.5 5.29086 5.5 7.5C5.5 9.70914 7.29086 11.5 9.5 11.5ZM2.5 19C2.5 15.9 5.55 13.5 9.5 13.5C13.45 13.5 16.5 15.9 16.5 19C16.5 19.9665 15.7165 20.75 14.75 20.75H4.25C3.2835 20.75 2.5 19.9665 2.5 19Z"
+      fill="currentColor"
+    />
+    {/* Secondary user peeking cleanly on the right */}
+    <path
+      d="M16.25 11.5C17.9069 11.5 19.25 10.1569 19.25 8.5C19.25 6.84315 17.9069 5.5 16.25 5.5C15.58 5.5 14.96 5.72 14.46 6.09C14.81 6.53 15 7.05 15 7.6C15 8.95 14.48 10.18 13.63 11.1C14.37 11.36 15.27 11.5 16.25 11.5ZM16.85 13.6C19.55 14.08 21.5 16.05 21.5 18.8C21.5 19.6837 20.7837 20.4 19.9 20.4H17.85C18.18 19.98 18.35 19.45 18.35 18.85C18.35 16.65 17.4 14.8 15.95 13.62C16.24 13.59 16.55 13.55 16.85 13.6Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const UndoIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M3 7v6h6" />
-    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.5L3 13" />
-  </svg>
+export const SettingsIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Soft-rounded 6-lobe gear silhouette with circular center cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M9.82 2.95C10.18 2.08 11.03 1.5 12 1.5C12.97 1.5 13.82 2.08 14.18 2.95L14.34 3.33C14.77 4.35 15.97 4.82 16.97 4.35L17.34 4.18C18.21 3.77 19.24 3.96 19.91 4.65C20.58 5.34 20.74 6.38 20.31 7.24L20.14 7.58C19.65 8.56 20.09 9.75 21.09 10.2L21.45 10.36C22.31 10.74 22.87 11.6 22.87 12.55C22.87 13.5 22.31 14.36 21.45 14.74L21.09 14.9C20.09 15.35 19.65 16.54 20.14 17.52L20.31 17.86C20.74 18.72 20.58 19.76 19.91 20.45C19.24 21.14 18.21 21.33 17.34 20.92L16.97 20.75C15.97 20.28 14.77 20.75 14.34 21.77L14.18 22.15C13.82 23.02 12.97 23.6 12 23.6C11.03 23.6 10.18 23.02 9.82 22.15L9.66 21.77C9.23 20.75 8.03 20.28 7.03 20.75L6.66 20.92C5.79 21.33 4.76 21.14 4.09 20.45C3.42 19.76 3.26 18.72 3.69 17.86L3.86 17.52C4.35 16.54 3.91 15.35 2.91 14.9L2.55 14.74C1.69 14.36 1.13 13.5 1.13 12.55C1.13 11.6 1.69 10.74 2.55 10.36L2.91 10.2C3.91 9.75 4.35 8.56 3.86 7.58L3.69 7.24C3.26 6.38 3.42 5.34 4.09 4.65C4.76 3.96 5.79 3.77 6.66 4.18L7.03 4.35C8.03 4.82 9.23 4.35 9.66 3.33L9.82 2.95ZM12 9.25C10.2051 9.25 8.75 10.7051 8.75 12.5C8.75 14.2949 10.2051 15.75 12 15.75C13.7949 15.75 15.25 14.2949 15.25 12.5C15.25 10.7051 13.7949 9.25 12 9.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const UploadIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="17 8 12 3 7 8" />
-    <line x1="12" y1="3" x2="12" y2="15" />
-  </svg>
+export const RocketIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Rocket body with porthole cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12.92 2.38C12.42 1.87 11.58 1.87 11.08 2.38C8.32 5.21 6.75 8.88 6.75 12.6C6.75 14.5 7.45 16.35 9.2 16.7H14.8C16.55 16.35 17.25 14.5 17.25 12.6C17.25 8.88 15.68 5.21 12.92 2.38ZM12 7.5C10.6193 7.5 9.5 8.61929 9.5 10C9.5 11.3807 10.6193 12.5 12 12.5C13.3807 12.5 14.5 11.3807 14.5 10C14.5 8.61929 13.3807 7.5 12 7.5Z"
+      fill="currentColor"
+    />
+    {/* Left & right soft fins */}
+    <path
+      d="M5.55 11.9C4.15 12.5 3.15 13.85 3.02 15.45C2.95 16.32 3.85 16.92 4.64 16.55L6.05 15.88C5.75 14.62 5.58 13.26 5.55 11.9Z"
+      fill="currentColor"
+    />
+    <path
+      d="M18.45 11.9C19.85 12.5 20.85 13.85 20.98 15.45C21.05 16.32 20.15 16.92 19.36 16.55L17.95 15.88C18.25 14.62 18.42 13.26 18.45 11.9Z"
+      fill="currentColor"
+    />
+    {/* Flame teardrop */}
+    <path
+      d="M12 18C10.8 19.3 10.35 20.25 10.35 21.05C10.35 21.96 11.09 22.7 12 22.7C12.91 22.7 13.65 21.96 13.65 21.05C13.65 20.25 13.2 19.3 12 18Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
 );
 
-export const XCircleIcon = ({
-  className = "w-6 h-6",
-  strokeWidth = 1.5,
-  ...props
-}: IconProps) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={strokeWidth}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    {...props}
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <line x1="15" y1="9" x2="9" y2="15" />
-    <line x1="9" y1="9" x2="15" y2="15" />
-  </svg>
+export const BellIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Pillowy bell dome */}
+    <path
+      d="M12 2C11.17 2 10.5 2.67 10.5 3.5V3.72C7.42 4.38 5.25 7.08 5.25 10.35V13.2C5.25 14.08 4.92 14.92 4.32 15.56L3.64 16.28C2.92 17.04 3.46 18.3 4.51 18.3H19.49C20.54 18.3 21.08 17.04 20.36 16.28L19.68 15.56C19.08 14.92 18.75 14.08 18.75 13.2V10.35C18.75 7.08 16.58 4.38 13.5 3.72V3.5C13.5 2.67 12.83 2 12 2Z"
+      fill="currentColor"
+    />
+    {/* Clapper */}
+    <path
+      d="M9.6 19.5C9.85 20.92 10.83 22 12 22C13.17 22 14.15 20.92 14.4 19.5H9.6Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const MapPinIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C7.58172 2 4 5.58172 4 10C4 14.85 9.12 20.05 11.18 21.78C11.66 22.18 12.34 22.18 12.82 21.78C14.88 20.05 20 14.85 20 10C20 5.58172 16.4183 2 12 2ZM12 7.25C10.4812 7.25 9.25 8.48122 9.25 10C9.25 11.5188 10.4812 12.75 12 12.75C13.5188 12.75 14.75 11.5188 14.75 10C14.75 8.48122 13.5188 7.25 12 7.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PhoneIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M6.4 2.45C5.93 1.98 5.23 1.84 4.62 2.09C3.12 2.71 2.05 4.18 2.02 5.95C1.92 11.55 6.45 22.08 18.05 21.98C19.82 21.95 21.29 20.88 21.91 19.38C22.16 18.77 22.02 18.07 21.55 17.6L18.42 14.47C17.81 13.86 16.84 13.81 16.17 14.35L14.55 15.65C14.12 16 13.51 16.01 13.06 15.68C11.24 14.34 9.66 12.76 8.32 10.94C7.99 10.49 8 9.88 8.35 9.45L9.65 7.83C10.19 7.16 10.14 6.19 9.53 5.58L6.4 2.45Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const MailIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 4H18.5C20.433 4 22 5.567 22 7.5V16.5C22 18.433 20.433 20 18.5 20H5.5C3.567 20 2 18.433 2 16.5V7.5C2 5.567 3.567 4 5.5 4ZM5.4 7.2C4.95 6.89 4.33 7.01 4.02 7.46C3.71 7.91 3.83 8.53 4.28 8.84L10.85 13.3C11.54 13.77 12.46 13.77 13.15 13.3L19.72 8.84C20.17 8.53 20.29 7.91 19.98 7.46C19.67 7.01 19.05 6.89 18.6 7.2L12.3 11.48C12.12 11.6 11.88 11.6 11.7 11.48L5.4 7.2Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const CalendarIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Binding rings */}
+    <rect x="7" y="1.75" width="2.4" height="4.25" rx="1.2" fill="currentColor" />
+    <rect x="14.6" y="1.75" width="2.4" height="4.25" rx="1.2" fill="currentColor" />
+    {/* Calendar body with header divider & soft day dots */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6 4.5H18C19.933 4.5 21.5 6.067 21.5 8V18C21.5 19.933 19.933 21.5 18 21.5H6C4.067 21.5 2.5 19.933 2.5 18V8C2.5 6.067 4.067 4.5 6 4.5ZM4.25 9.25V11H19.75V9.25H4.25ZM7.25 13.75C7.25 13.0596 7.80964 12.5 8.5 12.5C9.19036 12.5 9.75 13.0596 9.75 13.75C9.75 14.4404 9.19036 15 8.5 15C7.80964 15 7.25 14.4404 7.25 13.75ZM12 12.5C11.3096 12.5 10.75 13.0596 10.75 13.75C10.75 14.4404 11.3096 15 12 15C12.6904 15 13.25 14.4404 13.25 13.75C13.25 13.0596 12.6904 12.5 12 12.5ZM15.5 12.5C14.8096 12.5 14.25 13.0596 14.25 13.75C14.25 14.4404 14.8096 15 15.5 15C16.1904 15 16.75 14.4404 16.75 13.75C16.75 13.0596 16.1904 12.5 15.5 12.5ZM8.5 16.25C7.80964 16.25 7.25 16.8096 7.25 17.5C7.25 18.1904 7.80964 18.75 8.5 18.75C9.19036 18.75 9.75 18.1904 9.75 17.5C9.75 16.8096 9.19036 16.25 8.5 16.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const ClockIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Solid circle with single continuous non-overlapping clock-hands cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM12 6.5C12.5523 6.5 13 6.94772 13 7.5V11.5858L15.7071 14.2929C16.0976 14.6834 16.0976 15.3166 15.7071 15.7071C15.3166 16.0976 14.6834 16.0976 14.2929 15.7071L11.2929 12.7071C11.1054 12.5196 11 12.2652 11 12V7.5C11 6.94772 11.4477 6.5 12 6.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const LockIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Shackle */}
+    <path
+      d="M8.5 10V7.5C8.5 5.567 10.067 4 12 4C13.933 4 15.5 5.567 15.5 7.5V10H17.75V7.5C17.75 4.32436 15.1756 1.75 12 1.75C8.82436 1.75 6.25 4.32436 6.25 7.5V10H8.5Z"
+      fill="currentColor"
+    />
+    {/* Lock body with keyhole cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7 9.5H17C19.2091 9.5 21 11.2909 21 13.5V18C21 20.2091 19.2091 22 17 22H7C4.79086 22 3 20.2091 3 18V13.5C3 11.2909 4.79086 9.5 7 9.5ZM12 13.25C11.0335 13.25 10.25 14.0335 10.25 15C10.25 15.6119 10.5639 16.1506 11.04 16.4633V17.75C11.04 18.2802 11.4698 18.71 12 18.71C12.5302 18.71 12.96 18.2802 12.96 17.75V16.4633C13.4361 16.1506 13.75 15.6119 13.75 15C13.75 14.0335 12.9665 13.25 12 13.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const ShieldIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M11.28 2.18C11.74 1.99 12.26 1.99 12.72 2.18L19.05 4.71C19.93 5.06 20.5 5.91 20.5 6.86V11.6C20.5 16.4 16.95 20.42 12.56 21.86C12.2 21.98 11.8 21.98 11.44 21.86C7.05 20.42 3.5 16.4 3.5 11.6V6.86C3.5 5.91 4.07 5.06 4.95 4.71L11.28 2.18ZM12 7.25C11.4477 7.25 11 7.69772 11 8.25V13.25C11 13.8023 11.4477 14.25 12 14.25C12.5523 14.25 13 13.8023 13 13.25V8.25C13 7.69772 12.5523 7.25 12 7.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const ShieldCheckIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M11.28 2.18C11.74 1.99 12.26 1.99 12.72 2.18L19.05 4.71C19.93 5.06 20.5 5.91 20.5 6.86V11.6C20.5 16.4 16.95 20.42 12.56 21.86C12.2 21.98 11.8 21.98 11.44 21.86C7.05 20.42 3.5 16.4 3.5 11.6V6.86C3.5 5.91 4.07 5.06 4.95 4.71L11.28 2.18ZM15.71 9.29C15.32 8.9 14.68 8.9 14.29 9.29L11 12.59L9.71 11.29C9.32 10.9 8.68 10.9 8.29 11.29C7.9 11.68 7.9 12.32 8.29 12.71L10.29 14.71C10.68 15.1 11.32 15.1 11.71 14.71L15.71 10.71C16.1 10.32 16.1 9.68 15.71 9.29Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const BadgeCheckIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Soft-scalloped seal with single continuous checkmark cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M9.64 2.58C10.98 1.54 13.02 1.54 14.36 2.58C15.01 3.09 15.86 3.3 16.68 3.16C18.35 2.86 19.93 3.99 20.13 5.67C20.23 6.49 20.69 7.23 21.39 7.68C22.82 8.6 23.22 10.52 22.27 11.93C21.81 12.62 21.66 13.48 21.86 14.28C22.27 15.92 21.24 17.59 19.59 17.91C18.78 18.07 18.08 18.58 17.69 19.31C16.89 20.8 15.01 21.34 13.53 20.5C12.81 20.09 11.94 20.09 11.22 20.5C9.74 21.34 7.86 20.8 7.06 19.31C6.67 18.58 5.97 18.07 5.16 17.91C3.51 17.59 2.48 15.92 2.89 14.28C3.09 13.48 2.94 12.62 2.48 11.93C1.53 10.52 1.93 8.6 3.36 7.68C4.06 7.23 4.52 6.49 4.62 5.67C4.82 3.99 6.4 2.86 8.07 3.16C8.89 3.3 9.74 3.09 10.39 2.58H9.64ZM16.01 9.09C15.62 8.7 14.98 8.7 14.59 9.09L11.3 12.39L10.01 11.09C9.62 10.7 8.98 10.7 8.59 11.09C8.2 11.48 8.2 12.12 8.59 12.51L10.59 14.51C10.98 14.9 11.62 14.9 12.01 14.51L16.01 10.51C16.4 10.12 16.4 9.48 16.01 9.09Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const CheckCircle2Icon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM16.2071 8.79289C16.5976 9.18342 16.5976 9.81658 16.2071 10.2071L11.2071 15.2071C10.8166 15.5976 10.1834 15.5976 9.79289 15.2071L7.79289 13.2071C7.40237 12.8166 7.40237 12.1834 7.79289 11.7929C8.18342 11.4024 8.81658 11.4024 9.20711 11.7929L10.5 13.0858L14.7929 8.79289C15.1834 8.40237 15.8166 8.40237 16.2071 8.79289Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const XCircleIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Continuous non-overlapping rounded X cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM8.29289 8.29289C8.68342 7.90237 9.31658 7.90237 9.70711 8.29289L12 10.5858L14.2929 8.29289C14.6834 7.90237 15.3166 7.90237 15.7071 8.29289C16.0976 8.68342 16.0976 9.31658 15.7071 9.70711L13.4142 12L15.7071 14.2929C16.0976 14.6834 16.0976 15.3166 15.7071 15.7071C15.3166 16.0976 14.6834 16.0976 14.2929 15.7071L12 13.4142L9.70711 15.7071C9.31658 16.0976 8.68342 16.0976 8.29289 15.7071C7.90237 15.3166 7.90237 14.6834 8.29289 14.2929L10.5858 12L8.29289 9.70711C7.90237 9.31658 7.90237 8.68342 8.29289 8.29289Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const AlertCircleIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM12 7C12.5523 7 13 7.44772 13 8V12.5C13 13.0523 12.5523 13.5 12 13.5C11.4477 13.5 11 13.0523 11 12.5V8C11 7.44772 11.4477 7 12 7ZM12 15.25C11.3096 15.25 10.75 15.8096 10.75 16.5C10.75 17.1904 11.3096 17.75 12 17.75C12.6904 17.75 13.25 17.1904 13.25 16.5C13.25 15.8096 12.6904 15.25 12 15.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const AlertTriangleIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M9.67 3.95C10.72 2.12 13.28 2.12 14.33 3.95L21.55 16.5C22.6 18.33 21.28 20.6 19.22 20.6H4.78C2.72 20.6 1.4 18.33 2.45 16.5L9.67 3.95ZM12 8.5C12.5523 8.5 13 8.94772 13 9.5V13.5C13 14.0523 12.5523 14.5 12 14.5C11.4477 14.5 11 14.0523 11 13.5V9.5C11 8.94772 11.4477 8.5 12 8.5ZM12 15.85C11.3096 15.85 10.75 16.4096 10.75 17.1C10.75 17.7904 11.3096 18.35 12 18.35C12.6904 18.35 13.25 17.7904 13.25 17.1C13.25 16.4096 12.6904 15.85 12 15.85Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const InfoIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM12 6.5C11.3096 6.5 10.75 7.05964 10.75 7.75C10.75 8.44036 11.3096 9 12 9C12.6904 9 13.25 8.44036 13.25 7.75C13.25 7.05964 12.6904 6.5 12 6.5ZM12 10.75C12.5523 10.75 13 11.1977 13 11.75V16.5C13 17.0523 12.5523 17.5 12 17.5C11.4477 17.5 11 17.0523 11 16.5V11.75C11 11.1977 11.4477 10.75 12 10.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const HeartIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M12 20.6C11.65 20.6 11.3 20.48 11.02 20.25C6.15 16.32 2.25 12.92 2.25 8.6C2.25 5.38 4.78 3 7.85 3C9.62 3 11.18 3.85 12 5.08C12.82 3.85 14.38 3 16.15 3C19.22 3 21.75 5.38 21.75 8.6C21.75 12.92 17.85 16.32 12.98 20.25C12.7 20.48 12.35 20.6 12 20.6Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const StarIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M22.62 9.045C22.5 8.685 22.185 8.43 21.81 8.37L15.645 7.47L12.9 1.89C12.555 1.215 11.445 1.215 11.1 1.89L8.355 7.47L2.19 8.37C1.815 8.415 1.5 8.685 1.38 9.045C1.26 9.405 1.365 9.81 1.635 10.065L6.09 14.415L5.04 20.55C4.98 20.925 5.13 21.3 5.43 21.525C5.745 21.75 6.15 21.78 6.495 21.6L12 18.705L17.505 21.6C17.655 21.69 17.82 21.72 17.97 21.72C18.18 21.72 18.39 21.66 18.555 21.525C18.87 21.3 19.02 20.925 18.96 20.55L17.91 14.415L22.365 10.065C22.635 9.81 22.74 9.405 22.62 9.045Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const MoonIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M12.2 2.5C12.78 2.5 13.06 3.21 12.64 3.61C11.46 4.73 10.8 6.32 10.8 8C10.8 11.42 13.58 14.2 17 14.2C18.32 14.2 19.55 13.78 20.55 13.07C21.02 12.74 21.67 13.15 21.54 13.71C20.5 18.15 16.52 21.5 11.75 21.5C6.23 21.5 1.75 17.02 1.75 11.5C1.75 6.36 5.65 2.5 12.2 2.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const SunIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle cx="12" cy="12" r="4.75" fill="currentColor" />
+    <rect x="10.9" y="1.75" width="2.2" height="3.2" rx="1.1" fill="currentColor" />
+    <rect x="10.9" y="19.05" width="2.2" height="3.2" rx="1.1" fill="currentColor" />
+    <rect x="1.75" y="10.9" width="3.2" height="2.2" rx="1.1" fill="currentColor" />
+    <rect x="19.05" y="10.9" width="3.2" height="2.2" rx="1.1" fill="currentColor" />
+    <rect
+      x="16.55"
+      y="4.25"
+      width="2.2"
+      height="3.2"
+      rx="1.1"
+      transform="rotate(45 17.65 5.85)"
+      fill="currentColor"
+    />
+    <rect
+      x="5.25"
+      y="16.55"
+      width="2.2"
+      height="3.2"
+      rx="1.1"
+      transform="rotate(45 6.35 18.15)"
+      fill="currentColor"
+    />
+    <rect
+      x="16.55"
+      y="16.55"
+      width="2.2"
+      height="3.2"
+      rx="1.1"
+      transform="rotate(-45 17.65 18.15)"
+      fill="currentColor"
+    />
+    <rect
+      x="5.25"
+      y="4.25"
+      width="2.2"
+      height="3.2"
+      rx="1.1"
+      transform="rotate(-45 6.35 5.85)"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const EyeIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 4.5C7.12 4.5 3.12 7.52 1.62 11.42C1.46 11.8 1.46 12.2 1.62 12.58C3.12 16.48 7.12 19.5 12 19.5C16.88 19.5 20.88 16.48 22.38 12.58C22.54 12.2 22.54 11.8 22.38 11.42C20.88 7.52 16.88 4.5 12 4.5ZM12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16C14.2091 16 16 14.2091 16 12C16 9.79086 14.2091 8 12 8Z"
+      fill="currentColor"
+    />
+    <circle cx="12" cy="12" r="2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const EyeOffIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Split solid almond halves + bold diagonal slash bar */}
+    <path
+      d="M9.15 4.88C10.05 4.63 11.01 4.5 12 4.5C16.88 4.5 20.88 7.52 22.38 11.42C22.54 11.8 22.54 12.2 22.38 12.58C21.82 14.04 20.92 15.36 19.75 16.45L15.72 12.42C15.9 12.02 16 11.57 16 11.1C16 9.15 14.42 7.57 12.47 7.57C12.08 7.57 11.71 7.64 11.36 7.77L9.15 4.88Z"
+      fill="currentColor"
+    />
+    <path
+      d="M4.25 7.55C3.08 8.64 2.18 9.96 1.62 11.42C1.46 11.8 1.46 12.2 1.62 12.58C3.12 16.48 7.12 19.5 12 19.5C13.06 19.5 14.08 19.35 15.05 19.07L12.72 16.74C12.48 16.78 12.24 16.8 12 16.8C9.79 16.8 8 15.01 8 12.8C8 12.37 8.07 11.95 8.19 11.56L4.25 7.55Z"
+      fill="currentColor"
+    />
+    <line
+      x1="3.5"
+      y1="3.5"
+      x2="20.5"
+      y2="20.5"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+  </SoftIcon>
+);
+
+export const EditIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Plump angled pencil body + tip */}
+    <path
+      d="M14.2 6.2L5.1 15.3C4.68 15.72 4.38 16.25 4.24 16.83L3.25 20.15C3.06 20.78 3.64 21.36 4.27 21.17L7.59 20.18C8.17 20.04 8.7 19.74 9.12 19.32L18.22 10.22L14.2 6.2Z"
+      fill="currentColor"
+    />
+    {/* Rounded eraser cap separated by crisp gap */}
+    <path
+      d="M19.95 8.5L15.93 4.48L17.18 3.23C18.29 2.12 20.09 2.12 21.2 3.23C22.31 4.34 22.31 6.14 21.2 7.25L19.95 8.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const Trash2Icon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Rounded top lid with handle */}
+    <path
+      d="M9.5 2C8.67 2 8 2.67 8 3.5V4H4.5C3.81 4 3.25 4.56 3.25 5.25C3.25 5.94 3.81 6.5 4.5 6.5H19.5C20.19 6.5 20.75 5.94 20.75 5.25C20.75 4.56 20.19 4 19.5 4H16V3.5C16 2.67 15.33 2 14.5 2H9.5Z"
+      fill="currentColor"
+    />
+    {/* Soft tapered bin with two pill cutouts */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M4.75 8H19.25L18.42 18.65C18.27 20.55 16.68 22 14.78 22H9.22C7.32 22 5.73 20.55 5.58 18.65L4.75 8ZM9.6 11C9.04772 11 8.6 11.4477 8.6 12V17.5C8.6 18.0523 9.04772 18.5 9.6 18.5C10.1523 18.5 10.6 18.0523 10.6 17.5V12C10.6 11.4477 10.1523 11 9.6 11ZM14.4 11C13.8477 11 13.4 11.4477 13.4 12V17.5C13.4 18.0523 13.8477 18.5 14.4 18.5C14.9523 18.5 15.4 18.0523 15.4 17.5V12C15.4 11.4477 14.9523 11 14.4 11Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const CopyIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Back sheet separated by gap */}
+    <path
+      d="M5.5 2H14.5C15.6 2 16.5 2.9 16.5 4V5.5H9C7.07 5.5 5.5 7.07 5.5 9V16.5H4C2.9 16.5 2 15.6 2 14.5V5.5C2 3.57 3.57 2 5.5 2Z"
+      fill="currentColor"
+    />
+    {/* Front rounded square */}
+    <rect x="7.5" y="7.5" width="14.5" height="14.5" rx="3.5" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const SaveIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6 2.5H15.2C16.05 2.5 16.86 2.84 17.46 3.44L20.56 6.54C21.16 7.14 21.5 7.95 21.5 8.8V18C21.5 19.933 19.933 21.5 18 21.5H6C4.067 21.5 2.5 19.933 2.5 18V6C2.5 4.067 4.067 2.5 6 2.5ZM7.5 4.75V7.5C7.5 8.19036 8.05964 8.75 8.75 8.75H14.25C14.9404 8.75 15.5 8.19036 15.5 7.5V4.75H7.5ZM7.25 14C7.25 13.0335 8.0335 12.25 9 12.25H15C15.9665 12.25 16.75 13.0335 16.75 14V19.75H7.25V14Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const FileTextIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7 2H13.6C14.45 2 15.26 2.34 15.86 2.94L19.06 6.14C19.66 6.74 20 7.55 20 8.4V18.5C20 20.433 18.433 22 16.5 22H7C5.067 22 3.5 20.433 3.5 18.5V5.5C3.5 3.567 5.067 2 7 2ZM8 11C7.44772 11 7 11.4477 7 12C7 12.5523 7.44772 13 8 13H16C16.5523 13 17 12.5523 17 12C17 11.4477 16.5523 11 16 11H8ZM8 15C7.44772 15 7 15.4477 7 16C7 16.5523 7.4477 17 8 17H13C13.5523 17 14 16.5523 14 16C14 15.4477 13.5523 15 13 15H8Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const FilesIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Back offset sheet */}
+    <path
+      d="M3 8.5C3 6.84 4.34 5.5 6 5.5V16.5C6 18.43 7.57 20 9.5 20H17.5C17.5 21.1 16.6 22 15.5 22H6.5C4.57 22 3 20.43 3 18.5V8.5Z"
+      fill="currentColor"
+    />
+    {/* Front rounded document with lines cutout */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M10.5 2H15.6C16.45 2 17.26 2.34 17.86 2.94L20.06 5.14C20.66 5.74 21 6.55 21 7.4V15.5C21 17.1569 19.6569 18.5 18 18.5H10.5C8.84315 18.5 7.5 17.1569 7.5 15.5V5C7.5 3.34315 8.84315 2 10.5 2ZM11 9.75C10.4477 9.75 10 10.1977 10 10.75C10 11.3023 10.4477 11.75 11 11.75H17C17.5523 11.75 18 11.3023 18 10.75C18 10.1977 17.5523 9.75 17 9.75H11ZM11 13.25C10.4477 13.25 10 13.6977 10 14.25C10 14.8023 10.4477 15.25 11 15.25H14.5C15.0523 15.25 15.5 14.8023 15.5 14.25C15.5 13.6977 15.0523 13.25 14.5 13.25H11Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const LayersIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Top solid rounded diamond */}
+    <path
+      d="M11.1 2.45C11.66 2.15 12.34 2.15 12.9 2.45L20.45 6.45C21.34 6.92 21.34 8.2 20.45 8.67L12.9 12.67C12.34 12.97 11.66 12.97 11.1 12.67L3.55 8.67C2.66 8.2 2.66 6.92 3.55 6.45L11.1 2.45Z"
+      fill="currentColor"
+    />
+    {/* Two bold rounded chevron layers */}
+    <path
+      d="M3 12.25L12 17L21 12.25"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M3 17.25L12 22L21 17.25"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const CameraIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M9.2 3.5C8.32 3.5 7.51 3.99 7.11 4.78L6.5 6H5C3.07 6 1.5 7.57 1.5 9.5V17.5C1.5 19.43 3.07 21 5 21H19C20.93 21 22.5 19.43 22.5 17.5V9.5C22.5 7.57 20.93 6 19 6H17.5L16.89 4.78C16.49 3.99 15.68 3.5 14.8 3.5H9.2ZM12 9.5C9.79 9.5 8 11.29 8 13.5C8 15.71 9.79 17.5 12 17.5C14.21 17.5 16 15.71 16 13.5C16 11.29 14.21 9.5 12 9.5ZM18.25 8.75C17.56 8.75 17 9.31 17 10C17 10.69 17.56 11.25 18.25 11.25C18.94 11.25 19.5 10.69 19.5 10C19.5 9.31 18.94 8.75 18.25 8.75Z"
+      fill="currentColor"
+    />
+    <circle cx="12" cy="13.5" r="2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const ImageIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6.5 2.5H17.5C19.7091 2.5 21.5 4.29086 21.5 6.5V17.5C21.5 19.7091 19.7091 21.5 17.5 21.5H6.5C4.29086 21.5 2.5 19.7091 2.5 17.5V6.5C2.5 4.29086 4.29086 2.5 6.5 2.5ZM8.5 6.75C7.5335 6.75 6.75 7.5335 6.75 8.5C6.75 9.4665 7.5335 10.25 8.5 10.25C9.4665 10.25 10.25 9.4665 10.25 8.5C10.25 7.5335 9.4665 6.75 8.5 6.75ZM5.4 17.75H18.6C19.2 17.75 19.55 17.07 19.2 16.58L15.65 11.65C15.25 11.1 14.43 11.1 14.03 11.65L11.55 15.1L9.97 13.25C9.56 12.77 8.81 12.79 8.43 13.29L4.82 16.59C4.47 17.08 4.81 17.75 5.4 17.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const ImagePlusIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Notched rounded image frame with sun & mountain cutouts */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6.25 3H12.75C13.3 3 13.75 3.45 13.75 4V7.25C13.75 8.91 15.09 10.25 16.75 10.25H20C20.55 10.25 21 10.7 21 11.25V17.75C21 19.82 19.32 21.5 17.25 21.5H6.25C4.18 21.5 2.5 19.82 2.5 17.75V6.75C2.5 4.68 4.18 3 6.25 3ZM8 6.75C7.0335 6.75 6.25 7.5335 6.25 8.5C6.25 9.4665 7.0335 10.25 8 10.25C8.9665 10.25 9.75 9.4665 9.75 8.5C9.75 7.5335 8.9665 6.75 8 6.75ZM5.2 17.8H18.3C18.9 17.8 19.25 17.12 18.9 16.63L15.45 11.95C15.05 11.4 14.23 11.4 13.83 11.95L11.4 15.25L9.82 13.45C9.41 12.97 8.66 12.99 8.28 13.49L4.62 16.64C4.27 17.13 4.61 17.8 5.2 17.8Z"
+      fill="currentColor"
+    />
+    {/* Bold rounded plus badge in top-right notch */}
+    <rect x="17.5" y="1.75" width="2.4" height="7" rx="1.2" fill="currentColor" />
+    <rect x="15.2" y="4.05" width="7" height="2.4" rx="1.2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const FilmIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 2.5H18.5C20.433 2.5 22 4.067 22 6V18C22 19.933 20.433 21.5 18.5 21.5H5.5C3.567 21.5 2 19.933 2 18V6C2 4.067 3.567 2.5 5.5 2.5ZM4.75 6.25C4.33579 6.25 4 6.58579 4 7V8.75C4 9.16421 4.33579 9.5 4.75 9.5H6.5C6.91421 9.5 7.25 9.16421 7.25 8.75V7C7.25 6.58579 6.91421 6.25 6.5 6.25H4.75ZM4.75 11.25C4.33579 11.25 4 11.5858 4 12V13.75C4 14.1642 4.33579 14.5 4.75 14.5H6.5C6.91421 14.5 7.25 14.1642 7.25 13.75V12C7.25 11.5858 6.91421 11.25 6.5 11.25H4.75ZM4.75 16.25C4.33579 16.25 4 16.5858 4 17V18.25C4 18.6642 4.33579 19 4.75 19H6.5C6.91421 19 7.25 18.6642 7.25 18.25V17C7.25 16.5858 6.91421 16.25 6.5 16.25H4.75ZM17.5 6.25C17.0858 6.25 16.75 6.58579 16.75 7V8.75C16.75 9.16421 17.0858 9.5 17.5 9.5H19.25C19.6642 9.5 20 9.16421 20 8.75V7C20 6.58579 19.6642 6.25 19.25 6.25H17.5ZM17.5 11.25C17.0858 11.25 16.75 11.5858 16.75 12V13.75C16.75 14.1642 17.0858 14.5 17.5 14.5H19.25C19.6642 14.5 20 14.1642 20 13.75V12C20 11.5858 19.6642 11.25 19.25 11.25H17.5ZM17.5 16.25C17.0858 16.25 16.75 16.5858 16.75 17V18.25C16.75 18.6642 17.0858 19 17.5 19H19.25C19.6642 19 20 18.6642 20 18.25V17C20 16.5858 19.6642 16.25 19.25 16.25H17.5ZM9.25 11.25C8.83579 11.25 8.5 11.5858 8.5 12C8.5 12.4142 8.83579 12.75 9.25 12.75H14.75C15.1642 12.75 15.5 12.4142 15.5 12C15.5 11.5858 15.1642 11.25 14.75 11.25H9.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const MonitorIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="2" y="2.5" width="20" height="14.5" rx="3.5" fill="currentColor" />
+    <rect x="10.7" y="16.5" width="2.6" height="3.2" fill="currentColor" />
+    <rect x="7" y="19" width="10" height="2.5" rx="1.25" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const SmartphoneIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M8.25 2H15.75C17.683 2 19.25 3.567 19.25 5.5V18.5C19.25 20.433 17.683 22 15.75 22H8.25C6.317 22 4.75 20.433 4.75 18.5V5.5C4.75 3.567 6.317 2 8.25 2ZM10.25 4.75C9.83579 4.75 9.5 5.08579 9.5 5.5C9.5 5.91421 9.83579 6.25 10.25 6.25H13.75C14.1642 6.25 14.5 5.91421 14.5 5.5C14.5 5.08579 14.1642 4.75 13.75 4.75H10.25ZM12 17.25C11.1716 17.25 10.5 17.9216 10.5 18.75C10.5 19.5784 11.1716 20.25 12 20.25C12.8284 20.25 13.5 19.5784 13.5 18.75C13.5 17.9216 12.8284 17.25 12 17.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PaintBucketIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Bucket body */}
+    <path
+      d="M11.65 4.35L17.95 10.65C18.92 11.62 18.92 13.18 17.95 14.15L13.15 18.95C11.98 20.12 10.08 20.12 8.91 18.95L3.65 13.69C2.48 12.52 2.48 10.62 3.65 9.45L9.15 3.95C9.84 3.26 10.96 3.44 11.65 4.35Z"
+      fill="currentColor"
+    />
+    {/* Top handle */}
+    <path
+      d="M8.5 5.5L6.2 3.2"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+    {/* Falling paint droplet */}
+    <path
+      d="M20.2 15.2C19.2 16.65 18.45 17.9 18.45 19.05C18.45 20.02 19.23 20.8 20.2 20.8C21.17 20.8 21.95 20.02 21.95 19.05C21.95 17.9 21.2 16.65 20.2 15.2Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PaletteIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C13.38 22 14.5 20.88 14.5 19.5C14.5 18.88 14.27 18.31 13.89 17.87C13.52 17.44 13.32 16.92 13.32 16.38C13.32 15.2 14.28 14.25 15.45 14.25H17.5C20 14.25 22 12.25 22 9.75C22 5.47 17.52 2 12 2ZM7.5 9.25C6.67 9.25 6 9.92 6 10.75C6 11.58 6.67 12.25 7.5 12.25C8.33 12.25 9 11.58 9 10.75C9 9.92 8.33 9.25 7.5 9.25ZM10.5 5.75C9.67 5.75 9 6.42 9 7.25C9 8.08 9.67 8.75 10.5 8.75C11.33 8.75 12 8.08 12 7.25C12 6.42 11.33 5.75 10.5 5.75ZM15.25 6.75C14.42 6.75 13.75 7.42 13.75 8.25C13.75 9.08 14.42 9.75 15.25 9.75C16.08 9.75 16.75 9.08 16.75 8.25C16.75 7.42 16.08 6.75 15.25 6.75ZM6.75 14.75C6.75 13.92 7.42 13.25 8.25 13.25C9.08 13.25 9.75 13.92 9.75 14.75C9.75 15.58 9.08 16.25 8.25 16.25C7.42 16.25 6.75 15.58 6.75 14.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PlayIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M6.5 5.15C6.5 3.96 7.82 3.24 8.83 3.88L19.63 10.73C20.56 11.32 20.56 12.68 19.63 13.27L8.83 20.12C7.82 20.76 6.5 20.04 6.5 18.85V5.15Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PauseIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="5.5" y="4" width="4.75" height="16" rx="2.2" fill="currentColor" />
+    <rect x="13.75" y="4" width="4.75" height="16" rx="2.2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const InstagramIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7.5 2.5H16.5C19.2614 2.5 21.5 4.73858 21.5 7.5V16.5C21.5 19.2614 19.2614 21.5 16.5 21.5H7.5C4.73858 21.5 2.5 19.2614 2.5 16.5V7.5C2.5 4.73858 4.73858 2.5 7.5 2.5ZM12 7.75C9.65279 7.75 7.75 9.65279 7.75 12C7.75 14.3472 9.65279 16.25 12 16.25C14.3472 16.25 16.25 14.3472 16.25 12C16.25 9.65279 14.3472 7.75 12 7.75ZM17.25 5.5C16.5596 5.5 16 6.05964 16 6.75C16 7.44036 16.5596 8 17.25 8C17.9404 8 18.5 7.44036 18.5 6.75C18.5 6.05964 17.9404 5.5 17.25 5.5Z"
+      fill="currentColor"
+    />
+    <circle cx="12" cy="12" r="2.25" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const LinkedinIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M6.5 2.5H17.5C19.7091 2.5 21.5 4.29086 21.5 6.5V17.5C21.5 19.7091 19.7091 21.5 17.5 21.5H6.5C4.29086 21.5 2.5 19.7091 2.5 17.5V6.5C2.5 4.29086 4.29086 2.5 6.5 2.5ZM7.75 6.25C6.92157 6.25 6.25 6.92157 6.25 7.75C6.25 8.57843 6.92157 9.25 7.75 9.25C8.57843 9.25 9.25 8.57843 9.25 7.75C9.25 6.92157 8.57843 6.25 7.75 6.25ZM6.5 10.5C6.5 10.2239 6.72386 10 7 10H8.5C8.77614 10 9 10.2239 9 10.5V17.5C9 17.7761 8.77614 18 8.5 18H7C6.72386 18 6.5 17.7761 6.5 17.5V10.5ZM10.75 10.5C10.75 10.2239 10.9739 10 11.25 10H12.7C12.95 10 13.16 10.18 13.19 10.42L13.22 10.7C13.78 10.22 14.52 9.92 15.32 9.92C17.12 9.92 18.25 11.12 18.25 13.1V17.5C18.25 17.7761 18.0261 18 17.75 18H16.25C15.9739 18 15.75 17.7761 15.75 17.5V13.45C15.75 12.48 15.32 11.95 14.52 11.95C13.72 11.95 13.25 12.52 13.25 13.45V17.5C13.25 17.7761 13.0261 18 12.75 18H11.25C10.9739 18 10.75 17.7761 10.75 17.5V10.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const TwitterIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M22.2 5.65C21.45 5.98 20.64 6.2 19.8 6.3C20.66 5.79 21.33 4.97 21.64 4C20.83 4.48 19.93 4.82 18.98 5.01C18.21 4.19 17.12 3.68 15.91 3.68C13.59 3.68 11.71 5.56 11.71 7.88C11.71 8.21 11.75 8.53 11.82 8.84C8.33 8.67 5.24 6.99 3.17 4.45C2.81 5.07 2.6 5.79 2.6 6.56C2.6 8.02 3.34 9.31 4.47 10.06C3.79 10.04 3.14 9.85 2.57 9.53V9.58C2.57 11.62 4.02 13.32 5.94 13.7C5.59 13.8 5.22 13.85 4.84 13.85C4.57 13.85 4.31 13.82 4.05 13.77C4.58 15.44 6.13 16.66 7.97 16.69C6.53 17.82 4.72 18.49 2.75 18.49C2.41 18.49 2.08 18.47 1.75 18.43C3.61 19.62 5.82 20.32 8.19 20.32C15.9 20.32 20.12 13.93 20.12 8.39C20.12 8.21 20.12 8.03 20.11 7.85C20.93 7.26 21.64 6.51 22.2 5.65Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const SquareIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="3" y="3" width="18" height="18" rx="4.2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const MenuIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="3.5" y="5.25" width="17" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="3.5" y="10.7" width="12.5" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="3.5" y="16.15" width="17" height="2.6" rx="1.3" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const AlignLeftIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="3.5" y="5.25" width="17" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="3.5" y="10.7" width="11" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="3.5" y="16.15" width="15" height="2.6" rx="1.3" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const AlignCenterIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="3.5" y="5.25" width="17" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="6.5" y="10.7" width="11" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="4.5" y="16.15" width="15" height="2.6" rx="1.3" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const AlignRightIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="3.5" y="5.25" width="17" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="9.5" y="10.7" width="11" height="2.6" rx="1.3" fill="currentColor" />
+    <rect x="5.5" y="16.15" width="15" height="2.6" rx="1.3" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const MoreHorizontalIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle cx="5" cy="12" r="2.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+    <circle cx="19" cy="12" r="2.2" fill="currentColor" />
+  </SoftIcon>
+);
+
+/* ============================================================================
+   BOLD ROUNDED ACTION, DIRECTIONAL & CONTROL GLYPHS
+   ============================================================================ */
+
+export const ArrowRightIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="4.5" y1="12" x2="19.5" y2="12" />
+      <path d="M13.5 6L19.5 12L13.5 18" />
+    </g>
+  </SoftIcon>
+);
+
+export const ArrowLeftIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="19.5" y1="12" x2="4.5" y2="12" />
+      <path d="M10.5 6L4.5 12L10.5 18" />
+    </g>
+  </SoftIcon>
+);
+
+export const ArrowUpRightIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M7.5 7H17V16.5" />
+      <path d="M7 17L17 7" />
+    </g>
+  </SoftIcon>
+);
+
+export const ArrowDownLeftIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16.5 17H7V7.5" />
+      <path d="M17 7L7 17" />
+    </g>
+  </SoftIcon>
+);
+
+export const ArrowUpDownIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20.5 16L17 19.5L13.5 16" />
+      <line x1="17" y1="19.5" x2="17" y2="4.5" />
+      <path d="M3.5 8L7 4.5L10.5 8" />
+      <line x1="7" y1="4.5" x2="7" y2="19.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const ChevronDownIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M5.5 9.25L12 15.75L18.5 9.25"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const ChevronLeftIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M14.75 5.5L8.25 12L14.75 18.5"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const ChevronRightIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M9.25 5.5L15.75 12L9.25 18.5"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="4.5" y="10.65" width="15" height="2.7" rx="1.35" fill="currentColor" />
+    <rect x="10.65" y="4.5" width="2.7" height="15" rx="1.35" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const MinusIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="4.5" y="10.65" width="15" height="2.7" rx="1.35" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const XIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </g>
+  </SoftIcon>
+);
+
+export const CheckIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M4.75 12.75L9.5 17.5L19.25 6.75"
+      stroke="currentColor"
+      strokeWidth={2.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const SearchIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M10.75 2.5C6.19365 2.5 2.5 6.19365 2.5 10.75C2.5 15.3063 6.19365 19 10.75 19C12.5661 19 14.2449 18.4128 15.6078 17.4175L19.2464 21.0561C19.7346 21.5442 20.526 21.5442 21.0142 21.0561C21.5023 20.5679 21.5023 19.7765 21.0142 19.2883L17.3924 15.6665C18.4046 14.2943 19 12.5924 19 10.75C19 6.19365 15.3063 2.5 10.75 2.5ZM5.2 10.75C5.2 7.68482 7.68482 5.2 10.75 5.2C13.8152 5.2 16.3 7.68482 16.3 10.75C16.3 13.8152 13.8152 16.3 10.75 16.3C7.68482 16.3 5.2 13.8152 5.2 10.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const LogOutIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Rounded door frame */}
+    <path
+      d="M10 3H6.5C4.567 3 3 4.567 3 6.5V17.5C3 19.433 4.567 21 6.5 21H10"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+    {/* Bold exit arrow */}
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M15.5 7.75L20 12L15.5 16.25" />
+      <line x1="9" y1="12" x2="19.5" y2="12" />
+    </g>
+  </SoftIcon>
+);
+
+export const DownloadIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M3.5 15.5V17.5C3.5 19.433 5.067 21 7 21H17C18.933 21 20.5 19.433 20.5 17.5V15.5"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M7.5 11.25L12 15.75L16.5 11.25" />
+      <line x1="12" y1="3.5" x2="12" y2="15" />
+    </g>
+  </SoftIcon>
+);
+
+export const UploadIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M3.5 15.5V17.5C3.5 19.433 5.067 21 7 21H17C18.933 21 20.5 19.433 20.5 17.5V15.5"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M7.5 8L12 3.5L16.5 8" />
+      <line x1="12" y1="4" x2="12" y2="15.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const ExternalLinkIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14.5 3.75H20.25V9.5" />
+      <path d="M10.5 13.5L20 4" />
+      <path d="M18.25 13.75V17.5C18.25 19.433 16.683 21 14.75 21H6.5C4.567 21 3 19.433 3 17.5V9.25C3 7.317 4.567 5.75 6.5 5.75H10.25" />
+    </g>
+  </SoftIcon>
+);
+
+export const LinkIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M10 13.5A4.8 4.8 0 0 0 17.2 14L19.8 11.4A4.8 4.8 0 0 0 13 4.6L11.5 6.1" />
+      <path d="M14 10.5A4.8 4.8 0 0 0 6.8 10L4.2 12.6A4.8 4.8 0 0 0 11 19.4L12.5 17.9" />
+    </g>
+  </SoftIcon>
+);
+
+export const UndoIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 6.5V12H9.5" />
+      <path d="M20.5 17.5A8.5 8.5 0 0 0 12 9A8.5 8.5 0 0 0 5.5 11.9L4.25 12" />
+    </g>
+  </SoftIcon>
+);
+
+export const RedoIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 6.5V12H14.5" />
+      <path d="M3.5 17.5A8.5 8.5 0 0 1 12 9A8.5 8.5 0 0 1 18.5 11.9L19.75 12" />
+    </g>
+  </SoftIcon>
+);
+
+export const RefreshCwIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20.5 12A8.5 8.5 0 1 1 18 5.95L20 7.75" />
+      <path d="M20.25 3.5V8H15.75" />
+    </g>
+  </SoftIcon>
+);
+
+export const TrendingUpIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="21 7 13.5 14.5 8.5 9.5 3 15" />
+      <polyline points="15.5 7 21 7 21 12.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const BoldIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6.5 11.5H13.5A3.75 3.75 0 0 0 13.5 4H6.5Z" />
+      <path d="M6.5 11.5H14.25A4.25 4.25 0 0 1 14.25 20H6.5Z" />
+    </g>
+  </SoftIcon>
+);
+
+export const ItalicIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="18.5" y1="4.5" x2="10.5" y2="4.5" />
+      <line x1="13.5" y1="19.5" x2="5.5" y2="19.5" />
+      <line x1="14.5" y1="4.5" x2="9.5" y2="19.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const UnderlineIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6.5 4.5V10A5.5 5.5 0 0 0 17.5 10V4.5" />
+      <line x1="4.5" y1="19.5" x2="19.5" y2="19.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const CaseSensitiveIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 16.5L7 7.5L11 16.5" />
+      <line x1="4.5" y1="13.5" x2="9.5" y2="13.5" />
+      <circle cx="17.5" cy="13" r="3.25" />
+      <line x1="20.75" y1="9" x2="20.75" y2="16.5" />
+    </g>
+  </SoftIcon>
+);
+
+export const SpaceIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M21 15.5V17.25C21 18.08 20.33 18.75 19.5 18.75H4.5C3.67 18.75 3 18.08 3 17.25V15.5"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </SoftIcon>
+);
+
+export const ListChecksIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    {/* Rounded check marks */}
+    <g
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6.25L4.75 8L8 4.75" />
+      <path d="M3 12.25L4.75 14L8 10.75" />
+      <path d="M3 18.25L4.75 20L8 16.75" />
+    </g>
+    {/* Plump pill bars */}
+    <rect x="11" y="5.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
+    <rect x="11" y="11.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
+    <rect x="11" y="17.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const FingerprintIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 21C11 18 10.5 15 10.5 12A1.5 1.5 0 0 1 13.5 12C13.5 14 13.7 16.2 14.5 18.2" />
+      <path d="M7 19C6 16 5.5 12 5.5 9A6.5 6.5 0 0 1 18.5 9" />
+      <path d="M3.75 16.5C3.15 14.2 3 11.4 3 9A9 9 0 0 1 19 3.5" />
+    </g>
+    <circle cx="12" cy="9" r="1.4" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const CircleOffIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" />
+      <line x1="5.75" y1="5.75" x2="18.25" y2="18.25" />
+    </g>
+  </SoftIcon>
+);
+
+export const SquareDashedIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect
+      x="3.25"
+      y="3.25"
+      width="17.5"
+      height="17.5"
+      rx="4"
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeDasharray="4.2 4"
+      strokeLinecap="round"
+    />
+  </SoftIcon>
+);
+
+export const Loader2Icon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M21 12A9 9 0 1 1 14.8 3.44"
+      stroke="currentColor"
+      strokeWidth={2.6}
+      strokeLinecap="round"
+    />
+  </SoftIcon>
+);
+
+export const MoveIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="5.5 9 2.5 12 5.5 15" />
+      <polyline points="9 5.5 12 2.5 15 5.5" />
+      <polyline points="18.5 9 21.5 12 18.5 15" />
+      <polyline points="9 18.5 12 21.5 15 18.5" />
+      <line x1="2.5" y1="12" x2="21.5" y2="12" />
+      <line x1="12" y1="2.5" x2="12" y2="21.5" />
+    </g>
+  </SoftIcon>
 );

@@ -23,10 +23,10 @@ interface CategoryDetailUIProps {
   storeData: any;
   customLayout?: any;
   storeSlug?: string;
-  categoryName: string;
+  categoryName?: string;
   categoryDescription?: string | null;
   categoryImage?: string | null;
-  products: UIProduct[];
+  products?: UIProduct[];
 }
 
 export default function CategoryDetailUI({

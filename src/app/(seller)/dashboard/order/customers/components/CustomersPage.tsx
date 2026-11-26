@@ -1,23 +1,47 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangleIcon, ChevronDownIcon, EditIcon, Loader2Icon, Trash2Icon, UsersIcon } from "@/src/components/icons";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  EditIcon,
+  PlusIcon,
+  SearchIcon,
+  Trash2Icon,
+  TruckIcon,
+  UsersIcon,
+  XIcon,
+} from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
+import ConfirmationModal from "@/src/components/ConfirmationModal";
 import {
-  getCustomersAction,
   createCustomerAction,
-  updateCustomerAction,
   deleteCustomerAction,
+  getCustomersAction,
+  updateCustomerAction,
 } from "@/src/actions/order.actions";
-import { Customer } from "../../types";
 import { useToast } from "@/src/context/ToastContext";
+import {
+  CatalogEmptyState,
+  CatalogErrorState,
+  CatalogPagination,
+} from "../../../product/components/CatalogPrimitives";
+import { Customer } from "../../types";
 import CustomerInformationModal from "./CustomerInformationModal";
 import EditCustomerModal from "./EditCustomerModal";
 
+const SEGMENT_TABS = [
+  { value: "all", label: "All" },
+  { value: "with-orders", label: "With orders" },
+  { value: "repeat", label: "Repeat buyers" },
+] as const;
+
+type SegmentValue = (typeof SEGMENT_TABS)[number]["value"];
+const VALID_SEGMENTS = new Set<string>(SEGMENT_TABS.map((t) => t.value));
+
 function formatCurrency(value: number) {
-  if (isNaN(value)) return "NGN 0.00";
+  if (!Number.isFinite(value)) return "NGN 0.00";
   return `NGN ${value.toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -26,348 +50,543 @@ function formatCurrency(value: number) {
 
 const CustomersPage: React.FC = () => {
   const { showToast } = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const segmentParam = searchParams.get("segment");
+  const activeSegment: SegmentValue =
+    segmentParam && VALID_SEGMENTS.has(segmentParam)
+      ? (segmentParam as SegmentValue)
+      : "all";
+
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState("");
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
+    null,
+  );
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"create" | "edit">("edit");
 
-  const fetchCustomers = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getCustomersAction(searchTerm);
-      setCustomers(data);
-    } catch (err: unknown) {
-      const message =
-        (err instanceof Error ? err.message : null) || "Failed to fetch customers";
-      setError(message);
-      showToast("Error", message, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [searchTerm, showToast]);
-
-  useEffect(() => {
-    fetchCustomers();
-  }, [fetchCustomers]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, pageSize]);
-
-  const handleAddCustomer = async () => {
-    try {
-      setActionLoading(true);
-      const newCustomer = await createCustomerAction({
-        name: "New Customer",
-        phone: "",
-      });
-      setCustomers((prev) => [newCustomer, ...prev]);
-      showToast("Success", "Customer added", "success");
-    } catch (err: unknown) {
-      showToast(
-        "Error",
-        (err instanceof Error ? err.message : null) || "Failed to add customer",
-        "error",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleUpdateCustomer = async (
-    id: string,
-    data: { name: string; phone: string; email: string; address: string },
-  ) => {
-    try {
-      setActionLoading(true);
-      const updated = await updateCustomerAction(id, data);
-      setCustomers((prev) =>
-        prev.map((customer) => (customer.id === id ? updated : customer)),
-      );
-      showToast("Success", "Customer updated", "success");
-      setIsEditModalOpen(false);
-    } catch (err: unknown) {
-      showToast(
-        "Error",
-        (err instanceof Error ? err.message : null) || "Failed to update customer",
-        "error",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleDeleteCustomer = async (id: string) => {
-    try {
-      setActionLoading(true);
-      await deleteCustomerAction(id);
-      setCustomers((prev) => prev.filter((customer) => customer.id !== id));
-      showToast("Success", "Customer deleted", "success");
-    } catch (err: unknown) {
-      showToast(
-        "Error",
-        (err instanceof Error ? err.message : null) || "Failed to delete customer",
-        "error",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const filteredCustomers = customers.filter(
-    (customer) =>
-      customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      customer.phone.toLowerCase().includes(searchTerm.toLowerCase()),
+  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(
+    null,
   );
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const requestKey = `${searchTerm}|${refreshTick}`;
+  const loading = loadedKey !== requestKey;
+
+  const handleSegmentChange = useCallback(
+    (segment: SegmentValue) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (segment === "all") {
+        params.delete("segment");
+      } else {
+        params.set("segment", segment);
+      }
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+      setCurrentPage(1);
+    },
+    [pathname, router, searchParams],
+  );
+
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchTerm(value);
+    setCurrentPage(1);
+  }, []);
+
+  const retryFetch = useCallback(() => {
+    setRefreshTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await getCustomersAction(searchTerm);
+        if (cancelled) return;
+        setCustomers(data);
+        setError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const message =
+          (err instanceof Error ? err.message : null) ||
+          "Failed to load customers.";
+        setError(message);
+      } finally {
+        if (!cancelled) {
+          setLoadedKey(requestKey);
+        }
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchTerm, requestKey]);
+
+  const openCreateModal = () => {
+    setSelectedCustomer(null);
+    setModalMode("create");
+    setIsEditModalOpen(true);
+  };
+
+  const openEditModal = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    setModalMode("edit");
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveCustomer = async (data: {
+    name: string;
+    phone: string;
+    email: string;
+    address: string;
+  }) => {
+    setIsSaving(true);
+    try {
+      if (modalMode === "create") {
+        await createCustomerAction(data);
+        showToast("Added", "Customer added successfully", "success");
+        setIsEditModalOpen(false);
+        setRefreshTick((t) => t + 1);
+      } else if (selectedCustomer) {
+        const updated = await updateCustomerAction(selectedCustomer.id, data);
+        setCustomers((prev) =>
+          prev.map((customer) =>
+            customer.id === selectedCustomer.id
+              ? {
+                  ...customer,
+                  name: updated.name,
+                  phone: updated.phone,
+                  email: updated.email,
+                  address: updated.address,
+                }
+              : customer,
+          ),
+        );
+        showToast("Updated", "Customer updated successfully", "success");
+        setIsEditModalOpen(false);
+      }
+    } catch (err: unknown) {
+      showToast(
+        "Error",
+        (err instanceof Error ? err.message : null) ||
+          "Failed to save customer",
+        "error",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const openDeleteModal = (customer: Customer) => {
+    setDeleteError(null);
+    setCustomerToDelete(customer);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setCustomerToDelete(null);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!customerToDelete) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteCustomerAction(customerToDelete.id);
+      setCustomers((prev) =>
+        prev.filter((customer) => customer.id !== customerToDelete.id),
+      );
+      showToast("Deleted", "Customer deleted successfully", "success");
+      setCustomerToDelete(null);
+    } catch (err: unknown) {
+      setDeleteError(
+        (err instanceof Error ? err.message : null) ||
+          "Failed to delete customer",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const segmentCounts = useMemo(
+    () => ({
+      all: customers.length,
+      "with-orders": customers.filter((c) => c.purchases > 0).length,
+      repeat: customers.filter((c) => c.purchases > 1).length,
+    }),
+    [customers],
+  );
+
+  const filteredCustomers = useMemo(() => {
+    const query = searchTerm.toLowerCase();
+    return customers.filter((customer) => {
+      if (activeSegment === "with-orders" && customer.purchases <= 0) {
+        return false;
+      }
+      if (activeSegment === "repeat" && customer.purchases <= 1) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        customer.name.toLowerCase().includes(query) ||
+        (customer.phone || "").toLowerCase().includes(query) ||
+        (customer.email || "").toLowerCase().includes(query)
+      );
+    });
+  }, [customers, activeSegment, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
-  const startItem = filteredCustomers.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const endItem = Math.min(currentPage * pageSize, filteredCustomers.length);
-
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedCustomers = filteredCustomers.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
   );
 
-  if (loading) {
-    return <PageLoader message="Loading customers..." />;
-  }
+  const renderEmptyState = () => {
+    if (searchTerm) {
+      return (
+        <CatalogEmptyState
+          icon={<UsersIcon className="w-5 h-5" strokeWidth={1.6} />}
+          title="No matching customers"
+          description={`No customers matched "${searchTerm}". Try searching by name, phone, or email.`}
+          action={
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              className="dash-btn-secondary shadow-none h-9 px-4"
+            >
+              Clear search
+            </button>
+          }
+        />
+      );
+    }
 
-  if (error) {
+    if (activeSegment !== "all" && customers.length > 0) {
+      return (
+        <CatalogEmptyState
+          icon={<UsersIcon className="w-5 h-5" strokeWidth={1.6} />}
+          title="No customers in this view"
+          description="No customers currently match this purchase segment."
+          action={
+            <button
+              type="button"
+              onClick={() => handleSegmentChange("all")}
+              className="dash-btn-secondary shadow-none h-9 px-4"
+            >
+              View all customers
+            </button>
+          }
+        />
+      );
+    }
+
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24 px-4 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
-          <AlertTriangleIcon className="h-6 w-6 text-red-500" />
-        </div>
-        <div>
-          <p className="text-[var(--color-text-primary)] font-medium mb-1">
-            Couldn&apos;t load customers
-          </p>
-          <p className="text-[var(--color-text-secondary)] text-sm">{error}</p>
-        </div>
-        <button
-          onClick={fetchCustomers}
-          className="px-4 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-colors"
-        >
-          Retry
-        </button>
-      </div>
+      <CatalogEmptyState
+        icon={<UsersIcon className="w-5 h-5" strokeWidth={1.6} />}
+        title="No customers yet"
+        description="Add a customer manually or they will be saved automatically on first checkout."
+        action={
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
+          >
+            <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+            <span>Add customer</span>
+          </button>
+        }
+      />
     );
-  }
+  };
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]">
-      {/* Header */}
-      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-50">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-            <Link href="/dashboard/order">
-              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
-                Orders
-              </span>
-            </Link>
-            <span>›</span>
-            <span>Customers</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--color-brand-primary)]">⚡</span>
-            {/* <span className="text-sm font-medium text-[var(--color-text-secondary)]">
-              Quick Actions
-            </span> */}
-            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-secondary)]" />
-          </div>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
+      {/* Page Header */}
+      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
+        <div className="min-w-0">
+          <p className="dash-overline">Sales &amp; audience</p>
+          <h1 className="dash-title mt-1">Customers</h1>
+          <p className="dash-body-sm mt-1">
+            View customer profiles, purchase history, and contact details.
+          </p>
         </div>
-      </header>
 
-      <div className="h-full flex flex-col">
-        {/* Search and Filters */}
-        <div className="flex justify-between items-center py-3 px-4 bg-[var(--color-bg-surface)]">
-          <div className="text-[var(--color-text-primary)] font-medium">
-            All Customers
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/dashboard/order"
+            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+          >
+            <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>Orders</span>
+          </Link>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5"
+          >
+            <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+            <span>Add customer</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Customers Workbench Card */}
+      <section className="dash-card shadow-none overflow-hidden">
+        {/* Segment Tabs + Search Toolbar */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-3 sm:px-4 pt-2 pb-2.5 md:py-0 border-b border-[var(--dash-border)] bg-[var(--dash-surface)]">
+          <div
+            role="tablist"
+            aria-label="Customer segments"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-1 px-1"
+          >
+            {SEGMENT_TABS.map((tab) => {
+              const isActive = activeSegment === tab.value;
+              const count = segmentCounts[tab.value];
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => handleSegmentChange(tab.value)}
+                  className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
+                    isActive
+                      ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
+                      : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {count > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums leading-none ${
+                        isActive
+                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)]"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex justify-between items-center">
-            <div className="flex gap-x-4 items-center">
-              <div className="relative flex-1 max-w-md lg:block hidden">
-                <FloatingLabelInput
-                  type="text"
-                  name="search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search customers"
-                />
-              </div>
+
+          <div className="relative w-full md:w-64 lg:w-72 md:py-2 shrink-0">
+            <FloatingLabelInput
+              type="search"
+              name="customer-search"
+              value={searchTerm}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Search customers..."
+              aria-label="Search customers"
+              icon={<SearchIcon strokeWidth={1.6} />}
+              className="pr-8 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchTerm && (
               <button
-                onClick={handleAddCustomer}
-                disabled={actionLoading}
-                className="flex-shrink-0 flex items-center justify-center bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-colors rounded-lg px-4 py-2.5 active:scale-[0.98]"
+                type="button"
+                onClick={() => handleSearchChange("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
               >
-                {actionLoading ? (
-                  <Loader2Icon className="w-4 h-4 animate-spin" />
-                ) : (
-                  "Add Customer"
-                )}
+                <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
-            </div>
+            )}
           </div>
         </div>
 
-        {filteredCustomers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-[var(--color-text-muted)]">
-            <UsersIcon className="w-8 h-8 opacity-20" />
-            <p className="text-sm">No customers found.</p>
-          </div>
+        {/* Customers Content */}
+        {loading ? (
+          <PageLoader
+            message="Loading customers..."
+            className="min-h-[360px]"
+          />
+        ) : error ? (
+          <CatalogErrorState
+            title="Could not load customers"
+            message={error}
+            onRetry={retryFetch}
+          />
+        ) : filteredCustomers.length === 0 ? (
+          renderEmptyState()
         ) : (
           <>
-            {/* Mobile List View */}
-            <div className="md:hidden divide-y divide-[var(--color-border-strong)]">
+            {/* Mobile List */}
+            <div className="md:hidden divide-y divide-[var(--dash-border)]">
               {paginatedCustomers.map((customer) => (
                 <div
                   key={customer.id}
-                  onClick={() => {
-                    setSelectedCustomer(customer);
-                    setIsInfoModalOpen(true);
-                  }}
-                  className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[var(--color-bg-surface)] transition-colors"
+                  className="flex items-center gap-2 px-3.5 py-3.5 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
                 >
-                  <div className="w-12 h-12 bg-[var(--color-brand-primary)] rounded-lg flex-shrink-0 flex items-center justify-center text-white text-sm font-medium">
-                    {customer.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] md:text-sm font-medium text-[var(--color-text-primary)] truncate">
-                      {customer.name}
-                    </p>
-                    <p className="text-[11px] md:text-xs tabular-nums text-[var(--color-text-secondary)] mt-0.5">
-                      {customer.phone || "—"}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1.5">
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
-                        {customer.purchases} purchases
-                      </span>
-                      <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium text-[var(--color-text-secondary)]">
-                        {formatCurrency(customer.volume)}
-                      </span>
-                    </div>
-                  </div>
-                  <div
-                    className="flex items-center gap-4"
-                    onClick={(e) => e.stopPropagation()}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCustomer(customer);
+                      setIsInfoModalOpen(true);
+                    }}
+                    className="flex items-center gap-3 flex-1 min-w-0 text-left rounded-[10px] active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                   >
-                    <EditIcon
-                      className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-[var(--color-brand-primary)]"
-                      onClick={() => {
-                        setSelectedCustomer(customer);
-                        setIsEditModalOpen(true);
-                      }}
-                    />
-                    <Trash2Icon
-                      className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-red-500"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            `Are you sure you want to delete ${customer.name}?`,
-                          )
-                        ) {
-                          handleDeleteCustomer(customer.id);
-                        }
-                      }}
-                    />
+                    <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
+                      {(customer.name || "?").charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] truncate">
+                        {customer.name}
+                      </p>
+                      <p className="text-[12px] tabular-nums text-[var(--dash-ink-tertiary)] mt-0.5 truncate">
+                        {customer.phone || "No phone"}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1 text-[11.5px] tabular-nums text-[var(--dash-ink-tertiary)]">
+                        <span>
+                          {customer.purchases}{" "}
+                          {customer.purchases === 1 ? "order" : "orders"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-medium text-[var(--dash-ink-secondary)]">
+                          {formatCurrency(customer.volume)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(customer)}
+                      aria-label={`Edit ${customer.name}`}
+                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    >
+                      <EditIcon className="w-4 h-4" strokeWidth={1.6} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openDeleteModal(customer)}
+                      aria-label={`Delete ${customer.name}`}
+                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    >
+                      <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto flex-1 bg-[var(--color-bg-primary)]">
-              <table className="w-full min-w-[800px] border-separate border-spacing-0">
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                      Name
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[760px] border-collapse">
+                <thead>
+                  <tr className="bg-[var(--dash-surface-subtle)] border-b border-[var(--dash-border)]">
+                    <th className="py-3 px-4 text-left dash-overline">
+                      Customer
                     </th>
-                    <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                      Phone
+                    <th className="py-3 px-4 text-left dash-overline">Phone</th>
+                    <th className="py-3 px-4 text-left dash-overline">
+                      Orders
                     </th>
-                    <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                      Purchases
-                    </th>
-                    <th className="text-left py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
+                    <th className="py-3 px-4 text-right dash-overline">
                       Volume
                     </th>
-                    <th className="text-right py-3 text-xs px-4 font-medium bg-[var(--color-bg-secondary)] uppercase tracking-wider text-[var(--color-text-primary)] border-b border-[var(--color-border-default)]">
-                      Options
+                    <th className="py-3 px-4 text-right dash-overline">
+                      Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="text-[var(--color-text-secondary)]">
+                <tbody className="divide-y divide-[var(--dash-border)]">
                   {paginatedCustomers.map((customer) => (
                     <tr
                       key={customer.id}
-                      className="hover:bg-[var(--color-bg-surface)] cursor-pointer transition-colors"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`View profile for ${customer.name}`}
                       onClick={() => {
                         setSelectedCustomer(customer);
                         setIsInfoModalOpen(true);
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedCustomer(customer);
+                          setIsInfoModalOpen(true);
+                        }
+                      }}
+                      className="group hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]"
                     >
-                      <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 bg-[var(--color-brand-primary)] rounded-md flex-shrink-0 flex items-center justify-center text-white text-sm font-medium">
-                            {customer.name.charAt(0).toUpperCase()}
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-[8px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[12.5px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
+                            {(customer.name || "?").charAt(0).toUpperCase()}
                           </div>
-                          <div className="ml-3">
-                            <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] group-hover:text-[var(--dash-brand)] transition-colors truncate max-w-[220px]">
                               {customer.name}
-                            </div>
+                            </p>
+                            {customer.email && (
+                              <p className="text-[12px] text-[var(--dash-ink-tertiary)] mt-0.5 truncate max-w-[220px]">
+                                {customer.email}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                        <span className="text-sm text-[var(--color-text-secondary)] tabular-nums">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="text-[13px] tabular-nums text-[var(--dash-ink-secondary)]">
                           {customer.phone || "—"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-medium text-[var(--color-text-secondary)]">
-                          {customer.purchases}
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="text-[13.5px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+                          {customer.purchases.toLocaleString()}
                         </span>
                       </td>
-                      <td className="px-4 py-3 border-b border-[var(--color-border-default)]">
-                        <span className="text-sm font-medium tabular-nums text-[var(--color-text-primary)]">
+
+                      <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                        <span className="text-[13.5px] font-medium tabular-nums text-[var(--dash-ink)]">
                           {formatCurrency(customer.volume)}
                         </span>
                       </td>
 
                       <td
-                        className="px-4 py-3 border-b border-[var(--color-border-default)] text-right"
+                        className="px-4 py-3.5 whitespace-nowrap text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center justify-end gap-6">
-                          <EditIcon
-                            className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-[var(--color-brand-primary)]"
-                            onClick={() => {
-                              setSelectedCustomer(customer);
-                              setIsEditModalOpen(true);
-                            }}
-                          />
-                          <Trash2Icon
-                            className="w-4 h-4 text-[var(--color-text-secondary)] cursor-pointer hover:text-red-500"
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  `Are you sure you want to delete ${customer.name}?`,
-                                )
-                              ) {
-                                handleDeleteCustomer(customer.id);
-                              }
-                            }}
-                          />
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(customer)}
+                            aria-label={`Edit ${customer.name}`}
+                            className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                          >
+                            <EditIcon className="w-4 h-4" strokeWidth={1.6} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDeleteModal(customer)}
+                            aria-label={`Delete ${customer.name}`}
+                            className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                          >
+                            <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -376,75 +595,58 @@ const CustomersPage: React.FC = () => {
               </table>
             </div>
 
-            {/* Pagination Footer */}
-            <div className="flex-none flex flex-col sm:flex-row justify-between items-center p-4 border-t border-[var(--color-border-default)] bg-[var(--color-bg-primary)] gap-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[var(--color-text-secondary)]">
-                  Rows per page:
-                </span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                  className="border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] rounded px-2 py-1 text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Previous
-                </button>
-
-                <span className="text-xs text-[var(--color-text-secondary)] px-2">
-                  Page{" "}
-                  <span className="font-medium text-[var(--color-text-primary)]">
-                    {currentPage}
-                  </span>{" "}
-                  of{" "}
-                  <span className="font-medium text-[var(--color-text-primary)]">
-                    {totalPages}
-                  </span>
-                </span>
-
-                <button
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                  }
-                  disabled={currentPage === totalPages || totalPages === 0}
-                  className="px-3 py-1.5 border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+            <CatalogPagination
+              selectId="customers-items-per-page"
+              page={safePage}
+              totalPages={totalPages}
+              totalItems={filteredCustomers.length}
+              itemsPerPage={pageSize}
+              onPageChange={setCurrentPage}
+              onItemsPerPageChange={(newSize) => {
+                setPageSize(newSize);
+                setCurrentPage(1);
+              }}
+            />
           </>
         )}
+      </section>
 
-        {/* Modals */}
-        {selectedCustomer && (
-          <CustomerInformationModal
-            isOpen={isInfoModalOpen}
-            onClose={() => setIsInfoModalOpen(false)}
-            customer={selectedCustomer}
-          />
-        )}
-        {selectedCustomer && (
-          <EditCustomerModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            onSave={(data) => handleUpdateCustomer(selectedCustomer.id, data)}
-            initialData={selectedCustomer}
-          />
-        )}
-      </div>
+      <CustomerInformationModal
+        isOpen={isInfoModalOpen}
+        onClose={() => setIsInfoModalOpen(false)}
+        customer={selectedCustomer}
+      />
+
+      <EditCustomerModal
+        key={`${modalMode}-${selectedCustomer?.id ?? "new"}-${isEditModalOpen}`}
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        onSave={handleSaveCustomer}
+        initialData={modalMode === "edit" ? selectedCustomer : null}
+        mode={modalMode}
+        isSubmitting={isSaving}
+      />
+
+      <ConfirmationModal
+        isOpen={!!customerToDelete}
+        onClose={closeDeleteModal}
+        onConfirm={confirmDelete}
+        title="Delete customer"
+        description={
+          <>
+            Are you sure you want to delete{" "}
+            <span className="font-semibold text-[var(--dash-ink)]">
+              {customerToDelete?.name}
+            </span>
+            ? This action cannot be undone.
+          </>
+        }
+        confirmText="Delete"
+        cancelText="Cancel"
+        isLoading={isDeleting}
+        error={deleteError}
+        icon={<Trash2Icon className="w-4 h-4" strokeWidth={1.75} />}
+      />
     </div>
   );
 };

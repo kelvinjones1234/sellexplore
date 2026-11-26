@@ -1,6 +1,6 @@
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { CheckIcon, ChevronDownIcon } from "@/src/components/icons";
-import { useState } from "react";
+import { CheckIcon } from "@/src/components/icons";
+import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 
 const FONT_OPTIONS = [
   { label: "Inter (Sans-Serif)", value: "Inter, sans-serif" },
@@ -10,13 +10,14 @@ const FONT_OPTIONS = [
   { label: "Cursive", value: "cursive" },
 ];
 
+const FONT_SELECT_OPTIONS = FONT_OPTIONS.map((font) => ({
+  ...font,
+  style: { fontFamily: font.value },
+}));
+
 const BrandSettings = () => {
   const globalBrand = useBuilderStore((state) => state.globalBrand);
   const updateGlobalBrand = useBuilderStore((state) => state.updateGlobalBrand);
-
-  const [openFontMenu, setOpenFontMenu] = useState<"heading" | "body" | null>(
-    null,
-  );
 
   const colors = [
     "#f97316",
@@ -181,101 +182,21 @@ const BrandSettings = () => {
         </h4>
 
         <div className="flex flex-col gap-3">
-          {/* Heading Font Dropdown */}
-          <div className="relative">
-            <span className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
-              Heading Font
-            </span>
-            <button
-              onClick={() =>
-                setOpenFontMenu(openFontMenu === "heading" ? null : "heading")
-              }
-              className="w-full flex justify-between items-center p-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:border-[var(--color-brand-primary)] transition-colors"
-            >
-              <span
-                className="text-sm text-[var(--color-text-primary)] truncate"
-                style={{ fontFamily: globalBrand.headingFont }}
-              >
-                {FONT_OPTIONS.find((f) => f.value === globalBrand.headingFont)
-                  ?.label || "Select Font"}
-              </span>
-              <ChevronDownIcon
-                className="text-[var(--color-text-muted)] w-4 h-4"
-              />
-            </button>
+          <FloatingLabelSelect
+            name="headingFont"
+            placeholder="Heading Font"
+            value={globalBrand.headingFont}
+            onChange={(val) => updateGlobalBrand("headingFont", String(val))}
+            options={FONT_SELECT_OPTIONS}
+          />
 
-            {openFontMenu === "heading" && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setOpenFontMenu(null)}
-                />
-                <div className="absolute top-full left-0 mt-1 w-full bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-xl shadow-xl z-50 py-1 overflow-hidden">
-                  {FONT_OPTIONS.map((font) => (
-                    <button
-                      key={font.value}
-                      onClick={() => {
-                        updateGlobalBrand("headingFont", font.value);
-                        setOpenFontMenu(null);
-                      }}
-                      className="w-full text-left px-4 py-2.5 text-sm hover:bg-[var(--color-bg-secondary)] transition-colors text-[var(--color-text-primary)]"
-                      style={{ fontFamily: font.value }}
-                    >
-                      {font.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Body Font Dropdown */}
-          <div className="relative">
-            <span className="block text-xs font-semibold text-[var(--color-text-muted)] mb-1">
-              Body Font
-            </span>
-            <button
-              onClick={() =>
-                setOpenFontMenu(openFontMenu === "body" ? null : "body")
-              }
-              className="w-full flex justify-between items-center p-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:border-[var(--color-brand-primary)] transition-colors"
-            >
-              <span
-                className="text-sm text-[var(--color-text-primary)] truncate"
-                style={{ fontFamily: globalBrand.bodyFont }}
-              >
-                {FONT_OPTIONS.find((f) => f.value === globalBrand.bodyFont)
-                  ?.label || "Select Font"}
-              </span>
-              <ChevronDownIcon
-                className="text-[var(--color-text-muted)] w-4 h-4"
-              />
-            </button>
-
-            {openFontMenu === "body" && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setOpenFontMenu(null)}
-                />
-                <div className="absolute top-full left-0 mt-1 w-full bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-xl shadow-xl z-50 py-1 overflow-hidden">
-                  {FONT_OPTIONS.map((font) => (
-                    <button
-                      key={font.value}
-                      onClick={() => {
-                        updateGlobalBrand("bodyFont", font.value);
-                        setOpenFontMenu(null);
-                      }}
-                      className="w-full text-left px-4 py-2.5 text-sm hover:bg-[var(--color-bg-secondary)] transition-colors text-[var(--color-text-primary)]"
-                      style={{ fontFamily: font.value }}
-                    >
-                      {font.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          <FloatingLabelSelect
+            name="bodyFont"
+            placeholder="Body Font"
+            value={globalBrand.bodyFont}
+            onChange={(val) => updateGlobalBrand("bodyFont", String(val))}
+            options={FONT_SELECT_OPTIONS}
+          />
         </div>
       </div>
     </div>

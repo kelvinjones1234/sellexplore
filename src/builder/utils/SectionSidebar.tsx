@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, FilmIcon, ImageIcon, LayersIcon, LinkIcon, Loader2Icon, MonitorIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, XIcon } from "@/src/components/icons";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ImageIcon, LayersIcon, LinkIcon, Loader2Icon, MonitorIcon, PlusIcon, SmartphoneIcon, Trash2Icon, UploadIcon, XIcon } from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { useToast } from "@/src/context/ToastContext";
 import { OverlayType } from "../../templates/default-template/storefront/sections/HeroUI";
@@ -283,26 +285,26 @@ export default function SectionSidebar() {
                       <div className="h-px bg-[var(--color-border-default)] flex-1"></div>
                     </div>
 
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <LinkIcon
-                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-3 h-3"
-                        />
-                        <input
-                          type="text"
+                    <div className="flex items-stretch gap-2">
+                      <div className="flex-1 min-w-0">
+                        <FloatingLabelInput
+                          id="section-image-url"
+                          name="section-image-url"
+                          type="url"
                           value={newImageUrl}
                           onChange={(e) => setNewImageUrl(e.target.value)}
                           onKeyDown={(e) =>
                             e.key === "Enter" && handleAddImage(newImageUrl)
                           }
-                          placeholder="Paste image URL..."
-                          className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg pl-7 pr-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors placeholder-[var(--color-text-muted)]"
+                          placeholder="Image URL"
+                          icon={<LinkIcon className="w-3.5 h-3.5" />}
                         />
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleAddImage(newImageUrl)}
                         disabled={!newImageUrl.trim()}
-                        className="bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] px-3 rounded-lg text-xs font-semibold hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-12 bg-[var(--color-bg-primary)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] px-3.5 rounded-lg text-xs font-semibold hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                       >
                         Add
                       </button>
@@ -313,28 +315,24 @@ export default function SectionSidebar() {
 
               {/* Animation Dropdown */}
               {images.length > 1 && (
-                <div className="pt-2 flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-secondary)]">
-                    <FilmIcon
-                      className="text-[var(--color-text-muted)] w-3.5 h-3.5"
-                    />
-                    Transition Style
-                  </label>
-                  <select
+                <div className="pt-2">
+                  <FloatingLabelSelect
+                    name="backgroundAnimation"
+                    placeholder="Transition Style"
                     value={sectionProps?.backgroundAnimation || "crossfade"}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateSectionProp(
                         selectedSectionId,
                         "backgroundAnimation",
-                        e.target.value,
+                        String(val),
                       )
                     }
-                    className="bg-[var(--color-bg-secondary)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs rounded-lg px-2.5 py-1.5 outline-none focus:border-[var(--color-brand-primary)] cursor-pointer hover:border-[var(--color-border-strong)] transition-colors"
-                  >
-                    <option value="none">None</option>
-                    <option value="crossfade">Crossfade</option>
-                    <option value="ken-burns">Ken Burns (Pan)</option>
-                  </select>
+                    options={[
+                      { value: "none", label: "None" },
+                      { value: "crossfade", label: "Crossfade" },
+                      { value: "ken-burns", label: "Ken Burns (Pan)" },
+                    ]}
+                  />
                 </div>
               )}
             </div>

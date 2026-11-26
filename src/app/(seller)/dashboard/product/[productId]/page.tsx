@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import React from "react";
 import ProductDetailView from "./components/ProductDetailPage";
+
+export const metadata: Metadata = {
+  title: "Product Details",
+};
 
 interface ProductDetailPageProps {
   params: Promise<{ productId: string }>;

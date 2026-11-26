@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 
 // Initialize the S3 client pointed at Cloudflare R2
 const r2SecretKey =

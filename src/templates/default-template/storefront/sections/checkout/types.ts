@@ -17,6 +17,8 @@ export interface CouponData {
   code: string;
   discount_amount: number | null;
   discount_percentage: number | null;
+  usage_limit: number | null;
+  usage_count: number;
 }
 
 export interface CustomerForm {
@@ -50,6 +52,7 @@ export interface OrderResult {
   reference: string | null;
   status: string;
   paymentStatus: string;
+  paymentMethod?: string;
   subtotal: string;
   discount: string;
   deliveryFee: string;
@@ -58,5 +61,7 @@ export interface OrderResult {
   invoiceId?: string | null;
   invoiceUrl?: string | null;
 }
+
+export type PaymentMethodOption = "online" | "cash_on_delivery";
 
 export type CheckoutStep = "review" | "purchase" | "extra" | "summary";

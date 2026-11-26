@@ -1,12 +1,18 @@
-import React from "react";
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import PageLoader from "@/src/components/PageLoader";
 import CustomersPage from "./components/CustomersPage";
 
-const CustomerPages = () => {
+export const metadata: Metadata = {
+  title: "Customers",
+};
+
+const CustomersRoute = () => {
   return (
-    <div>
+    <Suspense fallback={<PageLoader message="Loading customers..." />}>
       <CustomersPage />
-    </div>
+    </Suspense>
   );
 };
 
-export default CustomerPages;
+export default CustomersRoute;

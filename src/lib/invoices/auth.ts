@@ -9,28 +9,24 @@
 // Seller / admin access does NOT use these tokens — it is enforced separately
 // by session + store ownership checks in the server actions / route handlers.
 
-import { createHmac, timingSafeEqual } from "crypto";
-
-function accessSecret(): string {
-  return (
-    process.env.INVOICE_ACCESS_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    "sellexplore-invoice-access-v1"
-  );
-}
+import {
+  getAppBaseUrl,
+  getInvoiceSecret,
+  getInvoiceVerificationSecrets,
+} from "@/src/lib/auth/config";
+import { signScopedToken, verifyScopedToken } from "@/src/lib/auth/tokens";
 
 export function signInvoiceToken(invoiceId: string): string {
-  return createHmac("sha256", accessSecret())
-    .update(`invoice:${invoiceId}`)
-    .digest("base64url");
+  return signScopedToken("invoice", invoiceId, getInvoiceSecret());
 }
 
 export function verifyInvoiceToken(invoiceId: string, token: string): boolean {
-  if (!token || typeof token !== "string") return false;
-  const expected = Buffer.from(signInvoiceToken(invoiceId));
-  const provided = Buffer.from(token);
-  if (provided.length !== expected.length) return false;
-  return timingSafeEqual(provided, expected);
+  return verifyScopedToken(
+    "invoice",
+    invoiceId,
+    token,
+    getInvoiceVerificationSecrets(),
+  );
 }
 
 export function buildBuyerInvoiceUrl(invoiceId: string, storeUrl: string): string {
@@ -39,7 +35,11 @@ export function buildBuyerInvoiceUrl(invoiceId: string, storeUrl: string): strin
   return `${storeUrl}${sep}invoice/${invoiceId}?token=${encodeURIComponent(token)}`;
 }
 
-export function buildBuyerInvoicePdfUrl(invoiceId: string, storeUrl: string): string {
+export function buildBuyerInvoicePdfUrl(
+  invoiceId: string,
+  _storeUrl?: string,
+): string {
+  void _storeUrl;
   const token = signInvoiceToken(invoiceId);
-  return `/api/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
+  return `${getAppBaseUrl()}/api/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
 }

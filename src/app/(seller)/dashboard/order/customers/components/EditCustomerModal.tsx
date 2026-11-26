@@ -1,24 +1,28 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { XIcon } from "@/src/components/icons";
+import React, { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import { CatalogModal } from "../../../product/components/CatalogPrimitives";
+
+interface CustomerFormValues {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+}
 
 interface EditCustomerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: {
-    name: string;
-    phone: string;
-    email: string;
-    address: string;
-  }) => void;
-  initialData: {
+  onSave: (data: CustomerFormValues) => Promise<void> | void;
+  initialData?: {
     name?: string;
     phone?: string;
-    email?: string;
-    address?: string;
-  };
+    email?: string | null;
+    address?: string | null;
+  } | null;
+  mode?: "create" | "edit";
+  isSubmitting?: boolean;
 }
 
 const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
@@ -26,103 +30,134 @@ const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
   onClose,
   onSave,
   initialData,
+  mode = "edit",
+  isSubmitting = false,
 }) => {
-  const [editData, setEditData] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    address: "",
-  });
+  const [editData, setEditData] = useState<CustomerFormValues>(() => ({
+    name: initialData?.name || "",
+    phone: initialData?.phone || "",
+    email: initialData?.email || "",
+    address: initialData?.address || "",
+  }));
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    phone?: string;
+  }>({});
 
-  // ✅ When modal opens or initialData changes, sync form fields
-  useEffect(() => {
-    if (initialData) {
-      setEditData({
-        name: initialData.name || "",
-        phone: initialData.phone || "",
-        email: initialData.email || "",
-        address: initialData.address || "",
-      });
-    }
-  }, [initialData, isOpen]);
-
-  if (!isOpen) return null;
-
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (
+    field: keyof CustomerFormValues,
+    value: string,
+  ) => {
     setEditData((prev) => ({ ...prev, [field]: value }));
+    if (field === "name" || field === "phone") {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
-  const handleSave = () => {
-    onSave(editData);
-    onClose();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: { name?: string; phone?: string } = {};
+    if (!editData.name.trim()) {
+      errors.name = "Customer name is required";
+    }
+    if (!editData.phone.trim()) {
+      errors.phone = "Phone number is required";
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    await onSave({
+      name: editData.name.trim(),
+      phone: editData.phone.trim(),
+      email: editData.email.trim(),
+      address: editData.address.trim(),
+    });
   };
+
+  const isCreate = mode === "create";
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-        {/* Header */}
-        <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <div className="flex justify-between items-center">
-            <h2 className="text-md text-[var(--color-text-primary)]">
-              Edit Customer - {editData.name || "Unnamed"}
-            </h2>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-              aria-label="Close modal"
-            >
-              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
-            </button>
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          <div className="space-y-5">
-            <FloatingLabelInput
-              name="name"
-              placeholder="Customer Name"
-              value={editData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
-              autoFocus
-            />
-
-            <FloatingLabelInput
-              name="phone"
-              placeholder="Customer Phone"
-              value={editData.phone}
-              onChange={(e) => handleInputChange("phone", e.target.value)}
-            />
-
-            <FloatingLabelInput
-              type="email"
-              name="email"
-              placeholder="Customer Email"
-              value={editData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-            />
-
-            <FloatingLabelInput
-              name="address"
-              placeholder="Customer Address"
-              value={editData.address}
-              onChange={(e) => handleInputChange("address", e.target.value)}
-            />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex-shrink-0 p-6 pt-0 flex justify-end">
+    <CatalogModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isCreate ? "Add customer" : "Edit customer"}
+      subtitle={
+        isCreate
+          ? "Create a customer record for your store directory."
+          : editData.name || "Update customer details"
+      }
+      maxWidth="sm"
+      disableClose={isSubmitting}
+      footer={
+        <>
           <button
-            onClick={handleSave}
-            className="w-full px-4 py-4 rounded-xl text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition"
-            aria-label="Save updates"
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="dash-btn-secondary shadow-none h-9 px-4 disabled:opacity-50"
           >
-            Save updates
+            Cancel
           </button>
-        </div>
-      </div>
-    </div>
+          <button
+            type="submit"
+            form="customer-editor-form"
+            disabled={isSubmitting}
+            className="dash-btn-primary shadow-none h-9 px-4 disabled:opacity-60"
+          >
+            {isSubmitting
+              ? "Saving..."
+              : isCreate
+                ? "Add customer"
+                : "Save changes"}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="customer-editor-form"
+        onSubmit={handleSubmit}
+        className="space-y-4"
+      >
+        <FloatingLabelInput
+          id="customer-name"
+          name="name"
+          placeholder="Customer name"
+          aria-required="true"
+          value={editData.name}
+          onChange={(e) => handleInputChange("name", e.target.value)}
+          error={fieldErrors.name}
+          autoFocus
+        />
+
+        <FloatingLabelInput
+          id="customer-phone"
+          name="phone"
+          type="tel"
+          placeholder="Phone number"
+          aria-required="true"
+          value={editData.phone}
+          onChange={(e) => handleInputChange("phone", e.target.value)}
+          error={fieldErrors.phone}
+        />
+
+        <FloatingLabelInput
+          id="customer-email"
+          type="email"
+          name="email"
+          placeholder="Email (optional)"
+          value={editData.email}
+          onChange={(e) => handleInputChange("email", e.target.value)}
+        />
+
+        <FloatingLabelInput
+          id="customer-address"
+          name="address"
+          placeholder="Delivery address (optional)"
+          value={editData.address}
+          onChange={(e) => handleInputChange("address", e.target.value)}
+        />
+      </form>
+    </CatalogModal>
   );
 };
 

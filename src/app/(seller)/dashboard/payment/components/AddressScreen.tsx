@@ -3,7 +3,7 @@ import { useState } from "react";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { submitAddressAction } from "@/src/actions/verification.actions";
-import { Loader2Icon, MapPinIcon } from "@/src/components/icons";
+import { MapPinIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -168,14 +168,7 @@ const [street, setStreet] = useState<string>(
             disabled={loading || !state || !lga || !city || !street}
             className="w-full py-3 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] shadow-lg shadow-[var(--color-brand-primary)]/20 rounded-xl font-medium hover:bg-[var(--color-brand-hover)] transition-all active:scale-95 disabled:opacity-70 disabled:active:scale-100 flex items-center justify-center gap-2"
           >
-            {loading ? (
-              <>
-                <Loader2Icon className="w-5 h-5 animate-spin" />
-                <span>Submitting...</span>
-              </>
-            ) : (
-              "Complete Registration"
-            )}
+            {loading ? "Submitting..." : "Complete Registration"}
           </button>
         </form>
       </div>

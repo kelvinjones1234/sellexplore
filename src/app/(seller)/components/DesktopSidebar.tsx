@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import LogOutButton from "./LogOutButton";
 import {
   CreditCardIcon,
@@ -15,7 +15,6 @@ import {
   RefreshCwIcon,
   UserIcon,
   TruckIcon,
-  ChevronDownIcon,
   StoreIcon,
   FileTextIcon,
 } from "../../../components/icons";
@@ -25,7 +24,20 @@ interface SidebarProps {
   storeLogo?: string | null;
 }
 
-const navLinks = [
+interface NavChild {
+  href: string;
+  label: string;
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement> & { strokeWidth?: number | string }>;
+}
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement> & { strokeWidth?: number | string }>;
+  children?: NavChild[];
+}
+
+const workspaceLinks: NavItem[] = [
   {
     href: "/dashboard/get-started",
     label: "Get Started",
@@ -68,15 +80,18 @@ const navLinks = [
     label: "Payment",
     icon: CreditCardIcon,
   },
-  {
-    href: "/dashboard/profile-settings",
-    label: "Profile",
-    icon: UserIcon,
-  },
+];
+
+const settingsLinks: NavItem[] = [
   {
     href: "/dashboard/store-settings",
     label: "Store settings",
     icon: SettingsIcon,
+  },
+  {
+    href: "/dashboard/profile-settings",
+    label: "Profile",
+    icon: UserIcon,
   },
   {
     href: "/dashboard/subscription",
@@ -87,144 +102,112 @@ const navLinks = [
 
 const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
   const pathname = usePathname();
-  const router = useRouter();
-  const [openParent, setOpenParent] = useState<string | null>(null);
-
-  const getLinkClasses = (isActive: boolean) => {
-    const baseClasses =
-      "w-full group flex items-center px-3 mr-2 py-2.5 text-sm font-medium rounded-lg";
-    const activeClasses =
-      "bg-[var(--color-bg-secondary)] text-[var(--color-brand-primary)]";
-    const inactiveClasses =
-      "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)]";
-    return `${baseClasses} ${isActive ? activeClasses : inactiveClasses}`;
-  };
-
-  const getIconClasses = (isActive: boolean) => {
-    const baseIconClasses = "h-5 w-5 mr-3";
-    const activeIconClasses = "text-[var(--color-brand-primary)]";
-    const inactiveIconClasses =
-      "text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)]";
-    return `${baseIconClasses} ${
-      isActive ? activeIconClasses : inactiveIconClasses
+  const getLinkClasses = (isActive: boolean) =>
+    `relative isolate w-full group flex items-center gap-2.5 px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] rounded-full transition-[transform,color] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-brand-primary)] ${
+      isActive
+        ? "text-ink"
+        : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
     }`;
-  };
 
-  const toggleParent = (href: string) => {
-    setOpenParent((prev) => (prev === href ? null : href));
-    router.push(href);
-  };
+  const getHoverPillClasses = (isActive: boolean) =>
+    `pointer-events-none absolute inset-0 -z-10 rounded-full bg-black/[0.05] transition-opacity duration-150 ${
+      isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+    }`;
+
+  const getIconClasses = () => "size-6 shrink-0 text-inherit";
+
+  const renderNavGroup = (title: string, items: NavItem[]) => (
+    <div>
+      <p className="dash-overline px-2.5 mb-1.5">{title}</p>
+      <div className="space-y-0.5">
+        {items.map(({ href, label, icon: Icon, children }) => {
+          const isActive =
+            pathname === href ||
+            (href !== "/dashboard" &&
+              (pathname.startsWith(`${href}/`) ||
+                (children?.some((c) => pathname.startsWith(c.href)) ?? false)));
+
+          return (
+            <div key={href}>
+              {children ? (
+                <div>
+                  <Link href={href} className={getLinkClasses(isActive)}>
+                    <span aria-hidden="true" className={getHoverPillClasses(isActive)} />
+                    <Icon className={getIconClasses()} />
+                    <span className="flex-1 text-left truncate">{label}</span>
+                  </Link>
+
+                  <div className="ml-5 mt-0.5 pl-2.5 space-y-0.5 border-l border-[var(--dash-border)]">
+                    {children.map(
+                      ({ href: subHref, label: subLabel, icon: SubIcon }) => {
+                        const isSubActive = pathname === subHref;
+                        return (
+                          <Link
+                            key={subHref}
+                            href={subHref}
+                            className={getLinkClasses(isSubActive)}
+                          >
+                            <span aria-hidden="true" className={getHoverPillClasses(isSubActive)} />
+                            <SubIcon className={getIconClasses()} />
+                            <span className="truncate">{subLabel}</span>
+                          </Link>
+                        );
+                      },
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <Link href={href} className={getLinkClasses(isActive)}>
+                  <span aria-hidden="true" className={getHoverPillClasses(isActive)} />
+                  <Icon className={getIconClasses()} />
+                  <span className="flex-1 text-left truncate">{label}</span>
+                </Link>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="h-screen w-full">
-      {/* Header (Store Name + Logo) */}
-      <div className="py-4 px-2">
-        <div className="flex items-center p-3 rounded-xl gap-2 bg-[var(--color-bg-secondary)]">
+    <aside className="flex flex-col h-full w-full bg-[var(--dash-surface)]">
+      {/* Header (Store Identity) */}
+      <div className="px-3 pt-4 pb-3 border-b border-[var(--dash-border)] shrink-0">
+        <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
           {storeLogo ? (
             <img
               src={storeLogo}
               alt={storeName ?? "Store logo"}
-              className="h-10 w-10 rounded-full object-cover"
+              className="h-9 w-9 rounded-full object-cover shrink-0"
             />
           ) : (
-            <div className="h-10 w-10 bg-[var(--color-brand-primary)] rounded-full flex items-center justify-center">
-              <StoreIcon className="h-5 w-5 text-[var(--color-on-brand)]" />
+            <div className="h-9 w-9 bg-[var(--dash-brand)] rounded-[8px] flex items-center justify-center shrink-0">
+              <StoreIcon className="h-4 w-4 text-[var(--dash-on-brand)]" strokeWidth={1.6} />
             </div>
           )}
-          <h2 className="text-[var(--color-brand-primary)] font-semibold truncate">
-            {storeName ?? "Store Name"}
-          </h2>
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] truncate">
+              {storeName ?? "Your Store"}
+            </p>
+            <p className="text-[11px] font-normal text-[var(--dash-ink-tertiary)] truncate">
+              Seller workspace
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="mt-6 px-2">
-        <div className="space-y-1">
-          {navLinks.map(({ href, label, icon: Icon, children }) => {
-            // FIX: Added '?? false' to ensure result is always boolean
-            const isActive =
-              pathname === href ||
-              (children?.some((c) => pathname.startsWith(c.href)) ?? false);
-
-            const isOpen = openParent === href;
-
-            return (
-              <div key={href}>
-                {children ? (
-                  <div>
-                    {/* Parent Button (not a Link when it has children) */}
-                    <button
-                      type="button"
-                      className={getLinkClasses(isActive)}
-                      onClick={() => toggleParent(href)}
-                    >
-                      <Icon className={getIconClasses(isActive)} />
-                      <span className="flex-1 text-left">{label}</span>
-                      <ChevronDownIcon
-                        className={`w-4 h-4 ml-auto transition-transform ${
-                          isOpen ? "rotate-180" : ""
-                        } ${
-                          isActive
-                            ? "text-[var(--color-brand-primary)]"
-                            : "text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)]"
-                        }`}
-                      />
-                    </button>
-
-                    {/* Sub-menu */}
-                    {isOpen && (
-                      <div className="ml-8 mt-1 space-y-1 border-l border-[var(--color-border-default)]">
-                        {children.map(
-                          ({
-                            href: subHref,
-                            label: subLabel,
-                            icon: SubIcon,
-                          }) => {
-                            const isSubActive = pathname === subHref;
-                            return (
-                              <Link
-                                key={subHref}
-                                href={subHref}
-                                className={getLinkClasses(isSubActive).replace(
-                                  "mr-2",
-                                  "",
-                                )}
-                              >
-                                <SubIcon
-                                  className={`h-4 w-4 mr-2 ${
-                                    isSubActive
-                                      ? "text-[var(--color-brand-primary)]"
-                                      : "text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)]"
-                                  }`}
-                                />
-                                {subLabel}
-                              </Link>
-                            );
-                          },
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  // Normal nav item
-                  <Link href={href} className={getLinkClasses(isActive)}>
-                    <Icon className={getIconClasses(isActive)} />
-                    <span className="flex-1 text-left">{label}</span>
-                  </Link>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      <nav aria-label="Seller navigation" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
+        {renderNavGroup("Workspace", workspaceLinks)}
+        {renderNavGroup("Settings", settingsLinks)}
       </nav>
 
-      {/* Logout Button (Fixed at the bottom) */}
-      <div className="mt-8 mr-3 fixed bottom-0 w-[300px] my-4 px-4">
-        <div className="w-full">
-          <LogOutButton />
-        </div>
+      {/* Pinned Footer */}
+      <div className="p-2.5 border-t border-[var(--dash-border)] shrink-0">
+        <LogOutButton />
       </div>
-    </div>
+    </aside>
   );
 };
 

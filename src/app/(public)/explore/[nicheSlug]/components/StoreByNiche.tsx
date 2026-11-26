@@ -55,7 +55,7 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
   }, []);
 
   return (
-    <div className="min-h-screen pt-[5rem] bg-[var(--color-bg-primary)]">
+    <div className="min-h-screen pt-4 lg:pt-8 bg-[var(--color-bg-primary)]">
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-16 sm:px-6 lg:px-8">
         {/* --- Header --- */}
         <div className="text-center mb-12">

@@ -1,15 +1,15 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { requireSuperAdmin } from "@/src/lib/auth-guard";
+import { requireSessionOrRedirect } from "@/src/lib/auth";
+import SessionSync from "@/src/components/SessionSync";
 
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const auth = await requireSuperAdmin();
-  if (!auth.success) redirect("/signin");
+  await requireSessionOrRedirect({ role: "SUPER_ADMIN" });
 
   return (
     <div className="min-h-screen bg-neutral-100">
+      <SessionSync />
       <header className="bg-white border-b border-neutral-200">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <h1 className="text-lg font-semibold">SellExplore Admin</h1>

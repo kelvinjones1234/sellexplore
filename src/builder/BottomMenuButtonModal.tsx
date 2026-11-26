@@ -1,11 +1,14 @@
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckIcon, ChevronDownIcon, FileTextIcon, LayoutTemplateIcon, LinkIcon, PlusIcon, Trash2Icon, XIcon } from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import BrandSettings from "./utils/BrandSettings";
 import VersionHistory from "./utils/VersionHistory";
 import { PAGE_REGISTRY } from "./pageRegistry";
 import { useBuilderStore, type NavItem } from "./store/useBuilderStore";
 import { useToast } from "@/src/context/ToastContext";
+import { getAllTemplates, getTemplate } from "@/src/templates/registry";
+import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 
 // --- TYPES ---
 type TabType = "templates" | "pages" | "brand" | null;
@@ -15,6 +18,8 @@ interface EditorPanelProps {
   onClose: () => void;
   activePage: string;
   setActivePage: React.Dispatch<React.SetStateAction<string>>;
+  activeTemplate?: string;
+  setActiveTemplate?: (templateId: string) => void;
 }
 
 /* =======================
@@ -25,6 +30,8 @@ export const EditorPanel = ({
   onClose,
   activePage,
   setActivePage,
+  activeTemplate,
+  setActiveTemplate,
 }: EditorPanelProps) => {
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -50,7 +57,12 @@ export const EditorPanel = ({
         return {
           title: "Store Templates",
           subtitle: "Change the overall look of your store",
-          component: <TemplatesSettings />,
+          component: (
+            <TemplatesSettings
+              activeTemplate={activeTemplate}
+              setActiveTemplate={setActiveTemplate}
+            />
+          ),
         };
       case "brand":
         return {
@@ -283,22 +295,26 @@ const NavigationEditor = () => {
               </button>
             </div>
 
-            <div className="flex flex-1 flex-col gap-1.5">
-              <input
-                type="text"
-                value={item.label}
-                onChange={(e) => updateNavItem(index, { label: e.target.value })}
-                placeholder="Label"
-                className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg px-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors"
-              />
-              <div className="relative">
-                <LinkIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] w-3 h-3" />
-                <input
+            <div className="flex flex-1 flex-col sm:flex-row gap-2">
+              <div className="flex-1">
+                <FloatingLabelInput
+                  id={`nav-label-${item.id ?? index}`}
+                  name={`nav-label-${index}`}
+                  type="text"
+                  value={item.label}
+                  onChange={(e) => updateNavItem(index, { label: e.target.value })}
+                  placeholder="Label"
+                />
+              </div>
+              <div className="flex-1">
+                <FloatingLabelInput
+                  id={`nav-href-${item.id ?? index}`}
+                  name={`nav-href-${index}`}
                   type="text"
                   value={item.href}
                   onChange={(e) => updateNavItem(index, { href: e.target.value })}
-                  placeholder="/path"
-                  className="w-full bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-lg pl-7 pr-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-primary)] transition-colors"
+                  placeholder="Path (e.g. /about)"
+                  icon={<LinkIcon className="w-3.5 h-3.5" />}
                 />
               </div>
             </div>
@@ -328,38 +344,101 @@ const NavigationEditor = () => {
 /* =======================
    TAB 2: TEMPLATES SETTINGS
 ======================= */
-const TemplatesSettings = () => {
+interface TemplatesSettingsProps {
+  activeTemplate?: string;
+  setActiveTemplate?: (templateId: string) => void;
+}
+
+const TemplatesSettings = ({
+  activeTemplate = "default-template",
+  setActiveTemplate,
+}: TemplatesSettingsProps) => {
+  const { showToast } = useToast();
+  const templates = getAllTemplates();
+
+  const handleSelect = (templateId: string) => {
+    if (templateId === activeTemplate) return;
+
+    const targetTemplate = getTemplate(templateId);
+    const state = useBuilderStore.getState();
+
+    const currentLayout = {
+      content: state.content,
+      mobileContent: state.mobileContent,
+      textColor: state.textColor,
+      fontFamily: state.fontFamily,
+      fontSize: state.fontSize,
+      textAlign: state.textAlign,
+      textTransform: state.textTransform,
+      textFormats: state.textFormats,
+      lineHeight: state.lineHeight,
+      letterSpacing: state.letterSpacing,
+      buttonBackgrounds: state.buttonBackgrounds,
+      buttonBorderColors: state.buttonBorderColors,
+      buttonBorderWidths: state.buttonBorderWidths,
+      buttonRadii: state.buttonRadii,
+      buttonLinks: state.buttonLinks,
+      sectionProps: state.sectionProps,
+      pageSections: state.pageSections,
+      positions: state.positions,
+      sizes: state.sizes,
+      elementBounds: state.elementBounds,
+    };
+
+    const { portedLayout, portedBrand } = portLayoutToTargetTheme({
+      currentLayout,
+      currentBrand: state.globalBrand,
+      targetTemplate,
+    });
+
+    state.setInitialState(portedLayout, portedBrand, state.navigation);
+    if (setActiveTemplate) setActiveTemplate(templateId);
+
+    showToast(
+      "Theme Applied",
+      `Switched to "${targetTemplate.name}". Your content and custom colors have been preserved.`,
+      "success",
+    );
+  };
+
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-      {[1, 2, 3, 4, 5].map((item) => (
-        <div key={item} className="flex flex-col gap-2 cursor-pointer group">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {templates.map((tpl) => {
+        const isActive = tpl.id === activeTemplate;
+        return (
           <div
-            className={`aspect-[4/3] rounded-lg border transition-all ${
-              item === 1
-                ? "border-[var(--color-brand-primary)] ring-1 ring-[var(--color-brand-primary)]"
-                : "border-[var(--color-border-default)] group-hover:border-[var(--color-border-strong)]"
-            } bg-[var(--color-bg-surface)] relative overflow-hidden`}
+            key={tpl.id}
+            onClick={() => handleSelect(tpl.id)}
+            className="flex flex-col gap-2 cursor-pointer group"
           >
-            {/* Minimal Wireframe */}
-            <div className="absolute inset-0 flex flex-col gap-1.5 p-3 opacity-30 group-hover:opacity-50 transition-opacity">
-              <div className="w-full h-2 bg-[var(--color-border-strong)] rounded-sm" />
-              <div className="w-full h-10 bg-[var(--color-border-strong)] rounded-md mt-1" />
-              <div className="w-1/2 h-2 bg-[var(--color-border-strong)] rounded-sm mt-auto" />
+            <div
+              className={`aspect-[4/3] rounded-lg border transition-all ${
+                isActive
+                  ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]"
+                  : "border-[var(--color-border-default)] group-hover:border-[var(--color-border-strong)]"
+              } bg-[var(--color-bg-surface)] relative overflow-hidden flex flex-col`}
+            >
+              {/* Wireframe Preview */}
+              <div className="absolute inset-0 flex flex-col gap-1.5 p-3 opacity-30 group-hover:opacity-50 transition-opacity">
+                <div className="w-full h-2 bg-[var(--color-border-strong)] rounded-sm" />
+                <div className="w-full h-10 bg-[var(--color-border-strong)] rounded-md mt-1" />
+                <div className="w-1/2 h-2 bg-[var(--color-border-strong)] rounded-sm mt-auto" />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                {tpl.name}
+              </span>
+              {isActive && (
+                <span className="text-[10px] font-bold text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10 px-1.5 py-0.5 rounded uppercase">
+                  Active
+                </span>
+              )}
             </div>
           </div>
-          
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-xs font-semibold text-[var(--color-text-primary)]">
-              {item === 1 ? "Modern Market" : `Template ${item}`}
-            </span>
-            {item === 1 && (
-              <span className="text-xs font-bold text-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10 px-1.5 py-0.5 rounded uppercase">
-                Active
-              </span>
-            )}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

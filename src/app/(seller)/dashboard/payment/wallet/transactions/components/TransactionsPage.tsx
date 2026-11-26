@@ -492,14 +492,14 @@ const TransactionsPage: React.FC = () => {
                     <button
                       onClick={() => setPage((p) => Math.max(p - 1, 1))}
                       disabled={page <= 1}
-                      className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white dark:bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-secondary)] dark:hover:bg-[var(--color-border-default)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                      className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                     >
                       Prev
                     </button>
                     <button
                       onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                       disabled={page >= totalPages}
-                      className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white dark:bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-secondary)] dark:hover:bg-[var(--color-border-default)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                      className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white hover:bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                     >
                       Next
                     </button>

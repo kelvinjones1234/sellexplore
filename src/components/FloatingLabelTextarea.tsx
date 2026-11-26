@@ -1,53 +1,80 @@
 // components/fields/Textarea.tsx
 "use client";
 
-import React from "react";
- 
-// ✅ Interface updated to use 'placeholder' instead of 'label' for consistency
-interface FloatingLabelTextareaProps 
+import React, { useState } from "react";
+
+interface FloatingLabelTextareaProps
   extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   placeholder: string;
   error?: string;
 }
 
 const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
-  placeholder, // ✅ Use 'placeholder' from props
+  id,
+  placeholder,
   error,
   value,
+  onFocus,
+  onBlur,
+  disabled,
+  className,
   ...props
 }) => {
-  // Use a unique id for the htmlFor/id connection for accessibility
-  const id = props.id || props.name || placeholder;
+  const [isFocused, setIsFocused] = useState(false);
+  const textareaId = id || props.name || placeholder;
+  const hasValue =
+    value !== undefined && value !== null && String(value).length > 0;
+  const isFloating = isFocused || hasValue;
 
   return (
     <div className="relative w-full">
-      <textarea
-        {...props}
-        id={id}
-        value={value || ""}
-        placeholder=" " // This space is crucial for the CSS to work
-        className={`peer block w-full resize-none rounded-lg border border-[var(--color-border-strong)] bg-transparent px-4 pb-2 pt-6 outline-none transition-all
-          ${
-            error
-              ? "border-[var(--color-danger)]"
-              : "border-[var(--color-border-default)] focus:border-[var(--color-brand-primary)]"
-          }`}
-      />
-      <label
-        htmlFor={id}
-        className={`absolute left-4 origin-[0] transform cursor-text duration-300
-          peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 bg-[var(--color-bg-surface)] peer-placeholder-shown:scale-100
-          peer-focus:top-3 peer-focus:-translate-y-1 peer-focus:scale-75
-          ${
-            value
-              ? "top-3 -translate-y-1 scale-75"
-              : "text-sm text-[var(--color-text-secondary)]"
-          }
-          peer-focus:text-[var(--color-brand-primary)]`}
+      <div
+        className={`relative rounded-lg border bg-[var(--color-bg-primary)] transition-colors duration-200 ${
+          error
+            ? "border-[var(--color-danger)]"
+            : isFocused
+              ? "border-[var(--color-brand-primary)]"
+              : "border-[var(--color-border-strong)] hover:border-[var(--color-text-muted)]"
+        }`}
       >
-        {placeholder} 
-      </label>
-      {error && <p className="mt-1 text-xs text-[var(--color-danger)]">{error}</p>}
+        <textarea
+          {...props}
+          id={textareaId}
+          value={value ?? ""}
+          placeholder=" "
+          disabled={disabled}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
+          className={`peer block w-full resize-none rounded-lg bg-transparent px-4 pb-2 pt-6 text-sm text-[var(--color-text-primary)] outline-none ${
+            disabled ? "opacity-60 cursor-not-allowed" : ""
+          } ${className || ""}`}
+        />
+        <label
+          htmlFor={textareaId}
+          className={`absolute left-4 top-4 origin-top-left cursor-text pointer-events-none select-none text-sm leading-none transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-colors peer-focus:-translate-y-[10px] peer-focus:scale-[0.78] peer-focus:font-medium peer-[:not(:placeholder-shown)]:-translate-y-[10px] peer-[:not(:placeholder-shown)]:scale-[0.78] peer-[:not(:placeholder-shown)]:font-medium ${
+            isFloating
+              ? "-translate-y-[10px] scale-[0.78] font-medium"
+              : "translate-y-0 scale-100"
+          } ${
+            error
+              ? "text-[var(--color-danger)]"
+              : isFocused
+                ? "text-[var(--color-brand-primary)]"
+                : "text-[var(--color-text-secondary)] peer-focus:text-[var(--color-brand-primary)]"
+          }`}
+        >
+          {placeholder}
+        </label>
+      </div>
+      {error && (
+        <p className="mt-1 text-xs text-[var(--color-danger)]">{error}</p>
+      )}
     </div>
   );
 };

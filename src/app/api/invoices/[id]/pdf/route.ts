@@ -6,7 +6,7 @@
 // invoices via their session (store ownership is enforced).
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 import { verifyInvoiceToken } from "@/src/lib/invoices/auth";
 import {
   loadInvoiceData,

@@ -3,7 +3,7 @@
 import React, { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "@/src/components/icons";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import Link from "next/link";
 
@@ -298,14 +298,7 @@ function TemplateCard({ template }: { template: Template }) {
             disabled={isNavigating}
             className="w-full flex items-center justify-center gap-2 py-1.5 rounded-lg bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-[10px] font-bold shadow-lg disabled:opacity-80"
           >
-            {isNavigating ? (
-              <>
-                <Loader2Icon className="animate-spin w-3 h-3" />
-                Loading...
-              </>
-            ) : (
-              "Use template"
-            )}
+            {isNavigating ? "Loading..." : "Use template"}
           </button>
         </div>
       </div>

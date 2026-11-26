@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { submitVerificationAction } from "@/src/actions/verification.actions";
 import { useRouter } from "next/navigation";
-import { BadgeCheckIcon, FingerprintIcon, LandmarkIcon, Loader2Icon, MapPinIcon, EditIcon, UserIcon } from "@/src/components/icons";
+import { BadgeCheckIcon, FingerprintIcon, LandmarkIcon, MapPinIcon, EditIcon, UserIcon } from "@/src/components/icons";
 
 interface UserData {
   firstName?: string;
@@ -156,14 +156,7 @@ const InformationSummary: React.FC<InformationSummaryProps> = ({ userData }) => 
           disabled={isSubmitting}
           className="flex-1 py-3 px-4 rounded-xl text-sm font-medium bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] shadow-lg shadow-[var(--color-brand-primary)]/20 hover:bg-[var(--color-brand-hover)] transition-all active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-2 cursor-pointer"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2Icon className="w-4 h-4 animate-spin" />
-              Submitting...
-            </>
-          ) : (
-            "Submit"
-          )}
+          {isSubmitting ? "Submitting..." : "Submit"}
         </button>
       </div>
     </div>

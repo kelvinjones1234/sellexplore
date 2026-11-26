@@ -7,8 +7,7 @@
 // an error, because the invoice is a first-class artifact of every order.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/src/lib/auth";
+import { requireAuthStore } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import { generateInvoicePdf } from "@/src/lib/invoices/invoice-pdf";
 import {
@@ -28,21 +27,23 @@ export async function GET(_request: NextRequest, { params }: OrderPdfRouteProps)
     }
 
     // 1. Authorize: the session user must own the store the order belongs to.
-    const session = await getServerSession(authOptions);
-    const ownerId = session?.user?.id;
-    if (!ownerId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      return NextResponse.json(
+        {
+          error:
+            auth.code === "UNAUTHENTICATED" ? "Unauthorized" : auth.error,
+        },
+        { status: auth.code === "UNAUTHENTICATED" ? 401 : 403 },
+      );
     }
 
     const order = await prisma.order.findUnique({
       where: { id },
-      select: {
-        storeId: true,
-        store: { select: { ownerId: true } },
-      },
+      select: { storeId: true },
     });
 
-    if (!order || order.store.ownerId !== ownerId) {
+    if (!order || order.storeId !== auth.store.id) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 

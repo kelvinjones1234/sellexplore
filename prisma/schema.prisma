@@ -336,6 +336,12 @@ model Coupon {
   valid_until         DateTime
   is_active           Boolean  @default(true)
 
+  // Total-redemption cap. usageCount is bumped inside the same transaction as
+  // the order that consumes the coupon and decremented when that order is
+  // cancelled/abandoned/refunded, so a failed order never burns a redemption.
+  usageLimit Int?
+  usageCount Int  @default(0)
+
   storeId String
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
@@ -404,6 +410,16 @@ model Order {
   total           Decimal @db.Decimal(10, 2)
   paymentProvider String? @default("paystack")
   paymentStatus   String  @default("pending")
+
+  // How the buyer intends to pay: "online" (Paystack at checkout) or
+  // "cash_on_delivery" (POD). POD orders skip the payment gateway entirely;
+  // the seller marks them paid when the cash is collected at delivery.
+  paymentMethod String @default("online")
+
+  // Set the first time reserved stock is released back to the catalog
+  // (cancel / abandon / payment failure / refund). The claim is made
+  // atomically so concurrent releases can never double-return stock.
+  stockRestoredAt DateTime?
 
   storeId String
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)

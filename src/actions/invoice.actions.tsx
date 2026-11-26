@@ -8,7 +8,7 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
 import {
   listInvoicesForStore,

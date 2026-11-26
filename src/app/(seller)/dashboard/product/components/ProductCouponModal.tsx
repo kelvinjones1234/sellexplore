@@ -1,10 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Loader2Icon, XIcon } from "@/src/components/icons";
-import { useToast } from "@/src/context/ToastContext";
+import { PackageIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import PageLoader from "@/src/components/PageLoader";
+import { useToast } from "@/src/context/ToastContext";
 import { getProductsForCouponAction } from "@/src/actions/coupon.actions";
+import {
+  CatalogEmptyState,
+  CatalogModal,
+  dashCheckboxClass,
+} from "./CatalogPrimitives";
 
 interface Product {
   id: string;
@@ -33,7 +39,6 @@ const ProductCouponModal: React.FC<ProductCouponModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load products from Server Action when the modal opens
   useEffect(() => {
     if (!isOpen) return;
 
@@ -86,93 +91,106 @@ const ProductCouponModal: React.FC<ProductCouponModalProps> = ({
     p.name.toLowerCase().includes(search.toLowerCase()),
   );
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-[9999]">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-lg max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-        <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
-              Select Products for Coupon
-            </h3>
+    <CatalogModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Select products"
+      subtitle={`${selected.length} ${
+        selected.length === 1 ? "product" : "products"
+      } selected`}
+      maxWidth="md"
+      zIndexClass="z-[60]"
+      disableClose={saving}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="dash-btn-secondary h-9 px-4 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="dash-btn-primary shadow-none h-9 px-4 disabled:opacity-60"
+          >
+            {saving ? "Saving..." : `Apply (${selected.length})`}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3.5">
+        <div className="relative">
+          <FloatingLabelInput
+            type="search"
+            name="coupon-product-search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products"
+            aria-label="Search products for coupon"
+            icon={<SearchIcon strokeWidth={1.6} />}
+            className="pr-9 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
             <button
-              onClick={onClose}
-              className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-              aria-label="Close modal"
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear product search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
             >
-              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </button>
-          </div>
+          )}
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          <div className="relative mb-4">
-            <FloatingLabelInput
-              type="text"
-              name="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products..."
-            />
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {loading ? (
-              <div className="h-40 flex items-center justify-center">
-                <Loader2Icon className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
-              </div>
-            ) : error ? (
-              <p className="text-center text-sm text-red-500 py-6">{error}</p>
-            ) : filteredProducts.length > 0 ? (
-              filteredProducts.map((p, idx) => {
-                const isFirst = idx === 0;
-                const isLast = idx === filteredProducts.length - 1;
 
-                return (
-                  <label
-                    key={p.id}
-                    className={`flex items-center justify-between py-4 px-3 border border-[var(--color-border-default)] cursor-pointer hover:bg-[var(--color-bg-secondary)] 
-                      ${isFirst ? "rounded-t-xl" : ""} 
-                      ${isLast ? "rounded-b-xl" : ""} 
-                      ${!isLast ? "border-b-0" : ""}`}
-                  >
-                    <span className="text-sm text-[var(--color-text-primary)] font-medium">
-                      {p.name}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(p.id)}
-                      onChange={() => handleToggle(p.id)}
-                      className="h-4 w-4 accent-[var(--color-brand-primary)]"
-                    />
-                  </label>
-                );
-              })
-            ) : (
-              <p className="text-center text-sm text-[var(--color-text-muted)] py-6">
-                No products found
-              </p>
-            )}
+        {loading ? (
+          <PageLoader
+            message="Loading products..."
+            className="min-h-[180px] bg-transparent"
+          />
+        ) : error ? (
+          <div className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger)]/20 text-[12.5px] text-[var(--dash-danger)]">
+            {error}
           </div>
-          <div className="mt-6 flex justify-end gap-4">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-primary)] rounded-lg text-sm transition"
-              aria-label="Cancel"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2 hover:bg-[var(--color-brand-hover)] bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm transition disabled:opacity-50 flex items-center gap-2"
-            >
-              {saving && <Loader2Icon className="w-4 h-4 animate-spin" />}
-              {saving ? "Saving..." : "Save"}
-            </button>
+        ) : filteredProducts.length > 0 ? (
+          <div className="rounded-[10px] border border-[var(--dash-border)] divide-y divide-[var(--dash-border)] overflow-hidden">
+            {filteredProducts.map((p) => {
+              const isChecked = selected.includes(p.id);
+              return (
+                <label
+                  key={p.id}
+                  className={`flex items-center justify-between gap-3 px-3.5 py-3 cursor-pointer transition-colors duration-150 ${
+                    isChecked
+                      ? "bg-[var(--dash-brand-soft)]/50"
+                      : "hover:bg-[var(--dash-surface-subtle)]"
+                  }`}
+                >
+                  <span className="text-[13.5px] font-medium text-[var(--dash-ink)] truncate">
+                    {p.name}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => handleToggle(p.id)}
+                    className={dashCheckboxClass}
+                  />
+                </label>
+              );
+            })}
           </div>
-        </div>
+        ) : (
+          <CatalogEmptyState
+            icon={<PackageIcon className="w-5 h-5" strokeWidth={1.6} />}
+            title="No products found"
+            description="Try a different search term or add products first."
+          />
+        )}
       </div>
-    </div>
+    </CatalogModal>
   );
 };
 

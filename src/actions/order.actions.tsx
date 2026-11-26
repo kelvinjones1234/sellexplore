@@ -4,17 +4,16 @@ import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
-import { syncInvoiceForOrderStatus } from "@/src/lib/invoices/invoice.service";
+import {
+  abandonStaleOrders,
+  markOrderRefunded,
+  ORDER_STATUSES,
+  transitionOrderStatus,
+} from "@/src/lib/orders/order.service";
 
-const ALLOWED_STATUSES = [
-  "pending",
-  "processing",
-  "fulfilled",
-  "cancelled",
-  "abandoned",
-];
+const ALLOWED_STATUSES = ORDER_STATUSES;
 
 // ----------------------------------------------------------------------
 // HELPER: Authenticated Seller's Store
@@ -26,6 +25,13 @@ const ALLOWED_STATUSES = [
 export async function getOrderStatsAction() {
   try {
     const storeId = await getAuthStoreId();
+
+    // Opportunistically release stock for this store's stale unpaid orders so
+    // reservations never hold inventory indefinitely (the cron job covers all
+    // stores; this is the belt-and-suspenders for the seller dashboard).
+    await abandonStaleOrders({ storeId, limit: 25 }).catch((error) => {
+      console.error("opportunistic abandonment failed", error);
+    });
 
     const [totalOrders, volume, customerCount, fulfilled, statusCounts] =
       await Promise.all([
@@ -77,7 +83,7 @@ export async function getOrdersAction(params: {
 
     const where: Prisma.OrderWhereInput = { storeId };
 
-    if (status && ALLOWED_STATUSES.includes(status)) {
+    if (status && (ALLOWED_STATUSES as readonly string[]).includes(status)) {
       where.status = status;
     }
 
@@ -192,6 +198,7 @@ export async function getOrderByIdAction(orderId: string) {
       total: order.total.toString(),
       paymentStatus: order.paymentStatus,
       paymentProvider: order.paymentProvider,
+      paymentMethod: order.paymentMethod,
       createdAt: order.createdAt.toISOString(),
       updatedAt: order.updatedAt.toISOString(),
       itemsCount: order.items.length,
@@ -243,14 +250,14 @@ export async function getOrderByIdAction(orderId: string) {
 }
 
 // ----------------------------------------------------------------------
-// UPDATE: Order Status
+// UPDATE: Order Status (state-machine enforced)
 // ----------------------------------------------------------------------
 export async function updateOrderStatusAction(
   orderId: string,
   status: string,
 ) {
   try {
-    if (!ALLOWED_STATUSES.includes(status)) {
+    if (!ALLOWED_STATUSES.includes(status as (typeof ALLOWED_STATUSES)[number])) {
       throw new Error("Invalid order status.");
     }
 
@@ -262,16 +269,12 @@ export async function updateOrderStatusAction(
 
     if (!existing) throw new Error("Order not found.");
 
-    const order = await prisma.order.update({
-      where: { id: orderId },
-      data: { status },
-      select: { id: true, status: true },
-    });
-
-    // Keep the canonical invoice lifecycle status in sync (e.g. cancelled).
-    await syncInvoiceForOrderStatus(orderId).catch((error) => {
-      console.error("invoice status sync failed", { orderId, error });
-    });
+    // Enforces legal transitions, releases reserved stock + coupon use on
+    // cancel/abandon, and keeps the invoice lifecycle in sync.
+    const order = await transitionOrderStatus(
+      orderId,
+      status as (typeof ALLOWED_STATUSES)[number],
+    );
 
     revalidatePath("/dashboard/order");
     revalidatePath(`/dashboard/order/${orderId}`);
@@ -279,6 +282,30 @@ export async function updateOrderStatusAction(
   } catch (error) {
     console.error("updateOrderStatus", error);
     throw new Error(errorMessage(error, "Failed to update order status."));
+  }
+}
+
+// ----------------------------------------------------------------------
+// REFUND: Mark a paid order as refunded
+// ----------------------------------------------------------------------
+export async function refundOrderAction(orderId: string) {
+  try {
+    const storeId = await getAuthStoreId();
+    const existing = await prisma.order.findFirst({
+      where: { id: orderId, storeId },
+      select: { id: true },
+    });
+
+    if (!existing) throw new Error("Order not found.");
+
+    await markOrderRefunded(orderId);
+
+    revalidatePath("/dashboard/order");
+    revalidatePath(`/dashboard/order/${orderId}`);
+    return { success: true };
+  } catch (error) {
+    console.error("refundOrder", error);
+    throw new Error(errorMessage(error, "Failed to refund order."));
   }
 }
 

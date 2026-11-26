@@ -24,29 +24,30 @@ export interface ProductOption {
   asTemplate?: boolean;
   templateName?: string | null;
   productId?: string;
-  note?: { note: string }; // For frontend UI compatibility 
+  note?: { note: string }; // For frontend UI compatibility
 }
 
 export interface Product {
   id: string;
   name: string;
+  slug?: string;
   description?: string | null;
-  
+
   price: number | string;
   discountPrice?: number | string | null;
   quantity: number | string;
-  
+
   availability: boolean;
   featured?: boolean;
   hotDeal?: boolean;
   recent?: boolean;
   extraInfo?: string | null;
-  
+
   storeId?: string;
   categoryId: string;
-  
-  category?: Category | { id: string; name: string }; 
-  
+
+  category?: Category | { id: string; name: string };
+
   images: ProductImage[];
   options: ProductOption[];
 

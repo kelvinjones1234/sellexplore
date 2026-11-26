@@ -6,7 +6,7 @@ import { CartProvider } from "./CartContext";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <SessionProvider>
+    <SessionProvider refetchOnWindowFocus={false}>
       {/* ThemeProvider has been removed from here */}
       <CartProvider>{children}</CartProvider>
     </SessionProvider>

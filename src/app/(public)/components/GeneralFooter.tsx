@@ -2,135 +2,159 @@
 
 import React from "react";
 import Image from "next/image";
-import { TwitterIcon, InstagramIcon, LinkedinIcon } from "@/src/components/icons";
+import Link from "next/link";
+import {
+  ArrowRightIcon,
+  InstagramIcon,
+  LinkedinIcon,
+  TwitterIcon,
+} from "@/src/components/icons";
+
+const PRODUCT_LINKS = [
+  "Store Links",
+  "Orders & Customers",
+  "Payments & Invoices",
+  "Invoice Links",
+  "Explore Marketplace",
+  "Deliveries",
+];
+
+const LEARN_LINKS = [
+  "Why SellExplore",
+  "About",
+  "Pricing",
+  "Blog",
+  "Help Articles",
+  "Privacy Policy",
+];
 
 const GeneralFooter = () => {
   return (
-    <section className="bg-[var(--color-brand-primary)] text-[var(--color-on-brand)]">
-      {/* Top Section */}
-      <div className="max-w-[1200px] mx-auto px-4 py-12 grid lg:grid-cols-2 gap-10 items-center">
-        {/* Text */}
-        <div className="w-full">
-          <h2 className="text-2xl md:text-3xl font-semibold leading-snug max-w-[500px]">
-            Sellexplore is really easy to use. But, don’t take our word for it,
-            watch Tolu setup a Sellexplore Store in{" "}
-            {/* Highlighted text: using bold + slight underline for emphasis instead of gray */}
-            <span className="font-extrabold underline decoration-wavy decoration-[var(--color-on-brand)]/40">
-              2 minutes.
-            </span>
-          </h2>
-          <button className="mt-10 px-6 py-3 bg-[var(--color-on-brand)] text-[var(--color-brand-primary)] font-bold rounded-full hover:opacity-90 transition shadow-lg">
-            Ready? Get started →
-          </button>
+    <footer className="relative w-full overflow-hidden bg-[#BC5633] text-white">
+      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:pl-24 lg:pr-8">
+        {/* Hero: copy and CTAs on the left, storefront image on the right */}
+        <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-10 sm:pt-16 lg:pt-20 pb-10 sm:pb-16 border-b border-white/25">
+          <div className="lg:col-span-6">
+            <div className="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 mb-5 type-caption font-medium">
+              Store · Ads · Payments · Explore
+            </div>
+            <h2 className="type-heading-lg text-white max-w-[500px]">
+              Your store is ready in minutes.
+            </h2>
+            <p className="type-body mt-4 max-w-[440px] text-white">
+              Launch your store, run ads, accept payments, and track orders —
+              all in one place.
+            </p>
+
+            <div className="mt-7 sm:mt-9 flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/signup"
+                className="inline-flex items-center justify-center gap-1.5 h-12 sm:h-[52px] px-6 rounded-full bg-white text-[#BC5633] type-body font-semibold hover:bg-[#FFF3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#BC5633] active:scale-[0.96] transition-[transform,background-color] group"
+              >
+                <span>Start selling free</span>
+                <ArrowRightIcon
+                  className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                  strokeWidth={1.75}
+                />
+              </Link>
+              <Link
+                href="/explore"
+                className="inline-flex items-center justify-center h-12 sm:h-[52px] px-6 rounded-full border border-white/60 text-white type-body font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#BC5633] active:scale-[0.96] transition-[transform,background-color]"
+              >
+                Browse Explore
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] rounded-[20px] md:rounded-[28px] overflow-hidden ring-1 ring-inset ring-black/10 bg-white/10">
+              <Image
+                src="/image1.jpg"
+                alt="Curated SellExplore storefront catalog"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Video/Image */}
-        <div className="relative w-full aspect-video rounded-[3rem] bg-[var(--color-bg-surface)] overflow-hidden border-4 border-[var(--color-on-brand)]/20">
-          {/* Note: Ensure the image path is correct in your public folder */}
-          <Image
-            src="/image1.jpg"
-            alt="Sellexplore demo video"
-            fill
-            className="object-cover"
-          />
-          <button className="absolute inset-0 m-auto w-36 h-12 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-sm font-medium rounded-full flex items-center justify-center shadow-xl hover:scale-105 transition-transform border border-[var(--color-on-brand)]/30">
-            ▶ Play Video
-          </button>
-        </div>
-      </div>
+        {/* Footer directory */}
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-8 py-10 sm:py-14 type-body">
+          <div className="col-span-2 lg:col-span-6">
+            <h3 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.05em] text-white mb-2.5">
+              sellexplore
+              <span className="text-[var(--color-brand-wash)]">.</span>
+            </h3>
+            <p className="type-body-sm text-white max-w-xs">
+              Sell online, manage orders, and get paid faster.
+            </p>
+          </div>
 
-      {/* Divider with opacity for subtle separation */}
-      <hr className="border-[var(--color-on-brand)]/20" />
+          <div className="lg:col-span-3">
+            <h4 className="type-caption font-medium text-white mb-3">
+              PRODUCTS
+            </h4>
+            <ul className="space-y-2 text-white">
+              {PRODUCT_LINKS.map((item) => (
+                <li key={item}>
+                  <Link
+                    href="/explore"
+                    className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+                  >
+                    {item}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-      {/* Footer Links */}
-      <div className="max-w-[1200px] px-4 mx-auto py-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-sm">
-        {/* Logo + App Section */}
-        <div className="col-span-2 sm:col-span-1">
-          <h3 className="font-bold text-lg mb-3">Sellexplore</h3>
-          <p className="opacity-90 mb-4 text-sm leading-relaxed">
-            Take orders via chat, manage your business & get paid seamlessly
-            with Sellexplore.
-          </p>
-        </div>
-
-        {/* Products */}
-        <div>
-          <h4 className="font-bold mb-4 opacity-100">PRODUCTS</h4>
-          <ul className="space-y-2 opacity-80">
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Store Links
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Orders & Customers
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Payments & Invoices
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Invoice Links
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Find with Sellexplore
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Deliveries
-            </li>
-          </ul>
+          <div className="lg:col-span-3">
+            <h4 className="type-caption font-medium text-white mb-3">LEARN</h4>
+            <ul className="space-y-2 text-white">
+              {LEARN_LINKS.map((item) => (
+                <li key={item}>
+                  <Link
+                    href={item === "Pricing" ? "/#pricing" : "/"}
+                    className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+                  >
+                    {item}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        {/* Learn */}
-        <div>
-          <h4 className="font-bold mb-4 opacity-100">LEARN</h4>
-          <ul className="space-y-2 opacity-80">
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Why Sellexplore
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              About
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Pricing
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Blog
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Help Articles
-            </li>
-            <li className="hover:opacity-100 cursor-pointer transition-opacity">
-              Privacy Policy
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Bottom Bar */}
-      <div className="border-t border-[var(--color-on-brand)]/20">
-        <div className="max-w-[1200px] mx-auto px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm opacity-90">
-          <p>© 2025 Sellexplore Inc.</p>
-          <div className="flex space-x-4">
+        {/* Bottom bar (bottom padding clears the mobile and tablet floating nav) */}
+        <div className="border-t border-white/25 pt-5 pb-24 lg:pb-6 flex flex-col sm:flex-row items-center justify-between gap-3 type-caption text-white">
+          <p>© 2026 SellExplore Inc.</p>
+          <div className="flex items-center gap-2.5">
             <a
               href="#"
-              className="hover:opacity-75 transition-opacity p-2 bg-[var(--color-on-brand)]/10 rounded-full"
+              aria-label="Twitter"
+              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
             >
-              <TwitterIcon  />
+              <TwitterIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
             </a>
             <a
               href="#"
-              className="hover:opacity-75 transition-opacity p-2 bg-[var(--color-on-brand)]/10 rounded-full"
+              aria-label="Instagram"
+              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
             >
-              <InstagramIcon  />
+              <InstagramIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
             </a>
             <a
               href="#"
-              className="hover:opacity-75 transition-opacity p-2 bg-[var(--color-on-brand)]/10 rounded-full"
+              aria-label="LinkedIn"
+              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
             >
-              <LinkedinIcon  />
+              <LinkedinIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
             </a>
           </div>
         </div>
       </div>
-    </section>
+    </footer>
   );
 };
 

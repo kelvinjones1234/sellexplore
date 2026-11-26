@@ -2,7 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
-import { requireAuthStore } from "@/src/lib/auth-guard";
+import { requireAuthStore } from "@/src/lib/auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Authenticated user + store

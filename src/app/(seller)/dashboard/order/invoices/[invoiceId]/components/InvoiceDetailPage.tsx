@@ -8,7 +8,6 @@ import {
   CopyIcon,
   DownloadIcon,
   FileTextIcon,
-  Loader2Icon,
   MailIcon,
 } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
@@ -29,11 +28,11 @@ import type { InvoiceData } from "@/src/lib/invoices/types";
 function paymentBadge(status: string) {
   switch (status) {
     case "paid":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-500/10 dark:border-emerald-500/20";
+      return "bg-emerald-50 text-emerald-700 border-emerald-200/60";
     case "unpaid":
-      return "bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-500/10 dark:border-amber-500/20";
+      return "bg-amber-50 text-amber-700 border-amber-200/60";
     default:
-      return "bg-gray-50 text-gray-600 border-gray-200/60 dark:bg-gray-500/10 dark:border-gray-500/20";
+      return "bg-gray-50 text-gray-600 border-gray-200/60";
   }
 }
 
@@ -178,7 +177,7 @@ const DetailPage = ({ invoiceId }: { invoiceId: string }) => {
                   >
                     {INVOICE_PAYMENT_LABELS[invoice.paymentStatus]}
                   </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[10px] font-medium border w-fit bg-gray-50 text-gray-600 border-gray-200/60 dark:bg-gray-500/10 dark:border-gray-500/20">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[10px] font-medium border w-fit bg-gray-50 text-gray-600 border-gray-200/60">
                     {INVOICE_STATUS_LABELS[invoice.status]}
                   </span>
                 </div>
@@ -204,11 +203,13 @@ const DetailPage = ({ invoiceId }: { invoiceId: string }) => {
                 className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-text-secondary)] border border-[var(--color-border-strong)] rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {sending ? (
-                  <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                  "Sending..."
                 ) : (
-                  <MailIcon className="w-3.5 h-3.5" />
+                  <>
+                    <MailIcon className="w-3.5 h-3.5" />
+                    Resend email
+                  </>
                 )}
-                Resend email
               </button>
               <a
                 href={invoiceLink}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { requireSuperAdmin } from "@/src/lib/auth-guard";
+import { requireSuperAdmin } from "@/src/lib/auth";
 
 export interface LockedWalletDTO {
   id: string;

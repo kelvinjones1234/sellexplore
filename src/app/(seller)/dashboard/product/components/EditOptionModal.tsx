@@ -1,17 +1,25 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Loader2Icon, PlusIcon, XIcon } from "@/src/components/icons";
-import FancySelect from "../add-product/components/FancySelect";
-import { Product, ProductOption } from "../types";
+import {
+  LayoutTemplateIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "@/src/components/icons";
 import { useToast } from "@/src/context/ToastContext";
-import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import { getOptionTemplatesAction } from "@/src/actions/addProduct.actions";
 import {
   createProductOptionAction,
   updateProductOptionAction,
 } from "@/src/actions/manageProduct.actions";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
+import FancySelect from "../add-product/components/FancySelect";
+import { Product, ProductOption } from "../types";
+import {
+  CatalogModal,
+  DashSwitch,
+} from "./CatalogPrimitives";
 
 interface OptionModalProps {
   isOpen: boolean;
@@ -71,50 +79,26 @@ const OptionModal: React.FC<OptionModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
     const fetchTemplates = async () => {
       try {
         const result = await getOptionTemplatesAction();
-        if (result.success && result.templates) {
+        if (!cancelled && result.success && result.templates) {
           setTemplateOptions(result.templates);
         }
       } catch (err: unknown) {
+        if (cancelled) return;
         console.error("Failed to load option templates:", err);
         setError("Failed to load option templates.");
         showToast("Error", "Failed to load option templates.", "error");
       }
     };
-
-    if (isOpen) {
-      fetchTemplates();
-      setOptionNames(
-        initialOption?.options?.[0]?.options?.map((opt) => {
-          const [option, price] = opt.includes(":")
-            ? opt.split(":")
-            : [opt, ""];
-          return { option: option || "", price: price || "" };
-        }) || [{ option: "", price: "" }],
-      );
-      setNote(initialOption?.options?.[0]?.note?.note || "");
-      setSelectedTemplate(initialOption?.options?.[0]?.templateName || null);
-      setSaveAsTemplate(initialOption?.options?.[0]?.asTemplate || false);
-      setTemplateName("");
-      setInputMode(
-        initialOption?.options?.[0]?.templateName
-          ? "template"
-          : initialOption?.options?.[0]?.options?.length
-            ? "manual"
-            : null,
-      );
-      setView(
-        initialOption?.options?.[0]?.templateName
-          ? "template"
-          : initialOption?.options?.[0]?.options?.length
-            ? "existing"
-            : "initial",
-      );
-      setError(null);
-    }
-  }, [isOpen, initialOption]);
+    fetchTemplates();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, showToast]);
 
   const handleOptionChange = (
     index: number,
@@ -130,6 +114,13 @@ const OptionModal: React.FC<OptionModalProps> = ({
 
   const handleAddField = () => {
     setOptionNames([...optionNames, { option: "", price: "" }]);
+    setInputMode("manual");
+    setSelectedTemplate(null);
+  };
+
+  const handleRemoveField = (index: number) => {
+    if (optionNames.length <= 1) return;
+    setOptionNames((prev) => prev.filter((_, i) => i !== index));
     setInputMode("manual");
     setSelectedTemplate(null);
   };
@@ -165,7 +156,6 @@ const OptionModal: React.FC<OptionModalProps> = ({
         note?: string | null;
       } | null = null;
 
-      // Use string for cuid
       const productId = initialOption?.id || "";
 
       if (
@@ -184,8 +174,8 @@ const OptionModal: React.FC<OptionModalProps> = ({
               throw new Error("Invalid price");
             }
             return item.price.trim() === ""
-              ? item.option
-              : `${item.option}:${item.price}`;
+              ? item.option.trim()
+              : `${item.option.trim()}:${item.price.trim()}`;
           });
 
         if (cleanedOptions.length === 0 && note.trim()) {
@@ -201,7 +191,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
         }
 
         const optionData = {
-          productId: productId,
+          productId,
           options: cleanedOptions,
           templateName: saveAsTemplate ? templateName : null,
           asTemplate: saveAsTemplate,
@@ -264,7 +254,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
         }
 
         const optionData = {
-          productId: productId,
+          productId,
           options: selectedTemplateData.options || [],
           templateName: selectedTemplate,
           asTemplate: false,
@@ -311,7 +301,7 @@ const OptionModal: React.FC<OptionModalProps> = ({
 
       const newOption: ProductOption = {
         id: savedOption.id,
-        productId: productId,
+        productId,
         options: savedOption.options ?? [],
         templateName: savedOption.templateName || null,
         asTemplate: savedOption.asTemplate || false,
@@ -334,158 +324,175 @@ const OptionModal: React.FC<OptionModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  const selectedTemplateObj = templateOptions.find(
+    (tpl) => tpl.value === selectedTemplate,
+  );
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-      <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-        <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-          <div className="flex justify-between items-center">
-            <h2 className="text-md text-[var(--color-text-primary)]">
-              Edit Product Option
-            </h2>
+    <CatalogModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Product options"
+      subtitle="Define variants such as sizes, colors, or add-on prices."
+      maxWidth="md"
+      zIndexClass="z-[60]"
+      disableClose={isSubmitting}
+      footer={
+        view !== "initial" ? (
+          <>
             <button
-              onClick={onClose}
-              className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-              aria-label="Close modal"
+              type="button"
+              onClick={() => setView("initial")}
+              disabled={isSubmitting}
+              className="dash-btn-secondary h-9 px-4 disabled:opacity-50"
             >
-              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleDone}
+              disabled={isSubmitting}
+              className="dash-btn-primary shadow-none h-9 px-4 disabled:opacity-60"
+            >
+              {isSubmitting ? "Saving..." : "Save options"}
+            </button>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="space-y-4">
+        {error && (
+          <div className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger)]/20 text-[12.5px] text-[var(--dash-danger)]">
+            {error}
+          </div>
+        )}
+
+        {view === "initial" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setView("existing");
+                setSelectedTemplate(null);
+                setOptionNames(
+                  initialOption?.options?.[0]?.options?.map((opt) => {
+                    const [option, price] = opt.includes(":")
+                      ? opt.split(":")
+                      : [opt, ""];
+                    return { option: option || "", price: price || "" };
+                  }) || [{ option: "", price: "" }],
+                );
+                setInputMode("manual");
+              }}
+              className="group flex flex-col items-center justify-center text-center p-5 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] hover:border-[var(--dash-brand-border)] hover:bg-[var(--dash-brand-soft)]/50 active:scale-[0.98] transition-[background-color,border-color,transform] duration-150"
+            >
+              <div className="w-10 h-10 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[var(--dash-brand)] flex items-center justify-center mb-3">
+                <PlusIcon className="w-5 h-5" strokeWidth={1.75} />
+              </div>
+              <span className="dash-item-title">Custom options</span>
+              <span className="dash-caption mt-1">
+                Edit or add product variants manually
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setView("template");
+                setOptionNames([{ option: "", price: "" }]);
+                setSelectedTemplate(null);
+                setInputMode("template");
+              }}
+              className="group flex flex-col items-center justify-center text-center p-5 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] hover:border-[var(--dash-brand-border)] hover:bg-[var(--dash-brand-soft)]/50 active:scale-[0.98] transition-[background-color,border-color,transform] duration-150"
+            >
+              <div className="w-10 h-10 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[var(--dash-brand)] flex items-center justify-center mb-3">
+                <LayoutTemplateIcon className="w-5 h-5" strokeWidth={1.75} />
+              </div>
+              <span className="dash-item-title">Use template</span>
+              <span className="dash-caption mt-1">
+                Apply a previously saved option set
+              </span>
             </button>
           </div>
+        )}
 
-          {error && (
-            <div className="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-4">
-          {view === "initial" && (
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setView("existing");
-                  setSelectedTemplate(null);
-                  setOptionNames(
-                    initialOption?.options?.[0]?.options?.map((opt) => {
-                      const [option, price] = opt.includes(":")
-                        ? opt.split(":")
-                        : [opt, ""];
-                      return { option: option || "", price: price || "" };
-                    }) || [{ option: "", price: "" }],
-                  );
-                  setInputMode("manual");
-                }}
-                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition"
-              >
-                <PlusIcon className="w-8 h-8 mb-2" />
-                <span className="text-sm font-semibold">Existing Options</span>
-                <span className="text-xs text-center mt-1">
-                  Edit existing product options
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setView("template");
-                  setOptionNames([{ option: "", price: "" }]);
-                  setSelectedTemplate(null);
-                  setInputMode("template");
-                }}
-                className="flex flex-col items-center justify-center p-6 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-xl transition"
-              >
-                <svg
-                  className="w-8 h-8 mb-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 17v-6h6v6m-6 0h6m4 0V6a2 2 0 00-2-2H7a2 2 0 00-2 2v11a2 2 0 002 2h10a2 2 0 002-2z"
-                  />
-                </svg>
-                <span className="text-sm font-semibold">Use Template</span>
-                <span className="text-xs text-center mt-1">
-                  Select from saved option templates
-                </span>
-              </button>
-            </div>
-          )}
-
-          {view === "existing" && (
-            <div className="space-y-4">
-              <label className="block text-sm font-medium text-[var(--color-text-primary)]">
-                Option(s)
-              </label>
-              <div className="space-y-3">
-                {optionNames.map((item, index) => (
-                  <div key={index} className="flex gap-x-3">
+        {view === "existing" && (
+          <div className="space-y-4">
+            <div className="space-y-2.5">
+              <span className="block text-[12.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Variant values
+              </span>
+              {optionNames.map((item, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
                     <FloatingLabelInput
+                      id={`edit-option-${index}`}
                       type="text"
                       name={`option-${index}`}
-                      placeholder={`Option ${index + 1}`}
+                      placeholder={`Option ${index + 1} (e.g. Large)`}
                       value={item.option}
                       onChange={(e) =>
                         handleOptionChange(index, "option", e.target.value)
                       }
                     />
+                  </div>
+                  <div className="w-36 sm:w-40 shrink-0">
                     <FloatingLabelInput
+                      id={`edit-price-${index}`}
                       type="text"
+                      inputMode="decimal"
                       name={`price-${index}`}
-                      placeholder={`Price (Optional)`}
+                      placeholder="+NGN (Optional)"
                       value={item.price}
                       onChange={(e) =>
                         handleOptionChange(index, "price", e.target.value)
                       }
+                      className="tabular-nums"
                     />
                   </div>
-                ))}
-              </div>
+                  {optionNames.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveField(index)}
+                      aria-label={`Remove option ${index + 1}`}
+                      className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] transition-colors"
+                    >
+                      <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
+                    </button>
+                  )}
+                </div>
+              ))}
+
               <button
                 type="button"
                 onClick={handleAddField}
-                className="bg-[var(--color-bg-secondary)] px-4 text-[var(--color-brand-primary)] py-2 rounded-lg text-sm font-semibold flex items-center gap-2 hover:text-[var(--color-brand-hover)]"
-                aria-label="Add another option"
+                className="dash-btn-secondary h-8 px-3 text-[12.5px] inline-flex items-center gap-1.5"
               >
-                <PlusIcon className="w-4 h-4" />
-                Add Another
+                <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Add another</span>
               </button>
+            </div>
 
-              <div className="flex items-center justify-between pt-4">
-                <span className="text-sm font-medium text-[var(--color-text-primary)]">
-                  Save as template
-                </span>
-
-                <button
-                  onClick={() => setSaveAsTemplate(!saveAsTemplate)}
-                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
-                    saveAsTemplate
-                      ? "bg-[var(--color-brand-primary)]"
-                      : "bg-[var(--color-border-default)] dark:bg-[var(--color-border-strong)]"
-                  }`}
-                  aria-label={`Toggle save as template: ${
-                    saveAsTemplate ? "on" : "off"
-                  }`}
-                  role="switch"
-                  aria-checked={saveAsTemplate}
-                >
-                  <span
-                    className={`w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                      saveAsTemplate
-                        ? "translate-x-6 bg-[var(--color-on-brand)]"
-                        : "translate-x-0 bg-[var(--color-bg-primary)] dark:bg-[var(--color-text-primary)]"
-                    }`}
-                  />
-                </button>
+            <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[13px] font-medium text-[var(--dash-ink)]">
+                    Save as template
+                  </p>
+                  <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+                    Reuse this option set on other products
+                  </p>
+                </div>
+                <DashSwitch
+                  checked={saveAsTemplate}
+                  onChange={() => setSaveAsTemplate(!saveAsTemplate)}
+                  ariaLabel="Toggle save as template"
+                />
               </div>
 
               {saveAsTemplate && (
                 <FloatingLabelInput
+                  id="edit-template-name"
                   type="text"
                   name="templateName"
                   placeholder="Template name"
@@ -493,75 +500,69 @@ const OptionModal: React.FC<OptionModalProps> = ({
                   onChange={(e) => setTemplateName(e.target.value)}
                 />
               )}
-
-              <FloatingLabelTextarea
-                name="note"
-                placeholder="Option note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
             </div>
-          )}
 
-          {view === "template" && (
-            <div className="space-y-4">
-              <label className="block text-sm font-medium text-[var(--color-text-primary)]">
-                Select a saved template
-              </label>
-              <FancySelect
-                name="template"
-                options={templateOptions}
-                value={selectedTemplate ?? ""}
-                onChange={handleTemplateChange}
-                placeholder="Select a template"
-                margin="mb-0"
-              />
-              {selectedTemplate && (
-                <div className="mt-2 text-xs text-[var(--color-text-muted)]">
-                  Options:{" "}
-                  {templateOptions
-                    .find((tpl) => tpl.value === selectedTemplate)
-                    ?.options.map((opt) => {
-                      const [name, price] = opt.includes(":")
-                        ? opt.split(":")
-                        : [opt, ""];
-                      return price ? `${name} (NGN ${price})` : name;
-                    })
-                    .join(", ") || "None"}
+            <FloatingLabelTextarea
+              id="edit-opt-note"
+              name="note"
+              rows={2}
+              placeholder="Option note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        )}
+
+        {view === "template" && (
+          <div className="space-y-4">
+            <FancySelect
+              name="template"
+              floatingLabel="Saved template"
+              options={templateOptions}
+              value={selectedTemplate ?? ""}
+              onChange={handleTemplateChange}
+              placeholder="Select a template"
+              margin="mb-0"
+            />
+
+            {selectedTemplateObj && (
+              <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3">
+                <p className="dash-overline mb-2">Included values</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedTemplateObj.options.map((opt, idx) => {
+                    const [name, price] = opt.includes(":")
+                      ? opt.split(":")
+                      : [opt, ""];
+                    return (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[12px] font-medium text-[var(--dash-ink)]"
+                      >
+                        <span>{name}</span>
+                        {price && (
+                          <span className="text-[11px] tabular-nums text-[var(--dash-brand)]">
+                            +NGN {price}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
-              )}
-              <FloatingLabelTextarea
-                name="note"
-                placeholder="Option note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-          )}
-        </div>
+              </div>
+            )}
 
-        {view !== "initial" && (
-          <div className="flex-shrink-0 p-6 pt-0 flex justify-end gap-4">
-            <button
-              onClick={() => setView("initial")}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] transition"
-              aria-label="Go back"
-            >
-              Back
-            </button>
-            <button
-              onClick={handleDone}
-              disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition disabled:opacity-50 flex items-center gap-2"
-              aria-label="Save option"
-            >
-              {isSubmitting && <Loader2Icon className="w-4 h-4 animate-spin" />}
-              {isSubmitting ? "Saving..." : "Done"}
-            </button>
+            <FloatingLabelTextarea
+              id="tpl-opt-note"
+              name="note"
+              rows={2}
+              placeholder="Option note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </div>
         )}
       </div>
-    </div>
+    </CatalogModal>
   );
 };
 

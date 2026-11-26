@@ -3,6 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { verifyWebhookSignature } from "@/src/lib/paystack/paystack";
 import { syncInvoiceAfterPayment } from "@/src/lib/invoices/invoice.service";
+import {
+  confirmPaymentFailure,
+  confirmPaymentSuccess,
+} from "@/src/lib/orders/order.service";
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -92,31 +96,43 @@ export async function POST(req: NextRequest) {
       chargedKobo,
     });
     // Do not confirm the payment — the amount does not match what was owed.
+    // Record the real charge as failed (so the seller sees it in the wallet
+    // ledger) and, if the order is linked, release its reserved stock once.
+    if (transaction.orderId) {
+      await confirmPaymentFailure({
+        orderId: transaction.orderId,
+        reference,
+        amount: Number.isFinite(chargedKobo)
+          ? String(chargedKobo / 100)
+          : undefined,
+        fees: Number.isFinite(Number(payload?.fees))
+          ? String(Number(payload.fees) / 100)
+          : undefined,
+      });
+    } else {
+      await prisma.paymentTransaction.updateMany({
+        where: { reference },
+        data: {
+          status: "failed",
+          amount: Number.isFinite(chargedKobo)
+            ? String(chargedKobo / 100)
+            : undefined,
+        },
+      });
+    }
     return NextResponse.json({ received: true });
   }
 
-  await prisma.paymentTransaction.update({
-    where: { id: transaction.id },
-    data: {
-      status: "success",
-      paidAt: new Date(),
-      currency: payload?.currency ?? "NGN",
-      fees: payload?.fees ? String(payload.fees / 100) : undefined,
-    },
-  });
-
-  // If the order exists and isn't already marked paid, confirm it.
+  // If the order exists, confirm payment + transaction atomically (idempotent,
+  // resurrects orders that were abandoned while the payment was in flight).
   if (transaction.orderId) {
-    const order = await prisma.order.findUnique({
-      where: { id: transaction.orderId },
-      select: { paymentStatus: true },
+    await confirmPaymentSuccess({
+      orderId: transaction.orderId,
+      reference,
+      amount: String(chargedKobo / 100),
+      fees: payload?.fees ? String(payload.fees / 100) : undefined,
+      paidAt: payload?.paid_at ? new Date(payload.paid_at) : new Date(),
     });
-    if (order && order.paymentStatus !== "paid") {
-      await prisma.order.update({
-        where: { id: transaction.orderId },
-        data: { paymentStatus: "paid", status: "processing" },
-      });
-    }
 
     // Keep the canonical invoice in lockstep with the confirmed payment:
     // idempotent (never duplicates the invoice), synchronizes lifecycle, and
@@ -127,6 +143,19 @@ export async function POST(req: NextRequest) {
         orderId: transaction.orderId,
         error,
       });
+    });
+  } else {
+    // Transaction has no linked order yet (payment initialized before the
+    // order was created) — record the charge so the client-side reconciliation
+    // can adopt it when the order is linked.
+    await prisma.paymentTransaction.update({
+      where: { id: transaction.id },
+      data: {
+        status: "success",
+        paidAt: payload?.paid_at ? new Date(payload.paid_at) : new Date(),
+        currency: payload?.currency ?? "NGN",
+        fees: payload?.fees ? String(payload.fees / 100) : undefined,
+      },
     });
   }
 

@@ -1,30 +1,51 @@
 "use server";
 
-import { randomBytes, createHash } from "crypto";
-import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { prisma } from "@/src/lib/prisma";
 import { sendMail } from "@/src/lib/email/mailer";
 import { errorMessage } from "@/src/lib/error-message";
-
-// One-time reset tokens are stored hashed (sha-256) so a DB leak never yields
-// working recovery links. They expire after 1 hour and are single-use.
-
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
-
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-function resetBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL || "https://sellexplore.shop";
-}
+import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
+import {
+  getAppBaseUrl,
+  PASSWORD_RESET_TTL_MS,
+  RATE_LIMITS,
+} from "@/src/lib/auth/config";
+import { hashPassword } from "@/src/lib/auth/password";
+import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
+import { generateOpaqueToken, hashOpaqueToken } from "@/src/lib/auth/tokens";
+import {
+  isValidEmail,
+  normalizeEmail,
+  validatePassword,
+} from "@/src/lib/auth/validation";
 
 // Sends the recovery email. Always returns success to the browser so we don't
-// leak whether an email is registered. Failures are logged server-side.
+// leak whether an email is registered or throttled.
 export async function requestPasswordRecoveryAction(email: string) {
-  const normalized = (email ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+  const normalized = normalizeEmail(email);
+  if (!isValidEmail(normalized)) {
     return { success: false, error: "Enter a valid email address." };
+  }
+
+  const ip = getClientIp(await headers());
+  const ipRate = checkRateLimit(
+    "auth:recovery:ip",
+    ip,
+    RATE_LIMITS.recoveryIp.max,
+    RATE_LIMITS.recoveryIp.windowMs,
+  );
+  if (!ipRate.allowed) {
+    return { success: true };
+  }
+
+  const emailRate = checkRateLimit(
+    "auth:recovery",
+    normalized,
+    RATE_LIMITS.recoveryEmail.max,
+    RATE_LIMITS.recoveryEmail.windowMs,
+  );
+  if (!emailRate.allowed) {
+    return { success: true };
   }
 
   try {
@@ -34,25 +55,25 @@ export async function requestPasswordRecoveryAction(email: string) {
     });
 
     if (!user) {
-      // Silently succeed (no enumeration), but skip token creation.
       return { success: true };
     }
 
-    // Invalidate any prior pending tokens for this user.
-    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
+    const token = generateOpaqueToken(32);
+    const tokenHash = hashOpaqueToken(token);
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
 
-    const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+    await prisma.$transaction([
+      prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+      prisma.passwordResetToken.create({
+        data: {
+          tokenHash,
+          userId: user.id,
+          expiresAt,
+        },
+      }),
+    ]);
 
-    await prisma.passwordResetToken.create({
-      data: {
-        tokenHash: hashToken(token),
-        userId: user.id,
-        expiresAt,
-      },
-    });
-
-    const resetUrl = `${resetBaseUrl()}/password-recovery/reset?token=${encodeURIComponent(token)}`;
+    const resetUrl = `${getAppBaseUrl()}/password-recovery/reset?token=${encodeURIComponent(token)}`;
 
     const delivered = await sendMail({
       to: normalized,
@@ -60,12 +81,12 @@ export async function requestPasswordRecoveryAction(email: string) {
       text: `We received a request to reset your password.\n\nOpen this link to choose a new one (valid for 1 hour):\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-          <h2 style="color: #111827;">Reset your Sellexplore password</h2>
-          <p style="color: #374151;">We received a request to reset your password. Tap the button below to choose a new one. This link expires in 1 hour.</p>
+          <h2 style="color: #0f0e0d;">Reset your Sellexplore password</h2>
+          <p style="color: #332f2d;">We received a request to reset your password. Tap the button below to choose a new one. This link expires in 1 hour.</p>
           <p style="margin: 24px 0;">
-            <a href="${resetUrl}" style="background:#f97316;color:#ffffff;padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:600;">Reset password</a>
+            <a href="${resetUrl}" style="background:#BC5633;color:#ffffff;padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:600;">Reset password</a>
           </p>
-          <p style="color: #6b7280; font-size: 13px;">If you didn't request this, you can safely ignore this email.</p>
+          <p style="color: #6e6a68; font-size: 13px;">If you didn't request this, you can safely ignore this email.</p>
         </div>
       `,
     });
@@ -81,42 +102,84 @@ export async function requestPasswordRecoveryAction(email: string) {
   }
 }
 
-// Validates the token and sets a new password. The token is single-use: it is
-// deleted on success and on expiry/mismatch alike.
+// Validates the password and verifies the token exists before hashing, then
+// atomically consumes the single-use token and updates the password.
 export async function resetPasswordAction(token: string, password: string) {
+  const ip = getClientIp(await headers());
+  const ipRate = checkRateLimit(
+    "auth:reset:ip",
+    ip,
+    RATE_LIMITS.resetIp.max,
+    RATE_LIMITS.resetIp.windowMs,
+  );
+  if (!ipRate.allowed) {
+    return {
+      success: false,
+      error: "Too many reset attempts. Please try again later.",
+    };
+  }
+
   if (!token) return { success: false, error: "Missing reset token." };
 
-  const trimmedPassword = (password ?? "").trim();
-  if (trimmedPassword.length < 8) {
-    return { success: false, error: "Password must be at least 8 characters." };
+  const passwordCheck = validatePassword(password);
+  if (!passwordCheck.valid) {
+    return { success: false, error: passwordCheck.error };
   }
 
   try {
-    const tokenHash = hashToken(token);
-    const record = await prisma.passwordResetToken.findUnique({
+    const tokenHash = hashOpaqueToken(token);
+    const existing = await prisma.passwordResetToken.findUnique({
       where: { tokenHash },
+      select: { id: true, userId: true, expiresAt: true, usedAt: true },
     });
 
-    if (!record) {
-      return { success: false, error: "This reset link is invalid or expired." };
+    if (
+      !existing ||
+      existing.usedAt ||
+      existing.expiresAt.getTime() < Date.now()
+    ) {
+      return {
+        success: false,
+        error: "This reset link is invalid or expired.",
+      };
     }
 
-    const expired = record.expiresAt.getTime() < Date.now();
-    const used = !!record.usedAt;
+    const hashed = await hashPassword(password);
 
-    // Clean up regardless of validity so a stale link can't be retried.
-    await prisma.passwordResetToken.delete({ where: { id: record.id } });
+    const outcome = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const deleted = await tx.passwordResetToken.deleteMany({
+        where: {
+          id: existing.id,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+      });
 
-    if (expired || used) {
-      return { success: false, error: "This reset link has expired or already been used." };
-    }
+      if (deleted.count === 0) {
+        return {
+          ok: false as const,
+          error: "This reset link has expired or already been used.",
+        };
+      }
 
-    const hashed = await bcrypt.hash(trimmedPassword, 10);
-    await prisma.user.update({
-      where: { id: record.userId },
-      data: { password: hashed },
+      await tx.user.update({
+        where: { id: existing.userId },
+        data: { password: hashed },
+      });
+
+      await tx.passwordResetToken.deleteMany({
+        where: { userId: existing.userId },
+      });
+
+      return { ok: true as const, userId: existing.userId };
     });
 
+    if (!outcome.ok) {
+      return { success: false, error: outcome.error };
+    }
+
+    invalidateUserAuthCache(outcome.userId);
     return { success: true };
   } catch (error: unknown) {
     console.error("resetPasswordAction", error);

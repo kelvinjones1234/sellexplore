@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
-import { requireAuthUserId } from "@/src/lib/server-auth";
+import { requireAuthStore } from "@/src/lib/auth";
 import {
   parsePayloadJson,
   validateLayout,
@@ -28,23 +28,18 @@ export async function saveTemplateDraftAction(
   navigationPayloadStr?: string,
 ) {
   try {
-    const auth = await requireAuthUserId();
-    if (!auth.ok) {
-      return { success: false, message: auth.message };
-    }
-
-    const userStore = await prisma.store.findFirst({
-      where: { ownerId: auth.userId },
-    });
-
-    if (!userStore) {
+    const auth = await requireAuthStore();
+    if (!auth.success) {
       return {
         success: false,
-        message: "You must create a store before saving a design!",
+        message:
+          auth.code === "NO_STORE"
+            ? "You must create a store before saving a design!"
+            : auth.error,
       };
     }
 
-    const realStoreId = userStore.id;
+    const realStoreId = auth.store.id;
 
     // Server-side validation of everything the client sends. The builder also
     // sanitizes client-side, but that can be bypassed by calling this action
@@ -134,24 +129,19 @@ export async function saveTemplateDraftAction(
 // ─── 2. PUBLISH DRAFT → LIVE (promotes every page + theme + navigation) ───
 export async function publishTemplateAction(templateSlug: string) {
   try {
-    const auth = await requireAuthUserId();
-    if (!auth.ok) {
-      return { success: false, message: auth.message };
-    }
-
-    const userStore = await prisma.store.findFirst({
-      where: { ownerId: auth.userId },
-    });
-
-    if (!userStore) {
+    const auth = await requireAuthStore();
+    if (!auth.success) {
       return {
         success: false,
-        message: "You must create a store before publishing a design!",
+        message:
+          auth.code === "NO_STORE"
+            ? "You must create a store before publishing a design!"
+            : auth.error,
       };
     }
 
     const storeConfig = await prisma.storeConfiguration.findUnique({
-      where: { storeId: userStore.id },
+      where: { storeId: auth.store.id },
       include: { pages: true },
     });
 
@@ -275,7 +265,17 @@ export async function publishTemplateAction(templateSlug: string) {
     // The storefront is served both at /[slug] and (via the proxy) subdomains,
     // both of which resolve to the /[store] route group that revalidatePath
     // covers. Draft-only changes never need this — previews always read fresh.
-    revalidatePath(`/${userStore.slug}`);
+    let storeSlug = auth.store.slug;
+    if (!storeSlug) {
+      const storeRow = await prisma.store.findUnique({
+        where: { id: auth.store.id },
+        select: { slug: true },
+      });
+      storeSlug = storeRow?.slug ?? null;
+    }
+    if (storeSlug) {
+      revalidatePath(`/${storeSlug}`);
+    }
 
     return {
       success: true,
@@ -290,16 +290,14 @@ export async function publishTemplateAction(templateSlug: string) {
 // ─── 3. LIST PUBLISHED VERSIONS (for rollback) ───
 export async function getDesignVersionsAction() {
   try {
-    const auth = await requireAuthUserId();
-    if (!auth.ok) return { success: false, message: auth.message, versions: [] };
-
-    const userStore = await prisma.store.findFirst({
-      where: { ownerId: auth.userId },
-    });
-    if (!userStore) return { success: true, versions: [] };
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      if (auth.code === "NO_STORE") return { success: true, versions: [] };
+      return { success: false, message: auth.error, versions: [] };
+    }
 
     const storeConfig = await prisma.storeConfiguration.findUnique({
-      where: { storeId: userStore.id },
+      where: { storeId: auth.store.id },
     });
     if (!storeConfig) return { success: true, versions: [] };
 
@@ -326,20 +324,16 @@ export async function getDesignVersionsAction() {
 // ─── 4. ROLLBACK TO A PUBLISHED VERSION ───
 export async function rollbackDesignAction(versionId: string) {
   try {
-    const auth = await requireAuthUserId();
-    if (!auth.ok) {
-      return { success: false, message: auth.message };
-    }
-
-    const userStore = await prisma.store.findFirst({
-      where: { ownerId: auth.userId },
-    });
-    if (!userStore) {
-      return { success: false, message: "Store not found." };
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      return {
+        success: false,
+        message: auth.code === "NO_STORE" ? "Store not found." : auth.error,
+      };
     }
 
     const storeConfig = await prisma.storeConfiguration.findUnique({
-      where: { storeId: userStore.id },
+      where: { storeId: auth.store.id },
     });
     if (!storeConfig) {
       return { success: false, message: "No configuration found." };
@@ -410,7 +404,17 @@ export async function rollbackDesignAction(versionId: string) {
     // The live storefront changed: purge any cached rendering of the store.
     // Rollback writes straight to the live columns, so the same invalidation
     // as publish is required for the change to be visible.
-    revalidatePath(`/${userStore.slug}`);
+    let storeSlug = auth.store.slug;
+    if (!storeSlug) {
+      const storeRow = await prisma.store.findUnique({
+        where: { id: auth.store.id },
+        select: { slug: true },
+      });
+      storeSlug = storeRow?.slug ?? null;
+    }
+    if (storeSlug) {
+      revalidatePath(`/${storeSlug}`);
+    }
 
     return {
       success: true,
@@ -428,6 +432,11 @@ export async function rollbackDesignAction(versionId: string) {
 // fresh store still hydrates the canvas with something.
 export async function getStoreDesignAction(storeId: string, route: string = "/") {
   try {
+    const auth = await requireAuthStore();
+    if (!auth.success || auth.store.id !== storeId) {
+      return { theme: null, layout: null, navigation: null };
+    }
+
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: storeId },
       include: {

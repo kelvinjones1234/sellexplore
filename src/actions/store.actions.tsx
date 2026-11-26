@@ -2,7 +2,8 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { getAuthUserId } from "@/src/lib/server-auth";
+import { getAuthUserId } from "@/src/lib/auth";
+import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
 
 interface CreateStoreInput {
   storeName: string;
@@ -84,6 +85,8 @@ export async function createStoreAction(
         ownerId,
       },
     });
+
+    invalidateUserAuthCache(ownerId);
 
     revalidatePath("/dashboard");
     revalidatePath("/onboarding");

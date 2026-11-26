@@ -109,64 +109,100 @@
   --mobile-design-width: 375px;
   --layout-frame-width: 1168px;
   --mobile-layout-frame-width: 375px;
+
+  /* ============================================================
+     DESIGN.md — STANDARDIZED SHOP-STYLE TOKENS (LIGHT MODE ONLY)
+     ============================================================ */
+  --color-canvas-mist: #f2f4f5;
+  --color-pure-white: #ffffff;
+  --color-ink-black: #000000;
+  --color-faint-border: #ebebeb;
+  --color-muted-gray: #787574;
+  --color-cool-stone: #cccccc;
+  --color-warm-fog: #acb0aa;
+  --color-brand-wash: #e8c2b3;
+  --color-slate-ink: #332f2d;
+  --color-ash-veil: #665a54;
+
+  --font-gt-standard: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-system-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --text-micro: 0.6875rem;
+  --text-caption: clamp(0.75rem, 0.73rem + 0.1vw, 0.8125rem);
+  --text-body-sm: clamp(0.8125rem, 0.78rem + 0.14vw, 0.875rem);
+  --text-body: clamp(0.875rem, 0.84rem + 0.16vw, 0.9375rem);
+  --text-body-lg: clamp(0.9375rem, 0.9rem + 0.22vw, 1.0625rem);
+  --text-card-title: clamp(0.9375rem, 0.89rem + 0.25vw, 1.0625rem);
+  --text-section: clamp(1.1875rem, 1.05rem + 0.6vw, 1.5rem);
+  --text-heading-lg: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+  --text-display: clamp(2rem, 1.45rem + 2.4vw, 3.375rem);
+  --leading-tight: 1.12;
+  --leading-body: 1.48;
+
+  --shadow-pill: 0px 2px 8px 0px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0px 4px 6px -1px rgba(0, 0, 0, 0.1), 0px 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-arrow: 0px 4px 24px 0px rgba(0, 0, 0, 0.12);
+  --shadow-brand-glow: 0px 4px 24px 0px rgba(188, 86, 51, 0.34);
+
+  /* Mobile-first native app proportions (< 768px) */
+  --page-max-width: 1200px;
+  --space-gutter: 12px;
+  --space-section: 32px;
+  --space-grid: 10px;
+  --radius-card: 20px;
+  --radius-card-inner: 14px;
+  --radius-pill-nav: 16px;
+  --radius-label-chip: 10px;
+
+  /* ============================================================
+     DASHBOARD DESIGN SYSTEM — STANDARD TEXT & COLOR HIERARCHY
+     Light-mode only warm-marble studio tokens for seller dashboard
+     ============================================================ */
+  --dash-canvas: #f2f4f5;
+  --dash-surface: #ffffff;
+  --dash-surface-subtle: #f8f9fa;
+  --dash-surface-inset: #eceff1;
+
+  --dash-ink: #0f0e0d;
+  --dash-ink-secondary: #332f2d;
+  --dash-ink-tertiary: #6e6a68;
+  --dash-ink-muted: #9a9694;
+
+  --dash-border: rgba(15, 14, 13, 0.08);
+  --dash-border-strong: rgba(15, 14, 13, 0.14);
+
+  --dash-brand: #BC5633;
+  --dash-brand-hover: #A34828;
+  --dash-brand-soft: #faf0ec;
+  --dash-brand-border: rgba(188, 86, 51, 0.24);
+  --dash-on-brand: #ffffff;
+
+  --dash-success: #16794f;
+  --dash-success-soft: #eef8f3;
+  --dash-success-border: rgba(22, 121, 79, 0.2);
+  --dash-warning: #a16207;
+  --dash-warning-soft: #fef9ec;
+  --dash-danger: #c83232;
+  --dash-danger-soft: #fef2f2;
+
+  --dash-shadow-card: 0 1px 2px rgba(15, 14, 13, 0.04), 0 2px 6px -1px rgba(15, 14, 13, 0.03);
+  --dash-shadow-brand: 0 2px 10px rgba(188, 86, 51, 0.24);
+  --dash-radius-card: 14px;
+  --dash-radius-inner: 10px;
+  --dash-radius-control: 10px;
 }
 
-/* === Dark Mode (deep navy theme) === */
-html.dark {
-  --dynamic-brand-dark: #D4704E; /* spec Primary, dark — was #fb923c */
-
-  /* --- Global Backgrounds --- */
-  --color-bg-primary: #1e293b;
-  --color-bg-secondary: #334155;
-  --color-bg-surface: #2b3749;
-
-  /* --- Text & Headings --- */
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #cbd5e1;
-  --color-text-muted: #94a3b8;
-
-  /* --- Brand & Interactive --- */
-  --color-brand-primary: var(--dynamic-brand-dark);
-  --color-brand-hover: #E08768; /* spec Primary Hover, dark */
-  --color-brand-light: #fed7aa;
-  --color-brand-dark: #ea580c;
-  --color-on-brand: #1f2937;
-
-  --color-accent: #6366F1;
-  --color-on-accent: #ffffff;
-
-  /* --- Utility/State Colors --- */
-  --color-success: #059669;
-  --color-on-success: #1f2937;
-  --color-info: #2563eb;
-  --color-on-info: #1f2937;
-  --color-warning: #D97706;
-  --color-on-warning: #1f2937;
-  --color-danger: #DC2626;
-  --color-on-danger: #1f2937;
-
-  /* --- Borders & Shadows --- */
-  --color-border-default: #334155;
-  --color-border-strong: #475569;
-  --color-shadow-default: rgba(0, 0, 0, 0.7);
-
-  /* --- Card system (dark) --- */
-  --card-bg-1: #283043; --card-text-1: #38bdf8;
-  --card-bg-2: #1e3a5f; --card-text-2: #60a5fa;
-  --card-bg-3: #0f172a; --card-text-3: #3b82f6;
-  --card-bg-4: #1e1b4b; --card-text-4: #818cf8; 
-  --card-bg-5: #1e293b; --card-text-5: #fb923c;
-
-  --dashboard-card-bg: #111827;
-  --color-success: #2AAA8A;
-
-  /* ADDED FROM SPEC */
-  --color-row-hover: #26272A;
-  --color-secondary-text: var(--color-text-muted);
-  /* Radius/spacing are theme-independent — inherited from :root.
-     Elevation kept identical to light; rgba(0,0,0,...) shadows read
-     correctly against your dark surfaces too since they're diffuse
-     drop shadows, not surface tints. Revisit if cards feel too flat. */
+@media (min-width: 768px) {
+  :root {
+    --space-gutter: 24px;
+    --space-section: 64px;
+    --space-grid: 12px;
+    --radius-card: 28px;
+    --radius-card-inner: 20px;
+    --radius-pill-nav: 20px;
+    --radius-label-chip: 12px;
+    --dash-radius-card: 16px;
+  }
 }
 
 /* ── Default template: ALWAYS light ──
@@ -200,15 +236,261 @@ html.dark {
   body {
     background-color: var(--color-bg-primary);
     color: var(--color-text-primary);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   h1, h2, h3, h4, h5, h6 {
     color: var(--color-text-primary);
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   }
 }
 
 @layer utilities {
   .container-padding {
     @apply px-4 sm:px-6 lg:px-8;
+  }
+}
+
+@layer components {
+  .surface-canvas {
+    background-color: var(--color-canvas-mist);
+    color: var(--color-ink-black);
+  }
+
+  .card-elevated {
+    background-color: var(--color-pure-white);
+    border-radius: var(--radius-card);
+    /* box-shadow: var(--shadow-card); */
+  }
+
+  .card-media-inner {
+    border-radius: var(--radius-card-inner);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+
+  .pill-control {
+    border-radius: 9999px;
+    background-color: var(--color-pure-white);
+    border: 1px solid var(--color-faint-border);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .btn-brand-pill {
+    border-radius: 9999px;
+    background-color: var(--color-brand-primary);
+    color: var(--color-on-brand);
+    box-shadow: var(--shadow-brand-glow);
+  }
+
+  .type-display {
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-display);
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .type-heading-lg {
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-heading-lg);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.18;
+    text-wrap: balance;
+  }
+
+  .section-heading {
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-section);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.22;
+    color: var(--color-ink-black);
+  }
+
+  .type-card-title {
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-card-title);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+
+  .type-body-lg {
+    font-size: var(--text-body-lg);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .type-body {
+    font-size: var(--text-body);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.48;
+    text-wrap: pretty;
+  }
+
+  .type-body-sm {
+    font-size: var(--text-body-sm);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.42;
+  }
+
+  .type-caption {
+    font-size: var(--text-caption);
+    font-weight: 400;
+    letter-spacing: -0.014em;
+    line-height: 1.35;
+  }
+
+  /* Dashboard Standard Component & Typography Hierarchy */
+  .dash-shell {
+    background-color: var(--dash-canvas);
+    color: var(--dash-ink);
+  }
+
+  .dash-card {
+    background-color: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: var(--dash-radius-card);
+    box-shadow: var(--dash-shadow-card);
+  }
+
+  .dash-title {
+    font-size: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+    color: var(--dash-ink);
+    text-wrap: balance;
+  }
+
+  .dash-section-title {
+    font-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.025em;
+    color: var(--dash-ink);
+  }
+
+  .dash-item-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--dash-ink);
+  }
+
+  .dash-body {
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    color: var(--dash-ink-secondary);
+    text-wrap: pretty;
+  }
+
+  .dash-body-sm {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+    color: var(--dash-ink-tertiary);
+    text-wrap: pretty;
+  }
+
+  .dash-overline {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--dash-ink-tertiary);
+  }
+
+  .dash-caption {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.33;
+    letter-spacing: -0.01em;
+    color: var(--dash-ink-tertiary);
+  }
+
+  .dash-metric {
+    font-size: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--dash-ink);
+  }
+
+  .dash-btn-primary {
+    border-radius: 9999px;
+    background-color: var(--dash-brand);
+    color: var(--dash-on-brand);
+    box-shadow: var(--dash-shadow-brand);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .dash-btn-primary:hover:not(:disabled) {
+    background-color: var(--dash-brand-hover);
+  }
+
+  .dash-btn-primary:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .dash-btn-primary:focus-visible {
+    outline: none;
+    box-shadow: var(--dash-shadow-brand), 0 0 0 2px var(--dash-surface), 0 0 0 4px var(--dash-brand);
+  }
+
+  .dash-btn-secondary {
+    border-radius: 9999px;
+    background-color: var(--dash-surface);
+    color: var(--dash-ink);
+    border: 1px solid var(--dash-border-strong);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .dash-btn-secondary:hover:not(:disabled) {
+    background-color: var(--dash-surface-subtle);
+  }
+
+  .dash-btn-secondary:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .dash-btn-secondary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--dash-surface), 0 0 0 4px var(--dash-brand);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-btn-primary,
+  .dash-btn-secondary {
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .dash-btn-primary:active:not(:disabled),
+  .dash-btn-secondary:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -225,4 +507,26 @@ html.dark {
 #builder-canvas ::selection {
   background-color: var(--color-brand-primary, #f97316);
   color: var(--color-on-brand, #ffffff);
+}
+
+/* ── Shop-style Landing Page Tokens (aliased to standardized :root tokens) ── */
+.shop-landing {
+  --shop-canvas: var(--color-canvas-mist);
+  --shop-white: var(--color-pure-white);
+  --shop-ink: var(--color-ink-black);
+  --shop-border: var(--color-faint-border);
+  --shop-muted: var(--color-muted-gray);
+  --shop-stone: var(--color-cool-stone);
+  --shop-fog: var(--color-warm-fog);
+  --shop-slate: var(--color-slate-ink);
+  --shop-accent: var(--color-brand-primary);
+  --shop-accent-hover: var(--color-brand-hover);
+  --shop-accent-wash: var(--color-brand-wash);
+  --shop-shadow-pill: var(--shadow-pill);
+  --shop-shadow-card: var(--shadow-card);
+  --shop-shadow-arrow: var(--shadow-arrow);
+  --shop-shadow-accent: var(--shadow-brand-glow);
+
+  background-color: var(--shop-canvas);
+  color: var(--shop-ink);
 }

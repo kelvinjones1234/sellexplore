@@ -25,8 +25,13 @@ import {
   StorefrontSections,
 } from "./storefront";
 import { TemplateConfig } from "./config";
+import type { TemplateDefinition } from "../types";
 
-export const DefaultTemplate = {
+export const DefaultTemplate: TemplateDefinition = {
+  id: "default-template",
+  name: "Modern Marketplace",
+  description:
+    "A flexible e-commerce template with hero, item groups, featured products, categories, and a store footer.",
   config: TemplateConfig,
   canvas: {
     layout: CanvasLayout,

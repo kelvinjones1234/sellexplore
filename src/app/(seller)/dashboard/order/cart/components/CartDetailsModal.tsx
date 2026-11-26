@@ -1,15 +1,61 @@
 "use client";
 
 import React, { useState } from "react";
-import { XIcon } from "@/src/components/icons";
-import CustomerInformationModal from "../../customers/components/CustomerInformationModal";
 import Link from "next/link";
+import { ArrowRightIcon } from "@/src/components/icons";
+import { CatalogModal } from "../../../product/components/CatalogPrimitives";
+import CustomerInformationModal from "../../customers/components/CustomerInformationModal";
 import { OrderListItem } from "../../types";
 
 interface CartDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   cart: OrderListItem | null;
+}
+
+const STATUS_META: Record<
+  string,
+  { label: string; dot: string; badge: string }
+> = {
+  pending: {
+    label: "Pending",
+    dot: "bg-[var(--dash-warning)]",
+    badge:
+      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-warning)]/20",
+  },
+  processing: {
+    label: "Processing",
+    dot: "bg-[var(--dash-brand)]",
+    badge:
+      "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]",
+  },
+  fulfilled: {
+    label: "Fulfilled",
+    dot: "bg-[var(--dash-success)]",
+    badge:
+      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]",
+  },
+  cancelled: {
+    label: "Cancelled",
+    dot: "bg-[var(--dash-danger)]",
+    badge:
+      "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20",
+  },
+  abandoned: {
+    label: "Abandoned",
+    dot: "bg-[var(--dash-ink-muted)]",
+    badge:
+      "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]",
+  },
+};
+
+function formatCurrency(value: string | number) {
+  const numeric = typeof value === "string" ? parseFloat(value) : value;
+  if (isNaN(numeric)) return "NGN 0.00";
+  return `NGN ${numeric.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 const CartDetailsModal: React.FC<CartDetailsModalProps> = ({
@@ -19,122 +65,142 @@ const CartDetailsModal: React.FC<CartDetailsModalProps> = ({
 }) => {
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
 
-  if (!isOpen || !cart) return null;
+  if (!cart) return null;
 
-  const formattedDate = new Date(cart.createdAt).toLocaleString();
+  const formattedDate = new Date(cart.createdAt).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 
-  const customerName = cart.customer?.name || "Unknown Customer";
+  const customerName = cart.customer?.name || "Guest checkout";
   const customerPhone = cart.customer?.phone || "No phone provided";
   const customerInitial = customerName.charAt(0).toUpperCase();
+  const statusInfo = STATUS_META[cart.status];
 
   return (
     <>
-      <div className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50">
-        <div className="bg-[var(--color-bg-surface)] rounded-3xl shadow-xl w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-          <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-            <div className="flex justify-between items-center">
-              <h2 className="text-md text-[var(--color-text-secondary)] font-semibold">
-                Cart Details
-              </h2>
-              <button
-                onClick={onClose}
-                className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-                aria-label="Close modal"
-              >
-                <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
-              </button>
+      <CatalogModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Cart details"
+        subtitle={`Ref ${cart.reference || cart.id.slice(0, 8)}`}
+        maxWidth="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={onClose}
+              className="dash-btn-secondary shadow-none h-9 px-4"
+            >
+              Close
+            </button>
+            <Link
+              href={`/dashboard/order/${cart.id}`}
+              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
+            >
+              <span>View order</span>
+              <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+            </Link>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {/* Customer card */}
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink)] shrink-0">
+                {customerInitial}
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-medium text-[var(--dash-ink)] truncate">
+                  {customerName}
+                </p>
+                <p className="text-[12px] tabular-nums text-[var(--dash-ink-tertiary)] truncate">
+                  {customerPhone}
+                </p>
+              </div>
             </div>
+
+            {cart.customer && (
+              <button
+                type="button"
+                onClick={() => setIsCustomerModalOpen(true)}
+                className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] shrink-0"
+              >
+                Profile
+              </button>
+            )}
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-4 text-sm">
-            <div className="space-y-6 pb-6">
-              {/* Customer Info */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-[var(--color-bg-secondary)] rounded-full flex items-center justify-center text-[var(--color-text-secondary)] text-sm font-medium">
-                    {customerInitial}
-                  </div>
-                  <div className="ml-3">
-                    <div className="text-sm font-semibold capitalize text-[var(--color-text-secondary)]">
-                      {customerName}
-                    </div>
-                    <div className="text-xs text-[var(--color-text-secondary)]">
-                      {customerPhone}
-                    </div>
-                  </div>
-                </div>
 
-                {cart.customer && (
-                  <button
-                    onClick={() => setIsCustomerModalOpen(true)}
-                    className="text-[var(--color-brand-primary)] text-sm font-medium hover:text-[var(--color-brand-hover)] transition"
-                  >
-                    View Profile →
-                  </button>
-                )}
-              </div>
+          {/* Metadata rows */}
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] divide-y divide-[var(--dash-border)]">
+            <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+              <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Status
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                  statusInfo?.badge ||
+                  "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    statusInfo?.dot || "bg-[var(--dash-ink-muted)]"
+                  }`}
+                />
+                {statusInfo?.label || cart.status}
+              </span>
+            </div>
 
-              {/* Status */}
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-text-primary)]">Status</span>
-                <span className="px-2 py-1 text-xs font-semibold rounded-full bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] capitalize">
-                  {cart.status}
-                </span>
-              </div>
+            <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+              <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Items
+              </span>
+              <span className="text-[13px] font-medium tabular-nums text-[var(--dash-ink)]">
+                {cart.itemsCount} {cart.itemsCount === 1 ? "item" : "items"}
+              </span>
+            </div>
 
-              {/* Location */}
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-text-primary)]">
-                  Location
-                </span>
-                <span className="text-[var(--color-text-secondary)]">
-                  {cart.deliveryArea?.location || "Not specified"}
-                </span>
-              </div>
+            <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+              <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Delivery area
+              </span>
+              <span className="text-[13px] font-medium text-[var(--dash-ink)] text-right truncate">
+                {cart.deliveryArea?.location || "Not specified"}
+              </span>
+            </div>
 
-              {/* Total */}
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-text-primary)]">Total</span>
-                <span className="text-[var(--color-text-secondary)] tabular-nums">
-                  NGN{" "}
-                  {Number(cart.total).toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </span>
-              </div>
+            <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+              <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Total
+              </span>
+              <span className="text-[13.5px] font-semibold tabular-nums text-[var(--dash-ink)]">
+                {formatCurrency(cart.total)}
+              </span>
+            </div>
 
-              {/* Last Update */}
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-text-primary)]">
-                  Last Update
-                </span>
-                <span className="text-[var(--color-text-secondary)]">
-                  {formattedDate}
-                </span>
-              </div>
-
-              {/* Order Link */}
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--color-text-secondary)]">
-                  Items Count: {cart.itemsCount}
-                </span>
-                <Link
-                  href={`/dashboard/order/${cart.id}`}
-                  className="text-[var(--color-brand-primary)] text-sm font-medium hover:text-[var(--color-brand-hover)] transition"
-                >
-                  View Order →
-                </Link>
-              </div>
+            <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+              <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Last updated
+              </span>
+              <span className="text-[12.5px] tabular-nums text-[var(--dash-ink-secondary)]">
+                {formattedDate}
+              </span>
             </div>
           </div>
         </div>
-      </div>
+      </CatalogModal>
 
       {cart.customer && (
         <CustomerInformationModal
           isOpen={isCustomerModalOpen}
           onClose={() => setIsCustomerModalOpen(false)}
           customer={cart.customer}
+          zIndexClass="z-[60]"
         />
       )}
     </>

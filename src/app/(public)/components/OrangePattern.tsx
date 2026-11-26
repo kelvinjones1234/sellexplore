@@ -1,48 +1,41 @@
 import React from "react";
 import Image from "next/image";
-
+import Link from "next/link";
 import { ChevronRightIcon } from "@/src/components/icons";
 
 const OrangePattern = () => {
   return (
-    <section className="">
-      <div className="relative w-full">
-        <Image
-          src="/patternimage.jpg"
-          alt="Background"
-          fill
-          className="object-cover"
-          priority
-        />
-
-        {/* Overlay content */}
-        <div className="relative z-10 flex flex-col md:flex-row items-center py-[4rem] justify-between h-full text-[var(--color-brand-primary)] max-w-[1200] mx-auto px-4 md:px-8">
-          <div className="flex flex-col items-center md:items-start justify-center">
-            <h1 className="text-[clamp(2rem,6.5vw,3.5rem)] leading-[clamp(2.2rem,7vw,4rem)] text-black font-semibold text-center md:text-start">
-              Get started in <br />
-              <span className="text-[var(--color-primary)]">5 minutes</span>
-            </h1>
-            <p className="text-center md:text-start py-4 max-w-[500px] text-black">
-              Don’t move your customers away from WhatsApp, X or Instagram.
-              Simplify sales and management with Sellexplore.
-            </p>
-            <button
-              className={`bg-[var(--color-brand-primary)] my-3 hover:bg-[var(--color-brand-hover)] gap-3 px-6 py-4 inline-flex rounded-full text-sm md:text-lg sm:text-base text-[var(--color-on-brand)] transition-all duration-300 shadow-md hover:shadow-lg items-center justify-center group no-color-transition`}
-            >
-              Get started for free
-              <ChevronRightIcon className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform duration-200" />
-            </button>
-          </div>
-          <div className="">
-            <Image
-              src="/patternimage.png"
-              alt="Background"
-              height={400}
-              width={400}
-              className="object-fit"
-              priority
+    <section className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="card-elevated p-6 sm:p-10 lg:p-12 grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-10 items-center">
+        <div className="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left">
+          <h2 className="text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] font-bold tracking-[-0.04em] leading-[1.15] text-ink">
+            Launch your store in{" "}
+            <span className="text-[var(--color-brand-primary)]">5 minutes</span>
+          </h2>
+          <p className="mt-2.5 sm:mt-3.5 type-body-lg max-w-[500px] text-[var(--color-muted-gray)]">
+            Keep selling on WhatsApp, Instagram, and X — while SellExplore
+            handles orders, payments, and stock.
+          </p>
+          <Link
+            href="/signup"
+            className="btn-brand-pill mt-5 h-11 sm:h-12 px-5 sm:px-6 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 group active:scale-[0.96] transition-[transform,background-color]"
+          >
+            <span>Start selling free</span>
+            <ChevronRightIcon
+              className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150"
+              strokeWidth={2}
             />
-          </div>
+          </Link>
+        </div>
+
+        <div className="md:col-span-5 flex justify-center">
+          <Image
+            src="/patternimage.png"
+            alt="SellExplore brand pattern"
+            height={280}
+            width={280}
+            className="object-contain w-full max-w-[180px] sm:max-w-[260px] h-auto"
+          />
         </div>
       </div>
     </section>

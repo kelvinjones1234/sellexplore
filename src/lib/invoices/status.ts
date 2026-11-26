@@ -34,14 +34,15 @@ export const INVOICE_PAYMENT_LABELS: Record<InvoicePaymentStatus, string> = {
 
 /**
  * Maps the order's stored paymentStatus onto the invoice payment vocabulary.
- * Order paymentStatus values: "pending" | "paid" | "failed".
- * Refunded states are reserved for a future refund system — there is no refund
- * flow in Sellexplore today, so nothing ever fabricates those states.
+ * Order paymentStatus values: "pending" | "paid" | "failed" | "refunded".
+ * A refunded order surfaces as "refunded" on its invoice.
  */
 export function resolveInvoicePaymentStatus(order: {
   paymentStatus: string;
 }): InvoicePaymentStatus {
-  return order.paymentStatus === "paid" ? "paid" : "unpaid";
+  if (order.paymentStatus === "paid") return "paid";
+  if (order.paymentStatus === "refunded") return "refunded";
+  return "unpaid";
 }
 
 /**

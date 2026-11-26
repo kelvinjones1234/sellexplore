@@ -7,6 +7,7 @@ import {
   type BoundingBox,
 } from "@/src/builder/store/useBuilderStore";
 import { calculateSnapping } from "./utils/snapping"; // Adjust path if needed
+import { MoveIcon } from "@/src/components/icons";
 
 // ============================================================================
 // 1. CONSTANTS & TYPES
@@ -861,24 +862,7 @@ export function CanvasNode({
           onPointerDown={startMove}
           className="absolute -bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center w-7 h-7 bg-[var(--color-bg-surface)] rounded-full shadow-md border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] cursor-move pointer-events-auto transition-colors"
         >
-          {/* 4-way move arrow SVG */}
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="5 9 2 12 5 15"></polyline>
-            <polyline points="9 5 12 2 15 5"></polyline>
-            <polyline points="19 9 22 12 19 15"></polyline>
-            <polyline points="9 19 12 22 15 19"></polyline>
-            <line x1="2" y1="12" x2="22" y2="12"></line>
-            <line x1="12" y1="2" x2="12" y2="22"></line>
-          </svg>
+          <MoveIcon className="w-3.5 h-3.5" />
         </div>
       )}
     </div>

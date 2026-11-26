@@ -4,16 +4,16 @@ import PublicNavbar from "./PublicNavbar";
 // ✅ Define the props this layout expects to receive
 interface StorefrontLayoutProps {
   children: React.ReactNode;
-  storeName: string;
+  storeName?: string;
   logoUrl?: string;
-  navItems: { label: string; href: string }[];
+  navItems?: { label: string; href: string }[];
 }
 
 export default function StorefrontLayout({
   children,
-  storeName, 
+  storeName = "My Store", 
   logoUrl, 
-  navItems,
+  navItems = [],
 }: StorefrontLayoutProps) {
   return (
     <div className="flex-1 flex flex-col w-full relative">

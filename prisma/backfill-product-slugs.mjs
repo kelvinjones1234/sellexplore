@@ -9,7 +9,19 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const isLocalhost = (() => {
+  try {
+    const { hostname } = new URL(process.env.DATABASE_URL ?? "");
+    return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(hostname);
+  } catch {
+    return false;
+  }
+})();
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ...(isLocalhost ? {} : { ssl: { rejectUnauthorized: false } }),
+});
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
 function slugify(value) {

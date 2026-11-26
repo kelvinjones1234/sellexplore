@@ -4,6 +4,7 @@
 // Never import this module from a client component — the secret key must
 // stay on the server. All callers are server actions / route handlers.
 
+import { verifyHmacSignature } from "@/src/lib/auth/tokens";
 import { isPlatformLive } from "@/src/lib/platform-mode";
 
 export const PAYSTACK_BASE_URL = "https://api.paystack.co";
@@ -371,13 +372,10 @@ export async function initiateTransfer(input: {
 // Webhook signature
 // ----------------------------------------------------------------------
 
-import crypto from "crypto";
-
 export function verifyWebhookSignature(
   body: string,
   xPaystackSignature: string | null,
 ): boolean {
-  const signature = xPaystackSignature ?? "";
   const webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   if (!webhookSecret) {
     // Fail closed: without the shared secret there is no way to authenticate
@@ -388,9 +386,10 @@ export function verifyWebhookSignature(
     return false;
   }
 
-  const hash = crypto
-    .createHmac("sha512", webhookSecret)
-    .update(body)
-    .digest("hex");
-  return hash === signature;
+  return verifyHmacSignature({
+    payload: body,
+    signature: xPaystackSignature,
+    secret: webhookSecret,
+    algorithm: "sha512",
+  });
 }

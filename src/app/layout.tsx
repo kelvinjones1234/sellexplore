@@ -1,7 +1,7 @@
 // src/app/layout.tsx
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Inter, DM_Sans } from "next/font/google";
+import { Inter, DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Providers } from "../context/Providers";
 import { ToastProvider } from "../context/ToastContext";
@@ -32,6 +32,11 @@ export const metadata: Metadata = {
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dmsans" });
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  weight: ["500", "600", "700"],
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,7 +50,7 @@ export default function RootLayout({
     <html 
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${dmSans.variable}`}
+      className={`${inter.variable} ${dmSans.variable} ${jakarta.variable}`}
       itemScope
       itemType="https://schema.org/WebSite"
     >

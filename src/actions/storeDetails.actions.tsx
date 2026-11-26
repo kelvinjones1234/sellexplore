@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
-import { getAuthUserId } from "@/src/lib/server-auth";
+import { getAuthUserId } from "@/src/lib/auth";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store (full detail columns)

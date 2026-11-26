@@ -1,29 +1,42 @@
-import NextAuth, { DefaultSession } from "next-auth";
-import { JWT } from "next-auth/jwt";
+import type { DefaultSession } from "next-auth";
+import "next-auth/jwt";
 
 declare module "next-auth" {
-  // Extends the User object returned by the database/authorize
   interface User {
     id: string;
     email: string;
+    name?: string | null;
     role: "SUPER_ADMIN" | "SELLER";
+    hasStore: boolean;
+    storeId: string | null;
+    storeSlug: string | null;
+    pwdFp?: string;
   }
 
-  // Extends the Session object used in components/client-side
   interface Session {
     user: {
       id: string;
       email: string;
+      name?: string | null;
       role: "SUPER_ADMIN" | "SELLER";
+      hasStore: boolean;
+      storeId: string | null;
+      storeSlug: string | null;
     } & DefaultSession["user"];
   }
 }
 
 declare module "next-auth/jwt" {
-  // Extends the JWT token stored in cookies
   interface JWT {
     id: string;
     email: string;
+    name?: string | null;
     role: "SUPER_ADMIN" | "SELLER";
+    hasStore: boolean;
+    storeId: string | null;
+    storeSlug: string | null;
+    pwdFp?: string;
+    refreshedAt?: number;
+    revoked?: boolean;
   }
 }

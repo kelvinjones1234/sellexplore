@@ -1,10 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
-import { getAuthUserId } from "@/src/lib/server-auth";
+import { getAuthUserId } from "@/src/lib/auth";
+import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
+import {
+  hashPassword,
+  passwordFingerprint,
+  validatePassword,
+  verifyPassword,
+} from "@/src/lib/auth/password";
+import { signPasswordRotationToken } from "@/src/lib/auth/tokens";
 
 // ----------------------------------------------------------------------
 // HELPERS
@@ -112,6 +119,7 @@ export async function updateProfileAction(
       where: { id: user.id },
       data,
     });
+    invalidateUserAuthCache(user.id);
 
     revalidatePath("/dashboard/profile-settings");
 
@@ -141,29 +149,42 @@ export async function updateProfileAction(
 export async function changePasswordAction(input: {
   currentPassword: string;
   newPassword: string;
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{
+  success: boolean;
+  sessionRotationToken?: string;
+  error?: string;
+}> {
   try {
     const user = await getAuthUser();
 
-    if (input.newPassword.length < 8) {
-      throw new Error("New password must be at least 8 characters long.");
+    const passwordCheck = validatePassword(input.newPassword);
+    if (!passwordCheck.valid) {
+      throw new Error(passwordCheck.error);
     }
     if (input.newPassword === input.currentPassword) {
       throw new Error("New password must be different from your current password.");
     }
 
-    const isValid = await bcrypt.compare(input.currentPassword, user.password);
+    const isValid = await verifyPassword(input.currentPassword, user.password);
     if (!isValid) {
       throw new Error("Your current password is incorrect.");
     }
 
-    const hashed = await bcrypt.hash(input.newPassword, 12);
+    const oldPwdFp = passwordFingerprint(user.password);
+    const hashed = await hashPassword(input.newPassword);
     await prisma.user.update({
       where: { id: user.id },
       data: { password: hashed },
     });
+    invalidateUserAuthCache(user.id);
 
-    return { success: true };
+    const sessionRotationToken = signPasswordRotationToken(
+      user.id,
+      oldPwdFp,
+      passwordFingerprint(hashed),
+    );
+
+    return { success: true, sessionRotationToken };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
   }

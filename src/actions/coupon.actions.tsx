@@ -2,7 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { getAuthStoreId } from "@/src/lib/server-auth";
+import { getAuthStoreId } from "@/src/lib/auth";
 
 interface CouponPayload {
   code: string;
@@ -12,6 +12,7 @@ interface CouponPayload {
   valid_until: string;
   is_active: boolean;
   products: string[];
+  usage_limit: number | null;
 }
 
 // Serializable shape returned to client components (Decimal -> string, products -> ids)
@@ -23,6 +24,8 @@ export interface CouponDTO {
   valid_from: string;
   valid_until: string;
   is_active: boolean;
+  usage_limit: number | null;
+  usage_count: number;
   createdAt: string;
   updatedAt: string;
   products: string[];
@@ -36,6 +39,8 @@ interface CouponRecord {
   valid_from: Date;
   valid_until: Date;
   is_active: boolean;
+  usageLimit: number | null;
+  usageCount: number;
   createdAt: Date;
   updatedAt: Date;
   products: { id: string }[];
@@ -66,6 +71,9 @@ async function validateCouponPayload(
   if (new Date(payload.valid_until) <= new Date(payload.valid_from)) {
     throw new Error("The end date must be after the start date.");
   }
+  if (payload.usage_limit !== null && payload.usage_limit < 1) {
+    throw new Error("Usage limit must be at least 1.");
+  }
 
   const productIds = payload.products.filter(Boolean);
   if (productIds.length > 0) {
@@ -91,6 +99,8 @@ function toCouponDTO(coupon: CouponRecord): CouponDTO {
     valid_from: coupon.valid_from.toISOString(),
     valid_until: coupon.valid_until.toISOString(),
     is_active: coupon.is_active,
+    usage_limit: coupon.usageLimit,
+    usage_count: coupon.usageCount,
     createdAt: coupon.createdAt.toISOString(),
     updatedAt: coupon.updatedAt.toISOString(),
     products: coupon.products.map((p) => p.id),
@@ -145,6 +155,7 @@ export async function createCouponAction(payload: CouponPayload) {
         valid_from: new Date(payload.valid_from),
         valid_until: new Date(payload.valid_until),
         is_active: payload.is_active,
+        usageLimit: payload.usage_limit,
         storeId: storeId,
         products: {
           connect: payload.products.map((id) => ({ id })),
@@ -186,6 +197,7 @@ export async function updateCouponAction(id: string, payload: CouponPayload) {
         valid_from: new Date(payload.valid_from),
         valid_until: new Date(payload.valid_until),
         is_active: payload.is_active,
+        usageLimit: payload.usage_limit,
         products: {
           set: payload.products.map((productId) => ({ id: productId })),
         },

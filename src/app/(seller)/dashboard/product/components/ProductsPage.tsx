@@ -1,28 +1,12 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { ChevronDownIcon, ExternalLinkIcon, PackageIcon, PlusIcon, SearchIcon } from "@/src/components/icons";
-import CategoryManager from "./CategoryManager";
-import { Product, Category, ProductImage } from "../types";
-import EditProductModal from "./EditProductModal";
-import CategoriesTab from "./CategoriesTab";
-import ProductsTab from "./ProductsTab";
-import CouponsTab from "./CouponTab";
-import AddCouponModal from "./AddCouponModal";
-import EditCouponModal from "./EditCouponModal";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useToast } from "@/src/context/ToastContext";
-import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import PageLoader from "@/src/components/PageLoader";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
-
-// Server Actions
+import { PlusIcon, SearchIcon, XIcon } from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import { useToast } from "@/src/context/ToastContext";
 import {
   getProductsAction,
   duplicateProductAction,
@@ -30,171 +14,191 @@ import {
 } from "@/src/actions/manageProduct.actions";
 import { getPaginatedCategoriesAction } from "@/src/actions/category.actions";
 import type { CouponDTO } from "@/src/actions/coupon.actions";
+import { Product, Category, ProductImage } from "../types";
+import CategoryManager from "./CategoryManager";
+import EditProductModal from "./EditProductModal";
+import CategoriesTab from "./CategoriesTab";
+import ProductsTab from "./ProductsTab";
+import CouponsTab from "./CouponTab";
+import DiscountsTab from "./DiscountTab";
+import AddCouponModal from "./AddCouponModal";
+import EditCouponModal from "./EditCouponModal";
 
-const TAB_STORAGE_KEY = "selectedTab";
+const VALID_TABS = new Set(["products", "categories", "coupons", "discounts"]);
 
-const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) => {
+const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({
+  storeSlug,
+}) => {
   const { showToast } = useToast();
-  const logout = () => signOut();
+  const logout = () => signOut({ callbackUrl: "/signin?sessionExpired=1" });
 
-  // --- State ---
+  // --- Data State ---
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTab, setSelectedTab] = useState("products");
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [productsRefreshTick, setProductsRefreshTick] = useState(0);
+  const [categoriesRefreshTick, setCategoriesRefreshTick] = useState(0);
+  const [productsLoadedKey, setProductsLoadedKey] = useState<string | null>(
+    null,
+  );
+  const [categoriesLoadedKey, setCategoriesLoadedKey] = useState<string | null>(
+    null,
+  );
 
-  // Pagination State
+  // --- Navigation & Filtering ---
+  const [searchQuery, setSearchQuery] = useState("");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const selectedTab =
+    tabParam && VALID_TABS.has(tabParam) ? tabParam : "products";
+  const setSelectedTab = useCallback(
+    (tab: string) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("tab", tab);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  // --- Pagination & Selection ---
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
-
-  // UI State
-  const [isSearchVisible, setIsSearchVisible] = useState(false);
-  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-  const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null);
-  const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
-  const [couponRefreshSignal, setCouponRefreshSignal] = useState(0);
-  const [isEditCouponModalOpen, setIsEditCouponModalOpen] = useState(false);
-  const [couponToEdit, setCouponToEdit] = useState<CouponDTO | null>(null);
-  const [isInitialized, setIsInitialized] = useState(false);
-
-  // Modal State
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-
-  // Pagination Counts
   const [productPage, setProductPage] = useState(1);
   const [categoryPage, setCategoryPage] = useState(1);
   const [productTotal, setProductTotal] = useState(0);
   const [categoryTotal, setCategoryTotal] = useState(0);
   const [couponTotal, setCouponTotal] = useState(0);
 
-  // Refs
-  const quickActionsRef = useRef<HTMLDivElement>(null);
-  const actionsButtonRef = useRef<HTMLButtonElement>(null);
-
-  // --- Bootstrapping ---
-
-  // Restore the saved tab immediately on mount
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const savedTab = localStorage.getItem(TAB_STORAGE_KEY);
-    if (savedTab) setSelectedTab(savedTab);
-    setIsInitialized(true);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(TAB_STORAGE_KEY, selectedTab);
-  }, [selectedTab]);
-
-  // Quick actions dropdown outside-click handling
-  useEffect(() => {
-    const closeQuickActions = (event: MouseEvent) => {
-      if (
-        quickActionsRef.current &&
-        !quickActionsRef.current.contains(event.target as Node) &&
-        actionsButtonRef.current &&
-        !actionsButtonRef.current.contains(event.target as Node)
-      ) {
-        setIsQuickActionsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", closeQuickActions);
-    return () => document.removeEventListener("mousedown", closeQuickActions);
-  }, []);
+  // --- Modals State ---
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [categoryModalSession, setCategoryModalSession] = useState(0);
+  const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null);
+  const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+  const [couponRefreshSignal, setCouponRefreshSignal] = useState(0);
+  const [isEditCouponModalOpen, setIsEditCouponModalOpen] = useState(false);
+  const [editCouponSession, setEditCouponSession] = useState(0);
+  const [couponToEdit, setCouponToEdit] = useState<CouponDTO | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
 
   // --- Data Fetching ---
+  const isUnauthorized = (err: unknown, message: string) =>
+    message.includes("401") ||
+    message.toLowerCase().includes("unauthorized") ||
+    (typeof err === "object" &&
+      err !== null &&
+      "status" in err &&
+      err.status === 401);
+
+  const productsRequestKey = `${productPage}|${searchQuery}|${itemsPerPage}|${productsRefreshTick}`;
+  const productsLoading =
+    selectedTab === "products" && productsLoadedKey !== productsRequestKey;
+
+  const catQuery = selectedTab === "categories" ? searchQuery : "";
+  const catLimit = selectedTab === "categories" ? itemsPerPage : 100;
+  const categoriesRequestKey = `${categoryPage}|${catQuery}|${catLimit}|${categoriesRefreshTick}`;
+  const categoriesLoading =
+    selectedTab === "categories" &&
+    categoriesLoadedKey !== categoriesRequestKey;
 
   const fetchProducts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await getProductsAction(
-        productPage,
-        searchQuery,
-        itemsPerPage,
-      );
-      setProducts((data.results as unknown as Product[]) || []);
-      setProductTotal(data.count || 0);
-    } catch (err: unknown) {
-      console.error("Failed to fetch products:", err);
-      const message =
-        err instanceof Error ? err.message : "Failed to fetch products";
-      setError(message);
-      if (
-        message.includes("401") ||
-        (typeof err === "object" &&
-          err !== null &&
-          "status" in err &&
-          err.status === 401)
-      ) {
-        setError("Session expired. Please log in again.");
-        logout();
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [productPage, searchQuery, itemsPerPage]);
+    setProductsRefreshTick((t) => t + 1);
+  }, []);
 
   const fetchCategories = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const query = selectedTab === "categories" ? searchQuery : "";
-      const limit = selectedTab === "categories" ? itemsPerPage : 100;
-
-      const data = await getPaginatedCategoriesAction(
-        categoryPage,
-        query,
-        limit,
-      );
-      setCategories((data.results as unknown as Category[]) || []);
-      setCategoryTotal(data.count || 0);
-    } catch (err: unknown) {
-      console.error("Failed to fetch categories:", err);
-      const message =
-        err instanceof Error ? err.message : "Failed to fetch categories";
-      setError(message);
-      if (
-        message.includes("401") ||
-        (typeof err === "object" &&
-          err !== null &&
-          "status" in err &&
-          err.status === 401)
-      ) {
-        setError("Session expired. Please log in again.");
-        logout();
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedTab, searchQuery, categoryPage, itemsPerPage]);
+    setCategoriesRefreshTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
-    if (!isInitialized) return;
+    if (selectedTab !== "products") return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await getProductsAction(
+          productPage,
+          searchQuery,
+          itemsPerPage,
+        );
+        if (cancelled) return;
+        setProducts((data.results as unknown as Product[]) || []);
+        setProductTotal(data.count || 0);
+        setProductsError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        console.error("Failed to fetch products:", err);
+        const message =
+          err instanceof Error ? err.message : "Failed to fetch products";
+        setProductsError(message);
+        if (isUnauthorized(err, message)) {
+          setProductsError("Session expired. Please log in again.");
+          logout();
+        }
+      } finally {
+        if (!cancelled) setProductsLoadedKey(productsRequestKey);
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTab, productPage, searchQuery, itemsPerPage, productsRequestKey]);
 
-    if (selectedTab === "products") {
-      fetchProducts();
-      fetchCategories();
-    } else if (selectedTab === "categories") {
-      fetchCategories();
-    }
-  }, [isInitialized, selectedTab, fetchProducts, fetchCategories]);
+  useEffect(() => {
+    if (selectedTab !== "products" && selectedTab !== "categories") return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await getPaginatedCategoriesAction(
+          categoryPage,
+          catQuery,
+          catLimit,
+        );
+        if (cancelled) return;
+        setCategories((data.results as unknown as Category[]) || []);
+        setCategoryTotal(data.count || 0);
+        setCategoriesError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        console.error("Failed to fetch categories:", err);
+        const message =
+          err instanceof Error ? err.message : "Failed to fetch categories";
+        setCategoriesError(message);
+        if (isUnauthorized(err, message)) {
+          setCategoriesError("Session expired. Please log in again.");
+          logout();
+        }
+      } finally {
+        if (!cancelled) setCategoriesLoadedKey(categoriesRequestKey);
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedTab,
+    categoryPage,
+    catQuery,
+    catLimit,
+    categoriesRequestKey,
+  ]);
 
-  // --- Server Action Handlers ---
+  // --- Handlers ---
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setProductPage(1);
+    setCategoryPage(1);
+  };
 
   const handleDuplicate = async (product: Product) => {
     try {
       await duplicateProductAction(product.id);
       showToast("Duplicated", "Product duplicated successfully", "success");
-      fetchProducts();
+      await fetchProducts();
     } catch (err: unknown) {
       console.error("Duplicate error:", err);
       showToast(
@@ -210,8 +214,7 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) =>
     updatedProduct: Product,
     newFiles: File[],
   ) => {
-    setIsSaving(true);
-    setError(null);
+    setIsSavingProduct(true);
 
     try {
       const formData = new FormData();
@@ -237,7 +240,10 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) =>
       }
       formData.append("categoryId", updatedProduct.categoryId);
 
-      const editableProduct = updatedProduct as any;
+      const editableProduct = updatedProduct as Product & {
+        thumbnailIndex?: number;
+        deletedImageIds?: string[];
+      };
 
       if (editableProduct.thumbnailIndex !== undefined) {
         formData.append(
@@ -300,22 +306,20 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) =>
         err instanceof Error
           ? err.message
           : "Failed to save product. Please try again.";
-      setError(errorMessage);
       showToast("Error", errorMessage, "error");
       console.error("Error saving product:", err);
     } finally {
-      setIsSaving(false);
+      setIsSavingProduct(false);
     }
   };
 
-  // --- Derived Data ---
-
+  // --- Derived ---
   const tabs = useMemo(
     () => [
       { id: "products", label: "Products", count: productTotal },
       { id: "categories", label: "Categories", count: categoryTotal },
-      { id: "discounts", label: "Discounts", count: 0 },
       { id: "coupons", label: "Coupons", count: couponTotal },
+      { id: "discounts", label: "Discounts", count: 0 },
     ],
     [productTotal, categoryTotal, couponTotal],
   );
@@ -340,248 +344,202 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) =>
     return thumbnail ? thumbnail.url : images[0]?.url || null;
   }, []);
 
-  const placeholderText = useMemo(() => {
-    if (selectedTab === "categories") return "category";
-    if (selectedTab === "coupons") return "coupon";
-    if (selectedTab === "discounts") return "discount";
-    return "product";
+  const searchPlaceholder = useMemo(() => {
+    if (selectedTab === "categories") return "Search categories...";
+    if (selectedTab === "coupons") return "Search coupons...";
+    return "Search products...";
   }, [selectedTab]);
 
-  if (!isInitialized) {
-    return <PageLoader message="Initializing store dashboard..." />;
-  }
-
   return (
-    /* Constrain to the parent scrollport so inner tables scroll and the pagination bar stays pinned at the bottom */
-    <div className="h-full flex flex-col bg-[var(--color-bg-secondary)] relative overflow-hidden">
-      
-      {/* HEADER SECTION - flex-none so it doesn't shrink or grow */}
-      <div className="flex-none z-40 bg-[var(--color-bg-surface)]">
-        <div className="flex items-center justify-between px-2 py-3">
-          <h2
-            className={`text-lg font-semibold tracking-tight text-[var(--color-text-primary)] mb-2 ${
-              isSearchVisible ? "hidden" : ""
-            }`}
-          >
-            {selectedTab === "products"
-              ? "All products"
-              : selectedTab.charAt(0).toUpperCase() + selectedTab.slice(1)}
-          </h2>
-          <div className="flex gap-4 items-center justify-between">
-            <div
-              className={`relative flex-1 max-w-md ${
-                isSearchVisible ? "" : "lg:block hidden"
-              }`}
-            >
-              <FloatingLabelInput
-                type="text"
-                name="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${placeholderText}`}
-              />
-            </div>
-            <button
-              className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center"
-              onClick={() => setIsSearchVisible(!isSearchVisible)}
-              aria-label="Toggle search"
-            >
-              <SearchIcon className="w-5 h-5" />
-            </button>
-            <div className="relative z-30">
-              <button
-                ref={actionsButtonRef}
-                onClick={() => {
-                  if (selectedTab === "categories") {
-                    setIsCategoryModalOpen(true);
-                  } else if (selectedTab === "coupons") {
-                    setIsCouponModalOpen(true);
-                  } else {
-                    setIsQuickActionsOpen(!isQuickActionsOpen);
-                  }
-                }}
-                className={`flex items-center justify-center bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-sm font-medium hover:bg-[var(--color-brand-hover)] ${
-                  selectedTab === "categories" || selectedTab === "coupons"
-                    ? "w-10 h-10 rounded-full md:px-4 md:py-2.5 md:w-auto md:h-auto md:rounded-lg"
-                    : "px-4 py-2.5 rounded-lg"
-                }`}
-              >
-                {(selectedTab === "categories" ||
-                  selectedTab === "coupons") && (
-                  <span className="md:hidden flex items-center justify-center">
-                    <PlusIcon className="w-5 h-5" />
-                  </span>
-                )}
-                <span
-                  className={`flex items-center gap-2 ${
-                    selectedTab === "categories" || selectedTab === "coupons"
-                      ? "hidden md:flex"
-                      : ""
-                  }`}
-                >
-                  {selectedTab === "products"
-                    ? "Actions"
-                    : selectedTab === "categories"
-                      ? "Manage Categories"
-                      : selectedTab === "coupons"
-                        ? "Create Coupon"
-                        : "Manage Discounts"}
-                </span>
-              </button>
-              {/* {isQuickActionsOpen && (
-                <div
-                  ref={quickActionsRef}
-                  className="absolute top-full right-0 mt-2 z-50"
-                >
-                  <div className="bg-[var(--color-bg-primary)] rounded-xl shadow-sm border border-[var(--color-border-default)] p-4 min-w-[200px]">
-                    <div className="space-y-2">
-                      <Link
-                        href="/dashboard/product/add-product"
-                        className="w-full flex items-center gap-3 px-3 py-2 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-lg text-sm font-medium hover:bg-[var(--color-brand-hover)] transition-transform active:scale-95"
-                      >
-                        Add Product
-                      </Link>
-
-                      <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-lg text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] active:bg-[var(--color-brand-primary)] active:text-[var(--color-on-brand)]">
-                        <Package className="w-4 h-4" />
-                        Import Products
-                      </button>
-
-                      <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-lg text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] active:bg-[var(--color-brand-primary)] active:text-[var(--color-on-brand)]">
-                        <ExternalLink className="w-4 h-4" />
-                        Export Products
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )} */}
-
-              {isQuickActionsOpen && (
-  <div
-    ref={quickActionsRef}
-    // Added entrance animations for a smoother feel
-    className="absolute top-full right-0 mt-2 z-50 animate-in fade-in zoom-in-95 duration-200 ease-out"
-  >
-    {/* Softened the shadow, tightened the padding, and used a ring for a crisper border */}
-    <div className="bg-[var(--color-bg-primary)] rounded-xl shadow-lg shadow-black/5  border border-[var(--color-border-default)] p-1.5 min-w-[220px]">
-      <div className="flex flex-col">
-        
-        {/* Primary Action: Integrated into the list but highlighted via hover states */}
-        <Link
-          href="/dashboard/product/add-product"
-          className="group flex items-center gap-3 px-3 py-2 text-[var(--color-text-primary)] hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] rounded-md text-xs md:text-sm font-medium transition-colors"
-        >
-          {/* Added missing icon for alignment consistency */}
-          <PlusIcon className="w-4 h-4 text-[var(--color-brand-primary)]  transition-colors" />
-          Add New Product
-        </Link>
-
-        {/* Subtle divider to separate creation actions from management actions */}
-        <div className="h-px bg-[var(--color-border-default)] my-1 mx-2" />
-
-        {/* Secondary Actions: Tightened border-radius and smooth color transitions */}
-        <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
-          <PackageIcon className="w-4 h-4" />
-          Import Products
-        </button>
-
-        <button className="w-full flex items-center gap-3 px-3 py-2 text-[var(--color-text-secondary)] rounded-md text-sm font-medium hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] transition-colors">
-          <ExternalLinkIcon className="w-4 h-4" />
-          Export Products
-        </button>
-        
-      </div>
-    </div>
-  </div>
-)}
-            </div>
-          </div>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
+      {/* Page Header */}
+      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
+        <div className="min-w-0">
+          <p className="dash-overline">Catalog</p>
+          <h1 className="dash-title mt-1">Products</h1>
+          <p className="dash-body-sm mt-1">
+            Manage your inventory, categories, promo coupons, and pricing.
+          </p>
         </div>
 
-        <div className="overflow-x-auto no-scrollbar py-0">
-          <div className="flex items-center gap-x-6 border-b px-2 bg-[var(--color-bg-primary)] border-[var(--color-border-default)] min-w-max">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedTab(tab.id)}
-                className={`relative py-3 text-sm font-medium whitespace-nowrap border-b-2 ${
-                  selectedTab === tab.id
-                    ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]"
-                    : "border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                }`}
-              >
-                <span className="inline-block">
-                  {tab.label}
+        <div className="flex items-center gap-2 shrink-0">
+          {selectedTab === "products" && (
+            <Link
+              href="/dashboard/product/add-product"
+              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
+            >
+              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span>Add product</span>
+            </Link>
+          )}
+          {selectedTab === "categories" && (
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryToEdit(null);
+                setCategoryModalSession((s) => s + 1);
+                setIsCategoryModalOpen(true);
+              }}
+              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
+            >
+              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span>New category</span>
+            </button>
+          )}
+          {(selectedTab === "coupons" || selectedTab === "discounts") && (
+            <button
+              type="button"
+              onClick={() => setIsCouponModalOpen(true)}
+              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
+            >
+              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span>Create coupon</span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Catalog Workbench Card */}
+      <section className="dash-card shadow-none overflow-hidden">
+        {/* Tabs + Search Toolbar */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-3 sm:px-4 pt-2 pb-2.5 md:py-0 border-b border-[var(--dash-border)] bg-[var(--dash-surface)]">
+          <div
+            role="tablist"
+            aria-label="Catalog sections"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-1 px-1"
+          >
+            {tabs.map((tab) => {
+              const isActive = selectedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedTab(tab.id)}
+                  className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
+                    isActive
+                      ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
+                      : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
                   {tab.count > 0 && (
-                    <span className="ml-4 py-1 rounded-full text-xs">
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums leading-none ${
+                        isActive
+                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)]"
+                      }`}
+                    >
                       {tab.count}
                     </span>
                   )}
-                </span>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
+
+          {selectedTab !== "discounts" && (
+            <div className="relative w-full md:w-64 lg:w-72 md:py-2 shrink-0">
+              <FloatingLabelInput
+                type="search"
+                name="catalog-search"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                icon={<SearchIcon strokeWidth={1.6} />}
+                className="pr-8 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
+                >
+                  <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      </div>
 
-      {/* CONTENT SECTION - flex-1 min-h-0 forces inner scrolling */}
-      <div className="flex-1 min-h-0 relative z-0">
-        {selectedTab === "products" && (
-          <ProductsTab
-            products={products}
-            selectedProducts={selectedProducts}
-            setSelectedProducts={setSelectedProducts}
-            productPage={productPage}
-            setProductPage={setProductPage}
-            productTotal={productTotal}
-            itemsPerPage={itemsPerPage}
-            setItemsPerPage={setItemsPerPage}
-            handleDuplicate={handleDuplicate}
-            setProductToEdit={setProductToEdit}
-            setIsEditModalOpen={setIsEditModalOpen}
-            loading={loading}
-            error={error}
-            fetchProducts={fetchProducts}
-            formatPrice={formatPrice}
-            getThumbnail={getThumbnail}
-          />
-        )}
-        {selectedTab === "categories" && (
-          <CategoriesTab
-            categories={categories}
-            categoryPage={categoryPage}
-            setCategoryPage={setCategoryPage}
-            categoryTotal={categoryTotal}
-            itemsPerPage={itemsPerPage}
-            setItemsPerPage={setItemsPerPage}
-            loading={loading}
-            error={error}
-            fetchCategories={fetchCategories}
-            onEditCategory={(category) => {
-              setCategoryToEdit(category);
-              setIsCategoryModalOpen(true);
-            }}
-            storeSlug={storeSlug}
-          />
-        )}
-        {selectedTab === "discounts" && (
-          <div className="p-4">Discounts Tab</div>
-        )}
-        {selectedTab === "coupons" && (
-          <CouponsTab
-            itemsPerPage={itemsPerPage}
-            setItemsPerPage={setItemsPerPage}
-            searchQuery={searchQuery}
-            refreshSignal={couponRefreshSignal}
-            onTotalChange={setCouponTotal}
-            onEditCoupon={(coupon) => {
-              setCouponToEdit(coupon);
-              setIsEditCouponModalOpen(true);
-            }}
-          />
-        )}
-      </div>
+        {/* Active Tab Content */}
+        <div>
+          {selectedTab === "products" && (
+            <ProductsTab
+              products={products}
+              selectedProducts={selectedProducts}
+              setSelectedProducts={setSelectedProducts}
+              productPage={productPage}
+              setProductPage={setProductPage}
+              productTotal={productTotal}
+              itemsPerPage={itemsPerPage}
+              setItemsPerPage={setItemsPerPage}
+              handleDuplicate={handleDuplicate}
+              setProductToEdit={setProductToEdit}
+              setIsEditModalOpen={setIsEditModalOpen}
+              loading={productsLoading}
+              error={productsError}
+              fetchProducts={fetchProducts}
+              formatPrice={formatPrice}
+              getThumbnail={getThumbnail}
+              storeSlug={storeSlug}
+              searchQuery={searchQuery}
+            />
+          )}
 
+          {selectedTab === "categories" && (
+            <CategoriesTab
+              categories={categories}
+              categoryPage={categoryPage}
+              setCategoryPage={setCategoryPage}
+              categoryTotal={categoryTotal}
+              itemsPerPage={itemsPerPage}
+              setItemsPerPage={setItemsPerPage}
+              loading={categoriesLoading}
+              error={categoriesError}
+              fetchCategories={fetchCategories}
+              onEditCategory={(category) => {
+                setCategoryToEdit(category);
+                setCategoryModalSession((s) => s + 1);
+                setIsCategoryModalOpen(true);
+              }}
+              onCreateCategory={() => {
+                setCategoryToEdit(null);
+                setCategoryModalSession((s) => s + 1);
+                setIsCategoryModalOpen(true);
+              }}
+              storeSlug={storeSlug}
+              searchQuery={searchQuery}
+            />
+          )}
+
+          {selectedTab === "coupons" && (
+            <CouponsTab
+              itemsPerPage={itemsPerPage}
+              setItemsPerPage={setItemsPerPage}
+              searchQuery={searchQuery}
+              refreshSignal={couponRefreshSignal}
+              onTotalChange={setCouponTotal}
+              onEditCoupon={(coupon) => {
+                setCouponToEdit(coupon);
+                setEditCouponSession((s) => s + 1);
+                setIsEditCouponModalOpen(true);
+              }}
+              onCreateCoupon={() => setIsCouponModalOpen(true)}
+            />
+          )}
+
+          {selectedTab === "discounts" && (
+            <DiscountsTab onNavigateTab={setSelectedTab} />
+          )}
+        </div>
+      </section>
+
+      {/* Modals */}
       <AddCouponModal
         isOpen={isCouponModalOpen}
         onClose={() => setIsCouponModalOpen(false)}
@@ -589,45 +547,40 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({ storeSlug }) =>
           setCouponRefreshSignal((s) => s + 1);
         }}
       />
-      {isEditCouponModalOpen && couponToEdit && (
+
+      {couponToEdit && (
         <EditCouponModal
-          key={couponToEdit.id}
+          key={`${couponToEdit.id}-${editCouponSession}`}
           isOpen={isEditCouponModalOpen}
-          onClose={() => {
-            setIsEditCouponModalOpen(false);
-            setCouponToEdit(null);
-          }}
+          onClose={() => setIsEditCouponModalOpen(false)}
           onSave={async () => {
             setCouponRefreshSignal((s) => s + 1);
           }}
           coupon={couponToEdit}
         />
       )}
+
       <EditProductModal
         isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setProductToEdit(null);
-        }}
+        onClose={() => setIsEditModalOpen(false)}
         product={productToEdit}
         onSave={handleSaveProduct}
         categories={categories}
+        isSaving={isSavingProduct}
       />
+
       <CategoryManager
-        key={categoryToEdit?.id ?? "new-category"}
+        key={`${categoryToEdit?.id ?? "new-category"}-${categoryModalSession}`}
         isOpen={isCategoryModalOpen}
         initialCategory={categoryToEdit}
         onClose={() => {
           setIsCategoryModalOpen(false);
-          setCategoryToEdit(null);
           if (selectedTab === "categories") {
             fetchCategories();
           }
         }}
         onCategoryChanged={() => {
-          if (selectedTab === "categories") {
-            fetchCategories();
-          }
+          fetchCategories();
         }}
       />
     </div>

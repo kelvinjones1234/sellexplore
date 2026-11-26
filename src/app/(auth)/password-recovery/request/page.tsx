@@ -1,25 +1,46 @@
 "use client";
 
+import React, { useState } from "react";
 import Link from "next/link";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  Loader2Icon,
+} from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { useToast } from "@/src/context/ToastContext";
 import { requestPasswordRecoveryAction } from "@/src/actions/passwordRecovery.actions";
+import { isValidEmail, normalizeEmail } from "@/src/lib/auth/validation";
+import AuthShell from "../../components/AuthShell";
 
 function RecoveryRequestForm() {
   const router = useRouter();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
+  const [fieldError, setFieldError] = useState<string | undefined>(undefined);
+  const [formError, setFormError] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const normalized = normalizeEmail(email);
+    if (!isValidEmail(normalized)) {
+      const msg = "Enter a valid email address.";
+      setFieldError(msg);
+      showToast("Invalid Email", msg, "error");
+      return;
+    }
+
+    setFieldError(undefined);
+    setFormError(undefined);
     setIsLoading(true);
 
     try {
-      const result = await requestPasswordRecoveryAction(email);
+      const result = await requestPasswordRecoveryAction(normalized);
       if (result.success) {
         showToast(
           "Check your inbox",
@@ -29,82 +50,110 @@ function RecoveryRequestForm() {
         setEmail("");
         router.push("/signin");
       } else {
-        showToast("Error", result.error || "Something went wrong.", "error");
+        const msg = result.error || "Something went wrong.";
+        setFormError(msg);
+        showToast("Error", msg, "error");
       }
     } catch {
-      showToast("Error", "Something went wrong. Please try again.", "error");
+      const msg = "Something went wrong. Please try again.";
+      setFormError(msg);
+      showToast("Error", msg, "error");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="w-full max-w-md space-y-8">
-      <div className="text-center lg:text-left">
-        <h2 className="text-2xl sm:text-3xl font-headline font-bold text-on-surface">
-          Forgot password?
-        </h2>
-        <p className="text-sm text-on-surface-variant mt-2">
-          Enter your email and we'll send you a link to reset your password.
+    <div>
+      <div>
+        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-black text-balance">
+          Reset your password
+        </h1>
+        <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[#6e6a68] text-pretty">
+          Enter your email and we&apos;ll send a link to choose a new password.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6 mt-8">
-        <FloatingLabelInput
-          type="email"
-          name="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email Address"
-        />
-
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full bg-[var(--color-brand-primary)] text-on-primary px-8 py-4 rounded-full font-headline font-bold text-lg hover:-translate-y-0.5 transition-transform shadow-xl shadow-primary/20 mt-6 flex justify-center items-center gap-2 disabled:opacity-70 disabled:hover:translate-y-0"
+      {formError && (
+        <div
+          role="alert"
+          className="mt-5 rounded-[14px] bg-[#fef2f2] border border-[#c83232]/20 px-3.5 py-2.5 flex items-start gap-2 text-[13px] font-medium tracking-[-0.01em] text-[#c83232]"
         >
-          {isLoading ? "Sending link..." : "Send Reset Link"}
-        </button>
+          <AlertCircleIcon
+            className="w-4 h-4 shrink-0 mt-0.5"
+            strokeWidth={1.75}
+          />
+          <span>{formError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        <div>
+          <FloatingLabelInput
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            disabled={isLoading}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setFieldError(undefined);
+              setFormError(undefined);
+            }}
+            placeholder="Email Address"
+            error={fieldError}
+          />
+          {!fieldError && (
+            <p className="mt-1.5 text-[12px] tracking-[-0.01em] text-[#6e6a68]">
+              We&apos;ll send a single-use reset link valid for 1 hour.
+            </p>
+          )}
+        </div>
+
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+          >
+            {isLoading ? (
+              <>
+                <Loader2Icon
+                  className="w-4 h-4 animate-spin"
+                  strokeWidth={1.75}
+                />
+                <span>Sending reset link...</span>
+              </>
+            ) : (
+              <>
+                <span>Send reset link</span>
+                <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
+              </>
+            )}
+          </button>
+        </div>
       </form>
 
-      <p className="text-center text-sm text-on-surface-variant mt-8 font-body">
-        Remembered it?{" "}
-        <Link
-          href="/signin"
-          className="font-bold text-primary hover:text-primary-container transition-colors"
-        >
-          Back to sign in
-        </Link>
-      </p>
+      <div className="mt-6 pt-5 border-t border-[#ebebeb] text-center">
+        <p className="text-[13px] font-normal tracking-[-0.01em] text-[#6e6a68]">
+          Remembered your password?{" "}
+          <Link
+            href="/signin"
+            className="font-medium text-black hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
+          >
+            Sign in
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }
 
 export default function PasswordRecoveryRequestPage() {
   return (
-    <div className="min-h-screen flex bg-background">
-      {/* Left Pane - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-surface-container-low overflow-hidden items-center justify-center p-12">
-        <div className="absolute top-0 right-0 w-full h-full bg-linear-to-bl from-secondary/10 via-transparent to-primary/10 opacity-50"></div>
-        <div className="absolute top-1/4 -right-24 w-80 h-80 bg-secondary/20 rounded-full blur-[100px] -z-10"></div>
-        <div className="absolute -bottom-12 -left-12 w-64 h-64 bg-primary/20 rounded-full blur-[80px] -z-10"></div>
-
-        <div className="relative z-10 max-w-md text-left">
-          <h1 className="text-4xl font-headline font-bold text-on-surface leading-tight mb-6">
-            No worries, <br />
-            <span className="text-gradient">we've got you.</span>
-          </h1>
-          <p className="text-on-surface-variant text-lg leading-relaxed mb-8">
-            Request a password reset and regain access to your store
-            dashboard in minutes.
-          </p>
-        </div>
-      </div>
-
-      {/* Right Pane - Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center pt-16 p-6 sm:p-12">
-        <RecoveryRequestForm />
-      </div>
-    </div>
+    <AuthShell variant="recovery-request">
+      <RecoveryRequestForm />
+    </AuthShell>
   );
 }

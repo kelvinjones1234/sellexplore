@@ -1,0 +1,237 @@
+import { NextAuthOptions, Session } from "next-auth";
+import { JWT } from "next-auth/jwt";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { prisma } from "@/src/lib/prisma";
+import { getUserAuthSnapshot } from "./cache";
+import {
+  getAuthSecret,
+  RATE_LIMITS,
+  SESSION_MAX_AGE_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+  TOKEN_REVALIDATE_MS,
+} from "./config";
+import {
+  matchesPasswordFingerprint,
+  passwordFingerprint,
+  verifyPassword,
+} from "./password";
+import {
+  peekRateLimit,
+  recordRateLimitAttempt,
+  resetRateLimit,
+} from "./rate-limit";
+import { verifyPasswordRotationToken } from "./tokens";
+import { normalizeEmail } from "./validation";
+
+function buildRevokedToken(): JWT {
+  return {
+    id: "",
+    email: "",
+    name: null,
+    role: "SELLER",
+    hasStore: false,
+    storeId: null,
+    storeSlug: null,
+    pwdFp: undefined,
+    refreshedAt: Date.now(),
+    revoked: true,
+  };
+}
+
+export const authOptions: NextAuthOptions = {
+  secret: getAuthSecret(),
+  session: {
+    strategy: "jwt",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+    updateAge: SESSION_UPDATE_AGE_SECONDS,
+  },
+  jwt: {
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  },
+  useSecureCookies: process.env.NODE_ENV === "production",
+  pages: {
+    signIn: "/signin",
+  },
+  providers: [
+    CredentialsProvider({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        const email = normalizeEmail(credentials?.email);
+        const password = credentials?.password;
+        if (!email || !password) {
+          return null;
+        }
+
+        const emailRate = peekRateLimit(
+          "auth:login:email",
+          email,
+          RATE_LIMITS.credentialsEmail.max,
+          RATE_LIMITS.credentialsEmail.windowMs,
+        );
+        if (!emailRate.allowed) {
+          return null;
+        }
+
+        let user;
+        try {
+          user = await prisma.user.findUnique({
+            where: { email },
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              password: true,
+              role: true,
+              stores: {
+                select: { id: true, slug: true },
+                take: 1,
+              },
+            },
+          });
+        } catch (error) {
+          console.error(
+            "[auth] database error during credentials sign-in:",
+            error,
+          );
+          throw error;
+        }
+
+        const isValid = await verifyPassword(password, user?.password);
+
+        if (!user || !isValid) {
+          recordRateLimitAttempt(
+            "auth:login:email",
+            email,
+            RATE_LIMITS.credentialsEmail.windowMs,
+          );
+          return null;
+        }
+
+        resetRateLimit("auth:login:email", email);
+
+        const store = user.stores[0] ?? null;
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          hasStore: Boolean(store),
+          storeId: store?.id ?? null,
+          storeSlug: store?.slug ?? null,
+          pwdFp: passwordFingerprint(user.password),
+        };
+      },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, user, trigger, session }) {
+      if (user) {
+        token.id = user.id;
+        token.email = user.email;
+        token.name = user.name ?? null;
+        token.role = user.role;
+        token.hasStore = Boolean(user.hasStore);
+        token.storeId = user.storeId ?? null;
+        token.storeSlug = user.storeSlug ?? null;
+        token.pwdFp = user.pwdFp;
+        token.refreshedAt = Date.now();
+        token.revoked = false;
+        return token;
+      }
+
+      if (token.revoked || !token.id) {
+        return buildRevokedToken();
+      }
+
+      const needsRevalidation =
+        trigger === "update" ||
+        !token.refreshedAt ||
+        Date.now() - token.refreshedAt >= TOKEN_REVALIDATE_MS ||
+        token.storeId === undefined;
+
+      if (!needsRevalidation) {
+        return token;
+      }
+
+      let dbUser: Awaited<ReturnType<typeof getUserAuthSnapshot>>;
+      try {
+        dbUser = await getUserAuthSnapshot(token.id, {
+          bypassCache: trigger === "update",
+        });
+      } catch (error) {
+        if (trigger !== "update" && token.id) {
+          console.warn(
+            "[auth] transient DB error during JWT revalidation; keeping current token",
+          );
+          return token;
+        }
+        throw error;
+      }
+
+      if (!dbUser) {
+        return buildRevokedToken();
+      }
+
+      const currentFp = passwordFingerprint(dbUser.password);
+
+      if (token.pwdFp && !matchesPasswordFingerprint(token.pwdFp, dbUser.password)) {
+        const rotationToken =
+          trigger === "update" &&
+          typeof (session as { passwordRotationToken?: unknown } | undefined)
+            ?.passwordRotationToken === "string"
+            ? (session as { passwordRotationToken: string })
+                .passwordRotationToken
+            : null;
+
+        if (
+          rotationToken &&
+          verifyPasswordRotationToken(
+            rotationToken,
+            dbUser.id,
+            token.pwdFp,
+            currentFp,
+          )
+        ) {
+          token.pwdFp = currentFp;
+        } else {
+          return buildRevokedToken();
+        }
+      } else if (!token.pwdFp || token.pwdFp !== currentFp) {
+        token.pwdFp = currentFp;
+      }
+
+      token.name = dbUser.name;
+      token.email = dbUser.email;
+      token.role = dbUser.role;
+      token.storeId = dbUser.store?.id ?? null;
+      token.storeSlug = dbUser.store?.slug ?? null;
+      token.hasStore = Boolean(dbUser.store);
+      token.refreshedAt = Date.now();
+      token.revoked = false;
+
+      return token;
+    },
+    async session({ session, token }) {
+      if (token.revoked || !token.id) {
+        // Returning an empty object makes NextAuth v4 getServerSession() return
+        // null and useSession() resolve to status: "unauthenticated".
+        return {} as unknown as Session;
+      }
+
+      session.user.id = token.id;
+      session.user.name = token.name ?? session.user?.name ?? null;
+      session.user.email = token.email;
+      session.user.role = token.role;
+      session.user.hasStore = Boolean(token.hasStore);
+      session.user.storeId = token.storeId ?? null;
+      session.user.storeSlug = token.storeSlug ?? null;
+
+      return session;
+    },
+  },
+};

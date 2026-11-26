@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { PublicRegistry } from "@/src/templates/registry";
+import { getTemplate } from "@/src/templates/registry";
+import type { StandardPageKey } from "@/src/templates/types";
 import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
@@ -34,11 +35,8 @@ export default async function StorePage({
   };
 
   const templateId = config?.templateId || "default-template";
-  const Theme =
-    PublicRegistry[templateId as keyof typeof PublicRegistry] ||
-    PublicRegistry["default-template"];
-
-  const PageComponent = (Theme.pages as Record<string, any>)?.[pageInfo.id];
+  const Theme = getTemplate(templateId);
+  const PageComponent = Theme.storefront.pages[pageInfo.id as StandardPageKey];
   if (!PageComponent) notFound();
 
   // Draft preview: ?preview=1 lets the owner inspect the unpublished draft

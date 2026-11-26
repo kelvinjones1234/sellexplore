@@ -1,165 +1,199 @@
-import { withAuth } from "next-auth/middleware";
-import { NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import { NextRequest, NextResponse } from "next/server";
+import {
+  getAuthSecret,
+  RATE_LIMITS,
+  SESSION_COOKIE_NAMES,
+} from "@/src/lib/auth/config";
+import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
 
-// Per-IP throttle on auth callbacks (login brute-force mitigation). In-memory
-// state is per-instance; acceptable for a single deployment, upgrade to a
-// shared store (Upstash/Redis) when running multiple instances.
-const AUTH_MAX_ATTEMPTS = 5;
-const AUTH_WINDOW_MS = 60_000;
-const authAttempts = new Map<string, number[]>();
+const APEX_ONLY_PREFIXES = [
+  "/dashboard",
+  "/admin",
+  "/onboarding",
+  "/signin",
+  "/signup",
+  "/password-recovery",
+];
 
-function isAuthRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const windowStart = now - AUTH_WINDOW_MS;
-  const timestamps = (authAttempts.get(ip) || []).filter(
-    (t) => t > windowStart,
+function isApexOnlyPath(pathname: string): boolean {
+  return APEX_ONLY_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
-  if (timestamps.length >= AUTH_MAX_ATTEMPTS) {
-    authAttempts.set(ip, timestamps);
-    return true;
-  }
-  timestamps.push(now);
-  authAttempts.set(ip, timestamps);
-  return false;
 }
 
-export default withAuth(
-  function middleware(req) {
-    const url = req.nextUrl;
-    const hostname = req.headers.get("host") || "";
+function isSessionCookieName(name: string): boolean {
+  return SESSION_COOKIE_NAMES.some(
+    (base) => name === base || name.startsWith(`${base}.`),
+  );
+}
 
-    // Surface ?preview=1 to server components (layouts don't receive
-    // searchParams) by injecting a request header the layout can read.
-    let requestHeaders = req.headers;
-    if (url.searchParams.get("preview") === "1") {
-      requestHeaders = new Headers(requestHeaders);
-      requestHeaders.set("x-draft-preview", "1");
+function clearSessionCookies(
+  req: NextRequest,
+  res: NextResponse,
+): NextResponse {
+  const namesToClear = new Set<string>(SESSION_COOKIE_NAMES);
+  for (const cookie of req.cookies.getAll()) {
+    if (isSessionCookieName(cookie.name)) {
+      namesToClear.add(cookie.name);
     }
-    const withPreview = () =>
-      requestHeaders === req.headers
-        ? NextResponse.next()
-        : NextResponse.next({ request: { headers: requestHeaders } });
+  }
+  for (const name of namesToClear) {
+    res.cookies.set(name, "", {
+      path: "/",
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: name.startsWith("__Secure-"),
+    });
+  }
+  return res;
+}
 
-    // Rate limit login/signup API callbacks before anything else.
-    if (req.method === "POST" && url.pathname.startsWith("/api/auth")) {
-      const ip =
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        req.headers.get("x-real-ip") ||
-        "unknown";
-      if (isAuthRateLimited(ip)) {
-        return NextResponse.json(
-          { error: "Too many attempts. Please try again later." },
-          { status: 429 },
-        );
-      }
+export default async function proxy(req: NextRequest) {
+  const url = req.nextUrl;
+  const hostname = req.headers.get("host") || "";
+
+  // Surface ?preview=1 to server components (layouts don't receive
+  // searchParams) by injecting a request header the layout can read.
+  let requestHeaders = req.headers;
+  if (url.searchParams.get("preview") === "1") {
+    requestHeaders = new Headers(requestHeaders);
+    requestHeaders.set("x-draft-preview", "1");
+  }
+  const withPreview = () =>
+    requestHeaders === req.headers
+      ? NextResponse.next()
+      : NextResponse.next({ request: { headers: requestHeaders } });
+
+  // Rate limit only credentials sign-in attempts (not /api/auth/session or signout).
+  if (
+    req.method === "POST" &&
+    url.pathname === "/api/auth/callback/credentials"
+  ) {
+    const ip = getClientIp(req.headers);
+    const rate = checkRateLimit(
+      "auth:credentials",
+      ip,
+      RATE_LIMITS.credentialsIp.max,
+      RATE_LIMITS.credentialsIp.windowMs,
+    );
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many login attempts. Please try again later.",
+          url: new URL("/signin?error=TooManyRequests", req.url).toString(),
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        },
+      );
+    }
+  }
+
+  // ==========================================
+  // 1. SUBDOMAIN ROUTING (Public Storefronts)
+  // ==========================================
+  const isLocal = process.env.NODE_ENV === "development";
+  const baseDomain =
+    process.env.NEXT_PUBLIC_SITE_DOMAIN ||
+    (isLocal ? "localhost:3000" : "sellexplore.shop");
+
+  if (
+    hostname !== baseDomain &&
+    hostname.endsWith(`.${baseDomain}`) &&
+    !hostname.startsWith("www.")
+  ) {
+    const subdomain = hostname.replace(`.${baseDomain}`, "");
+
+    // API routes (e.g. buyer invoice PDF downloads) live at root /api/*, not /${subdomain}/api/*.
+    if (url.pathname.startsWith("/api/")) {
+      return withPreview();
     }
 
-    // ==========================================
-    // 1. SUBDOMAIN ROUTING (Public Storefronts)
-    // ==========================================
-    const isLocal = process.env.NODE_ENV === "development";
-    // Base domain for subdomain storefronts (from env so you can switch
-    // between production and development). Production: sellexplore.shop,
-    // Development: localhost:3000.
-    const baseDomain =
-      process.env.NEXT_PUBLIC_SITE_DOMAIN || (isLocal ? "localhost:3000" : "sellexplore.shop");
-
-    // Check if the current request is for a subdomain
-    if (
-      hostname !== baseDomain &&
-      hostname.endsWith(`.${baseDomain}`) &&
-      !hostname.startsWith("www.")
-    ) {
-      const subdomain = hostname.replace(`.${baseDomain}`, "");
-
-      // Prevent users from accessing the dashboard via a subdomain
-      // (Forces them to use the main domain for admin tasks)
-      if (
-        url.pathname.startsWith("/dashboard") ||
-        url.pathname.startsWith("/admin")
-      ) {
-        return NextResponse.redirect(
-          new URL(`${url.protocol}//${baseDomain}${url.pathname}`, req.url),
-        );
-      }
-
-      // Rewrite the request internally to /[subdomain]/...
-      return NextResponse.rewrite(
-        new URL(`/${subdomain}${url.pathname}${url.search}`, req.url),
-        { request: { headers: requestHeaders } },
+    if (isApexOnlyPath(url.pathname)) {
+      return NextResponse.redirect(
+        new URL(
+          `${url.protocol}//${baseDomain}${url.pathname}${url.search}`,
+          req.url,
+        ),
       );
     }
 
-    // ==========================================
-    // 2. AUTHENTICATION LOGIC (Main Domain)
-    // ==========================================
-    const token = req.nextauth.token;
-    const userRole = (token?.role as string)?.toUpperCase() || "SELLER";
-    const isLoggedIn = !!token;
+    return NextResponse.rewrite(
+      new URL(`/${subdomain}${url.pathname}${url.search}`, req.url),
+      { request: { headers: requestHeaders } },
+    );
+  }
 
-    // Check for exact paths since (auth) route group is omitted from the URL
-    const isAuthRoute =
-      url.pathname === "/signin" || url.pathname === "/signup";
-    const isAdminRoute = url.pathname.startsWith("/admin");
-    const isSellerRoute =
-      url.pathname.startsWith("/dashboard") ||
-      url.pathname.startsWith("/onboarding");
+  // ==========================================
+  // 2. AUTHENTICATION LOGIC (Main Domain)
+  // ==========================================
+  const isAuthRoute =
+    url.pathname === "/signin" || url.pathname === "/signup";
+  const isAdminRoute = url.pathname.startsWith("/admin");
+  const isSellerRoute =
+    url.pathname.startsWith("/dashboard") ||
+    url.pathname.startsWith("/onboarding");
 
-    // Handle Auth Pages
-    if (isAuthRoute) {
-      if (isLoggedIn) {
-        const redirectTo =
-          userRole === "SUPER_ADMIN" ? "/admin/dashboard" : "/dashboard";
-        return NextResponse.redirect(new URL(redirectTo, req.url));
-      }
-      return withPreview();
+  // Clear stale session cookies when redirected with ?sessionExpired=1, and let
+  // the Server Components handle verified signed-in redirects via DB session.
+  if (isAuthRoute) {
+    if (url.searchParams.get("sessionExpired") === "1") {
+      return clearSessionCookies(req, withPreview());
     }
-
-    // Protect Admin Routes
-    if (isAdminRoute) {
-      if (!isLoggedIn) {
-        return NextResponse.redirect(new URL("/signin", req.url));
-      }
-      if (userRole !== "SUPER_ADMIN") {
-        return NextResponse.redirect(new URL("/dashboard", req.url));
-      }
-      return withPreview();
-    }
-
-    // Protect Seller Routes
-    if (isSellerRoute) {
-      if (!isLoggedIn) {
-        return NextResponse.redirect(new URL("/signin", req.url));
-      }
-      if (userRole === "SUPER_ADMIN") {
-        return NextResponse.redirect(new URL("/admin/dashboard", req.url));
-      }
-      return withPreview();
-    }
-
     return withPreview();
-  },
-  {
-    callbacks: {
-      authorized({ req, token }) {
-        const pathname = req.nextUrl.pathname;
+  }
 
-        // Strictly enforce token for these paths.
-        // For everything else (including public subdomains), let the middleware handle it.
-        if (
-          pathname.startsWith("/admin") ||
-          pathname.startsWith("/dashboard") ||
-          pathname.startsWith("/onboarding")
-        ) {
-          return !!token;
-        }
+  if (!isAdminRoute && !isSellerRoute) {
+    return withPreview();
+  }
 
-        // Return true to allow public access to storefronts and auth pages
-        return true;
-      },
-    },
-  },
-);
+  const token = await getToken({
+    req,
+    secret: getAuthSecret(),
+    secureCookie: process.env.NODE_ENV === "production",
+  });
+
+  if (!token) {
+    const signInUrl = new URL("/signin", req.url);
+    signInUrl.searchParams.set("callbackUrl", `${url.pathname}${url.search}`);
+    return NextResponse.redirect(signInUrl);
+  }
+
+  if (Boolean(token.revoked)) {
+    return clearSessionCookies(
+      req,
+      NextResponse.redirect(new URL("/signin?sessionExpired=1", req.url)),
+    );
+  }
+
+  const userRole = (token.role as string)?.toUpperCase() || "SELLER";
+  const hasStore = Boolean(token.hasStore);
+
+  // Protect Admin Routes
+  if (isAdminRoute) {
+    if (userRole !== "SUPER_ADMIN") {
+      const redirectTo = hasStore ? "/dashboard" : "/onboarding";
+      return NextResponse.redirect(new URL(redirectTo, req.url));
+    }
+    return withPreview();
+  }
+
+  // Protect Seller Routes
+  if (userRole === "SUPER_ADMIN") {
+    return NextResponse.redirect(new URL("/admin/dashboard", req.url));
+  }
+  if (url.pathname.startsWith("/dashboard") && !hasStore) {
+    return NextResponse.redirect(new URL("/onboarding", req.url));
+  }
+  if (url.pathname.startsWith("/onboarding") && hasStore) {
+    return NextResponse.redirect(new URL("/dashboard", req.url));
+  }
+
+  return withPreview();
+}
 
 export const config = {
   matcher: [

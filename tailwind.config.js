@@ -19,7 +19,6 @@
  * --space-5, and p-8 where it says --space-6.
  */
 module.exports = {
-  darkMode: 'class',
   content: [
     './src/**/*.{js,ts,jsx,tsx,mdx}',
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -70,7 +69,15 @@ module.exports = {
           light: 'var(--color-brand-light)',
           dark: 'var(--color-brand-dark)',
           on: 'var(--color-on-brand)',
+          wash: 'var(--color-brand-wash)',
         },
+        canvas: 'var(--color-canvas-mist)',
+        ink: 'var(--color-ink-black)',
+        faint: 'var(--color-faint-border)',
+        muted: 'var(--color-muted-gray)',
+        'stone-cool': 'var(--color-cool-stone)',
+        fog: 'var(--color-warm-fog)',
+        'slate-ink': 'var(--color-slate-ink)',
         accent: {
           DEFAULT: 'var(--color-accent)',
           on: 'var(--color-on-accent)',
@@ -105,6 +112,9 @@ module.exports = {
         lg: 'var(--radius-lg)',   // 12px
         xl: 'var(--radius-xl)',   // 16px
         pill: 'var(--radius-pill)',
+        card: 'var(--radius-card)',
+        'card-inner': 'var(--radius-card-inner)',
+        'label-chip': 'var(--radius-label-chip)',
       },
 
       // --- Shadow: overrides sm/md/lg to spec values, adds xs; xl/2xl/inner/none preserved
@@ -113,6 +123,10 @@ module.exports = {
         sm: 'var(--shadow-sm)',
         md: 'var(--shadow-md)',
         lg: 'var(--shadow-lg)',
+        pill: 'var(--shadow-pill)',
+        card: 'var(--shadow-card)',
+        arrow: 'var(--shadow-arrow)',
+        'brand-glow': 'var(--shadow-brand-glow)',
       },
 
       // --- Font sizes: ADDED, named keys don't collide with default sm/base/lg/xl scale ---

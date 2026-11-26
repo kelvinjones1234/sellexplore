@@ -62,21 +62,16 @@ const PurchaseInfoStep: React.FC<PurchaseInfoStepProps> = ({
         onChange={(e) => onChangeCustomer({ address: e.target.value })}
       />
 
-      <div className="pt-1">
-        <p className="text-xs font-semibold uppercase tracking-wide mb-2 text-[var(--color-text-secondary)]">
-          Delivery method
-        </p>
-        <FloatingLabelSelect
-          name="recipientType"
-          placeholder="Delivery method"
-          value={delivery.recipientType}
-          onChange={(v) => onChangeDelivery({ recipientType: String(v) as DeliveryForm["recipientType"] })}
-          options={[
-            { value: "home", label: "Home delivery" },
-            { value: "work", label: "Pickup / Work location" },
-          ]}
-        />
-      </div>
+      <FloatingLabelSelect
+        name="recipientType"
+        placeholder="Delivery method"
+        value={delivery.recipientType}
+        onChange={(v) => onChangeDelivery({ recipientType: String(v) as DeliveryForm["recipientType"] })}
+        options={[
+          { value: "home", label: "Home delivery" },
+          { value: "work", label: "Pickup / Work location" },
+        ]}
+      />
 
       {delivery.recipientType === "home" && (
         <FloatingLabelSelect

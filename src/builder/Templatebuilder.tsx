@@ -16,7 +16,8 @@ import {
   SmartphoneIcon,
   UndoIcon,
 } from "@/src/components/icons";
-import { BuilderRegistry } from "@/src/templates/registry";
+import { getTemplate } from "@/src/templates/registry";
+import type { StandardPageKey } from "@/src/templates/types";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import BottomMenuButton from "./BottomMenuButton";
@@ -296,12 +297,10 @@ export default function Templatebuilder({
     }
   };
 
-  const CurrentTheme =
-    BuilderRegistry[activeTemplate as keyof typeof BuilderRegistry] ||
-    BuilderRegistry["default-template"];
-  const ActiveLayout = CurrentTheme?.BuilderLayout;
+  const currentTheme = getTemplate(activeTemplate);
+  const ActiveLayout = currentTheme?.canvas?.layout;
   const ActivePageContent =
-    CurrentTheme?.pages?.[activePage as keyof typeof CurrentTheme.pages];
+    currentTheme?.canvas?.pages?.[activePage as StandardPageKey];
 
   return (
     <div className="flex flex-col h-full bg-[var(--color-bg-primary)] font-sans overflow-hidden text-[var(--color-text-primary)]">
@@ -559,6 +558,8 @@ export default function Templatebuilder({
           onClose={() => setActiveTab(null)}
           activePage={activePage}
           setActivePage={setActivePage}
+          activeTemplate={activeTemplate}
+          setActiveTemplate={setActiveTemplate}
         />
       </div>
 

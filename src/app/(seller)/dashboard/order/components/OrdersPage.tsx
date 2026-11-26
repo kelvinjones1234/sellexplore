@@ -1,15 +1,31 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BanknoteIcon, CheckCircle2Icon, ChevronDownIcon, FileTextIcon, Loader2Icon, ShoppingBagIcon, TrendingUpIcon, UsersIcon } from "@/src/components/icons";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  BanknoteIcon,
+  CheckCircle2Icon,
+  ChevronRightIcon,
+  FileTextIcon,
+  SearchIcon,
+  ShoppingBagIcon,
+  TrendingUpIcon,
+  UsersIcon,
+  XIcon,
+} from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import PageLoader from "@/src/components/PageLoader";
 import {
   getOrderStatsAction,
   getOrdersAction,
 } from "@/src/actions/order.actions";
+import {
+  CatalogEmptyState,
+  CatalogErrorState,
+  CatalogPagination,
+} from "../../product/components/CatalogPrimitives";
 import { OrderListItem } from "../types";
-import Link from "next/link";
 
 const STATUS_META: Record<
   string,
@@ -17,43 +33,44 @@ const STATUS_META: Record<
 > = {
   pending: {
     label: "Pending",
-    dot: "bg-yellow-500",
+    dot: "bg-[var(--dash-warning)]",
     badge:
-      "bg-yellow-50 text-yellow-700 border-yellow-200/60 dark:bg-yellow-500/10 dark:border-yellow-500/20",
+      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-warning)]/20",
   },
   processing: {
     label: "Processing",
-    dot: "bg-blue-500",
+    dot: "bg-[var(--dash-brand)]",
     badge:
-      "bg-blue-50 text-blue-700 border-blue-200/60 dark:bg-blue-500/10 dark:border-blue-500/20",
+      "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]",
   },
   fulfilled: {
     label: "Fulfilled",
-    dot: "bg-emerald-500",
+    dot: "bg-[var(--dash-success)]",
     badge:
-      "bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-500/10 dark:border-emerald-500/20",
+      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]",
   },
   cancelled: {
     label: "Cancelled",
-    dot: "bg-red-500",
+    dot: "bg-[var(--dash-danger)]",
     badge:
-      "bg-red-50 text-red-700 border-red-200/60 dark:bg-red-500/10 dark:border-red-500/20",
+      "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20",
   },
   abandoned: {
     label: "Abandoned",
-    dot: "bg-gray-400",
+    dot: "bg-[var(--dash-ink-muted)]",
     badge:
-      "bg-gray-50 text-gray-600 border-gray-200/60 dark:bg-gray-500/10 dark:border-gray-500/20",
+      "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]",
   },
 };
 
-const ORDER_STATUSES = [
+const VALID_STATUS_TABS = new Set([
+  "all",
   "pending",
   "processing",
   "fulfilled",
   "cancelled",
   "abandoned",
-];
+]);
 
 function formatCurrency(value: string | number) {
   const numeric = typeof value === "string" ? parseFloat(value) : value;
@@ -62,6 +79,16 @@ function formatCurrency(value: string | number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function formatTwelveMonths() {
+  const labels: string[] = [];
+  const now = new Date();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    labels.push(d.toLocaleString("en-US", { month: "short", year: "2-digit" }));
+  }
+  return labels;
 }
 
 function buildMonthlyData(orders: OrderListItem[], labels: string[]) {
@@ -81,12 +108,28 @@ function buildMonthlyData(orders: OrderListItem[], labels: string[]) {
   return counts;
 }
 
+function formatOrderDate(dateStr: string) {
+  return new Date(dateStr).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 const OrdersPage: React.FC = () => {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState("pending");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const statusParam = searchParams.get("status");
+  const activeTab =
+    statusParam && VALID_STATUS_TABS.has(statusParam) ? statusParam : "all";
+
   const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
-  const pageSize = 15; // Increased density means we can show more rows comfortably
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [ordersLoadedKey, setOrdersLoadedKey] = useState<string | null>(null);
 
   const [stats, setStats] = useState({
     totalOrders: 0,
@@ -97,446 +140,628 @@ const OrdersPage: React.FC = () => {
   });
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [listLoading, setListLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const monthLabels = useMemo(() => formatTwelveMonths(), []);
   const [allForChart, setAllForChart] = useState<OrderListItem[]>([]);
 
-  const fetchStats = useCallback(async () => {
-    try {
-      const data = await getOrderStatsAction();
-      setStats(data);
-    } catch (err: unknown) {
-      console.error("stats error", err);
-    }
-  }, []);
+  const ordersRequestKey = `${page}|${itemsPerPage}|${searchTerm}|${activeTab}|${refreshTick}`;
+  const listLoading = ordersLoadedKey !== ordersRequestKey;
 
-  const fetchChartData = useCallback(async () => {
-    try {
-      const data = await getOrdersAction({ page: 1, pageSize: 200 });
-      setAllForChart(data.results);
-    } catch (err) {
-      // Non-blocking
-    }
-  }, []);
-
-  const fetchOrders = useCallback(async () => {
-    setListLoading(true);
-    setError(null);
-    try {
-      const data = await getOrdersAction({
-        page,
-        pageSize,
-        search: searchTerm,
-        status: activeTab,
+  const handleTabChange = useCallback(
+    (status: string) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (status === "all") {
+        params.delete("status");
+      } else {
+        params.set("status", status);
+      }
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
       });
-      setOrders(data.results);
-      setTotal(data.count);
-    } catch (err: unknown) {
-      setError(
-        (err instanceof Error ? err.message : null) || "Failed to load orders.",
-      );
-    } finally {
-      setListLoading(false);
-    }
-  }, [page, searchTerm, activeTab]);
+      setPage(1);
+    },
+    [pathname, router, searchParams],
+  );
 
-  useEffect(() => {
-    fetchStats();
-    fetchChartData();
-  }, [fetchStats, fetchChartData]);
-
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
-
-  useEffect(() => {
+  const handleSearchChange = useCallback((value: string) => {
+    setSearchTerm(value);
     setPage(1);
-  }, [activeTab, searchTerm]);
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const endItem = Math.min(page * pageSize, total);
+  const retryFetch = useCallback(() => {
+    setRefreshTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadOverview = async () => {
+      try {
+        const [statsData, chartData] = await Promise.all([
+          getOrderStatsAction(),
+          getOrdersAction({ page: 1, pageSize: 200 }),
+        ]);
+        if (cancelled) return;
+        setStats(statsData);
+        setAllForChart(chartData.results);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to load order overview:", err);
+        }
+      }
+    };
+    void loadOverview();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await getOrdersAction({
+          page,
+          pageSize: itemsPerPage,
+          search: searchTerm,
+          status: activeTab === "all" ? undefined : activeTab,
+        });
+        if (cancelled) return;
+        setOrders(data.results);
+        setTotal(data.count);
+        setError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        setError(
+          (err instanceof Error ? err.message : null) ||
+            "Failed to load orders.",
+        );
+      } finally {
+        if (!cancelled) {
+          setOrdersLoadedKey(ordersRequestKey);
+        }
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, itemsPerPage, searchTerm, activeTab, ordersRequestKey]);
+
+  const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));
   const monthlyCounts = useMemo(
     () => buildMonthlyData(allForChart, monthLabels),
     [allForChart, monthLabels],
   );
   const maxMonthly = Math.max(1, ...monthlyCounts);
+  const fulfillmentRate =
+    stats.totalOrders > 0
+      ? Math.round((stats.fulfilled / stats.totalOrders) * 100)
+      : 0;
 
-  const statCards = [
+  const tabs = useMemo(
+    () => [
+      { id: "all", label: "All", count: stats.totalOrders },
+      { id: "pending", label: "Pending", count: stats.statusCounts.pending || 0 },
+      {
+        id: "processing",
+        label: "Processing",
+        count: stats.statusCounts.processing || 0,
+      },
+      {
+        id: "fulfilled",
+        label: "Fulfilled",
+        count: stats.statusCounts.fulfilled || 0,
+      },
+      {
+        id: "cancelled",
+        label: "Cancelled",
+        count: stats.statusCounts.cancelled || 0,
+      },
+      {
+        id: "abandoned",
+        label: "Abandoned",
+        count: stats.statusCounts.abandoned || 0,
+      },
+    ],
+    [stats.totalOrders, stats.statusCounts],
+  );
+
+  const statItems = [
     {
       icon: ShoppingBagIcon,
-      label: "Total Orders",
+      label: "Total orders",
       value: stats.totalOrders.toLocaleString(),
-      iconColor: "text-blue-500",
-      bg: "bg-blue-50 dark:bg-blue-500/10",
+      meta: `${stats.statusCounts.pending || 0} pending`,
     },
     {
       icon: BanknoteIcon,
-      label: "Total Volume",
+      label: "Total volume",
       value: formatCurrency(stats.totalVolume),
-      iconColor: "text-purple-500",
-      bg: "bg-purple-50 dark:bg-purple-500/10",
+      meta: "Gross order value",
     },
     {
       icon: UsersIcon,
       label: "Customers",
       value: stats.customers.toLocaleString(),
-      iconColor: "text-orange-500",
-      bg: "bg-orange-50 dark:bg-orange-500/10",
+      meta: "Store buyers",
     },
     {
       icon: CheckCircle2Icon,
       label: "Fulfilled",
       value: stats.fulfilled.toLocaleString(),
-      iconColor: "text-emerald-500",
-      bg: "bg-emerald-50 dark:bg-emerald-500/10",
+      meta: `${fulfillmentRate}% fulfillment rate`,
     },
   ];
 
+  const openOrderDetail = (orderId: string) => {
+    router.push(`/dashboard/order/${orderId}`);
+  };
+
+  const renderEmptyState = () => {
+    if (searchTerm) {
+      return (
+        <CatalogEmptyState
+          icon={<ShoppingBagIcon className="w-5 h-5" strokeWidth={1.6} />}
+          title="No matching orders"
+          description={`No orders matched "${searchTerm}". Try another order ID or customer name.`}
+          action={
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              className="dash-btn-secondary shadow-none h-9 px-4"
+            >
+              Clear search
+            </button>
+          }
+        />
+      );
+    }
+
+    if (activeTab !== "all" && stats.totalOrders > 0) {
+      return (
+        <CatalogEmptyState
+          icon={<ShoppingBagIcon className="w-5 h-5" strokeWidth={1.6} />}
+          title={`No ${STATUS_META[activeTab]?.label.toLowerCase() || activeTab} orders`}
+          description="There are currently no orders with this status."
+          action={
+            <button
+              type="button"
+              onClick={() => handleTabChange("all")}
+              className="dash-btn-secondary shadow-none h-9 px-4"
+            >
+              View all orders
+            </button>
+          }
+        />
+      );
+    }
+
+    return (
+      <CatalogEmptyState
+        icon={<ShoppingBagIcon className="w-5 h-5" strokeWidth={1.6} />}
+        title="No orders yet"
+        description="When customers complete checkout on your storefront, their orders will appear here."
+        action={
+          <Link
+            href="/dashboard/product"
+            className="dash-btn-secondary shadow-none h-9 px-4 inline-flex items-center"
+          >
+            Manage products
+          </Link>
+        }
+      />
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)]">
-      {/* Top Header */}
-      <div className="sticky top-0 z-50">
-      <header className="store-settings bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-            <Link href="/dashboard/order">
-              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
-                Dashboard
-              </span>
-            </Link>
-            <span>›</span>
-            <span>Orders</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--color-brand-primary)]">⚡</span>
-            {/* <span className="text-sm font-medium">Quick Actions</span> */}
-            <ChevronDownIcon className="w-4 h-4" />
-          </div>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
+      {/* Page Header */}
+      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
+        <div className="min-w-0">
+          <p className="dash-overline">Sales &amp; fulfillment</p>
+          <h1 className="dash-title mt-1">Orders</h1>
+          <p className="dash-body-sm mt-1">
+            Track customer orders, fulfillment progress, and downloadable
+            invoices.
+          </p>
         </div>
-      </header>
 
-      {/* Page Header (matches templates gallery) */}
-      <header className="w-full border-b border-[var(--color-border-default)] bg-[var(--color-bg-primary)]">
-        <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-6 py-3">
-          {/* Row 1: Centered Search */}
-          <div className="flex items-center justify-center gap-3">
-            <div className="w-full max-w-xl relative group">
-              <FloatingLabelInput
-                name="order-search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search orders"
-                margin="w-full"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] text-[10px] z-10 font-medium"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Row 2: Status Pills */}
-          <div className="flex justify-center mt-3">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 max-w-full">
-              {ORDER_STATUSES.map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setActiveTab(status)}
-                  className={`
-                    px-3 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border
-                    ${
-                      activeTab === status
-                        ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] border-[var(--color-brand-primary)]"
-                        : "bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] border-[var(--color-border-default)] hover:border-[var(--color-brand-primary)]/50"
-                    }
-                  `}
-                >
-                  {STATUS_META[status].label}
-                  <span
-                    className={`ml-1.5 tabular-nums ${
-                      activeTab === status ? "opacity-90" : "opacity-60"
-                    }`}
-                  >
-                    {stats.statusCounts[status] || 0}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/dashboard/order/invoices"
+            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+          >
+            <FileTextIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>Invoices</span>
+          </Link>
+          <Link
+            href="/dashboard/order/customers"
+            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+          >
+            <UsersIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+            <span>Customers</span>
+          </Link>
         </div>
-      </header>
-      </div>
+      </section>
 
-      {/* Main Container */}
-      <div className="px-2 pt-12 pb-24 space-y-6 mx-auto max-w-6xl">
-        {/* Top Widgets Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          {/* Stats Cards (3/4 width on desktop) */}
-          <div className="lg:col-span-3 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {statCards.map((stat, index) => {
-              const Icon = stat.icon;
-              return (
-                <div
-                  key={index}
-                  className="p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-xl shadow-xs flex flex-col justify-between"
-                >
-                  <div className="flex justify-between items-center mb-3">
-                    <div className="text-[11px] font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
-                      {stat.label}
-                    </div>
-                    <div
-                      className={`w-7 h-7 rounded-md flex items-center justify-center ${stat.bg} ${stat.iconColor}`}
-                    >
-                      <Icon className="w-3.5 h-3.5" strokeWidth={2.5} />
-                    </div>
-                  </div>
-                  <div className="text-xl font-semibold text-[var(--color-text-primary)] tabular-nums tracking-tight">
-                    {stat.value}
-                  </div>
+      {/* Overview Strip: Unified KPI Card + 12-Month Trend Card */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-8 dash-card shadow-none overflow-hidden grid grid-cols-2 sm:grid-cols-4">
+          {statItems.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className="p-4 md:p-5 flex flex-col justify-between gap-3 border-b sm:border-b-0 odd:border-r sm:odd:border-r-0 sm:border-r last:border-r-0 [&:nth-last-child(-n+2)]:border-b-0 border-[var(--dash-border)] min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="dash-overline truncate">{stat.label}</span>
+                  <Icon
+                    className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0"
+                    strokeWidth={1.6}
+                  />
                 </div>
-              );
-            })}
+                <div className="min-w-0">
+                  <p
+                    title={stat.value}
+                    className="text-[19px] sm:text-[21px] font-semibold tracking-[-0.03em] leading-[1.15] tabular-nums text-[var(--dash-ink)] truncate"
+                  >
+                    {stat.value}
+                  </p>
+                  <p className="dash-caption mt-1 truncate">{stat.meta}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="lg:col-span-4 dash-card shadow-none p-4 md:p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)]">
+                Order trend
+              </h2>
+              <p className="dash-caption mt-0.5">Last 12 months</p>
+            </div>
+            <div className="w-7 h-7 rounded-[8px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-ink-tertiary)] shrink-0">
+              <TrendingUpIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+            </div>
           </div>
 
-          {/* Mini Chart (1/4 width on desktop) */}
-          <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] rounded-xl p-4 shadow-sm flex flex-col">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="text-[13px] font-semibold text-[var(--color-text-primary)]">
-                  Volume
-                </h3>
-                <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
-                  12 months
-                </p>
-              </div>
-              <TrendingUpIcon className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
-            </div>
-
-            <div className="flex-1 flex items-end gap-1 h-16 border-b border-[var(--color-border-default)]/60 pb-1 relative group">
+          <div>
+            <div className="flex items-end gap-1.5 h-16 pt-2 border-b border-[var(--dash-border)] pb-1">
               {monthLabels.map((label, i) => {
                 const count = monthlyCounts[i];
                 const height = Math.round((count / maxMonthly) * 100);
                 return (
                   <div
                     key={label}
-                    className="flex-1 flex flex-col items-center justify-end h-full relative"
+                    className="group/bar flex-1 flex flex-col items-center justify-end h-full relative"
                   >
-                    <div className="absolute -top-7 bg-[var(--color-text-primary)] text-[var(--color-bg-primary)] text-[10px] py-0.5 px-1.5 rounded font-medium opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10 hidden sm:block shadow-sm">
-                      {count}
-                    </div>
+                    <span className="pointer-events-none absolute -top-6 px-1.5 py-0.5 rounded bg-[var(--dash-ink)] text-[var(--dash-on-brand)] text-[10px] font-medium tabular-nums whitespace-nowrap opacity-0 group-hover/bar:opacity-100 transition-opacity duration-150 hidden sm:block z-10">
+                      {label}: {count}
+                    </span>
                     <div
-                      className={`w-full max-w-[12px] rounded-t-[2px] transition-all duration-300 ease-out ${
+                      className={`w-full max-w-[12px] rounded-t-[2px] transition-[height,opacity] duration-300 ease-out ${
                         count > 0
-                          ? "bg-[var(--color-brand-primary)] opacity-80 hover:opacity-100"
-                          : "bg-[var(--color-border-default)]"
+                          ? "bg-[var(--dash-brand)] opacity-80 group-hover/bar:opacity-100"
+                          : "bg-[var(--dash-surface-inset)]"
                       }`}
-                      style={{ height: `${Math.max(height, 2)}%` }}
+                      style={{ height: `${Math.max(height, 4)}%` }}
                     />
                   </div>
                 );
               })}
             </div>
             <div className="flex justify-between mt-1.5">
-              <span className="text-[9px] font-medium text-[var(--color-text-muted)] uppercase">
+              <span className="text-[11px] font-medium text-[var(--dash-ink-muted)] tabular-nums">
                 {monthLabels[0]}
               </span>
-              <span className="text-[9px] font-medium text-[var(--color-text-muted)] uppercase">
+              <span className="text-[11px] font-medium text-[var(--dash-ink-muted)] tabular-nums">
                 {monthLabels[monthLabels.length - 1]}
               </span>
             </div>
           </div>
         </div>
+      </section>
 
-        {/* Data Table Section */}
-        <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border-strong)] rounded-xl shadow-sm overflow-hidden flex flex-col">
-          {/* Table Content */}
-          <div className="min-h-[450px]">
-            {listLoading ? (
-              <div className="flex flex-col items-center justify-center h-[450px] text-[var(--color-text-muted)]">
-                <Loader2Icon className="w-5 h-5 animate-spin text-[var(--color-brand-primary)] mb-3" />
-                <span className="text-[13px]">Loading records...</span>
-              </div>
-            ) : error ? (
-              <div className="flex items-center justify-center h-[450px]">
-                <div className="bg-red-50 text-red-600 px-3 py-2 rounded-md text-[13px] border border-red-100">
-                  {error}
-                </div>
-              </div>
-            ) : orders.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[450px] text-center px-4">
-                <div className="w-12 h-12 bg-[var(--color-bg-secondary)] rounded-xl flex items-center justify-center mb-3 border border-[var(--color-border-default)]">
-                  <ShoppingBagIcon className="w-5 h-5 text-[var(--color-text-muted)]" />
-                </div>
-                <h3 className="text-[14px] font-medium text-[var(--color-text-primary)] mb-1">
-                  No {STATUS_META[activeTab].label.toLowerCase()} orders
-                </h3>
-                <p className="text-[13px] text-[var(--color-text-muted)] max-w-sm">
-                  There are currently no records matching this status.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[768px] text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--color-border-default)]">
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30 w-24">
-                        Order ID
-                      </th>
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30">
-                        Customer
-                      </th>
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30">
-                        Status
-                      </th>
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30">
-                        Items
-                      </th>
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30 text-right">
-                        Total
-                      </th>
-                      <th className="px-4 py-2.5 text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider bg-[var(--color-bg-secondary)]/30 w-32">
-                        Date
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--color-border-default)]">
-                    {orders.map((order) => (
+      {/* Orders Workbench Card */}
+      <section className="dash-card shadow-none overflow-hidden">
+        {/* Status Tabs + Search Toolbar */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-3 sm:px-4 pt-2 pb-2.5 md:py-0 border-b border-[var(--dash-border)] bg-[var(--dash-surface)]">
+          <div
+            role="tablist"
+            aria-label="Order statuses"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-1 px-1"
+          >
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => handleTabChange(tab.id)}
+                  className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
+                    isActive
+                      ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
+                      : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums leading-none ${
+                        isActive
+                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full md:w-64 lg:w-72 md:py-2 shrink-0">
+            <FloatingLabelInput
+              type="search"
+              name="order-search"
+              value={searchTerm}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Search orders..."
+              aria-label="Search orders"
+              icon={<SearchIcon strokeWidth={1.6} />}
+              className="pr-8 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
+              >
+                <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Orders Content */}
+        {listLoading ? (
+          <PageLoader message="Loading orders..." className="min-h-[360px]" />
+        ) : error ? (
+          <CatalogErrorState
+            title="Could not load orders"
+            message={error}
+            onRetry={retryFetch}
+          />
+        ) : orders.length === 0 ? (
+          renderEmptyState()
+        ) : (
+          <>
+            {/* Mobile List */}
+            <div className="md:hidden divide-y divide-[var(--dash-border)]">
+              {orders.map((order) => {
+                const statusInfo = STATUS_META[order.status];
+                return (
+                  <div
+                    key={order.id}
+                    className="flex items-center gap-2 px-3.5 py-3.5 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openOrderDetail(order.id)}
+                      className="flex-1 min-w-0 text-left rounded-[10px] active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[13.5px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink)] truncate">
+                            {order.reference || order.id.slice(0, 8)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                              statusInfo?.badge ||
+                              "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                statusInfo?.dot || "bg-[var(--dash-ink-muted)]"
+                              }`}
+                            />
+                            {statusInfo?.label || order.status}
+                          </span>
+                        </div>
+                        <span className="text-[13.5px] font-semibold tabular-nums text-[var(--dash-ink)] shrink-0">
+                          {formatCurrency(order.total)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 mt-1.5 text-[12px] text-[var(--dash-ink-tertiary)]">
+                        <span className="text-[var(--dash-ink-secondary)] truncate">
+                          {order.customer?.name || "Guest checkout"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums shrink-0">
+                          {order.itemsCount}{" "}
+                          {order.itemsCount === 1 ? "item" : "items"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums shrink-0">
+                          {formatOrderDate(order.createdAt)}
+                        </span>
+                      </div>
+
+                      {order.invoice && (
+                        <div className="mt-1.5">
+                          <a
+                            href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors"
+                          >
+                            <FileTextIcon
+                              className="w-3 h-3"
+                              strokeWidth={1.6}
+                            />
+                            <span>{order.invoice.number}</span>
+                          </a>
+                        </div>
+                      )}
+                    </button>
+
+                    <ChevronRightIcon
+                      className="w-4 h-4 text-[var(--dash-ink-muted)] shrink-0"
+                      strokeWidth={1.6}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[760px] border-collapse">
+                <thead>
+                  <tr className="bg-[var(--dash-surface-subtle)] border-b border-[var(--dash-border)]">
+                    <th className="py-3 px-4 text-left dash-overline">Order</th>
+                    <th className="py-3 px-4 text-left dash-overline">
+                      Customer
+                    </th>
+                    <th className="py-3 px-4 text-left dash-overline">
+                      Status
+                    </th>
+                    <th className="py-3 px-4 text-left dash-overline">Items</th>
+                    <th className="py-3 px-4 text-right dash-overline">
+                      Total
+                    </th>
+                    <th className="py-3 px-4 text-right dash-overline">Date</th>
+                    <th className="w-10 py-3 pr-4" aria-hidden="true" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--dash-border)]">
+                  {orders.map((order) => {
+                    const statusInfo = STATUS_META[order.status];
+                    return (
                       <tr
                         key={order.id}
                         role="link"
                         tabIndex={0}
                         aria-label={`View order ${order.reference || order.id}`}
-                        onClick={() =>
-                          router.push(`/dashboard/order/${order.id}`)
-                        }
+                        onClick={() => openOrderDetail(order.id)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            router.push(`/dashboard/order/${order.id}`);
+                            openOrderDetail(order.id);
                           }
                         }}
-                        className="hover:bg-[var(--color-bg-secondary)] transition-colors cursor-pointer focus:outline-none focus-visible:bg-[var(--color-bg-secondary)]"
+                        className="group hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]"
                       >
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="text-[13px] font-medium text-[var(--color-text-primary)] tabular-nums">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <Link
+                            href={`/dashboard/order/${order.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[13.5px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink)] group-hover:text-[var(--dash-brand)] transition-colors block"
+                          >
                             {order.reference || order.id.slice(0, 8)}
-                          </span>
+                          </Link>
                           {order.invoice && (
                             <a
                               href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
                               onClick={(e) => e.stopPropagation()}
-                              className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors"
+                              className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors"
                               title="Download invoice PDF"
                             >
-                              <FileTextIcon className="w-3 h-3" />
-                              {order.invoice.number}
+                              <FileTextIcon
+                                className="w-3 h-3"
+                                strokeWidth={1.6}
+                              />
+                              <span>{order.invoice.number}</span>
                             </a>
                           )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <div className="flex flex-col">
-                            <span className="text-[13px] font-medium text-[var(--color-text-primary)]">
-                              {order.customer?.name || "Guest Checkout"}
-                            </span>
-                            <span className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] truncate max-w-[220px]">
+                              {order.customer?.name || "Guest checkout"}
+                            </p>
+                            <p className="text-[12px] tabular-nums text-[var(--dash-ink-tertiary)] mt-0.5 truncate max-w-[220px]">
                               {order.customer?.phone || "No phone provided"}
-                            </span>
+                            </p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] text-[10px] font-medium border ${
-                              STATUS_META[order.status]?.badge
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                              statusInfo?.badge ||
+                              "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
                             }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${STATUS_META[order.status]?.dot}`}
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                statusInfo?.dot || "bg-[var(--dash-ink-muted)]"
+                              }`}
                             />
-                            {STATUS_META[order.status]?.label || order.status}
+                            {statusInfo?.label || order.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-[13px] text-[var(--color-text-secondary)] tabular-nums">
-                          {order.itemsCount}
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span className="text-[13.5px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+                            {order.itemsCount}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-right">
-                          <span className="text-[13px] font-medium text-[var(--color-text-primary)] tabular-nums">
+
+                        <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                          <span className="text-[13.5px] font-medium tabular-nums text-[var(--dash-ink)]">
                             {formatCurrency(order.total)}
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-[12px] text-[var(--color-text-secondary)] tabular-nums">
-                          {new Date(order.createdAt).toLocaleDateString(
-                            "en-US",
-                            {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            },
-                          )}
+
+                        <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                          <span className="text-[12.5px] tabular-nums text-[var(--dash-ink-tertiary)]">
+                            {formatOrderDate(order.createdAt)}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 pr-4 text-right">
+                          <ChevronRightIcon
+                            className="w-4 h-4 text-[var(--dash-ink-muted)] group-hover:text-[var(--dash-ink)] transition-colors inline-block"
+                            strokeWidth={1.6}
+                          />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Compact Pagination */}
-          {!listLoading && orders.length > 0 && (
-            <div className="flex justify-between items-center px-4 py-2.5 border-t border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
-              <span className="text-[12px] text-[var(--color-text-muted)]">
-                Showing{" "}
-                <span className="font-medium text-[var(--color-text-primary)]">
-                  {startItem}
-                </span>{" "}
-                –{" "}
-                <span className="font-medium text-[var(--color-text-primary)]">
-                  {endItem}
-                </span>{" "}
-                of{" "}
-                <span className="font-medium text-[var(--color-text-primary)]">
-                  {total}
-                </span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                  disabled={page <= 1}
-                  className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white dark:bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-secondary)] dark:hover:bg-[var(--color-border-default)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
-                >
-                  Prev
-                </button>
-                <button
-                  onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                  disabled={page >= totalPages}
-                  className="px-2.5 py-1 border border-[var(--color-border-strong)] bg-white dark:bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-secondary)] dark:hover:bg-[var(--color-border-default)] text-[var(--color-text-primary)] rounded-[4px] text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
-                >
-                  Next
-                </button>
-              </div>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-      </div>
+
+            <CatalogPagination
+              selectId="orders-items-per-page"
+              page={page}
+              totalPages={totalPages}
+              totalItems={total}
+              itemsPerPage={itemsPerPage}
+              pageSizeOptions={[10, 20, 50]}
+              onPageChange={setPage}
+              onItemsPerPageChange={(newSize) => {
+                setItemsPerPage(newSize);
+                setPage(1);
+              }}
+            />
+          </>
+        )}
+      </section>
     </div>
   );
 };
-
-function formatTwelveMonths() {
-  const labels: string[] = [];
-  const now = new Date();
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleString("en-US", { month: "short", year: "2-digit" }));
-  }
-  return labels;
-}
 
 export default OrdersPage;

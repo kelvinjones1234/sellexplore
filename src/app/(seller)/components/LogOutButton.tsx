@@ -10,10 +10,10 @@ const LogoutButton = () => {
     <button
       type="button"
       onClick={handleLogout}
-      className="group flex items-center w-[190px] px-3 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+      className="group flex items-center gap-2.5 w-full px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--dash-ink-tertiary)] rounded-[10px] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.98] transition-[color,background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
     >
-      <LogOutIcon className="h-5 w-5 mr-3" />
-      Sign Out
+      <LogOutIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.6} />
+      <span>Sign Out</span>
     </button>
   );
 };

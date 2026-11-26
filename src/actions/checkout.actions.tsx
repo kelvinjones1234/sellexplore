@@ -16,6 +16,10 @@ import type {
   OrderResult,
 } from "@/src/templates/default-template/storefront/sections/checkout/types";
 import { sendWhatsAppOrderNotification } from "@/src/lib/whatsapp";
+import {
+  confirmPaymentFailure,
+  confirmPaymentSuccess,
+} from "@/src/lib/orders/order.service";
 
 async function getStoreId(storeSlug: string) {
   const store = await prisma.store.findUnique({
@@ -102,6 +106,9 @@ export async function applyCouponAction(
     if (!coupon.is_active || now < coupon.valid_from || now > coupon.valid_until) {
       throw new Error("This coupon has expired or is inactive.");
     }
+    if (coupon.usageLimit != null && coupon.usageCount >= coupon.usageLimit) {
+      throw new Error("This coupon has reached its usage limit.");
+    }
 
     return {
       id: coupon.id,
@@ -112,6 +119,8 @@ export async function applyCouponAction(
       discount_percentage: coupon.discount_percentage
         ? Number(coupon.discount_percentage)
         : null,
+      usage_limit: coupon.usageLimit ?? null,
+      usage_count: coupon.usageCount,
     };
   } catch (error) {
     console.error("applyCoupon", error);
@@ -160,6 +169,7 @@ export async function createOrderAction(payload: {
   recipientType?: string;
   orderNotes?: string;
   reference?: string;
+  paymentMethod?: "online" | "cash_on_delivery";
 }): Promise<OrderResult> {
   try {
     const {
@@ -171,6 +181,7 @@ export async function createOrderAction(payload: {
       recipientType,
       orderNotes,
       reference,
+      paymentMethod,
     } = payload;
 
     if (!storeSlug || !items?.length || !customerId) {
@@ -190,6 +201,7 @@ export async function createOrderAction(payload: {
           reference: existing.reference,
           status: existing.status,
           paymentStatus: existing.paymentStatus,
+          paymentMethod: existing.paymentMethod,
           subtotal: String(existing.subtotal),
           discount: String(existing.discount),
           deliveryFee: String(existing.deliveryFee),
@@ -231,9 +243,11 @@ export async function createOrderAction(payload: {
     });
 
     let discount = 0;
+    let appliedCouponId: string | null = null;
     if (couponId) {
-      // Re-validate on the server: only an active, in-window coupon may
-      // discount the order, even if the client passes a stale coupon id.
+      // Re-validate on the server: only an active, in-window coupon with
+      // remaining redemptions may discount the order, even if the client
+      // passes a stale coupon id.
       const now = new Date();
       const coupon = await prisma.coupon.findFirst({
         where: {
@@ -245,11 +259,18 @@ export async function createOrderAction(payload: {
         },
       });
       if (coupon) {
+        if (
+          coupon.usageLimit != null &&
+          coupon.usageCount >= coupon.usageLimit
+        ) {
+          throw new Error("This coupon has reached its usage limit.");
+        }
         if (coupon.discount_amount) {
           discount = Number(coupon.discount_amount);
         } else if (coupon.discount_percentage) {
           discount = (subtotal * Number(coupon.discount_percentage)) / 100;
         }
+        appliedCouponId = coupon.id;
       }
     }
 
@@ -260,6 +281,8 @@ export async function createOrderAction(payload: {
       : 0;
 
     const total = Math.max(0, subtotal - discount) + deliveryFee;
+
+    const isPod = (paymentMethod || "online") === "cash_on_delivery";
 
     const order = await prisma.$transaction(async (tx) => {
       // Decrement stock atomically, refusing to oversell.
@@ -280,7 +303,11 @@ export async function createOrderAction(payload: {
       const created = await tx.order.create({
         data: {
           reference: reference || null,
-          status: "pending",
+          // Online orders wait on payment (pending → abandoned via TTL); POD
+          // orders are paid at the door so they go straight to "needs a
+          // decision" so the seller can cancel or fulfill them.
+          status: isPod ? "processing" : "pending",
+          paymentMethod: paymentMethod || "online",
           recipientType: recipientType || "home",
           orderNotes: orderNotes || null,
           subtotal: subtotal.toFixed(2),
@@ -290,11 +317,20 @@ export async function createOrderAction(payload: {
           storeId,
           customerId,
           deliveryAreaId: deliveryAreaId || null,
-          couponId: couponId || null,
+          couponId: appliedCouponId,
           items: { create: orderItems },
         },
         include: { items: true },
       });
+
+      // Consume one redemption of the coupon inside the same transaction as
+      // the order, so an order that fails mid-way never burns a redemption.
+      if (appliedCouponId) {
+        await tx.coupon.update({
+          where: { id: appliedCouponId },
+          data: { usageCount: { increment: 1 } },
+        });
+      }
 
       if (created.reference) {
         // Link the payment transaction to the order inside the same
@@ -314,7 +350,7 @@ export async function createOrderAction(payload: {
       // Generate the canonical invoice for this order inside the same
       // transaction as the order insert, so the money snapshot and the invoice
       // are always consistent and no retry can produce a duplicate.
-      const invoice = await createInvoiceForOrder(tx, {
+      await createInvoiceForOrder(tx, {
         orderId: created.id,
         storeId,
         customerId,
@@ -349,6 +385,7 @@ export async function createOrderAction(payload: {
       reference: order.reference,
       status: order.status,
       paymentStatus: order.paymentStatus,
+      paymentMethod: order.paymentMethod,
       subtotal: String(order.subtotal),
       discount: String(order.discount),
       deliveryFee: String(order.deliveryFee),
@@ -394,17 +431,6 @@ export async function linkOrderToPaymentAction(
   }
 }
 
-async function restoreOrderStock(
-  items: { productId: string; quantity: number }[],
-) {
-  for (const item of items) {
-    await prisma.product.updateMany({
-      where: { id: item.productId },
-      data: { quantity: { increment: item.quantity } },
-    });
-  }
-}
-
 export async function verifyPaymentAction(
   reference: string,
 ): Promise<{ success: boolean }> {
@@ -418,7 +444,6 @@ export async function verifyPaymentAction(
         total: true,
         paymentStatus: true,
         status: true,
-        items: { select: { productId: true, quantity: true } },
       },
     });
 
@@ -452,71 +477,67 @@ export async function verifyPaymentAction(
     const amountMatches =
       Number.isFinite(chargedKobo) && chargedKobo === expectedKobo;
 
-    const success = isSuccess && amountMatches;
+    const chargedNaira = Number.isFinite(chargedKobo)
+      ? String(chargedKobo / 100)
+      : undefined;
+    const feesNaira = Number.isFinite(Number(data?.data?.fees))
+      ? String(Number(data.data.fees) / 100)
+      : undefined;
 
     if (isSuccess && !amountMatches) {
       // Money moved at Paystack but not for this order's total — record the
-      // real charge, keep the order unpaid, and surface it to the seller.
-      await prisma.paymentTransaction.updateMany({
-        where: { reference },
-        data: {
-          status: "failed",
-          amount: data?.data?.amount ? String(data.data.amount / 100) : undefined,
-          fees: data?.data?.fees ? String(data.data.fees / 100) : undefined,
-        },
+      // real charge as failed, keep the order unpaid, release its stock, and
+      // surface it to the seller.
+      await confirmPaymentFailure({
+        orderId: order.id,
+        reference,
+        amount: chargedNaira,
+        fees: feesNaira,
       });
       throw new Error(
         "Payment amount did not match the order total. The store has been notified.",
       );
     }
 
-    const wasPending = order.paymentStatus === "pending";
+    if (isSuccess) {
+      // Money confirmed at Paystack and the amount matches: mark the order +
+      // transaction paid in one idempotent transaction.
+      await confirmPaymentSuccess({
+        orderId: order.id,
+        reference,
+        amount: chargedNaira,
+        fees: feesNaira,
+        paidAt: data?.data?.paid_at ? new Date(data.data.paid_at) : new Date(),
+      });
 
-    await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: success ? "paid" : "failed",
-        status: success ? "processing" : "pending",
-      },
-    });
-
-    await prisma.paymentTransaction.updateMany({
-      where: { reference },
-      data: {
-        status: success ? "success" : "failed",
-        paidAt: success ? new Date() : null,
-        amount: data?.data?.amount ? String(data.data.amount / 100) : undefined,
-        fees: data?.data?.fees
-          ? String(data.data.fees / 100)
-          : undefined,
-      },
-    });
-
-    // Keep the canonical invoice in lockstep with the confirmed payment
-    // (idempotent; delivers the invoice email exactly once on success).
-    if (success) {
+      // Keep the canonical invoice in lockstep with the confirmed payment
+      // (idempotent; delivers the invoice email exactly once on success).
       await syncInvoiceAfterPayment(order.id).catch((error) => {
         console.error("invoice sync after payment failed", {
           orderId: order.id,
           error,
         });
       });
-    } else {
-      await syncInvoiceForOrderStatus(order.id).catch((error) => {
-        console.error("invoice status sync failed", {
-          orderId: order.id,
-          error,
-        });
+
+      return { success: true };
+    }
+
+    // Payment failed or was abandoned — mark it failed, release the reserved
+    // stock + coupon use exactly once, and keep the invoice lifecycle in sync.
+    await confirmPaymentFailure({
+      orderId: order.id,
+      reference,
+      amount: chargedNaira,
+      fees: feesNaira,
+    });
+    await syncInvoiceForOrderStatus(order.id).catch((error) => {
+      console.error("invoice status sync failed", {
+        orderId: order.id,
+        error,
       });
-    }
+    });
 
-    if (!success && wasPending) {
-      // Payment failed or was abandoned — release the reserved stock exactly
-      // once, so it can be resold.
-      await restoreOrderStock(order.items);
-    }
-
-    return { success };
+    return { success: false };
   } catch (error) {
     console.error("verifyPayment", error);
     throw new Error(errorMessage(error, "Payment verification failed."));

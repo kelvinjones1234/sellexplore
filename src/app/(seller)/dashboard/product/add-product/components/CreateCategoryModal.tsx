@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Loader2Icon, PlusIcon, XIcon } from "@/src/components/icons";
+import React, { useEffect, useMemo, useState } from "react";
+import { ImageIcon, XCircleIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { createCategoryAction } from "@/src/actions/category.actions";
+import { CatalogModal } from "../../components/CatalogPrimitives";
 
 export interface CreateCategoryModalProps {
   isOpen: boolean;
@@ -23,22 +24,32 @@ export default function CreateCategoryModal({
     name?: string;
     image?: string;
   }>({});
-  const [serverAlert, setServerAlert] = useState<{
-    isOpen: boolean;
-    type: "success" | "error";
-    message: string;
-  }>({ isOpen: false, type: "success", message: "" });
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  // Reset state when modal opens/closes
+  const previewUrl = useMemo(
+    () => (image ? URL.createObjectURL(image) : null),
+    [image],
+  );
+
   useEffect(() => {
-    if (!isOpen) {
-      setName("");
-      setImage(null);
-      setIsLoading(false);
-      setFieldErrors({});
-      setServerAlert({ isOpen: false, type: "success", message: "" });
-    }
-  }, [isOpen]);
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const resetState = () => {
+    setName("");
+    setImage(null);
+    setIsLoading(false);
+    setFieldErrors({});
+    setServerError(null);
+  };
+
+  const handleClose = () => {
+    if (isLoading) return;
+    resetState();
+    onClose();
+  };
 
   const validateFields = () => {
     const errors: { name?: string; image?: string } = {};
@@ -53,16 +64,14 @@ export default function CreateCategoryModal({
 
     const errors = validateFields();
     setFieldErrors(errors);
-
     if (Object.keys(errors).length > 0) return;
 
     setIsLoading(true);
-    setServerAlert({ isOpen: false, type: "success", message: "" });
+    setServerError(null);
 
     try {
       let imageUrl: string | null = null;
 
-      // 1. Upload the image first if one was selected
       if (image) {
         const formData = new FormData();
         formData.append("file", image);
@@ -82,34 +91,20 @@ export default function CreateCategoryModal({
         }
       }
 
-      // 2. Pass the returned image URL to the database action
       const result = await createCategoryAction({ name, imageUrl });
 
       if (!result.success || !result.category) {
         throw new Error(result.error || "Failed to create category");
       }
 
-      setServerAlert({
-        isOpen: true,
-        type: "success",
-        message: "Category created successfully!",
-      });
-
-      // 3. Complete the submission
       onSubmit(result.category.name, image);
-
-      setName("");
-      setImage(null);
-      setFieldErrors({});
+      resetState();
       onClose();
     } catch (error: unknown) {
-      setServerAlert({
-        isOpen: true,
-        type: "error",
-        message:
-          (error instanceof Error ? error.message : null) ||
+      setServerError(
+        (error instanceof Error ? error.message : null) ||
           "An error occurred while saving",
-      });
+      );
     } finally {
       setIsLoading(false);
     }
@@ -137,140 +132,124 @@ export default function CreateCategoryModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <>
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50 text-[var(--color-text-secondary)] flex items-center justify-center z-50"
-        role="dialog"
-        aria-labelledby="modal-title"
-        aria-modal="true"
+    <CatalogModal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="New category"
+      subtitle="Add a category to group your products."
+      maxWidth="sm"
+      zIndexClass="z-[60]"
+      disableClose={isLoading}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={handleClose}
+            disabled={isLoading}
+            className="dash-btn-secondary h-9 px-4 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="create-category-modal-form"
+            disabled={isLoading}
+            className="dash-btn-primary shadow-none h-9 px-4 disabled:opacity-60"
+          >
+            {isLoading ? "Creating..." : "Create category"}
+          </button>
+        </>
+      }
+    >
+      <form
+        id="create-category-modal-form"
+        onSubmit={handleSubmit}
+        className="space-y-4"
       >
-        <div className="bg-[var(--color-bg-surface)] rounded-2xl shadow-lg w-11/12 max-w-md max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95">
-          <div className="flex-shrink-0 justify-between items-center p-6 border-b border-[var(--color-border-strong)]">
-            <div className="flex justify-between items-center">
-              <h2
-                id="modal-title"
-                className="text-md font-semibold text-[var(--color-text-primary)]"
-              >
-                Create New Category
-              </h2>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
-                aria-label="Close modal"
-                disabled={isLoading}
-              >
-                <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
-              </button>
-            </div>
-
-            {serverAlert.isOpen && (
-              <div
-                className={`mt-4 p-3 rounded-lg text-sm ${
-                  serverAlert.type === "success"
-                    ? "bg-[var(--color-success)]/10 text-[var(--color-success)]"
-                    : "bg-[var(--color-danger)]/10 text-[var(--color-danger)]"
-                }`}
-              >
-                {serverAlert.message}
-              </div>
-            )}
+        {serverError && (
+          <div className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger)]/20 text-[12.5px] text-[var(--dash-danger)]">
+            {serverError}
           </div>
+        )}
 
-          <div className="flex-1 overflow-y-auto px-6 py-4">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="relative">
-                <FloatingLabelInput
-                  type="text"
-                  name="Category name"
-                  placeholder="Category name e.g., Electronics"
-                  error={fieldErrors.name}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                  }}
+        <FloatingLabelInput
+          id="new-category-name"
+          type="text"
+          name="Category name"
+          placeholder="Category name"
+          aria-required="true"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+          }}
+          error={fieldErrors.name}
+        />
+
+        <div className="space-y-1.5">
+          <span className="block text-[12.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink-secondary)]">
+            Cover image (optional)
+          </span>
+          <div className="flex items-center gap-3.5 p-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <label className="relative shrink-0 w-14 h-14 flex items-center justify-center rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] overflow-hidden cursor-pointer hover:border-[var(--dash-brand)] transition-colors">
+              {previewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt="Category preview"
+                  className="w-full h-full object-cover"
                 />
-              </div>
+              ) : (
+                <ImageIcon
+                  className="w-5 h-5 text-[var(--dash-ink-muted)]"
+                  strokeWidth={1.6}
+                />
+              )}
+              <input
+                id="category-image"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+                disabled={isLoading}
+              />
+            </label>
 
-              <div className="relative">
-                <div
-                  className={`w-full border-2 border-dashed hover:border-[var(--color-brand-primary)] rounded-xl flex items-center justify-center ${
-                    fieldErrors.image
-                      ? "border-[var(--color-danger)]"
-                      : "border-[var(--color-border-default)] text-[var(--color-text-muted)]"
-                  }`}
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-medium text-[var(--dash-ink)] truncate">
+                {image ? image.name : "No image selected"}
+              </p>
+              <div className="flex items-center gap-3 mt-1">
+                <label
+                  htmlFor="category-image"
+                  className="text-[12px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] cursor-pointer"
                 >
-                  <label
-                    htmlFor="category-image"
-                    className="relative flex flex-col items-center justify-center w-full h-32 rounded-lg cursor-pointer hover:bg-[var(--color-bg-secondary)] transition"
+                  {image ? "Replace" : "Upload image"}
+                </label>
+                {image && (
+                  <button
+                    type="button"
+                    onClick={() => setImage(null)}
+                    className="text-[12px] font-medium text-[var(--dash-danger)] hover:opacity-80 inline-flex items-center gap-1"
                   >
-                    {image ? (
-                      <img
-                        src={URL.createObjectURL(image)}
-                        alt="Category preview"
-                        className="absolute inset-0 w-full h-full object-cover rounded-lg"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-[var(--color-text-muted)]">
-                        <PlusIcon className="w-8 h-8 mb-2" />
-                        <p className="text-sm">
-                          <span className="font-semibold">Click to upload</span>{" "}
-                          or drag and drop
-                        </p>
-                        <p className="text-xs">PNG, JPG, GIF (MAX. 5MB)</p>
-                      </div>
-                    )}
-                    <input
-                      id="category-image"
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleImageChange}
-                      disabled={isLoading}
-                    />
-                  </label>
-                </div>
-                {fieldErrors.image && (
-                  <p className="mt-1 text-sm text-[var(--color-danger)]">
-                    {fieldErrors.image}
-                  </p>
+                    <XCircleIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>Remove</span>
+                  </button>
                 )}
               </div>
-
-              <div className="flex justify-end gap-4 mt-6">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 bg-[var(--color-bg-secondary)] hover:bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] rounded-lg text-sm transition cursor-pointer"
-                  aria-label="Cancel"
-                  disabled={isLoading}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] transition disabled:opacity-50 flex items-center"
-                  aria-label="Create category"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2Icon className="animate-spin -ml-1 mr-2 h-4 w-4 text-[var(--color-on-brand)]" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create Category"
-                  )}
-                </button>
-              </div>
-            </form>
+              <p className="text-[11px] text-[var(--dash-ink-muted)] mt-0.5">
+                PNG, JPG, GIF up to 5MB
+              </p>
+            </div>
           </div>
+          {fieldErrors.image && (
+            <p className="text-[12px] text-[var(--dash-danger)]">
+              {fieldErrors.image}
+            </p>
+          )}
         </div>
-      </div>
-    </>
+      </form>
+    </CatalogModal>
   );
 }

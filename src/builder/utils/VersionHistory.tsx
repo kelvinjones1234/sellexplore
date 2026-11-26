@@ -116,11 +116,7 @@ export default function VersionHistory() {
                   className="p-2 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/10 transition-colors shrink-0 disabled:opacity-50"
                   title="Restore this version"
                 >
-                  {restoringId === version.id ? (
-                    <span className="block w-3.5 h-3.5 border-2 border-[var(--color-border-strong)] border-t-[var(--color-brand-primary)] rounded-full animate-spin" />
-                  ) : (
-                    <ClockIcon className="w-4 h-4" />
-                  )}
+                  <ClockIcon className="w-4 h-4" />
                 </button>
               </div>
             ))}

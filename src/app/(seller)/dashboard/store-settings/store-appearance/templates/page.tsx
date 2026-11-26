@@ -1,16 +1,45 @@
-
 import { getActiveTemplatesAction } from "@/src/actions/templates.actions";
+import { requireSessionOrRedirect } from "@/src/lib/auth";
+import { prisma } from "@/src/lib/prisma";
 import TemplateGallery from "./components/TemplateGallery";
 
-export default async function TemplatesPage() {
-  // Fetch data on the server
-  const response = await getActiveTemplatesAction();
-  const templates = response.success ? response.data : [];
+async function getActiveTemplateKey(): Promise<string | null> {
+  const session = await requireSessionOrRedirect({ role: "SELLER" });
 
-  // Pass the data to the interactive client component
+  try {
+    const store = session.user.storeId
+      ? await prisma.store.findFirst({
+          where: { id: session.user.storeId, ownerId: session.user.id },
+          select: { configuration: { select: { templateId: true } } },
+        })
+      : await prisma.store.findFirst({
+          where: { ownerId: session.user.id },
+          select: { configuration: { select: { templateId: true } } },
+        });
+
+    return store?.configuration?.templateId ?? null;
+  } catch (error) {
+    console.error("Failed to resolve active store template:", error);
+    return null;
+  }
+}
+
+export default async function TemplatesPage() {
+  const [response, activeTemplateKey] = await Promise.all([
+    getActiveTemplatesAction(),
+    getActiveTemplateKey(),
+  ]);
+
+  const templates = response.success ? response.data : [];
+  const initialError = response.success
+    ? null
+    : response.error || "Failed to load templates.";
+
   return (
-    <main>
-      <TemplateGallery initialTemplates={templates} />
-    </main>
+    <TemplateGallery
+      initialTemplates={templates}
+      initialError={initialError}
+      activeTemplateKey={activeTemplateKey}
+    />
   );
 }

@@ -1,17 +1,33 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ArrowUpRightIcon } from "@/src/components/icons";
 import Link from "next/link";
-import { resolveTextStyles, resolveSpatialStyles, resolveContent, MobileLayoutStyles } from "../../shared/layoutUtils";
-import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import {
+  resolveTextStyles,
+  resolveSpatialStyles,
+  resolveStoreHref,
+  normalizeBackgroundAnimation,
+  paddingYClass,
+  MobileLayoutStyles,
+} from "../../shared/layoutUtils";
+import { DecoupledNode } from "../../shared/DecoupledNode";
+import { StorefrontIcon } from "../../shared/StorefrontIcon";
+import {
+  useResolvedContent,
+  useScaledTextStyle,
+} from "../../shared/useScaledTextStyle";
+import { renderOverlay } from "../../shared/overlayPresets";
 import type { CardItem } from "../../shared/types";
 
 /* =======================
    TYPES & INTERFACES
 ======================= */
 export interface ItemsGroupUIProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layout?: any;
+  storeSlug?: string;
+  paddingY?: string;
+  backgroundColor?: string;
   allItems?: CardItem;
   featuredItems?: CardItem;
   recentItems?: CardItem;
@@ -52,45 +68,11 @@ const DEFAULT_RECENT: CardItem = {
   href: "/collections/recent",
 };
 
-// --- Local Overlay Presets (mirrors ItemsGroupCanvas) ---
-const OVERLAY_PRESETS = {
-  "frosted-glass": (
-    <>
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[8px] z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 z-10 pointer-events-none" />
-    </>
-  ),
-  "classic-noir": (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "warm-cinematic": (
-    <>
-      <div className="absolute inset-0 bg-amber-950/30 mix-blend-multiply z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "accent-glow": (accentGradient: string) => (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div className={`absolute inset-0 bg-gradient-to-t ${accentGradient} opacity-20 mix-blend-overlay z-10 pointer-events-none`} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 z-10 pointer-events-none" />
-    </>
-  ),
-  subtle: (
-    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 pointer-events-none" />
-  ),
-};
-
-type OverlayType = keyof typeof OVERLAY_PRESETS;
-
-/* =======================
-   MAIN PUBLIC COMPONENT
-======================= */
 export default function ItemsGroupUI({
   layout,
+  storeSlug,
+  paddingY = "normal",
+  backgroundColor,
   allItems = DEFAULT_ALL_ITEMS,
   featuredItems = DEFAULT_FEATURED,
   recentItems = DEFAULT_RECENT,
@@ -101,15 +83,54 @@ export default function ItemsGroupUI({
 }: ItemsGroupUIProps) {
   return (
     <div
-      className="w-full max-w-[1200px] mx-auto p-4"
-      style={{ fontFamily: "var(--font-body, inherit)" }}
+      className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+      style={{
+        fontFamily: "var(--font-body, inherit)",
+        backgroundColor: backgroundColor || undefined,
+      }}
     >
       {/* Unified Responsive Bento Grid Layout */}
       <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
-        <Card item={allItems} id="items-group-all" isLarge layout={layout} styles={{ titleTextColor, titleFontFamily, countTextColor, countFontFamily }} />
+        <Card
+          item={allItems}
+          id="items-group-all"
+          isLarge
+          layout={layout}
+          storeSlug={storeSlug}
+          styles={{
+            titleTextColor,
+            titleFontFamily,
+            countTextColor,
+            countFontFamily,
+          }}
+        />
         <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
-          <Card item={featuredItems} id="items-group-featured" isMedium layout={layout} styles={{ titleTextColor, titleFontFamily, countTextColor, countFontFamily }} />
-          <Card item={recentItems} id="items-group-recent" isMedium layout={layout} styles={{ titleTextColor, titleFontFamily, countTextColor, countFontFamily }} />
+          <Card
+            item={featuredItems}
+            id="items-group-featured"
+            isMedium
+            layout={layout}
+            storeSlug={storeSlug}
+            styles={{
+              titleTextColor,
+              titleFontFamily,
+              countTextColor,
+              countFontFamily,
+            }}
+          />
+          <Card
+            item={recentItems}
+            id="items-group-recent"
+            isMedium
+            layout={layout}
+            storeSlug={storeSlug}
+            styles={{
+              titleTextColor,
+              titleFontFamily,
+              countTextColor,
+              countFontFamily,
+            }}
+          />
         </div>
       </div>
       <MobileLayoutStyles
@@ -120,10 +141,13 @@ export default function ItemsGroupUI({
           "items-group-recent",
           "items-group-all-title",
           "items-group-all-count",
+          "items-group-all-icon",
           "items-group-featured-title",
           "items-group-featured-count",
+          "items-group-featured-icon",
           "items-group-recent-title",
           "items-group-recent-count",
+          "items-group-recent-icon",
         ]}
       />
     </div>
@@ -137,14 +161,16 @@ const Card = ({
   item,
   id,
   layout,
-  isSmall,
+  storeSlug,
   isMedium,
   isLarge,
   styles,
 }: {
   item: CardItem;
   id: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layout: any;
+  storeSlug?: string;
   isSmall?: boolean;
   isMedium?: boolean;
   isLarge?: boolean;
@@ -158,8 +184,9 @@ const Card = ({
   const sizeClasses = isLarge
     ? {
         wrapper: "h-64 @md:h-80 @lg:h-full",
-        icon: "w-10 h-10 top-3 right-3 @lg:w-16 @lg:h-16 @lg:top-6 @lg:right-6",
-        iconSvg: "w-4 h-4 @lg:w-6 @lg:h-6",
+        iconPos: "top-3 right-3 @lg:top-6 @lg:right-6",
+        iconDefaultSize: 22,
+        iconDefaultPadding: 14,
         padding: "p-4 @md:p-6 @lg:p-10",
         title: "text-2xl @md:text-3xl @lg:text-5xl",
         count: "text-[10px] @lg:text-sm",
@@ -167,34 +194,50 @@ const Card = ({
     : isMedium
       ? {
           wrapper: "h-52 @md:h-60 @lg:h-[calc(50%-0.75rem)] @lg:min-h-[288px]",
-          icon: "w-10 h-10 top-3 right-3 @lg:w-12 @lg:h-12 @lg:top-4 @lg:right-4",
-          iconSvg: "w-4 h-4 @lg:w-5 @lg:h-5",
+          iconPos: "top-3 right-3 @lg:top-4 @lg:right-4",
+          iconDefaultSize: 18,
+          iconDefaultPadding: 11,
           padding: "p-4 @lg:p-6",
           title: "text-lg @lg:text-2xl",
           count: "text-[10px] @lg:text-xs",
         }
       : {
           wrapper: "h-52 @md:h-60",
-          icon: "w-10 h-10 top-3 right-3",
-          iconSvg: "w-4 h-4",
+          iconPos: "top-3 right-3",
+          iconDefaultSize: 16,
+          iconDefaultPadding: 10,
           padding: "p-4",
           title: "text-lg",
           count: "text-[10px]",
         };
 
+  const cardSectionProps = layout?.sectionProps?.[id] || {};
   const imageUrl =
     item.image ||
     "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80";
-  const targetHref = item.href || "#";
+  const targetHref = resolveStoreHref(
+    storeSlug,
+    cardSectionProps.href || item.href,
+    "/categories",
+  );
 
   const images =
-    item.backgroundImages && item.backgroundImages.length > 0
-      ? item.backgroundImages
-      : [imageUrl];
+    Array.isArray(cardSectionProps.backgroundImages) &&
+    cardSectionProps.backgroundImages.length > 0
+      ? cardSectionProps.backgroundImages
+      : cardSectionProps.backgroundImage
+        ? [cardSectionProps.backgroundImage]
+        : item.backgroundImages && item.backgroundImages.length > 0
+          ? item.backgroundImages
+          : [imageUrl];
 
-  const activeOverlayStyle = layout?.sectionProps?.[id]?.overlayStyle as
-    | OverlayType
-    | undefined;
+  const activeOverlayStyle = cardSectionProps.overlayStyle as string | undefined;
+  const animationStyle = normalizeBackgroundAnimation(
+    cardSectionProps.backgroundAnimation ?? item.backgroundAnimation,
+    "crossfade",
+  );
+  const resolvedCount = useResolvedContent(layout, `${id}-count`, item.count);
+  const resolvedTitle = useResolvedContent(layout, `${id}-title`, item.title);
 
   const { ref: countRef, style: countStyle } = useScaledTextStyle(
     layout,
@@ -232,29 +275,30 @@ const Card = ({
   );
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
 
   useEffect(() => {
-    if (images.length <= 1 || item.backgroundAnimation === "none") return;
+    if (images.length <= 1 || animationStyle === "none") return;
     const timer = setInterval(
       () => setCurrentIndex((prev) => (prev + 1) % images.length),
       5000,
     );
     return () => clearInterval(timer);
-  }, [images.length, item.backgroundAnimation]);
+  }, [images.length, animationStyle]);
 
   return (
     <div className="h-full">
       <Link
         href={targetHref}
         data-layout-node={id}
-        className="group relative block h-full rounded-[2rem] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-all duration-200 hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+        className="group relative block h-full rounded-[var(--radius-storefront,24px)] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 hover:ring-2 hover:ring-[var(--color-brand-primary)]"
       >
         <div className={`relative ${sizeClasses.wrapper} w-full`}>
           {/* Images (supports slideshows/ken-burns selected in the builder) */}
           <div className="absolute inset-0 bg-black pointer-events-none">
             {images.map((img: string, idx: number) => {
-              const isActive = idx === currentIndex;
-              const isKenBurns = item.backgroundAnimation === "ken-burns";
+              const isActive = idx === safeIndex;
+              const isKenBurns = animationStyle === "ken-burns";
               const isAnimated = images.length > 1 || isKenBurns;
 
               let imgClass =
@@ -288,40 +332,109 @@ const Card = ({
           </div>
 
           {/* Dynamic overlays + permanent base gradient for text legibility */}
-          {activeOverlayStyle ? (
-            activeOverlayStyle === "accent-glow"
-              ? OVERLAY_PRESETS["accent-glow"](
+          {activeOverlayStyle
+            ? renderOverlay(activeOverlayStyle, {
+                accentGradient:
                   "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-                )
-              : OVERLAY_PRESETS[activeOverlayStyle]
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
-          )}
+                opacity: cardSectionProps?.overlayOpacity,
+              })
+            : (
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
+            )}
 
-          <div className={`absolute bg-white text-black rounded-full flex items-center justify-center shadow-lg transition-all duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45 z-20 ${sizeClasses.icon}`}>
-            <ArrowUpRightIcon className={sizeClasses.iconSvg} />
+          <div className={`absolute z-20 ${sizeClasses.iconPos}`}>
+            <StorefrontIcon
+              layout={layout}
+              id={`${id}-icon`}
+              defaults={{
+                name: "arrow-up-right",
+                size: sizeClasses.iconDefaultSize,
+                padding: sizeClasses.iconDefaultPadding,
+                borderRadius: "9999px",
+              }}
+              className="bg-white text-black shadow-lg transition-[background-color,color,transform] duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45"
+            />
           </div>
 
           <div
             className={`absolute bottom-0 left-0 right-0 z-20 ${sizeClasses.padding}`}
           >
-            <p
-              data-layout-node={`${id}-count`}
-              ref={countRef}
-              className={`font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block w-full`}
-              style={countStyle}
+            <DecoupledNode
+              hidden={Boolean(layout?.isHidden?.[`${id}-count`])}
+              display="block"
+              wrapperClassName="mb-2"
+              placeholder={
+                <p
+                  className={`font-bold uppercase tracking-[0.2em] ${sizeClasses.count} block w-full`}
+                  style={{
+                    fontFamily: countStyle.fontFamily,
+                    fontWeight: countStyle.fontWeight,
+                    fontStyle: countStyle.fontStyle,
+                    textTransform: countStyle.textTransform,
+                    lineHeight: countStyle.lineHeight,
+                    letterSpacing: countStyle.letterSpacing,
+                    fontSize: countStyle.fontSize,
+                  }}
+                >
+                  {resolvedCount || "\u00A0"}
+                </p>
+              }
             >
-              {resolveContent(layout, `${id}-count`, item.count)}
-            </p>
-            <h3
-              data-layout-node={`${id}-title`}
-              ref={titleRef}
-              className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block w-full`}
-              style={titleStyle}
+              <p
+                data-layout-node={`${id}-count`}
+                ref={countRef}
+                className={`font-bold uppercase tracking-[0.2em] ${sizeClasses.count} block`}
+                style={{
+                  ...countStyle,
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: countStyle.width ?? "100%",
+                  minHeight: countStyle.height,
+                  margin: 0,
+                }}
+              >
+                {resolvedCount}
+              </p>
+            </DecoupledNode>
+            <DecoupledNode
+              hidden={Boolean(layout?.isHidden?.[`${id}-title`])}
+              display="block"
+              placeholder={
+                <h3
+                  className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block w-full`}
+                  style={{
+                    fontFamily: titleStyle.fontFamily,
+                    fontWeight: titleStyle.fontWeight,
+                    fontStyle: titleStyle.fontStyle,
+                    textTransform: titleStyle.textTransform,
+                    lineHeight: titleStyle.lineHeight,
+                    letterSpacing: titleStyle.letterSpacing,
+                    fontSize: titleStyle.fontSize,
+                  }}
+                >
+                  {resolvedTitle || "\u00A0"}
+                </h3>
+              }
             >
-              {resolveContent(layout, `${id}-title`, item.title)}
-            </h3>
-            <div className="mt-4 h-[1px] w-0 bg-white/40 transition-all duration-700 ease-in-out group-hover:w-full" />
+              <h3
+                data-layout-node={`${id}-title`}
+                ref={titleRef}
+                className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
+                style={{
+                  ...titleStyle,
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: titleStyle.width ?? "100%",
+                  minHeight: titleStyle.height,
+                  margin: 0,
+                }}
+              >
+                {resolvedTitle}
+              </h3>
+            </DecoupledNode>
+            <div className="mt-4 h-[1px] w-0 bg-white/40 transition-[width] duration-700 ease-in-out group-hover:w-full" />
           </div>
         </div>
       </Link>

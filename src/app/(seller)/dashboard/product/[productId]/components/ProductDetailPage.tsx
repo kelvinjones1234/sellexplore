@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowLeftIcon,
   CalendarIcon,
   CheckCircle2Icon,
   CircleOffIcon,
@@ -17,6 +16,7 @@ import {
   TagIcon,
   Trash2Icon,
 } from "@/src/components/icons";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import {
   deleteProductAction,
   getProductByIdAction,
@@ -321,57 +321,49 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
   const isLowStock = qty > 0 && qty <= 5;
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Breadcrumb + Header */}
-      <div className="space-y-3">
-        <Link
-          href="/dashboard/product"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] transition-colors"
-        >
-          <ArrowLeftIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          <span>Products</span>
-        </Link>
-
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="dash-title truncate">{product.name}</h1>
-
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              {product.category?.name && (
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] bg-[var(--dash-surface)] border border-[var(--dash-border)] rounded-full px-2.5 py-0.5">
-                  <TagIcon
-                    className="w-3 h-3 text-[var(--dash-brand)]"
-                    strokeWidth={1.75}
-                  />
-                  {product.category.name}
-                </span>
-              )}
-
-              <span
-                className={`inline-flex items-center gap-1.5 text-[12px] font-medium rounded-full px-2.5 py-0.5 ${
-                  isAvailable
-                    ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]"
-                    : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20"
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isAvailable
-                      ? "bg-[var(--dash-success)]"
-                      : "bg-[var(--dash-danger)]"
-                  }`}
+    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title={product.name}
+        backHref="/dashboard/product"
+        backLabel="Back to products"
+        stackActionsOnMobile
+        meta={
+          <div className="flex items-center gap-2 flex-wrap">
+            {product.category?.name && (
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] bg-[var(--dash-surface)] border border-[var(--dash-border)] rounded-full px-2.5 py-0.5">
+                <TagIcon
+                  className="w-3 h-3 text-[var(--dash-brand)]"
+                  strokeWidth={1.75}
                 />
-                {isAvailable ? "Available" : "Unavailable"}
+                {product.category.name}
               </span>
+            )}
 
-              <span className="text-[12px] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1">
-                <CalendarIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                Added {formatDate(product.createdAt)}
-              </span>
-            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 text-[12px] font-medium rounded-full px-2.5 py-0.5 ${
+                isAvailable
+                  ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]"
+                  : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isAvailable
+                    ? "bg-[var(--dash-success)]"
+                    : "bg-[var(--dash-danger)]"
+                }`}
+              />
+              {isAvailable ? "Available" : "Unavailable"}
+            </span>
+
+            <span className="text-[12px] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1">
+              <CalendarIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              Added {formatDate(product.createdAt)}
+            </span>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+        }
+        actions={
+          <>
             <button
               type="button"
               onClick={() => setIsEditModalOpen(true)}
@@ -391,9 +383,9 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
               <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>Delete</span>
             </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* 12-Column Asymmetric Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">

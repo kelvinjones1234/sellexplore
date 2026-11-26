@@ -2,8 +2,12 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, HeartIcon } from "@/src/components/icons";
-import ProductCardCanvas from "./ProductCardCanvas";
+import ProductCardCanvas, { type CanvasCardProduct } from "./ProductCardCanvas";
 import EditableText from "@/src/builder/EditableText";
+import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { gridColsClass, paddingYClass } from "../../shared/layoutUtils";
+import { mapCategory, mapProduct, categoryFilterOptions } from "../../shared/catalog";
 
 // --- TYPES & MOCK DATA ---
 interface MockProduct {
@@ -71,6 +75,8 @@ interface FeaturedCanvasProps {
   categories?: typeof MOCK_CATEGORIES;
 }
 
+const EMPTY_SEC_PROPS: Record<string, unknown> = {};
+
 /* =======================
    MAIN CANVAS COMPONENT
 ======================= */
@@ -81,69 +87,147 @@ const FeaturedCanvas = ({
   const [selectedCategory, setSelectedCategory] = useState<string | number>(
     "all",
   );
+  const sectionProps = useBuilderStore(
+    (s) => s.sectionProps["featured-1"] || EMPTY_SEC_PROPS,
+  );
+  const storeCatalog = useBuilderStore((s) => s.storeCatalog);
+  const previewDataMode = useBuilderStore((s) => s.previewDataMode);
+
+  const isLive =
+    previewDataMode === "live" && Boolean(storeCatalog?.products?.length);
+
+  const resolvedProducts: CanvasCardProduct[] = isLive
+    ? (storeCatalog!.featuredProducts.length > 0
+        ? storeCatalog!.featuredProducts
+        : storeCatalog!.products
+      )
+        .map(mapProduct)
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          discount_price: p.discount_price,
+          image: p.image,
+          category: p.category,
+        }))
+    : products;
+
+  const resolvedHotDeals: CanvasCardProduct[] = isLive
+    ? storeCatalog!.hotDeals.map(mapProduct).map((p) => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        discount_price: p.discount_price,
+        image: p.image,
+        category: p.category,
+      }))
+    : MOCK_PRODUCTS.filter((p) => p.discount_price != null);
+
+  const resolvedCategories = isLive
+    ? categoryFilterOptions(storeCatalog!.categories.map(mapCategory))
+    : categories;
+
+  const columns = Number(sectionProps.columns ?? 5);
+  const paddingY = (sectionProps.paddingY as string | undefined) || "normal";
+  const showCategoryFilter = sectionProps.showCategoryFilter !== false;
+  const showHotDeals = sectionProps.showHotDeals !== false;
+  const bgColor = (sectionProps.backgroundColor as string | undefined) || "#ffffff";
 
   // Optional: Filter products based on selected category
-  const filteredProducts = products.filter((product) => {
+  const filteredProducts = resolvedProducts.filter((product) => {
     if (selectedCategory === "all") return true;
     return product.category === selectedCategory;
   });
 
   // Empty State
-  if (!products || products.length === 0) {
+  if (!resolvedProducts || resolvedProducts.length === 0) {
     return (
-      <div
-        className="w-full max-w-[1200px] mx-auto p-4"
-        style={{ fontFamily: "var(--font-body, inherit)" }}
-      >
-        <div className="text-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
-          <div className="text-[#9ca3af] mb-3 flex justify-center">
-            <HeartIcon className="w-16 h-16 opacity-50" />
+      <CanvasSectionWrapper sectionId="featured-1" pageId="home">
+        <div
+          className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+          style={{
+            fontFamily: "var(--font-body, inherit)",
+            backgroundColor: bgColor,
+          }}
+        >
+          <div className="text-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
+            <div className="text-[#9ca3af] mb-3 flex justify-center">
+              <HeartIcon className="w-16 h-16 opacity-50" />
+            </div>
+            <p className="text-[#4b5563] text-lg font-medium">
+              No featured products available
+            </p>
           </div>
-          <p className="text-[#4b5563] text-lg font-medium">
-            No featured products available
-          </p>
         </div>
-      </div>
+      </CanvasSectionWrapper>
     );
   }
 
   return (
-    <div
-      className="w-full max-w-[1200px] mx-auto p-4 relative bg-white"
-      // Apply the global body font to the main wrapper so children inherit it
-      style={{ fontFamily: "var(--font-body, inherit)" }}
-    >
-      {/* Header */}
-      <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
-        <EditableText
-          id="featured-1-title"
-          as="h2"
-          defaultText="Featured Items"
-          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-          resizable={true}
-          minWidth={120}
-          maxWidth={400}
-        />
+    <CanvasSectionWrapper sectionId="featured-1" pageId="home">
+      <div
+        className={`w-full max-w-[1200px] mx-auto px-4 relative ${paddingYClass(paddingY)} space-y-12`}
+        style={{
+          fontFamily: "var(--font-body, inherit)",
+          backgroundColor: bgColor,
+        }}
+      >
+        <div>
+          {/* Header */}
+          <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
+            <EditableText
+              id="featured-1-title"
+              as="h2"
+              defaultText="Featured Items"
+              className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={400}
+            />
 
-        {/* Canvas Category Filter (light-only, does NOT follow theme) */}
-        <div className="w-full @sm:w-[12rem] @md:w-[20rem]">
-          <CanvasSelect
-            value={selectedCategory}
-            onChange={(value) => setSelectedCategory(value)}
-            placeholder="Filter by category"
-            options={categories}
-          />
+            {showCategoryFilter && (
+              <div className="w-full @sm:w-[12rem] @md:w-[20rem]">
+                <CanvasSelect
+                  value={selectedCategory}
+                  onChange={(value) => setSelectedCategory(value)}
+                  placeholder="Filter by category"
+                  options={resolvedCategories}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Product Grid */}
+          <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
+            {filteredProducts.map((product) => (
+              <ProductCardCanvas key={product.id} product={product} />
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Product Grid */}
-      <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5 gap-4 @sm:gap-6">
-        {filteredProducts.map((product) => (
-          <ProductCardCanvas key={product.id} product={product} />
-        ))}
+        {/* Hot Deals Strip (matches HomeUI ProductGridUI) */}
+        {showHotDeals && resolvedHotDeals.length > 0 && (
+          <div>
+            <EditableText
+              id="featured-1-hot-deals-title"
+              as="h2"
+              defaultText="Hot Deals"
+              className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] mb-6 block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={400}
+            />
+            <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
+              {resolvedHotDeals.map((product) => (
+                <ProductCardCanvas key={`deal-${product.id}`} product={product} />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </CanvasSectionWrapper>
   );
 };
 

@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { temporal } from "zundo";
 import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/config";
+import { DEFAULT_BRAND } from "@/src/templates/default-template/shared/designConstants";
+import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 
 export type Breakpoint = "desktop" | "mobile";
 export type Alignment = "left" | "center" | "right" | "justify";
@@ -34,6 +36,7 @@ export interface StoreInfo {
   phone: string;
   address: string;
   logo: string;
+  socialLinks?: Record<string, string>;
 }
 
 export const DEFAULT_STORE_INFO: StoreInfo = {
@@ -43,6 +46,7 @@ export const DEFAULT_STORE_INFO: StoreInfo = {
   phone: "",
   address: "",
   logo: "",
+  socialLinks: {},
 };
 
 /**
@@ -82,6 +86,20 @@ const DEFAULT_SIZE: SizeState = { fontScale: 1 };
 
 export type TextTransform = "none" | "uppercase" | "lowercase" | "capitalize";
 
+export interface IconStyleConfig {
+  name?: string;
+  color?: string;
+  size?: Partial<Record<Breakpoint, number>>;
+  backgroundColor?: string;
+  borderWidth?: string;
+  borderColor?: string;
+  borderRadius?: string;
+  padding?: number;
+  rotation?: number;
+  opacity?: number;
+  position?: "left" | "right";
+}
+
 interface BuilderState {
   navigation: NavItem[];
   setNavigation: (items: NavItem[]) => void;
@@ -109,12 +127,15 @@ interface BuilderState {
     textColor: string;
     headingFont: string;
     bodyFont: string;
+    borderRadius?: "sharp" | "soft" | "pill";
+    navbarHeight?: string;
   };
 
   updateGlobalBrand: (
     key: keyof BuilderState["globalBrand"],
     value: string,
   ) => void;
+  resetGlobalBrand: () => void;
 
   buttonBorderWidths: Record<string, string>;
   buttonBorderColors: Record<string, string>;
@@ -129,10 +150,14 @@ interface BuilderState {
   buttonBackgrounds: Record<string, string>;
   buttonRadii: Record<string, string>;
   buttonLinks: Record<string, string>;
+  iconProps: Record<string, IconStyleConfig>;
 
   updateButtonBackground: (id: string, color: string) => void;
   updateButtonRadius: (id: string, radius: string) => void;
   updateButtonLink: (id: string, url: string) => void;
+  updateIconProp: (id: string, patch: Partial<IconStyleConfig>) => void;
+  updateIconSize: (id: string, breakpoint: Breakpoint, size: number) => void;
+  resetIconProps: (id: string) => void;
   // New Actions
   updateFontFamily: (id: string, family: string) => void;
   updateTextTransform: (
@@ -163,8 +188,26 @@ interface BuilderState {
   elementBounds: Record<string, Partial<Record<Breakpoint, BoundingBox>>>;
   activeSnapLines: SnapLine[];
   selectedBlockId: string | null;
+  hoveredBlockId: string | null;
   isEditingText: boolean;
   activeBreakpoint: Breakpoint;
+
+  // --- Studio Runtime State (transient, excluded from undo & autosave) ---
+  storeCatalog: StoreCatalogData | null;
+  setStoreCatalog: (catalog: StoreCatalogData | null) => void;
+  previewDataMode: "live" | "sample";
+  setPreviewDataMode: (mode: "live" | "sample") => void;
+  hoveredSectionId: string | null;
+  setHoveredSectionId: (id: string | null) => void;
+  setHoveredBlockId: (id: string | null) => void;
+  showGrid: boolean;
+  setShowGrid: (val: boolean) => void;
+  snapEnabled: boolean;
+  setSnapEnabled: (val: boolean) => void;
+  gridSize: 4 | 8 | 16;
+  setGridSize: (size: 4 | 8 | 16) => void;
+  canvasVisualScale: number;
+  setCanvasVisualScale: (scale: number) => void;
 
   // --- Section Sidebar Controls ---
   selectedSectionId: string | null;
@@ -173,9 +216,12 @@ interface BuilderState {
   setSelectedSectionId: (id: string | null) => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   updateSectionProp: (sectionId: string, propKey: string, value: any) => void;
+  toggleSectionHidden: (sectionId: string) => void;
+  resetSectionProps: (sectionId: string) => void;
   setInitialState: (layout: any, theme: any, navigation?: any) => void;
   // Actions
   updateContent: (id: string, value: string, breakpoint?: Breakpoint) => void;
+  clearMobileContent: (id: string) => void;
   getContent: (
     id: string,
     defaultText: string,
@@ -185,6 +231,12 @@ interface BuilderState {
     id: string,
     breakpoint: Breakpoint,
     size: Partial<SizeState>,
+  ) => void;
+  updateGeometry: (
+    id: string,
+    breakpoint: Breakpoint,
+    size: Partial<SizeState>,
+    pos?: { x?: number; y?: number },
   ) => void;
   resetSize: (id: string, breakpoint: Breakpoint) => void;
   getSize: (id: string, breakpoint: Breakpoint) => SizeState | undefined;
@@ -214,7 +266,12 @@ interface BuilderState {
 
   updateTextColor: (id: string, color: string) => void;
   updateZIndex: (id: string, delta: number) => void;
+  setZIndex: (id: string, value: number) => void;
   deleteElement: (id: string) => void;
+  restoreElement: (id: string) => void;
+  restoreAllElements: () => void;
+  resetElementGeometry: (id: string, breakpoint: Breakpoint) => void;
+  resetElementStyles: (id: string) => void;
 
   updateElementBounds: (
     id: string,
@@ -347,6 +404,7 @@ export const useBuilderStore = create<BuilderState>()(
       buttonBackgrounds: {},
       buttonRadii: {},
       buttonLinks: {},
+      iconProps: {},
       fontFamily: {},
       textTransform: {},
       fontSize: {},
@@ -363,8 +421,32 @@ export const useBuilderStore = create<BuilderState>()(
       elementBounds: {},
       activeSnapLines: [],
       selectedBlockId: null,
+      hoveredBlockId: null,
       isEditingText: false,
       activeBreakpoint: "desktop",
+
+      // --- Studio Runtime State ---
+      storeCatalog: null,
+      setStoreCatalog: (catalog) =>
+        set({ storeCatalog: catalog }, false, "setStoreCatalog"),
+      previewDataMode: "live",
+      setPreviewDataMode: (mode) =>
+        set({ previewDataMode: mode }, false, "setPreviewDataMode"),
+      hoveredSectionId: null,
+      setHoveredSectionId: (id) =>
+        set({ hoveredSectionId: id }, false, "setHoveredSectionId"),
+      setHoveredBlockId: (id) =>
+        set({ hoveredBlockId: id }, false, "setHoveredBlockId"),
+      showGrid: false,
+      setShowGrid: (val) => set({ showGrid: val }, false, "setShowGrid"),
+      snapEnabled: true,
+      setSnapEnabled: (val) =>
+        set({ snapEnabled: val }, false, "setSnapEnabled"),
+      gridSize: 8,
+      setGridSize: (size) => set({ gridSize: size }, false, "setGridSize"),
+      canvasVisualScale: 1,
+      setCanvasVisualScale: (scale) =>
+        set({ canvasVisualScale: scale }, false, "setCanvasVisualScale"),
 
       // --- Section Initial State ---
       selectedSectionId: null,
@@ -428,6 +510,71 @@ export const useBuilderStore = create<BuilderState>()(
           "updateButtonLink",
         ),
 
+      updateIconProp: (id, patch) =>
+        set(
+          (state) => {
+            const prev = state.iconProps[id] || {};
+            const nextSize = patch.size
+              ? { ...(prev.size || {}), ...patch.size }
+              : prev.size;
+            return {
+              iconProps: {
+                ...state.iconProps,
+                [id]: {
+                  ...prev,
+                  ...patch,
+                  ...(nextSize ? { size: nextSize } : {}),
+                },
+              },
+            };
+          },
+          false,
+          "updateIconProp",
+        ),
+
+      updateIconSize: (id, breakpoint, size) =>
+        set(
+          (state) => {
+            const prev = state.iconProps[id] || {};
+            const nextIconProps = {
+              ...state.iconProps,
+              [id]: {
+                ...prev,
+                size: { ...(prev.size || {}), [breakpoint]: size },
+              },
+            };
+            const existingBpSize = state.sizes[id]?.[breakpoint];
+            if (
+              existingBpSize &&
+              (existingBpSize.width != null || existingBpSize.height != null)
+            ) {
+              const nextSizes = { ...state.sizes };
+              const bpMap = { ...nextSizes[id] };
+              const { width: _w, height: _h, ...restSize } = existingBpSize;
+              void _w;
+              void _h;
+              bpMap[breakpoint] = restSize;
+              nextSizes[id] = bpMap;
+              return { iconProps: nextIconProps, sizes: nextSizes };
+            }
+            return { iconProps: nextIconProps };
+          },
+          false,
+          "updateIconSize",
+        ),
+
+      resetIconProps: (id) =>
+        set(
+          (state) => {
+            if (!(id in state.iconProps)) return {};
+            const next = { ...state.iconProps };
+            delete next[id];
+            return { iconProps: next };
+          },
+          false,
+          "resetIconProps",
+        ),
+
       updateFontFamily: (id, family) =>
         set(
           (state) => ({ fontFamily: { ...state.fontFamily, [id]: family } }),
@@ -468,6 +615,17 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "updateContent",
         ),
+      clearMobileContent: (id) =>
+        set(
+          (state) => {
+            if (!(id in state.mobileContent)) return {};
+            const next = { ...state.mobileContent };
+            delete next[id];
+            return { mobileContent: next };
+          },
+          false,
+          "clearMobileContent",
+        ),
       getContent: (id, defaultText, breakpoint = "desktop") => {
         const state = get();
         if (breakpoint === "mobile" && id in state.mobileContent)
@@ -490,6 +648,33 @@ export const useBuilderStore = create<BuilderState>()(
           },
           false,
           "updateSize",
+        ),
+      updateGeometry: (id, breakpoint, size, pos) =>
+        set(
+          (state) => {
+            const prevSize = state.sizes[id]?.[breakpoint] ?? DEFAULT_SIZE;
+            const nextSizes = {
+              ...state.sizes,
+              [id]: {
+                ...state.sizes[id],
+                [breakpoint]: { ...prevSize, ...size },
+              },
+            };
+            if (!pos) return { sizes: nextSizes };
+            const prevPos = state.positions[id]?.[breakpoint] ?? { x: 0, y: 0 };
+            return {
+              sizes: nextSizes,
+              positions: {
+                ...state.positions,
+                [id]: {
+                  ...state.positions[id],
+                  [breakpoint]: { ...prevPos, ...pos },
+                },
+              },
+            };
+          },
+          false,
+          "updateGeometry",
         ),
       resetSize: (id, breakpoint) =>
         set(
@@ -612,6 +797,14 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "updateZIndex",
         ),
+      setZIndex: (id, value) =>
+        set(
+          (state) => ({
+            zIndex: { ...state.zIndex, [id]: Math.max(0, Math.round(value)) },
+          }),
+          false,
+          "setZIndex",
+        ),
       deleteElement: (id) =>
         set(
           (state) => ({
@@ -621,6 +814,68 @@ export const useBuilderStore = create<BuilderState>()(
           }),
           false,
           "deleteElement",
+        ),
+      restoreElement: (id) =>
+        set(
+          (state) => {
+            const next = { ...state.isHidden };
+            delete next[id];
+            return { isHidden: next };
+          },
+          false,
+          "restoreElement",
+        ),
+      restoreAllElements: () =>
+        set({ isHidden: {} }, false, "restoreAllElements"),
+      resetElementGeometry: (id, breakpoint) =>
+        set(
+          (state) => {
+            const nextPos = { ...state.positions };
+            if (nextPos[id]) {
+              const bpPos = { ...nextPos[id] };
+              delete bpPos[breakpoint];
+              if (Object.keys(bpPos).length === 0) delete nextPos[id];
+              else nextPos[id] = bpPos;
+            }
+            const nextSize = { ...state.sizes };
+            if (nextSize[id]) {
+              const bpSize = { ...nextSize[id] };
+              delete bpSize[breakpoint];
+              if (Object.keys(bpSize).length === 0) delete nextSize[id];
+              else nextSize[id] = bpSize;
+            }
+            return { positions: nextPos, sizes: nextSize };
+          },
+          false,
+          "resetElementGeometry",
+        ),
+      resetElementStyles: (id) =>
+        set(
+          (state) => {
+            const omit = <T extends Record<string, unknown>>(obj: T): T => {
+              if (!(id in obj)) return obj;
+              const copy = { ...obj };
+              delete copy[id];
+              return copy;
+            };
+            return {
+              textColor: omit(state.textColor),
+              fontFamily: omit(state.fontFamily),
+              fontSize: omit(state.fontSize),
+              textFormats: omit(state.textFormats),
+              textTransform: omit(state.textTransform),
+              textAlign: omit(state.textAlign),
+              lineHeight: omit(state.lineHeight),
+              letterSpacing: omit(state.letterSpacing),
+              buttonBackgrounds: omit(state.buttonBackgrounds),
+              buttonBorderColors: omit(state.buttonBorderColors),
+              buttonBorderWidths: omit(state.buttonBorderWidths),
+              buttonRadii: omit(state.buttonRadii),
+              iconProps: omit(state.iconProps),
+            };
+          },
+          false,
+          "resetElementStyles",
         ),
 
       updateElementBounds: (id, breakpoint, bounds) =>
@@ -661,6 +916,33 @@ export const useBuilderStore = create<BuilderState>()(
       false,
       "updateSectionProp",
     ),
+  toggleSectionHidden: (sectionId) =>
+    set(
+      (state) => {
+        const current = state.sectionProps[sectionId] || {};
+        return {
+          sectionProps: {
+            ...state.sectionProps,
+            [sectionId]: {
+              ...current,
+              hidden: !current.hidden,
+            },
+          },
+        };
+      },
+      false,
+      "toggleSectionHidden",
+    ),
+  resetSectionProps: (sectionId) =>
+    set(
+      (state) => {
+        const next = { ...state.sectionProps };
+        delete next[sectionId];
+        return { sectionProps: next };
+      },
+      false,
+      "resetSectionProps",
+    ),
 
   // Initialize from server payload (hydration)
   initialize: (initialData: Partial<BuilderState>) => {
@@ -683,6 +965,7 @@ export const useBuilderStore = create<BuilderState>()(
       buttonBorderWidths: initialData.buttonBorderWidths || {},
       buttonRadii: initialData.buttonRadii || {},
       buttonLinks: initialData.buttonLinks || {},
+      iconProps: initialData.iconProps || {},
       zIndex: initialData.zIndex || {},
       isHidden: initialData.isHidden || {},
       sectionProps: initialData.sectionProps || {},
@@ -712,6 +995,7 @@ export const useBuilderStore = create<BuilderState>()(
       buttonBorderWidths: state.buttonBorderWidths,
       buttonRadii: state.buttonRadii,
       buttonLinks: state.buttonLinks,
+      iconProps: state.iconProps,
       zIndex: state.zIndex,
       isHidden: state.isHidden,
       sectionProps: state.sectionProps,
@@ -766,6 +1050,7 @@ export const useBuilderStore = create<BuilderState>()(
               buttonBorderWidths: {},
               buttonRadii: {},
               buttonLinks: {},
+              iconProps: {},
               sizes: {},
               positions: {},
               zIndex: {},
@@ -781,6 +1066,9 @@ export const useBuilderStore = create<BuilderState>()(
                 ...cleanPage,
                 globalBrand: mergedBrand,
                 navigation: mergedNav,
+                selectedBlockId: null,
+                selectedSectionId: null,
+                isEditingText: false,
               };
             }
 
@@ -813,6 +1101,7 @@ export const useBuilderStore = create<BuilderState>()(
               "buttonBorderWidths",
               "buttonRadii",
               "buttonLinks",
+              "iconProps",
               "sizes",
               "positions",
               "zIndex",
@@ -829,6 +1118,9 @@ export const useBuilderStore = create<BuilderState>()(
               globalBrand: mergedBrand,
               navigation: mergedNav,
               pageSections: mergedPageSections,
+              selectedBlockId: null,
+              selectedSectionId: null,
+              isEditingText: false,
             };
           },
           false,
@@ -836,12 +1128,14 @@ export const useBuilderStore = create<BuilderState>()(
         ),
 
       globalBrand: {
-        primaryColor: "#f97316", // Default Orange
-        secondaryColor: "#3b82f6", // Default Blue
-        backgroundColor: "#ffffff", // Default White
-        textColor: "#1f2937", // Default Slate-800
-        headingFont: "'Playfair Display', serif",
-        bodyFont: "Inter, sans-serif",
+        primaryColor: DEFAULT_BRAND.primaryColor,
+        secondaryColor: DEFAULT_BRAND.secondaryColor,
+        backgroundColor: DEFAULT_BRAND.backgroundColor,
+        textColor: DEFAULT_BRAND.textColor,
+        headingFont: DEFAULT_BRAND.headingFont,
+        bodyFont: DEFAULT_BRAND.bodyFont,
+        borderRadius: "soft",
+        navbarHeight: "64px",
       },
 
       updateGlobalBrand: (key, value) =>
@@ -852,18 +1146,44 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "updateGlobalBrand",
         ),
+      resetGlobalBrand: () =>
+        set(
+          {
+            globalBrand: {
+              primaryColor: DEFAULT_BRAND.primaryColor,
+              secondaryColor: DEFAULT_BRAND.secondaryColor,
+              backgroundColor: DEFAULT_BRAND.backgroundColor,
+              textColor: DEFAULT_BRAND.textColor,
+              headingFont: DEFAULT_BRAND.headingFont,
+              bodyFont: DEFAULT_BRAND.bodyFont,
+              borderRadius: "soft",
+              navbarHeight: "64px",
+            },
+          },
+          false,
+          "resetGlobalBrand",
+        ),
     })),
     {
       partialize: (state) => {
         // Transient UI state is excluded so interactions (selection, drag
-        // snap lines, breakpoint toggles) don't create undo steps.
+        // snap lines, breakpoint toggles, runtime catalog) don't create undo steps.
         const {
           elementBounds,
           activeSnapLines,
           selectedBlockId,
           selectedSectionId,
+          hoveredBlockId,
+          hoveredSectionId,
           isEditingText,
           activeBreakpoint,
+          storeCatalog,
+          previewDataMode,
+          showGrid,
+          snapEnabled,
+          gridSize,
+          canvasVisualScale,
+          storeInfo,
           ...rest
         } = state;
         return rest;
@@ -888,7 +1208,7 @@ export const useBuilderStore = create<BuilderState>()(
         if (identical) return true;
         return JSON.stringify(pastState) === JSON.stringify(currentState);
       },
-      limit: 10,
+      limit: 50,
     },
   ),
 );

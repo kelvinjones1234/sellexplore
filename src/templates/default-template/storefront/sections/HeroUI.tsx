@@ -1,120 +1,99 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import Link from "next/link";
+import { renderButtonIcon } from "../../shared/StorefrontIcon";
 import {
   resolveElementStyles,
-  resolveContent,
-  hasElementSpatialData,
+  resolveFontScale,
+  resolveStoreHref,
+  normalizeBackgroundAnimation,
+  paddingYClass,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
-import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import {
+  useMediaQuery,
+  useResolvedContent,
+  useScaledTextStyle,
+} from "../../shared/useScaledTextStyle";
+import {
+  OVERLAY_PRESETS,
+  renderOverlay,
+  type OverlayType,
+} from "../../shared/overlayPresets";
 import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
 
-
-
-export const OVERLAY_PRESETS = {
-  "frosted-glass": (
-    <>
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[8px] z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 z-10 pointer-events-none" />
-    </>
-  ),
-  "classic-noir": (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "warm-cinematic": (
-    <>
-      <div className="absolute inset-0 bg-amber-950/30 mix-blend-multiply z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "accent-glow": (accentGradient: string) => (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div
-        className={`absolute inset-0 bg-gradient-to-t ${accentGradient} opacity-20 mix-blend-overlay z-10 pointer-events-none`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 z-10 pointer-events-none" />
-    </>
-  ),
-  subtle: (
-    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 pointer-events-none" />
-  ),
-};
-
-export type OverlayType = keyof typeof OVERLAY_PRESETS;
+export { OVERLAY_PRESETS, type OverlayType };
 
 const ALIGN_MAP = {
   start: {
     mobile: {
       container: "items-start text-left",
-      button: "justify-start",
+      button: "items-start",
       margin: "mr-auto",
     },
     desktop: {
       container: "@md:items-start @md:text-left",
-      button: "@md:justify-start",
+      button: "@md:items-center @md:justify-start",
       margin: "@md:mr-auto",
     },
   },
   left: {
     mobile: {
       container: "items-start text-left",
-      button: "justify-start",
+      button: "items-start",
       margin: "mr-auto",
     },
     desktop: {
       container: "@md:items-start @md:text-left",
-      button: "@md:justify-start",
+      button: "@md:items-center @md:justify-start",
       margin: "@md:mr-auto",
     },
   },
   center: {
     mobile: {
       container: "items-center text-center",
-      button: "justify-center",
+      button: "items-center",
       margin: "mx-auto",
     },
     desktop: {
       container: "@md:items-center @md:text-center",
-      button: "@md:justify-center",
+      button: "@md:items-center @md:justify-center",
       margin: "@md:mx-auto",
     },
   },
   right: {
     mobile: {
       container: "items-end text-right",
-      button: "justify-end",
+      button: "items-end",
       margin: "ml-auto",
     },
     desktop: {
       container: "@md:items-end @md:text-right",
-      button: "@md:justify-end",
+      button: "@md:items-center @md:justify-end",
       margin: "@md:ml-auto",
     },
   },
   end: {
     mobile: {
       container: "items-end text-right",
-      button: "justify-end",
+      button: "items-end",
       margin: "ml-auto",
     },
     desktop: {
       container: "@md:items-end @md:text-right",
-      button: "@md:justify-end",
+      button: "@md:items-center @md:justify-end",
       margin: "@md:ml-auto",
     },
   },
 };
 
 export interface PublicHeroProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layout?: any;
+  storeSlug?: string;
   height?: string;
+  paddingY?: string;
   headline?: string;
   subheading?: string;
   buttonOne?: string;
@@ -135,6 +114,7 @@ export interface PublicHeroProps {
   subheadingTextColor?: string;
   accentGradient?: string;
   overlayStyle?: OverlayType;
+  overlayOpacity?: number;
   headingFontFamily?: string;
   subheadingFontFamily?: string;
   buttonOneTextColor?: string;
@@ -158,12 +138,14 @@ function useDesignFrameScale() {
 
 export default function HeroUI({
   layout,
+  storeSlug,
   height = "h-[85vh] min-h-[500px]",
+  paddingY = "normal",
   headline = "Elevate Your Lifestyle",
   subheading = "Experience the perfect blend of style and quality with our curated essentials.",
   buttonOne = "Shop Collection",
   buttonTwo = "Learn More",
-  buttonOneLink = "/collections",
+  buttonOneLink = "/categories",
   buttonTwoLink = "/about",
   backgroundImage = "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
   backgroundImages,
@@ -173,6 +155,7 @@ export default function HeroUI({
   subheadingTextColor = "#cbd5e1",
   accentGradient = "from-[#f97316] to-[#ea580c]",
   overlayStyle = "frosted-glass",
+  overlayOpacity,
   headingFontFamily,
   subheadingFontFamily,
   buttonOneTextColor,
@@ -193,51 +176,67 @@ export default function HeroUI({
   const dPos = (posConfig.desktop as keyof typeof ALIGN_MAP) || "left";
   const mPos = (posConfig.mobile as keyof typeof ALIGN_MAP) || dPos;
 
+  const isMobile = useMediaQuery("(max-width: 767.98px)");
+  const bp = isMobile ? "mobile" : "desktop";
+  const buttonOneFontScale = resolveFontScale(layout, "hero-1-button-1", bp) ?? 1;
+  const buttonTwoFontScale = resolveFontScale(layout, "hero-1-button-2", bp) ?? 1;
+  const b1Icon = renderButtonIcon(
+    layout,
+    "hero-1-button-1",
+    "shopping-bag",
+    "left",
+    20,
+    bp,
+  );
+  const b2Icon = renderButtonIcon(
+    layout,
+    "hero-1-button-2",
+    "arrow-right",
+    "right",
+    20,
+    bp,
+  );
+
   const { viewportRef } = useDesignFrameScale();
 
-  const headlineSpatial = hasElementSpatialData(layout, "hero-1-headline");
-  const subheadingSpatial = hasElementSpatialData(layout, "hero-1-subheading");
-  const buttonOneSpatial = hasElementSpatialData(layout, "hero-1-button-1");
-  const buttonTwoSpatial = hasElementSpatialData(layout, "hero-1-button-2");
-  const buttonsSpatial = buttonOneSpatial || buttonTwoSpatial;
-
-  const containerAlign =
-    headlineSpatial || subheadingSpatial || buttonsSpatial
-      ? ""
-      : `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
-  const buttonAlign = buttonsSpatial
-    ? ""
-    : `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
-  const textMargin = subheadingSpatial
-    ? ""
-    : `${ALIGN_MAP[mPos].mobile.margin} ${ALIGN_MAP[dPos].desktop.margin}`;
+  const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
+  const buttonAlign = `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
+  const textMargin = `${ALIGN_MAP[mPos].mobile.margin} ${ALIGN_MAP[dPos].desktop.margin}`;
 
   const images = backgroundImages?.length
     ? backgroundImages
     : [backgroundImage];
+  const resolvedAnimation = normalizeBackgroundAnimation(
+    backgroundAnimation,
+    "crossfade",
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
-    if (images.length <= 1 || backgroundAnimation === "none") return;
+    if (images.length <= 1 || resolvedAnimation === "none") return;
     const timer = setInterval(
       () => setCurrentIndex((prev) => (prev + 1) % images.length),
       5000,
     );
     return () => clearInterval(timer);
-  }, [images.length, backgroundAnimation]);
+  }, [images.length, resolvedAnimation]);
 
-  const resolvedHeadline = resolveContent(layout, "hero-1-headline", headline);
-  const resolvedSubheading = resolveContent(
+  const resolvedHeadline = useResolvedContent(
+    layout,
+    "hero-1-headline",
+    headline,
+  );
+  const resolvedSubheading = useResolvedContent(
     layout,
     "hero-1-subheading",
     subheading,
   );
-  const resolvedButtonOne = resolveContent(
+  const resolvedButtonOne = useResolvedContent(
     layout,
     "hero-1-button-1",
     buttonOne,
   );
-  const resolvedButtonTwo = resolveContent(
+  const resolvedButtonTwo = useResolvedContent(
     layout,
     "hero-1-button-2",
     buttonTwo,
@@ -270,49 +269,73 @@ export default function HeroUI({
     ),
   };
 
-  const scaled = {
-    headline: useScaledTextStyle(layout, "hero-1-headline", {
+  const { ref: headlineRef, style: headlineStyle } = useScaledTextStyle(
+    layout,
+    "hero-1-headline",
+    {
       color: headingTextColor,
       fontFamily: headingFontFamily || "var(--font-heading, inherit)",
       ...styles.headline,
-    }),
-    subheading: useScaledTextStyle(layout, "hero-1-subheading", {
+    },
+  );
+  const { ref: subheadingRef, style: subheadingStyle } = useScaledTextStyle(
+    layout,
+    "hero-1-subheading",
+    {
       color: subheadingTextColor,
       fontFamily: subheadingFontFamily || "var(--font-body, inherit)",
       ...styles.subheading,
-    }),
-    buttonOne: useScaledTextStyle(layout, "hero-1-button-1", {
+    },
+  );
+  const { ref: buttonOneRef, style: buttonOneStyle } = useScaledTextStyle(
+    layout,
+    "hero-1-button-1",
+    {
       color: buttonOneTextColor || "#ffffff",
-      backgroundColor: buttonOneBgColor,
+      ...(buttonOneBgColor
+        ? { backgroundColor: buttonOneBgColor, backgroundImage: "none" }
+        : {}),
       borderWidth: buttonOneBorderWidth,
-      borderStyle: buttonOneBorderWidth ? "solid" : "none",
+      borderStyle:
+        buttonOneBorderWidth && buttonOneBorderWidth !== "0px"
+          ? "solid"
+          : "none",
       borderColor: buttonOneBorderColor || "currentColor",
       borderRadius: buttonOneRadius,
       fontFamily: buttonOneFontFamily || "var(--font-body, inherit)",
       ...styles.buttonOne,
-    }),
-    buttonTwo: useScaledTextStyle(layout, "hero-1-button-2", {
+    },
+  );
+  const { ref: buttonTwoRef, style: buttonTwoStyle } = useScaledTextStyle(
+    layout,
+    "hero-1-button-2",
+    {
       color: buttonTwoTextColor || "#ffffff",
-      backgroundColor: buttonTwoBgColor,
+      ...(buttonTwoBgColor
+        ? { backgroundColor: buttonTwoBgColor, backgroundImage: "none" }
+        : {}),
       borderWidth: buttonTwoBorderWidth,
-      borderStyle: buttonTwoBorderWidth ? "solid" : "none",
+      borderStyle:
+        buttonTwoBorderWidth && buttonTwoBorderWidth !== "0px"
+          ? "solid"
+          : "none",
       borderColor: buttonTwoBorderColor || "currentColor",
       borderRadius: buttonTwoRadius,
       fontFamily: buttonTwoFontFamily || "var(--font-body, inherit)",
       ...styles.buttonTwo,
-    }),
-  };
+    },
+  );
 
   return (
     <section
-      className={`relative w-full ${height} overflow-hidden ${images.length > 0 ? "bg-black text-white" : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"} transition-all`}
+      className={`relative w-full ${height} overflow-hidden ${images.length > 0 ? "bg-black text-white" : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"} transition-colors duration-200`}
     >
       <div className="absolute inset-0 z-0 pointer-events-none">
         {images.length > 0 && (
           <div className="absolute inset-0 bg-black">
             {images.map((img: string, idx: number) => {
               const isActive = idx === currentIndex;
-              const isKenBurns = backgroundAnimation === "ken-burns";
+              const isKenBurns = resolvedAnimation === "ken-burns";
               const scaleVal =
                 isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
               const opacity = isActive ? 1 : 0;
@@ -335,9 +358,10 @@ export default function HeroUI({
             })}
           </div>
         )}
-        {overlayStyle === "accent-glow"
-          ? OVERLAY_PRESETS["accent-glow"](accentGradient)
-          : OVERLAY_PRESETS[overlayStyle]}
+        {renderOverlay(overlayStyle, {
+          accentGradient,
+          opacity: overlayOpacity,
+        })}
       </div>
 
       <div
@@ -354,55 +378,239 @@ export default function HeroUI({
         >
           <div
             data-layout-frame="hero"
-            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${paddingYClass(paddingY)} ${containerAlign} transition-[padding] duration-300`}
           >
             <div className="max-w-3xl w-full pointer-events-none">
-              <div className="mb-6">
+              <div
+                className="relative mb-6 w-full"
+                style={
+                  layout?.isHidden?.["hero-1-headline"]
+                    ? { display: "none" }
+                    : undefined
+                }
+              >
+                <h1
+                  aria-hidden="true"
+                  className={`${HERO_TYPE_SCALE.headline} invisible pointer-events-none select-none`}
+                  style={{
+                    fontFamily:
+                      headingFontFamily || "var(--font-heading, inherit)",
+                    fontWeight: styles.headline.fontWeight,
+                    fontStyle: styles.headline.fontStyle,
+                    textTransform: styles.headline.textTransform,
+                    lineHeight: styles.headline.lineHeight,
+                    letterSpacing: styles.headline.letterSpacing,
+                    fontSize: layout?.fontSize?.["hero-1-headline"]?.[bp]
+                      ? `${layout.fontSize["hero-1-headline"][bp]}px`
+                      : layout?.fontSize?.["hero-1-headline"]?.desktop
+                        ? `${layout.fontSize["hero-1-headline"].desktop}px`
+                        : undefined,
+                  }}
+                >
+                  {resolvedHeadline || "\u00A0"}
+                </h1>
                 <h1
                   data-layout-node="hero-1-headline"
-                  ref={scaled.headline.ref}
+                  ref={headlineRef}
                   className={`${HERO_TYPE_SCALE.headline} pointer-events-auto`}
-                  style={scaled.headline.style}
+                  style={{
+                    ...headlineStyle,
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: headlineStyle.width ?? "100%",
+                    minHeight: headlineStyle.height,
+                  }}
                 >
                   {resolvedHeadline}
                 </h1>
               </div>
 
-              <div className="mb-[4rem]">
+              <div
+                className="relative mb-[4rem] w-full"
+                style={
+                  layout?.isHidden?.["hero-1-subheading"]
+                    ? { display: "none" }
+                    : undefined
+                }
+              >
+                <p
+                  aria-hidden="true"
+                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin} invisible pointer-events-none select-none`}
+                  style={{
+                    fontFamily:
+                      subheadingFontFamily || "var(--font-body, inherit)",
+                    fontWeight: styles.subheading.fontWeight,
+                    fontStyle: styles.subheading.fontStyle,
+                    textTransform: styles.subheading.textTransform,
+                    lineHeight: styles.subheading.lineHeight,
+                    letterSpacing: styles.subheading.letterSpacing,
+                    fontSize: layout?.fontSize?.["hero-1-subheading"]?.[bp]
+                      ? `${layout.fontSize["hero-1-subheading"][bp]}px`
+                      : layout?.fontSize?.["hero-1-subheading"]?.desktop
+                        ? `${layout.fontSize["hero-1-subheading"].desktop}px`
+                        : undefined,
+                  }}
+                >
+                  {resolvedSubheading || "\u00A0"}
+                </p>
                 <p
                   data-layout-node="hero-1-subheading"
-                  ref={scaled.subheading.ref}
+                  ref={subheadingRef}
                   className={`${HERO_TYPE_SCALE.subheading} ${textMargin} pointer-events-auto`}
-                  style={scaled.subheading.style}
+                  style={{
+                    ...subheadingStyle,
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: subheadingStyle.width ?? "100%",
+                    minHeight: subheadingStyle.height,
+                  }}
                 >
                   {resolvedSubheading}
                 </p>
               </div>
 
               <div
-                className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300 pointer-events-auto`}
+                className={`flex flex-col @md:flex-row @md:flex-wrap gap-4 @md:gap-5 ${buttonAlign} pointer-events-auto`}
               >
-                <Link
-                  href={buttonOneLink}
-                  data-layout-node="hero-1-button-1"
-                  ref={scaled.buttonOne.ref}
-                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white w-fit shrink-0 ${!buttonOneBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
-                  style={scaled.buttonOne.style}
+                <div
+                  className="relative inline-block w-fit shrink-0"
+                  style={
+                    layout?.isHidden?.["hero-1-button-1"]
+                      ? { display: "none" }
+                      : undefined
+                  }
                 >
-                  <ShoppingBagIcon className="shrink-0 w-5 h-5" />
-                  <span className="whitespace-nowrap">{resolvedButtonOne}</span>
-                </Link>
+                  <span
+                    aria-hidden="true"
+                    className="invisible pointer-events-none select-none flex items-center justify-center gap-2 px-10 py-4 rounded-full w-fit shrink-0"
+                    style={{
+                      fontFamily:
+                        buttonOneFontFamily || "var(--font-body, inherit)",
+                      fontWeight: styles.buttonOne.fontWeight,
+                      fontStyle: styles.buttonOne.fontStyle,
+                      textTransform: styles.buttonOne.textTransform,
+                      letterSpacing: styles.buttonOne.letterSpacing,
+                      fontSize: layout?.fontSize?.["hero-1-button-1"]?.[bp]
+                        ? `${layout.fontSize["hero-1-button-1"][bp]}px`
+                        : layout?.fontSize?.["hero-1-button-1"]?.desktop
+                          ? `${layout.fontSize["hero-1-button-1"].desktop}px`
+                          : undefined,
+                      ...(buttonOneBorderWidth
+                        ? {
+                            borderWidth: buttonOneBorderWidth,
+                            borderStyle:
+                              buttonOneBorderWidth !== "0px" ? "solid" : "none",
+                          }
+                        : {}),
+                      ...(buttonOneRadius
+                        ? { borderRadius: buttonOneRadius }
+                        : {}),
+                    }}
+                  >
+                    {b1Icon.position === "left" && b1Icon.node}
+                    <span className="whitespace-nowrap">
+                      {resolvedButtonOne || "\u00A0"}
+                    </span>
+                    {b1Icon.position === "right" && b1Icon.node}
+                  </span>
+                  <Link
+                    href={resolveStoreHref(
+                      storeSlug,
+                      layout?.buttonLinks?.["hero-1-button-1"] || buttonOneLink,
+                      "/categories",
+                    )}
+                    data-layout-node="hero-1-button-1"
+                    ref={buttonOneRef}
+                    className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white shrink-0 ${!buttonOneBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
+                    style={{
+                      ...buttonOneStyle,
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width:
+                        buttonOneStyle.width ??
+                        (buttonOneFontScale !== 1 ? "max-content" : "100%"),
+                      minHeight: buttonOneStyle.height,
+                    }}
+                  >
+                    {b1Icon.position === "left" && b1Icon.node}
+                    <span className="whitespace-nowrap">
+                      {resolvedButtonOne}
+                    </span>
+                    {b1Icon.position === "right" && b1Icon.node}
+                  </Link>
+                </div>
 
-                <Link
-                  href={buttonTwoLink}
-                  data-layout-node="hero-1-button-2"
-                  ref={scaled.buttonTwo.ref}
-                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white w-fit shrink-0 ${!buttonTwoBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
-                  style={scaled.buttonTwo.style}
+                <div
+                  className="relative inline-block w-fit shrink-0"
+                  style={
+                    layout?.isHidden?.["hero-1-button-2"]
+                      ? { display: "none" }
+                      : undefined
+                  }
                 >
-                  <span className="whitespace-nowrap">{resolvedButtonTwo}</span>
-                  <ArrowRightIcon className="shrink-0 w-5 h-5" />
-                </Link>
+                  <span
+                    aria-hidden="true"
+                    className="invisible pointer-events-none select-none flex items-center justify-center gap-2 px-10 py-4 rounded-full w-fit shrink-0"
+                    style={{
+                      fontFamily:
+                        buttonTwoFontFamily || "var(--font-body, inherit)",
+                      fontWeight: styles.buttonTwo.fontWeight,
+                      fontStyle: styles.buttonTwo.fontStyle,
+                      textTransform: styles.buttonTwo.textTransform,
+                      letterSpacing: styles.buttonTwo.letterSpacing,
+                      fontSize: layout?.fontSize?.["hero-1-button-2"]?.[bp]
+                        ? `${layout.fontSize["hero-1-button-2"][bp]}px`
+                        : layout?.fontSize?.["hero-1-button-2"]?.desktop
+                          ? `${layout.fontSize["hero-1-button-2"].desktop}px`
+                          : undefined,
+                      ...(buttonTwoBorderWidth
+                        ? {
+                            borderWidth: buttonTwoBorderWidth,
+                            borderStyle:
+                              buttonTwoBorderWidth !== "0px" ? "solid" : "none",
+                          }
+                        : {}),
+                      ...(buttonTwoRadius
+                        ? { borderRadius: buttonTwoRadius }
+                        : {}),
+                    }}
+                  >
+                    {b2Icon.position === "left" && b2Icon.node}
+                    <span className="whitespace-nowrap">
+                      {resolvedButtonTwo || "\u00A0"}
+                    </span>
+                    {b2Icon.position === "right" && b2Icon.node}
+                  </span>
+                  <Link
+                    href={resolveStoreHref(
+                      storeSlug,
+                      layout?.buttonLinks?.["hero-1-button-2"] || buttonTwoLink,
+                      "/about",
+                    )}
+                    data-layout-node="hero-1-button-2"
+                    ref={buttonTwoRef}
+                    className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white shrink-0 ${!buttonTwoBgColor ? `bg-gradient-to-r ${accentGradient}` : ""} transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)]`}
+                    style={{
+                      ...buttonTwoStyle,
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width:
+                        buttonTwoStyle.width ??
+                        (buttonTwoFontScale !== 1 ? "max-content" : "100%"),
+                      minHeight: buttonTwoStyle.height,
+                    }}
+                  >
+                    {b2Icon.position === "left" && b2Icon.node}
+                    <span className="whitespace-nowrap">
+                      {resolvedButtonTwo}
+                    </span>
+                    {b2Icon.position === "right" && b2Icon.node}
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

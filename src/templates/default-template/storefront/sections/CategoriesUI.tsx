@@ -6,9 +6,15 @@ import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@
 import {
   resolveSpatialStyles,
   resolveTextStyles,
+  resolveStoreHref,
+  paddingYClass,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
-import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import { DecoupledNode } from "../../shared/DecoupledNode";
+import {
+  useResolvedContent,
+  useScaledTextStyle,
+} from "../../shared/useScaledTextStyle";
 import type { CategoryItem } from "../../shared/types";
 
 /* =======================
@@ -48,17 +54,21 @@ const MOCK_CATEGORIES: CategoryItem[] = [
 ];
 
 export interface CategoriesUIProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   layout?: any;
   title?: string;
   categories?: CategoryItem[];
+  storeSlug?: string;
+  paddingY?: string;
+  backgroundColor?: string;
 
   // Brand Customization Props
   titleTextColor?: string;
   titleFontFamily?: string;
-  
+
   itemTextColor?: string;
   itemFontFamily?: string;
-  
+
   accentColor?: string; // Maps to brand primary color
 }
 
@@ -69,16 +79,17 @@ export default function CategoriesUI({
   layout,
   title = "Browse Categories",
   categories = MOCK_CATEGORIES,
-  
+  storeSlug,
+  paddingY = "normal",
+  backgroundColor = "#ffffff",
+
   titleTextColor,
   titleFontFamily,
-  
-  itemTextColor,
+
   itemFontFamily,
-  
-  accentColor
 }: CategoriesUIProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const resolvedTitle = useResolvedContent(layout, "categories-1-title", title);
 
   const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
     layout,
@@ -108,26 +119,58 @@ export default function CategoriesUI({
 
   return (
     <section
-      className="w-full max-w-[1200px] mx-auto mt-12 mb-12 bg-white"
-      style={{ fontFamily: "var(--font-body, inherit)" }}
+      className={`w-full max-w-[1200px] mx-auto ${paddingYClass(paddingY)}`}
+      style={{
+        fontFamily: "var(--font-body, inherit)",
+        backgroundColor,
+      }}
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-8 px-4 @sm:px-6">
-        <h2
-          data-layout-node="categories-1-title"
-          ref={titleRef}
-          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2"
-          style={titleStyle}
+        <DecoupledNode
+          hidden={Boolean(layout?.isHidden?.["categories-1-title"])}
+          display="inline-block"
+          placeholder={
+            <h2
+              className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2 whitespace-nowrap"
+              style={{
+                fontFamily: titleStyle.fontFamily,
+                fontWeight: titleStyle.fontWeight,
+                fontStyle: titleStyle.fontStyle,
+                textTransform: titleStyle.textTransform,
+                lineHeight: titleStyle.lineHeight,
+                letterSpacing: titleStyle.letterSpacing,
+                fontSize: titleStyle.fontSize,
+              }}
+            >
+              {resolvedTitle || "\u00A0"}
+            </h2>
+          }
         >
-          {title}
-        </h2>
+          <h2
+            data-layout-node="categories-1-title"
+            ref={titleRef}
+            className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2"
+            style={{
+              ...titleStyle,
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: titleStyle.width ?? "100%",
+              minHeight: titleStyle.height,
+              margin: 0,
+            }}
+          >
+            {resolvedTitle}
+          </h2>
+        </DecoupledNode>
 
         {/* Functional Navigation Buttons */}
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => handleScroll("left")}
-            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-all shadow-sm cursor-pointer"
+            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
             aria-label="Scroll left"
             style={{ fontFamily: "var(--font-body, inherit)" }}
           >
@@ -136,7 +179,7 @@ export default function CategoriesUI({
           <button
             type="button"
             onClick={() => handleScroll("right")}
-            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-all shadow-sm cursor-pointer"
+            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
             aria-label="Scroll right"
             style={{ fontFamily: "var(--font-body, inherit)" }}
           >
@@ -154,8 +197,12 @@ export default function CategoriesUI({
           {categories.map((cat) => (
             <Link
               key={cat.id}
-              href={`/categories/${cat.slug}`}
-              className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-3xl border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
+              href={resolveStoreHref(
+                storeSlug,
+                `/categories/${cat.slug}`,
+                `/categories/${cat.slug}`,
+              )}
+              className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-[var(--radius-storefront,24px)] border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
             >
               {/* Image Container */}
               <div className="h-32 @sm:h-40 relative bg-[#f8fbfd]">
@@ -203,7 +250,7 @@ export default function CategoriesUI({
                     Explore
                   </span>
 
-                  <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-all duration-300">
+                  <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-[background-color,color] duration-300">
                     <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
                   </div>
                 </div>

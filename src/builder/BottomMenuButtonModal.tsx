@@ -418,12 +418,21 @@ const TemplatesSettings = ({
                   : "border-[var(--color-border-default)] group-hover:border-[var(--color-border-strong)]"
               } bg-[var(--color-bg-surface)] relative overflow-hidden flex flex-col`}
             >
-              {/* Wireframe Preview */}
-              <div className="absolute inset-0 flex flex-col gap-1.5 p-3 opacity-30 group-hover:opacity-50 transition-opacity">
-                <div className="w-full h-2 bg-[var(--color-border-strong)] rounded-sm" />
-                <div className="w-full h-10 bg-[var(--color-border-strong)] rounded-md mt-1" />
-                <div className="w-1/2 h-2 bg-[var(--color-border-strong)] rounded-sm mt-auto" />
-              </div>
+              {/* Wireframe / Thumbnail Preview */}
+              {tpl.previewImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={tpl.previewImage}
+                  alt={tpl.name}
+                  className="w-full h-full object-cover object-top"
+                />
+              ) : (
+                <div className="absolute inset-0 flex flex-col gap-1.5 p-3 opacity-30 group-hover:opacity-50 transition-opacity">
+                  <div className="w-full h-2 bg-[var(--color-border-strong)] rounded-sm" />
+                  <div className="w-full h-10 bg-[var(--color-border-strong)] rounded-md mt-1" />
+                  <div className="w-1/2 h-2 bg-[var(--color-border-strong)] rounded-sm mt-auto" />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between px-0.5">

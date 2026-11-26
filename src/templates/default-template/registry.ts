@@ -32,6 +32,7 @@ export const DefaultTemplate: TemplateDefinition = {
   name: "Modern Marketplace",
   description:
     "A flexible e-commerce template with hero, item groups, featured products, categories, and a store footer.",
+  previewImage: "/templates/default-template.png",
   config: TemplateConfig,
   canvas: {
     layout: CanvasLayout,

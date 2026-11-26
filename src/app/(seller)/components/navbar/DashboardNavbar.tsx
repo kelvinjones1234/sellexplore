@@ -24,6 +24,7 @@ const ROUTE_TITLES: Array<{ match: (pathname: string) => boolean; title: string 
   { match: (p) => p.startsWith("/dashboard/payment/wallet"), title: "Wallet" },
   { match: (p) => p.startsWith("/dashboard/payment"), title: "Payments" },
   { match: (p) => p.startsWith("/dashboard/profile-settings"), title: "Profile" },
+  { match: (p) => p.startsWith("/dashboard/store-settings/store-appearance/templates"), title: "Templates" },
   { match: (p) => p.startsWith("/dashboard/store-settings"), title: "Store Settings" },
   { match: (p) => p.startsWith("/dashboard/store-details"), title: "Store Details" },
   { match: (p) => p.startsWith("/dashboard/subscription"), title: "Subscription" },

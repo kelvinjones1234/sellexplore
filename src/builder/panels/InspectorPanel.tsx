@@ -1,0 +1,2483 @@
+"use client";
+
+import React, { useState, useSyncExternalStore } from "react";
+import {
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  BoldIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  EyeOffIcon,
+  ImageIcon,
+  ItalicIcon,
+  LinkIcon,
+  Loader2Icon,
+  MinusIcon,
+  MoveIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SquareDashedIcon,
+  Trash2Icon,
+  UnderlineIcon,
+  UploadIcon,
+  XIcon,
+} from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import {
+  cssColorToHex,
+  getNodeRuntimeMetrics,
+  subscribeNodeRuntime,
+} from "@/src/builder/store/nodeRuntimeRegistry";
+import {
+  SECTION_SCHEMAS,
+  type SectionControlDef,
+} from "@/src/templates/default-template/shared/sectionSchemas";
+import { OVERLAY_OPTIONS } from "@/src/templates/default-template/shared/overlayPresets";
+import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
+import ColorPickerPopover from "@/src/builder/utils/ColorPickerPopover";
+import IconPickerPopover from "@/src/builder/utils/IconPickerPopover";
+import NavbarHeightControl from "@/src/builder/utils/NavbarHeightControl";
+import { NAVBAR_HEIGHT_DEFAULT } from "@/src/templates/default-template/shared/layoutUtils";
+import { getIconComponent, getIconEntry } from "@/src/builder/iconRegistry";
+import { useToast } from "@/src/context/ToastContext";
+
+interface InspectorPanelProps {
+  activePage: string;
+  onCollapse?: () => void;
+}
+
+const FONT_FAMILY_OPTIONS = [
+  { value: "", label: "Inherit Brand Font" },
+  { value: "Inter, sans-serif", label: "Inter" },
+  {
+    value: "'Plus Jakarta Sans', Inter, sans-serif",
+    label: "Plus Jakarta Sans",
+  },
+  { value: "'Playfair Display', serif", label: "Playfair Display" },
+  { value: "'DM Sans', Inter, sans-serif", label: "DM Sans" },
+  { value: "'Space Grotesk', sans-serif", label: "Space Grotesk" },
+  { value: "'Merriweather', serif", label: "Merriweather" },
+  { value: "system-ui, -apple-system, sans-serif", label: "System UI" },
+  { value: "ui-monospace, SFMono-Regular, monospace", label: "Monospace" },
+];
+
+const QUICK_ROUTES = [
+  { label: "Home", href: "/" },
+  { label: "Categories", href: "/categories" },
+  { label: "Featured", href: "/categories/featured" },
+  { label: "New Arrivals", href: "/categories/new-arrivals" },
+  { label: "About", href: "/about" },
+];
+
+const NOOP_METRICS = undefined;
+const EMPTY_SECTION_PROPS = {} as NonNullable<
+  ReturnType<typeof useBuilderStore.getState>["sectionProps"][string]
+>;
+
+const ITEMS_GROUP_CARDS = [
+  { id: "items-group-all", shortLabel: "All Items" },
+  { id: "items-group-featured", shortLabel: "Featured" },
+  { id: "items-group-recent", shortLabel: "Recent" },
+] as const;
+
+const ITEMS_GROUP_CARD_IDS = new Set<string>(
+  ITEMS_GROUP_CARDS.map((card) => card.id),
+);
+
+function BentoCardTabs({
+  activeCardId,
+  onSelect,
+}: {
+  activeCardId: string;
+  onSelect: (cardId: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+      {ITEMS_GROUP_CARDS.map((card) => {
+        const active = activeCardId === card.id;
+        return (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => onSelect(card.id)}
+            className={`h-9 lg:h-7 rounded-md text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+              active
+                ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+            }`}
+          >
+            {card.shortLabel}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SectionHeader({
+  title,
+  action,
+}: {
+  title: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 pb-1.5">
+      <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+        {title}
+      </span>
+      {action}
+    </div>
+  );
+}
+
+function NumericField({
+  label,
+  value,
+  placeholder,
+  step = 1,
+  min,
+  max,
+  suffix,
+  onChange,
+}: {
+  label: string;
+  value: number | "";
+  placeholder?: string;
+  step?: number;
+  min?: number;
+  max?: number;
+  suffix?: string;
+  onChange: (val: number) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 h-11 lg:h-8 px-3 lg:px-2 rounded-[10px] lg:rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] focus-within:border-[var(--dash-brand)] focus-within:bg-[var(--dash-surface)] transition-colors duration-150">
+      <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] select-none shrink-0">
+        {label}
+      </span>
+      <input
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => {
+          const parsed = parseFloat(e.target.value);
+          if (Number.isFinite(parsed)) {
+            onChange(parsed);
+          }
+        }}
+        className="w-full min-w-0 bg-transparent text-right text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none placeholder:text-[var(--dash-ink-tertiary)]"
+      />
+      {suffix && (
+        <span className="text-[10px] text-[var(--dash-ink-tertiary)] shrink-0">
+          {suffix}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function ElementInspector({ blockId }: { blockId: string }) {
+  const { showToast } = useToast();
+  const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
+  const globalBrand = useBuilderStore((s) => s.globalBrand);
+
+  const positions = useBuilderStore((s) => s.positions[blockId]);
+  const sizes = useBuilderStore((s) => s.sizes[blockId]);
+  const textAlign = useBuilderStore((s) => s.textAlign[blockId]);
+  const zIndex = useBuilderStore((s) => s.zIndex[blockId]);
+  const fontFamily = useBuilderStore((s) => s.fontFamily[blockId]);
+  const fontSize = useBuilderStore((s) => s.fontSize[blockId]);
+  const textTransform = useBuilderStore((s) => s.textTransform[blockId]);
+  const lineHeight = useBuilderStore((s) => s.lineHeight[blockId]);
+  const letterSpacing = useBuilderStore((s) => s.letterSpacing[blockId]);
+  const textColor = useBuilderStore((s) => s.textColor[blockId]);
+  const buttonBackground = useBuilderStore(
+    (s) => s.buttonBackgrounds?.[blockId],
+  );
+  const buttonBorderWidth = useBuilderStore(
+    (s) => s.buttonBorderWidths?.[blockId],
+  );
+  const buttonBorderColor = useBuilderStore(
+    (s) => s.buttonBorderColors?.[blockId],
+  );
+  const buttonRadius = useBuilderStore((s) => s.buttonRadii?.[blockId]);
+  const buttonLink = useBuilderStore((s) => s.buttonLinks?.[blockId]);
+  const iconConfig = useBuilderStore((s) => s.iconProps?.[blockId]);
+
+  const setSelectedBlockId = useBuilderStore((s) => s.setSelectedBlockId);
+  const storedContent = useBuilderStore((s) => {
+    if (s.activeBreakpoint === "mobile" && blockId in s.mobileContent) {
+      return s.mobileContent[blockId];
+    }
+    return s.content[blockId];
+  });
+  const hasMobileCopyOverride = useBuilderStore(
+    (s) => s.activeBreakpoint === "mobile" && blockId in s.mobileContent,
+  );
+  const updateContent = useBuilderStore((s) => s.updateContent);
+  const clearMobileContent = useBuilderStore((s) => s.clearMobileContent);
+  const updatePosition = useBuilderStore((s) => s.updatePosition);
+  const updateSize = useBuilderStore((s) => s.updateSize);
+  const updateTextAlign = useBuilderStore((s) => s.updateTextAlign);
+  const updateZIndex = useBuilderStore((s) => s.updateZIndex);
+  const setZIndex = useBuilderStore((s) => s.setZIndex);
+  const updateFontFamily = useBuilderStore((s) => s.updateFontFamily);
+  const updateFontSize = useBuilderStore((s) => s.updateFontSize);
+  const setTextFormat = useBuilderStore((s) => s.setTextFormat);
+  const updateTextTransform = useBuilderStore((s) => s.updateTextTransform);
+  const updateLineHeight = useBuilderStore((s) => s.updateLineHeight);
+  const updateLetterSpacing = useBuilderStore((s) => s.updateLetterSpacing);
+  const updateTextColor = useBuilderStore((s) => s.updateTextColor);
+  const updateButtonBackground = useBuilderStore(
+    (s) => s.updateButtonBackground,
+  );
+  const updateButtonBorderWidth = useBuilderStore(
+    (s) => s.updateButtonBorderWidth,
+  );
+  const updateButtonBorderColor = useBuilderStore(
+    (s) => s.updateButtonBorderColor,
+  );
+  const updateButtonRadius = useBuilderStore((s) => s.updateButtonRadius);
+  const updateButtonLink = useBuilderStore((s) => s.updateButtonLink);
+  const updateIconProp = useBuilderStore((s) => s.updateIconProp);
+  const updateIconSize = useBuilderStore((s) => s.updateIconSize);
+  const deleteElement = useBuilderStore((s) => s.deleteElement);
+  const resetElementGeometry = useBuilderStore((s) => s.resetElementGeometry);
+  const resetElementStyles = useBuilderStore((s) => s.resetElementStyles);
+
+  const [showAdvancedType, setShowAdvancedType] = useState(false);
+  const [showLayoutControls, setShowLayoutControls] = useState(false);
+
+  const metrics = useSyncExternalStore(
+    subscribeNodeRuntime,
+    () => getNodeRuntimeMetrics(blockId),
+    () => NOOP_METRICS,
+  );
+
+  const blockContent = storedContent ?? metrics?.defaultText ?? "";
+  const isIcon = metrics?.kind === "icon";
+  const isButton =
+    !isIcon &&
+    (metrics?.kind === "button" ||
+      blockId.includes("button") ||
+      blockId.includes("cta") ||
+      blockId.includes("btn"));
+  const supportsLink = isButton && metrics?.supportsLink !== false;
+  const pos = positions?.[activeBreakpoint];
+  const size = sizes?.[activeBreakpoint];
+  const align =
+    textAlign?.[activeBreakpoint] ?? textAlign?.desktop ?? "left";
+  const currentSize =
+    fontSize?.[activeBreakpoint] ??
+    fontSize?.desktop ??
+    metrics?.fontSize ??
+    16;
+  const currentTransform =
+    textTransform?.[activeBreakpoint] ?? textTransform?.desktop ?? "none";
+  const currentLineHeight =
+    lineHeight?.[activeBreakpoint] ??
+    lineHeight?.desktop ??
+    metrics?.lineHeight ??
+    1.4;
+  const currentLetterSpacing =
+    letterSpacing?.[activeBreakpoint] ??
+    letterSpacing?.desktop ??
+    metrics?.letterSpacing ??
+    0;
+  const effectiveFormats = metrics?.formats ?? [];
+  const brandPrimaryHex = cssColorToHex(globalBrand.primaryColor, "#BC5633");
+  const brandInkHex = cssColorToHex(globalBrand.textColor, "#0F0E0D");
+  const currentColorHex = cssColorToHex(
+    textColor || metrics?.color,
+    isButton ? "#FFFFFF" : brandInkHex,
+  );
+  const currentButtonBgHex = cssColorToHex(
+    buttonBackground || metrics?.backgroundColor,
+    brandPrimaryHex,
+  );
+  const effectiveBorderColorHex = cssColorToHex(
+    buttonBorderColor || metrics?.borderColor,
+    brandPrimaryHex,
+  );
+  const effectiveBorderWidth = buttonBorderWidth || metrics?.borderWidth || "0px";
+  const currentZ = zIndex ?? 20;
+
+  const applyButtonPreset = (
+    preset: "solid" | "outline" | "soft" | "ghost",
+  ) => {
+    if (preset === "solid") {
+      updateButtonBackground(blockId, brandPrimaryHex);
+      updateTextColor(blockId, "#FFFFFF");
+      updateButtonBorderWidth(blockId, "0px");
+      updateButtonBorderColor(blockId, brandPrimaryHex);
+      return;
+    }
+    if (preset === "outline") {
+      updateButtonBackground(blockId, "transparent");
+      updateTextColor(blockId, brandPrimaryHex);
+      updateButtonBorderWidth(blockId, "2px");
+      updateButtonBorderColor(blockId, brandPrimaryHex);
+      return;
+    }
+    if (preset === "soft") {
+      updateButtonBackground(blockId, "#F5E9E3");
+      updateTextColor(blockId, brandPrimaryHex);
+      updateButtonBorderWidth(blockId, "0px");
+      updateButtonBorderColor(blockId, brandPrimaryHex);
+      return;
+    }
+    updateButtonBackground(blockId, "transparent");
+    updateTextColor(blockId, brandInkHex);
+    updateButtonBorderWidth(blockId, "1px");
+    updateButtonBorderColor(blockId, "#D1D5DB");
+  };
+
+  const buttonSection = isButton ? (
+    <div className="p-4 space-y-4">
+      <SectionHeader
+        title={supportsLink ? "Button Style & Link" : "Button Style"}
+        action={
+          <button
+            type="button"
+            onClick={() => resetElementStyles(blockId)}
+            title="Reset custom button styling"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150"
+          >
+            <RefreshCwIcon className="w-3 h-3" />
+            <span>Reset</span>
+          </button>
+        }
+      />
+
+      {supportsLink && (
+        <div className="space-y-2">
+          <FloatingLabelInput
+            name={`button-link-${blockId}`}
+            placeholder="Destination URL (e.g. /categories)"
+            icon={<LinkIcon className="w-4 h-4" />}
+            value={buttonLink || ""}
+            onChange={(e) => updateButtonLink(blockId, e.target.value)}
+          />
+
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_ROUTES.map((route) => {
+              const active = buttonLink === route.href;
+              return (
+                <button
+                  key={route.href}
+                  type="button"
+                  onClick={() => updateButtonLink(blockId, route.href)}
+                  className={`px-2.5 py-1.5 lg:py-1 rounded-lg text-[11.5px] lg:text-[11px] font-medium border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                    active
+                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
+                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                  }`}
+                >
+                  {route.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 1-Tap Style Presets */}
+      <div className="space-y-1.5">
+        <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)]">
+          Quick Style Preset
+        </span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {(
+            [
+              { id: "solid", label: "Solid" },
+              { id: "outline", label: "Outline" },
+              { id: "soft", label: "Soft" },
+              { id: "ghost", label: "Ghost" },
+            ] as const
+          ).map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => applyButtonPreset(preset.id)}
+              className="h-10 lg:h-7 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)] text-[11.5px] lg:text-[11px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Button Colors */}
+      <div className="space-y-2.5 pt-0.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            Fill color
+          </span>
+          <div className="flex items-center gap-2">
+            {buttonBackground === "transparent" ? (
+              <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
+                Transparent
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  updateButtonBackground(blockId, "transparent");
+                  if (effectiveBorderWidth === "0px") {
+                    updateButtonBorderWidth(blockId, "1px");
+                    updateButtonBorderColor(blockId, brandInkHex);
+                  }
+                }}
+                className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+              >
+                Make outline
+              </button>
+            )}
+            <ColorPickerPopover
+              label="Button fill"
+              currentColor={currentButtonBgHex}
+              onChange={(c) => updateButtonBackground(blockId, c)}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            Label color
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+              {currentColorHex}
+            </span>
+            <ColorPickerPopover
+              label="Label color"
+              currentColor={currentColorHex}
+              onChange={(c) => updateTextColor(blockId, c)}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            Border color
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+              {effectiveBorderColorHex}
+            </span>
+            <ColorPickerPopover
+              label="Border color"
+              currentColor={effectiveBorderColorHex}
+              onChange={(c) => {
+                updateButtonBorderColor(blockId, c);
+                if (effectiveBorderWidth === "0px") {
+                  updateButtonBorderWidth(blockId, "1px");
+                }
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Border width & Corner radius */}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+            Border Width
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {["0px", "1px", "2px"].map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => updateButtonBorderWidth(blockId, w)}
+                className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                  effectiveBorderWidth === w
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+            Radius
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {[
+              { label: "Sharp", val: "4px" },
+              { label: "Soft", val: "10px" },
+              { label: "Pill", val: "9999px" },
+            ].map((r) => (
+              <button
+                key={r.val}
+                type="button"
+                onClick={() => updateButtonRadius(blockId, r.val)}
+                className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                  buttonRadius === r.val
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Button Icon Controls */}
+      {(metrics?.defaultIconName || iconConfig?.name) && (
+        <div className="pt-3 border-t border-[var(--dash-border)] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--dash-ink-tertiary)]">
+              Button Icon
+            </span>
+            <IconPickerPopover
+              variant="compact"
+              allowNone={true}
+              label="Button Icon"
+              value={iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName}
+              onChange={(name) => updateIconProp(blockId, { name })}
+            />
+          </div>
+
+          {(iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName) !==
+            "none" && (
+            <>
+              <div className="grid grid-cols-2 gap-2 items-center">
+                <div>
+                  <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                    Placement
+                  </span>
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                    {(["left", "right"] as const).map((posOpt) => {
+                      const activePos =
+                        iconConfig?.position ?? metrics?.iconPosition ?? "left";
+                      return (
+                        <button
+                          key={posOpt}
+                          type="button"
+                          onClick={() =>
+                            updateIconProp(blockId, { position: posOpt })
+                          }
+                          className={`h-9 lg:h-7 rounded-md text-[11px] font-medium capitalize transition-colors duration-150 ${
+                            activePos === posOpt
+                              ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                              : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                          }`}
+                        >
+                          {posOpt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                    Icon Size (px)
+                  </span>
+                  <div className="flex items-center h-9 lg:h-7 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+                    <button
+                      type="button"
+                      aria-label="Decrease button icon size"
+                      onClick={() =>
+                        updateIconSize(
+                          blockId,
+                          activeBreakpoint,
+                          Math.max(
+                            12,
+                            Math.round(
+                              (iconConfig?.size?.[activeBreakpoint] ??
+                                iconConfig?.size?.desktop ??
+                                metrics?.iconSize ??
+                                20) - 1,
+                            ),
+                          ),
+                        )
+                      }
+                      className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                    >
+                      <MinusIcon className="w-3 h-3" />
+                    </button>
+                    <span className="flex-1 text-center text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)]">
+                      {Math.round(
+                        iconConfig?.size?.[activeBreakpoint] ??
+                          iconConfig?.size?.desktop ??
+                          metrics?.iconSize ??
+                          20,
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase button icon size"
+                      onClick={() =>
+                        updateIconSize(
+                          blockId,
+                          activeBreakpoint,
+                          Math.min(
+                            32,
+                            Math.round(
+                              (iconConfig?.size?.[activeBreakpoint] ??
+                                iconConfig?.size?.desktop ??
+                                metrics?.iconSize ??
+                                20) + 1,
+                            ),
+                          ),
+                        )
+                      }
+                      className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                    >
+                      <PlusIcon className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+                  Icon tint
+                </span>
+                <div className="flex items-center gap-2">
+                  {iconConfig?.color ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateIconProp(blockId, { color: undefined })
+                      }
+                      className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                    >
+                      Match label
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
+                      Matches label
+                    </span>
+                  )}
+                  <ColorPickerPopover
+                    label="Button icon color"
+                    currentColor={cssColorToHex(
+                      iconConfig?.color || currentColorHex,
+                      currentColorHex,
+                    )}
+                    onChange={(color) => updateIconProp(blockId, { color })}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  const currentIconName =
+    iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName ?? "sparkles";
+  const currentIconEntry = getIconEntry(currentIconName);
+  const CurrentIconGlyph = getIconComponent(
+    currentIconName,
+    metrics?.defaultIconName,
+  );
+  const currentIconSize =
+    iconConfig?.size?.[activeBreakpoint] ??
+    iconConfig?.size?.desktop ??
+    metrics?.iconSize ??
+    20;
+  const currentIconPadding = iconConfig?.padding ?? metrics?.iconPadding ?? 0;
+  const currentIconRotation =
+    iconConfig?.rotation ?? metrics?.iconRotation ?? 0;
+  const currentIconOpacity = iconConfig?.opacity ?? metrics?.iconOpacity ?? 1;
+  const currentIconColorHex = cssColorToHex(
+    iconConfig?.color ?? metrics?.color,
+    brandInkHex,
+  );
+  const currentIconBg =
+    iconConfig?.backgroundColor ?? metrics?.backgroundColor ?? "transparent";
+  const currentIconBgHex =
+    currentIconBg === "transparent"
+      ? "transparent"
+      : cssColorToHex(currentIconBg, "#FFFFFF");
+  const currentIconRadius =
+    iconConfig?.borderRadius ?? metrics?.borderRadius ?? "0px";
+  const currentIconBorderWidth =
+    iconConfig?.borderWidth ?? metrics?.borderWidth ?? "0px";
+  const currentIconBorderColorHex = cssColorToHex(
+    iconConfig?.borderColor ?? metrics?.borderColor,
+    brandInkHex,
+  );
+
+  const applyIconPreset = (
+    preset: "bare" | "soft" | "solid" | "glass" | "outline",
+  ) => {
+    if (preset === "bare") {
+      updateIconProp(blockId, {
+        backgroundColor: "transparent",
+        padding: 0,
+        borderWidth: "0px",
+        borderRadius: "0px",
+      });
+      return;
+    }
+    if (preset === "soft") {
+      updateIconProp(blockId, {
+        color: brandPrimaryHex,
+        backgroundColor: "#FAF0EC",
+        padding: 12,
+        borderWidth: "0px",
+        borderRadius: "9999px",
+      });
+      return;
+    }
+    if (preset === "solid") {
+      updateIconProp(blockId, {
+        color: "#FFFFFF",
+        backgroundColor: brandPrimaryHex,
+        padding: 12,
+        borderWidth: "0px",
+        borderRadius: "9999px",
+      });
+      return;
+    }
+    if (preset === "glass") {
+      updateIconProp(blockId, {
+        color: "#0F0E0D",
+        backgroundColor: "#FFFFFF",
+        padding: 12,
+        borderWidth: "1px",
+        borderColor: "#E5E7EB",
+        borderRadius: "9999px",
+      });
+      return;
+    }
+    updateIconProp(blockId, {
+      color: brandInkHex,
+      backgroundColor: "transparent",
+      padding: 10,
+      borderWidth: "1.5px",
+      borderColor: brandInkHex,
+      borderRadius: "12px",
+    });
+  };
+
+  const iconInspectorSections = isIcon ? (
+    <>
+      {/* Icon Picker Card */}
+      <div className="p-4 space-y-4">
+        <SectionHeader
+          title="Icon & Style"
+          action={
+            <button
+              type="button"
+              onClick={() => resetElementStyles(blockId)}
+              title="Reset icon styling to template default"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150"
+            >
+              <RefreshCwIcon className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
+          }
+        />
+
+        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-12 h-12 rounded-xl border border-[var(--dash-border)] flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor:
+                  currentIconBg === "transparent" ? "#ffffff" : currentIconBgHex,
+                backgroundImage:
+                  currentIconBg === "transparent"
+                    ? "linear-gradient(45deg, #f2f4f5 25%, transparent 25%), linear-gradient(-45deg, #f2f4f5 25%, transparent 25%)"
+                    : undefined,
+                backgroundSize: "10px 10px",
+              }}
+            >
+              {CurrentIconGlyph && (
+                <div
+                  className="inline-flex items-center justify-center"
+                  style={{
+                    color: currentIconColorHex,
+                    backgroundColor:
+                      currentIconBg === "transparent"
+                        ? "transparent"
+                        : currentIconBgHex,
+                    borderRadius: currentIconRadius,
+                    padding: "6px",
+                    opacity: currentIconOpacity,
+                  }}
+                >
+                  <CurrentIconGlyph
+                    className="w-5 h-5"
+                    style={{
+                      transform: currentIconRotation
+                        ? `rotate(${currentIconRotation}deg)`
+                        : undefined,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                {currentIconEntry?.label || currentIconName}
+              </p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] capitalize">
+                {currentIconEntry?.category || "icon"} · {Math.round(currentIconSize)}px
+              </p>
+            </div>
+          </div>
+
+          <IconPickerPopover
+            label="Choose Icon"
+            value={currentIconName}
+            onChange={(name) => updateIconProp(blockId, { name })}
+          />
+        </div>
+
+        {/* 1-Tap Style Presets */}
+        <div className="space-y-1.5">
+          <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)]">
+            Quick Style Preset
+          </span>
+          <div className="grid grid-cols-5 gap-1">
+            {(
+              [
+                { id: "bare", label: "Bare" },
+                { id: "soft", label: "Soft" },
+                { id: "solid", label: "Solid" },
+                { id: "glass", label: "Glass" },
+                { id: "outline", label: "Ring" },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyIconPreset(preset.id)}
+                className="h-9 lg:h-7 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)] text-[11px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Appearance: Size, Colors, Opacity, Rotation */}
+      <div className="p-4 space-y-4">
+        <SectionHeader title="Appearance" />
+
+        <div className="grid grid-cols-2 gap-2 items-center">
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Glyph Size (px)
+            </span>
+            <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+              <button
+                type="button"
+                aria-label="Decrease icon size"
+                onClick={() =>
+                  updateIconSize(
+                    blockId,
+                    activeBreakpoint,
+                    Math.max(12, Math.round(currentIconSize) - 2),
+                  )
+                }
+                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] transition-colors duration-150"
+              >
+                <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+              </button>
+              <input
+                type="number"
+                min={12}
+                max={128}
+                value={Math.round(currentIconSize)}
+                onChange={(e) => {
+                  const n = parseFloat(e.target.value);
+                  if (Number.isFinite(n)) {
+                    updateIconSize(
+                      blockId,
+                      activeBreakpoint,
+                      Math.max(12, Math.min(128, n)),
+                    );
+                  }
+                }}
+                className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase icon size"
+                onClick={() =>
+                  updateIconSize(
+                    blockId,
+                    activeBreakpoint,
+                    Math.min(128, Math.round(currentIconSize) + 2),
+                  )
+                }
+                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] transition-colors duration-150"
+              >
+                <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Rotation (deg)
+            </span>
+            <NumericField
+              label="°"
+              step={15}
+              min={-180}
+              max={360}
+              value={Math.round(currentIconRotation)}
+              onChange={(val) =>
+                updateIconProp(blockId, {
+                  rotation: Math.max(-180, Math.min(360, val)),
+                })
+              }
+            />
+          </div>
+        </div>
+
+        {/* Quick Angles */}
+        <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          {[0, 45, 90, 180].map((deg) => (
+            <button
+              key={deg}
+              type="button"
+              onClick={() => updateIconProp(blockId, { rotation: deg })}
+              className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                currentIconRotation === deg
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              {deg}°
+            </button>
+          ))}
+        </div>
+
+        {/* Colors */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              Icon color
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+                {currentIconColorHex}
+              </span>
+              <ColorPickerPopover
+                label="Icon color"
+                currentColor={currentIconColorHex}
+                onChange={(color) => updateIconProp(blockId, { color })}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              Badge fill
+            </span>
+            <div className="flex items-center gap-2">
+              {currentIconBg === "transparent" ? (
+                <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
+                  None
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateIconProp(blockId, { backgroundColor: "transparent" })
+                  }
+                  className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                >
+                  Clear fill
+                </button>
+              )}
+              <ColorPickerPopover
+                label="Badge fill"
+                currentColor={currentIconBgHex}
+                onChange={(backgroundColor) =>
+                  updateIconProp(blockId, { backgroundColor })
+                }
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Opacity */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+              Opacity
+            </span>
+            <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+              {Math.round(currentIconOpacity * 100)}%
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {[0.25, 0.5, 0.75, 1].map((op) => (
+              <button
+                key={op}
+                type="button"
+                onClick={() => updateIconProp(blockId, { opacity: op })}
+                className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                  Math.abs(currentIconOpacity - op) < 0.05
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {Math.round(op * 100)}%
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Container & Border */}
+      <div className="p-4 space-y-4">
+        <SectionHeader title="Container & Border" />
+
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Padding (px)
+            </span>
+            <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {[0, 6, 12, 16].map((pad) => (
+                <button
+                  key={pad}
+                  type="button"
+                  onClick={() => updateIconProp(blockId, { padding: pad })}
+                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                    currentIconPadding === pad
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  {pad}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Corner Radius
+            </span>
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {[
+                { label: "Sharp", val: "4px" },
+                { label: "Soft", val: "12px" },
+                { label: "Circle", val: "9999px" },
+              ].map((r) => (
+                <button
+                  key={r.val}
+                  type="button"
+                  onClick={() =>
+                    updateIconProp(blockId, { borderRadius: r.val })
+                  }
+                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                    currentIconRadius === r.val
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 items-center">
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Border Width
+            </span>
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {["0px", "1px", "2px"].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => updateIconProp(blockId, { borderWidth: w })}
+                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                    currentIconBorderWidth === w
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-4">
+            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+              {currentIconBorderColorHex}
+            </span>
+            <ColorPickerPopover
+              label="Icon border color"
+              currentColor={currentIconBorderColorHex}
+              onChange={(borderColor) => {
+                updateIconProp(blockId, {
+                  borderColor,
+                  ...(currentIconBorderWidth === "0px"
+                    ? { borderWidth: "1px" }
+                    : {}),
+                });
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </>
+  ) : null;
+
+  return (
+    <div className="divide-y divide-[var(--dash-border)]">
+      {/* Header + Inline Copy / Label Editor */}
+      <div className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="px-1.5 py-0.5 text-[var(--dash-brand)] text-[10px] font-medium uppercase tracking-wider">
+                {metrics?.kind ?? (isButton ? "button" : "text")}
+              </span>
+              <span className="px-1.5 py-0.5 text-[10px] font-medium text-[var(--dash-ink-tertiary)] capitalize">
+                {activeBreakpoint}
+              </span>
+            </div>
+            <h3 className="mt-1.5 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+              {metrics?.label || blockId}
+            </h3>
+            <p className="text-[11px] font-mono text-[var(--dash-ink-tertiary)] truncate">
+              #{blockId}
+            </p>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                deleteElement(blockId);
+                showToast(
+                  "Element hidden",
+                  "Restore it anytime from the Layers panel.",
+                  "info",
+                );
+              }}
+              title="Hide element"
+              aria-label="Hide element"
+              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedBlockId(null)}
+              title="Deselect"
+              aria-label="Deselect element"
+              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <XIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {!isIcon && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={`inspector-copy-${blockId}`}
+                className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]"
+              >
+                {activeBreakpoint === "mobile" ? "Mobile" : "Desktop"}{" "}
+                {isButton ? "button label" : "text copy"}
+              </label>
+              {hasMobileCopyOverride && (
+                <button
+                  type="button"
+                  onClick={() => clearMobileContent(blockId)}
+                  className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                >
+                  Use desktop copy
+                </button>
+              )}
+            </div>
+            <textarea
+              id={`inspector-copy-${blockId}`}
+              rows={isButton ? 1 : 2}
+              value={blockContent}
+              placeholder={
+                isButton ? "Enter button label..." : "Edit text directly..."
+              }
+              onChange={(e) =>
+                updateContent(blockId, e.target.value, activeBreakpoint)
+              }
+              className="w-full rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] focus:bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:outline-none px-3 py-2 text-[16px] lg:text-[13px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] resize-y transition-colors duration-150"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Icon Inspector (when an icon node is selected) */}
+      {iconInspectorSections}
+
+      {/* Button Style & Destination FIRST when a button is selected */}
+      {buttonSection}
+
+      {/* Typography (only for text & button nodes) */}
+      {!isIcon && (
+        <div className="p-4 space-y-4">
+        <SectionHeader
+          title="Typography"
+          action={
+            <button
+              type="button"
+              onClick={() => resetElementStyles(blockId)}
+              title="Clear custom styling on this element"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150"
+            >
+              <RefreshCwIcon className="w-3 h-3" />
+              <span>Clear styles</span>
+            </button>
+          }
+        />
+
+        <FloatingLabelSelect
+          name={`font-family-${blockId}`}
+          placeholder="Typeface"
+          value={fontFamily || ""}
+          onChange={(val) => updateFontFamily(blockId, String(val))}
+          options={FONT_FAMILY_OPTIONS}
+        />
+
+        <div className="grid grid-cols-2 gap-2 items-center">
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Size (px)
+            </span>
+            <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+              <button
+                type="button"
+                aria-label="Decrease font size"
+                onClick={() =>
+                  updateFontSize(
+                    blockId,
+                    activeBreakpoint,
+                    Math.max(10, Math.round(currentSize) - 1),
+                  )
+                }
+                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+              >
+                <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+              </button>
+              <input
+                type="number"
+                min={10}
+                max={120}
+                value={Math.round(currentSize)}
+                onChange={(e) => {
+                  const n = parseFloat(e.target.value);
+                  if (Number.isFinite(n)) {
+                    updateFontSize(
+                      blockId,
+                      activeBreakpoint,
+                      Math.max(10, Math.min(120, n)),
+                    );
+                  }
+                }}
+                className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase font size"
+                onClick={() =>
+                  updateFontSize(
+                    blockId,
+                    activeBreakpoint,
+                    Math.min(120, Math.round(currentSize) + 1),
+                  )
+                }
+                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+              >
+                <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              Weight &amp; Style
+            </span>
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {(
+                [
+                  { id: "bold", icon: BoldIcon, label: "Bold" },
+                  { id: "italic", icon: ItalicIcon, label: "Italic" },
+                  { id: "underline", icon: UnderlineIcon, label: "Underline" },
+                ] as const
+              ).map(({ id: fmt, icon: Icon, label }) => {
+                const active = effectiveFormats.includes(fmt);
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    title={label}
+                    onClick={() => setTextFormat(blockId, fmt, !active)}
+                    className={`h-10 lg:h-7 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                      active
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Alignment & Text Color */}
+        <div className="grid grid-cols-2 gap-2 items-end">
+          <div>
+            <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+              {isButton ? "Button Align" : "Text Align"}
+            </span>
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {(["left", "center", "right"] as const).map((a) => {
+                const Icon =
+                  a === "left"
+                    ? AlignLeftIcon
+                    : a === "center"
+                      ? AlignCenterIcon
+                      : AlignRightIcon;
+                const active = align === a;
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => updateTextAlign(blockId, activeBreakpoint, a)}
+                    title={`Align ${a}`}
+                    className={`h-10 lg:h-7 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                      active
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!isButton && (
+            <div className="flex items-center justify-end gap-2 h-11 lg:h-8">
+              <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)] truncate">
+                {currentColorHex}
+              </span>
+              <ColorPickerPopover
+                label="Text color"
+                currentColor={currentColorHex}
+                onChange={(color) => updateTextColor(blockId, color)}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Collapsible Fine Typography */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedType((v) => !v)}
+            className="w-full flex items-center justify-between py-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+          >
+            <span>Fine type controls (case &amp; spacing)</span>
+            <ChevronDownIcon
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                showAdvancedType ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showAdvancedType && (
+            <div className="space-y-3 pt-2">
+              <div>
+                <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                  Letter Case
+                </span>
+                <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                  {(
+                    [
+                      { value: "none", label: "Auto" },
+                      { value: "uppercase", label: "AA" },
+                      { value: "capitalize", label: "Aa" },
+                      { value: "lowercase", label: "aa" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        updateTextTransform(blockId, activeBreakpoint, opt.value)
+                      }
+                      className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                        currentTransform === opt.value
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumericField
+                  label="LH"
+                  step={0.05}
+                  min={0.8}
+                  max={3}
+                  value={Number(currentLineHeight.toFixed(2))}
+                  onChange={(val) =>
+                    updateLineHeight(
+                      blockId,
+                      activeBreakpoint,
+                      Math.max(0.8, Math.min(3, val)),
+                    )
+                  }
+                />
+                <NumericField
+                  label="LS"
+                  step={0.5}
+                  min={-4}
+                  max={20}
+                  suffix="px"
+                  value={Number(currentLetterSpacing.toFixed(1))}
+                  onChange={(val) =>
+                    updateLetterSpacing(
+                      blockId,
+                      activeBreakpoint,
+                      Math.max(-4, Math.min(20, val)),
+                    )
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+        </div>
+      )}
+
+      {/* Collapsible Layout & Geometry */}
+      <div className="p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLayoutControls((v) => !v)}
+            className="flex-1 flex items-center justify-between text-left text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+          >
+            <span>Layout &amp; Position</span>
+            <ChevronDownIcon
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                showLayoutControls ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {showLayoutControls && (
+            <button
+              type="button"
+              onClick={() => resetElementGeometry(blockId, activeBreakpoint)}
+              title="Reset position and size for this breakpoint"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150 shrink-0"
+            >
+              <RefreshCwIcon className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+
+        {showLayoutControls && (
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-2 gap-1.5">
+              <NumericField
+                label="X"
+                value={pos?.x ?? ""}
+                placeholder={String(metrics?.rect.x ?? 0)}
+                suffix="px"
+                onChange={(val) =>
+                  updatePosition(blockId, activeBreakpoint, {
+                    x: val,
+                    y: pos?.y ?? 0,
+                  })
+                }
+              />
+              <NumericField
+                label="Y"
+                value={pos?.y ?? ""}
+                placeholder={String(metrics?.rect.y ?? 0)}
+                suffix="px"
+                onChange={(val) =>
+                  updatePosition(blockId, activeBreakpoint, {
+                    x: pos?.x ?? 0,
+                    y: val,
+                  })
+                }
+              />
+              <NumericField
+                label="W"
+                value={size?.width ?? ""}
+                placeholder={
+                  metrics?.rect.width ? `${metrics.rect.width}` : "auto"
+                }
+                min={24}
+                suffix="px"
+                onChange={(val) =>
+                  updateSize(blockId, activeBreakpoint, {
+                    width: Math.max(24, val),
+                  })
+                }
+              />
+              <NumericField
+                label="H"
+                value={size?.height ?? ""}
+                placeholder={
+                  metrics?.rect.height ? `${metrics.rect.height}` : "auto"
+                }
+                min={20}
+                suffix="px"
+                onChange={(val) =>
+                  updateSize(blockId, activeBreakpoint, {
+                    height: Math.max(20, val),
+                  })
+                }
+              />
+            </div>
+
+            <div>
+              <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                Layer (Z)
+              </span>
+              <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => updateZIndex(blockId, -1)}
+                  title="Send backward"
+                  aria-label="Send backward"
+                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                >
+                  <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                </button>
+                <input
+                  type="number"
+                  value={currentZ}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value, 10);
+                    if (Number.isFinite(n)) setZIndex(blockId, n);
+                  }}
+                  className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => updateZIndex(blockId, 1)}
+                  title="Bring forward"
+                  aria-label="Bring forward"
+                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                >
+                  <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OverlayControl({
+  targetSectionId,
+  label,
+  allowOpacity = true,
+}: {
+  targetSectionId: string;
+  label: string;
+  allowOpacity?: boolean;
+}) {
+  const sectionProps =
+    useBuilderStore((s) => s.sectionProps[targetSectionId]) ??
+    EMPTY_SECTION_PROPS;
+  const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
+
+  const overlayStyle = String(sectionProps.overlayStyle || "frosted-glass");
+  const overlayOpacity =
+    typeof sectionProps.overlayOpacity === "number"
+      ? sectionProps.overlayOpacity
+      : 100;
+
+  return (
+    <div className="space-y-2.5">
+      <FloatingLabelSelect
+        name={`sec-overlay-${targetSectionId}`}
+        placeholder={label}
+        value={overlayStyle}
+        onChange={(val) =>
+          updateSectionProp(targetSectionId, "overlayStyle", String(val))
+        }
+        options={OVERLAY_OPTIONS.map((o) => ({
+          value: o.value,
+          label: `${o.label} — ${o.desc}`,
+        }))}
+      />
+      {allowOpacity && overlayStyle !== "none" && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-[var(--dash-ink-secondary)] font-medium">
+              Overlay strength
+            </span>
+            <span className="font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
+              {overlayOpacity}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            step={5}
+            value={overlayOpacity}
+            onChange={(e) =>
+              updateSectionProp(
+                targetSectionId,
+                "overlayOpacity",
+                Number(e.target.value),
+              )
+            }
+            className="w-full accent-[var(--dash-brand)] cursor-pointer"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shared section/card media uploader, URL input, gallery, animation, and optional overlay control. */
+function BackgroundMediaControl({
+  targetSectionId,
+  label,
+  maxImages = 3,
+  allowAnimation = true,
+  showOverlay = false,
+  overlayLabel = "Card Overlay",
+  allowOpacity = true,
+}: {
+  targetSectionId: string;
+  label: string;
+  maxImages?: number;
+  allowAnimation?: boolean;
+  showOverlay?: boolean;
+  overlayLabel?: string;
+  allowOpacity?: boolean;
+}) {
+  const { showToast } = useToast();
+  const sectionProps =
+    useBuilderStore((s) => s.sectionProps[targetSectionId]) ??
+    EMPTY_SECTION_PROPS;
+  const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
+
+  const [isAddingUrl, setIsAddingUrl] = useState(false);
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+
+  const images: string[] =
+    Array.isArray(sectionProps.backgroundImages) &&
+    sectionProps.backgroundImages.length > 0
+      ? sectionProps.backgroundImages
+      : typeof sectionProps.backgroundImage === "string" &&
+          sectionProps.backgroundImage
+        ? [sectionProps.backgroundImage]
+        : [];
+
+  const animVal =
+    sectionProps.backgroundAnimation === false
+      ? "none"
+      : sectionProps.backgroundAnimation === true
+        ? "ken-burns"
+        : String(sectionProps.backgroundAnimation || "crossfade");
+
+  const handleAddImage = (url: string, source: "url" | "upload") => {
+    if (images.length >= maxImages) {
+      showToast(
+        "Limit reached",
+        `Up to ${maxImages} image${maxImages > 1 ? "s" : ""} allowed here.`,
+        "warning",
+      );
+      return;
+    }
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    updateSectionProp(targetSectionId, "backgroundImages", [
+      ...images,
+      trimmed,
+    ]);
+    setNewImageUrl("");
+    setIsAddingUrl(false);
+    showToast(
+      source === "upload" ? "Image uploaded" : "Image added",
+      "Background updated on canvas.",
+      "success",
+    );
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (data.url) {
+        handleAddImage(data.url, "upload");
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Upload failed";
+      showToast("Upload failed", msg, "error");
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    const nextImages = images.filter((_, idx) => idx !== indexToRemove);
+    updateSectionProp(targetSectionId, "backgroundImages", nextImages);
+    if (nextImages.length === 0) {
+      updateSectionProp(targetSectionId, "backgroundImage", undefined);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          {label} ({images.length}/{maxImages})
+        </span>
+        {images.length < maxImages && (
+          <button
+            type="button"
+            onClick={() => setIsAddingUrl((prev) => !prev)}
+            className="min-h-[36px] lg:min-h-[28px] px-2.5 lg:px-2 rounded-md text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1 hover:opacity-90 active:scale-[0.96] transition-[opacity,transform] duration-150"
+          >
+            <PlusIcon className="w-3 h-3" />
+            <span>Paste URL</span>
+          </button>
+        )}
+      </div>
+
+      {images.length < maxImages && (
+        <label className="flex items-center justify-center gap-1.5 w-full min-h-[44px] lg:min-h-[36px] px-3 rounded-lg border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] text-[12px] font-medium text-[var(--dash-ink)] cursor-pointer transition-colors duration-150">
+          <UploadIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" />
+          <span>Upload image from device</span>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+        </label>
+      )}
+
+      {isAddingUrl && images.length < maxImages && (
+        <div className="flex gap-1.5 items-center">
+          <div className="flex-1 min-w-0">
+            <FloatingLabelInput
+              name={`sec-img-url-${targetSectionId}`}
+              placeholder="Or paste image URL"
+              value={newImageUrl}
+              onChange={(e) => setNewImageUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddImage(newImageUrl, "url");
+                }
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => handleAddImage(newImageUrl, "url")}
+            className="h-12 px-3 rounded-lg bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-medium shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
+          >
+            Apply
+          </button>
+        </div>
+      )}
+
+      {isUploading && (
+        <div className="h-16 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-2 text-[12px] text-[var(--dash-ink-secondary)]">
+          <Loader2Icon className="w-4 h-4 animate-spin text-[var(--dash-brand)]" />
+          <span>Uploading image...</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {images.map((img, i) => (
+          <div
+            key={`${img}-${i}`}
+            className="group relative aspect-square rounded-lg overflow-hidden outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--dash-surface-subtle)]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={img}
+              alt={`Section background ${i + 1}`}
+              className="w-full h-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => handleRemoveImage(i)}
+              aria-label={`Remove image ${i + 1}`}
+              title="Remove image"
+              className="absolute top-1.5 right-1.5 w-8 h-8 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center bg-black/75 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 active:scale-[0.96] transition-[opacity,transform] duration-150"
+            >
+              <Trash2Icon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+            </button>
+          </div>
+        ))}
+        {images.length === 0 && !isUploading && (
+          <div className="col-span-3 h-16 px-3 rounded-lg border border-dashed border-[var(--dash-border)] flex items-center justify-center gap-1.5 text-center text-[11px] text-[var(--dash-ink-tertiary)]">
+            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>Default photo active — upload or paste a URL above</span>
+          </div>
+        )}
+      </div>
+
+      {allowAnimation && images.length > 0 && (
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            Motion effect
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {(
+              [
+                { value: "none", label: "None" },
+                { value: "crossfade", label: "Fade" },
+                { value: "ken-burns", label: "Zoom" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() =>
+                  updateSectionProp(
+                    targetSectionId,
+                    "backgroundAnimation",
+                    opt.value,
+                  )
+                }
+                className={`h-9 lg:h-7 rounded-md text-[11.5px] font-medium transition-colors duration-150 ${
+                  animVal === opt.value
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showOverlay && (
+        <div className="pt-1">
+          <OverlayControl
+            targetSectionId={targetSectionId}
+            label={overlayLabel}
+            allowOpacity={allowOpacity}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SectionInspector({ sectionId }: { sectionId: string }) {
+  const { showToast } = useToast();
+  const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
+  const sectionProps =
+    useBuilderStore((s) => s.sectionProps[sectionId]) ?? EMPTY_SECTION_PROPS;
+  const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
+  const toggleSectionHidden = useBuilderStore((s) => s.toggleSectionHidden);
+  const resetSectionProps = useBuilderStore((s) => s.resetSectionProps);
+  const setSelectedSectionId = useBuilderStore((s) => s.setSelectedSectionId);
+  const setSelectedBlockId = useBuilderStore((s) => s.setSelectedBlockId);
+  const globalBrand = useBuilderStore((s) => s.globalBrand);
+  const updateGlobalBrand = useBuilderStore((s) => s.updateGlobalBrand);
+
+  const [activeBentoCardId, setActiveBentoCardId] =
+    useState<string>("items-group-all");
+
+  const schema = SECTION_SCHEMAS[sectionId];
+  const isHidden = Boolean(sectionProps.hidden);
+  const isBentoCard = ITEMS_GROUP_CARD_IDS.has(sectionId);
+
+  const renderControl = (ctrl: SectionControlDef, idx: number) => {
+    if (ctrl.type === "alignment") {
+      const raw = sectionProps[ctrl.propKey] || "left";
+      const cfg = typeof raw === "string" ? { desktop: raw } : raw;
+      const cur = cfg[activeBreakpoint] || cfg.desktop || "left";
+      return (
+        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              {ctrl.label}
+            </span>
+            <span className="text-[10px] text-[var(--dash-ink-tertiary)] capitalize">
+              {activeBreakpoint}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {(["left", "center", "right"] as const).map((pos) => {
+              const Icon =
+                pos === "left"
+                  ? AlignLeftIcon
+                  : pos === "center"
+                    ? AlignCenterIcon
+                    : AlignRightIcon;
+              const active = cur === pos;
+              return (
+                <button
+                  key={pos}
+                  type="button"
+                  onClick={() =>
+                    updateSectionProp(sectionId, ctrl.propKey, {
+                      ...cfg,
+                      [activeBreakpoint]: pos,
+                    })
+                  }
+                  className={`h-9 lg:h-8 flex items-center justify-center gap-1.5 rounded-md text-[11px] font-medium capitalize transition-colors duration-150 ${
+                    active
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{pos}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    if (ctrl.type === "select") {
+      const val = String(sectionProps[ctrl.propKey] ?? ctrl.defaultValue);
+      return (
+        <FloatingLabelSelect
+          key={`${ctrl.propKey}-${idx}`}
+          name={`sec-${sectionId}-${ctrl.propKey}`}
+          placeholder={ctrl.label}
+          value={val}
+          onChange={(v) => updateSectionProp(sectionId, ctrl.propKey, String(v))}
+          options={ctrl.options}
+        />
+      );
+    }
+
+    if (ctrl.type === "columns") {
+      const val = Number(sectionProps[ctrl.propKey] ?? ctrl.defaultValue);
+      return (
+        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1.5">
+          <span className="block text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            {ctrl.label}
+          </span>
+          <div
+            className="grid gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+            style={{
+              gridTemplateColumns: `repeat(${ctrl.options.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {ctrl.options.map((col) => (
+              <button
+                key={col}
+                type="button"
+                aria-label={`${col} columns`}
+                onClick={() => updateSectionProp(sectionId, ctrl.propKey, col)}
+                className={`h-9 lg:h-8 rounded-md text-[12px] font-medium tabular-nums transition-colors duration-150 ${
+                  val === col
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {col}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (ctrl.type === "toggle") {
+      const checked =
+        sectionProps[ctrl.propKey] !== undefined
+          ? Boolean(sectionProps[ctrl.propKey])
+          : ctrl.defaultValue;
+      return (
+        <button
+          key={`${ctrl.propKey}-${idx}`}
+          type="button"
+          onClick={() =>
+            updateSectionProp(sectionId, ctrl.propKey, !checked)
+          }
+          className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] text-left transition-colors duration-150"
+        >
+          <div className="min-w-0">
+            <span className="block text-[12px] font-medium text-[var(--dash-ink)]">
+              {ctrl.label}
+            </span>
+            {ctrl.description && (
+              <span className="block text-[11px] text-[var(--dash-ink-tertiary)] mt-0.5">
+                {ctrl.description}
+              </span>
+            )}
+          </div>
+          <span
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 ${
+              checked
+                ? "bg-[var(--dash-brand)]"
+                : "bg-[var(--dash-border-strong)]"
+            }`}
+          >
+            <span
+              className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                checked ? "translate-x-4" : "translate-x-0"
+              }`}
+            />
+          </span>
+        </button>
+      );
+    }
+
+    if (ctrl.type === "color") {
+      const rawColor = sectionProps[ctrl.propKey] || ctrl.defaultValue;
+      const hex = cssColorToHex(
+        rawColor,
+        cssColorToHex(globalBrand.backgroundColor, "#FFFFFF"),
+      );
+      return (
+        <div
+          key={`${ctrl.propKey}-${idx}`}
+          className="flex items-center justify-between gap-2"
+        >
+          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            {ctrl.label}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+              {hex}
+            </span>
+            <ColorPickerPopover
+              label={ctrl.label}
+              currentColor={hex}
+              onChange={(c) => updateSectionProp(sectionId, ctrl.propKey, c)}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (ctrl.type === "text" || ctrl.type === "link") {
+      const val = String(
+        sectionProps[ctrl.propKey] ?? ctrl.defaultValue ?? "",
+      );
+      return (
+        <FloatingLabelInput
+          key={`${ctrl.propKey}-${idx}`}
+          name={`sec-${sectionId}-${ctrl.propKey}`}
+          placeholder={ctrl.label}
+          icon={
+            ctrl.type === "link" ? <LinkIcon className="w-4 h-4" /> : undefined
+          }
+          value={val}
+          onChange={(e) =>
+            updateSectionProp(sectionId, ctrl.propKey, e.target.value)
+          }
+        />
+      );
+    }
+
+    if (ctrl.type === "backgroundMedia") {
+      return (
+        <BackgroundMediaControl
+          key={`bg-media-${sectionId}-${idx}`}
+          targetSectionId={sectionId}
+          label={ctrl.label}
+          maxImages={ctrl.maxImages}
+          allowAnimation={ctrl.allowAnimation}
+        />
+      );
+    }
+
+    if (ctrl.type === "overlay") {
+      return (
+        <OverlayControl
+          key={`overlay-${sectionId}-${idx}`}
+          targetSectionId={sectionId}
+          label={ctrl.label}
+          allowOpacity={ctrl.allowOpacity}
+        />
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <div className="divide-y divide-[var(--dash-border)]">
+      {/* Section Header */}
+      <div className="p-3.5 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-medium uppercase tracking-wider text-[var(--dash-ink-secondary)]">
+                Section
+              </span>
+              {isHidden && (
+                <span className="px-1.5 py-0.5 rounded bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[var(--dash-danger)] text-[10px] font-medium">
+                  Hidden
+                </span>
+              )}
+            </div>
+            <h3 className="mt-1.5 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+              {schema?.label || sectionId}
+            </h3>
+            {schema?.description && (
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug mt-0.5">
+                {schema.description}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {sectionId !== "navbar-1" && (
+              <button
+                type="button"
+                onClick={() => toggleSectionHidden(sectionId)}
+                title={isHidden ? "Show section" : "Hide section"}
+                aria-label={isHidden ? "Show section" : "Hide section"}
+                className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              >
+                {isHidden ? (
+                  <EyeOffIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                ) : (
+                  <EyeIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (sectionId === "navbar-1") {
+                  updateGlobalBrand("navbarHeight", `${NAVBAR_HEIGHT_DEFAULT}px`);
+                  showToast("Navbar reset", "Restored default navbar height.", "info");
+                } else {
+                  resetSectionProps(sectionId);
+                  showToast("Section reset", "Restored default settings.", "info");
+                }
+              }}
+              title="Reset section settings"
+              aria-label="Reset section settings"
+              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <RefreshCwIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedSectionId(null)}
+              title="Close inspector"
+              aria-label="Close inspector"
+              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <XIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Bento Card Images (when Item Groups section is selected) */}
+      {sectionId === "items-group" && (
+        <div className="p-3.5 space-y-3">
+          <SectionHeader
+            title="Card Images"
+            action={
+              <button
+                type="button"
+                onClick={() => setSelectedSectionId(activeBentoCardId)}
+                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+              >
+                Open card link &amp; elements →
+              </button>
+            }
+          />
+
+          <BentoCardTabs
+            activeCardId={activeBentoCardId}
+            onSelect={setActiveBentoCardId}
+          />
+
+          <BackgroundMediaControl
+            key={activeBentoCardId}
+            targetSectionId={activeBentoCardId}
+            label="Card Media"
+            maxImages={3}
+            allowAnimation={true}
+            showOverlay={true}
+            overlayLabel="Card Overlay"
+            allowOpacity={true}
+          />
+        </div>
+      )}
+
+      {/* Schema Controls */}
+      <div className="p-3.5 space-y-3.5">
+        <SectionHeader
+          title="Section Controls"
+          action={
+            isBentoCard ? (
+              <button
+                type="button"
+                onClick={() => setSelectedSectionId("items-group")}
+                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+              >
+                ← Section
+              </button>
+            ) : undefined
+          }
+        />
+        {isBentoCard && (
+          <BentoCardTabs
+            activeCardId={sectionId}
+            onSelect={setSelectedSectionId}
+          />
+        )}
+        {sectionId === "navbar-1" ? (
+          <NavbarHeightControl />
+        ) : schema?.controls.length ? (
+          schema.controls.map((ctrl, idx) => renderControl(ctrl, idx))
+        ) : (
+          <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+            No extra layout settings for this section. Select any text or button
+            inside it to customize typography and coordinates.
+          </p>
+        )}
+      </div>
+
+      {/* Quick Element Jump List */}
+      {schema?.editableNodes && schema.editableNodes.length > 0 && (
+        <div className="p-3.5 space-y-2">
+          <SectionHeader title="Elements in Section" />
+          <div className="space-y-1">
+            {schema.editableNodes.map((node) => (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => setSelectedBlockId(node.id)}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:bg-[var(--dash-brand-soft)]/40 text-left transition-colors duration-150"
+              >
+                <span className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
+                  {node.label}
+                </span>
+                <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--dash-ink-tertiary)] shrink-0">
+                  <span>{node.kind}</span>
+                  <ChevronDownIcon className="w-3 h-3 -rotate-90" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IdleInspector({ activePage }: { activePage: string }) {
+  const showGrid = useBuilderStore((s) => s.showGrid);
+  const setShowGrid = useBuilderStore((s) => s.setShowGrid);
+  const snapEnabled = useBuilderStore((s) => s.snapEnabled);
+  const setSnapEnabled = useBuilderStore((s) => s.setSnapEnabled);
+  const gridSize = useBuilderStore((s) => s.gridSize);
+  const setGridSize = useBuilderStore((s) => s.setGridSize);
+  const isHidden = useBuilderStore((s) => s.isHidden);
+  const restoreAllElements = useBuilderStore((s) => s.restoreAllElements);
+
+  const pageMeta = PAGE_REGISTRY.find((p) => p.id === activePage);
+  const hiddenCount = Object.values(isHidden).filter(Boolean).length;
+
+  return (
+    <div className="divide-y divide-[var(--dash-border)]">
+      <div className="p-3.5 space-y-1.5">
+        <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+          Canvas Inspector
+        </span>
+        <h3 className="text-[13px] font-semibold text-[var(--dash-ink)]">
+          {pageMeta?.name || "Storefront Page"}
+        </h3>
+        <p className="text-[12px] text-[var(--dash-ink-secondary)] leading-relaxed">
+          Click any text, button, or section header on the canvas to inspect its
+          coordinates, styling, links, and media.
+        </p>
+      </div>
+
+      {/* Precision Aids */}
+      <div className="p-3.5 space-y-2.5">
+        <SectionHeader title="Precision Controls" />
+        <button
+          type="button"
+          onClick={() => setShowGrid(!showGrid)}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <SquareDashedIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+            <span>Column Layout Grid</span>
+          </span>
+          <span
+            className={
+              showGrid
+                ? "text-[var(--dash-brand)]"
+                : "text-[var(--dash-ink-tertiary)]"
+            }
+          >
+            {showGrid ? "Visible" : "Hidden"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSnapEnabled(!snapEnabled)}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <MoveIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+            <span>Magnetic Snapping</span>
+          </span>
+          <span
+            className={
+              snapEnabled
+                ? "text-[var(--dash-brand)]"
+                : "text-[var(--dash-ink-tertiary)]"
+            }
+          >
+            {snapEnabled ? "On" : "Off"}
+          </span>
+        </button>
+
+        <div className="space-y-1">
+          <span className="block text-[10px] text-[var(--dash-ink-tertiary)]">
+            Nudge / Snap Step
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {([4, 8, 16] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => setGridSize(sz)}
+                className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                  gridSize === sz
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {sz}px
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {hiddenCount > 0 && (
+        <div className="p-3.5 space-y-2">
+          <SectionHeader title="Hidden Elements" />
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+            <span className="text-[12px] text-[var(--dash-ink-secondary)]">
+              {hiddenCount} hidden element{hiddenCount > 1 ? "s" : ""}
+            </span>
+            <button
+              type="button"
+              onClick={restoreAllElements}
+              className="px-2.5 py-1.5 rounded-md text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]"
+            >
+              Restore all
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts (Desktop only) */}
+      <div className="hidden lg:block p-3.5 space-y-2">
+        <SectionHeader title="Studio Shortcuts" />
+        <div className="space-y-1.5 text-[11px]">
+          {[
+            ["Undo / Redo", "Cmd/Ctrl + Z"],
+            ["Save Draft", "Cmd/Ctrl + S"],
+            ["Toggle Grid", "G"],
+            ["Nudge 1px / 10px", "Arrows / Shift"],
+            ["Axis Lock", "Hold Shift"],
+            ["Bypass Snap", "Hold Alt"],
+          ].map(([action, keys]) => (
+            <div
+              key={action}
+              className="flex items-center justify-between text-[var(--dash-ink-secondary)]"
+            >
+              <span>{action}</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-mono text-[var(--dash-ink-tertiary)]">
+                {keys}
+              </kbd>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function InspectorPanel({
+  activePage,
+  onCollapse,
+}: InspectorPanelProps) {
+  void onCollapse;
+  const selectedBlockId = useBuilderStore((s) => s.selectedBlockId);
+  const selectedSectionId = useBuilderStore((s) => s.selectedSectionId);
+
+  if (selectedBlockId) {
+    return <ElementInspector key={selectedBlockId} blockId={selectedBlockId} />;
+  }
+  if (selectedSectionId) {
+    return (
+      <SectionInspector
+        key={selectedSectionId}
+        sectionId={selectedSectionId}
+      />
+    );
+  }
+  return <IdleInspector activePage={activePage} />;
+}

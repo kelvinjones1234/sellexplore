@@ -4,6 +4,10 @@ import React, { useRef } from "react";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 import ProductCardCanvas, { CanvasCardProduct } from "./ProductCardCanvas";
 import EditableText from "@/src/builder/EditableText";
+import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { gridColsClass, paddingYClass } from "../../shared/layoutUtils";
+import { mapCategory, mapProduct } from "../../shared/catalog";
 
 // --- TYPES & MOCK DATA ---
 interface MockCategory {
@@ -102,6 +106,8 @@ interface CategoriesCanvasProps {
   categories?: MockCategory[];
 }
 
+const EMPTY_CAT_PROPS: Record<string, unknown> = {};
+
 /* =======================
    MAIN CANVAS COMPONENT
 ======================= */
@@ -109,8 +115,42 @@ export default function CategoriesCanvas({
   categories = MOCK_CATEGORIES,
 }: CategoriesCanvasProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sectionProps = useBuilderStore(
+    (s) => s.sectionProps["categories-1"] || EMPTY_CAT_PROPS,
+  );
+  const storeCatalog = useBuilderStore((s) => s.storeCatalog);
+  const previewDataMode = useBuilderStore((s) => s.previewDataMode);
 
-  if (!categories?.length) return null;
+  const isLive =
+    previewDataMode === "live" && Boolean(storeCatalog?.categories?.length);
+
+  const resolvedCategories = isLive
+    ? storeCatalog!.categories.map(mapCategory)
+    : categories;
+
+  const resolvedRecent: CanvasCardProduct[] =
+    previewDataMode === "live" && storeCatalog?.products?.length
+      ? (storeCatalog.recentProducts.length > 0
+          ? storeCatalog.recentProducts
+          : storeCatalog.products.slice(0, 5)
+        )
+          .map(mapProduct)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            price: p.price,
+            discount_price: p.discount_price,
+            image: p.image,
+            category: p.category,
+          }))
+      : MOCK_RECENT_PRODUCTS;
+
+  const columns = Number(sectionProps.columns ?? 5);
+  const paddingY = (sectionProps.paddingY as string | undefined) || "normal";
+  const showRecentlyAdded = sectionProps.showRecentlyAdded !== false;
+  const bgColor = (sectionProps.backgroundColor as string | undefined) || "#ffffff";
+
+  if (!resolvedCategories?.length) return null;
 
   // Handle smooth horizontal scrolling
   const handleScroll = (direction: "left" | "right") => {
@@ -125,60 +165,58 @@ export default function CategoriesCanvas({
   };
 
   return (
-    <>
-    <section
-      className="w-full max-w-[1200px] mx-auto mt-12 mb-12 bg-white"
-      // Apply the global body font to the main wrapper so children inherit it
-      style={{ fontFamily: "var(--font-body, inherit)" }}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8 px-4 @sm:px-6">
-        <EditableText
-          id="categories-1-title"
-          as="h2"
-          defaultText="Browse Categories"
-          className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2 block"
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-          resizable={true}
-          minWidth={150}
-          maxWidth={500}
-        />
-
-        {/* Functional Navigation Buttons */}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => handleScroll("left")}
-            // Updated border and text hover states to brand primary
-            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-all shadow-sm cursor-pointer"
-            aria-label="Scroll left"
-            style={{ fontFamily: "var(--font-body, inherit)" }}
-          >
-            <ChevronLeftIcon className="w-4 h-4 @md:w-5 @md:h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleScroll("right")}
-            // Updated border and text hover states to brand primary
-            className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-all shadow-sm cursor-pointer"
-            aria-label="Scroll right"
-            style={{ fontFamily: "var(--font-body, inherit)" }}
-          >
-            <ChevronRightIcon className="w-4 h-4 @md:w-5 @md:h-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Scrollable Container */}
-      <div className="w-full">
-        <div
-          ref={scrollContainerRef}
-          className="flex overflow-x-auto gap-4 @sm:gap-6 px-4 @sm:px-6 pb-8 pt-2 scrollbar-hide snap-x snap-mandatory scroll-pl-4 @sm:scroll-pl-6 w-full"
+    <CanvasSectionWrapper sectionId="categories-1" pageId="home">
+      <div style={{ backgroundColor: bgColor }}>
+        <section
+          className={`w-full max-w-[1200px] mx-auto ${paddingYClass(paddingY)}`}
+          style={{ fontFamily: "var(--font-body, inherit)" }}
         >
-          {categories.map((cat) => (
+          {/* Header */}
+          <div className="flex items-center justify-between mb-8 px-4 @sm:px-6">
+            <EditableText
+              id="categories-1-title"
+              as="h2"
+              defaultText="Browse Categories"
+              className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] flex items-center gap-2 block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              resizable={true}
+              minWidth={150}
+              maxWidth={500}
+            />
+
+            {/* Functional Navigation Buttons */}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleScroll("left")}
+                className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+                aria-label="Scroll left"
+                style={{ fontFamily: "var(--font-body, inherit)" }}
+              >
+                <ChevronLeftIcon className="w-4 h-4 @md:w-5 @md:h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScroll("right")}
+                className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[#1f2937] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+                aria-label="Scroll right"
+                style={{ fontFamily: "var(--font-body, inherit)" }}
+              >
+                <ChevronRightIcon className="w-4 h-4 @md:w-5 @md:h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Container */}
+          <div className="w-full">
+            <div
+              ref={scrollContainerRef}
+              className="flex overflow-x-auto gap-4 @sm:gap-6 px-4 @sm:px-6 pb-8 pt-2 scrollbar-hide snap-x snap-mandatory scroll-pl-4 @sm:scroll-pl-6 w-full"
+            >
+              {resolvedCategories.map((cat) => (
             <div
               key={cat.id}
-              className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-3xl border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
+              className="group cursor-default relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-[var(--radius-storefront,24px)] border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
             >
               {/* Image Container */}
               <div className="h-32 @sm:h-40 relative bg-[#f8fbfd]">
@@ -225,7 +263,7 @@ export default function CategoriesCanvas({
                     Explore
                   </span>
                   {/* Updated icon circle to use brand primary for text and background hover */}
-                  <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-all duration-300">
+                  <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-[background-color,color] duration-300">
                     <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
                   </div>
                 </div>
@@ -236,23 +274,34 @@ export default function CategoriesCanvas({
       </div>
     </section>
 
-    {/* ────── RECENTLY ADDED ────── */}
-    <section
-      className="w-full max-w-[1200px] mx-auto mb-12 px-0 bg-white"
-      style={{ fontFamily: "var(--font-body, inherit)" }}
-    >
-      <h2
-        className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] mb-6 px-4 @sm:px-6"
-        style={{ fontFamily: "var(--font-heading, inherit)" }}
-      >
-        Recently Added
-      </h2>
-      <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5 gap-4 @sm:gap-6 px-4 @sm:px-6">
-        {MOCK_RECENT_PRODUCTS.map((product) => (
-          <ProductCardCanvas key={product.id} product={product} />
-        ))}
+        {/* ────── RECENTLY ADDED ────── */}
+        {showRecentlyAdded && (
+          <section
+            className={`w-full max-w-[1200px] mx-auto px-0 pb-10`}
+            style={{ fontFamily: "var(--font-body, inherit)" }}
+          >
+            <div className="mb-6 px-4 @sm:px-6">
+              <EditableText
+                id="categories-1-recent-title"
+                as="h2"
+                defaultText="Recently Added"
+                className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
+                style={{ fontFamily: "var(--font-heading, inherit)" }}
+                resizable={true}
+                minWidth={150}
+                maxWidth={400}
+              />
+            </div>
+            <div
+              className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6 px-4 @sm:px-6`}
+            >
+              {resolvedRecent.map((product) => (
+                <ProductCardCanvas key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
-    </section>
-    </>
+    </CanvasSectionWrapper>
   );
 }

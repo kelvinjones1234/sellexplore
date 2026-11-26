@@ -1,9 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ArrowUpRightIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
 import EditableText from "@/src/builder/EditableText";
+import EditableIcon from "@/src/builder/EditableIcon";
+import {
+  normalizeBackgroundAnimation,
+  paddingYClass,
+} from "../../shared/layoutUtils";
+import { renderOverlay } from "../../shared/overlayPresets";
+import { mapProduct } from "../../shared/catalog";
 import type { CardItem } from "../../shared/types";
 
 /* =======================
@@ -36,62 +43,73 @@ const DEFAULT_RECENT: CardItem = {
   image: "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&q=80",
 };
 
-// --- Local Overlay Presets (From your reference) ---
-const OVERLAY_PRESETS = {
-  "frosted-glass": (
-    <>
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[8px] z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 z-10 pointer-events-none" />
-    </>
-  ),
-  "classic-noir": (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "warm-cinematic": (
-    <>
-      <div className="absolute inset-0 bg-amber-950/30 mix-blend-multiply z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
-    </>
-  ),
-  "accent-glow": (accentGradient: string) => (
-    <>
-      <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
-      <div className={`absolute inset-0 bg-gradient-to-t ${accentGradient} opacity-20 mix-blend-overlay z-10 pointer-events-none`} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 z-10 pointer-events-none" />
-    </>
-  ),
-  subtle: (
-    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10 pointer-events-none" />
-  ),
-};
-
-const EMPTY_PROPS = {};
+const EMPTY_PROPS: Record<string, unknown> = {};
 
 /* =======================
    MAIN CANVAS COMPONENT
 ======================= */
-const ItemsGroupCanvas = ({ 
+const ItemsGroupCanvas = ({
   allItems = DEFAULT_ALL_ITEMS,
   featuredItems = DEFAULT_FEATURED,
-  recentItems = DEFAULT_RECENT
+  recentItems = DEFAULT_RECENT,
 }: ItemsGroupCanvasProps) => {
+  const sectionProps = useBuilderStore(
+    (s) => s.sectionProps["items-group"] || EMPTY_PROPS,
+  );
+  const storeCatalog = useBuilderStore((s) => s.storeCatalog);
+  const previewDataMode = useBuilderStore((s) => s.previewDataMode);
+
+  const liveProducts =
+    previewDataMode === "live" && storeCatalog?.products?.length
+      ? storeCatalog.products.map(mapProduct)
+      : null;
+
+  const resolvedAll: CardItem = liveProducts
+    ? {
+        ...allItems,
+        count: `${liveProducts.length} Items Available`,
+        image: liveProducts[0]?.image || allItems.image,
+      }
+    : allItems;
+
+  const resolvedFeatured: CardItem = liveProducts
+    ? {
+        ...featuredItems,
+        count: `${Math.min(liveProducts.length, 12)} Featured Items`,
+        image:
+          liveProducts[1]?.image || liveProducts[0]?.image || featuredItems.image,
+      }
+    : featuredItems;
+
+  const resolvedRecent: CardItem = liveProducts
+    ? {
+        ...recentItems,
+        count: `${Math.min(liveProducts.length, 24)} Latest Drops`,
+        image:
+          liveProducts[2]?.image || liveProducts[0]?.image || recentItems.image,
+      }
+    : recentItems;
+
   return (
-    <div 
-      className="w-full max-w-[1200px] mx-auto p-4"
-      style={{ fontFamily: "var(--font-body, inherit)" }}
-    >
-      {/* Unified Responsive Bento Grid Layout */}
-      <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
-        <Card id="items-group-all" item={allItems} isLarge />
-        <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
-          <Card id="items-group-featured" item={featuredItems} isMedium />
-          <Card id="items-group-recent" item={recentItems} isMedium />
+    <CanvasSectionWrapper sectionId="items-group" pageId="home">
+      <div
+        className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(sectionProps.paddingY as string | undefined)}`}
+        style={{
+          fontFamily: "var(--font-body, inherit)",
+          backgroundColor:
+            (sectionProps.backgroundColor as string | undefined) || undefined,
+        }}
+      >
+        {/* Unified Responsive Bento Grid Layout */}
+        <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
+          <Card id="items-group-all" item={resolvedAll} isLarge />
+          <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
+            <Card id="items-group-featured" item={resolvedFeatured} isMedium />
+            <Card id="items-group-recent" item={resolvedRecent} isMedium />
+          </div>
         </div>
       </div>
-    </div>
+    </CanvasSectionWrapper>
   );
 };
 
@@ -117,16 +135,33 @@ const Card = ({
   const selectedSectionId = useBuilderStore((state) => state.selectedSectionId);
   const setSelectedBlockId = useBuilderStore((state) => state.setSelectedBlockId);
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
+  const canvasVisualScale = useBuilderStore((state) => state.canvasVisualScale);
 
   const isSelected = selectedSectionId === id;
+  const invScale = 1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
+  const cardBadgeLabel = id.includes("featured")
+    ? "Featured Card"
+    : id.includes("recent")
+      ? "Recent Card"
+      : "All Items Card";
   const defaultImg = item.image || "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80";
 
-  // Sync background media with the SectionSidebar
-  const images = props.backgroundImages || (props.backgroundImage ? [props.backgroundImage] : [defaultImg]);
-  const animationStyle = props.backgroundAnimation || "none";
-  const activeOverlayStyle = props.overlayStyle as keyof typeof OVERLAY_PRESETS | undefined;
+  const images =
+    Array.isArray(props.backgroundImages) && props.backgroundImages.length > 0
+      ? (props.backgroundImages as string[])
+      : props.backgroundImage
+        ? [props.backgroundImage as string]
+        : [defaultImg];
+  const animationStyle = normalizeBackgroundAnimation(
+    props.backgroundAnimation,
+    "crossfade",
+  );
+  const activeOverlayStyle = props.overlayStyle as string | undefined;
+  const activeOverlayOpacity =
+    typeof props.overlayOpacity === "number" ? props.overlayOpacity : undefined;
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
 
   // Slideshow effect
   useEffect(() => {
@@ -140,8 +175,10 @@ const Card = ({
   const sizeClasses = isLarge
     ? {
         wrapper: "h-64 @md:h-80 @lg:h-full",
-        icon: "w-10 h-10 top-3 right-3 @lg:w-16 @lg:h-16 @lg:top-6 @lg:right-6",
-        iconSvg: "w-4 h-4 @lg:w-6 @lg:h-6",
+        iconPos: "top-3 right-3 @lg:top-6 @lg:right-6",
+        iconDefaultSize: 22,
+        iconDefaultPadding: 14,
+        iconLabel: "All Card Icon",
         padding: "p-4 @md:p-6 @lg:p-10",
         title: "text-2xl @md:text-3xl @lg:text-5xl",
         count: "text-[10px] @lg:text-sm",
@@ -149,16 +186,20 @@ const Card = ({
     : isMedium
       ? {
           wrapper: "h-52 @md:h-60 @lg:h-[calc(50%-0.75rem)] @lg:min-h-[288px]",
-          icon: "w-10 h-10 top-3 right-3 @lg:w-12 @lg:h-12 @lg:top-4 @lg:right-4",
-          iconSvg: "w-4 h-4 @lg:w-5 @lg:h-5",
+          iconPos: "top-3 right-3 @lg:top-4 @lg:right-4",
+          iconDefaultSize: 18,
+          iconDefaultPadding: 11,
+          iconLabel: id.includes("featured") ? "Featured Card Icon" : "Recent Card Icon",
           padding: "p-4 @lg:p-6",
           title: "text-lg @lg:text-2xl",
           count: "text-[10px] @lg:text-xs",
         }
       : {
           wrapper: "h-52 @md:h-60",
-          icon: "w-10 h-10 top-3 right-3",
-          iconSvg: "w-4 h-4",
+          iconPos: "top-3 right-3",
+          iconDefaultSize: 16,
+          iconDefaultPadding: 10,
+          iconLabel: "Card Icon",
           padding: "p-4",
           title: "text-lg",
           count: "text-[10px]",
@@ -168,53 +209,78 @@ const Card = ({
     <div className="h-full">
       {/* Card selection click handler & ring style */}
       <div 
+        data-section-id={id}
         onClick={(e) => {
           e.stopPropagation();
           setSelectedSectionId(id);
           setSelectedBlockId(null);
           setIsEditingText(false);
         }}
-        className={`group relative block h-full rounded-[2rem] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-all duration-200 ${
-          isSelected ? "ring-1 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+        className={`group relative block h-full rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
+          isSelected ? "ring-2 ring-[var(--color-brand-primary)] ring-inset" : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
         }`}
       >
-        <div className={`relative ${sizeClasses.wrapper} w-full`}>
-          
-          {/* Render background media list (supports slideshows) */}
-          <div className="absolute inset-0 bg-black pointer-events-none">
-            {images.map((img: string, idx: number) => {
-              const isActive = idx === currentIndex;
-              const isKenBurns = animationStyle === "ken-burns";
-              const isAnimated = images.length > 1 || isKenBurns;
-
-              let imgClass = "absolute inset-0 w-full h-full object-cover transform-gpu ";
-              const inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
-
-              if (isAnimated) {
-                inlineStyle.opacity = isActive ? 1 : 0;
-                inlineStyle.transform = isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
-                inlineStyle.transition = `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`;
-              } else {
-                imgClass += `transition-transform duration-1000 ease-out ${!isSelected ? "group-hover:scale-110" : ""}`;
-              }
-
-              return (
-                <img key={idx} src={img} alt={`${item.title} - ${idx}`} className={imgClass} style={inlineStyle} />
-              );
-            })}
+        {isSelected && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm pointer-events-none"
+            style={{ transform: `scale(${invScale})` }}
+          >
+            <span className="text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap">
+              {cardBadgeLabel}
+            </span>
           </div>
+        )}
+        <div className={`relative ${sizeClasses.wrapper} w-full`}>
+          <div className="absolute inset-0 rounded-[var(--radius-storefront,24px)] overflow-hidden pointer-events-none">
+            {/* Render background media list (supports slideshows) */}
+            <div className="absolute inset-0 bg-black pointer-events-none">
+              {images.map((img: string, idx: number) => {
+                const isActive = idx === safeIndex;
+                const isKenBurns = animationStyle === "ken-burns";
+                const isAnimated = images.length > 1 || isKenBurns;
 
-          {/* Dynamic overlays + permanent base gradient for text legibility */}
-          {activeOverlayStyle ? (
-            activeOverlayStyle === "accent-glow"
-              ? OVERLAY_PRESETS["accent-glow"]("from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]")
-              : OVERLAY_PRESETS[activeOverlayStyle]
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
-          )}
+                let imgClass = "absolute inset-0 w-full h-full object-cover transform-gpu ";
+                const inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
+
+                if (isAnimated) {
+                  inlineStyle.opacity = isActive ? 1 : 0;
+                  inlineStyle.transform = isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
+                  inlineStyle.transition = `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`;
+                } else {
+                  imgClass += `transition-transform duration-1000 ease-out ${!isSelected ? "group-hover:scale-110" : ""}`;
+                }
+
+                return (
+                  <img key={idx} src={img} alt={`${item.title} - ${idx}`} className={imgClass} style={inlineStyle} />
+                );
+              })}
+            </div>
+
+            {/* Dynamic overlays + permanent base gradient for text legibility */}
+            {activeOverlayStyle ? (
+              renderOverlay(activeOverlayStyle, {
+                accentGradient:
+                  "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
+                opacity: activeOverlayOpacity,
+              })
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
+            )}
+          </div>
           
-          <div className={`absolute bg-white text-black rounded-full flex items-center justify-center shadow-lg transition-all duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45 z-20 ${sizeClasses.icon}`}>
-            <ArrowUpRightIcon className={sizeClasses.iconSvg} />
+          <div className={`absolute z-20 ${sizeClasses.iconPos}`}>
+            <EditableIcon
+              id={`${id}-icon`}
+              defaultIcon="arrow-up-right"
+              label={sizeClasses.iconLabel}
+              defaultSize={sizeClasses.iconDefaultSize}
+              defaultPadding={sizeClasses.iconDefaultPadding}
+              defaultBorderRadius="9999px"
+              minWidth={24}
+              maxWidth={96}
+              className="bg-white text-black shadow-lg transition-[background-color,color,transform] duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45"
+            />
           </div>
 
           <div className={`absolute bottom-0 left-0 right-0 z-20 ${sizeClasses.padding}`}>
@@ -225,7 +291,6 @@ const Card = ({
               className={`font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
               style={{
                 display: "block",
-                width: "100%",
                 color: "rgba(255, 255, 255, 0.8)",
                 fontFamily: "var(--font-body, inherit)",
               }}
@@ -240,7 +305,6 @@ const Card = ({
               className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
               style={{
                 display: "block",
-                width: "100%",
                 color: "#ffffff",
                 fontFamily: "var(--font-heading, inherit)",
               }}
@@ -248,7 +312,7 @@ const Card = ({
               minWidth={100}
               maxWidth={400}
             />
-            <div className="mt-4 h-[1px] w-0 bg-white/40 transition-all duration-700 ease-in-out group-hover:w-full" />
+            <div className="mt-4 h-[1px] w-0 bg-white/40 transition-[width] duration-700 ease-in-out group-hover:w-full" />
           </div>
         </div>
       </div>

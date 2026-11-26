@@ -1,10 +1,20 @@
 "use client";
-import React from "react";
-import { ChevronLeftIcon, ChevronRightIcon, ShoppingCartIcon } from "@/src/components/icons";
+
+import React, { useState } from "react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ShoppingCartIcon,
+} from "@/src/components/icons";
 import { Product } from "../../shared/product";
 import ProductCardCanvas from "../sections/ProductCardCanvas";
+import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
+import EditableText from "@/src/builder/EditableText";
+import EditableButton from "@/src/builder/utils/EditableButton";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { gridColsClass, paddingYClass } from "../../shared/layoutUtils";
+import type { StoreCatalogProduct } from "@/src/actions/storeCatalog.actions";
 
-// --- MOCK DATA (builder preview only) ---
 const MOCK_PRODUCT: Product = {
   id: "1",
   name: "Premium Linen Blend Shirt",
@@ -102,224 +112,342 @@ const MOCK_RECOMMENDED: Product[] = [
   },
 ];
 
+const EMPTY_PROPS: Record<string, unknown> = {};
+
+function toPreviewProduct(p: StoreCatalogProduct): Product {
+  return {
+    id: p.id,
+    name: p.name,
+    price: Number(p.price) || 0,
+    discount_price: p.discountPrice != null ? Number(p.discountPrice) : null,
+    quantity: p.quantity,
+    description: p.description ?? undefined,
+    category: p.categoryName ? { name: p.categoryName } : null,
+    images: p.image ? [{ image: p.image, is_thumbnail: true }] : [],
+    options: [],
+  };
+}
+
 interface ProductDetailCanvasProps {
   product?: Product;
   recommended?: Product[];
 }
 
-/* =======================
-   MAIN CANVAS COMPONENT
-======================= */
 export default function ProductDetailCanvas({
   product = MOCK_PRODUCT,
   recommended = MOCK_RECOMMENDED,
 }: ProductDetailCanvasProps) {
-  const price = product.price || 0;
-  const discountPrice = product.discount_price ?? null;
+  const sectionId = "product-detail-1";
+  const secProps = useBuilderStore(
+    (s) => s.sectionProps[sectionId] || EMPTY_PROPS,
+  );
+  const storeCatalog = useBuilderStore((s) => s.storeCatalog);
+  const previewDataMode = useBuilderStore((s) => s.previewDataMode);
+
+  const isLive =
+    previewDataMode === "live" && Boolean(storeCatalog?.products?.length);
+
+  const activeProduct: Product = isLive
+    ? toPreviewProduct(storeCatalog!.products[0])
+    : product;
+
+  const activeRecommended: Product[] = isLive
+    ? storeCatalog!.products.slice(1, 5).map(toPreviewProduct)
+    : recommended;
+
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  const images =
+    activeProduct.images.length > 0
+      ? activeProduct.images
+      : [{ image: "/placeholder.png", is_thumbnail: true }];
+  const safeIndex =
+    currentImageIndex >= images.length ? 0 : currentImageIndex;
+
+  const price = activeProduct.price || 0;
+  const discountPrice = activeProduct.discount_price ?? null;
   const effectivePrice = discountPrice ?? price;
   const discountPercent =
     price > 0 && discountPrice !== null && discountPrice < price
       ? Math.round(((price - discountPrice) / price) * 100)
       : null;
 
-  const hasOptions = product.options.length > 0;
-  const mainImage = product.images[0]?.image || "/placeholder.png";
+  const hasOptions = activeProduct.options.length > 0;
+  const mainImage = images[safeIndex]?.image || "/placeholder.png";
+
+  const galleryLayout = (secProps.galleryLayout as string) || "split-50";
+  const recommendedColumns = Number(secProps.recommendedColumns ?? 4);
+  const paddingY = (secProps.paddingY as string | undefined) || "normal";
+  const showStockBadge = secProps.showStockBadge !== false;
+  const showCategoryBadge = secProps.showCategoryBadge !== false;
+  const showDescription = secProps.showDescription !== false;
+  const showRecommended = secProps.showRecommended !== false;
+  const bgColor =
+    (secProps.backgroundColor as string | undefined) ||
+    "var(--color-bg-primary, #ffffff)";
+
+  const leftColClass =
+    galleryLayout === "wide-60" ? "flex-1 @lg:w-[60%]" : "flex-1 @lg:w-1/2";
+  const rightColClass =
+    galleryLayout === "wide-60" ? "flex-1 @lg:w-[40%]" : "flex-1 @lg:w-1/2";
 
   return (
-    <div className="relative w-full bg-white pb-10 pt-[8rem]">
-      <div className="w-full px-4">
-        <div className="max-w-[1200px] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
-          {/* LEFT – IMAGES */}
-          <div className="relative bg-[#f8fbfd] py-6 flex-1 @lg:w-1/2">
-            {product.images.length > 1 && (
-              <>
-                <button
-                  aria-label="Previous image"
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
-                >
-                  <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
-                </button>
-                <button
-                  aria-label="Next image"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-default"
-                >
-                  <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
-                </button>
-              </>
-            )}
-
-            <div className="rounded-2xl overflow-hidden shadow-sm bg-[#f1f5f9] border border-[#e5e7eb]">
-              <img
-                src={mainImage}
-                alt={product.name}
-                className="w-full h-[350px] @lg:h-[500px] object-cover"
-              />
-            </div>
-
-            {product.images.length > 1 && (
-              <div className="flex gap-2 mt-4 justify-start overflow-x-auto scrollbar-hide pb-2">
-                {product.images.map((img, idx) => (
+    <CanvasSectionWrapper sectionId={sectionId} pageId="product-detail">
+      <div
+        className={`relative w-full pb-10 pt-[8rem] @container ${paddingYClass(paddingY)}`}
+        style={{
+          backgroundColor: bgColor,
+          fontFamily: "var(--font-body, inherit)",
+        }}
+      >
+        <div className="w-full px-4">
+          <div className="max-w-[1200px] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
+            {/* LEFT – IMAGES */}
+            <div className={`relative bg-[#f8fbfd] py-6 ${leftColClass}`}>
+              {images.length > 1 && (
+                <>
                   <button
-                    key={idx}
-                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all cursor-default shrink-0 ${
-                      idx === 0
-                        ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
-                        : "border-[#e5e7eb] opacity-70"
-                    }`}
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentImageIndex((i) =>
+                        i === 0 ? images.length - 1 : i - 1,
+                      );
+                    }}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-pointer"
                   >
-                    <img
-                      src={img.image}
-                      alt={`Thumbnail ${idx + 1}`}
-                      className="w-full h-full object-cover"
-                    />
+                    <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentImageIndex((i) =>
+                        i === images.length - 1 ? 0 : i + 1,
+                      );
+                    }}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-pointer"
+                  >
+                    <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
+                  </button>
+                </>
+              )}
 
-          {/* RIGHT – DETAILS */}
-          <div className="py-2 @lg:py-6 space-y-6 flex-1 @lg:w-1/2 flex flex-col">
-            <div className="space-y-1 @lg:space-y-2 text-[#1f2937]">
-              <h1
-                className="text-2xl @lg:text-3xl font-bold capitalize text-[#1f2937] tracking-tight"
-                style={{ fontFamily: "var(--font-heading, inherit)" }}
-              >
-                {product.name}
-              </h1>
-              <div className="flex items-center gap-3 mt-2">
-                <span className="text-2xl font-bold text-[var(--color-brand-primary)]">
-                  ₦ {effectivePrice.toLocaleString()}
-                </span>
-                {discountPrice !== null && (
-                  <>
-                    <span className="text-sm text-[#9ca3af] line-through">
-                      ₦ {price.toLocaleString()}
-                    </span>
-                    <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider">
-                      {discountPercent}% OFF
-                    </span>
-                  </>
-                )}
+              <div className="rounded-[var(--radius-storefront,16px)] overflow-hidden shadow-sm bg-[#f1f5f9] border border-[#e5e7eb]">
+                <img
+                  src={mainImage}
+                  alt={activeProduct.name}
+                  className="w-full h-[350px] @lg:h-[500px] object-cover"
+                />
               </div>
-            </div>
 
-            <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
-              {product.colors && product.colors.length > 0 && (
-                <div className="text-sm font-medium text-[#1f2937]">
-                  Color —{" "}
-                  <span className="text-[#4b5563]">
-                    {product.colors.join(", ")}
-                  </span>
+              {images.length > 1 && (
+                <div className="flex gap-2 mt-4 justify-start overflow-x-auto scrollbar-hide pb-2">
+                  {images.map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCurrentImageIndex(idx);
+                      }}
+                      className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,opacity] duration-150 cursor-pointer shrink-0 ${
+                        idx === safeIndex
+                          ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
+                          : "border-[#e5e7eb] opacity-70 hover:opacity-100"
+                      }`}
+                    >
+                      <img
+                        src={img.image}
+                        alt={`Thumbnail ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
                 </div>
               )}
-              {product.length && (
-                <div className="text-sm font-medium text-[#1f2937]">
-                  Length —{" "}
-                  <span className="text-[#4b5563]">
-                    {product.length}
+            </div>
+
+            {/* RIGHT – DETAILS */}
+            <div className={`py-2 @lg:py-6 space-y-6 ${rightColClass} flex flex-col`}>
+              <div className="space-y-1 @lg:space-y-2 text-[#1f2937]">
+                <h1
+                  className="text-2xl @lg:text-3xl font-bold capitalize text-[#1f2937] tracking-tight"
+                  style={{ fontFamily: "var(--font-heading, inherit)" }}
+                >
+                  {activeProduct.name}
+                </h1>
+                <div className="flex items-center gap-3 mt-2">
+                  <span className="text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">
+                    ₦ {effectivePrice.toLocaleString()}
                   </span>
+                  {discountPrice !== null && (
+                    <>
+                      <span className="text-sm text-[#9ca3af] line-through tabular-nums">
+                        ₦ {price.toLocaleString()}
+                      </span>
+                      <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider tabular-nums">
+                        {discountPercent}% OFF
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {(activeProduct.colors?.length || activeProduct.length) && (
+                <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
+                  {activeProduct.colors && activeProduct.colors.length > 0 && (
+                    <div className="text-sm font-medium text-[#1f2937]">
+                      Color —{" "}
+                      <span className="text-[#4b5563]">
+                        {activeProduct.colors.join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {activeProduct.length && (
+                    <div className="text-sm font-medium text-[#1f2937]">
+                      Length —{" "}
+                      <span className="text-[#4b5563]">
+                        {activeProduct.length}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
 
-            <div className="flex gap-3">
-              <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full">
-                {product.quantity ?? 0} IN STOCK
-              </span>
-              <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full">
-                {product.category?.name ?? "Product"}
-              </span>
-            </div>
+              {(showStockBadge || showCategoryBadge) && (
+                <div className="flex flex-wrap gap-3">
+                  {showStockBadge && (
+                    <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full tabular-nums">
+                      {activeProduct.quantity ?? 0} IN STOCK
+                    </span>
+                  )}
+                  {showCategoryBadge && (
+                    <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full">
+                      {activeProduct.category?.name ?? "Product"}
+                    </span>
+                  )}
+                </div>
+              )}
 
-            {product.description && (
-              <div className="space-y-2 pt-4">
-                <h3
-                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider"
-                  style={{ fontFamily: "var(--font-heading, inherit)" }}
-                >
-                  Description
-                </h3>
-                <p className="text-sm text-[#4b5563] leading-relaxed">
-                  {product.description}
-                </p>
-              </div>
-            )}
+              {showDescription && activeProduct.description && (
+                <div className="space-y-2 pt-4">
+                  <EditableText
+                    id={`${sectionId}-desc-heading`}
+                    as="h3"
+                    defaultText="Description"
+                    className="text-sm font-bold text-[#1f2937] uppercase tracking-wider block"
+                    style={{ fontFamily: "var(--font-heading, inherit)" }}
+                    resizable={true}
+                    minWidth={100}
+                    maxWidth={400}
+                  />
+                  <p className="text-sm text-[#4b5563] leading-relaxed">
+                    {activeProduct.description}
+                  </p>
+                </div>
+              )}
 
-            <div className="space-y-3 pt-4">
-              <div className="flex items-center justify-between">
-                <h3
-                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider"
-                  style={{ fontFamily: "var(--font-heading, inherit)" }}
-                >
-                  Options
-                </h3>
-                {hasOptions && (
-                  <span className="text-[var(--color-brand-primary)] text-xs font-bold cursor-pointer">
-                    See Options
-                  </span>
-                )}
-              </div>
-              <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-xl cursor-default">
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
-                    <div className="bg-slate-300 rounded-sm"></div>
-                    <div className="bg-slate-400 rounded-sm"></div>
-                    <div className="bg-slate-500 rounded-sm"></div>
-                    <div className="bg-slate-600 rounded-sm"></div>
+              <div className="space-y-3 pt-4">
+                <div className="flex items-center justify-between">
+                  <EditableText
+                    id={`${sectionId}-options-heading`}
+                    as="h3"
+                    defaultText="Options"
+                    className="text-sm font-bold text-[#1f2937] uppercase tracking-wider block"
+                    style={{ fontFamily: "var(--font-heading, inherit)" }}
+                    resizable={true}
+                    minWidth={80}
+                    maxWidth={300}
+                  />
+                  {hasOptions && (
+                    <span className="text-[var(--color-brand-primary)] text-xs font-bold cursor-default">
+                      See Options
+                    </span>
+                  )}
+                </div>
+                <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-[var(--radius-storefront,12px)] cursor-default">
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
+                      <div className="bg-slate-300 rounded-sm"></div>
+                      <div className="bg-slate-400 rounded-sm"></div>
+                      <div className="bg-slate-500 rounded-sm"></div>
+                      <div className="bg-slate-600 rounded-sm"></div>
+                    </div>
+                    <span className="text-sm font-semibold text-[#1f2937]">
+                      {hasOptions ? "Select Variant" : "No Options"}
+                    </span>
                   </div>
-                  <span className="text-sm font-semibold text-[#1f2937]">
-                    {hasOptions ? "Select Variant" : "No Options"}
-                  </span>
+                  {hasOptions && (
+                    <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                      {activeProduct.options.length} Available
+                    </span>
+                  )}
                 </div>
-                {hasOptions && (
-                  <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md">
-                    {product.options.length} Available
-                  </span>
-                )}
+              </div>
+
+              {/* ────── UNIFIED CALL TO ACTION ────── */}
+              <div className="pt-8 mt-auto w-full">
+                <EditableButton
+                  id={`${sectionId}-cta`}
+                  defaultText={hasOptions ? "Select Options" : "Add To Cart"}
+                  supportsLink={false}
+                  defaultIconName="shopping-cart"
+                  icon={<ShoppingCartIcon className="w-5 h-5 shrink-0" />}
+                  iconPosition="left"
+                  className="w-full py-4 rounded-[var(--radius-storefront,12px)] text-sm flex items-center justify-center gap-3 shadow-sm transition-[opacity,transform] duration-150"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    backgroundColor: "var(--color-brand-primary)",
+                    color: "#ffffff",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "600",
+                  }}
+                  resizable={true}
+                  minWidth={140}
+                  maxWidth={600}
+                />
               </div>
             </div>
+          </div>
+        </div>
 
-            {/* ────── UNIFIED CALL TO ACTION ────── */}
-            <div className="pt-8 mt-auto">
-              <button
-                className="w-full bg-[var(--color-brand-primary)] hover:opacity-90 text-white py-4 rounded-xl text-sm font-bold transition flex items-center justify-center gap-3 shadow-sm cursor-default"
-                style={{ fontFamily: "var(--font-body, inherit)" }}
-              >
-                <ShoppingCartIcon className="w-5 h-5" />
-                {hasOptions ? "Select Options" : "Add To Cart"}
-              </button>
+        {/* ────── RECOMMENDED PRODUCTS ────── */}
+        {showRecommended && activeRecommended.length > 0 && (
+          <div className="max-w-[1200px] mx-auto mt-16 @lg:mt-24 mb-8 px-4 border-t border-[#e5e7eb] pt-10 @container">
+            <EditableText
+              id={`${sectionId}-recommended-heading`}
+              as="h2"
+              defaultText="Recommended Items"
+              className="text-lg font-bold text-[#1f2937] mb-6 block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              resizable={true}
+              minWidth={150}
+              maxWidth={500}
+            />
+            <div
+              className={`grid ${gridColsClass(recommendedColumns)} gap-4 @sm:gap-6`}
+            >
+              {activeRecommended.map((rec) => (
+                <ProductCardCanvas
+                  key={rec.id}
+                  product={{
+                    id: rec.id,
+                    name: rec.name,
+                    price: rec.price,
+                    discount_price: rec.discount_price,
+                    image: rec.images[0]?.image,
+                    category: rec.category?.name,
+                  }}
+                />
+              ))}
             </div>
           </div>
-        </div>
+        )}
       </div>
-
-      {/* ────── RECOMMENDED PRODUCTS ────── */}
-      {recommended.length > 0 && (
-        <div className="max-w-[1200px] mx-auto mt-16 @lg:mt-24 mb-8 px-4 border-t border-[#e5e7eb] pt-10 @container">
-          <h2
-            className="text-lg font-bold text-[#1f2937] mb-6"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            Recommended Items
-          </h2>
-          <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-4 gap-4 @sm:gap-6">
-            {recommended.map((rec) => (
-              <ProductCardCanvas
-                key={rec.id}
-                product={{
-                  id: rec.id,
-                  name: rec.name,
-                  price: rec.price,
-                  discount_price: rec.discount_price,
-                  image: rec.images[0]?.image,
-                  category: rec.category?.name,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    </CanvasSectionWrapper>
   );
 }

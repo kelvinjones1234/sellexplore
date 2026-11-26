@@ -10,6 +10,7 @@ import {
 import {
   LayoutBreakpoint,
   LayoutShape,
+  resolveContent,
   resolveFontScale,
 } from "./layoutUtils";
 
@@ -107,4 +108,17 @@ export function useScaledTextStyle<T extends HTMLElement = HTMLElement>(
         ? baseStyle
         : { ...baseStyle, fontSize },
   };
+}
+
+/**
+ * Resolves text content with automatic mobileContent override at < 768px
+ * while staying SSR-safe via useSyncExternalStore.
+ */
+export function useResolvedContent(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  fallback: string,
+): string {
+  const isMobile = useMediaQuery("(max-width: 767.98px)");
+  return resolveContent(layout, id, fallback, isMobile);
 }

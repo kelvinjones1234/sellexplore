@@ -236,7 +236,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                 onClick={onClose}
                 disabled={disableClose}
                 aria-label="Close modal"
-                className="w-8 h-8 -mr-1 -mt-0.5 shrink-0 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] disabled:opacity-50"
+                className="w-8 h-8 -mr-1 -mt-0.5 shrink-0 inline-flex items-center justify-center rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] disabled:opacity-50"
               >
                 <XIcon className="w-4 h-4" strokeWidth={1.75} />
               </button>

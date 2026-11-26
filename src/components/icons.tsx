@@ -1343,3 +1343,153 @@ export const MoveIcon = (props: IconProps) => (
     </g>
   </SoftIcon>
 );
+
+export const SparklesIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M11.15 2.45C11.45 1.75 12.55 1.75 12.85 2.45L14.55 6.45C14.7 6.8 14.98 7.08 15.33 7.23L19.33 8.93C20.03 9.23 20.03 10.33 19.33 10.63L15.33 12.33C14.98 12.48 14.7 12.76 14.55 13.11L12.85 17.11C12.55 17.81 11.45 17.81 11.15 17.11L9.45 13.11C9.3 12.76 9.02 12.48 8.67 12.33L4.67 10.63C3.97 10.33 3.97 9.23 4.67 8.93L8.67 7.23C9.02 7.08 9.3 6.8 9.45 6.45L11.15 2.45Z"
+      fill="currentColor"
+    />
+    <path
+      d="M18.35 15.1C18.55 14.65 19.2 14.65 19.4 15.1L20.1 16.75L21.75 17.45C22.2 17.65 22.2 18.3 21.75 18.5L20.1 19.2L19.4 20.85C19.2 21.3 18.55 21.3 18.35 20.85L17.65 19.2L16 18.5C15.55 18.3 15.55 17.65 16 17.45L17.65 16.75L18.35 15.1Z"
+      fill="currentColor"
+    />
+    <circle cx="5.25" cy="18.25" r="1.5" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const FlameIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M13.35 2.35C12.95 1.85 12.15 2.02 12 2.65C11.45 4.95 9.85 6.8 8.05 8.45C6.1 10.22 4.5 12.15 4.5 14.85C4.5 18.85 7.85 22 12 22C16.15 22 19.5 18.85 19.5 14.85C19.5 10.65 16.65 6.45 13.35 2.35ZM12 19.25C10.34 19.25 9 17.91 9 16.25C9 14.9 9.88 13.75 11.15 12.6C11.55 12.24 12.2 12.45 12.32 12.98C12.55 14.05 13.35 14.65 14.15 14.9C14.68 15.06 15 15.58 15 16.25C15 17.91 13.66 19.25 12 19.25Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const ZapIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M13.55 2.3C14.05 1.72 15 2.15 14.88 2.91L13.75 10.25H18.9C19.72 10.25 20.16 11.21 19.62 11.83L10.45 21.7C9.95 22.28 9 21.85 9.12 21.09L10.25 13.75H5.1C4.28 13.75 3.84 12.79 4.38 12.17L13.55 2.3Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const GiftIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7.5 2.5C5.7 2.5 4.25 3.95 4.25 5.75C4.25 6.42 4.45 7.04 4.8 7.55H4C2.9 7.55 2 8.45 2 9.55V11C2 11.83 2.67 12.5 3.5 12.5H11V7.55H7.5C6.51 7.55 5.7 6.74 5.7 5.75C5.7 4.76 6.51 3.95 7.5 3.95C8.78 3.95 9.95 4.95 10.75 6.8V7.55H13.25V6.8C14.05 4.95 15.22 3.95 16.5 3.95C17.49 3.95 18.3 4.76 18.3 5.75C18.3 6.74 17.49 7.55 16.5 7.55H13V12.5H20.5C21.33 12.5 22 11.83 22 11V9.55C22 8.45 21.1 7.55 20 7.55H19.2C19.55 7.04 19.75 6.42 19.75 5.75C19.75 3.95 18.3 2.5 16.5 2.5C14.65 2.5 13.05 3.72 12 5.45C10.95 3.72 9.35 2.5 7.5 2.5Z"
+      fill="currentColor"
+    />
+    <path
+      d="M4 14H11V21.5H6.5C5.12 21.5 4 20.38 4 19V14Z"
+      fill="currentColor"
+    />
+    <path
+      d="M13 14H20V19C20 20.38 18.88 21.5 17.5 21.5H13V14Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const CrownIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M2.6 7.4C2.38 6.52 3.35 5.83 4.1 6.32L7.75 8.7C8.28 9.05 8.99 8.91 9.35 8.38L11.15 4.55C11.52 3.77 12.48 3.77 12.85 4.55L14.65 8.38C15.01 8.91 15.72 9.05 16.25 8.7L19.9 6.32C20.65 5.83 21.62 6.52 21.4 7.4L19.35 15.8C19.07 16.95 18.04 17.75 16.86 17.75H7.14C5.96 17.75 4.93 16.95 4.65 15.8L2.6 7.4Z"
+      fill="currentColor"
+    />
+    <rect x="4.5" y="19.25" width="15" height="2.5" rx="1.25" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const AwardIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle cx="12" cy="9" r="6.5" fill="currentColor" />
+    <path
+      d="M8.5 14.5L7 21.5C6.88 22.05 7.5 22.45 7.98 22.15L12 19.65L16.02 22.15C16.5 22.45 17.12 22.05 17 21.5L15.5 14.5C14.48 15.13 13.28 15.5 12 15.5C10.72 15.5 9.52 15.13 8.5 14.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const PercentIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle cx="7" cy="7" r="3" fill="currentColor" />
+    <circle cx="17" cy="17" r="3" fill="currentColor" />
+    <line
+      x1="18.5"
+      y1="5.5"
+      x2="5.5"
+      y2="18.5"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+    />
+  </SoftIcon>
+);
+
+export const GlobeIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9.25" />
+      <ellipse cx="12" cy="12" rx="4.25" ry="9.25" />
+      <line x1="3.2" y1="9.2" x2="20.8" y2="9.2" />
+      <line x1="3.2" y1="14.8" x2="20.8" y2="14.8" />
+    </g>
+  </SoftIcon>
+);
+
+export const MessageCircleIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2.5C6.48 2.5 2 6.54 2 11.5C2 13.83 2.98 15.96 4.58 17.56L3.48 20.65C3.22 21.38 3.92 22.08 4.65 21.82L7.95 20.62C9.2 21.18 10.57 21.5 12 21.5C17.52 21.5 22 17.46 22 12.5C22 7.54 17.52 2.5 12 2.5ZM8.25 10.75C7.56 10.75 7 11.31 7 12C7 12.69 7.56 13.25 8.25 13.25C8.94 13.25 9.5 12.69 9.5 12C9.5 11.31 8.94 10.75 8.25 10.75ZM12 10.75C11.31 10.75 10.75 11.31 10.75 12C10.75 12.69 11.31 13.25 12 13.25C12.69 13.25 13.25 12.69 13.25 12C13.25 11.31 12.69 10.75 12 10.75ZM15.75 10.75C15.06 10.75 14.5 11.31 14.5 12C14.5 12.69 15.06 13.25 15.75 13.25C16.44 13.25 17 12.69 17 12C17 11.31 16.44 10.75 15.75 10.75Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const HeadphonesIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M4.25 13.5V12C4.25 7.72 7.72 4.25 12 4.25C16.28 4.25 19.75 7.72 19.75 12V13.5"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+    />
+    <rect x="2.5" y="12.5" width="4.75" height="7.75" rx="2.3" fill="currentColor" />
+    <rect x="16.75" y="12.5" width="4.75" height="7.75" rx="2.3" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const BookmarkIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M6.5 2.5H17.5C18.88 2.5 20 3.62 20 5V20.5C20 21.32 19.06 21.78 18.42 21.27L12 16.15L5.58 21.27C4.94 21.78 4 21.32 4 20.5V5C4 3.62 5.12 2.5 6.5 2.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
+export const CompassIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM15.95 8.05L14.12 13.54C13.97 13.99 13.62 14.34 13.17 14.49L7.68 16.32C7.17 16.49 6.68 16.0 6.85 15.49L8.68 10.0C8.83 9.55 9.18 9.2 9.63 9.05L15.12 7.22C15.63 7.05 16.12 7.54 15.95 8.05Z"
+      fill="currentColor"
+    />
+    <circle cx="11.4" cy="11.6" r="1.25" fill="currentColor" />
+  </SoftIcon>
+);

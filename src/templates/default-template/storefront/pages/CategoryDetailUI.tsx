@@ -6,21 +6,30 @@ import { PackageOpenIcon } from "@/src/components/icons";
 import { UIProduct } from "../../shared/catalog";
 import ProductCardUI from "../sections/ProductCardUI";
 import {
-  resolveContent,
-  resolveTextStyles,
-  resolveSpatialStyles,
-  resolveVerticalDisplacement,
+  gridColsClass,
   MobileLayoutStyles,
+  resolveSpatialStyles,
+  resolveStoreHref,
+  resolveTextStyles,
+  resolveVerticalDisplacement,
 } from "../../shared/layoutUtils";
-import { useScaledTextStyle, useMediaQuery } from "../../shared/useScaledTextStyle";
+import { DecoupledNode } from "../../shared/DecoupledNode";
+import {
+  useMediaQuery,
+  useResolvedContent,
+  useScaledTextStyle,
+} from "../../shared/useScaledTextStyle";
 import { BUILDER_CANVAS_WIDTH, DESIGN_WIDTH } from "../../shared/designConstants";
 import {
   DEFAULT_CATEGORY,
   DEFAULT_CATEGORY_PRODUCTS,
 } from "../../shared/categoryDetailDefaults";
+import { renderOverlay } from "../../shared/overlayPresets";
 
 interface CategoryDetailUIProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   storeData: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   customLayout?: any;
   storeSlug?: string;
   categoryName?: string;
@@ -34,54 +43,45 @@ export default function CategoryDetailUI({
   customLayout,
   storeSlug = storeData?.slug || "store",
   categoryName,
+  categoryDescription,
   categoryImage,
   products = [],
 }: CategoryDetailUIProps) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const globalTemplate = (storeData?.configuration?.globalTemplate as any) || {};
   const primaryColor = globalTemplate.primaryColor || "#f97316";
-
   const accent = primaryColor;
 
-  // Mirrors the CategoryDetailCanvas editable nodes ("category-detail-1-*").
   const sectionId = "category-detail-1";
   const layout = customLayout;
-  // Stored builder content wins; otherwise both canvas and storefront fall
-  // back to the SAME shared placeholder (DEFAULT_CATEGORY) so the two always
-  // render identical default text — the storefront deliberately does NOT fall
-  // back to the real per-category data here.
-  const title = resolveContent(
+  const secProps = layout?.sectionProps?.[sectionId] || {};
+
+  const title = useResolvedContent(
     layout,
     `${sectionId}-title`,
-    DEFAULT_CATEGORY.name,
+    categoryName || DEFAULT_CATEGORY.name,
   );
-  const description = resolveContent(
+  const description = useResolvedContent(
     layout,
     `${sectionId}-description`,
-    DEFAULT_CATEGORY.description,
+    categoryDescription || DEFAULT_CATEGORY.description,
   );
-  const heroImage = categoryImage || DEFAULT_CATEGORY.image;
+
+  const heroImage =
+    categoryImage ||
+    (Array.isArray(secProps.backgroundImages) && secProps.backgroundImages[0]) ||
+    secProps.backgroundImage ||
+    DEFAULT_CATEGORY.image;
+
   const gridProducts: UIProduct[] =
     products.length > 0 ? products : DEFAULT_CATEGORY_PRODUCTS;
 
-  // Dragged nodes persist positions as a translate *delta from the node's
-  // natural flow slot*. On the live page the real category title is
-  // variable-width while the canvas authors against a fixed-width mock title,
-  // so the authored translateX alone cannot reproduce the drop spot — it
-  // drifts, overflows, or mirrors depending on the flow. elementBounds records
-  // the absolute drop spot (the ground truth of intent), so the description is
-  // re-anchored to it: measure its natural (untranslated) flow slot on THIS
-  // page and compute the translate that lands it on the authored absolute X,
-  // scaled to the live hero content box. The vertical displacement (translateY)
-  // applies as authored — the flow-slot Y (the title line) matches the canvas.
   const isMobile = useMediaQuery("(max-width: 767.98px)");
   const descPosY = layout?.positions?.[`${sectionId}-description`]?.desktop?.y;
-  // elementBounds is the absolute drop position recorded when the node was
-  // dragged; only the primitive values go into the effect deps below (the
-  // object identity changes every render and would re-run the effect).
-  const descBoundsX = layout?.elementBounds?.[`${sectionId}-description`]
-    ?.desktop?.x;
-  const descBoundsY = layout?.elementBounds?.[`${sectionId}-description`]
-    ?.desktop?.y;
+  const descBoundsX =
+    layout?.elementBounds?.[`${sectionId}-description`]?.desktop?.x;
+  const descBoundsY =
+    layout?.elementBounds?.[`${sectionId}-description`]?.desktop?.y;
   const [descOffset, setDescOffset] = useState<{ x: number; y: number } | null>(
     null,
   );
@@ -127,10 +127,6 @@ export default function CategoryDetailUI({
   );
 
   useLayoutEffect(() => {
-    // useMediaQuery's server snapshot is false, so the first client render may
-    // briefly take the desktop path on mobile — apply() re-checks the live
-    // query, and the render-time `!isMobile` gate keeps mobile geometry out,
-    // so nothing leaks down.
     if (isMobile) return;
     if (descBoundsX == null || descBoundsY == null) return;
     const container = heroContentRef.current;
@@ -138,8 +134,6 @@ export default function CategoryDetailUI({
     if (!container || !el) return;
 
     const apply = () => {
-      // Live check: callbacks survive the effect cleanup (fonts.ready.then),
-      // so a closure-captured isMobile would be stale after a resize to mobile.
       if (window.matchMedia("(max-width: 767.98px)").matches) return;
       const cr = container.getBoundingClientRect();
       const cs = window.getComputedStyle(container);
@@ -149,18 +143,11 @@ export default function CategoryDetailUI({
       const contentWidth = cr.width - padL - padR;
       if (contentWidth <= 0) return;
 
-      // elementBounds is measured against the 1920px design frame, whose
-      // content column is the 1200px builder canvas centered in it. Map that
-      // column onto the storefront's live hero content box.
       const designContentLeft = (DESIGN_WIDTH - BUILDER_CANVAS_WIDTH) / 2;
       const targetX =
         contentLeft +
         (descBoundsX - designContentLeft) *
           (contentWidth / BUILDER_CANVAS_WIDTH);
-      // Measure the element's UNTRANSLATED flow slot: the rect already
-      // includes the offset we last applied, so subtract it back out. This
-      // keeps re-runs (fonts.ready, ResizeObserver) idempotent — otherwise a
-      // re-measure reads the translated position and locks the offset to ~0.
       const er = el.getBoundingClientRect();
       const rawLeft = er.left - descOffsetRef.current.x;
       const y = descPosY ?? 0;
@@ -181,6 +168,18 @@ export default function CategoryDetailUI({
     };
   }, [isMobile, descBoundsX, descBoundsY, descPosY]);
 
+  if (secProps.hidden) return null;
+
+  const columns = Number(secProps.columns ?? 5);
+  const showBreadcrumb = secProps.showBreadcrumb !== false;
+  const showItemCount = secProps.showItemCount !== false;
+  const activeOverlayStyle =
+    (secProps.overlayStyle as string | undefined) || "classic-noir";
+  const activeOverlayOpacity =
+    typeof secProps.overlayOpacity === "number"
+      ? secProps.overlayOpacity
+      : undefined;
+
   return (
     <div className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] pt-[8rem] @container">
       {/* Category header / banner */}
@@ -189,47 +188,91 @@ export default function CategoryDetailUI({
           <div className="absolute inset-0">
             <img
               src={heroImage}
-              alt={categoryName}
+              alt={categoryName || DEFAULT_CATEGORY.name}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-black/40" />
+            {renderOverlay(activeOverlayStyle, {
+              accentGradient:
+                "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
+              opacity: activeOverlayOpacity,
+            })}
           </div>
         )}
         <div
           ref={heroContentRef}
-          className="relative max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
+          className="relative z-20 max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
           style={{
             color: heroImage ? "#ffffff" : "var(--color-text-primary)",
             backgroundColor: heroImage ? undefined : "#f8fbfd",
           }}
         >
-          <nav
-            aria-label="Breadcrumb"
-            className="text-xs mb-3 flex items-center gap-1"
-            style={{
-              color: heroImage
-                ? "rgba(255,255,255,0.8)"
-                : "var(--color-text-muted)",
-            }}
+          {showBreadcrumb && (
+            <nav
+              aria-label="Breadcrumb"
+              className="text-xs mb-3 flex items-center gap-1"
+              style={{
+                color: heroImage
+                  ? "rgba(255,255,255,0.8)"
+                  : "var(--color-text-muted)",
+              }}
+            >
+              <Link
+                href={resolveStoreHref(storeSlug, "/")}
+                className="hover:opacity-80 transition-opacity"
+              >
+                Home
+              </Link>
+              <span aria-hidden>›</span>
+              <Link
+                href={resolveStoreHref(storeSlug, "/categories")}
+                className="hover:opacity-80 transition-opacity"
+              >
+                Categories
+              </Link>
+              <span aria-hidden>›</span>
+              <span className="font-medium">
+                {categoryName || DEFAULT_CATEGORY.name}
+              </span>
+            </nav>
+          )}
+          <DecoupledNode
+            hidden={Boolean(layout?.isHidden?.[`${sectionId}-title`])}
+            display="inline-block"
+            wrapperClassName="mb-2 block @md:inline-block align-top"
+            placeholder={
+              <h1
+                className="text-2xl @sm:text-4xl font-bold whitespace-nowrap"
+                style={{
+                  fontFamily: titleStyle.fontFamily,
+                  fontWeight: titleStyle.fontWeight,
+                  fontStyle: titleStyle.fontStyle,
+                  textTransform: titleStyle.textTransform,
+                  lineHeight: titleStyle.lineHeight,
+                  letterSpacing: titleStyle.letterSpacing,
+                  fontSize: titleStyle.fontSize,
+                }}
+              >
+                {title || "\u00A0"}
+              </h1>
+            }
           >
-            <Link href="/" className="hover:opacity-80 transition-opacity">
-              Home
-            </Link>
-            <span aria-hidden>›</span>
-            <Link href="/categories" className="hover:opacity-80 transition-opacity">
-              Categories
-            </Link>
-            <span aria-hidden>›</span>
-            <span className="font-medium">{DEFAULT_CATEGORY.name}</span>
-          </nav>
-          <h1
-            data-layout-node={`${sectionId}-title`}
-            ref={mergedTitleRef}
-            className="text-2xl @sm:text-4xl font-bold mb-2 block @md:inline-block align-top"
-            style={titleStyle}
-          >
-            {title}
-          </h1>
+            <h1
+              data-layout-node={`${sectionId}-title`}
+              ref={mergedTitleRef}
+              className="text-2xl @sm:text-4xl font-bold"
+              style={{
+                ...titleStyle,
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: titleStyle.width ?? "100%",
+                minHeight: titleStyle.height,
+                margin: 0,
+              }}
+            >
+              {title}
+            </h1>
+          </DecoupledNode>
           {description && (
             <p
               data-layout-node={`${sectionId}-description`}
@@ -247,9 +290,11 @@ export default function CategoryDetailUI({
               {description}
             </p>
           )}
-          <p className="mt-2 text-sm" style={{ opacity: 0.85 }}>
-            {gridProducts.length} {gridProducts.length === 1 ? "item" : "items"}
-          </p>
+          {showItemCount && (
+            <p className="mt-2 text-sm tabular-nums" style={{ opacity: 0.85 }}>
+              {gridProducts.length} {gridProducts.length === 1 ? "item" : "items"}
+            </p>
+          )}
         </div>
       </section>
 
@@ -262,7 +307,7 @@ export default function CategoryDetailUI({
               No items in this category yet.
             </p>
             <Link
-              href="/"
+              href={resolveStoreHref(storeSlug, "/")}
               className="mt-4 text-sm font-semibold hover:opacity-80 transition-opacity"
               style={{ color: accent }}
             >
@@ -270,7 +315,7 @@ export default function CategoryDetailUI({
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5 gap-4 @sm:gap-6">
+          <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
             {gridProducts.map((product) => (
               <ProductCardUI
                 key={product.id}

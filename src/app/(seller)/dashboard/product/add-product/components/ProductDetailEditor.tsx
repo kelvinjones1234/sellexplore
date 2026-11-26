@@ -106,9 +106,9 @@ const ProductDetailEditor: React.FC<ProductDetailEditorProps> = ({
           <p className="dash-overline tabular-nums">
             Product {currentIndex + 1} of {products.length}
           </p>
-          <h1 className="dash-title mt-1">
+          <h2 className="dash-section-title mt-0.5">
             {currentProduct.details.name.trim() || "Product details"}
-          </h1>
+          </h2>
           <p className="dash-body-sm mt-1">
             Set pricing, inventory, and variants before publishing to your
             store.

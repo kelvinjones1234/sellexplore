@@ -3,6 +3,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import {
+  resolveBorderRadius,
+  resolveNavbarHeight,
+} from "@/src/templates/default-template/shared/layoutUtils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getServerAuthSession } from "@/src/lib/auth";
@@ -26,6 +30,8 @@ interface GlobalTemplate {
   secondaryColor?: string;
   headingFont?: string;
   bodyFont?: string;
+  borderRadius?: string;
+  navbarHeight?: string;
 }
 
 interface NavItem {
@@ -122,6 +128,8 @@ export default async function PublicStoreLayout({
     "--color-brand-secondary": globalTemplate.secondaryColor || "#3b82f6",
     "--font-heading": globalTemplate.headingFont || "'Playfair Display', serif",
     "--font-body": globalTemplate.bodyFont || "Inter, sans-serif",
+    "--radius-storefront": resolveBorderRadius(globalTemplate.borderRadius),
+    "--navbar-height": resolveNavbarHeight(globalTemplate.navbarHeight),
   } as React.CSSProperties;
 
   // Maintenance mode: visitors get a branded "offline" page; the store owner
@@ -145,6 +153,8 @@ export default async function PublicStoreLayout({
     }
   }
 
+  const hasPreviewBanner = isOwnerPreview || isDraftPreview;
+
   const Theme =
     PublicRegistry[templateId as keyof typeof PublicRegistry] ||
     PublicRegistry["default-template"];
@@ -153,35 +163,59 @@ export default async function PublicStoreLayout({
 
   return (
     <div
-      style={themeStyles}
-      className="template-light flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased"
+      style={{
+        ...themeStyles,
+        "--preview-banner-height": hasPreviewBanner ? "40px" : "0px",
+      } as React.CSSProperties}
+      className={`template-light flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased ${hasPreviewBanner ? "pt-[var(--preview-banner-height,0px)]" : ""}`}
     >
-      {isOwnerPreview && (
-        <Link
-          href="/dashboard/store-settings"
-          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border-b border-[var(--color-brand-primary)]/20 hover:bg-[var(--color-brand-primary)]/15 transition-colors"
+      {hasPreviewBanner && (
+        <div
+          role="status"
+          className="fixed top-0 left-0 right-0 z-[60] h-10 px-3 sm:px-4 bg-[#0f0e0d]/95 backdrop-blur-md text-white border-b border-white/10 flex items-center justify-between sm:justify-center gap-3 text-xs font-medium tracking-[-0.014em]"
         >
-          <span
-            className="w-1.5 h-1.5 rounded-full animate-pulse"
-            style={{ backgroundColor: "var(--color-brand-primary)" }}
-          />
-          Maintenance mode is on — this is a preview. Visitors see an offline
-          page. Click to manage.
-        </Link>
-      )}
+          <div className="flex items-center gap-2 min-w-0 truncate">
+            <span
+              className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
+              style={{ backgroundColor: "var(--color-brand-primary)" }}
+            />
+            {isDraftPreview ? (
+              <>
+                <span className="truncate">Draft preview</span>
+                <span className="hidden sm:inline text-white/65 font-normal truncate">
+                  — viewing unpublished changes
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="truncate">Maintenance mode is on</span>
+                <span className="hidden sm:inline text-white/65 font-normal truncate">
+                  — visitors see an offline page
+                </span>
+              </>
+            )}
+          </div>
 
-      {isDraftPreview && (
-        <Link
-          href={`/${resolvedParams.store}`}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border-b border-[var(--color-brand-primary)]/20 hover:bg-[var(--color-brand-primary)]/15 transition-colors"
-        >
-          <span
-            className="w-1.5 h-1.5 rounded-full animate-pulse"
-            style={{ backgroundColor: "var(--color-brand-primary)" }}
-          />
-          Draft preview — you are viewing unpublished changes. Click to exit
-          preview.
-        </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            {isOwnerPreview && (
+              <Link
+                href="/dashboard/store-settings"
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-[11px] font-medium active:scale-[0.96] transition-[background-color,transform] duration-150"
+              >
+                {isDraftPreview ? "Maintenance on · Manage" : "Manage"}
+              </Link>
+            )}
+            {isDraftPreview && (
+              <Link
+                href={`/${resolvedParams.store}`}
+                className="inline-flex items-center h-6 px-2.5 rounded-full text-white text-[11px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                style={{ backgroundColor: "var(--color-brand-primary)" }}
+              >
+                Exit preview
+              </Link>
+            )}
+          </div>
+        </div>
       )}
       <QuickViewProvider>
         <CartDrawerProvider storeSlug={resolvedParams.store}>

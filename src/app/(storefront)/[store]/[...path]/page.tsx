@@ -61,6 +61,7 @@ export default async function StorePage({
       storeData={storeData}
       customLayout={customLayout}
       storeSlug={store}
+      isPreview={isDraftPreview}
     />
   );
 }

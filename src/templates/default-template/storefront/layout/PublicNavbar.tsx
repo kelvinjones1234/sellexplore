@@ -17,29 +17,43 @@ interface StorefrontNavbarProps {
   storeName: string;
   logoUrl?: string;
   navItems?: NavItem[];
+  isBuilder?: boolean;
+  isBuilderSelected?: boolean;
+  onBuilderSelect?: () => void;
 }
 
 // ── 1. LOGO COMPONENT ──
-const Logo: React.FC<{ storeName: string; logoUrl?: string }> = ({
-  storeName,
-  logoUrl,
-}) => {
+const Logo: React.FC<{
+  storeName: string;
+  logoUrl?: string;
+  isBuilder?: boolean;
+}> = ({ storeName, logoUrl, isBuilder = false }) => {
+  const logoContent = logoUrl ? (
+    <img
+      src={logoUrl}
+      alt={`${storeName} Logo`}
+      className="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain"
+      onError={(e) => {
+        e.currentTarget.style.display = "none";
+      }}
+    />
+  ) : (
+    <span className="font-heading text-lg font-bold tracking-tight text-[var(--color-text-primary)]">
+      {storeName}
+    </span>
+  );
+
+  if (isBuilder) {
+    return (
+      <div className="flex items-center gap-2 cursor-default select-none">
+        {logoContent}
+      </div>
+    );
+  }
+
   return (
     <Link href="/" className="flex items-center gap-2 cursor-pointer">
-      {logoUrl ? (
-        <img
-          src={logoUrl}
-          alt={`${storeName} Logo`}
-          className="h-10 w-auto object-contain rounded-md"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
-        />
-      ) : (
-        <span className="font-heading text-lg font-bold tracking-tight text-[var(--color-text-primary)]">
-          {storeName}
-        </span>
-      )}
+      {logoContent}
     </Link>
   );
 };
@@ -130,6 +144,7 @@ const Nav: React.FC<{
   setIsSearchOpen: (val: boolean) => void;
   navItems: NavItem[];
   cartCount: number;
+  isBuilder?: boolean;
 }> = ({
   storeName,
   logoUrl,
@@ -138,55 +153,109 @@ const Nav: React.FC<{
   setIsSearchOpen,
   navItems,
   cartCount,
+  isBuilder = false,
 }) => {
   const searchRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="relative flex items-center justify-between w-full h-14 px-4 @sm:px-6 py-10">
-      <div className="flex-shrink-0">
-        <Logo storeName={storeName} logoUrl={logoUrl} />
+    <div
+      className="relative flex items-center justify-between w-full px-4 @sm:px-6"
+      style={{ height: "var(--navbar-height, 64px)" }}
+    >
+      <div
+        aria-hidden={isSearchOpen || undefined}
+        className={`flex-shrink-0 transition-opacity duration-150 ${
+          isSearchOpen ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+      >
+        <Logo storeName={storeName} logoUrl={logoUrl} isBuilder={isBuilder} />
       </div>
 
-      <nav className="hidden @md:flex flex-1 text-[var(--color-text-secondary)] justify-center space-x-8">
-        {navItems.map(({ label, href }) => (
-          <Link
-            key={href}
-            href={href}
-            className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors"
-          >
-            {label}
-          </Link>
-        ))}
+      <nav
+        aria-hidden={isSearchOpen || undefined}
+        className={`hidden @md:flex flex-1 text-[var(--color-text-secondary)] justify-center space-x-8 transition-opacity duration-150 ${
+          isSearchOpen ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+      >
+        {navItems.map(({ label, href }, idx) =>
+          isBuilder ? (
+            <span
+              key={`${href}-${idx}`}
+              className="font-medium text-sm cursor-default select-none"
+            >
+              {label}
+            </span>
+          ) : (
+            <Link
+              key={`${href}-${idx}`}
+              href={href}
+              className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors"
+            >
+              {label}
+            </Link>
+          ),
+        )}
       </nav>
 
       <div
-        className={`flex items-center flex-shrink-0 transition-all duration-200 ${
+        className={`flex items-center flex-shrink-0 transition-[opacity,transform] duration-150 ${
           isSearchOpen
             ? "opacity-0 pointer-events-none translate-x-4"
             : "opacity-100 translate-x-0"
         }`}
       >
-        <button
-          onClick={() => setIsSearchOpen(true)}
-          className="p-2 rounded-lg text-[var(--color-text-secondary)]  hover:text-[var(--color-brand-primary)] transition-colors"
-        >
-          <SearchIcon className="w-5 h-5" />
-        </button>
+        {isBuilder ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="p-2 rounded-lg text-[var(--color-text-secondary)] cursor-default select-none"
+            >
+              <SearchIcon className="w-5 h-5" />
+            </span>
 
-        <CartButton count={cartCount} />
+            <span
+              aria-hidden="true"
+              className="relative p-2 ml-1 rounded-lg text-[var(--color-text-secondary)] cursor-default select-none"
+            >
+              <ShoppingCartIcon className="w-5 h-5" />
+            </span>
 
-        <button
-          onClick={toggleMobileMenu}
-          className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
-        >
-          <MenuIcon className="w-5 h-5" />
-        </button>
+            <span
+              aria-hidden="true"
+              className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] rounded-lg cursor-default select-none"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </span>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-label="Open search"
+              onClick={() => setIsSearchOpen(true)}
+              className="p-2 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors"
+            >
+              <SearchIcon className="w-5 h-5" />
+            </button>
+
+            <CartButton count={cartCount} />
+
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={toggleMobileMenu}
+              className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </button>
+          </>
+        )}
       </div>
 
-      {isSearchOpen && (
+      {!isBuilder && isSearchOpen && (
         <div
           ref={searchRef}
-          className="absolute inset-y-0 right-4 left-4 @sm:right-6 @sm:left-6 flex items-center bg-[var(--color-bg-surface)] z-50 rounded-full px-2"
+          className="absolute inset-0 z-50 flex items-center bg-white rounded-full px-4 @sm:px-6"
         >
           <div className="flex items-center w-full gap-2">
             <SearchIcon
@@ -195,13 +264,22 @@ const Nav: React.FC<{
             <input
               type="text"
               placeholder="Search products..."
+              aria-label="Search products"
               autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setIsSearchOpen(false);
+                }
+              }}
               onBlur={() => setTimeout(() => setIsSearchOpen(false), 150)}
               className="w-full bg-transparent border-none outline-none text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] py-2"
             />
             <button
+              type="button"
+              aria-label="Close search"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => setIsSearchOpen(false)}
-              className="p-1 rounded-lg text-[var(--color-text-secondary)]"
+              className="p-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
             >
               <XIcon className="w-[18px] h-[18px]" />
             </button>
@@ -221,20 +299,43 @@ export default function PublicNavbar({
     { label: "Categories", href: "/categories" },
     { label: "About", href: "/about" },
   ],
+  isBuilder = false,
+  isBuilderSelected = false,
+  onBuilderSelect,
 }: StorefrontNavbarProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const { getCartItemCount } = useCart();
-  const cartCount = getCartItemCount();
+  const cartCount = isBuilder ? 0 : getCartItemCount();
 
   const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev);
 
   return (
     <>
       {/* Changed `sticky` to `fixed left-0` and removed `h-0 -mb-2` */}
-      <div className="fixed top-0 left-0 w-full z-50 flex justify-center px-4 @md:px-8 pointer-events-none @container">
-        <header className="w-full mt-4 @md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full max-w-[var(--layout-frame-width)] transition-shadow shadow-sm pointer-events-auto">
+      <div
+        className="fixed left-0 w-full z-50 flex justify-center px-4 @md:px-8 pointer-events-none @container"
+        style={{ top: "var(--preview-banner-height, 0px)" }}
+      >
+        <header
+          data-section-id={isBuilder ? "navbar-1" : undefined}
+          onClick={
+            isBuilder && onBuilderSelect
+              ? (e) => {
+                  e.stopPropagation();
+                  onBuilderSelect();
+                }
+              : undefined
+          }
+          className={`w-full mt-4 @md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full overflow-hidden max-w-[var(--layout-frame-width)] transition-[box-shadow] shadow-sm pointer-events-auto ${
+            isBuilder
+              ? isBuilderSelected
+                ? "ring-2 ring-[#BC5633] ring-inset"
+                : "hover:ring-1 hover:ring-[#BC5633]/60"
+              : ""
+          }`}
+        >
           <Nav
             storeName={storeName}
             logoUrl={logoUrl}
@@ -243,14 +344,17 @@ export default function PublicNavbar({
             setIsSearchOpen={setIsSearchOpen}
             navItems={navItems}
             cartCount={cartCount}
+            isBuilder={isBuilder}
           />
         </header>
       </div>
-      <MobileNavbar
-        isOpen={isMobileMenuOpen}
-        toggleMenu={toggleMobileMenu}
-        navItems={navItems}
-      />
+      {!isBuilder && (
+        <MobileNavbar
+          isOpen={isMobileMenuOpen}
+          toggleMenu={toggleMobileMenu}
+          navItems={navItems}
+        />
+      )}
     </>
   );
 }

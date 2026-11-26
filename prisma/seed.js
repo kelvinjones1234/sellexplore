@@ -1,4 +1,4 @@
-// Seed script: populates Explore banners (admin-curated).
+// Seed script: populates Explore banners (admin-curated) and official storefront templates.
 //
 // Run: node prisma/seed.js
 // (Requires DATABASE_URL to be set, e.g. via .env / dotenv.)
@@ -52,19 +52,59 @@ const banners = [
 ];
 
 async function main() {
-  // Only seed when the table is empty to avoid re-adding duplicates on re-runs.
+  // 1. Explore banners (seed once when empty)
   const existing = await prisma.exploreBanner.count();
   if (existing > 0) {
-    console.log(`ExploreBanner already has ${existing} row(s). Skipping seed.`);
-    return;
+    console.log(`ExploreBanner already has ${existing} row(s). Skipping banner seed.`);
+  } else {
+    for (const banner of banners) {
+      await prisma.exploreBanner.create({
+        data: banner,
+      });
+    }
+    console.log(`Seeded ${banners.length} Explore banners.`);
   }
 
-  for (const banner of banners) {
-    await prisma.exploreBanner.create({
-      data: banner,
-    });
-  }
-  console.log(`Seeded ${banners.length} Explore banners.`);
+  // 2. Template Categories & Storefront Templates (idempotent upserts)
+  const marketplaceCategory = await prisma.templateCategory.upsert({
+    where: { slug: "marketplace" },
+    update: {
+      name: "Marketplace",
+      description:
+        "Versatile storefronts built for everyday online retail and multi-category catalogs.",
+    },
+    create: {
+      name: "Marketplace",
+      slug: "marketplace",
+      description:
+        "Versatile storefronts built for everyday online retail and multi-category catalogs.",
+    },
+  });
+
+  const defaultTemplate = await prisma.template.upsert({
+    where: { slug: "default-template" },
+    update: {
+      name: "Modern Marketplace",
+      thumbnail: "/templates/default-template.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: marketplaceCategory.id,
+    },
+    create: {
+      name: "Modern Marketplace",
+      slug: "default-template",
+      thumbnail: "/templates/default-template.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: marketplaceCategory.id,
+    },
+  });
+
+  console.log(
+    `Upserted template category "${marketplaceCategory.slug}" (${marketplaceCategory.id}) and template "${defaultTemplate.slug}" (${defaultTemplate.id}).`,
+  );
 }
 
 main()

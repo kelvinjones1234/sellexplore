@@ -60,8 +60,17 @@ export function useAutosave({
 
     delete cleanState.selectedBlockId;
     delete cleanState.selectedSectionId;
+    delete cleanState.hoveredBlockId;
+    delete cleanState.hoveredSectionId;
     delete cleanState.isEditingText;
     delete cleanState.activeSnapLines;
+    delete cleanState.showGrid;
+    delete cleanState.snapEnabled;
+    delete cleanState.gridSize;
+    delete cleanState.canvasVisualScale;
+    delete cleanState.previewDataMode;
+    delete cleanState.storeCatalog;
+    delete cleanState.storeInfo;
     delete cleanState.globalBrand;
     delete cleanState.navigation;
 
@@ -162,6 +171,7 @@ export function useAutosave({
         buttonBorderColors: s.buttonBorderColors,
         buttonRadii: s.buttonRadii,
         buttonLinks: s.buttonLinks,
+        iconProps: s.iconProps,
         sizes: s.sizes,
         positions: s.positions,
         textAlign: s.textAlign,

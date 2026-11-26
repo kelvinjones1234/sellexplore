@@ -2,9 +2,13 @@
 
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
+  cssColorToHex,
   deriveStyleFormats,
   setEffectiveFormats,
-} from "@/src/builder/store/textFormatsRegistry";
+  setNodeRuntimeMetrics,
+} from "@/src/builder/store/nodeRuntimeRegistry";
+import { getIconComponent } from "@/src/builder/iconRegistry";
+import { LinkIcon } from "@/src/components/icons";
 import {
   useCallback,
   useLayoutEffect,
@@ -13,12 +17,19 @@ import {
   useEffect,
 } from "react";
 import { CanvasNode, CanvasNodeProps } from "../CanvasNode";
+import {
+  insertPlainTextOnPaste,
+  normalizeInlineText,
+  placeCaretAtEnd,
+} from "../EditableText";
 
 export interface EditableButtonProps extends Omit<
   CanvasNodeProps,
   "children" | "cornerMode"
 > {
   defaultText: string;
+  supportsLink?: boolean;
+  defaultIconName?: string;
   icon?: React.ReactNode;
   iconPosition?: "left" | "right";
 }
@@ -26,6 +37,8 @@ export interface EditableButtonProps extends Omit<
 export default function EditableButton({
   id,
   defaultText,
+  supportsLink = true,
+  defaultIconName,
   icon,
   iconPosition = "left",
   className = "",
@@ -44,13 +57,19 @@ export default function EditableButton({
     (state) => state.buttonBorderColors?.[id],
   );
   const activeRadius = useBuilderStore((state) => state.buttonRadii?.[id]);
+  const activeButtonLink = useBuilderStore((state) => state.buttonLinks?.[id]);
+  const activeIconConfig = useBuilderStore((state) => state.iconProps?.[id]);
   const textValue = useBuilderStore((state) => {
     if (state.activeBreakpoint === "mobile" && id in state.mobileContent)
       return state.mobileContent[id];
-    return state.content[id] || defaultText;
+    return state.content[id] ?? defaultText;
   });
 
   const activeFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
+  const activeTextAlign = useBuilderStore((state) => {
+    const pb = state.textAlign?.[id];
+    return pb?.[state.activeBreakpoint] ?? pb?.desktop;
+  });
   const activeTextTransform = useBuilderStore((state) => {
     const pb = state.textTransform?.[id];
     return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? "none";
@@ -70,15 +89,44 @@ export default function EditableButton({
     ? activeFormats
     : deriveStyleFormats(style);
 
-  useLayoutEffect(() => {
-    setEffectiveFormats(id, effectiveFormats);
-  }, [id, effectiveFormats]);
   const activeLetterSpacing = useBuilderStore((state) => {
     const pb = state.letterSpacing?.[id];
     // Only pin an explicit value; otherwise tracking-* utilities on className
     // keep the canvas button in sync with the storefront.
     return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing;
   });
+
+  const effectiveIconName = activeIconConfig?.name ?? defaultIconName;
+  const effectiveIconPos = activeIconConfig?.position ?? iconPosition;
+  const effectiveIconSize =
+    activeIconConfig?.size?.[activeBreakpoint] ??
+    activeIconConfig?.size?.desktop ??
+    20;
+  const effectiveIconColor = activeIconConfig?.color;
+  const effectiveIconRotation = activeIconConfig?.rotation ?? 0;
+
+  const DynamicIconComp = effectiveIconName
+    ? getIconComponent(effectiveIconName, defaultIconName)
+    : null;
+
+  const resolvedIconNode =
+    effectiveIconName === "none"
+      ? null
+      : DynamicIconComp
+        ? (
+            <DynamicIconComp
+              className="shrink-0"
+              style={{
+                width: `${effectiveIconSize}px`,
+                height: `${effectiveIconSize}px`,
+                ...(effectiveIconColor ? { color: effectiveIconColor } : {}),
+                ...(effectiveIconRotation
+                  ? { transform: `rotate(${effectiveIconRotation}deg)` }
+                  : {}),
+              }}
+            />
+          )
+        : icon;
 
   const setSelectedBlockId = useBuilderStore(
     (state) => state.setSelectedBlockId,
@@ -90,8 +138,85 @@ export default function EditableButton({
   const isEditingThis = isSelected && isEditingText;
 
   const [baseFontSize, setBaseFontSize] = useState<number | null>(null);
-  const probeRef = useRef<HTMLButtonElement>(null);
+  const probeRef = useRef<HTMLDivElement>(null);
   const visibleRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    setEffectiveFormats(id, effectiveFormats);
+    const el = visibleRef.current?.closest("[data-layout-node]") as HTMLElement | null;
+    const cs = el ? getComputedStyle(el) : null;
+    const computedSize = cs ? parseFloat(cs.fontSize) : baseFontSize ?? 16;
+    const frame =
+      typeof document !== "undefined"
+        ? document.getElementById("builder-canvas")
+        : null;
+    let rect = { x: 0, y: 0, width: 0, height: 0 };
+    if (el && frame) {
+      const cRect = frame.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const scale = cRect.width / frame.offsetWidth || 1;
+      rect = {
+        x: Math.round((elRect.left - cRect.left) / scale),
+        y: Math.round((elRect.top - cRect.top) / scale),
+        width: Math.round(elRect.width / scale),
+        height: Math.round(elRect.height / scale),
+      };
+    }
+
+    setNodeRuntimeMetrics(id, {
+      id,
+      label: "Button",
+      kind: "button",
+      defaultText,
+      supportsLink,
+      iconName: effectiveIconName,
+      defaultIconName,
+      iconSize: effectiveIconSize,
+      iconPosition: effectiveIconPos,
+      iconRotation: effectiveIconRotation,
+      formats: effectiveFormats,
+      fontSize: Math.round(
+        activeCustomFontSize ?? (Number.isFinite(computedSize) ? computedSize : 16),
+      ),
+      lineHeight: 1.2,
+      letterSpacing: activeLetterSpacing != null ? Number(activeLetterSpacing) : 0,
+      color: cssColorToHex(
+        activeTextColor || cs?.color || (style?.color as string),
+        "#FFFFFF",
+      ),
+      fontFamily: activeFontFamily || (style?.fontFamily as string) || "Inter, sans-serif",
+      backgroundColor:
+        activeBgColor ||
+        (style?.backgroundColor as string) ||
+        (cs ? cssColorToHex(cs.backgroundColor, "#BC5633") : "#BC5633"),
+      borderColor: activeBorderColor || (style?.borderColor as string),
+      borderWidth: activeBorderWidth || (style?.borderWidth as string) || "0px",
+      borderRadius: activeRadius || "9999px",
+      rect,
+    });
+  }, [
+    id,
+    defaultText,
+    supportsLink,
+    effectiveFormats,
+    baseFontSize,
+    activeCustomFontSize,
+    activeLetterSpacing,
+    activeTextColor,
+    activeFontFamily,
+    activeBgColor,
+    activeBorderColor,
+    activeBorderWidth,
+    activeRadius,
+    effectiveIconName,
+    defaultIconName,
+    effectiveIconSize,
+    effectiveIconPos,
+    effectiveIconRotation,
+    style,
+    textValue,
+    activeBreakpoint,
+  ]);
 
   useLayoutEffect(() => {
     const probe = probeRef.current;
@@ -106,16 +231,27 @@ export default function EditableButton({
     return () => ro.disconnect();
   }, []);
 
-  // Auto-focus text span when double-clicked
+  const editingSeedRef = useRef(textValue);
+  const wasEditingRef = useRef(false);
+  if (isEditingThis && !wasEditingRef.current) {
+    editingSeedRef.current = textValue;
+  }
+  wasEditingRef.current = isEditingThis;
+
+  useLayoutEffect(() => {
+    if (!isEditingThis || !visibleRef.current) return;
+    if (document.activeElement === visibleRef.current) return;
+    const domText = normalizeInlineText(visibleRef.current, true);
+    if (domText !== textValue) {
+      visibleRef.current.textContent = textValue;
+      editingSeedRef.current = textValue;
+    }
+  }, [isEditingThis, textValue]);
+
+  // Auto-focus label span when entering edit mode
   useEffect(() => {
     if (isEditingThis && visibleRef.current) {
-      visibleRef.current.focus();
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(visibleRef.current);
-      range.collapse(false);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      placeCaretAtEnd(visibleRef.current);
     }
   }, [isEditingThis]);
 
@@ -123,9 +259,13 @@ export default function EditableButton({
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (isSelected && !isEditingThis) {
+        setIsEditingText(true);
+        return;
+      }
       setSelectedBlockId(id);
     },
-    [id, setSelectedBlockId],
+    [id, isSelected, isEditingThis, setSelectedBlockId, setIsEditingText],
   );
 
   const handleDoubleClick = useCallback(
@@ -138,11 +278,95 @@ export default function EditableButton({
     [id, setSelectedBlockId, setIsEditingText],
   );
 
-  const handleBlur = useCallback(
-    (e: React.FocusEvent<HTMLElement>) => {
-      updateContent(id, e.currentTarget.innerText, activeBreakpoint);
+  const handleInput = useCallback(
+    (e: React.FormEvent<HTMLElement>) => {
+      updateContent(id, normalizeInlineText(e.currentTarget, true), activeBreakpoint);
     },
     [id, activeBreakpoint, updateContent],
+  );
+
+  const handleBlur = useCallback(
+    (e: React.FocusEvent<HTMLElement>) => {
+      updateContent(
+        id,
+        normalizeInlineText(e.currentTarget, true).trim(),
+        activeBreakpoint,
+      );
+      setIsEditingText(false);
+    },
+    [id, activeBreakpoint, updateContent, setIsEditingText],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === " " && isEditingThis) {
+        e.stopPropagation();
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        updateContent(
+          id,
+          normalizeInlineText(e.currentTarget, true).trim(),
+          activeBreakpoint,
+        );
+        setIsEditingText(false);
+        e.currentTarget.blur();
+      }
+    },
+    [id, activeBreakpoint, isEditingThis, updateContent, setIsEditingText],
+  );
+
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLElement>) => {
+      insertPlainTextOnPaste(e, true);
+      updateContent(id, normalizeInlineText(e.currentTarget, true), activeBreakpoint);
+    },
+    [id, activeBreakpoint, updateContent],
+  );
+
+  const nodeWrapperStyle: React.CSSProperties = {
+    ...(style?.display ? { display: style.display } : {}),
+    ...(style?.width ? { width: style.width } : {}),
+    ...(style?.zIndex != null ? { zIndex: style.zIndex } : {}),
+  };
+  const isFullWidth = style?.display === "block" || style?.width === "100%";
+
+  const slotContent = (
+    <div
+      className={`${className} w-full`}
+      style={{
+        ...style,
+        ...(Array.isArray(activeFormats)
+          ? {
+              fontWeight: activeFormats.includes("bold") ? "bold" : "normal",
+              fontStyle: activeFormats.includes("italic") ? "italic" : "normal",
+              textDecoration: activeFormats.includes("underline")
+                ? "underline"
+                : "none",
+            }
+          : {}),
+        fontSize: activeCustomFontSize
+          ? `${activeCustomFontSize}px`
+          : style?.fontSize,
+        fontFamily: activeFontFamily || style?.fontFamily || "var(--font-body)",
+        textTransform:
+          activeTextTransform as React.CSSProperties["textTransform"],
+        ...(activeBorderWidth && {
+          borderWidth: activeBorderWidth,
+          borderStyle: activeBorderWidth !== "0px" ? "solid" : "none",
+        }),
+        ...(activeRadius && { borderRadius: activeRadius }),
+        ...(activeLetterSpacing != null && {
+          letterSpacing: `${activeLetterSpacing}px`,
+        }),
+      }}
+    >
+      {effectiveIconPos === "left" && resolvedIconNode}
+      <span className="whitespace-nowrap">{textValue || "\u00A0"}</span>
+      {effectiveIconPos === "right" && resolvedIconNode}
+    </div>
   );
 
   return (
@@ -150,11 +374,13 @@ export default function EditableButton({
       id={id}
       label="Button"
       cornerMode="scale"
+      preserveInlineOnMobile={!isFullWidth}
+      slotContent={slotContent}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      // Empty string so the wrapper doesn't duplicate the button styles
+      // Layout-only style on CanvasNode avoids double backgrounds/borders behind shaped buttons.
       className=""
-      style={style}
+      style={nodeWrapperStyle}
       {...canvasProps}
     >
       {({ fontScale }) => {
@@ -164,6 +390,14 @@ export default function EditableButton({
             : style?.fontSize;
 
         const defaultFont = "var(--font-body)";
+        const justifyFromAlign =
+          activeTextAlign === "left"
+            ? "flex-start"
+            : activeTextAlign === "right"
+              ? "flex-end"
+              : activeTextAlign === "center"
+                ? "center"
+                : undefined;
 
         const computedStyle: React.CSSProperties = {
           ...style,
@@ -190,10 +424,14 @@ export default function EditableButton({
           fontFamily: activeFontFamily || style?.fontFamily || defaultFont,
           textTransform:
             activeTextTransform as React.CSSProperties["textTransform"],
+          ...(justifyFromAlign && { justifyContent: justifyFromAlign }),
           color: activeTextColor || style?.color || "inherit",
 
-          // Background & Radius
-          ...(activeBgColor && { background: activeBgColor }),
+          // Background & Radius (clear any gradient-image when custom/transparent fill is active)
+          ...(activeBgColor && {
+            backgroundColor: activeBgColor,
+            backgroundImage: "none",
+          }),
           ...(activeRadius && { borderRadius: activeRadius }),
 
           // Border Styles
@@ -212,7 +450,7 @@ export default function EditableButton({
         return (
           <>
             {/* Invisible probe for measuring font scales */}
-            <button
+            <div
               data-snap-target="button"
               ref={probeRef}
               aria-hidden="true"
@@ -227,37 +465,55 @@ export default function EditableButton({
                 overflow: "hidden",
               }}
             >
-              {iconPosition === "left" && icon}
+              {effectiveIconPos === "left" && resolvedIconNode}
               <span>{textValue}</span>
-              {iconPosition === "right" && icon}
-            </button>
+              {effectiveIconPos === "right" && resolvedIconNode}
+            </div>
 
-            {/* Visible Canvas Button */}
-            <button
+            {/* Visible Canvas Button (role="button" so inline contentEditable is valid HTML & supports Spacebar) */}
+            <div
+              role="button"
+              tabIndex={0}
               data-snap-target="button"
               data-layout-node={id}
               style={computedStyle}
-              // focus:outline-none/focus:ring-0 kill the browser's native blue focus ring
-              className={`${className} w-full h-full focus:outline-none focus:ring-0 transition-[font-size] duration-150 ease-out`}
+              onMouseDown={(e) => {
+                if (isEditingThis && e.target !== visibleRef.current) {
+                  e.preventDefault();
+                  visibleRef.current?.focus();
+                }
+              }}
+              className={`${className} relative w-full h-full select-none focus:outline-none focus:ring-0 transition-[font-size] duration-150 ease-out`}
             >
-              {iconPosition === "left" && icon}
+              {effectiveIconPos === "left" && resolvedIconNode}
               <span
                 ref={visibleRef}
                 contentEditable={isEditingThis}
                 suppressContentEditableWarning={true}
+                onInput={handleInput}
+                onPaste={handlePaste}
                 onBlur={handleBlur}
-                className={`whitespace-nowrap outline-none ${
+                onKeyDown={handleKeyDown}
+                className={`whitespace-nowrap outline-none select-text ${
                   isEditingThis ? "cursor-text" : "cursor-move"
                 }`}
                 style={{
-                  minWidth: isEditingThis ? "2px" : "auto",
+                  minWidth: isEditingThis ? "6px" : "auto",
                   display: "inline-block",
                 }}
               >
-                {textValue}
+                {isEditingThis ? editingSeedRef.current : textValue}
               </span>
-              {iconPosition === "right" && icon}
-            </button>
+              {effectiveIconPos === "right" && resolvedIconNode}
+              {isSelected && supportsLink && activeButtonLink && (
+                <span
+                  title={`Linked to ${activeButtonLink}`}
+                  className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-black/25 text-white shrink-0"
+                >
+                  <LinkIcon className="w-2.5 h-2.5" strokeWidth={2} />
+                </span>
+              )}
+            </div>
           </>
         );
       }}

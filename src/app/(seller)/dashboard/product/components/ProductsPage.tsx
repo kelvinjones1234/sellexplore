@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { PlusIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
+import DashboardPageHeader from "../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getProductsAction,
@@ -351,53 +352,48 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({
   }, [selectedTab]);
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Catalog</p>
-          <h1 className="dash-title mt-1">Products</h1>
-          <p className="dash-body-sm mt-1">
-            Manage your inventory, categories, promo coupons, and pricing.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {selectedTab === "products" && (
-            <Link
-              href="/dashboard/product/add-product"
-              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
-            >
-              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-              <span>Add product</span>
-            </Link>
-          )}
-          {selectedTab === "categories" && (
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryToEdit(null);
-                setCategoryModalSession((s) => s + 1);
-                setIsCategoryModalOpen(true);
-              }}
-              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
-            >
-              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-              <span>New category</span>
-            </button>
-          )}
-          {(selectedTab === "coupons" || selectedTab === "discounts") && (
-            <button
-              type="button"
-              onClick={() => setIsCouponModalOpen(true)}
-              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
-            >
-              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-              <span>Create coupon</span>
-            </button>
-          )}
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Products"
+        subtitle="Inventory, categories, and coupons."
+        actions={
+          <>
+            {selectedTab === "products" && (
+              <Link
+                href="/dashboard/product/add-product"
+                className="dash-btn-primary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+                <span>Add product</span>
+              </Link>
+            )}
+            {selectedTab === "categories" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryToEdit(null);
+                  setCategoryModalSession((s) => s + 1);
+                  setIsCategoryModalOpen(true);
+                }}
+                className="dash-btn-primary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+                <span>New category</span>
+              </button>
+            )}
+            {(selectedTab === "coupons" || selectedTab === "discounts") && (
+              <button
+                type="button"
+                onClick={() => setIsCouponModalOpen(true)}
+                className="dash-btn-primary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+                <span>Create coupon</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Catalog Workbench Card */}
       <section className="dash-card shadow-none overflow-hidden">

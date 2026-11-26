@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   PlusIcon,
   SearchIcon,
@@ -14,6 +13,7 @@ import {
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   createDeliveryAreaAction,
@@ -427,37 +427,24 @@ const DeliveryAreasPage = () => {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="space-y-3">
-        <Link
-          href="/dashboard/store-settings"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] transition-colors"
-        >
-          <ArrowLeftIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          <span>Store settings</span>
-        </Link>
-
-        <div className="flex items-end justify-between gap-3.5">
-          <div className="min-w-0">
-            <p className="dash-overline">Shipping &amp; fulfillment</p>
-            <h1 className="dash-title mt-1">Delivery areas</h1>
-            <p className="dash-body-sm mt-1">
-              Manage delivery zones and fees for checkout.
-            </p>
-          </div>
-
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Delivery areas"
+        subtitle="Set delivery zones and checkout fees."
+        backHref="/dashboard/store-settings"
+        backLabel="Back to store settings"
+        actions={
           <button
             type="button"
             onClick={handleAddNewArea}
             disabled={updating}
-            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap disabled:opacity-50"
+            className="dash-btn-primary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap disabled:opacity-50"
           >
             <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
             <span>Add zone</span>
           </button>
-        </div>
-      </section>
+        }
+      />
 
       {/* Main 12-Column Workspace */}
       <form
@@ -486,17 +473,15 @@ const DeliveryAreasPage = () => {
           {deliveryAreas.length > 3 && (
             <div className="px-4 md:px-5 py-3 border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60">
               <div className="relative">
-                <SearchIcon
-                  className="w-4 h-4 text-[var(--dash-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  strokeWidth={1.6}
-                />
-                <input
-                  type="text"
+                <FloatingLabelInput
+                  type="search"
+                  name="delivery-zone-filter"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter delivery zones..."
                   aria-label="Filter delivery zones"
-                  className="w-full h-9 pl-9 pr-8 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--dash-brand)]/15 text-[16px] sm:text-[13.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] transition-[border-color,box-shadow] duration-150"
+                  icon={<SearchIcon strokeWidth={1.6} />}
+                  className="pr-8 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {searchQuery && (
                   <button
@@ -751,7 +736,7 @@ const DeliveryAreasPage = () => {
             <div className="p-4 md:p-5 space-y-2.5">
               <Link
                 href="/dashboard/store-details"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Store details</span>
                 <ArrowRightIcon
@@ -762,7 +747,7 @@ const DeliveryAreasPage = () => {
 
               <Link
                 href="/dashboard/store-settings"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>All store settings</span>
                 <ArrowRightIcon

@@ -15,6 +15,7 @@ import {
   SettingsIcon,
 } from "@/src/components/icons";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../components/DashboardPageHeader";
 import { getStoreDomain, getStoreUrl } from "@/src/lib/site";
 import {
   getSetupProgressAction,
@@ -287,27 +288,16 @@ const GetStartedPage = ({
   const nextStepId = nextStepItem?.id ?? null;
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-5 md:py-8">
-      {/* Section 1: Welcome Header & Storefront Link Chip */}
-      <section className="flex flex-col md:flex-row md:items-end md:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Launch checklist</p>
-          <h1 className="dash-title mt-1">
-            {data.user_name
-              ? `Welcome, ${data.user_name}`
-              : "Welcome to SellExplore"}
-          </h1>
-          <p className="dash-body-sm mt-1">
-            Complete the steps below to publish your catalog and start receiving
-            payouts.
-          </p>
-        </div>
-
-        
-      </section>
+    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-4 md:py-7">
+      <DashboardPageHeader
+        title={
+          data.user_name ? `Welcome, ${data.user_name}` : "Welcome to SellExplore"
+        }
+        subtitle="Complete setup to publish your store and accept payouts."
+      />
 
       {/* Section 2: 12-Column Asymmetric Workspace */}
-      <div className="mt-5 md:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      <div className="mt-4 md:mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
         {/* Left Primary Column — Focal Setup Checklist + How It Works */}
         <div className="lg:col-span-8 space-y-5">
           <section className="dash-card shadow-none overflow-hidden">
@@ -627,7 +617,7 @@ const GetStartedPage = ({
             <div className="mt-4 space-y-2">
               <Link
                 href="/dashboard/store-settings"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">
                   <SettingsIcon
@@ -644,7 +634,7 @@ const GetStartedPage = ({
 
               <a
                 href="mailto:support@sellexplore.com?subject=SellExplore%20Merchant%20Support"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">
                   <MailIcon

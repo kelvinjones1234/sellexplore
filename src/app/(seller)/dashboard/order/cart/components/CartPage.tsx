@@ -14,6 +14,7 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import { getOrdersAction } from "@/src/actions/order.actions";
 import {
   CatalogEmptyState,
@@ -235,34 +236,30 @@ const CartPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Sales &amp; checkout</p>
-          <h1 className="dash-title mt-1">Carts</h1>
-          <p className="dash-body-sm mt-1">
-            Inspect customer checkouts, abandoned carts, and delivery locations.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/dashboard/order"
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-          >
-            <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>Orders</span>
-          </Link>
-          <Link
-            href="/dashboard/order/invoices"
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-          >
-            <FileTextIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>Invoices</span>
-          </Link>
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Carts"
+        subtitle="Inspect checkouts and abandoned carts."
+        stackActionsOnMobile
+        actions={
+          <>
+            <Link
+              href="/dashboard/order"
+              className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            >
+              <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>Orders</span>
+            </Link>
+            <Link
+              href="/dashboard/order/invoices"
+              className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            >
+              <FileTextIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>Invoices</span>
+            </Link>
+          </>
+        }
+      />
 
       {/* Carts Workbench Card */}
       <section className="dash-card shadow-none overflow-hidden">

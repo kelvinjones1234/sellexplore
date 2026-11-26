@@ -33,6 +33,7 @@ const LAYOUT_KEYS: Record<string, LayoutShape> = {
   buttonBackgrounds: "object",
   buttonRadii: "object",
   buttonLinks: "object",
+  iconProps: "object",
   fontFamily: "object",
   textTransform: "object",
   fontSize: "object",
@@ -58,6 +59,8 @@ const GLOBAL_TEMPLATE_KEYS = new Set([
   "textColor",
   "headingFont",
   "bodyFont",
+  "borderRadius",
+  "navbarHeight",
 ]);
 
 const MAX_NAV_ITEMS = 20;

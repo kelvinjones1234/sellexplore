@@ -135,10 +135,10 @@ const ProductCardUI = memo(function ProductCardUI({
   const accent = accentColor || "var(--primary-color, #f97316)";
 
   return (
-    <div className="group bg-[var(--color-bg-primary)] rounded-3xl border border-[var(--color-border-default)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
+    <div className="group bg-[var(--color-bg-primary)] rounded-[var(--radius-storefront,24px)] border border-[var(--color-border-default)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
       {/* Discount Badge */}
       {hasDiscount && (
-        <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger, #ef4444)] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
+        <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger,#ef4444)] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
           -{discountPercent.toFixed(0)}%
         </div>
       )}
@@ -146,13 +146,13 @@ const ProductCardUI = memo(function ProductCardUI({
       {/* Image */}
       <button
         onClick={handleOpenDetail}
-        className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer"
+        className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
         aria-label={`View ${norm.name}`}
       >
         <img
           src={norm.thumbnail}
           alt={norm.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 rounded-t-3xl"
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
         />
         {!norm.available && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">

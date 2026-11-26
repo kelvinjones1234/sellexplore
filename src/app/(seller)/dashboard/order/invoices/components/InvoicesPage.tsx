@@ -14,6 +14,7 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import { getInvoicesAction } from "@/src/actions/invoice.actions";
 import type { InvoiceListFilter } from "@/src/lib/invoices/invoice.service";
 import type { InvoiceListItem } from "@/src/lib/invoices/types";
@@ -237,35 +238,30 @@ const InvoicesPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Sales &amp; billing</p>
-          <h1 className="dash-title mt-1">Invoices</h1>
-          <p className="dash-body-sm mt-1">
-            Review payment status, view invoice details, and download PDF
-            receipts.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/dashboard/order"
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-          >
-            <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>Orders</span>
-          </Link>
-          <Link
-            href="/dashboard/order/customers"
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-          >
-            <UsersIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>Customers</span>
-          </Link>
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Invoices"
+        subtitle="Payment status, details, and PDF receipts."
+        stackActionsOnMobile
+        actions={
+          <>
+            <Link
+              href="/dashboard/order"
+              className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            >
+              <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>Orders</span>
+            </Link>
+            <Link
+              href="/dashboard/order/customers"
+              className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            >
+              <UsersIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>Customers</span>
+            </Link>
+          </>
+        }
+      />
 
       {/* Invoices Workbench Card */}
       <section className="dash-card shadow-none overflow-hidden">

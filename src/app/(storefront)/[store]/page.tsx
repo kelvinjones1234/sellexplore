@@ -75,6 +75,7 @@ export default async function StorefrontPage({
       customLayout={customLayout} 
       catalog={catalog}
       storeSlug={subdomain}
+      isPreview={isDraftPreview}
     />
   );
 }

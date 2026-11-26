@@ -14,6 +14,7 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import {
   createCustomerAction,
@@ -318,35 +319,31 @@ const CustomersPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Sales &amp; audience</p>
-          <h1 className="dash-title mt-1">Customers</h1>
-          <p className="dash-body-sm mt-1">
-            View customer profiles, purchase history, and contact details.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/dashboard/order"
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-          >
-            <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>Orders</span>
-          </Link>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5"
-          >
-            <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-            <span>Add customer</span>
-          </button>
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Customers"
+        subtitle="Profiles, purchase history, and contacts."
+        stackActionsOnMobile
+        actions={
+          <>
+            <Link
+              href="/dashboard/order"
+              className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            >
+              <TruckIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+              <span>Orders</span>
+            </Link>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5"
+            >
+              <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span>Add customer</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Customers Workbench Card */}
       <section className="dash-card shadow-none overflow-hidden">

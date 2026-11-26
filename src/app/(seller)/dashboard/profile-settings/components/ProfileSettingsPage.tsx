@@ -20,6 +20,7 @@ import {
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getProfileAction,
@@ -362,19 +363,14 @@ export default function ProfileSettingsPage({
   const hasBio = Boolean(profile.bio?.trim());
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-5 md:py-8">
-      {/* Header */}
-      <section className="min-w-0">
-        <p className="dash-overline">Account</p>
-        <h1 className="dash-title mt-1">Profile settings</h1>
-        <p className="dash-body-sm mt-1">
-          Manage your personal information, password security, and notification
-          preferences.
-        </p>
-      </section>
+    <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-4 md:py-7">
+      <DashboardPageHeader
+        title="Profile settings"
+        subtitle="Personal info, password security, and notifications."
+      />
 
       {/* 12-Column Asymmetric Workspace */}
-      <div className="mt-5 md:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      <div className="mt-4 md:mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
         {/* Left Primary Column — Settings Accordions */}
         <div className="lg:col-span-8 space-y-4">
           <Section
@@ -625,7 +621,7 @@ export default function ProfileSettingsPage({
             <div className="mt-4 space-y-2">
               <Link
                 href="/dashboard/store-settings"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">
                   <SettingsIcon
@@ -642,7 +638,7 @@ export default function ProfileSettingsPage({
 
               <Link
                 href="/dashboard/store-details"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">
                   <StoreIcon
@@ -659,7 +655,7 @@ export default function ProfileSettingsPage({
 
               <Link
                 href="/dashboard/get-started"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">
                   <RocketIcon

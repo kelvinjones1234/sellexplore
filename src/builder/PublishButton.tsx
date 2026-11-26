@@ -4,7 +4,7 @@ import { useState } from "react";
 import { publishTemplateAction } from "@/src/actions/template.actions";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import { useToast } from "@/src/context/ToastContext";
-import { RocketIcon, SaveIcon } from "@/src/components/icons";
+import { Loader2Icon, RocketIcon, SaveIcon } from "@/src/components/icons";
 
 interface PublishButtonProps {
   storeId: string;
@@ -25,27 +25,16 @@ export default function PublishButton({
     setIsPublishing(true);
 
     try {
-      // 1. Flush any pending autosave so the latest draft is in the DB.
       if (onBeforePublish) await onBeforePublish();
 
-      // 2. Promote draft -> live for every page + theme + navigation, and
-      // record a version snapshot for rollback.
       const result = await publishTemplateAction(
         templateId || "default-template",
       );
 
       if (result.success) {
-        showToast(
-          "Storefront published",
-          result.message,
-          "success",
-        );
+        showToast("Storefront published", result.message, "success");
       } else {
-        showToast(
-          "Publish failed",
-          result.message,
-          "error",
-        );
+        showToast("Publish failed", result.message, "error");
       }
     } catch (error) {
       console.error("Publishing failed:", error);
@@ -63,17 +52,18 @@ export default function PublishButton({
   return (
     <>
       <button
+        type="button"
         onClick={() => setShowConfirm(true)}
         disabled={isPublishing}
-        className={`p-2 sm:px-3 sm:py-1.5 rounded-md shadow-sm flex items-center gap-1.5 transition-colors ${
-          isPublishing
-            ? "bg-[var(--color-bg-secondary)] text-[var(--color-text-muted)] border border-[var(--color-border-default)] cursor-not-allowed shadow-none"
-            : "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
-        }`}
+        className="dash-btn-primary shadow-none relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 h-10 sm:h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-55 disabled:cursor-not-allowed"
       >
-        <SaveIcon className="w-3.5 h-3.5" />
-        <span className="hidden lg:inline text-xs font-bold">
-          {isPublishing ? "Publishing..." : "Publish"}
+        {isPublishing ? (
+          <Loader2Icon className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+        ) : (
+          <SaveIcon className="hidden sm:block w-3.5 h-3.5" strokeWidth={1.75} />
+        )}
+        <span className="text-[12.5px] sm:text-[12px] font-medium">
+          {isPublishing ? "Publishing…" : "Publish"}
         </span>
       </button>
 

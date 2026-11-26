@@ -23,6 +23,7 @@ import {
 } from "@/src/components/icons";
 import PageLoader from "@/src/components/PageLoader";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
+import DashboardPageHeader from "../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getStoreBrandingAction,
@@ -297,18 +298,11 @@ export default function StoreSettingsPage() {
   const storeDomain = slug ? getStoreDomain(slug) : getStoreDomain("store");
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3.5">
-        <div className="min-w-0">
-          <p className="dash-overline">Configuration</p>
-          <h1 className="dash-title mt-1">Store settings</h1>
-          <p className="dash-body-sm mt-1">
-            Manage your storefront branding, domain link, delivery zones, and
-            availability.
-          </p>
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Store settings"
+        subtitle="Branding, store link, delivery zones, and availability."
+      />
 
       {/* Storefront Branding Card */}
       <section className="dash-card shadow-none overflow-hidden">
@@ -591,7 +585,7 @@ export default function StoreSettingsPage() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-[var(--dash-surface-subtle)]">
                 <a
                   href={slug ? getStoreUrl(slug) : "#"}
                   target="_blank"
@@ -617,7 +611,7 @@ export default function StoreSettingsPage() {
 
               <Link
                 href="/dashboard/store-details"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Update store details</span>
                 <ArrowRightIcon
@@ -640,7 +634,7 @@ export default function StoreSettingsPage() {
 
               <Link
                 href="/dashboard/subscription"
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Manage subscription</span>
                 <ArrowRightIcon

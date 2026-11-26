@@ -6,7 +6,11 @@ import {
   useBuilderStore,
   type BoundingBox,
 } from "@/src/builder/store/useBuilderStore";
-import { calculateSnapping } from "./utils/snapping"; // Adjust path if needed
+import { calculateSnapping } from "./utils/snapping";
+import {
+  CONTENT_FRAME_WIDTH,
+  MOBILE_DESIGN_WIDTH,
+} from "@/src/templates/default-template/shared/designConstants";
 import { MoveIcon } from "@/src/components/icons";
 
 // ============================================================================
@@ -55,6 +59,8 @@ interface DragOrigin {
   width: number;
   height: number;
   fontScale: number;
+  offsetX: number;
+  offsetY: number;
   centerMode: boolean;
   freeMode: boolean;
 }
@@ -84,6 +90,7 @@ function computeCornerResize(
   cornerMode: "scale" | "resize",
 ) {
   const isRightSide = handle === "ne" || handle === "se";
+  const isBottomSide = handle === "se" || handle === "sw";
   const primaryDelta = isRightSide ? dx : -dx;
   const rawWidth = origin.width + primaryDelta;
 
@@ -98,10 +105,29 @@ function computeCornerResize(
       bounds.minFontScale,
       Math.min(bounds.maxFontScale, origin.fontScale * ratio),
     );
-    const impliedWidth = origin.width * (fontScale / origin.fontScale);
+    const effectiveRatio = fontScale / origin.fontScale;
+    const impliedWidth = origin.width * effectiveRatio;
+    const impliedHeight = origin.height * effectiveRatio;
     const snappedWidth = snapValue(impliedWidth, snapIncrement);
     const snapped = Math.abs(snappedWidth - impliedWidth) < 0.5;
-    return { fontScale, width: undefined, height: undefined, snapped };
+    const offsetX = origin.centerMode
+      ? origin.offsetX - (impliedWidth - origin.width) / 2
+      : isRightSide
+        ? origin.offsetX
+        : origin.offsetX - (impliedWidth - origin.width);
+    const offsetY = origin.centerMode
+      ? origin.offsetY - (impliedHeight - origin.height) / 2
+      : isBottomSide
+        ? origin.offsetY
+        : origin.offsetY - (impliedHeight - origin.height);
+    return {
+      fontScale,
+      width: undefined,
+      height: undefined,
+      offsetX,
+      offsetY,
+      snapped,
+    };
   }
 
   // If we are resizing a physical element (like an image/shape) proportionally
@@ -113,10 +139,22 @@ function computeCornerResize(
     newWidth = snappedWidth;
     newHeight = (snappedWidth / origin.width) * origin.height;
   }
+  const offsetX = origin.centerMode
+    ? origin.offsetX - (newWidth - origin.width) / 2
+    : isRightSide
+      ? origin.offsetX
+      : origin.offsetX - (newWidth - origin.width);
+  const offsetY = origin.centerMode
+    ? origin.offsetY - (newHeight - origin.height) / 2
+    : isBottomSide
+      ? origin.offsetY
+      : origin.offsetY - (newHeight - origin.height);
   return {
     fontScale: origin.fontScale,
     width: newWidth,
     height: newHeight,
+    offsetX,
+    offsetY,
     snapped,
   };
 }
@@ -132,29 +170,52 @@ function computeEdgeResize(
 ) {
   let width = current.width;
   let height = current.height;
+  let offsetX = origin.offsetX;
+  let offsetY = origin.offsetY;
   let snapped = false;
 
-  if (handle.includes("e"))
-    width = Math.max(
-      bounds.minWidth,
-      Math.min(bounds.maxWidth, origin.width + dx),
-    );
-  if (handle.includes("w"))
-    width = Math.max(
-      bounds.minWidth,
-      Math.min(bounds.maxWidth, origin.width - dx),
-    );
-  if (handle.includes("s")) height = Math.max(24, origin.height + dy);
-  if (handle.includes("n")) height = Math.max(24, origin.height - dy);
+  const resizedX = handle.includes("e") || handle.includes("w");
+  const resizedY = handle.includes("n") || handle.includes("s");
 
-  if (width !== undefined) {
-    const snappedWidth = snapValue(width, snapIncrement);
-    snapped = Math.abs(snappedWidth - width) < 1;
-    width = snappedWidth;
+  if (resizedX) {
+    const rawWidth = handle.includes("e") ? origin.width + dx : origin.width - dx;
+    const clampedRaw = Math.max(
+      bounds.minWidth,
+      Math.min(bounds.maxWidth, rawWidth),
+    );
+    const snappedWidth = snapValue(clampedRaw, snapIncrement);
+    const finalWidth = Math.max(
+      bounds.minWidth,
+      Math.min(bounds.maxWidth, snappedWidth),
+    );
+    snapped = Math.abs(snappedWidth - clampedRaw) < 1;
+    width = finalWidth;
+    if (origin.centerMode) {
+      offsetX = origin.offsetX - (finalWidth - origin.width) / 2;
+    } else if (handle.includes("w")) {
+      offsetX = origin.offsetX - (finalWidth - origin.width);
+    }
   }
-  if (height !== undefined) height = snapValue(height, snapIncrement);
 
-  return { width, height, snapped };
+  if (resizedY) {
+    const rawHeight = handle.includes("s")
+      ? origin.height + dy
+      : origin.height - dy;
+    const clampedRaw = Math.max(24, rawHeight);
+    const snappedHeight = snapValue(clampedRaw, snapIncrement);
+    const finalHeight = Math.max(24, snappedHeight);
+    if (!resizedX) {
+      snapped = Math.abs(snappedHeight - clampedRaw) < 1;
+    }
+    height = finalHeight;
+    if (origin.centerMode) {
+      offsetY = origin.offsetY - (finalHeight - origin.height) / 2;
+    } else if (handle.includes("n")) {
+      offsetY = origin.offsetY - (finalHeight - origin.height);
+    }
+  }
+
+  return { width, height, offsetX, offsetY, snapped };
 }
 
 // ============================================================================
@@ -167,6 +228,9 @@ export interface CanvasNodeProps {
   label?: string;
   resizable?: boolean;
   movable?: boolean;
+  allowInlineEdit?: boolean;
+  preserveInlineOnMobile?: boolean;
+  slotContent?: React.ReactNode;
   minWidth?: number;
   maxWidth?: number;
   minFontScale?: number;
@@ -186,11 +250,16 @@ export interface CanvasNodeProps {
   }) => React.ReactNode;
 }
 
+const DRAG_THRESHOLD_PX = 4;
+
 export function CanvasNode({
   id,
   label = "Element",
   resizable = true,
   movable = true,
+  allowInlineEdit = true,
+  preserveInlineOnMobile = false,
+  slotContent,
   minWidth = 60,
   maxWidth,
   minFontScale = 0.4,
@@ -207,16 +276,13 @@ export function CanvasNode({
 }: CanvasNodeProps) {
   const activeBreakpoint = useBuilderStore((state) => state.activeBreakpoint);
   const selectedBlockId = useBuilderStore((state) => state.selectedBlockId);
+  const hoveredBlockId = useBuilderStore((state) => state.hoveredBlockId);
   const isEditingText = useBuilderStore((state) => state.isEditingText);
   const updateSize = useBuilderStore((state) => state.updateSize);
-
-  const storePos = useBuilderStore(
-    (state) =>
-      state.positions[id]?.[activeBreakpoint] ?? state.positions[id]?.desktop,
-  );
-  const storeSize = useBuilderStore(
-    (state) => state.sizes[id]?.[activeBreakpoint] ?? state.sizes[id]?.desktop,
-  );
+  const updateGeometry = useBuilderStore((state) => state.updateGeometry);
+  const snapEnabled = useBuilderStore((state) => state.snapEnabled);
+  const gridSize = useBuilderStore((state) => state.gridSize);
+  const canvasVisualScale = useBuilderStore((state) => state.canvasVisualScale);
 
   const resetSizeInStore = useBuilderStore((state) => state.resetSize);
   const updatePosition = useBuilderStore((state) => state.updatePosition);
@@ -258,20 +324,28 @@ export function CanvasNode({
   const [fontScale, setFontScale] = useState(storeFontScale);
   const [offsetX, setOffsetX] = useState(storeX);
   const [offsetY, setOffsetY] = useState(storeY);
+  const [measuredWidth, setMeasuredWidth] = useState<number | undefined>(
+    undefined,
+  );
 
   const [activeHandle, setActiveHandle] = useState<HandleKey | null>(null);
+  const [isPendingMove, setIsPendingMove] = useState(false);
   const [isMoving, setIsMoving] = useState(false);
   const [snapped, setSnapped] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
   const elementRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
+  const didDragMoveRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
   const dragOrigin = useRef<DragOrigin>({
     x: 0,
     y: 0,
     width: 0,
     height: 0,
     fontScale: 1,
+    offsetX: 0,
+    offsetY: 0,
     centerMode: false,
     freeMode: false,
   });
@@ -288,7 +362,7 @@ export function CanvasNode({
   const latestSizeRef = useRef({ width, height, fontScale });
   const baseCoords = useRef({ x: 0, y: 0 });
 
-  // Watch only the primitive numbers so we don't sync on every store update
+  // Single deterministic sync from store primitives when not actively dragging
   useEffect(() => {
     if (activeHandle !== null || isMoving) return;
 
@@ -331,35 +405,43 @@ export function CanvasNode({
   const isSelected = selectedBlockId === id;
   const isMobilePreview = activeBreakpoint === "mobile";
   const resolvedMaxWidth = maxWidth ?? (isMobilePreview ? 420 : 1000);
+  const effectiveSnapIncrement = snapEnabled ? gridSize : 1;
+  const invScale = 1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
 
-  useEffect(() => {
-    if (activeHandle !== null || isMoving) return;
-
-    setWidth(storeSize?.width);
-    setHeight(storeSize?.height);
-    setFontScale(storeSize?.fontScale ?? 1);
-    setOffsetX(storePos?.x ?? 0);
-    setOffsetY(storePos?.y ?? 0);
-
-    // Also keep refs in sync
-    latestPosRef.current = { x: storePos?.x ?? 0, y: storePos?.y ?? 0 };
-    latestSizeRef.current = {
-      width: storeSize?.width,
-      height: storeSize?.height,
-      fontScale: storeSize?.fontScale ?? 1,
-    };
-  }, [storeSize, storePos, activeHandle, isMoving]);
-
-  // ── KEYBOARD SHORTCUTS (Nudge, Delete, Layering) ──
   // ── KEYBOARD SHORTCUTS (Nudge, Delete, Layering) ──
   useEffect(() => {
     if (!isSelected || isEditingText) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
       // 1. Deletion
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();
         deleteElement(id);
+        return;
+      }
+
+      // 1b. Enter starts inline editing (or opens icon picker for non-text nodes)
+      if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        if (allowInlineEdit) {
+          useBuilderStore.getState().setIsEditingText(true);
+        } else {
+          window.dispatchEvent(
+            new CustomEvent("builder:open-icon-picker", { detail: { id } }),
+          );
+        }
+        return;
       }
 
       // 2. Layering (Cmd/Ctrl + [ or ])
@@ -386,18 +468,12 @@ export function CanvasNode({
         if (e.key === "ArrowLeft") dx = -amount;
         if (e.key === "ArrowRight") dx = amount;
 
-        // ✅ FIX: Calculate from the ref to avoid stale state closures
         const nextX = latestPosRef.current.x + dx;
         const nextY = latestPosRef.current.y + dy;
 
-        // ✅ FIX: Update local state immediately for visual feedback
         setOffsetX(nextX);
         setOffsetY(nextY);
-
-        // ✅ FIX: Keep the ref in sync
         latestPosRef.current = { x: nextX, y: nextY };
-
-        // ✅ FIX: Update global store safely OUTSIDE the render cycle
         updatePosition(id, activeBreakpoint, { x: nextX, y: nextY });
       }
     };
@@ -407,12 +483,13 @@ export function CanvasNode({
   }, [
     isSelected,
     isEditingText,
+    allowInlineEdit,
     id,
     deleteElement,
     updateZIndex,
     activeBreakpoint,
     updatePosition,
-  ]); // Added activeBreakpoint and updatePosition to ensure they are never stale
+  ]);
   // ── CONSTANT BOUNDS REPORTING ──
   // Sends the true page-relative (canvas-origin) coordinates to the store so
   // snapping compares every element in one shared space. The Public UI
@@ -466,6 +543,9 @@ export function CanvasNode({
       const isDragHandle = target.closest('[data-drag-handle="true"]');
       const isContentEditable = target.closest('[contenteditable="true"]');
 
+      // On touch devices, tapping an unselected element should select (and
+      // allow page scrolling) rather than immediately dragging it around.
+      if (e.pointerType === "touch" && !isSelected && !isDragHandle) return;
       if (isContentEditable && !isDragHandle) return;
 
       // No preventDefault here: this lets the browser register native double
@@ -490,9 +570,14 @@ export function CanvasNode({
 
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
       moveOrigin.current = { x: e.clientX, y: e.clientY, offsetX, offsetY };
-      setIsMoving(true);
+      didDragMoveRef.current = Boolean(isDragHandle);
+      if (isDragHandle) {
+        setIsMoving(true);
+      } else {
+        setIsPendingMove(true);
+      }
     },
-    [movable, offsetX, offsetY, width, height, fontScale], // Removed isSelected from dependencies
+    [movable, isSelected, offsetX, offsetY, width, height, fontScale],
   );
 
   const startResize = useCallback(
@@ -504,12 +589,15 @@ export function CanvasNode({
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       } catch {}
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      setMeasuredWidth(elementRef.current.offsetWidth);
       dragOrigin.current = {
         x: e.clientX,
         y: e.clientY,
         width: elementRef.current.offsetWidth,
         height: elementRef.current.offsetHeight,
         fontScale,
+        offsetX,
+        offsetY,
         centerMode: e.altKey,
         freeMode: e.shiftKey,
       };
@@ -519,7 +607,7 @@ export function CanvasNode({
   );
 
   useEffect(() => {
-    if (!activeHandle && !isMoving) return;
+    if (!activeHandle && !isMoving && !isPendingMove) return;
 
     const bounds: ResizeBounds = {
       minWidth,
@@ -529,6 +617,18 @@ export function CanvasNode({
     };
 
     const applyMove = (e: PointerEvent) => {
+      // ── GATE BEHIND MOVEMENT THRESHOLD SO CLICKS NEVER DRAG ──
+      if (isPendingMove && !isMoving) {
+        const dist = Math.hypot(
+          e.clientX - moveOrigin.current.x,
+          e.clientY - moveOrigin.current.y,
+        );
+        if (dist < DRAG_THRESHOLD_PX) return;
+        didDragMoveRef.current = true;
+        setIsPendingMove(false);
+        setIsMoving(true);
+      }
+
       // ── GET CURRENT CANVAS ZOOM SCALE ──
       const frame = getCanvasFrame();
       const scale = frame
@@ -536,17 +636,33 @@ export function CanvasNode({
         : 1;
 
       // ── HANDLE MOVE & SNAPPING ──
-      if (isMoving) {
+      if (isMoving || didDragMoveRef.current) {
         const origin = moveOrigin.current;
 
         // Divide mouse movement by scale (so dragging at 50% zoom feels 1:1)
-        const dx = (e.clientX - origin.x) / scale;
-        const dy = (e.clientY - origin.y) / scale;
+        let dx = (e.clientX - origin.x) / scale;
+        let dy = (e.clientY - origin.y) / scale;
+
+        // Shift locks drag to horizontal or vertical axis
+        if (e.shiftKey) {
+          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
 
         const rawOffsetX = origin.offsetX + dx;
         const rawOffsetY = origin.offsetY + dy;
 
-        // Calculate absolute Frame X/Y to feed into snapping engine
+        // Alt temporarily disables magnetic snap for 1px micro-placement
+        if (!snapEnabled || e.altKey) {
+          const nextX = Math.round(rawOffsetX);
+          const nextY = Math.round(rawOffsetY);
+          setOffsetX(nextX);
+          setOffsetY(nextY);
+          latestPosRef.current = { x: nextX, y: nextY };
+          setActiveSnapLines([]);
+          return;
+        }
+
         const rawCanvasX = baseCoords.current.x + rawOffsetX;
         const rawCanvasY = baseCoords.current.y + rawOffsetY;
 
@@ -558,11 +674,24 @@ export function CanvasNode({
           {} as Record<string, BoundingBox>,
         );
 
-        // Grab the frame dimensions so we can snap to the center
         const canvasWidth = frame ? frame.offsetWidth : undefined;
         const canvasHeight = frame ? frame.offsetHeight : undefined;
 
-        // Pass the frame dimensions to calculateSnapping
+        let sectionBounds: BoundingBox | null = null;
+        const sectionEl = elementRef.current?.closest(
+          "[data-section-id]",
+        ) as HTMLElement | null;
+        if (sectionEl && frame) {
+          const cRect = frame.getBoundingClientRect();
+          const sRect = sectionEl.getBoundingClientRect();
+          sectionBounds = {
+            x: (sRect.left - cRect.left) / scale,
+            y: (sRect.top - cRect.top) / scale,
+            width: sRect.width / scale,
+            height: sRect.height / scale,
+          };
+        }
+
         const { snappedX, snappedY, lines } = calculateSnapping(
           id,
           rawCanvasX,
@@ -572,19 +701,20 @@ export function CanvasNode({
           currentBreakpointBounds,
           canvasWidth,
           canvasHeight,
+          {
+            contentFrameWidth: isMobilePreview
+              ? MOBILE_DESIGN_WIDTH
+              : CONTENT_FRAME_WIDTH,
+            sectionBounds,
+          },
         );
-
-        // Instant 1:1 tracking: set the state immediately
-        setOffsetX(snappedX - baseCoords.current.x);
-        setOffsetY(snappedY - baseCoords.current.y);
 
         const nextX = snappedX - baseCoords.current.x;
         const nextY = snappedY - baseCoords.current.y;
 
         setOffsetX(nextX);
         setOffsetY(nextY);
-        latestPosRef.current = { x: nextX, y: nextY }; // Saved for the drop
-
+        latestPosRef.current = { x: nextX, y: nextY };
         setActiveSnapLines(lines);
 
         return;
@@ -598,25 +728,35 @@ export function CanvasNode({
       let dx = (e.clientX - origin.x) / scale;
       let dy = (e.clientY - origin.y) / scale;
 
-      if (e.altKey || origin.centerMode) {
+      const isCenterMode = e.altKey || origin.centerMode;
+      if (isCenterMode) {
         dx *= 2;
         dy *= 2;
       }
+
+      const effectiveOrigin =
+        isCenterMode === origin.centerMode
+          ? origin
+          : { ...origin, centerMode: isCenterMode };
+
+      const activeIncrement = e.altKey ? 1 : effectiveSnapIncrement;
 
       if (isCorner(activeHandle) && !(e.shiftKey || origin.freeMode)) {
         const result = computeCornerResize(
           activeHandle,
           dx,
-          origin,
+          effectiveOrigin,
           bounds,
-          snapIncrement,
+          activeIncrement,
           cornerMode,
         );
         setFontScale(result.fontScale);
         setWidth(result.width);
         setHeight(result.height);
+        setOffsetX(result.offsetX);
+        setOffsetY(result.offsetY);
         setSnapped(result.snapped);
-        // Save for the drop
+        latestPosRef.current = { x: result.offsetX, y: result.offsetY };
         latestSizeRef.current = {
           width: result.width,
           height: result.height,
@@ -627,22 +767,25 @@ export function CanvasNode({
           activeHandle,
           dx,
           dy,
-          origin,
+          effectiveOrigin,
           {
             width: preDragSnapshot.current.width,
             height: preDragSnapshot.current.height,
           },
           bounds,
-          snapIncrement,
+          activeIncrement,
         );
         setWidth(result.width);
         setHeight(result.height);
+        setOffsetX(result.offsetX);
+        setOffsetY(result.offsetY);
         setSnapped(result.snapped);
+        latestPosRef.current = { x: result.offsetX, y: result.offsetY };
         // Save for the drop
         latestSizeRef.current = {
           width: result.width,
           height: result.height,
-          fontScale: fontScale,
+          fontScale: origin.fontScale,
         };
       }
     };
@@ -662,20 +805,50 @@ export function CanvasNode({
       }
 
       // Save to the global store from our refs so the element stays where dropped
-      if (isMoving) {
+      if (isMoving && didDragMoveRef.current) {
         updatePosition(id, activeBreakpoint, {
           x: latestPosRef.current.x,
           y: latestPosRef.current.y,
         });
+        suppressNextClickRef.current = true;
+        setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 0);
       } else if (activeHandle) {
-        updateSize(id, activeBreakpoint, {
-          width: latestSizeRef.current.width,
-          height: latestSizeRef.current.height,
-          fontScale: latestSizeRef.current.fontScale,
-        });
+        const movedAnchor =
+          latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
+          latestPosRef.current.y !== preDragSnapshot.current.offsetY;
+        const sizeChanged =
+          latestSizeRef.current.width !== preDragSnapshot.current.width ||
+          latestSizeRef.current.height !== preDragSnapshot.current.height ||
+          latestSizeRef.current.fontScale !== preDragSnapshot.current.fontScale;
+
+        if (movedAnchor) {
+          updateGeometry(
+            id,
+            activeBreakpoint,
+            {
+              width: latestSizeRef.current.width,
+              height: latestSizeRef.current.height,
+              fontScale: latestSizeRef.current.fontScale,
+            },
+            {
+              x: latestPosRef.current.x,
+              y: latestPosRef.current.y,
+            },
+          );
+        } else if (sizeChanged) {
+          updateSize(id, activeBreakpoint, {
+            width: latestSizeRef.current.width,
+            height: latestSizeRef.current.height,
+            fontScale: latestSizeRef.current.fontScale,
+          });
+        }
       }
 
+      didDragMoveRef.current = false;
       setActiveHandle(null);
+      setIsPendingMove(false);
       setIsMoving(false);
       setSnapped(false);
       setActiveSnapLines([]); // Clear snap lines on drop
@@ -688,7 +861,9 @@ export function CanvasNode({
       setFontScale(preDragSnapshot.current.fontScale);
       setOffsetX(preDragSnapshot.current.offsetX);
       setOffsetY(preDragSnapshot.current.offsetY);
+      didDragMoveRef.current = false;
       setActiveHandle(null);
+      setIsPendingMove(false);
       setIsMoving(false);
       setSnapped(false);
       setActiveSnapLines([]); // Clear snap lines on cancel
@@ -699,12 +874,14 @@ export function CanvasNode({
     document.addEventListener("pointercancel", handlePointerUp);
     document.addEventListener("keydown", handleKeyDown);
 
-    document.body.style.cursor = isMoving
-      ? "move"
-      : activeHandle
-        ? HANDLE_CURSOR[activeHandle]
-        : "";
-    document.body.style.userSelect = "none";
+    if (isMoving || activeHandle) {
+      document.body.style.cursor = isMoving
+        ? "move"
+        : activeHandle
+          ? HANDLE_CURSOR[activeHandle]
+          : "";
+      document.body.style.userSelect = "none";
+    }
 
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
@@ -718,51 +895,82 @@ export function CanvasNode({
   }, [
     activeHandle,
     isMoving,
+    isPendingMove,
 
     minWidth,
     resolvedMaxWidth,
     minFontScale,
     maxFontScale,
-    snapIncrement,
+    effectiveSnapIncrement,
+    snapEnabled,
+    isMobilePreview,
     cornerMode,
     activeBreakpoint,
     elementBounds,
     id,
     setActiveSnapLines,
+    updatePosition,
+    updateSize,
+    updateGeometry,
   ]);
-  // ── MOVE EASING ──
-  // The pointer's resolved (post-snap) position is written to moveTargetRef
-  // on every pointermove. It's rendered through a very light exponential
-  // smoothing pass (time-based, not a flat per-frame multiplier, so it
-  // behaves the same regardless of refresh rate) purely to take the edge
-  // off raw pointer jitter — it settles fast enough that it never gets in
-  // the way of nudging an element into alignment with another.
-
   const isBusy = activeHandle !== null || isMoving;
-  const showHighlight = isSelected || isHovering;
+  const isFullWidth = style?.width === "100%";
+  const shouldBeBlock =
+    style?.display === "block" ||
+    isFullWidth ||
+    (isMobilePreview && !preserveInlineOnMobile);
+  const showHighlight = isSelected || isHovering || hoveredBlockId === id;
   const boxExtensionX = selectionPaddingX;
   const boxExtensionY = selectionPaddingY;
-  const displayWidth = width ?? elementRef.current?.offsetWidth;
+  const displayWidth = width ?? measuredWidth ?? storeWidth;
 
-  return (
+  const handleNodeClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (suppressNextClickRef.current) {
+        suppressNextClickRef.current = false;
+        e.stopPropagation();
+        return;
+      }
+      onClick?.(e);
+    },
+    [onClick],
+  );
+
+  const isDecoupled = slotContent != null;
+
+  const interactiveNode = (
     <div
       ref={elementRef}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
       onPointerDown={startMove}
-      onClick={onClick}
+      onClick={handleNodeClick}
       onDoubleClick={onDoubleClick}
       style={{
         ...style,
-        display: isHidden
+        alignSelf: undefined,
+        position: isDecoupled ? "absolute" : "relative",
+        ...(isDecoupled ? { top: 0, left: 0 } : {}),
+        display: !isDecoupled && isHidden
           ? "none"
-          : (style?.display ?? (isMobilePreview ? "block" : "inline-block")),
+          : (style?.display ?? (shouldBeBlock ? "block" : "inline-block")),
         zIndex: isSelected ? 999 : zIndex,
         width: width
           ? `${width}px`
-          : (style?.width ?? (isMobilePreview || style?.display === "block" ? "100%" : "fit-content")),
+          : isDecoupled
+            ? fontScale !== 1
+              ? "max-content"
+              : "100%"
+            : (style?.width ?? "fit-content"),
+        maxWidth:
+          !width && isDecoupled && fontScale !== 1
+            ? `${resolvedMaxWidth}px`
+            : !width && !isDecoupled
+              ? "100%"
+              : undefined,
+        height: height ? `${height}px` : undefined,
         minHeight: height ? `${height}px` : undefined,
-        minWidth,
+        minWidth: width ? minWidth : undefined,
         verticalAlign: "top",
         transform: `translate(${offsetX}px, ${offsetY}px)`,
         boxShadow: isMoving
@@ -770,12 +978,12 @@ export function CanvasNode({
           : undefined,
         willChange: isBusy ? "transform" : undefined,
       }}
-      className={`relative group outline-none ${isBusy ? "" : "transition-[width,min-height,transform,box-shadow] duration-150 ease-out"} ${isMobilePreview || style?.display === "block" ? "block w-full" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
+      className={`group outline-none ${isBusy ? "" : "transition-[width,height,min-height,transform,box-shadow] duration-150 ease-out"} ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
     >
       {/* Dynamic Injection of the Child Component (The Picture) */}
       {children({ fontScale, isBusy, isSelected })}
 
-      {/* Editor UI: Bounding Box */}
+      {/* Editor UI: Zoom-Invariant Bounding Box */}
       {showHighlight && (
         <span
           className={`absolute z-10 pointer-events-none block ${isMoving ? "" : "transition-[border-color,box-shadow,opacity] duration-150"}`}
@@ -784,46 +992,63 @@ export function CanvasNode({
             left: -boxExtensionX,
             right: -boxExtensionX,
             bottom: -boxExtensionY,
-            border: isSelected
-              ? "1.5px solid var(--color-brand-primary)"
-              : "1px solid var(--color-brand-primary)",
-            opacity: isSelected ? 1 : 0.5,
+            border: `${(isSelected ? 1.5 : 1) * invScale}px solid #BC5633`,
+            opacity: isSelected ? 1 : 0.55,
             boxShadow: isMoving
-              ? "0 0 0 3px color-mix(in srgb, var(--color-brand-primary) 18%, transparent)"
+              ? `0 0 0 ${3 * invScale}px rgba(188, 86, 51, 0.18)`
               : undefined,
           }}
         />
       )}
 
-      {/* Editor UI: Label */}
+      {/* Editor UI: Zoom-Invariant Label */}
       {isSelected && (
-        <span className="absolute bottom-full left-[-1.5px] z-40 whitespace-nowrap rounded-t-[4px] bg-[var(--color-brand-primary)] px-2 py-[3px] text-xs font-semibold tracking-wide text-[var(--color-on-brand)] pointer-events-none block">
+        <span
+          className="absolute bottom-full left-0 z-40 origin-bottom-left whitespace-nowrap rounded-t-[4px] bg-[#BC5633] px-2 py-[2px] text-[11px] font-medium tracking-wide text-white pointer-events-none block"
+          style={{ transform: `scale(${invScale})` }}
+        >
           {label}
         </span>
       )}
 
-      {/* Editor UI: Resize Handles & Tooltips */}
-      {/* Editor UI: Resize Handles & Tooltips */}
+      {/* Editor UI: Zoom-Invariant Resize Handles & Live Geometry HUD */}
       {resizable && (isSelected || isBusy) && (
         <span className="absolute inset-0 pointer-events-none z-50 block">
           {RESIZE_HANDLES.map((handle) => (
             <span
               key={handle}
               role="slider"
+              aria-label={`Resize ${handle}`}
+              aria-valuenow={Math.round(displayWidth ?? 0)}
               tabIndex={0}
               onPointerDown={startResize(handle)}
               onDoubleClick={() => {
                 if (handle === "nw") resetPositionInStore(id, activeBreakpoint);
                 else resetSizeInStore(id, activeBreakpoint);
               }}
-              className={`absolute z-50 flex items-center justify-center transition-opacity duration-150 block w-6 h-6 sm:w-5 sm:h-5 pointer-events-auto touch-none
+              className={`absolute z-50 flex items-center justify-center transition-opacity duration-150 block w-8 h-8 sm:w-5 sm:h-5 pointer-events-auto touch-none
                 ${handle.includes("n") ? "top-0 -translate-y-1/2" : handle.includes("s") ? "bottom-0 translate-y-1/2" : "top-1/2 -translate-y-1/2"}
                 ${handle.includes("w") ? "left-0 -translate-x-1/2" : handle.includes("e") ? "right-0 translate-x-1/2" : "left-1/2 -translate-x-1/2"}
               `}
-              style={{ cursor: HANDLE_CURSOR[handle] }}
+              style={{
+                cursor: HANDLE_CURSOR[handle],
+                transform: `translate(${
+                  handle.includes("w")
+                    ? "-50%"
+                    : handle.includes("e")
+                      ? "50%"
+                      : "-50%"
+                }, ${
+                  handle.includes("n")
+                    ? "-50%"
+                    : handle.includes("s")
+                      ? "50%"
+                      : "-50%"
+                }) scale(${invScale})`,
+              }}
             >
               <span
-                className={`bg-white border-[1.5px] border-[var(--color-brand-primary)] shadow-sm transition-transform duration-100 ease-out block ${isCorner(handle) ? "w-[11px] h-[11px] rounded-full" : handle === "n" || handle === "s" ? "w-[18px] h-[7px] rounded-full" : "w-[7px] h-[18px] rounded-full"} ${activeHandle === handle ? "scale-110" : "scale-100 hover:scale-110"}`}
+                className={`bg-white border-[1.5px] border-[#BC5633] shadow-sm transition-transform duration-100 ease-out block ${isCorner(handle) ? "w-[10px] h-[10px] rounded-full" : handle === "n" || handle === "s" ? "w-[16px] h-[6px] rounded-full" : "w-[6px] h-[16px] rounded-full"} ${activeHandle === handle ? "scale-110" : "scale-100 hover:scale-110"}`}
               />
             </span>
           ))}
@@ -831,22 +1056,23 @@ export function CanvasNode({
           <AnimatePresence>
             {isBusy && (
               <motion.span
-                initial={{ opacity: 0, y: 5, scale: 0.95 }}
+                initial={{ opacity: 0, y: 4, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 5, scale: 0.95 }}
-                transition={{ duration: 0.15 }}
-                className={`absolute -bottom-10 left-1/2 -translate-x-1/2 text-xs font-sans font-medium px-2.5 py-1 rounded-[4px] shadow-md whitespace-nowrap pointer-events-none z-50 flex items-center gap-1.5 tracking-wide border border-[var(--color-border-default)] ${snapped ? "bg-[var(--color-brand-primary)] border-[var(--color-brand-primary)] text-[var(--color-on-brand)]" : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"}`}
+                exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                transition={{ duration: 0.14 }}
+                style={{ transform: `translateX(-50%) scale(${invScale})` }}
+                className={`absolute -bottom-9 left-1/2 origin-top text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-[6px] shadow-md whitespace-nowrap pointer-events-none z-50 flex items-center gap-1.5 border ${snapped ? "bg-[#BC5633] border-[#BC5633] text-white" : "bg-[#0f0e0d] border-[#0f0e0d] text-white"}`}
               >
                 {isMoving ? (
                   <span>
-                    {Math.round(offsetX)}, {Math.round(offsetY)}px
+                    X {Math.round(offsetX)} · Y {Math.round(offsetY)}
                   </span>
                 ) : cornerMode === "scale" && isCorner(activeHandle!) ? (
                   <span>{Math.round(fontScale * 100)}%</span>
                 ) : (
                   <span>
-                    {Math.round(displayWidth ?? 0)}
-                    {height ? ` × ${Math.round(height)}` : ""}px
+                    W {Math.round(displayWidth ?? 0)}
+                    {height ? ` × H ${Math.round(height)}` : ""}
                   </span>
                 )}
               </motion.span>
@@ -855,16 +1081,42 @@ export function CanvasNode({
         </span>
       )}
 
-      {/* Canva-style drag handle */}
+      {/* Drag handle */}
       {isSelected && movable && !isMoving && (
         <div
           data-drag-handle="true"
           onPointerDown={startMove}
-          className="absolute -bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center w-7 h-7 bg-[var(--color-bg-surface)] rounded-full shadow-md border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] cursor-move pointer-events-auto transition-colors"
+          style={{ transform: `translateX(-50%) scale(${invScale})` }}
+          className="absolute -bottom-9 sm:-bottom-8 left-1/2 origin-top z-50 flex items-center justify-center w-9 h-9 sm:w-7 sm:h-7 bg-white rounded-full shadow-md border border-[#e5e7eb] text-[#332f2d] hover:text-[#BC5633] cursor-move pointer-events-auto touch-none active:scale-[0.96] transition-[color,transform]"
         >
-          <MoveIcon className="w-3.5 h-3.5" />
+          <MoveIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
         </div>
       )}
+    </div>
+  );
+
+  if (!isDecoupled) return interactiveNode;
+
+  return (
+    <div
+      style={{
+        display: isHidden
+          ? "none"
+          : (style?.display ?? (shouldBeBlock ? "block" : "inline-block")),
+        width: style?.width ?? "fit-content",
+        maxWidth: "100%",
+        ...(style?.alignSelf ? { alignSelf: style.alignSelf } : {}),
+        verticalAlign: "top",
+      }}
+      className={`relative shrink-0 max-w-full ${shouldBeBlock ? "block" : "inline-block"}${isFullWidth ? " w-full" : ""}`}
+    >
+      <div
+        aria-hidden="true"
+        className="invisible pointer-events-none select-none"
+      >
+        {slotContent}
+      </div>
+      {interactiveNode}
     </div>
   );
 }

@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeftIcon,
   LinkIcon,
   MapPinIcon,
   StoreIcon,
@@ -11,6 +9,7 @@ import {
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
 import PageLoader from "@/src/components/PageLoader";
+import DashboardPageHeader from "../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import {
   getStoreDetailsAction,
@@ -200,25 +199,13 @@ const StoreDetailsPage = () => {
   ).length;
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Page Header */}
-      <section className="space-y-3">
-        <Link
-          href="/dashboard/store-settings"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] transition-colors"
-        >
-          <ArrowLeftIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          <span>Store settings</span>
-        </Link>
-
-        <div className="min-w-0">
-          <h1 className="dash-title">Store details</h1>
-          <p className="dash-body-sm mt-1">
-            Manage your store bio, contact information, location, and social
-            links.
-          </p>
-        </div>
-      </section>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Store details"
+        subtitle="Store bio, contact info, location, and socials."
+        backHref="/dashboard/store-settings"
+        backLabel="Back to store settings"
+      />
 
       {/* Main 12-Column Form Workspace */}
       <form

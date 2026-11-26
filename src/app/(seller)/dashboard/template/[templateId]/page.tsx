@@ -3,6 +3,9 @@ import { prisma } from "@/src/lib/prisma";
 import Templatebuilder from "@/src/builder/Templatebuilder";
 // 1. Import your database fetch action (adjust path if necessary)
 import { getStoreDesignAction } from "@/src/actions/template.actions";
+import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import { buildCatalogFromStore } from "@/src/templates/default-template/shared/catalog";
+import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 
 export default async function TemplatePage({
   params,
@@ -54,7 +57,23 @@ export default async function TemplatePage({
   const templateName = template?.name || "Template";
 
   // 4. Fetch the existing layout from the database using the REAL storeId
-  const initialData = await getStoreDesignAction(storeId, "/");
+  const [initialData, storeWithCatalog] = await Promise.all([
+    getStoreDesignAction(storeId, "/"),
+    getCachedStoreData(storeId),
+  ]);
+
+  const initialCatalog: StoreCatalogData | null = storeWithCatalog
+    ? buildCatalogFromStore(
+        storeWithCatalog as unknown as Parameters<typeof buildCatalogFromStore>[0],
+      )
+    : null;
+
+  const rawSocial =
+    userStore.socialLinks &&
+    typeof userStore.socialLinks === "object" &&
+    !Array.isArray(userStore.socialLinks)
+      ? (userStore.socialLinks as Record<string, string>)
+      : {};
 
   return (
     <main className="h-full w-full">
@@ -71,7 +90,10 @@ export default async function TemplatePage({
           phone: userStore.phone ?? "",
           address: userStore.address ?? "",
           logo: userStore.logo ?? "",
+          socialLinks: rawSocial,
         }}
+        initialCatalog={initialCatalog}
+        previewProductSlug={storeWithCatalog?.products?.[0]?.slug ?? undefined}
         initialData={initialData}
       />
     </main>

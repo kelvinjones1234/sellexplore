@@ -18,6 +18,8 @@ export interface GlobalBrandDefaults {
   textColor: string;
   headingFont: string;
   bodyFont: string;
+  borderRadius?: "sharp" | "soft" | "pill";
+  navbarHeight?: string;
 }
 
 export interface SectionDescriptor {
@@ -33,6 +35,7 @@ export interface StorefrontPageProps {
   customLayout?: any;
   catalog?: any;
   storeSlug?: string;
+  isPreview?: boolean;
   params?: Record<string, string>;
   categoryName?: string;
   categoryImage?: string | null;

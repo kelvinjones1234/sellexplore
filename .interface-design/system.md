@@ -68,7 +68,7 @@ Light-mode only, warm-neutral marble surfaces, tight negative tracking, `400 / 5
 | `.dash-body` | `0.875rem` (`14px`) | `400` | `-0.01em` | `1.5` | Standard body paragraphs |
 | `.dash-body-sm` | `0.8125rem` (`13px`) | `400` | `-0.01em` | `1.45` | Helper copy, descriptions, FAQ answers |
 | `.dash-caption` | `0.75rem` (`12px`) | `500` | `-0.01em` | `1.33` | Status pills, compact metadata |
-| `.dash-overline` | `0.6875rem` (`11px`) | `500` | `+0.05em` | `1.25` | Uppercase eyebrows & nav group headers |
+| `.dash-overline` | `0.6875rem` (`11px`) | `500` | `+0.05em` | `1.25` | Nav group headers, table column headers, and multi-step indicators — never redundant eyebrows above page `h1` titles |
 
 ---
 
@@ -83,3 +83,12 @@ Light-mode only, warm-neutral marble surfaces, tight negative tracking, `400 / 5
 - **Icons:** Strictly SVG icons from `src/components/icons.tsx` (`1.5px–1.75px` stroke, `currentColor`). Never use emojis as UI icons.
 - **Loading States:** Every dashboard page or route loader (`loading.tsx` and client loading fallbacks) must use the pulsing SellExplore logo loader (`PageLoader` from `@/src/components/PageLoader`) instead of skeleton placeholders.
 - **Transitions:** Never use `transition-all`. Specify exact properties (`transition-colors`, `transition-transform`, `transition-[background-color,transform]`).
+
+---
+
+## 5. Page Header & Input Standards
+
+- **Standard Page Header (`DashboardPageHeader` in `src/app/(seller)/components/DashboardPageHeader.tsx`):** Every `/dashboard/*` page uses `DashboardPageHeader` inside a container with `py-4 md:py-7 space-y-4 md:space-y-5` so content sits high above the fold on mobile.
+  - **Sub-pages with back navigation:** Pass `backHref` and `backLabel` to render an inline circular `w-9 h-9 rounded-full` back button (`ArrowLeftIcon`) beside `h1.dash-title` and a concise single-line `.dash-body-sm` subtitle — never a stacked text back-link row or redundant eyebrow overline above `h1`.
+  - **Top-level pages:** Render `h1.dash-title` with a concise single-line `.dash-body-sm` subtitle, keeping 0–1 CTA on the same horizontal row on mobile (`stackActionsOnMobile={false}`) and stacking only when 2+ action buttons are present (`stackActionsOnMobile`).
+- **Text & Search Inputs:** All text and search inputs across `/dashboard/*` must use `FloatingLabelInput` (`src/components/FloatingLabelInput.tsx`), passing `icon={<SearchIcon strokeWidth={1.6} />}` for search bars.

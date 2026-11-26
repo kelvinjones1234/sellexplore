@@ -1,5 +1,6 @@
 import React from "react";
 import { LAYOUT_REFERENCE_WIDTH } from "./designConstants";
+import type { IconStyleConfig } from "@/src/builder/store/useBuilderStore";
 
 export type LayoutBreakpoint = "desktop" | "mobile";
 
@@ -54,6 +55,7 @@ export interface LayoutShape {
     string,
     Partial<Record<LayoutBreakpoint, LayoutNodeBounds>>
   >;
+  iconProps?: Record<string, IconStyleConfig>;
   [key: string]: any;
 }
 
@@ -261,6 +263,69 @@ export function hasElementSpatialData(
   );
 }
 
+/**
+ * Checks only explicit authored spatial overrides (`positions` and `sizes`),
+ * ignoring auto-reported `elementBounds` so default section alignment stays
+ * intact after saving when no elements were moved or resized.
+ */
+export function hasAuthoredSpatialData(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  aliases?: string[],
+): boolean {
+  if (!layout) return false;
+  const ids = [id, ...(aliases ?? [])];
+  return ids.some(
+    (i) =>
+      Boolean(layout.positions?.[i]?.desktop) ||
+      Boolean(layout.sizes?.[i]?.desktop),
+  );
+}
+
+export function resolveStoreHref(
+  storeSlug: string | undefined,
+  rawHref: string | undefined,
+  fallback = "/",
+): string {
+  const target = (rawHref ?? "").trim() || fallback;
+  if (
+    target.startsWith("http://") ||
+    target.startsWith("https://") ||
+    target.startsWith("mailto:") ||
+    target.startsWith("tel:") ||
+    target.startsWith("#")
+  ) {
+    return target;
+  }
+  const normalized = target.startsWith("/") ? target : `/${target}`;
+  if (!storeSlug) return normalized;
+  return normalized === "/" ? `/${storeSlug}` : `/${storeSlug}${normalized}`;
+}
+
+export function paddingYClass(value?: string): string {
+  switch (value) {
+    case "compact":
+      return "py-6 @md:py-8";
+    case "spacious":
+      return "py-14 @md:py-20";
+    default:
+      return "py-10 @md:py-12";
+  }
+}
+
+export function gridColsClass(cols?: number): string {
+  switch (cols) {
+    case 2:
+      return "grid-cols-2 @sm:grid-cols-2";
+    case 3:
+      return "grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3";
+    case 4:
+      return "grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-4";
+    default:
+      return "grid-cols-2 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5";
+  }
+}
+
 export function resolveSpatialStyles(
   layout: LayoutShape | null | undefined,
   id: string,
@@ -338,7 +403,7 @@ export function MobileLayoutStyles({
     const decls: string[] = [];
 
     if (spatial.hasData) {
-      decls.push("position:relative!important; margin:0px!important;");
+      decls.push("margin:0px!important;");
     }
 
     // Desktop-only geometry must not leak into the mobile layout. The canvas's
@@ -363,7 +428,9 @@ export function MobileLayoutStyles({
     }
 
     if (spatial.width != null) decls.push(`width:${spatial.width}px!important;`);
-    if (spatial.height != null) decls.push(`height:${spatial.height}px!important;`);
+    if (spatial.height != null) {
+      decls.push(`height:${spatial.height}px!important;min-height:${spatial.height}px!important;`);
+    }
 
     if (layout.isHidden?.[id]) decls.push("display:none!important;");
     const z = layout.zIndex?.[id];
@@ -371,6 +438,14 @@ export function MobileLayoutStyles({
 
     const fontSize = layout.fontSize?.[id]?.mobile;
     if (fontSize != null) decls.push(`font-size:${fontSize}px!important;`);
+
+    const lineHeight = layout.lineHeight?.[id]?.mobile;
+    if (lineHeight != null) decls.push(`line-height:${lineHeight}!important;`);
+
+    const letterSpacing = layout.letterSpacing?.[id]?.mobile;
+    if (letterSpacing != null) {
+      decls.push(`letter-spacing:${letterSpacing}px!important;`);
+    }
 
     const textAlign = layout.textAlign?.[id]?.mobile;
     if (textAlign) decls.push(`text-align:${textAlign}!important;`);
@@ -391,4 +466,123 @@ export function MobileLayoutStyles({
     // geometry must activate in the same viewport window on the storefront.
     `@media (max-width:767.98px){${rules.join("")}}`,
   );
+}
+
+const BORDER_RADIUS_MAP: Record<string, string> = {
+  sharp: "4px",
+  soft: "12px",
+  pill: "24px",
+};
+
+export function resolveBorderRadius(value?: string | null): string {
+  if (!value) return "12px";
+  if (BORDER_RADIUS_MAP[value]) return BORDER_RADIUS_MAP[value];
+  return value;
+}
+
+export const NAVBAR_HEIGHT_MIN = 48;
+export const NAVBAR_HEIGHT_MAX = 112;
+export const NAVBAR_HEIGHT_DEFAULT = 64;
+
+const NAVBAR_HEIGHT_PRESETS: Record<string, number> = {
+  compact: 52,
+  normal: 64,
+  tall: 80,
+};
+
+export function parseNavbarHeightPx(value?: string | null): number {
+  if (!value) return NAVBAR_HEIGHT_DEFAULT;
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed in NAVBAR_HEIGHT_PRESETS) {
+    return NAVBAR_HEIGHT_PRESETS[trimmed];
+  }
+  const parsed = Number.parseFloat(trimmed);
+  if (!Number.isFinite(parsed)) return NAVBAR_HEIGHT_DEFAULT;
+  return Math.round(
+    Math.min(NAVBAR_HEIGHT_MAX, Math.max(NAVBAR_HEIGHT_MIN, parsed)),
+  );
+}
+
+export function resolveNavbarHeight(value?: string | null): string {
+  return `${parseNavbarHeightPx(value)}px`;
+}
+
+export type BackgroundAnimationMode = "none" | "crossfade" | "ken-burns";
+
+export function normalizeBackgroundAnimation(
+  value: unknown,
+  fallback: BackgroundAnimationMode = "crossfade",
+): BackgroundAnimationMode {
+  if (value === false || value === "none") return "none";
+  if (value === true || value === "ken-burns") return "ken-burns";
+  if (value === "crossfade") return "crossfade";
+  return fallback;
+}
+
+export function masonryColsClass(cols?: number): string {
+  switch (cols) {
+    case 2:
+      return "columns-2";
+    case 3:
+      return "columns-2 @md:columns-3";
+    default:
+      return "columns-2 @md:columns-3 @lg:columns-4";
+  }
+}
+
+export interface IconConfigDefaults {
+  name: string;
+  color?: string;
+  size?: number;
+  backgroundColor?: string;
+  borderWidth?: string;
+  borderColor?: string;
+  borderRadius?: string;
+  padding?: number;
+  rotation?: number;
+  opacity?: number;
+  position?: "left" | "right";
+}
+
+export interface ResolvedIconConfig {
+  name: string;
+  color: string | undefined;
+  size: number;
+  backgroundColor: string;
+  borderWidth: string;
+  borderColor: string | undefined;
+  borderRadius: string;
+  padding: number;
+  rotation: number;
+  opacity: number;
+  position: "left" | "right";
+  hasCustomColor: boolean;
+  hasCustomBg: boolean;
+}
+
+export function resolveIconConfig(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  defaults: IconConfigDefaults,
+  breakpoint: LayoutBreakpoint = "desktop",
+): ResolvedIconConfig {
+  const cfg = layout?.iconProps?.[id];
+  const resolvedSize =
+    cfg?.size?.[breakpoint] ?? cfg?.size?.desktop ?? defaults.size ?? 20;
+  return {
+    name: cfg?.name ?? defaults.name,
+    color: cfg?.color ?? defaults.color,
+    size: resolvedSize,
+    backgroundColor:
+      cfg?.backgroundColor ?? defaults.backgroundColor ?? "transparent",
+    borderWidth: cfg?.borderWidth ?? defaults.borderWidth ?? "0px",
+    borderColor: cfg?.borderColor ?? defaults.borderColor,
+    borderRadius: cfg?.borderRadius ?? defaults.borderRadius ?? "0px",
+    padding: cfg?.padding ?? defaults.padding ?? 0,
+    rotation: cfg?.rotation ?? defaults.rotation ?? 0,
+    opacity: cfg?.opacity ?? defaults.opacity ?? 1,
+    position: cfg?.position ?? defaults.position ?? "left",
+    hasCustomColor: cfg?.color != null,
+    hasCustomBg: cfg?.backgroundColor != null,
+  };
 }

@@ -30,7 +30,7 @@ const ProductCardCanvas = ({ product }: { product: CanvasCardProduct }) => {
   const finalPrice = discount ?? price;
 
   return (
-    <div className="group bg-white rounded-3xl border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
+    <div className="group bg-white rounded-[var(--radius-storefront,24px)] border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
       {/* Discount Badge */}
       {hasDiscount && (
         <div className="absolute top-2 left-2 z-10 bg-[#ef4444] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
@@ -39,17 +39,17 @@ const ProductCardCanvas = ({ product }: { product: CanvasCardProduct }) => {
       )}
 
       {/* Image */}
-      <div className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer">
+      <div className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-default overflow-hidden">
         <img
           src={product.image || "/placeholder.png"}
           alt={product.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 rounded-t-3xl"
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
         />
       </div>
 
       {/* Content */}
       <div className="py-3 @sm:py-5 px-2 @sm:px-4">
-        <h3 className="block w-full text-left font-bold text-[#1f2937] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer transition-colors group-hover:text-[var(--color-brand-primary)]">
+        <h3 className="block w-full text-left font-bold text-[#1f2937] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-default transition-colors group-hover:text-[var(--color-brand-primary)]">
           {product.name}
         </h3>
 
@@ -83,7 +83,7 @@ const ProductCardCanvas = ({ product }: { product: CanvasCardProduct }) => {
             )}
           </div>
 
-          <div className="flex items-center gap-1 bg-[var(--color-brand-primary)] rounded-full px-2 py-1 shadow-md cursor-pointer transition-transform group-hover:translate-x-1">
+          <div className="flex items-center gap-1 bg-[var(--color-brand-primary)] rounded-full px-2 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1">
             <span className="text-white font-medium text-[10px]">Add</span>
             <ShoppingCartIcon className="text-white w-3 h-3" />
           </div>

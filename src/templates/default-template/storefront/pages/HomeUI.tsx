@@ -11,6 +11,12 @@ import {
   toBanner,
   UIProduct,
 } from "../../shared/catalog";
+import {
+  PREVIEW_SAMPLE_CATEGORIES,
+  PREVIEW_SAMPLE_HOT_DEALS,
+  PREVIEW_SAMPLE_PRODUCTS,
+  PREVIEW_SAMPLE_RECENT,
+} from "../../shared/previewSampleCatalog";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 import { DEFAULT_HOME_SECTIONS } from "../../config";
 
@@ -19,6 +25,7 @@ interface HomeUIProps {
   customLayout?: any;
   catalog?: StoreCatalogData | null;
   storeSlug?: string;
+  isPreview?: boolean;
 }
 
 export default function HomeUI({
@@ -26,6 +33,7 @@ export default function HomeUI({
   customLayout,
   catalog,
   storeSlug = storeData?.slug || "store",
+  isPreview = false,
 }: HomeUIProps) {
   // 1. Extract Global Store Configurations (fonts/colors live inside globalTemplate JSON)
   const globalTemplate = (storeData.configuration?.globalTemplate as any) || {};
@@ -47,6 +55,9 @@ export default function HomeUI({
   const buttonLinks = layout.buttonLinks || {};
 
   const heroProps = sectionProps["hero-1"] || {};
+  const itemsGroupProps = sectionProps["items-group"] || {};
+  const featuredProps = sectionProps["featured-1"] || {};
+  const categoriesProps = sectionProps["categories-1"] || {};
   const footerProps = sectionProps["footer-1"] || {};
 
   const storeNavigation = storeData.configuration?.navigation || [];
@@ -84,12 +95,30 @@ export default function HomeUI({
     content["hero-1-subheading"] ||
     "Experience the perfect blend of style and quality with our curated essentials.";
 
-  // 3. Map the store catalog into UI-ready shapes (empty-safe fallbacks).
-  const products: UIProduct[] = (catalog?.products ?? []).map(mapProduct);
-  const categories = (catalog?.categories ?? []).map(mapCategory);
-  const featured = (catalog?.featuredProducts ?? []).map(mapProduct);
-  const hotDeals = (catalog?.hotDeals ?? []).map(mapProduct);
-  const recent = (catalog?.recentProducts ?? []).map(mapProduct);
+  // 3. Map the store catalog into UI-ready shapes (fall back to sample catalog
+  //    ONLY in owner draft preview when the store has no products/categories yet).
+  const rawProducts: UIProduct[] = (catalog?.products ?? []).map(mapProduct);
+  const rawCategories = (catalog?.categories ?? []).map(mapCategory);
+  const rawFeatured = (catalog?.featuredProducts ?? []).map(mapProduct);
+  const rawHotDeals = (catalog?.hotDeals ?? []).map(mapProduct);
+  const rawRecent = (catalog?.recentProducts ?? []).map(mapProduct);
+
+  const useSampleProducts = Boolean(isPreview && rawProducts.length === 0);
+  const useSampleCategories = Boolean(isPreview && rawCategories.length === 0);
+
+  const products = useSampleProducts ? PREVIEW_SAMPLE_PRODUCTS : rawProducts;
+  const categories = useSampleCategories
+    ? PREVIEW_SAMPLE_CATEGORIES
+    : rawCategories;
+  const featured = useSampleProducts
+    ? PREVIEW_SAMPLE_PRODUCTS.slice(0, 5)
+    : rawFeatured;
+  const hotDeals = useSampleProducts ? PREVIEW_SAMPLE_HOT_DEALS : rawHotDeals;
+  const recent = useSampleProducts
+    ? PREVIEW_SAMPLE_RECENT
+    : rawRecent.length > 0
+      ? rawRecent
+      : rawProducts.slice(0, 5);
 
   const allItemsCount = products.length;
   const featuredCount = featured.length;
@@ -115,13 +144,18 @@ export default function HomeUI({
     "hero-1": (
       <HeroUI
         layout={layout}
+        storeSlug={storeSlug}
+        height={heroProps.height}
+        paddingY={heroProps.paddingY}
         headline={finalHeadline}
         subheading={finalSubheading}
         buttonOne={content["hero-1-button-1"] || "Shop Collection"}
         buttonTwo={content["hero-1-button-2"] || "Learn More"}
         backgroundImages={heroProps.backgroundImages}
         backgroundImage={heroProps.backgroundImage}
+        backgroundAnimation={heroProps.backgroundAnimation}
         overlayStyle={heroProps.overlayStyle}
+        overlayOpacity={heroProps.overlayOpacity}
         position={heroProps.position}
         headingTextColor={textColor["hero-1-headline"]}
         subheadingTextColor={textColor["hero-1-subheading"]}
@@ -146,12 +180,15 @@ export default function HomeUI({
     "items-group": (
       <ItemsGroupUI
         layout={layout}
+        storeSlug={storeSlug}
+        paddingY={itemsGroupProps.paddingY}
+        backgroundColor={itemsGroupProps.backgroundColor}
         allItems={{
           ...toBanner(
             itemsGroupAllTitle,
             itemsGroupAllCount,
             products[0]?.image ?? null,
-            `/`,
+            `/categories`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupAllProps,
@@ -164,7 +201,7 @@ export default function HomeUI({
             itemsGroupFeaturedTitle,
             itemsGroupFeaturedCount,
             (featured[0]?.image ?? products[0]?.image) || null,
-            `/`,
+            `/categories/featured`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupFeaturedProps,
@@ -177,7 +214,7 @@ export default function HomeUI({
             itemsGroupRecentTitle,
             itemsGroupRecentCount,
             (recent[0]?.image ?? products[0]?.image) || null,
-            `/`,
+            `/categories/new-arrivals`,
           ),
           backgroundImages: pickGroupImages(
             itemsGroupRecentProps,
@@ -185,10 +222,18 @@ export default function HomeUI({
           ),
           backgroundAnimation: itemsGroupRecentProps.backgroundAnimation,
         }}
-        titleTextColor={textColor["items-group-title"] || textColor["items-group-all-title"]}
-        titleFontFamily={fontFamily["items-group-title"] || fontFamily["items-group-all-title"]}
-        countTextColor={textColor["items-group-count"] || textColor["items-group-all-count"]}
-        countFontFamily={fontFamily["items-group-count"] || fontFamily["items-group-all-count"]}
+        titleTextColor={
+          textColor["items-group-title"] || textColor["items-group-all-title"]
+        }
+        titleFontFamily={
+          fontFamily["items-group-title"] || fontFamily["items-group-all-title"]
+        }
+        countTextColor={
+          textColor["items-group-count"] || textColor["items-group-all-count"]
+        }
+        countFontFamily={
+          fontFamily["items-group-count"] || fontFamily["items-group-all-count"]
+        }
         accentColor={primaryColor}
       />
     ),
@@ -200,15 +245,24 @@ export default function HomeUI({
           products={featured.length ? featured : products}
           categories={categories}
           storeSlug={storeSlug}
+          columns={featuredProps.columns}
+          paddingY={featuredProps.paddingY}
+          showCategoryFilter={featuredProps.showCategoryFilter}
+          backgroundColor={featuredProps.backgroundColor}
           titleTextColor={textColor["featured-1-title"]}
           titleFontFamily={fontFamily["featured-1-title"]}
           accentColor={primaryColor}
         />
-        {hotDeals.length > 0 && (
+        {featuredProps.showHotDeals !== false && hotDeals.length > 0 && (
           <ProductGridUI
-            title="Hot Deals"
+            layout={layout}
+            titleNodeId="featured-1-hot-deals-title"
+            title={content["featured-1-hot-deals-title"] || "Hot Deals"}
             products={hotDeals}
             storeSlug={storeSlug}
+            columns={featuredProps.columns}
+            paddingY={featuredProps.paddingY}
+            backgroundColor={featuredProps.backgroundColor}
             accentColor={primaryColor}
             emptyText="No hot deals available right now."
           />
@@ -219,19 +273,27 @@ export default function HomeUI({
       <>
         <CategoriesUI
           layout={layout}
+          storeSlug={storeSlug}
           title={content["categories-1-title"]}
           categories={categories}
+          paddingY={categoriesProps.paddingY}
+          backgroundColor={categoriesProps.backgroundColor}
           titleTextColor={textColor["categories-1-title"]}
           titleFontFamily={fontFamily["categories-1-title"]}
           itemTextColor={textColor["categories-1-items"]}
           itemFontFamily={fontFamily["categories-1-items"]}
           accentColor={primaryColor}
         />
-        {recentCount > 0 && (
+        {categoriesProps.showRecentlyAdded !== false && recentCount > 0 && (
           <ProductGridUI
-            title="Recently Added"
+            layout={layout}
+            titleNodeId="categories-1-recent-title"
+            title={content["categories-1-recent-title"] || "Recently Added"}
             products={recent}
             storeSlug={storeSlug}
+            columns={categoriesProps.columns}
+            paddingY={categoriesProps.paddingY}
+            backgroundColor={categoriesProps.backgroundColor}
             accentColor={primaryColor}
             emptyText="No recently added products yet."
           />
@@ -241,12 +303,23 @@ export default function HomeUI({
     "footer-1": (
       <FooterUI
         layout={layout}
+        storeSlug={storeSlug}
+        footerProps={footerProps}
+        socialLinks={
+          storeData.socialLinks &&
+          typeof storeData.socialLinks === "object" &&
+          !Array.isArray(storeData.socialLinks)
+            ? storeData.socialLinks
+            : undefined
+        }
         brandName={content["footer-1-brand"] || storeData.store_name}
-        description={content["footer-1-desc"]}
-        email={content["footer-1-email"]}
-        phone={content["footer-1-phone"]}
-        address={content["footer-1-address"]}
+        description={content["footer-1-desc"] ?? storeData.description}
+        email={content["footer-1-email"] ?? storeData.contactEmail}
+        phone={content["footer-1-phone"] ?? storeData.phone}
+        address={content["footer-1-address"] ?? storeData.address}
         navLinks={footerNavLinks}
+        backgroundColor={footerProps.backgroundColor}
+        borderColor={footerProps.borderColor}
         brandNameColor={textColor["footer-1-brand"]}
         brandNameFontFamily={fontFamily["footer-1-brand"]}
         headingColor={textColor["footer-1-heading"]}
@@ -271,6 +344,7 @@ export default function HomeUI({
       <main>
         {sectionOrder.map(
           (sectionId) =>
+            !sectionProps[sectionId]?.hidden &&
             sectionRenderer[sectionId] && (
               <div key={sectionId} className="w-full @container">
                 {sectionRenderer[sectionId]}

@@ -1,16 +1,15 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
   InfoIcon,
   PlusIcon,
   XIcon,
 } from "@/src/components/icons";
+import DashboardPageHeader from "../../../../components/DashboardPageHeader";
 import { useToast } from "@/src/context/ToastContext";
 import { createProductsAction } from "@/src/actions/addProduct.actions";
 import { getCategoriesAction } from "@/src/actions/category.actions";
@@ -555,41 +554,37 @@ const AddProductForm = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[820px] px-3 sm:px-6 lg:px-8 py-5 md:py-8 space-y-5">
-      {/* Top Breadcrumb + 2-Step Indicator */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/dashboard/product"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] transition-colors"
-        >
-          <ArrowLeftIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          <span>Products</span>
-        </Link>
-
-        <div className="inline-flex items-center gap-2 text-[12px] font-medium">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
-              step === "selection"
-                ? "text-[var(--dash-brand)]"
-                : "text-[var(--dash-success)]"
-            }`}
-          >
-            <span className="tabular-nums">01</span>
-            <span>Media</span>
-          </span>
-          <span className="text-[var(--dash-ink-muted)]">/</span>
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
-              step === "details"
-                ? "text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-tertiary)]"
-            }`}
-          >
-            <span className="tabular-nums">02</span>
-            <span>Details</span>
-          </span>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-[820px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Add product"
+        backHref="/dashboard/product"
+        backLabel="Back to products"
+        actions={
+          <div className="inline-flex items-center gap-2 text-[12px] font-medium">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
+                step === "selection"
+                  ? "text-[var(--dash-brand)]"
+                  : "text-[var(--dash-success)]"
+              }`}
+            >
+              <span className="tabular-nums">01</span>
+              <span>Media</span>
+            </span>
+            <span className="text-[var(--dash-ink-muted)]">/</span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
+                step === "details"
+                  ? "text-[var(--dash-brand)]"
+                  : "text-[var(--dash-ink-tertiary)]"
+              }`}
+            >
+              <span className="tabular-nums">02</span>
+              <span>Details</span>
+            </span>
+          </div>
+        }
+      />
 
       {step === "selection" ? (
         <SelectionView
@@ -636,7 +631,7 @@ const SelectionView: React.FC<SelectionViewProps> = ({
     <div className="flex items-start gap-3.5">
       <div>
         <p className="dash-overline">Step 1 of 2</p>
-        <h1 className="dash-title mt-0.5">Add product media</h1>
+        <h2 className="dash-section-title mt-0.5">Add product media</h2>
         <p className="dash-body-sm mt-1">
           Select one primary photo for each product you want to create. You can
           add extra gallery angles in the next step.

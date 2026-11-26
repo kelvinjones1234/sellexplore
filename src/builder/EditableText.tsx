@@ -2,9 +2,11 @@
 
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
+  cssColorToHex,
   deriveStyleFormats,
   setEffectiveFormats,
-} from "@/src/builder/store/textFormatsRegistry";
+  setNodeRuntimeMetrics,
+} from "@/src/builder/store/nodeRuntimeRegistry";
 import { CanvasNode, CanvasNodeProps } from "./CanvasNode";
 import {
   useCallback,
@@ -13,6 +15,49 @@ import {
   useState,
   useEffect,
 } from "react";
+
+export function normalizeInlineText(el: HTMLElement, singleLine = false): string {
+  const raw = (el.innerText ?? "")
+    .replace(/\u200B/g, "")
+    .replace(/\r\n?/g, "\n");
+  const cleaned = raw === "\n" ? "" : raw;
+  return singleLine ? cleaned.replace(/\n+/g, " ") : cleaned;
+}
+
+export function placeCaretAtEnd(el: HTMLElement): void {
+  el.focus();
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+export function insertPlainTextOnPaste(
+  e: React.ClipboardEvent<HTMLElement>,
+  singleLine = false,
+): void {
+  e.preventDefault();
+  const raw = e.clipboardData.getData("text/plain");
+  if (!raw) return;
+  const plain = singleLine ? raw.replace(/\r?\n+/g, " ") : raw;
+  if (typeof document.execCommand === "function") {
+    const inserted = document.execCommand("insertText", false, plain);
+    if (inserted) return;
+  }
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+  const range = selection.getRangeAt(0);
+  range.deleteContents();
+  const textNode = document.createTextNode(plain);
+  range.insertNode(textNode);
+  range.setStartAfter(textNode);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
 
 export interface EditableTextProps extends Omit<
   CanvasNodeProps,
@@ -39,7 +84,7 @@ export default function EditableText({
   const textValue = useBuilderStore((state) => {
     if (state.activeBreakpoint === "mobile" && id in state.mobileContent)
       return state.mobileContent[id];
-    return state.content[id] || defaultText;
+    return state.content[id] ?? defaultText;
   });
 
   const activeFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
@@ -75,9 +120,19 @@ export default function EditableText({
     ? activeFormats
     : deriveStyleFormats(style, isHeading);
 
-  useLayoutEffect(() => {
-    setEffectiveFormats(id, effectiveFormats);
-  }, [id, effectiveFormats]);
+  const elementKind: "heading" | "text" | "button" =
+    typeof Tag === "string" && /^h[1-6]$/.test(Tag)
+      ? "heading"
+      : typeof Tag === "string" && (Tag === "button" || Tag === "a")
+        ? "button"
+        : "text";
+
+  const elementLabel =
+    elementKind === "heading"
+      ? "Heading"
+      : elementKind === "button"
+        ? "Button"
+        : "Text";
 
   const activeLineHeight = useBuilderStore((state) => {
     const pb = state.lineHeight?.[id];
@@ -109,6 +164,77 @@ export default function EditableText({
   const visibleRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
+    setEffectiveFormats(id, effectiveFormats);
+    const el = visibleRef.current;
+    const cs = el ? getComputedStyle(el) : null;
+    const computedSize = cs ? parseFloat(cs.fontSize) : baseFontSize ?? 16;
+    const rawLineHeight = cs ? parseFloat(cs.lineHeight) : NaN;
+    const computedLineHeight =
+      activeLineHeight != null
+        ? Number(activeLineHeight)
+        : Number.isFinite(rawLineHeight) && computedSize > 0
+          ? Math.round((rawLineHeight / computedSize) * 100) / 100
+          : 1.3;
+    const rawLetterSpacing = cs ? parseFloat(cs.letterSpacing) : NaN;
+    const computedLetterSpacing =
+      activeLetterSpacing != null
+        ? Number(activeLetterSpacing)
+        : Number.isFinite(rawLetterSpacing)
+          ? Math.round(rawLetterSpacing * 10) / 10
+          : 0;
+    const frame =
+      typeof document !== "undefined"
+        ? document.getElementById("builder-canvas")
+        : null;
+    let rect = { x: 0, y: 0, width: 0, height: 0 };
+    if (el && frame) {
+      const cRect = frame.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const scale = cRect.width / frame.offsetWidth || 1;
+      rect = {
+        x: Math.round((elRect.left - cRect.left) / scale),
+        y: Math.round((elRect.top - cRect.top) / scale),
+        width: Math.round(elRect.width / scale),
+        height: Math.round(elRect.height / scale),
+      };
+    }
+
+    setNodeRuntimeMetrics(id, {
+      id,
+      label: elementLabel,
+      kind: elementKind,
+      defaultText,
+      formats: effectiveFormats,
+      fontSize: Math.round(
+        activeCustomFontSize ?? (Number.isFinite(computedSize) ? computedSize : 16),
+      ),
+      lineHeight: computedLineHeight,
+      letterSpacing: computedLetterSpacing,
+      color: cssColorToHex(
+        activeTextColor || cs?.color || (style?.color as string),
+        "#1F2937",
+      ),
+      fontFamily: activeFontFamily || (style?.fontFamily as string) || "Inter, sans-serif",
+      rect,
+    });
+  }, [
+    id,
+    elementLabel,
+    elementKind,
+    defaultText,
+    effectiveFormats,
+    baseFontSize,
+    activeCustomFontSize,
+    activeLineHeight,
+    activeLetterSpacing,
+    activeTextColor,
+    activeFontFamily,
+    style,
+    textValue,
+    activeBreakpoint,
+  ]);
+
+  useLayoutEffect(() => {
     const probe = probeRef.current;
     if (!probe) return;
     const measure = () => {
@@ -121,54 +247,147 @@ export default function EditableText({
     return () => ro.disconnect();
   }, []);
 
-  // 1. Auto-focus and place cursor at the end when double-clicked
+  const editingSeedRef = useRef(textValue);
+  const wasEditingRef = useRef(false);
+  if (isEditingThis && !wasEditingRef.current) {
+    editingSeedRef.current = textValue;
+  }
+  wasEditingRef.current = isEditingThis;
+
+  // Sync external updates (e.g. Inspector textarea, Undo/Redo, breakpoint toggle)
+  // without touching the DOM text node while the user is actively typing inline.
+  useLayoutEffect(() => {
+    if (!isEditingThis || !visibleRef.current) return;
+    if (document.activeElement === visibleRef.current) return;
+    const domText = normalizeInlineText(visibleRef.current, false);
+    if (domText !== textValue) {
+      visibleRef.current.textContent = textValue;
+      editingSeedRef.current = textValue;
+    }
+  }, [isEditingThis, textValue]);
+
+  // Auto-focus and place cursor at the end when entering edit mode
   useEffect(() => {
     if (isEditingThis && !readOnly && visibleRef.current) {
-      visibleRef.current.focus();
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(visibleRef.current);
-      range.collapse(false); // true = start, false = end
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      placeCaretAtEnd(visibleRef.current);
     }
   }, [isEditingThis, readOnly]);
 
-  const elementLabel =
-    typeof Tag === "string" && /^h[1-6]$/.test(Tag)
-      ? "Heading"
-      : typeof Tag === "string" && (Tag === "button" || Tag === "a")
-        ? "Button"
-        : "Text";
-
-  // 2. Single click JUST selects now. No auto-edit.
+  // First tap selects; tapping an already-selected node enters edit mode (great for mobile & touch).
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (isSelected && !isEditingThis && !readOnly) {
+        setIsEditingText(true);
+        return;
+      }
       setSelectedBlockId(id);
     },
-    [id, setSelectedBlockId],
+    [id, isSelected, isEditingThis, readOnly, setSelectedBlockId, setIsEditingText],
   );
 
-  // 3. Double click enters edit mode!
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
       setSelectedBlockId(id);
-      setIsEditingText(true);
+      if (!readOnly) setIsEditingText(true);
     },
-    [id, setSelectedBlockId, setIsEditingText],
+    [id, readOnly, setSelectedBlockId, setIsEditingText],
   );
 
-  // 4. Save content back to store when the user clicks away
+  const handleInput = useCallback(
+    (e: React.FormEvent<HTMLElement>) => {
+      if (readOnly) return;
+      updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+    },
+    [id, activeBreakpoint, readOnly, updateContent],
+  );
+
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLElement>) => {
       if (readOnly) return;
-      updateContent(id, e.currentTarget.innerText, activeBreakpoint);
+      updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+      setIsEditingText(false);
     },
-    [id, activeBreakpoint, readOnly, updateContent],
+    [id, activeBreakpoint, readOnly, updateContent, setIsEditingText],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "Enter")) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!readOnly) {
+          updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+        }
+        setIsEditingText(false);
+        e.currentTarget.blur();
+      }
+    },
+    [id, activeBreakpoint, readOnly, updateContent, setIsEditingText],
+  );
+
+  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLElement>) => {
+    insertPlainTextOnPaste(e, false);
+    updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+  }, [id, activeBreakpoint, updateContent]);
+
+  const alignSelfFromTextAlign =
+    textAlign === "left"
+      ? "flex-start"
+      : textAlign === "center"
+        ? "center"
+        : textAlign === "right"
+          ? "flex-end"
+          : undefined;
+
+  const nodeWrapperStyle: React.CSSProperties = {
+    display: style?.display ?? "block",
+    ...(style?.width && style.width !== "100%" ? { width: style.width } : {}),
+    ...(style?.alignSelf || alignSelfFromTextAlign
+      ? { alignSelf: style?.alignSelf ?? alignSelfFromTextAlign }
+      : {}),
+    ...(style?.zIndex != null ? { zIndex: style.zIndex } : {}),
+  };
+
+  const slotContent = (
+    <Tag
+      className={`${className} w-fit max-w-full`}
+      style={{
+        ...style,
+        ...(Array.isArray(activeFormats)
+          ? {
+              fontWeight: activeFormats.includes("bold") ? "bold" : "normal",
+              fontStyle: activeFormats.includes("italic") ? "italic" : "normal",
+              textDecoration: activeFormats.includes("underline")
+                ? "underline"
+                : "none",
+            }
+          : {}),
+        fontSize: activeCustomFontSize
+          ? `${activeCustomFontSize}px`
+          : style?.fontSize,
+        fontFamily: activeFontFamily || style?.fontFamily || defaultFont,
+        textTransform:
+          activeTextTransform as React.CSSProperties["textTransform"],
+        ...(activeLineHeight != null && { lineHeight: activeLineHeight }),
+        ...(activeLetterSpacing != null && {
+          letterSpacing: `${activeLetterSpacing}px`,
+        }),
+        width: "fit-content",
+        maxWidth: "100%",
+        overflowWrap: "break-word",
+        wordBreak: "break-word",
+        whiteSpace: "pre-wrap",
+        margin: 0,
+        padding: 0,
+        textIndent: 0,
+      }}
+    >
+      {textValue || "\u00A0"}
+    </Tag>
   );
 
   return (
@@ -176,10 +395,11 @@ export default function EditableText({
       id={id}
       label={elementLabel}
       cornerMode="scale"
+      slotContent={slotContent}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       className="" // FIX: Removed className={className} to prevent double margins!
-      style={style}
+      style={nodeWrapperStyle}
       {...canvasProps}
     >
       {({ fontScale, isSelected }) => {
@@ -219,6 +439,9 @@ export default function EditableText({
           ...(activeLetterSpacing != null && {
             letterSpacing: `${activeLetterSpacing}px`,
           }),
+          width: undefined,
+          ...(isEditingThis ? { minWidth: "1ch" } : {}),
+          overflowWrap: "break-word",
           wordBreak: "break-word",
           whiteSpace: "pre-wrap",
           margin: 0,
@@ -247,18 +470,21 @@ export default function EditableText({
               {textValue}
             </Tag>
 
-            {/* Note: {textValue} is kept on the same line as <Tag> to prevent JSX from injecting physical spaces */}
+            {/* Note: {isEditingThis ? editingSeedRef.current : textValue} keeps DOM untouched during inline input */}
             <Tag
               data-snap-target="text"
               data-layout-node={id}
               ref={visibleRef as any}
               contentEditable={isEditingThis && !readOnly}
               suppressContentEditableWarning={true}
+              onInput={handleInput}
+              onPaste={handlePaste}
               onBlur={handleBlur}
+              onKeyDown={handleKeyDown}
               style={computedStyle} // The visible tag still gets the full computed styles
               className={`${className} w-full h-full outline-none transition-[font-size] duration-150 ease-out ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
             >
-              {textValue}
+              {isEditingThis ? editingSeedRef.current : textValue}
             </Tag>
           </>
         );

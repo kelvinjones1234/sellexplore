@@ -5,7 +5,16 @@ import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import EditableButton from "@/src/builder/utils/EditableButton";
 
-import { OVERLAY_PRESETS, OverlayType, PublicHeroProps } from "../../storefront/sections/HeroUI";
+import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
+import {
+  normalizeBackgroundAnimation,
+  paddingYClass,
+} from "../../shared/layoutUtils";
+import {
+  renderOverlay,
+  type OverlayType,
+} from "../../shared/overlayPresets";
+import { PublicHeroProps } from "../../storefront/sections/HeroUI";
 import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
 
 
@@ -13,60 +22,60 @@ const ALIGN_MAP = {
   start: {
     mobile: {
       container: "items-start text-left",
-      button: "justify-start",
+      button: "items-start",
       margin: "mr-auto",
     },
     desktop: {
       container: "@md:items-start @md:text-left",
-      button: "@md:justify-start",
+      button: "@md:items-center @md:justify-start",
       margin: "@md:mr-auto",
     },
   },
   left: {
     mobile: {
       container: "items-start text-left",
-      button: "justify-start",
+      button: "items-start",
       margin: "mr-auto",
     },
     desktop: {
       container: "@md:items-start @md:text-left",
-      button: "@md:justify-start",
+      button: "@md:items-center @md:justify-start",
       margin: "@md:mr-auto",
     },
   },
   center: {
     mobile: {
       container: "items-center text-center",
-      button: "justify-center",
+      button: "items-center",
       margin: "mx-auto",
     },
     desktop: {
       container: "@md:items-center @md:text-center",
-      button: "@md:justify-center",
+      button: "@md:items-center @md:justify-center",
       margin: "@md:mx-auto",
     },
   },
   right: {
     mobile: {
       container: "items-end text-right",
-      button: "justify-end",
+      button: "items-end",
       margin: "ml-auto",
     },
     desktop: {
       container: "@md:items-end @md:text-right",
-      button: "@md:justify-end",
+      button: "@md:items-center @md:justify-end",
       margin: "@md:ml-auto",
     },
   },
   end: {
     mobile: {
       container: "items-end text-right",
-      button: "justify-end",
+      button: "items-end",
       margin: "ml-auto",
     },
     desktop: {
       container: "@md:items-end @md:text-right",
-      button: "@md:justify-end",
+      button: "@md:items-center @md:justify-end",
       margin: "@md:ml-auto",
     },
   },
@@ -106,6 +115,7 @@ const HeroCanvas = ({
     (state) => state.setSelectedBlockId,
   );
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
+  const buttonBackgrounds = useBuilderStore((state) => state.buttonBackgrounds);
 
   // Position parsing identical to UI
   const rawPosition = storeProps.position || position;
@@ -121,7 +131,6 @@ const HeroCanvas = ({
   // Styling alignments
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
   const buttonAlign = `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
-  const textMargin = `${ALIGN_MAP[mPos].mobile.margin} ${ALIGN_MAP[dPos].desktop.margin}`;
 
   // Property fallbacks to sync live edits instantly in canvas
   const activeOverlayStyle =
@@ -134,14 +143,22 @@ const HeroCanvas = ({
   const b1Color = storeProps.buttonOneTextColor || "#ffffff";
   const b2Bg = storeProps.buttonTwoBgColor;
   const b2Color = storeProps.buttonTwoTextColor || "#ffffff";
+  const hasB1Bg = Boolean(buttonBackgrounds?.["hero-1-button-1"] || b1Bg);
+  const hasB2Bg = Boolean(buttonBackgrounds?.["hero-1-button-2"] || b2Bg);
 
   const images =
-    storeProps.backgroundImages ||
-    (storeProps.backgroundImage
-      ? [storeProps.backgroundImage]
-      : [backgroundImage]);
-  const animationStyle = storeProps.backgroundAnimation || "crossfade";
+    Array.isArray(storeProps.backgroundImages) &&
+    storeProps.backgroundImages.length > 0
+      ? storeProps.backgroundImages
+      : storeProps.backgroundImage
+        ? [storeProps.backgroundImage]
+        : [backgroundImage];
+  const animationStyle = normalizeBackgroundAnimation(
+    storeProps.backgroundAnimation,
+    "crossfade",
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
+  const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
 
   useEffect(() => {
     if (images.length <= 1 || animationStyle === "none") return;
@@ -153,47 +170,43 @@ const HeroCanvas = ({
   }, [images.length, animationStyle]);
 
   return (
-    <section
-      onClick={(e) => {
-        e.stopPropagation();
-        setSelectedSectionId(sectionId);
-        setSelectedBlockId(null);
-        setIsEditingText(false);
-      }}
-      className={`relative w-full ${storeProps.height || height} overflow-hidden @container cursor-pointer transition-all ${
-        images.length > 0
-          ? "bg-black text-white"
-          : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
-      } ${selectedSectionId === sectionId ? "ring-2 ring-blue-500 ring-inset" : ""}`}
-    >
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        {images.length > 0 && (
-          <div className="absolute inset-0 bg-black">
-            {images.map((img: string, idx: number) => {
-              const isActive = idx === currentIndex;
-              const isKenBurns = animationStyle === "ken-burns";
-              return (
-                <img
-                  key={idx}
-                  src={img}
-                  alt={`Hero ${idx}`}
-                  className="absolute inset-0 object-cover w-full h-full transform-gpu"
-                  style={{
-                    opacity: isActive ? 1 : 0,
-                    transform:
-                      isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
-                    transition: `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`,
-                    zIndex: isActive ? 1 : 0,
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
-        {activeOverlayStyle === "accent-glow"
-          ? OVERLAY_PRESETS["accent-glow"](accentGradient)
-          : OVERLAY_PRESETS[activeOverlayStyle!]}
-      </div>
+    <CanvasSectionWrapper sectionId={sectionId} pageId="home">
+      <section
+        className={`relative w-full ${storeProps.height || height} overflow-hidden @container ${
+          images.length > 0
+            ? "bg-black text-white"
+            : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
+        }`}
+      >
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          {images.length > 0 && (
+            <div className="absolute inset-0 bg-black">
+              {images.map((img: string, idx: number) => {
+                const isActive = idx === safeIndex;
+                const isKenBurns = animationStyle === "ken-burns";
+                return (
+                  <img
+                    key={idx}
+                    src={img}
+                    alt={`Hero ${idx}`}
+                    className="absolute inset-0 object-cover w-full h-full transform-gpu"
+                    style={{
+                      opacity: isActive ? 1 : 0,
+                      transform:
+                        isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
+                      transition: `opacity 1s ease-in-out, transform ${isKenBurns ? "6s ease-out" : "0s"}`,
+                      zIndex: isActive ? 1 : 0,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+          {renderOverlay(activeOverlayStyle, {
+            accentGradient,
+            opacity: storeProps.overlayOpacity,
+          })}
+        </div>
 
       <div
         ref={viewportRef}
@@ -216,10 +229,10 @@ const HeroCanvas = ({
           {/* LAYOUT FRAME: The reference target for user dragged elements */}
           <div
             data-layout-frame="hero"
-            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${containerAlign} transition-all duration-300`}
+            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${paddingYClass(storeProps.paddingY)} ${containerAlign} transition-[padding] duration-300`}
           >
             <div className="max-w-3xl w-full">
-              <div className="mb-6">
+              <div className={`mb-6 flex flex-col ${containerAlign}`}>
                 <EditableText
                   id="hero-1-headline"
                   as="h1"
@@ -236,12 +249,12 @@ const HeroCanvas = ({
                   selectionPaddingY={-4}
                 />
               </div>
-              <div className="mb-[4rem]">
+              <div className={`mb-[4rem] flex flex-col ${containerAlign}`}>
                 <EditableText
                   id="hero-1-subheading"
                   as="p"
                   defaultText={subheading}
-                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin}`}
+                  className={HERO_TYPE_SCALE.subheading}
                   style={{
                     color: sTextColor,
                     fontFamily: sFont,
@@ -253,14 +266,15 @@ const HeroCanvas = ({
                 />
               </div>
               <div
-                className={`flex flex-wrap gap-5 ${buttonAlign} transition-all duration-300`}
+                className={`flex flex-col @md:flex-row @md:flex-wrap gap-4 @md:gap-5 ${buttonAlign}`}
               >
                 <EditableButton
                   id="hero-1-button-1"
                   defaultText={buttonOne}
+                  defaultIconName="shopping-bag"
                   icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="left"
-                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!b1Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white ${!hasB1Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
                   style={{
                     color: b1Color,
                     backgroundColor: b1Bg,
@@ -278,14 +292,15 @@ const HeroCanvas = ({
                   }}
                   resizable={true}
                   minWidth={120}
-                  maxWidth={300}
+                  maxWidth={400}
                 />
                 <EditableButton
                   id="hero-1-button-2"
                   defaultText={buttonTwo}
+                  defaultIconName="arrow-right"
                   icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="right"
-                  className={`flex items-center gap-2 px-10 py-4 rounded-full text-white ${!b2Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
+                  className={`flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white ${!hasB2Bg ? `bg-gradient-to-r ${accentGradient}` : ""} transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto`}
                   style={{
                     color: b2Color,
                     backgroundColor: b2Bg,
@@ -303,7 +318,7 @@ const HeroCanvas = ({
                   }}
                   resizable={true}
                   minWidth={120}
-                  maxWidth={300}
+                  maxWidth={400}
                 />
               </div>
             </div>
@@ -311,6 +326,7 @@ const HeroCanvas = ({
         </div>
       </div>
     </section>
+    </CanvasSectionWrapper>
   );
 };
 

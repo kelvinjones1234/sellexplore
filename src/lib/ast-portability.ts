@@ -42,12 +42,13 @@ export function portLayoutToTargetTheme({
     lineHeight: { ...(source.lineHeight || {}) },
     letterSpacing: { ...(source.letterSpacing || {}) },
 
-    // 2. Preserve button customizations
+    // 2. Preserve button & icon customizations
     buttonBackgrounds: { ...(source.buttonBackgrounds || {}) },
     buttonBorderColors: { ...(source.buttonBorderColors || {}) },
     buttonBorderWidths: { ...(source.buttonBorderWidths || {}) },
     buttonRadii: { ...(source.buttonRadii || {}) },
     buttonLinks: { ...(source.buttonLinks || {}) },
+    iconProps: { ...(source.iconProps || {}) },
 
     // 3. Preserve section properties (background images, overlays, etc.)
     sectionProps: { ...(source.sectionProps || {}) },
@@ -83,6 +84,18 @@ export function portLayoutToTargetTheme({
     textColor: currentBrand?.textColor || defaultBrand.textColor,
     headingFont: currentBrand?.headingFont || defaultBrand.headingFont,
     bodyFont: currentBrand?.bodyFont || defaultBrand.bodyFont,
+    ...(currentBrand?.borderRadius || defaultBrand.borderRadius
+      ? {
+          borderRadius:
+            currentBrand?.borderRadius || defaultBrand.borderRadius,
+        }
+      : {}),
+    ...(currentBrand?.navbarHeight || defaultBrand.navbarHeight
+      ? {
+          navbarHeight:
+            currentBrand?.navbarHeight || defaultBrand.navbarHeight,
+        }
+      : {}),
   };
 
   return {

@@ -1,116 +1,222 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
+import { cssColorToHex } from "@/src/builder/store/nodeRuntimeRegistry";
 
 interface ColorPickerPopoverProps {
   currentColor: string;
   onChange: (color: string) => void;
+  label?: string;
 }
 
 const PRESET_COLORS = [
-  "#000000",
+  "#0F0E0D",
+  "#332F2D",
+  "#6E6A68",
   "#FFFFFF",
-  "#9CA3AF",
-  "#EF4444",
+  "#BC5633",
   "#F97316",
+  "#EF4444",
   "#F59E0B",
-  "#84CC16",
-  "#22C55E",
+  "#16794F",
   "#10B981",
-  "#06B6D4",
   "#3B82F6",
   "#6366F1",
   "#8B5CF6",
-  "#A855F7",
-  "#D946EF",
-  "#F43F5E",
-  "#475569",
+  "#EC4899",
+  "#F1F5F9",
   "#1E293B",
 ];
 
 export default function ColorPickerPopover({
   currentColor,
   onChange,
+  label = "Color",
 }: ColorPickerPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
+  const [hexDraft, setHexDraft] = useState(
+    cssColorToHex(currentColor, "#000000"),
+  );
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const globalBrand = useBuilderStore((state) => state.globalBrand);
 
-  // Close the popover when clicking outside of it
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    setHexDraft(cssColorToHex(currentColor, "#000000"));
+  }, [currentColor]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
-        popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node)
+        triggerRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
       ) {
-        setIsOpen(false);
+        return;
       }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+      setIsOpen(false);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [isOpen]);
 
+  const handleToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isOpen && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const popW = Math.min(264, window.innerWidth - 24);
+      const popH = 290;
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - popW - 12, rect.right - popW),
+      );
+      const top =
+        rect.bottom + popH + 12 < window.innerHeight
+          ? rect.bottom + 8
+          : Math.max(12, rect.top - popH - 8);
+      setCoords({ top, left });
+    }
+    setIsOpen((prev) => !prev);
+  };
+
+  const brandSwatches = [
+    globalBrand.primaryColor,
+    globalBrand.secondaryColor,
+    globalBrand.backgroundColor,
+    globalBrand.textColor,
+  ].filter(Boolean);
+
+  const normalizedCurrent = cssColorToHex(currentColor, "#000000");
+
+  const handleHexChange = (val: string) => {
+    setHexDraft(val);
+    const cleaned = val.trim().startsWith("#") ? val.trim() : `#${val.trim()}`;
+    if (/^#[0-9a-fA-F]{6}$/.test(cleaned)) {
+      onChange(cleaned.toUpperCase());
+    }
+  };
+
   return (
-    <div className="relative flex items-center shrink-0 mx-1" ref={popoverRef}>
-      {/* The Trigger Button */}
+    <div className="relative flex items-center shrink-0">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setIsOpen(!isOpen);
+        onClick={handleToggle}
+        aria-label={`Choose ${label}`}
+        title={label}
+        className="w-8 h-8 lg:w-6 lg:h-6 rounded-full border border-[var(--dash-border-strong)] shadow-xs hover:scale-105 active:scale-[0.96] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+        style={{
+          backgroundColor:
+            currentColor === "transparent" ? "#ffffff" : currentColor,
+          backgroundImage:
+            currentColor === "transparent"
+              ? "linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%)"
+              : undefined,
+          backgroundSize: "6px 6px",
         }}
-        className="w-5 h-5 rounded-full border border-[var(--color-border-default)] shadow-sm focus:outline-none hover:scale-110 transition-transform"
-        style={{ backgroundColor: currentColor }}
-        title="Change text color"
       />
 
-      {/* The Popover Menu */}
-      {isOpen && (
-        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[9999] bg-[var(--color-bg-primary)] border border-[var(--color-border-default)] rounded-xl shadow-2xl p-3 w-52">
-          {" "}
-          <div className="text-xs font-medium mb-2 text-[var(--color-text-secondary)]">
-            Text Color
-          </div>
-          {/* Preset Colors Grid */}
-          <div className="grid grid-cols-6 gap-1.5">
-            {PRESET_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => {
-                  onChange(color);
-                  // Optional: keep it open so they can rapidly test colors,
-                  // or uncomment the next line to close on click
-                  // setIsOpen(false);
-                }}
-                className={`w-6 h-6 rounded-md border ${
-                  currentColor.toUpperCase() === color
-                    ? "border-blue-500 scale-110 shadow-sm z-10"
-                    : "border-[var(--color-border-default)] hover:scale-110"
-                } transition-transform`}
-                style={{ backgroundColor: color }}
-                title={color}
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            onClick={(e) => e.stopPropagation()}
+            style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
+            className="fixed z-[9999] w-[min(264px,calc(100vw-24px))] rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl p-3 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dash-ink-tertiary)]">
+                {label}
+              </span>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--dash-ink-muted)]">
+                {normalizedCurrent}
+              </span>
+            </div>
+
+            {/* Brand Palette */}
+            <div className="space-y-1.5">
+              <span className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                Brand palette
+              </span>
+              <div className="flex items-center gap-2 sm:gap-1.5">
+                {brandSwatches.map((color, i) => {
+                  const hex = cssColorToHex(color);
+                  return (
+                    <button
+                      key={`${hex}-${i}`}
+                      type="button"
+                      onClick={() => onChange(hex)}
+                      title={hex}
+                      className={`w-7 h-7 sm:w-6 sm:h-6 rounded-full border transition-transform hover:scale-110 ${
+                        normalizedCurrent === hex
+                          ? "ring-2 ring-[var(--dash-brand)] border-white"
+                          : "border-[var(--dash-border-strong)]"
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Presets */}
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 sm:gap-1.5">
+              {PRESET_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => onChange(color)}
+                  title={color}
+                  className={`w-7 h-7 sm:w-5 sm:h-5 rounded-[6px] border transition-transform hover:scale-110 ${
+                    normalizedCurrent === color
+                      ? "ring-2 ring-[var(--dash-brand)] border-white z-10"
+                      : "border-[var(--dash-border)]"
+                  }`}
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+
+            {/* Custom Wheel + Hex Input */}
+            <div className="pt-2 border-t border-[var(--dash-border)] flex items-center gap-2">
+              <input
+                type="color"
+                aria-label="Custom color wheel"
+                value={normalizedCurrent}
+                onChange={(e) => onChange(e.target.value.toUpperCase())}
+                className="w-9 h-9 sm:w-7 sm:h-7 p-0 border border-[var(--dash-border-strong)] rounded-[6px] cursor-pointer shrink-0 bg-transparent"
               />
-            ))}
-          </div>
-          {/* Custom Native Color Picker */}
-          <div className="mt-3 flex items-center gap-2 border-t border-[var(--color-border-default)] pt-3">
-            <input
-              type="color"
-              value={currentColor}
-              onChange={(e) => onChange(e.target.value)}
-              className="w-6 h-6 p-0 border-0 rounded cursor-pointer shrink-0 bg-transparent"
-            />
-            <span className="text-xs text-[var(--color-text-secondary)] font-mono uppercase tracking-wider">
-              {currentColor}
-            </span>
-          </div>
-          {/* Little triangle pointing down at the button */}
-          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-[var(--color-bg-primary)] rotate-45 border-r border-b border-[var(--color-border-default)]" />
-        </div>
-      )}
+              <input
+                type="text"
+                aria-label="Hex color code"
+                value={hexDraft}
+                onChange={(e) => handleHexChange(e.target.value)}
+                maxLength={7}
+                className="flex-1 min-w-0 h-9 sm:h-7 px-2 rounded-[7px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:outline-none text-[16px] sm:text-[12px] font-mono uppercase text-[var(--dash-ink)]"
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

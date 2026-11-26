@@ -213,7 +213,7 @@ export function resolveElementStyles(
   fallbackColor?: string,
   defaults?: TextStyleDefaults,
   aliases?: string[],
-  referenceWidth: number = LAYOUT_REFERENCE_WIDTH,
+  _referenceWidth: number = LAYOUT_REFERENCE_WIDTH,
 ): React.CSSProperties {
   const style = resolveTextStyles(layout, id, fallbackColor, defaults);
   if (!layout) return style;

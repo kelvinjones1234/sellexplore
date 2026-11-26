@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PackageOpenIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import ProductCardCanvas, {
   CanvasCardProduct,
@@ -10,12 +10,12 @@ import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import EditableText from "@/src/builder/EditableText";
-import { renderOverlay } from "../../shared/overlayPresets";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
 import {
   gridColsClass,
   normalizeBackgroundAnimation,
-} from "../../shared/layoutUtils";
-import { mapCategory, mapProduct } from "../../shared/catalog";
+} from "@/src/storefront-core/layoutUtils";
+import { mapCategory, mapProduct } from "@/src/storefront-core/catalog";
 
 interface MockCategory {
   id: string | number;

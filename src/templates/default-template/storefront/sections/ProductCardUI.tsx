@@ -1,14 +1,14 @@
 "use client";
 
-import React, { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { MinusIcon, PlusIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { buildProductPath } from "@/src/lib/site";
-import { useQuickView } from "./QuickViewContext";
-import { UIProduct } from "../../shared/catalog";
-import { Product, ProductOption } from "../../shared/product";
+import { useQuickView } from "@/src/storefront-core/QuickViewContext";
+import { UIProduct } from "@/src/storefront-core/catalog";
+import { Product, ProductOption } from "@/src/storefront-core/product";
 
 type CardProduct = UIProduct | Product;
 

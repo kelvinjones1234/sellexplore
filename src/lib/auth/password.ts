@@ -23,10 +23,6 @@ export async function verifyPassword(
   return Boolean(hash) && matches;
 }
 
-/** Standardized bcrypt helpers for non-password secrets. */
-export const hashSecret = hashPassword;
-export const verifySecret = verifyPassword;
-
 /** Non-reversible fingerprint of a user's password hash for JWT revocation checks. */
 export function passwordFingerprint(passwordHash: string): string {
   const key = deriveTokenKey("pwd-fp", getAuthSecret());

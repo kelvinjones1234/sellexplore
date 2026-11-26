@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PackageOpenIcon } from "@/src/components/icons";
-import { UIProduct } from "../../shared/catalog";
+import { UIProduct } from "@/src/storefront-core/catalog";
 import ProductCardUI from "../sections/ProductCardUI";
 import {
   gridColsClass,
@@ -11,20 +11,20 @@ import {
   resolveSpatialStyles,
   resolveTextStyles,
   resolveVerticalDisplacement,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useMediaQuery,
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
-import { BUILDER_CANVAS_WIDTH, DESIGN_WIDTH } from "../../shared/designConstants";
+} from "@/src/storefront-core/useScaledTextStyle";
+import { BUILDER_CANVAS_WIDTH, DESIGN_WIDTH } from "@/src/storefront-core/designConstants";
 import {
   DEFAULT_CATEGORY,
   DEFAULT_CATEGORY_PRODUCTS,
 } from "../../shared/categoryDetailDefaults";
-import { renderOverlay } from "../../shared/overlayPresets";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
 
 interface CategoryDetailUIProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

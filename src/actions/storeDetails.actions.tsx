@@ -298,30 +298,3 @@ export async function setStoreMaintenanceModeAction(
     return { success: false, error: errorMessage(error) };
   }
 }
-
-// ----------------------------------------------------------------------
-// SIDEBAR: Store name + logo (desktop sidebar and mobile menu)
-// ----------------------------------------------------------------------
-export interface DashboardStoreInfo {
-  storeName: string;
-  logo: string | null;
-}
-
-export async function getDashboardStoreInfoAction(): Promise<{
-  success: boolean;
-  store?: DashboardStoreInfo;
-  error?: string;
-}> {
-  try {
-    const store = await getAuthStore();
-    return {
-      success: true,
-      store: {
-        storeName: store.store_name,
-        logo: store.logo ?? null,
-      },
-    };
-  } catch (error: unknown) {
-    return { success: false, error: errorMessage(error) };
-  }
-}

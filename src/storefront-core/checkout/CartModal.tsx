@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2Icon, Loader2Icon, XIcon } from "@/src/components/icons";
 import { useCart, CartItem } from "@/src/context/CartContext";
 import { formatNaira } from "../product";
@@ -410,7 +410,6 @@ export default function CartModal({
                   onUpdateQuantity={updateQuantity}
                   onRemove={removeFromCart}
                   subtotal={subtotal}
-                  deliveryFee={deliveryFee}
                   discount={discount}
                   total={total}
                   couponCode={couponCode}

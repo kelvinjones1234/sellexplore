@@ -235,7 +235,6 @@ export interface CanvasNodeProps {
   maxWidth?: number;
   minFontScale?: number;
   maxFontScale?: number;
-  snapIncrement?: number;
   selectionPaddingX?: number;
   selectionPaddingY?: number;
   cornerMode?: "scale" | "resize";
@@ -264,7 +263,6 @@ export function CanvasNode({
   maxWidth,
   minFontScale = 0.4,
   maxFontScale = 3,
-  snapIncrement = 8,
   selectionPaddingX = 0,
   selectionPaddingY = 0,
   cornerMode = "scale",

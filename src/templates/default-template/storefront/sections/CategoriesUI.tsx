@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@/src/components/icons";
 import {
@@ -8,14 +8,14 @@ import {
   resolveTextStyles,
   paddingYClass,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
-import type { CategoryItem } from "../../shared/types";
+} from "@/src/storefront-core/useScaledTextStyle";
+import type { CategoryItem } from "@/src/storefront-core/types";
 
 /* =======================
    TYPES & MOCK DATA
@@ -63,7 +63,6 @@ export interface CategoriesUIProps {
   backgroundColor?: string;
 
   // Brand Customization Props
-  titleTextColor?: string;
   titleFontFamily?: string;
 
   itemTextColor?: string;
@@ -83,7 +82,6 @@ export default function CategoriesUI({
   paddingY = "normal",
   backgroundColor = "#ffffff",
 
-  titleTextColor,
   titleFontFamily,
 
   itemFontFamily,

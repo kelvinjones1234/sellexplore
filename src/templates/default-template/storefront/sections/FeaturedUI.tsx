@@ -4,19 +4,19 @@ import React, { useState } from "react";
 import { HeartIcon } from "@/src/components/icons";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import ProductCardUI from "./ProductCardUI";
-import { categoryFilterOptions, UIProduct, UICategory } from "../../shared/catalog";
+import { categoryFilterOptions, UIProduct, UICategory } from "@/src/storefront-core/catalog";
 import {
   resolveSpatialStyles,
   resolveTextStyles,
   gridColsClass,
   paddingYClass,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+} from "@/src/storefront-core/layoutUtils";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
+} from "@/src/storefront-core/useScaledTextStyle";
 
 const DEFAULT_CATEGORIES = [{ value: "all", label: "All Categories" }];
 
@@ -33,7 +33,6 @@ export interface FeaturedUIProps {
   backgroundColor?: string;
 
   // Customization Props
-  titleTextColor?: string;
   titleFontFamily?: string;
 
   accentColor?: string; // Maps to brand primary
@@ -53,7 +52,6 @@ export default function FeaturedUI({
   showCategoryFilter = true,
   backgroundColor = "#ffffff",
 
-  titleTextColor,
   titleFontFamily,
 
   accentColor,

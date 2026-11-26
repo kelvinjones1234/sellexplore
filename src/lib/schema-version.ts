@@ -21,7 +21,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   !Array.isArray(value) &&
   Object.getPrototypeOf(value) === Object.prototype;
 
-function withVersion<T>(value: T, version: number): T {
+function withVersion<T>(value: T, _version: number): T {
   return value;
 }
 

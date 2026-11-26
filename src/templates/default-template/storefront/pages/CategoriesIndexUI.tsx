@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PackageOpenIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import {
@@ -8,11 +8,11 @@ import {
   mapCategory,
   mapProduct,
   UIProduct,
-} from "../../shared/catalog";
+} from "@/src/storefront-core/catalog";
 import {
   PREVIEW_SAMPLE_CATEGORIES,
   PREVIEW_SAMPLE_PRODUCTS,
-} from "../../shared/previewSampleCatalog";
+} from "@/src/storefront-core/previewSampleCatalog";
 import ProductCardUI from "../sections/ProductCardUI";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
@@ -22,14 +22,14 @@ import {
   normalizeBackgroundAnimation,
   resolveSpatialStyles,
   resolveTextStyles,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
-import { renderOverlay } from "../../shared/overlayPresets";
+} from "@/src/storefront-core/useScaledTextStyle";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
 
 interface CategoriesIndexUIProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,29 +1,26 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { renderButtonIcon } from "../../shared/StorefrontIcon";
+import { renderButtonIcon } from "@/src/storefront-core/StorefrontIcon";
 import {
   resolveElementStyles,
   resolveFontScale,
   normalizeBackgroundAnimation,
   paddingYClass,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import {
   useMediaQuery,
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
+} from "@/src/storefront-core/useScaledTextStyle";
 import {
-  OVERLAY_PRESETS,
   renderOverlay,
   type OverlayType,
-} from "../../shared/overlayPresets";
-import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
-
-export { OVERLAY_PRESETS, type OverlayType };
+} from "@/src/storefront-core/overlayPresets";
+import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "@/src/storefront-core/designConstants";
 
 const ALIGN_MAP = {
   start: {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
 import type { InvoiceData } from './types';
 import { formatMoneyPdf, formatDateLong } from './format';

@@ -7,14 +7,12 @@
 
 "use server";
 
-import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
 import {
   listInvoicesForStore,
   loadInvoiceForSeller,
   deliverInvoiceEmail,
-  ensureInvoiceForOrder,
 } from "@/src/lib/invoices/invoice.service";
 import { revalidatePath } from "next/cache";
 import type { InvoiceListFilter } from "@/src/lib/invoices/invoice.service";
@@ -47,36 +45,6 @@ export async function getInvoiceDetailAction(invoiceId: string) {
       return { success: false as const, message: "Invoice not found." };
     }
     return { success: true as const, invoice };
-  } catch (error) {
-    return {
-      success: false as const,
-      message: errorMessage(error, "Failed to load invoice."),
-    };
-  }
-}
-
-/**
- * Sellers can reach an invoice by ORDER id (e.g. from the order detail page).
- * Ensures the canonical invoice exists on demand so legacy orders — created
- * before the invoice feature — get a document without any manual migration.
- */
-export async function ensureOrderInvoiceAction(orderId: string) {
-  try {
-    const storeId = await getAuthStoreId();
-    const order = await prisma.order.findFirst({
-      where: { id: orderId, storeId },
-      select: { id: true },
-    });
-    if (!order) {
-      return { success: false as const, message: "Order not found." };
-    }
-
-    const invoice = await ensureInvoiceForOrder(order.id);
-    const detail = await loadInvoiceForSeller(invoice.id, storeId);
-    if (!detail) {
-      return { success: false as const, message: "Invoice not found." };
-    }
-    return { success: true as const, invoice: detail };
   } catch (error) {
     return {
       success: false as const,

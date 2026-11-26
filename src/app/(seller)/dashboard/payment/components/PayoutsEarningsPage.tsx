@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   ArrowUpRightIcon,
   BanknoteIcon,
   CheckCircle2Icon,

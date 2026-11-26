@@ -1,18 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ShoppingCartIcon,
 } from "@/src/components/icons";
-import { Product } from "../../shared/product";
+import { Product } from "@/src/storefront-core/product";
 import ProductCardCanvas from "../sections/ProductCardCanvas";
 import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
 import EditableText from "@/src/builder/EditableText";
 import EditableButton from "@/src/builder/utils/EditableButton";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { gridColsClass, paddingYClass } from "../../shared/layoutUtils";
+import { gridColsClass, paddingYClass } from "@/src/storefront-core/layoutUtils";
 import type { StoreCatalogProduct } from "@/src/actions/storeCatalog.actions";
 
 const MOCK_PRODUCT: Product = {

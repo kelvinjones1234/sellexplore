@@ -20,7 +20,3 @@ export function getPlatformMode(): "demo" | "live" {
 export function isPlatformLive(): boolean {
   return getPlatformMode() === "live";
 }
-
-export function isPlatformDemo(): boolean {
-  return !isPlatformLive();
-}

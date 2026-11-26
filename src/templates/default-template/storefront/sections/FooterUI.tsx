@@ -11,11 +11,11 @@ import {
   resolveSpatialStyles,
   resolveTextStyles,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { DecoupledNode } from "../../shared/DecoupledNode";
-import { StorefrontIcon } from "../../shared/StorefrontIcon";
-import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
+import { StorefrontIcon } from "@/src/storefront-core/StorefrontIcon";
+import { useScaledTextStyle } from "@/src/storefront-core/useScaledTextStyle";
 
 /* =======================
    TYPES & DEFAULT PROPS

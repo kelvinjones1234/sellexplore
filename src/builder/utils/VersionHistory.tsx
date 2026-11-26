@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ClockIcon, RefreshCwIcon } from "@/src/components/icons";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import { useToast } from "@/src/context/ToastContext";

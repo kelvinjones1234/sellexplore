@@ -53,11 +53,6 @@ export const HOME_SECTIONS: SectionDef[] = [
   },
 ];
 
-export const DEFAULT_HOME_ORDER = [...DEFAULT_HOME_SECTIONS];
-
-export const homeSectionLabel = (id: string): string =>
-  HOME_SECTIONS.find((section) => section.id === id)?.label ?? id;
-
 /**
  * The default layout AST saved for a fresh store. Each page resolves its own
  * layout from the store's `pages[].layout`; when none exists the storefront

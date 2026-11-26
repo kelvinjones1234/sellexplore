@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { CheckIcon, RefreshCwIcon } from "@/src/components/icons";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";

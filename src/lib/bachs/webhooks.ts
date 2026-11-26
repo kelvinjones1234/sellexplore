@@ -5,7 +5,6 @@
 
 import { createHmac } from "crypto";
 import { safeCompareSecret } from "@/src/lib/auth/tokens";
-import type { BachsWebhookEvent } from "./types";
 
 const DEFAULT_TOLERANCE_SECONDS = 300;
 
@@ -110,30 +109,4 @@ export function verifyBachsWebhookSignature(
   }
 
   return { valid: false, reason: "signature_mismatch" };
-}
-
-export function constructBachsWebhookEvent(
-  rawBody: string,
-  headers: Headers,
-): BachsWebhookEvent {
-  const verification = verifyBachsWebhookSignature(rawBody, headers);
-  if (!verification.valid) {
-    throw new Error(`Invalid Bachs webhook signature (${verification.reason ?? "invalid"}).`);
-  }
-
-  const parsed = JSON.parse(rawBody) as Partial<BachsWebhookEvent>;
-  if (!parsed || typeof parsed.id !== "string" || typeof parsed.type !== "string") {
-    throw new Error("Invalid Bachs webhook event payload.");
-  }
-
-  return {
-    id: parsed.id,
-    type: parsed.type,
-    account: typeof parsed.account === "string" ? parsed.account : null,
-    created_at: parsed.created_at,
-    data:
-      parsed.data && typeof parsed.data === "object"
-        ? parsed.data
-        : ({} as Record<string, unknown>),
-  };
 }

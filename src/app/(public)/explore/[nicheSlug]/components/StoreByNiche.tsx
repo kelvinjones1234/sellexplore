@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { ArrowRightIcon, MapPinIcon, SearchIcon, ShoppingBagIcon, StoreIcon } from "@/src/components/icons";
 import Link from "next/link";
 import { getStoreUrl } from "@/src/lib/site";

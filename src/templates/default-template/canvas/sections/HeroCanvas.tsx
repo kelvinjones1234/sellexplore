@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
 import EditableText from "@/src/builder/EditableText";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
@@ -9,13 +9,13 @@ import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
 import {
   normalizeBackgroundAnimation,
   paddingYClass,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import {
   renderOverlay,
   type OverlayType,
-} from "../../shared/overlayPresets";
+} from "@/src/storefront-core/overlayPresets";
 import { PublicHeroProps } from "../../storefront/sections/HeroUI";
-import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "../../shared/designConstants";
+import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "@/src/storefront-core/designConstants";
 
 
 const ALIGN_MAP = {
@@ -107,14 +107,6 @@ const HeroCanvas = ({
   const storeProps = useBuilderStore(
     (state) => state.sectionProps[sectionId] || EMPTY_PROPS,
   );
-  const setSelectedSectionId = useBuilderStore(
-    (state) => state.setSelectedSectionId,
-  );
-  const selectedSectionId = useBuilderStore((state) => state.selectedSectionId);
-  const setSelectedBlockId = useBuilderStore(
-    (state) => state.setSelectedBlockId,
-  );
-  const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
   const buttonBackgrounds = useBuilderStore((state) => state.buttonBackgrounds);
 
   // Position parsing identical to UI

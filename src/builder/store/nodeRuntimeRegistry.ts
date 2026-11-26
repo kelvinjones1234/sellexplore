@@ -1,5 +1,3 @@
-import type React from "react";
-
 export type RuntimeListener = () => void;
 
 export interface EffectiveNodeMetrics {
@@ -28,9 +26,7 @@ export interface EffectiveNodeMetrics {
   rect: { x: number; y: number; width: number; height: number };
 }
 
-const formatCache = new Map<string, string[]>();
 const metricsCache = new Map<string, EffectiveNodeMetrics>();
-const formatListeners = new Set<RuntimeListener>();
 const metricsListeners = new Set<RuntimeListener>();
 
 function sameArray(a: string[], b: string[]): boolean {
@@ -91,24 +87,6 @@ export function cssColorToHex(color: string | undefined, fallback = "#000000"): 
     return `#${toHex(rgbMatch[1])}${toHex(rgbMatch[2])}${toHex(rgbMatch[3])}`.toUpperCase();
   }
   return fallback;
-}
-
-export function setEffectiveFormats(id: string, formats: string[]): void {
-  const prev = formatCache.get(id);
-  if (prev && sameArray(prev, formats)) return;
-  formatCache.set(id, formats);
-  for (const l of formatListeners) l();
-}
-
-export function getEffectiveFormats(id: string): string[] {
-  return formatCache.get(id) ?? [];
-}
-
-export function subscribeEffectiveFormats(listener: RuntimeListener): () => void {
-  formatListeners.add(listener);
-  return () => {
-    formatListeners.delete(listener);
-  };
 }
 
 export function setNodeRuntimeMetrics(

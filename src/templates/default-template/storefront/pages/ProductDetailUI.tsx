@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -13,7 +13,7 @@ import {
 import { useCart } from "@/src/context/CartContext";
 import { getProductUrl } from "@/src/lib/site";
 import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
-import { formatNaira, Product } from "../../shared/product";
+import { formatNaira, Product } from "@/src/storefront-core/product";
 import {
   gridColsClass,
   LayoutShape,
@@ -21,16 +21,16 @@ import {
   paddingYClass,
   resolveSpatialStyles,
   resolveTextStyles,
-} from "../../shared/layoutUtils";
-import { DecoupledNode } from "../../shared/DecoupledNode";
-import { renderButtonIcon } from "../../shared/StorefrontIcon";
+} from "@/src/storefront-core/layoutUtils";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
+import { renderButtonIcon } from "@/src/storefront-core/StorefrontIcon";
 import {
   useMediaQuery,
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
+} from "@/src/storefront-core/useScaledTextStyle";
 import ProductCardUI from "../sections/ProductCardUI";
-import OptionModal from "../sections/OptionModal";
+import OptionModal from "@/src/storefront-core/OptionModal";
 
 interface ProductDetailUIProps {
   storeData?: { slug?: string; store_name?: string };

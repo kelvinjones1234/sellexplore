@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ChevronDownIcon, HeartIcon } from "@/src/components/icons";
 import ProductCardCanvas, { type CanvasCardProduct } from "./ProductCardCanvas";
 import EditableText from "@/src/builder/EditableText";
 import CanvasSectionWrapper from "@/src/builder/CanvasSectionWrapper";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { gridColsClass, paddingYClass } from "../../shared/layoutUtils";
-import { mapCategory, mapProduct, categoryFilterOptions } from "../../shared/catalog";
+import { gridColsClass, paddingYClass } from "@/src/storefront-core/layoutUtils";
+import { mapCategory, mapProduct, categoryFilterOptions } from "@/src/storefront-core/catalog";
 
 // --- TYPES & MOCK DATA ---
 interface MockProduct {

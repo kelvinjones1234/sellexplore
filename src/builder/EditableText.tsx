@@ -4,7 +4,6 @@ import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
   cssColorToHex,
   deriveStyleFormats,
-  setEffectiveFormats,
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/nodeRuntimeRegistry";
 import { CanvasNode, CanvasNodeProps } from "./CanvasNode";
@@ -164,7 +163,6 @@ export default function EditableText({
   const visibleRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    setEffectiveFormats(id, effectiveFormats);
     const el = visibleRef.current;
     const cs = el ? getComputedStyle(el) : null;
     const computedSize = cs ? parseFloat(cs.fontSize) : baseFontSize ?? 16;
@@ -402,7 +400,7 @@ export default function EditableText({
       style={nodeWrapperStyle}
       {...canvasProps}
     >
-      {({ fontScale, isSelected }) => {
+      {({ fontScale }) => {
         const computedFontSize =
           fontScale !== 1 && baseFontSize != null
             ? `${baseFontSize * fontScale}px`

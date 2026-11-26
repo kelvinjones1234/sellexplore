@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MenuIcon, SearchIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { useCartDrawer } from "../sections/CartDrawerContext";
+import { useCartDrawer } from "@/src/storefront-core/CartDrawerContext";
 
 // ── TYPES & INTERFACES ──
 export interface NavItem {

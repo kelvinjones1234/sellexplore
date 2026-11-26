@@ -59,9 +59,6 @@ const DEFAULT_BRAND = DEFAULT_MANIFEST.brandDefaults;
  * sections in this order (or the seller's saved pageSections order) by
  * looking each id up in their section registry.
  */
-export const DEFAULT_HOME_SECTIONS: string[] =
-  DEFAULT_MANIFEST.defaultSections.home || [];
-
 const DEFAULT_PAGE_SECTIONS: Record<string, string[]> = {
   ...DEFAULT_MANIFEST.defaultSections,
 };

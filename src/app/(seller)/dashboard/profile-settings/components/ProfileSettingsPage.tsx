@@ -6,16 +6,13 @@ import { useSession } from "next-auth/react";
 import {
   AlertCircleIcon,
   ArrowRightIcon,
-  BellIcon,
   CheckIcon,
   ChevronDownIcon,
   EyeIcon,
   EyeOffIcon,
   RocketIcon,
   SettingsIcon,
-  ShieldIcon,
   StoreIcon,
-  UserIcon,
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelTextarea from "@/src/components/FloatingLabelTextarea";
@@ -71,7 +68,6 @@ const Toggle = ({
 
 const Section = ({
   id,
-  icon: Icon,
   title,
   subtitle,
   isOpen,
@@ -79,7 +75,6 @@ const Section = ({
   children,
 }: {
   id: string;
-  icon: typeof UserIcon;
   title: string;
   subtitle: string;
   isOpen: boolean;
@@ -351,9 +346,6 @@ export default function ProfileSettingsPage({
     );
   }
 
-  const initials =
-    `${profile.firstName?.[0] ?? ""}${profile.lastName?.[0] ?? ""}`.toUpperCase() ||
-    "U";
   const displayName =
     `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim() ||
     "Your account";
@@ -375,7 +367,6 @@ export default function ProfileSettingsPage({
         <div className="lg:col-span-8 space-y-4">
           <Section
             id="info"
-            icon={UserIcon}
             title="Personal information"
             subtitle="Your name and bio shown on your seller profile"
             isOpen={openSections === "info"}
@@ -429,7 +420,6 @@ export default function ProfileSettingsPage({
 
           <Section
             id="security"
-            icon={ShieldIcon}
             title="Password & security"
             subtitle="Update your password to keep your account protected"
             isOpen={openSections === "security"}
@@ -526,7 +516,6 @@ export default function ProfileSettingsPage({
 
           <Section
             id="notifications"
-            icon={BellIcon}
             title="Notifications"
             subtitle={`${enabledNotifCount} of ${NOTIFICATION_KEYS.length} alerts enabled`}
             isOpen={openSections === "notifications"}

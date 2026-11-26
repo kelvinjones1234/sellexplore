@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,14 +9,12 @@ import {
   ArrowUpRightIcon,
   CheckIcon,
   ChevronDownIcon,
-  CopyIcon,
   LayersIcon,
   MailIcon,
   SettingsIcon,
 } from "@/src/components/icons";
 import PageLoader from "@/src/components/PageLoader";
 import DashboardPageHeader from "../../../components/DashboardPageHeader";
-import { getStoreDomain, getStoreUrl } from "@/src/lib/site";
 import {
   getSetupProgressAction,
   markCommunityJoinedAction,
@@ -111,7 +109,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
     initialData ?? null,
   );
   const [communityJoining, setCommunityJoining] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [isChecklistOpen, setIsChecklistOpen] = useState(true);
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
@@ -177,16 +174,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
       console.error("Failed to join community", err);
     } finally {
       setCommunityJoining(false);
-    }
-  };
-
-  const handleCopyStoreLink = async (slug: string) => {
-    try {
-      await navigator.clipboard.writeText(getStoreUrl(slug));
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy store link", err);
     }
   };
 
@@ -279,7 +266,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
   const progressPercentage = data.progress_percentage;
   const remainingSteps = Math.max(0, totalSteps - completedCount);
   const isAllComplete = completedCount >= totalSteps;
-  const isReadyToSell = data.product_uploaded && data.identity_verified;
 
   const nextStepItem =
     setupItems.find(

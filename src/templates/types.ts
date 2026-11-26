@@ -247,18 +247,3 @@ export interface TemplateCanvasBundle {
   pages: Record<StandardPageKey, React.ComponentType>;
   sections: Record<string, React.ComponentType<never>>;
 }
-
-export interface TemplateDefinition {
-  id: string;
-  name: string;
-  description: string;
-  version?: number;
-  previewImage?: string;
-  config: TemplateConfigShape;
-  canvas: {
-    layout: React.ComponentType<CanvasLayoutProps>;
-    pages: Record<StandardPageKey, React.ComponentType>;
-    sections: Record<string, React.ComponentType<never>>;
-  };
-  storefront: TemplateStorefrontBundle;
-}

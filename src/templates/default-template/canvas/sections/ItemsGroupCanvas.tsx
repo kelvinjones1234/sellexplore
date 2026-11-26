@@ -8,10 +8,10 @@ import EditableIcon from "@/src/builder/EditableIcon";
 import {
   normalizeBackgroundAnimation,
   paddingYClass,
-} from "../../shared/layoutUtils";
-import { renderOverlay } from "../../shared/overlayPresets";
-import { mapProduct } from "../../shared/catalog";
-import type { CardItem } from "../../shared/types";
+} from "@/src/storefront-core/layoutUtils";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
+import { mapProduct } from "@/src/storefront-core/catalog";
+import type { CardItem } from "@/src/storefront-core/types";
 
 /* =======================
    TYPES & INTERFACES 
@@ -119,13 +119,11 @@ const ItemsGroupCanvas = ({
 const Card = ({ 
   id,
   item, 
-  isSmall, 
   isMedium, 
   isLarge 
 }: { 
   id: string;
   item: CardItem; 
-  isSmall?: boolean; 
   isMedium?: boolean; 
   isLarge?: boolean; 
 }) => {

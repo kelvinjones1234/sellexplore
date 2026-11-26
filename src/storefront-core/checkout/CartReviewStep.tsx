@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { ArrowRightIcon, MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import { CalculatedCartItem, CouponData } from "./types";
@@ -11,7 +10,6 @@ interface CartReviewStepProps {
   onUpdateQuantity: (cartItemId: string, newQuantity: number) => void;
   onRemove: (cartItemId: string) => void;
   subtotal: number;
-  deliveryFee: number;
   discount: number;
   total: number;
   couponCode: string;
@@ -28,7 +26,6 @@ export default function CartReviewStep({
   onUpdateQuantity,
   onRemove,
   subtotal,
-  deliveryFee,
   discount,
   total,
   couponCode,

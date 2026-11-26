@@ -68,11 +68,6 @@ export function resolveStorefrontPath(basePath: string, pathname: string): strin
   return normalized === "/" ? cleanBase : `${cleanBase}${normalized}`;
 }
 
-/** Base domain (the apex domain, no subdomain). */
-export function getApexDomain(): string {
-  return SITE_DOMAIN;
-}
-
 /** Full URL for the apex platform domain (used for dashboard onboarding redirects). */
 export function getApexUrl(): string {
   const configured = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");

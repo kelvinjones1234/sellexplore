@@ -4,7 +4,6 @@ import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
   cssColorToHex,
   deriveStyleFormats,
-  setEffectiveFormats,
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/nodeRuntimeRegistry";
 import { getIconComponent } from "@/src/builder/iconRegistry";
@@ -142,7 +141,6 @@ export default function EditableButton({
   const visibleRef = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
-    setEffectiveFormats(id, effectiveFormats);
     const el = visibleRef.current?.closest("[data-layout-node]") as HTMLElement | null;
     const cs = el ? getComputedStyle(el) : null;
     const computedSize = cs ? parseFloat(cs.fontSize) : baseFontSize ?? 16;

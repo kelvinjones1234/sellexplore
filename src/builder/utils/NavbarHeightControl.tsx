@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { MinusIcon, PlusIcon } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {

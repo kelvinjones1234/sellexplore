@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import { ArrowRightIcon, MapPinIcon, ShoppingBagIcon, StoreIcon } from "@/src/components/icons";
 import type { ExploreStore } from "@/src/actions/explore.actions";

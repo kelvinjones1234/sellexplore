@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeftIcon,
   LayoutTemplateIcon,
-  Loader2Icon,
   PaletteIcon,
   SearchIcon,
   XIcon,

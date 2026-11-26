@@ -33,12 +33,6 @@ export interface DeliveryForm {
   deliveryAreaId: string;
 }
 
-export interface FormData {
-  customer: CustomerForm;
-  delivery: DeliveryForm;
-  orderNotes: string;
-}
-
 export interface OrderItemInput {
   id: string;
   option?: string;

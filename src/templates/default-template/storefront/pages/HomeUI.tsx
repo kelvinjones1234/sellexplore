@@ -10,13 +10,13 @@ import {
   mapProduct,
   toBanner,
   UIProduct,
-} from "../../shared/catalog";
+} from "@/src/storefront-core/catalog";
 import {
   PREVIEW_SAMPLE_CATEGORIES,
   PREVIEW_SAMPLE_HOT_DEALS,
   PREVIEW_SAMPLE_PRODUCTS,
   PREVIEW_SAMPLE_RECENT,
-} from "../../shared/previewSampleCatalog";
+} from "@/src/storefront-core/previewSampleCatalog";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 import { DEFAULT_HOME_SECTIONS } from "../../config";
 
@@ -249,7 +249,6 @@ export default function HomeUI({
           paddingY={featuredProps.paddingY}
           showCategoryFilter={featuredProps.showCategoryFilter}
           backgroundColor={featuredProps.backgroundColor}
-          titleTextColor={textColor["featured-1-title"]}
           titleFontFamily={fontFamily["featured-1-title"]}
           accentColor={primaryColor}
         />
@@ -278,7 +277,6 @@ export default function HomeUI({
           categories={categories}
           paddingY={categoriesProps.paddingY}
           backgroundColor={categoriesProps.backgroundColor}
-          titleTextColor={textColor["categories-1-title"]}
           titleFontFamily={fontFamily["categories-1-title"]}
           itemTextColor={textColor["categories-1-items"]}
           itemFontFamily={fontFamily["categories-1-items"]}

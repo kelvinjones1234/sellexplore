@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
   CONTENT_FRAME_WIDTH,

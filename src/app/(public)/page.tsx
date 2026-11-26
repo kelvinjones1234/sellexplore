@@ -1,4 +1,3 @@
-import React from "react";
 import HeroSection from "./components/HeroSection";
 import Pricing from "./components/Pricing";
 import FaqSection from "./components/FaqSection";

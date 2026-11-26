@@ -7,18 +7,18 @@ import {
   normalizeBackgroundAnimation,
   paddingYClass,
   resolveElementStyles,
-} from "../../shared/layoutUtils";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+} from "@/src/storefront-core/layoutUtils";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
+} from "@/src/storefront-core/useScaledTextStyle";
 import {
   ABOUT_MASONRY_IMAGES,
   DEFAULT_ABOUT_HERO_IMAGE,
   resolveAboutDefaults,
 } from "../../shared/aboutDefaults";
-import { renderOverlay } from "../../shared/overlayPresets";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
 
 interface AboutUIProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

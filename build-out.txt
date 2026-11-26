@@ -1,6 +1,0 @@
-▲ Next.js 16.2.12 (Turbopack)
-- Environments: .env
-
-  Creating an optimized production build ...
-✓ Compiled successfully in 50s
-  Running TypeScript ...

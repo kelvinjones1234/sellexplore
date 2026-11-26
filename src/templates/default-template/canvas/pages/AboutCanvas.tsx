@@ -9,12 +9,12 @@ import {
   DEFAULT_ABOUT_HERO_IMAGE,
   resolveAboutDefaults,
 } from "../../shared/aboutDefaults";
-import { renderOverlay } from "../../shared/overlayPresets";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
 import {
   masonryColsClass,
   normalizeBackgroundAnimation,
   paddingYClass,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 
 const EMPTY_PROPS: Record<string, unknown> = {};
 

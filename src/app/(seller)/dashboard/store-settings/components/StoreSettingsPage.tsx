@@ -9,7 +9,6 @@ import React, {
 import Link from "next/link";
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   CameraIcon,
   CheckIcon,
   ChevronRightIcon,

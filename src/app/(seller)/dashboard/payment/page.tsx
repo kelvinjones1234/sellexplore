@@ -1,4 +1,3 @@
-import React from "react";
 import PayoutsEarningsPage from "./components/PayoutsEarningsPage";
 
 export const dynamic = "force-dynamic";

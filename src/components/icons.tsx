@@ -95,17 +95,6 @@ export const UserIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
-export const UserPlusIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M10 11.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Zm-5.98 8.46c-.76 0-1.32-.68-1.12-1.42C3.74 15.42 6.6 13.5 10 13.5c3.4 0 6.26 1.92 7.1 5.04.2.74-.36 1.42-1.12 1.42H4.02ZM19 7.25a.9.9 0 0 1 .9.9v2.1h2.1a.9.9 0 1 1 0 1.8h-2.1v2.1a.9.9 0 1 1-1.8 0v-2.1H16a.9.9 0 1 1 0-1.8h2.1v-2.1a.9.9 0 0 1 .9-.9Z"
-      fill="currentColor"
-    />
-  </SoftIcon>
-);
-
 /* ============================================================================
    COMMERCE, DASHBOARD & NAVIGATION SILHOUETTES
    ============================================================================ */
@@ -702,21 +691,6 @@ export const ImageIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
-export const ImagePlusIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    {/* Notched rounded image frame with sun & mountain cutouts */}
-    <path
-      fillRule="evenodd"
-      clipRule="evenodd"
-      d="M6.25 3H12.75C13.3 3 13.75 3.45 13.75 4V7.25C13.75 8.91 15.09 10.25 16.75 10.25H20C20.55 10.25 21 10.7 21 11.25V17.75C21 19.82 19.32 21.5 17.25 21.5H6.25C4.18 21.5 2.5 19.82 2.5 17.75V6.75C2.5 4.68 4.18 3 6.25 3ZM8 6.75C7.0335 6.75 6.25 7.5335 6.25 8.5C6.25 9.4665 7.0335 10.25 8 10.25C8.9665 10.25 9.75 9.4665 9.75 8.5C9.75 7.5335 8.9665 6.75 8 6.75ZM5.2 17.8H18.3C18.9 17.8 19.25 17.12 18.9 16.63L15.45 11.95C15.05 11.4 14.23 11.4 13.83 11.95L11.4 15.25L9.82 13.45C9.41 12.97 8.66 12.99 8.28 13.49L4.62 16.64C4.27 17.13 4.61 17.8 5.2 17.8Z"
-      fill="currentColor"
-    />
-    {/* Bold rounded plus badge in top-right notch */}
-    <rect x="17.5" y="1.75" width="2.4" height="7" rx="1.2" fill="currentColor" />
-    <rect x="15.2" y="4.05" width="7" height="2.4" rx="1.2" fill="currentColor" />
-  </SoftIcon>
-);
-
 export const FilmIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <path
@@ -747,28 +721,6 @@ export const SmartphoneIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
-export const PaintBucketIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    {/* Bucket body */}
-    <path
-      d="M11.65 4.35L17.95 10.65C18.92 11.62 18.92 13.18 17.95 14.15L13.15 18.95C11.98 20.12 10.08 20.12 8.91 18.95L3.65 13.69C2.48 12.52 2.48 10.62 3.65 9.45L9.15 3.95C9.84 3.26 10.96 3.44 11.65 4.35Z"
-      fill="currentColor"
-    />
-    {/* Top handle */}
-    <path
-      d="M8.5 5.5L6.2 3.2"
-      stroke="currentColor"
-      strokeWidth={2.4}
-      strokeLinecap="round"
-    />
-    {/* Falling paint droplet */}
-    <path
-      d="M20.2 15.2C19.2 16.65 18.45 17.9 18.45 19.05C18.45 20.02 19.23 20.8 20.2 20.8C21.17 20.8 21.95 20.02 21.95 19.05C21.95 17.9 21.2 16.65 20.2 15.2Z"
-      fill="currentColor"
-    />
-  </SoftIcon>
-);
-
 export const PaletteIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <path
@@ -786,13 +738,6 @@ export const PlayIcon = (props: IconProps) => (
       d="M6.5 5.15C6.5 3.96 7.82 3.24 8.83 3.88L19.63 10.73C20.56 11.32 20.56 12.68 19.63 13.27L8.83 20.12C7.82 20.76 6.5 20.04 6.5 18.85V5.15Z"
       fill="currentColor"
     />
-  </SoftIcon>
-);
-
-export const PauseIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <rect x="5.5" y="4" width="4.75" height="16" rx="2.2" fill="currentColor" />
-    <rect x="13.75" y="4" width="4.75" height="16" rx="2.2" fill="currentColor" />
   </SoftIcon>
 );
 
@@ -825,12 +770,6 @@ export const TwitterIcon = (props: IconProps) => (
       d="M22.2 5.65C21.45 5.98 20.64 6.2 19.8 6.3C20.66 5.79 21.33 4.97 21.64 4C20.83 4.48 19.93 4.82 18.98 5.01C18.21 4.19 17.12 3.68 15.91 3.68C13.59 3.68 11.71 5.56 11.71 7.88C11.71 8.21 11.75 8.53 11.82 8.84C8.33 8.67 5.24 6.99 3.17 4.45C2.81 5.07 2.6 5.79 2.6 6.56C2.6 8.02 3.34 9.31 4.47 10.06C3.79 10.04 3.14 9.85 2.57 9.53V9.58C2.57 11.62 4.02 13.32 5.94 13.7C5.59 13.8 5.22 13.85 4.84 13.85C4.57 13.85 4.31 13.82 4.05 13.77C4.58 15.44 6.13 16.66 7.97 16.69C6.53 17.82 4.72 18.49 2.75 18.49C2.41 18.49 2.08 18.47 1.75 18.43C3.61 19.62 5.82 20.32 8.19 20.32C15.9 20.32 20.12 13.93 20.12 8.39C20.12 8.21 20.12 8.03 20.11 7.85C20.93 7.26 21.64 6.51 22.2 5.65Z"
       fill="currentColor"
     />
-  </SoftIcon>
-);
-
-export const SquareIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <rect x="3" y="3" width="18" height="18" rx="4.2" fill="currentColor" />
   </SoftIcon>
 );
 
@@ -930,22 +869,6 @@ export const ArrowDownLeftIcon = (props: IconProps) => (
     >
       <path d="M16.5 17H7V7.5" />
       <path d="M17 7L7 17" />
-    </g>
-  </SoftIcon>
-);
-
-export const ArrowUpDownIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <g
-      stroke="currentColor"
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20.5 16L17 19.5L13.5 16" />
-      <line x1="17" y1="19.5" x2="17" y2="4.5" />
-      <path d="M3.5 8L7 4.5L10.5 8" />
-      <line x1="7" y1="4.5" x2="7" y2="19.5" />
     </g>
   </SoftIcon>
 );
@@ -1239,54 +1162,6 @@ export const CaseSensitiveIcon = (props: IconProps) => (
       <circle cx="17.5" cy="13" r="3.25" />
       <line x1="20.75" y1="9" x2="20.75" y2="16.5" />
     </g>
-  </SoftIcon>
-);
-
-export const SpaceIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <path
-      d="M21 15.5V17.25C21 18.08 20.33 18.75 19.5 18.75H4.5C3.67 18.75 3 18.08 3 17.25V15.5"
-      stroke="currentColor"
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </SoftIcon>
-);
-
-export const ListChecksIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    {/* Rounded check marks */}
-    <g
-      stroke="currentColor"
-      strokeWidth={2.3}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M3 6.25L4.75 8L8 4.75" />
-      <path d="M3 12.25L4.75 14L8 10.75" />
-      <path d="M3 18.25L4.75 20L8 16.75" />
-    </g>
-    {/* Plump pill bars */}
-    <rect x="11" y="5.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
-    <rect x="11" y="11.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
-    <rect x="11" y="17.2" width="10" height="2.4" rx="1.2" fill="currentColor" />
-  </SoftIcon>
-);
-
-export const FingerprintIcon = (props: IconProps) => (
-  <SoftIcon {...props}>
-    <g
-      stroke="currentColor"
-      strokeWidth={2.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 21C11 18 10.5 15 10.5 12A1.5 1.5 0 0 1 13.5 12C13.5 14 13.7 16.2 14.5 18.2" />
-      <path d="M7 19C6 16 5.5 12 5.5 9A6.5 6.5 0 0 1 18.5 9" />
-      <path d="M3.75 16.5C3.15 14.2 3 11.4 3 9A9 9 0 0 1 19 3.5" />
-    </g>
-    <circle cx="12" cy="9" r="1.4" fill="currentColor" />
   </SoftIcon>
 );
 

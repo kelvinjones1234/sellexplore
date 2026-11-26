@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { PackageOpenIcon } from "@/src/components/icons";
 import ProductCardCanvas, {
   CanvasCardProduct,
@@ -12,9 +11,9 @@ import {
   DEFAULT_CATEGORY,
   DEFAULT_CATEGORY_PRODUCTS,
 } from "../../shared/categoryDetailDefaults";
-import { gridColsClass } from "../../shared/layoutUtils";
-import { renderOverlay } from "../../shared/overlayPresets";
-import { mapProduct } from "../../shared/catalog";
+import { gridColsClass } from "@/src/storefront-core/layoutUtils";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
+import { mapProduct } from "@/src/storefront-core/catalog";
 
 const EMPTY_PROPS: Record<string, unknown> = {};
 

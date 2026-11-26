@@ -22,62 +22,8 @@ export function useIsClient() {
   );
 }
 
-// Shared form control styles bound strictly to --dash-* tokens
-export const dashInputClass =
-  "w-full h-10 px-3 rounded-[10px] bg-[var(--dash-surface-subtle)] focus:bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--dash-brand)]/15 text-[16px] sm:text-[14px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] transition-[background-color,border-color,box-shadow] duration-150 disabled:opacity-60 disabled:cursor-not-allowed";
-
-export const dashTextareaClass =
-  "w-full px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] focus:bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:outline-none focus:ring-2 focus:ring-[var(--dash-brand)]/15 text-[16px] sm:text-[14px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] transition-[background-color,border-color,box-shadow] duration-150 resize-none disabled:opacity-60 disabled:cursor-not-allowed";
-
 export const dashCheckboxClass =
   "h-4 w-4 rounded-[4px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] accent-[var(--dash-brand)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-1";
-
-interface DashFieldProps {
-  label: string;
-  htmlFor?: string;
-  meta?: React.ReactNode;
-  hint?: string;
-  error?: string | null;
-  required?: boolean;
-  children: React.ReactNode;
-}
-
-export const DashField: React.FC<DashFieldProps> = ({
-  label,
-  htmlFor,
-  meta,
-  hint,
-  error,
-  required,
-  children,
-}) => (
-  <div className="space-y-1.5">
-    <div className="flex items-center justify-between gap-2">
-      <label
-        htmlFor={htmlFor}
-        className="text-[12.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink-secondary)]"
-      >
-        {label}
-        {required && (
-          <span className="text-[var(--dash-brand)] ml-0.5" aria-hidden="true">
-            *
-          </span>
-        )}
-      </label>
-      {meta && (
-        <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
-          {meta}
-        </span>
-      )}
-    </div>
-    {children}
-    {error ? (
-      <p className="text-[12px] text-[var(--dash-danger)]">{error}</p>
-    ) : hint ? (
-      <p className="text-[12px] text-[var(--dash-ink-tertiary)]">{hint}</p>
-    ) : null}
-  </div>
-);
 
 interface DashSwitchProps {
   checked: boolean;

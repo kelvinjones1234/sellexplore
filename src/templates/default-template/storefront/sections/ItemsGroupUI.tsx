@@ -8,16 +8,16 @@ import {
   normalizeBackgroundAnimation,
   paddingYClass,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
-import { DecoupledNode } from "../../shared/DecoupledNode";
-import { StorefrontIcon } from "../../shared/StorefrontIcon";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
+import { StorefrontIcon } from "@/src/storefront-core/StorefrontIcon";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
-import { renderOverlay } from "../../shared/overlayPresets";
-import type { CardItem } from "../../shared/types";
+} from "@/src/storefront-core/useScaledTextStyle";
+import { renderOverlay } from "@/src/storefront-core/overlayPresets";
+import type { CardItem } from "@/src/storefront-core/types";
 
 /* =======================
    TYPES & INTERFACES

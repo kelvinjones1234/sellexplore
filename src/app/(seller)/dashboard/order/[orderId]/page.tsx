@@ -1,4 +1,3 @@
-import React from "react";
 import OrderDetailView from "./components/OrderDetailPage";
 
 interface OrderDetailPageProps {

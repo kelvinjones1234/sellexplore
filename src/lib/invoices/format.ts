@@ -29,19 +29,6 @@ export function formatMoney(
   return `${symbol}${formatted}`;
 }
 
-/** Whole-naira display (no decimals) used in compact table cells. */
-export function formatMoneyCompact(
-  value: string | number,
-  currency = "NGN",
-): string {
-  const numeric = typeof value === "string" ? Number(value) : value;
-  if (!Number.isFinite(numeric)) return `${currency} 0`;
-  const symbol = CURRENCY_SYMBOLS[currency] ?? `${currency} `;
-  return `${symbol}${numeric.toLocaleString("en-NG", {
-    maximumFractionDigits: 0,
-  })}`;
-}
-
 /**
  * PDF-safe money formatting. The PDF renderer uses built-in WinAnsi fonts that
  * cannot encode the Naira glyph (₦, U+20A6), so amounts are rendered with the
@@ -65,24 +52,5 @@ export function formatDateLong(value: string | Date): string {
     year: "numeric",
     month: "long",
     day: "numeric",
-  });
-}
-
-export function formatDateShort(value: string | Date): string {
-  return new Date(value).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-export function formatDateTime(value: string | Date): string {
-  return new Date(value).toLocaleString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
   });
 }

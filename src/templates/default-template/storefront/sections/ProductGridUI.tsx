@@ -2,19 +2,19 @@
 
 import React from "react";
 import { PackageOpenIcon } from "@/src/components/icons";
-import { UIProduct } from "../../shared/catalog";
+import { UIProduct } from "@/src/storefront-core/catalog";
 import {
   gridColsClass,
   paddingYClass,
   resolveSpatialStyles,
   resolveTextStyles,
   MobileLayoutStyles,
-} from "../../shared/layoutUtils";
-import { DecoupledNode } from "../../shared/DecoupledNode";
+} from "@/src/storefront-core/layoutUtils";
+import { DecoupledNode } from "@/src/storefront-core/DecoupledNode";
 import {
   useResolvedContent,
   useScaledTextStyle,
-} from "../../shared/useScaledTextStyle";
+} from "@/src/storefront-core/useScaledTextStyle";
 import ProductCardUI from "./ProductCardUI";
 
 interface ProductGridUIProps {

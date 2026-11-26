@@ -1,5 +1,3 @@
-import type { Prisma } from "@prisma/client";
-
 export interface OrderCustomer {
   id: string;
   name: string;
@@ -76,30 +74,3 @@ export interface Customer {
   purchases: number;
   volume: number;
 }
-
-/**
- * The exact shape of the order returned by getOrderByIdAction — used by the
- * detail serializer so the invoice relation is included in the payload.
- */
-export type OrderWithRelations = Prisma.OrderGetPayload<{
-  include: {
-    customer: true;
-    deliveryArea: true;
-    coupon: { select: { id: true; code: true } };
-    items: {
-      include: {
-        product: {
-          select: {
-            id: true;
-            name: true;
-            price: true;
-            discountPrice: true;
-            images: true;
-          };
-        };
-      };
-    };
-    payment: true;
-    invoice: { select: { id: true; number: true; status: true } };
-  };
-}>;

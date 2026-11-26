@@ -6,7 +6,7 @@
 // (mirrors shared/aboutDefaults.ts). Kept free of "use client"/"use server" so
 // either environment can import it.
 
-import type { UIProduct } from "./types";
+import type { UIProduct } from "@/src/storefront-core/types";
 
 export interface CategoryDetailDefaultCategory {
   name: string;

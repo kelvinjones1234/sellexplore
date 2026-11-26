@@ -28,10 +28,6 @@ export function StorefrontRoutingProvider({
   );
 }
 
-export function useStorefrontRouting(): StorefrontRoutingValue | null {
-  return useContext(StorefrontRoutingContext);
-}
-
 /**
  * Resolves a storefront-relative href cleanly against the active host mode:
  * - On subdomain hosts (`basePath === ""`): `/p/slug`, `/categories`, `/`

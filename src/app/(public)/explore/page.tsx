@@ -1,4 +1,3 @@
-import React from "react";
 import { prisma } from "@/src/lib/prisma";
 import {
   getExplorePageData,

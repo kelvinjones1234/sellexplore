@@ -3,8 +3,8 @@
 // IMPORTANT: Never import React components here so server actions, the template
 // gallery, and builder metadata panels remain lightweight.
 
-import { DEFAULT_BRAND } from "@/src/storefront-core/designConstants";
-import type { TemplateManifest } from "@/src/templates/types";
+import { DEFAULT_BRAND } from "@/src/storefront-core/design-constants";
+import type { TemplateManifest } from "@/src/templates/template.types";
 import {
   DEFAULT_HOME_SECTIONS,
   DEFAULT_LAYOUT,
@@ -16,7 +16,7 @@ import {
   getPageSectionIds,
   PAGE_STATIC_SECTIONS,
   SECTION_SCHEMAS,
-} from "./shared/sectionSchemas";
+} from "./shared/section-schemas";
 
 export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifest = {
   id: TemplateConfig.id,

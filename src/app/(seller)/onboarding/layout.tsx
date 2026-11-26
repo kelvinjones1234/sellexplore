@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
-import SessionSync from "@/src/components/SessionSync";
+import SessionSync from "@/src/components/session-sync";
 
 export default async function OnboardingLayout({
   children,
@@ -13,7 +13,7 @@ export default async function OnboardingLayout({
     select: {
       id: true,
       role: true,
-      stores: { select: { id: true }, take: 1 },
+      store: { select: { id: true } },
     },
   });
 
@@ -23,7 +23,7 @@ export default async function OnboardingLayout({
   if (user.role === "SUPER_ADMIN") {
     redirect("/admin/dashboard");
   }
-  if (user.stores.length > 0) {
+  if (user.store) {
     if (session.user.hasStore) {
       redirect("/dashboard");
     }

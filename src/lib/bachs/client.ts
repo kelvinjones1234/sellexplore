@@ -18,7 +18,7 @@ import {
   type BachsOnboardingStatus,
   type BachsPayout,
   type BachsPayoutDestination,
-} from "./types";
+} from "./bachs.types";
 
 const DEFAULT_BACHS_BASE_URL = "https://sandbox-api.bachs.io";
 

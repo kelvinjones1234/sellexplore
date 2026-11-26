@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
-import Templatebuilder from "@/src/builder/Templatebuilder";
+import Templatebuilder from "@/src/builder/template-builder";
 // 1. Import your database fetch action (adjust path if necessary)
 import { getStoreDesignAction } from "@/src/actions/template.actions";
-import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import { getStoreForBuilder } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
-import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
+import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   DEFAULT_TEMPLATE_ID,
@@ -30,18 +30,15 @@ export default async function TemplatePage({
     );
   }
 
-  // 2. Resolve the ACTUAL store belonging to the logged-in user.
+  // 2. Resolve the ACTUAL store (plus builder catalog) belonging to the logged-in user.
   // The templateId in the URL is just the blueprint/template being edited —
   // it is NOT the storeId, and must never be passed to getStoreDesignAction directly.
   const session = await requireSessionOrRedirect({ role: "SELLER" });
 
-  const userStore = session.user.storeId
-    ? await prisma.store.findFirst({
-        where: { id: session.user.storeId, ownerId: session.user.id },
-      })
-    : await prisma.store.findFirst({
-        where: { ownerId: session.user.id },
-      });
+  const userStore = await getStoreForBuilder(
+    session.user.id,
+    session.user.storeId,
+  );
 
   if (!userStore) {
     return (
@@ -53,8 +50,8 @@ export default async function TemplatePage({
 
   const storeId = userStore.id;
 
-  // 3. Resolve the clicked template from the database + verify it is active and registered.
-  const [template, activeDbTemplates] = await Promise.all([
+  // 3. Resolve the clicked template, active templates, and design in parallel.
+  const [template, activeDbTemplates, rawInitialData] = await Promise.all([
     prisma.template.findFirst({
       where: { OR: [{ id: templateId }, { slug: templateId }] },
       select: { slug: true, name: true, isActive: true },
@@ -63,6 +60,7 @@ export default async function TemplatePage({
       where: { isActive: true },
       select: { slug: true },
     }),
+    getStoreDesignAction(storeId, "/"),
   ]);
 
   if (
@@ -96,12 +94,6 @@ export default async function TemplatePage({
     .map((t) => t.slug)
     .filter((slug) => isRegisteredTemplate(slug));
 
-  // 4. Fetch the existing layout from the database using the REAL storeId
-  const [rawInitialData, storeWithCatalog] = await Promise.all([
-    getStoreDesignAction(storeId, "/"),
-    getCachedStoreData(storeId),
-  ]);
-
   // If the seller opened a different registered template from the gallery,
   // auto-port their existing home layout & brand onto the target template manifest.
   let initialData = rawInitialData;
@@ -124,11 +116,9 @@ export default async function TemplatePage({
     };
   }
 
-  const initialCatalog: StoreCatalogData | null = storeWithCatalog
-    ? buildCatalogFromStore(
-        storeWithCatalog as unknown as Parameters<typeof buildCatalogFromStore>[0],
-      )
-    : null;
+  const initialCatalog: StoreCatalogData | null = buildCatalogFromStore(
+    userStore as unknown as Parameters<typeof buildCatalogFromStore>[0],
+  );
 
   const rawSocial =
     userStore.socialLinks &&
@@ -158,7 +148,7 @@ export default async function TemplatePage({
           socialLinks: rawSocial,
         }}
         initialCatalog={initialCatalog}
-        previewProductSlug={storeWithCatalog?.products?.[0]?.slug ?? undefined}
+        previewProductSlug={userStore.products?.[0]?.slug ?? undefined}
         initialData={initialData}
       />
     </main>

@@ -6,11 +6,12 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import { prisma } from "@/src/lib/prisma";
 import {
-  buildCatalogFromStore,
-  mapProduct,
-} from "@/src/storefront-core/catalog";
+  getCachedStoreShell,
+  serializePublicStore,
+} from "@/src/lib/data-fetchers";
+import { UIProduct } from "@/src/storefront-core/catalog";
 import {
   DEFAULT_TEMPLATE_ID,
   loadStorefrontTemplate,
@@ -31,12 +32,15 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const resolvedParams = await params;
-  const storeData = await getCachedStoreData(resolvedParams.store);
+  const storeData = await getCachedStoreShell(resolvedParams.store);
   if (!storeData) return {};
 
-  const category = storeData.categories?.find(
-    (c) => c.slug === resolvedParams.slug,
-  );
+  const category = await prisma.productCategory.findUnique({
+    where: {
+      storeId_slug: { storeId: storeData.id, slug: resolvedParams.slug },
+    },
+    select: { name: true, slug: true, description: true, image: true },
+  });
   if (!category) return {};
 
   const canonical = getCategoryCanonicalUrl(storeData.slug, category.slug);
@@ -71,27 +75,65 @@ export default async function StoreCategoryPage({
   const subdomain = resolvedParams.store;
   const categorySlug = resolvedParams.slug;
 
-  const storeData = await getCachedStoreData(subdomain);
+  const storeData = await getCachedStoreShell(subdomain);
   if (!storeData) notFound();
 
   // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
   // layout instead of the live one.
   const resolvedSearchParams = await searchParams;
-  const isDraftPreview = await isPreviewRequest(
-    storeData,
-    resolvedSearchParams?.preview,
-  );
+  const [isDraftPreview, category] = await Promise.all([
+    isPreviewRequest(storeData, resolvedSearchParams?.preview),
+    prisma.productCategory.findUnique({
+      where: {
+        storeId_slug: { storeId: storeData.id, slug: categorySlug },
+      },
+      select: { id: true, name: true, slug: true, description: true, image: true },
+    }),
+  ]);
 
-  // Resolve the category by its public slug, scoped to this store.
-  const category = storeData.categories?.find((c) => c.slug === categorySlug);
   if (!category) notFound();
 
-  // Reuse the store's own catalog (products + categories) so this page always
-  // reflects the same proven-working data as the home page.
-  const catalog = buildCatalogFromStore(storeData);
-  const categoryProducts = catalog.products
-    .filter((product) => product.categoryId === category.id)
-    .map(mapProduct);
+  const rawCategoryProducts = await prisma.product.findMany({
+    where: {
+      storeId: storeData.id,
+      categoryId: category.id,
+      ...(isDraftPreview ? {} : { availability: true }),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      price: true,
+      discountPrice: true,
+      categoryId: true,
+      quantity: true,
+      availability: true,
+      images: {
+        orderBy: { order: "asc" },
+        select: { url: true, isThumbnail: true },
+      },
+    },
+  });
+
+  const categoryProducts: UIProduct[] = rawCategoryProducts.map((p) => {
+    const thumb =
+      p.images.find((img) => img.isThumbnail)?.url ?? p.images[0]?.url ?? null;
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      price: Number(p.price),
+      discount_price: p.discountPrice != null ? Number(p.discountPrice) : null,
+      image: thumb,
+      category: category.name,
+      categoryId: p.categoryId,
+      quantity: p.quantity,
+      available: p.availability,
+      incoming: "all",
+    };
+  });
 
   // Pull the theme + the layout saved for the category route if one exists.
   interface StoredConfig {
@@ -125,9 +167,11 @@ export default async function StoreCategoryPage({
     notFound();
   }
 
+  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+
   return (
     <CategoryDetailComponent
-      storeData={storeData}
+      storeData={safeStoreData}
       customLayout={customLayout}
       storeSlug={subdomain}
       categoryName={category.name}

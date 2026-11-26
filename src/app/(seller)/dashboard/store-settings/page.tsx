@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import StoreSettingsPage from "./components/StoreSettingsPage";
+import StoreSettingsPage from "./components/store-settings-page";
 
 export const metadata: Metadata = {
   title: "Store Settings",

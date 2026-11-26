@@ -11,7 +11,7 @@ export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, TOKEN_REVALIDATE_MS };
 
 export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60; // 24 hours
-export const AUTH_SNAPSHOT_CACHE_TTL_MS = 30 * 1000; // 30 seconds
+export const AUTH_SNAPSHOT_CACHE_TTL_MS = 15 * 1000; // 15 seconds
 export const CLOCK_SKEW_TOLERANCE_MS = 5 * 1000; // 5 seconds
 export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
 export const PASSWORD_ROTATION_TOKEN_TTL_MS = 60 * 1000; // 1 minute

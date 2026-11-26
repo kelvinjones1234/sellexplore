@@ -82,6 +82,7 @@ const resolveUserStore = cache(
   ): Promise<{ id: string; slug: string | null } | null> => {
     return prisma.store.findFirst({
       where: { ownerId: userId },
+      orderBy: { createdAt: "asc" },
       select: { id: true, slug: true },
     });
   },

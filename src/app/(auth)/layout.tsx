@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import AuthFloatingNav from "./components/AuthFloatingNav";
+import AuthFloatingNav from "./components/auth-floating-nav";
 
 export default function AuthLayout({
   children,

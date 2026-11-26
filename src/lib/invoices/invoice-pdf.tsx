@@ -7,8 +7,8 @@
 // deployments never hit ENOENT .../Helvetica.afm.
 
 import { renderToBuffer } from "@react-pdf/renderer";
-import type { InvoiceData } from "./types";
-import { InvoiceDocument } from "./InvoiceDocument";
+import type { InvoiceData } from "./invoice.types";
+import { InvoiceDocument } from "./invoice-document";
 
 export async function generateInvoicePdf(
   data: InvoiceData,

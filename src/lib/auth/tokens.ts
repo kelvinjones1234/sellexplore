@@ -118,6 +118,16 @@ export function hashOpaqueToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function legacyScopedToken(
+  scope: string,
+  subject: string,
+  secret: string,
+): string {
+  return createHmac("sha256", secret)
+    .update(`${scope}:${subject}`)
+    .digest("base64url");
+}
+
 /** Sign a deterministic, scope-bound HMAC token (e.g. `invoice:<id>`). */
 export function signScopedToken(
   scope: string,
@@ -125,12 +135,13 @@ export function signScopedToken(
   secret?: string,
 ): string {
   assertValidScope(scope);
-  return createHmac("sha256", secret ?? getAuthSecret())
+  const key = deriveTokenKey(`scoped:${scope}`, secret ?? getAuthSecret());
+  return createHmac("sha256", key)
     .update(`${scope}:${subject}`)
     .digest("base64url");
 }
 
-/** Verify a deterministic scope-bound HMAC token across active/rotating secrets. */
+/** Verify a deterministic scope-bound HMAC token across active/rotating secrets and legacy keys. */
 export function verifyScopedToken(
   scope: string,
   subject: string,
@@ -150,7 +161,10 @@ export function verifyScopedToken(
   let matched = false;
   for (const secret of candidates) {
     if (!secret) continue;
-    if (safeCompareSecret(signScopedToken(scope, subject, secret), token)) {
+    if (
+      safeCompareSecret(signScopedToken(scope, subject, secret), token) ||
+      safeCompareSecret(legacyScopedToken(scope, subject, secret), token)
+    ) {
       matched = true;
     }
   }

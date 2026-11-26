@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import StoreDetailsView from "./components/StoreDetailsPage";
+import StoreDetailsView from "./components/store-details-page";
 
 export const metadata: Metadata = {
   title: "Store Details",

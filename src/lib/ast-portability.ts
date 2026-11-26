@@ -2,7 +2,7 @@
 import type {
   GlobalBrandDefaults,
   TemplateManifest,
-} from "@/src/templates/types";
+} from "@/src/templates/template.types";
 
 export interface PortLayoutOptions {
   currentLayout: unknown;

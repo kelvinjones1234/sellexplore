@@ -14,18 +14,25 @@ import {
   getInvoiceSecret,
   getInvoiceVerificationSecrets,
 } from "@/src/lib/auth/config";
-import { signScopedToken, verifyScopedToken } from "@/src/lib/auth/tokens";
+import {
+  signExpiringToken,
+  verifyExpiringToken,
+  verifyScopedToken,
+} from "@/src/lib/auth/tokens";
+
+const INVOICE_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 
 export function signInvoiceToken(invoiceId: string): string {
-  return signScopedToken("invoice", invoiceId, getInvoiceSecret());
+  return signExpiringToken("invoice", invoiceId, INVOICE_TOKEN_TTL_MS, {
+    secret: getInvoiceSecret(),
+  });
 }
 
 export function verifyInvoiceToken(invoiceId: string, token: string): boolean {
-  return verifyScopedToken(
-    "invoice",
-    invoiceId,
-    token,
-    getInvoiceVerificationSecrets(),
+  const secrets = getInvoiceVerificationSecrets();
+  return (
+    verifyExpiringToken("invoice", invoiceId, token, { secrets }) ||
+    verifyScopedToken("invoice", invoiceId, token, secrets)
   );
 }
 

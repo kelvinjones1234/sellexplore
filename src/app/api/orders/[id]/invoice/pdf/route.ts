@@ -8,11 +8,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthStore } from "@/src/lib/auth";
+import { checkRateLimit } from "@/src/lib/auth/rate-limit";
 import { prisma } from "@/src/lib/prisma";
 import { generateInvoicePdf } from "@/src/lib/invoices/invoice-pdf";
 import {
   ensureInvoiceForOrder,
-  loadInvoiceData,
+  loadInvoiceForSeller,
 } from "@/src/lib/invoices/invoice.service";
 
 interface OrderPdfRouteProps {
@@ -38,18 +39,29 @@ export async function GET(_request: NextRequest, { params }: OrderPdfRouteProps)
       );
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id },
-      select: { storeId: true },
+    const rl = checkRateLimit("api:invoice-pdf", auth.store.id, 30, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
+
+    const order = await prisma.order.findFirst({
+      where: { id, storeId: auth.store.id },
+      select: { id: true },
     });
 
-    if (!order || order.storeId !== auth.store.id) {
+    if (!order) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    // 2. Ensure the canonical invoice exists (idempotent), then load it.
+    // 2. Ensure the canonical invoice exists (idempotent), then load it scoped by storeId.
     const invoice = await ensureInvoiceForOrder(id);
-    const data = await loadInvoiceData(invoice.id);
+    const data = await loadInvoiceForSeller(invoice.id, auth.store.id);
+    if (!data) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
 
     // 3. Render and stream as an attachment.
     const pdf = await generateInvoicePdf(data);
@@ -61,11 +73,14 @@ export async function GET(_request: NextRequest, { params }: OrderPdfRouteProps)
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="invoice-${safeNumber}.pdf"`,
         "Content-Length": String(pdf.byteLength),
-        "Cache-Control": "private, max-age=60",
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
       },
     });
   } catch (error) {
-    console.error("order invoice pdf generation failed", error);
+    console.error(
+      "order invoice pdf generation failed",
+      error instanceof Error ? error.message : "unknown",
+    );
     return NextResponse.json(
       { error: "Failed to generate invoice PDF" },
       { status: 500 },

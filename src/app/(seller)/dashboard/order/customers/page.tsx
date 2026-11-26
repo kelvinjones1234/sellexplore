@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import PageLoader from "@/src/components/PageLoader";
-import CustomersPage from "./components/CustomersPage";
+import PageLoader from "@/src/components/page-loader";
+import CustomersPage from "./components/customers-page";
 
 export const metadata: Metadata = {
   title: "Customers",

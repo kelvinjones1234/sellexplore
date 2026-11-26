@@ -17,20 +17,63 @@ import {
   serializeInvoiceListItem,
   type InvoiceWithRelations,
 } from "./serialize";
-import type { InvoiceData, InvoiceListItem } from "./types";
+import type { InvoiceData, InvoiceListItem } from "./invoice.types";
 import { sendInvoiceEmail } from "./email";
 
 const INVOICE_WITH_RELATIONS = {
   include: {
-    store: true,
-    customer: true,
+    store: {
+      select: {
+        store_name: true,
+        slug: true,
+        logo: true,
+        address: true,
+        location: true,
+        phone: true,
+        contactEmail: true,
+      },
+    },
+    customer: {
+      select: {
+        name: true,
+        phone: true,
+        email: true,
+        address: true,
+      },
+    },
     order: {
-      include: {
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        paymentStatus: true,
+        paymentProvider: true,
+        paidAt: true,
+        createdAt: true,
         items: {
-          include: { product: { select: { id: true, name: true } } },
+          select: {
+            id: true,
+            productId: true,
+            price: true,
+            discountPrice: true,
+            quantity: true,
+            option: true,
+            product: { select: { id: true, name: true } },
+          },
         },
-        deliveryArea: true,
-        payment: true,
+        deliveryArea: {
+          select: {
+            location: true,
+            deliveryFee: true,
+          },
+        },
+        payment: {
+          select: {
+            paymentStatus: true,
+            amount: true,
+            paidAt: true,
+          },
+        },
       },
     },
   },
@@ -157,12 +200,44 @@ export async function syncInvoiceAfterPayment(orderId: string): Promise<Invoice>
     });
   }
 
-  if (order.paymentStatus === "paid" && !invoice.emailSentAt) {
-    await deliverInvoiceEmail(invoice.id).catch((error) => {
-      // Email delivery must never break the payment pipeline; the error is
-      // recorded on the invoice and surfaced to the seller in the UI.
-      console.error("invoice email delivery failed", { invoiceId: invoice.id, error });
+  if (order.paymentStatus === "paid") {
+    // Atomic claim prevents concurrent webhook/verify paths from dispatching
+    // duplicate invoice emails for the same invoice.
+    const claimed = await prisma.invoice.updateMany({
+      where: { id: invoice.id, emailSentAt: null },
+      data: { emailSentAt: new Date(), emailError: null },
     });
+
+    if (claimed.count === 1) {
+      try {
+        const result = await deliverInvoiceEmail(invoice.id, { claimed: true });
+        if (!result.delivered) {
+          await prisma.invoice.update({
+            where: { id: invoice.id },
+            data: {
+              emailSentAt: null,
+              emailError: (result.error ?? "Email delivery failed").slice(0, 500),
+            },
+          });
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Email delivery failed";
+        await prisma.invoice
+          .update({
+            where: { id: invoice.id },
+            data: {
+              emailSentAt: null,
+              emailError: message.slice(0, 500),
+            },
+          })
+          .catch(() => {});
+        console.error("invoice email delivery failed", {
+          invoiceId: invoice.id,
+          error: message,
+        });
+      }
+    }
   }
 
   return invoice;
@@ -310,9 +385,20 @@ export async function listInvoicesForStore(
  */
 export async function deliverInvoiceEmail(
   invoiceId: string,
+  options?: { claimed?: boolean },
 ): Promise<{ delivered: boolean; error?: string }> {
   const data = await loadInvoiceData(invoiceId);
   const result = await sendInvoiceEmail(data);
+
+  if (options?.claimed) {
+    if (result.delivered) {
+      await prisma.invoice.update({
+        where: { id: invoiceId },
+        data: { emailError: null },
+      });
+    }
+    return result;
+  }
 
   await prisma.invoice.update({
     where: { id: invoiceId },

@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { prisma } from "@/src/lib/prisma";
+import { getCachedStoreShell } from "@/src/lib/data-fetchers";
 import {
   flattenOptions,
   formatNaira,
@@ -76,36 +77,7 @@ const mapProductForUI = (dbProduct: DbProductForUI): Product => {
 };
 
 const loadStoreProduct = cache(async (storeSlug: string, productSlug: string) => {
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug },
-    select: {
-      id: true,
-      store_name: true,
-      slug: true,
-      description: true,
-      logo: true,
-      ownerId: true,
-      maintenanceMode: true,
-      configuration: {
-        select: {
-          templateId: true,
-          draftTemplateId: true,
-          schemaVersion: true,
-          pages: {
-            where: {
-              OR: [{ route: "/product/[id]" }, { name: "Detail Page" }],
-            },
-            select: {
-              route: true,
-              name: true,
-              layout: true,
-              draftLayout: true,
-            },
-          },
-        },
-      },
-    },
-  });
+  const store = await getCachedStoreShell(storeSlug);
 
   if (!store) return { status: "not_found" as const };
 
@@ -116,10 +88,21 @@ const loadStoreProduct = cache(async (storeSlug: string, productSlug: string) =>
         slug: productSlug,
       },
     },
-    include: {
-      images: { orderBy: { order: "asc" } },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      price: true,
+      discountPrice: true,
+      quantity: true,
+      availability: true,
+      images: {
+        orderBy: { order: "asc" },
+        select: { url: true, isThumbnail: true },
+      },
       category: { select: { name: true, slug: true } },
-      options: true,
+      options: { select: { id: true, options: true } },
     },
   });
 
@@ -245,18 +228,16 @@ export default async function StoreProductPage({
   }
 
   const { store } = result;
-  const isDraftPreview = await isPreviewRequest(
-    store,
-    resolvedSearchParams?.preview,
-  );
-  const requestHeaders = await headers();
-  const basePath =
-    requestHeaders.get("x-storefront-base-path") ?? `/${store.slug}`;
-
   if (result.status === "redirect") {
+    const [isDraftPreview, requestHeaders] = await Promise.all([
+      isPreviewRequest(store, resolvedSearchParams?.preview),
+      headers(),
+    ]);
     if (!result.available && !isDraftPreview) {
       return notFound();
     }
+    const basePath =
+      requestHeaders.get("x-storefront-base-path") ?? `/${store.slug}`;
     const target = isDraftPreview
       ? getPreviewProductPath(store.slug, result.targetSlug)
       : resolveStorefrontPath(basePath, buildProductPath(result.targetSlug));
@@ -264,6 +245,36 @@ export default async function StoreProductPage({
   }
 
   const { product: productData } = result;
+
+  const [isDraftPreview, recommendedData] = await Promise.all([
+    isPreviewRequest(store, resolvedSearchParams?.preview),
+    prisma.product.findMany({
+      where: {
+        storeId: store.id,
+        id: { not: productData.id },
+        availability: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        price: true,
+        discountPrice: true,
+        quantity: true,
+        availability: true,
+        images: {
+          orderBy: { order: "asc" },
+          select: { url: true, isThumbnail: true },
+        },
+        category: { select: { name: true } },
+        options: { select: { id: true, options: true } },
+      },
+    }),
+  ]);
+
   if (!productData.availability && !isDraftPreview) {
     return notFound();
   }
@@ -288,17 +299,6 @@ export default async function StoreProductPage({
       : detailPageLayout?.layout || "{}",
     schemaVersion,
   );
-
-  const recommendedData = await prisma.product.findMany({
-    where: {
-      storeId: store.id,
-      id: { not: productData.id },
-      availability: true,
-    },
-    orderBy: { createdAt: "desc" },
-    take: 4,
-    include: { images: true, category: true },
-  });
 
   const formattedProductData = mapProductForUI(productData);
   const formattedRecommendedData = recommendedData.map(mapProductForUI);

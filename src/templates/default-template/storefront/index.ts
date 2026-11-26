@@ -4,22 +4,22 @@
 // layout-AST renderers that use resolveContent / resolveElementStyles from
 // shared/layoutUtils.ts — never the builder's Zustand components.
 
-import type { TemplateStorefrontBundle } from "@/src/templates/types";
-import StorefrontLayoutComponent from "./layout/StorefrontLayout";
+import type { TemplateStorefrontBundle } from "@/src/templates/template.types";
+import StorefrontLayoutComponent from "./layout/storefront-layout";
 
-import HomeUI from "./pages/HomeUI";
-import AboutUI from "./pages/AboutUI";
-import CategoriesIndexUI from "./pages/CategoriesIndexUI";
-import CategoryDetailUI from "./pages/CategoryDetailUI";
-import ProductDetailUI from "./pages/ProductDetailUI";
+import HomeUI from "./pages/home-ui";
+import AboutUI from "./pages/about-ui";
+import CategoriesIndexUI from "./pages/categories-index-ui";
+import CategoryDetailUI from "./pages/category-detail-ui";
+import ProductDetailUI from "./pages/product-detail-ui";
 
-import HeroUI from "./sections/HeroUI";
-import ItemsGroupUI from "./sections/ItemsGroupUI";
-import FeaturedUI from "./sections/FeaturedUI";
-import CategoriesUI from "./sections/CategoriesUI";
-import FooterUI from "./sections/FooterUI";
-import ProductCardUI from "./sections/ProductCardUI";
-import ProductGridUI from "./sections/ProductGridUI";
+import HeroUI from "./sections/hero-ui";
+import ItemsGroupUI from "./sections/items-group-ui";
+import FeaturedUI from "./sections/featured-ui";
+import CategoriesUI from "./sections/categories-ui";
+import FooterUI from "./sections/footer-ui";
+import ProductCardUI from "./sections/product-card-ui";
+import ProductGridUI from "./sections/product-grid-ui";
 
 export const StorefrontLayout = StorefrontLayoutComponent;
 

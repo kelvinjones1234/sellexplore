@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { verifyScopedToken } from "@/src/lib/auth/tokens";
 import { getCheckoutOrderStatusAction } from "@/src/actions/checkout.actions";
-import CheckoutStatusClient from "./CheckoutStatusClient";
+import CheckoutStatusClient from "./checkout-status-client";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Payment Status" };

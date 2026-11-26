@@ -42,18 +42,49 @@ function sweepStaleBuckets(now: number): void {
   }
 }
 
-export function getClientIp(headers: Headers): string {
-  const forwarded =
-    headers.get("x-vercel-forwarded-for") ||
-    headers.get("cf-connecting-ip") ||
-    headers.get("x-forwarded-for");
+type HeaderBag =
+  | Headers
+  | Record<string, string | string[] | undefined>
+  | undefined;
 
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+function readHeader(headers: HeaderBag, name: string): string | undefined {
+  if (!headers) return undefined;
+  if (typeof (headers as Headers).get === "function") {
+    return (headers as Headers).get(name) ?? undefined;
+  }
+  const bag = headers as Record<string, string | string[] | undefined>;
+  const raw = bag[name] ?? bag[name.toLowerCase()];
+  if (Array.isArray(raw)) return raw[0];
+  return raw;
+}
+
+function sanitizeIpCandidate(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim().slice(0, 45);
+  if (!trimmed || !/^[a-fA-F0-9.:]+$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function getClientIp(headers: HeaderBag): string {
+  // Prefer single-value proxy/CDN headers set at the edge.
+  const edgeHeaders = ["cf-connecting-ip", "x-vercel-forwarded-for", "x-real-ip"];
+  for (const name of edgeHeaders) {
+    const candidate = sanitizeIpCandidate(readHeader(headers, name)?.split(",")[0]);
+    if (candidate) return candidate;
   }
 
-  return headers.get("x-real-ip")?.trim() || "unknown";
+  // Fallback to x-forwarded-for using the rightmost proxy-appended address
+  // rather than the client-spoofable leftmost element.
+  const forwarded = readHeader(headers, "x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",");
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const candidate = sanitizeIpCandidate(parts[i]);
+      if (candidate) return candidate;
+    }
+  }
+
+  return "unknown";
 }
 
 export interface RateLimitResult {

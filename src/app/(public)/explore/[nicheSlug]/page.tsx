@@ -1,5 +1,5 @@
 import { getStoresByNicheAction } from "@/src/actions/explore.actions";
-import StoreByNiche from "./components/StoreByNiche";
+import StoreByNiche from "./components/store-by-niche";
 
 interface StoreByNichePageProps {
   params: Promise<{ nicheSlug: string }>;

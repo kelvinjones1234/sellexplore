@@ -5,7 +5,7 @@ import {
   type ExplorePageData,
   type ExploreStore,
 } from "@/src/actions/explore.actions";
-import ShopConstellationLanding from "../components/ShopConstellationLanding";
+import ShopConstellationLanding from "../components/shop-constellation-landing";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +35,7 @@ export default async function ExplorePage() {
 
     if (storesToShow.length === 0) {
       const recentStores = await prisma.store.findMany({
+        where: { maintenanceMode: false },
         select: {
           id: true,
           store_name: true,
@@ -61,7 +62,11 @@ export default async function ExplorePage() {
 
     if (productsToShow.length === 0) {
       const recentProducts = await prisma.product.findMany({
-        where: { availability: true },
+        where: {
+          availability: true,
+          images: { some: {} },
+          store: { maintenanceMode: false },
+        },
         select: {
           id: true,
           slug: true,
@@ -75,38 +80,36 @@ export default async function ExplorePage() {
         take: 10,
       });
 
-      productsToShow = recentProducts
-        .filter((p) => p.images.length > 0)
-        .map((product) => {
-          const thumbnail =
-            product.images.find((img) => img.isThumbnail)?.url ||
-            product.images[0]?.url ||
-            "";
-          const price = Number(product.price);
-          const discountPrice = product.discountPrice
-            ? Number(product.discountPrice)
-            : null;
-          const has_discount =
-            discountPrice !== null &&
-            discountPrice > 0 &&
-            discountPrice < price;
+      productsToShow = recentProducts.map((product) => {
+        const thumbnail =
+          product.images.find((img) => img.isThumbnail)?.url ||
+          product.images[0]?.url ||
+          "";
+        const price = Number(product.price);
+        const discountPrice = product.discountPrice
+          ? Number(product.discountPrice)
+          : null;
+        const has_discount =
+          discountPrice !== null &&
+          discountPrice > 0 &&
+          discountPrice < price;
 
-          return {
-            id: product.id,
-            slug: product.slug,
-            name: product.name,
-            store_name: product.store.store_name,
-            store_slug: product.store.slug,
-            thumbnail: thumbnail.trim(),
-            price: price.toFixed(2),
-            discount_price:
-              discountPrice !== null ? discountPrice.toFixed(2) : null,
-            has_discount,
-            discount_percentage: has_discount
-              ? Math.round(((price - (discountPrice as number)) / price) * 100)
-              : 0,
-          };
-        });
+        return {
+          id: product.id,
+          slug: product.slug,
+          name: product.name,
+          store_name: product.store.store_name,
+          store_slug: product.store.slug,
+          thumbnail: thumbnail.trim(),
+          price: price.toFixed(2),
+          discount_price:
+            discountPrice !== null ? discountPrice.toFixed(2) : null,
+          has_discount,
+          discount_percentage: has_discount
+            ? Math.round(((price - (discountPrice as number)) / price) * 100)
+            : 0,
+        };
+      });
     }
   } catch {
     // Render curated discovery showcase if DB is temporarily unreachable

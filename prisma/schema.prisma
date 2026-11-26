@@ -29,7 +29,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  stores Store[]
+  store               Store?
   passwordResetTokens PasswordResetToken[]
 }
 
@@ -71,7 +71,7 @@ model Store {
   // maintenance page instead of the store. Store owners can still preview.
   maintenanceMode Boolean @default(false)
 
-  ownerId String
+  ownerId String @unique
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   nicheId String
@@ -105,9 +105,10 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([ownerId])
   @@index([nicheId])
   @@index([bachsOnboardingStatus])
+  @@index([adminFeatured, maintenanceMode, createdAt(sort: Desc)])
+  @@index([nicheId, adminFeatured, createdAt(sort: Desc)])
 }
 
 model StoreConfiguration {
@@ -221,6 +222,9 @@ model Template {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([isActive, createdAt(sort: Desc)])
 }
 
 // ─── E-COMMERCE DATA (Unchanged) ───
@@ -253,6 +257,7 @@ model ProductCategory {
   @@unique([storeId, name])
   @@unique([storeId, slug])
   @@index([storeId])
+  @@index([storeId, createdAt(sort: Desc)])
   @@map("categories")
 }
 
@@ -283,7 +288,7 @@ model Product {
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   categoryId String
-  category   ProductCategory @relation(fields: [categoryId], references: [id])
+  category   ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   coupons     Coupon[]
   images      Image[]
   options     ProductOption[]
@@ -295,7 +300,9 @@ model Product {
 
   @@index([storeId])
   @@index([categoryId])
+  @@index([storeId, createdAt(sort: Desc)])
   @@index([storeId, availability, createdAt])
+  @@index([adminFeatured, availability, createdAt(sort: Desc)])
   @@unique([storeId, slug])
   @@map("products")
 }
@@ -329,6 +336,7 @@ model Image {
   createdAt DateTime @default(now())
 
   @@index([productId])
+  @@index([productId, order])
   @@map("images")
 }
 
@@ -382,6 +390,7 @@ model Coupon {
 
   @@unique([storeId, code])
   @@index([storeId])
+  @@index([storeId, createdAt(sort: Desc)])
   @@map("coupons")
 }
 
@@ -402,6 +411,7 @@ model DeliveryArea {
 
   @@unique([storeId, location])
   @@index([storeId])
+  @@index([storeId, isActive, location])
   @@map("delivery_areas")
 }
 
@@ -422,6 +432,7 @@ model Customer {
   updatedAt DateTime @updatedAt
 
   @@index([storeId])
+  @@index([storeId, createdAt(sort: Desc)])
   @@unique([storeId, phone])
   @@map("customers")
 }
@@ -463,7 +474,7 @@ model Order {
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   customerId String
-  customer   Customer @relation(fields: [customerId], references: [id])
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   deliveryAreaId String?
   deliveryArea   DeliveryArea? @relation(fields: [deliveryAreaId], references: [id])
@@ -481,8 +492,14 @@ model Order {
 
   @@index([storeId])
   @@index([customerId])
+  @@index([deliveryAreaId])
+  @@index([couponId])
   @@index([storeId, status])
   @@index([storeId, paymentStatus])
+  @@index([storeId, createdAt(sort: Desc)])
+  @@index([storeId, status, createdAt(sort: Desc)])
+  @@index([customerId, status])
+  @@index([status, createdAt])
   @@map("orders")
 }
 
@@ -498,7 +515,7 @@ model OrderItem {
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -559,6 +576,8 @@ model Payment {
 
   @@index([storeId])
   @@index([storeId, paymentStatus])
+  @@index([storeId, createdAt(sort: Desc)])
+  @@index([storeId, paymentStatus, createdAt(sort: Desc)])
   @@map("payments")
 }
 
@@ -648,7 +667,7 @@ model Invoice {
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   customerId String
-  customer   Customer @relation(fields: [customerId], references: [id])
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   // "draft" | "issued" | "void" | "cancelled"
   status   String  @default("issued")
@@ -676,6 +695,7 @@ model Invoice {
   @@index([storeId])
   @@index([storeId, status])
   @@index([storeId, createdAt])
+  @@index([storeId, status, createdAt(sort: Desc)])
   @@index([customerId])
   @@map("invoices")
 }

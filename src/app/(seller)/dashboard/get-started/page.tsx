@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { getSetupProgressAction } from "@/src/actions/getStarted.actions";
-import GetStartedView from "./components/GetStartedPage";
+import { getSetupProgressAction } from "@/src/actions/get-started.actions";
+import GetStartedView from "./components/get-started-page";
 
 export const metadata: Metadata = {
   title: "Get Started",

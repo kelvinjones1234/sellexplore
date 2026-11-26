@@ -144,12 +144,17 @@ export async function releaseOrderStock(
 export async function transitionOrderStatus(
   orderId: string,
   to: OrderStatus,
+  options?: { storeId?: string },
 ): Promise<{ id: string; status: string; paymentStatus: string }> {
   const updated = await prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { id: orderId },
+    const order = await tx.order.findFirst({
+      where: {
+        id: orderId,
+        ...(options?.storeId ? { storeId: options.storeId } : {}),
+      },
       select: {
         id: true,
+        storeId: true,
         status: true,
         paymentStatus: true,
         paymentMethod: true,
@@ -185,11 +190,17 @@ export async function transitionOrderStatus(
       await releaseOrderStock(tx, orderId);
     }
 
-    const updatedOrder = await tx.order.update({
-      where: { id: orderId },
+    const res = await tx.order.updateMany({
+      where: { id: orderId, storeId: order.storeId },
       data,
+    });
+    if (res.count === 0) throw new Error("Order not found.");
+
+    const updatedOrder = await tx.order.findUnique({
+      where: { id: orderId },
       select: { id: true, status: true, paymentStatus: true },
     });
+    if (!updatedOrder) throw new Error("Order not found.");
     return updatedOrder;
   });
 
@@ -428,17 +439,21 @@ export async function confirmPaymentFailure(
 export async function markOrderRefundedInTx(
   tx: Prisma.TransactionClient,
   orderId: string,
+  options?: { storeId?: string },
 ): Promise<void> {
-  const order = await tx.order.findUnique({
-    where: { id: orderId },
+  const order = await tx.order.findFirst({
+    where: {
+      id: orderId,
+      ...(options?.storeId ? { storeId: options.storeId } : {}),
+    },
     select: { id: true, storeId: true, paymentStatus: true },
   });
   if (!order) throw new Error("Order not found.");
   if (order.paymentStatus === "refunded") return;
   assertPaymentTransition(order.paymentStatus as PaymentStatus, "refunded");
 
-  await tx.order.update({
-    where: { id: orderId },
+  await tx.order.updateMany({
+    where: { id: orderId, storeId: order.storeId },
     data: { paymentStatus: "refunded" },
   });
 
@@ -453,8 +468,11 @@ export async function markOrderRefundedInTx(
 /**
  * Refunds a paid order. Idempotent; releases deducted stock + coupon use.
  */
-export async function markOrderRefunded(orderId: string): Promise<void> {
-  await prisma.$transaction((tx) => markOrderRefundedInTx(tx, orderId));
+export async function markOrderRefunded(
+  orderId: string,
+  options?: { storeId?: string },
+): Promise<void> {
+  await prisma.$transaction((tx) => markOrderRefundedInTx(tx, orderId, options));
 }
 
 export async function updateOrderDisputeInTx(
@@ -533,19 +551,44 @@ export async function abandonStaleOrders(options?: {
       paymentMethod: { not: "cash_on_delivery" },
       createdAt: { lt: cutoff },
     },
-    select: { id: true },
-    take: options?.limit ?? 100,
+    select: { id: true, storeId: true },
+    orderBy: { createdAt: "asc" },
+    take: Math.min(100, Math.max(1, options?.limit ?? 100)),
   });
 
   let abandoned = 0;
   for (const order of stale) {
     try {
-      await transitionOrderStatus(order.id, "abandoned");
-      abandoned++;
+      const claimed = await prisma.$transaction(async (tx) => {
+        const res = await tx.order.updateMany({
+          where: {
+            id: order.id,
+            storeId: order.storeId,
+            status: "pending",
+            paymentStatus: { not: "paid" },
+            paymentMethod: { not: "cash_on_delivery" },
+          },
+          data: { status: "abandoned" },
+        });
+        if (res.count === 0) return false;
+
+        await releaseOrderStock(tx, order.id);
+
+        await tx.invoice.updateMany({
+          where: {
+            orderId: order.id,
+            storeId: order.storeId,
+            status: { notIn: ["paid", "refunded"] },
+          },
+          data: { status: "cancelled" },
+        });
+        return true;
+      });
+      if (claimed) abandoned++;
     } catch (error) {
       console.error("[abandon] failed to abandon order", {
         orderId: order.id,
-        error,
+        error: error instanceof Error ? error.message : "unknown",
       });
     }
   }

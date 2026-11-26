@@ -15,7 +15,7 @@ import type {
   BachsAccount,
   BachsCapabilitiesMap,
   BachsWebhookEvent,
-} from "@/src/lib/bachs/types";
+} from "@/src/lib/bachs/bachs.types";
 import { verifyBachsWebhookSignature } from "@/src/lib/bachs/webhooks";
 import {
   syncInvoiceAfterPayment,

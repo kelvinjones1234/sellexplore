@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/src/lib/auth";
-import SignupPage from "./SignupPage";
+import SignupPage from "./signup-page";
 
 export default async function RegisterPage() {
   const session = await getServerAuthSession();

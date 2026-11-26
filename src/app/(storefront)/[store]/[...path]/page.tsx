@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
-import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import {
+  getCachedStoreCatalog,
+  getCachedStoreShell,
+  serializePublicStore,
+} from "@/src/lib/data-fetchers";
 import {
   DEFAULT_TEMPLATE_ID,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
+import { PAGE_REGISTRY } from "@/src/builder/page-registry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 
@@ -23,12 +27,17 @@ export default async function StorePage({
   const { store, path } = await params;
 
   const route = "/" + path.join("/");
-  const storeData = await getCachedStoreData(store);
-
-  if (!storeData) notFound();
-
+  // Check registered storefront routes BEFORE hitting the database so 404 probes
+  // don't amplify DB traffic.
   const pageInfo = PAGE_REGISTRY.find((page) => page.path === route);
   if (!pageInfo) notFound();
+
+  const storeData =
+    pageInfo.id === "about"
+      ? await getCachedStoreShell(store)
+      : await getCachedStoreCatalog(store);
+
+  if (!storeData) notFound();
 
   const config = (storeData.configuration ?? {}) as unknown as {
     templateId?: string | null;
@@ -60,11 +69,13 @@ export default async function StorePage({
     config?.schemaVersion,
   );
 
+  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+
   if (pageInfo.id === "home") {
     const HomePageComponent = Theme.pages.home;
     return (
       <HomePageComponent
-        storeData={storeData}
+        storeData={safeStoreData}
         customLayout={customLayout}
         storeSlug={store}
         isPreview={isDraftPreview}
@@ -73,13 +84,13 @@ export default async function StorePage({
   }
   if (pageInfo.id === "about") {
     const AboutPageComponent = Theme.pages.about;
-    return <AboutPageComponent storeData={storeData} customLayout={customLayout} />;
+    return <AboutPageComponent storeData={safeStoreData} customLayout={customLayout} />;
   }
   if (pageInfo.id === "categories-index") {
     const CategoriesPageComponent = Theme.pages["categories-index"];
     return (
       <CategoriesPageComponent
-        storeData={storeData}
+        storeData={safeStoreData}
         customLayout={customLayout}
         storeSlug={store}
         isPreview={isDraftPreview}

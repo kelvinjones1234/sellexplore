@@ -1,7 +1,7 @@
 import { getActiveTemplatesAction } from "@/src/actions/templates.actions";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
-import TemplateGallery from "./components/TemplateGallery";
+import TemplateGallery from "./components/template-gallery";
 
 async function getActiveTemplateKey(): Promise<string | null> {
   const session = await requireSessionOrRedirect({ role: "SELLER" });

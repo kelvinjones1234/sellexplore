@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getProfileAction } from "@/src/actions/profile.actions";
-import ProfileSettingsPage from "./components/ProfileSettingsPage";
+import ProfileSettingsPage from "./components/profile-settings-page";
 
 export const metadata: Metadata = {
   title: "Profile",

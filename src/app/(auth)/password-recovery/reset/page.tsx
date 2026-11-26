@@ -12,13 +12,13 @@ import {
   EyeOffIcon,
   Loader2Icon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import PageLoader from "@/src/components/PageLoader";
-import { useToast } from "@/src/context/ToastContext";
-import { resetPasswordAction } from "@/src/actions/passwordRecovery.actions";
+import FloatingLabelInput from "@/src/components/floating-label-input";
+import PageLoader from "@/src/components/page-loader";
+import { useToast } from "@/src/context/toast-context";
+import { resetPasswordAction } from "@/src/actions/password-recovery.actions";
 import { PASSWORD_MIN_LENGTH } from "@/src/lib/auth/constants";
 import { validatePassword } from "@/src/lib/auth/validation";
-import AuthShell from "../../components/AuthShell";
+import AuthShell from "@/src/app/(auth)/components/auth-shell";
 
 const subscribeHydration = () => () => {};
 

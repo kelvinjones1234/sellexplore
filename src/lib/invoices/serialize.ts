@@ -10,19 +10,62 @@ import {
   resolveInvoicePaymentStatus,
   resolveInvoiceStatusFromOrder,
 } from "./status";
-import type { InvoiceData, InvoiceListItem } from "./types";
+import type { InvoiceData, InvoiceListItem } from "./invoice.types";
 
 export type InvoiceWithRelations = Prisma.InvoiceGetPayload<{
   include: {
-    store: true;
-    customer: true;
+    store: {
+      select: {
+        store_name: true;
+        slug: true;
+        logo: true;
+        address: true;
+        location: true;
+        phone: true;
+        contactEmail: true;
+      };
+    };
+    customer: {
+      select: {
+        name: true;
+        phone: true;
+        email: true;
+        address: true;
+      };
+    };
     order: {
-      include: {
+      select: {
+        id: true;
+        reference: true;
+        status: true;
+        paymentStatus: true;
+        paymentProvider: true;
+        paidAt: true;
+        createdAt: true;
         items: {
-          include: { product: { select: { id: true; name: true } } };
+          select: {
+            id: true;
+            productId: true;
+            price: true;
+            discountPrice: true;
+            quantity: true;
+            option: true;
+            product: { select: { id: true; name: true } };
+          };
         };
-        deliveryArea: true;
-        payment: true;
+        deliveryArea: {
+          select: {
+            location: true;
+            deliveryFee: true;
+          };
+        };
+        payment: {
+          select: {
+            paymentStatus: true;
+            amount: true;
+            paidAt: true;
+          };
+        };
       };
     };
   };

@@ -1,4 +1,4 @@
-import InvoiceDetailView from "./components/InvoiceDetailPage";
+import InvoiceDetailView from "./components/invoice-detail-page";
 
 interface InvoiceDetailPageProps {
   params: Promise<{ invoiceId: string }>;

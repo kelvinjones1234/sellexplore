@@ -11,16 +11,16 @@ import {
   TOKEN_REVALIDATE_MS,
 } from "./config";
 import {
-  matchesPasswordFingerprint,
   passwordFingerprint,
   verifyPassword,
 } from "./password";
 import {
+  getClientIp,
   peekRateLimit,
   recordRateLimitAttempt,
   resetRateLimit,
 } from "./rate-limit";
-import { verifyPasswordRotationToken } from "./tokens";
+import { safeCompareSecret, verifyPasswordRotationToken } from "./tokens";
 import { normalizeEmail } from "./validation";
 
 function buildRevokedToken(): JWT {
@@ -59,16 +59,19 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const email = normalizeEmail(credentials?.email);
         const password = credentials?.password;
-        if (!email || !password) {
+        if (!email || !password || password.length > 128) {
           return null;
         }
 
+        const clientIp = getClientIp(req?.headers);
+        const loginLimitKey = `${clientIp}:${email}`;
+
         const emailRate = peekRateLimit(
           "auth:login:email",
-          email,
+          loginLimitKey,
           RATE_LIMITS.credentialsEmail.max,
           RATE_LIMITS.credentialsEmail.windowMs,
         );
@@ -86,16 +89,15 @@ export const authOptions: NextAuthOptions = {
               name: true,
               password: true,
               role: true,
-              stores: {
+              store: {
                 select: { id: true, slug: true },
-                take: 1,
               },
             },
           });
         } catch (error) {
           console.error(
             "[auth] database error during credentials sign-in:",
-            error,
+            error instanceof Error ? error.message : "unknown",
           );
           throw error;
         }
@@ -105,15 +107,15 @@ export const authOptions: NextAuthOptions = {
         if (!user || !isValid) {
           recordRateLimitAttempt(
             "auth:login:email",
-            email,
+            loginLimitKey,
             RATE_LIMITS.credentialsEmail.windowMs,
           );
           return null;
         }
 
-        resetRateLimit("auth:login:email", email);
+        resetRateLimit("auth:login:email", loginLimitKey);
 
-        const store = user.stores[0] ?? null;
+        const store = user.store ?? null;
 
         return {
           id: user.id,
@@ -164,11 +166,19 @@ export const authOptions: NextAuthOptions = {
           bypassCache: trigger === "update",
         });
       } catch (error) {
-        if (trigger !== "update" && token.id) {
+        const graceElapsed = Date.now() - (token.refreshedAt ?? 0);
+        if (
+          trigger !== "update" &&
+          token.id &&
+          graceElapsed <= TOKEN_REVALIDATE_MS * 2
+        ) {
           console.warn(
-            "[auth] transient DB error during JWT revalidation; keeping current token",
+            "[auth] transient DB error during JWT revalidation; keeping current token within grace window",
           );
           return token;
+        }
+        if (trigger !== "update") {
+          return buildRevokedToken();
         }
         throw error;
       }
@@ -177,9 +187,12 @@ export const authOptions: NextAuthOptions = {
         return buildRevokedToken();
       }
 
-      const currentFp = passwordFingerprint(dbUser.password);
+      const currentFp = dbUser.pwdFp;
+      const matchesSnapshotFp =
+        safeCompareSecret(dbUser.pwdFp, token.pwdFp) ||
+        safeCompareSecret(dbUser.legacyPwdFp, token.pwdFp);
 
-      if (token.pwdFp && !matchesPasswordFingerprint(token.pwdFp, dbUser.password)) {
+      if (token.pwdFp && !matchesSnapshotFp) {
         const rotationToken =
           trigger === "update" &&
           typeof (session as { passwordRotationToken?: unknown } | undefined)

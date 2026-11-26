@@ -17,13 +17,21 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  const envInterval = process.env.ABANDON_ORDERS_INTERVAL_MS;
+  if (envInterval === "0") {
+    return;
+  }
+
   const [{ abandonStaleOrders }, { purgeExpiredPasswordResetTokens }] =
     await Promise.all([
       import("@/src/lib/orders/order.service"),
       import("@/src/lib/auth/tokens"),
     ]);
 
-  const raw = Number(process.env.ABANDON_ORDERS_INTERVAL_MS);
+  const raw = Number(envInterval);
+  if (Number.isFinite(raw) && raw <= 0 && envInterval !== undefined && envInterval !== "") {
+    return;
+  }
   const intervalMs = Number.isFinite(raw) && raw > 0 ? raw : 60 * 60 * 1000;
 
   let running = false;

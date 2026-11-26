@@ -2,8 +2,8 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRightIcon } from "@/src/components/icons";
-import FloatingNavHeader from "./components/FloatingNavHeader";
-import GeneralFooter from "./components/GeneralFooter";
+import FloatingNavHeader from "./components/floating-nav-header";
+import GeneralFooter from "./components/general-footer";
 
 export default function GeneralLayout({
   children,

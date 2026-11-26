@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ProductDetailView from "./components/ProductDetailPage";
+import ProductDetailView from "./components/product-detail-page";
 
 export const metadata: Metadata = {
   title: "Product Details",

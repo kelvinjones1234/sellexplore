@@ -3,8 +3,8 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Inter, DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 
-import { Providers } from "../context/Providers";
-import { ToastProvider } from "../context/ToastContext";
+import { Providers } from "../context/providers";
+import { ToastProvider } from "../context/toast-context";
 
 import { getApexUrl } from "../lib/site";
 

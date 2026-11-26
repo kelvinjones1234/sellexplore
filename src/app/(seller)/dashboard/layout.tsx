@@ -1,24 +1,29 @@
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
-import SessionSync from "@/src/components/SessionSync";
-import Sidebar from "../components/DesktopSidebar";
-import DashboardNavbar from "../components/navbar/DashboardNavbar";
+import SessionSync from "@/src/components/session-sync";
+import Sidebar from "../components/desktop-sidebar";
+import DashboardNavbar from "../components/navbar/dashboard-navbar";
 
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await requireSessionOrRedirect({ role: "SELLER" });
 
-  const store = session.user.storeId
+  let store = session.user.storeId
     ? await prisma.store.findFirst({
         where: { id: session.user.storeId, ownerId: session.user.id },
         select: { id: true, store_name: true, slug: true, logo: true },
       })
-    : await prisma.store.findFirst({
-        where: { ownerId: session.user.id },
-        select: { id: true, store_name: true, slug: true, logo: true },
-      });
+    : null;
+
+  if (!store) {
+    store = await prisma.store.findFirst({
+      where: { ownerId: session.user.id },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, store_name: true, slug: true, logo: true },
+    });
+  }
 
   if (!store) {
     const user = await prisma.user.findUnique({

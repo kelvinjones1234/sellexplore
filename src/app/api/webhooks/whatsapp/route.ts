@@ -9,9 +9,16 @@ export async function GET(request: NextRequest) {
 
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
-  if (mode === "subscribe" && safeCompareSecret(verifyToken, token)) {
+  if (
+    mode === "subscribe" &&
+    challenge !== null &&
+    safeCompareSecret(verifyToken, token)
+  ) {
     // Meta requires the raw challenge string returned with an HTTP 200 status.
-    return new NextResponse(challenge, { status: 200 });
+    return new NextResponse(challenge, {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
   }
 
   return new NextResponse("Forbidden", { status: 403 });
@@ -37,8 +44,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false }, { status: 403 });
   }
 
-  // Incoming messages and delivery receipts will land here eventually.
-  const body = JSON.parse(rawBody.toString("utf8"));
-  console.log("Incoming WhatsApp Webhook Payload:", body);
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody.toString("utf8"));
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const entryCount =
+    typeof body === "object" &&
+    body !== null &&
+    "entry" in body &&
+    Array.isArray((body as { entry?: unknown[] }).entry)
+      ? (body as { entry: unknown[] }).entry.length
+      : 0;
+  console.log("[whatsapp] webhook accepted", { entryCount });
+
   return NextResponse.json({ success: true }, { status: 200 });
 }

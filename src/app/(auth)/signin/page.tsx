@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/src/lib/auth";
-import SigninPage from "./SigninPage";
+import SigninPage from "./signin-page";
 
 export default async function SigninRoutePage({
   searchParams,

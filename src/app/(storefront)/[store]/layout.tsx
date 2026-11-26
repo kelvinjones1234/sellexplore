@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import {
   resolveBorderRadius,
   resolveNavbarHeight,
-} from "@/src/storefront-core/layoutUtils";
+} from "@/src/storefront-core/layout-utils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getServerAuthSession } from "@/src/lib/auth";
@@ -16,13 +16,13 @@ import {
   getTemplateManifest,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { QuickViewProvider } from "@/src/storefront-core/QuickViewContext";
-import { CartDrawerProvider } from "@/src/storefront-core/CartDrawerContext";
+import { getCachedStoreShell } from "@/src/lib/data-fetchers";
+import { QuickViewProvider } from "@/src/storefront-core/quick-view-context";
+import { CartDrawerProvider } from "@/src/storefront-core/cart-drawer-context";
 import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
 import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
-import { StorefrontRoutingProvider } from "@/src/context/StorefrontRoutingContext";
+import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
 import MaintenancePage from "./maintenance";
 
 interface StoreLayoutProps {
@@ -50,7 +50,7 @@ export async function generateMetadata({
   params,
 }: StoreLayoutProps): Promise<Metadata> {
   const { store } = await params;
-  const storeData = await getCachedStoreData(store);
+  const storeData = await getCachedStoreShell(store);
   if (!storeData) return {};
 
   const name = storeData.store_name || store;
@@ -81,7 +81,7 @@ export default async function PublicStoreLayout({
   params,
 }: StoreLayoutProps) {
   const resolvedParams = await params;
-  const storeData = await getCachedStoreData(resolvedParams.store);
+  const storeData = await getCachedStoreShell(resolvedParams.store);
 
   if (!storeData) notFound();
 

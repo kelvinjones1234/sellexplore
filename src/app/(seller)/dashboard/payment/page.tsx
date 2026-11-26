@@ -1,4 +1,4 @@
-import PayoutsEarningsPage from "./components/PayoutsEarningsPage";
+import PayoutsEarningsPage from "./components/payouts-earnings-page";
 
 export const dynamic = "force-dynamic";
 

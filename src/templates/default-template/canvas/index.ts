@@ -3,21 +3,21 @@
 // Barrel for the builder (Canvas) environment. Strictly contains Zustand /
 // EditableText-driven components — never the public layout AST renderers.
 
-import type { TemplateCanvasBundle } from "@/src/templates/types";
-import CanvasLayoutComponent from "./layout/CanvasLayout";
+import type { TemplateCanvasBundle } from "@/src/templates/template.types";
+import CanvasLayoutComponent from "./layout/canvas-layout";
 
-import HomeCanvas from "./pages/HomeCanvas";
-import AboutCanvas from "./pages/AboutCanvas";
-import CategoriesIndexCanvas from "./pages/CategoriesIndexCanvas";
-import CategoryDetailCanvas from "./pages/CategoryDetailCanvas";
-import ProductDetailCanvas from "./pages/ProductDetailCanvas";
+import HomeCanvas from "./pages/home-canvas";
+import AboutCanvas from "./pages/about-canvas";
+import CategoriesIndexCanvas from "./pages/categories-index-canvas";
+import CategoryDetailCanvas from "./pages/category-detail-canvas";
+import ProductDetailCanvas from "./pages/product-detail-canvas";
 
-import HeroCanvas from "./sections/HeroCanvas";
-import ItemsGroupCanvas from "./sections/ItemsGroupCanvas";
-import FeaturedCanvas from "./sections/FeaturedCanvas";
-import CategoriesCanvas from "./sections/CategoriesCanvas";
-import FooterCanvas from "./sections/FooterCanvas";
-import ProductCardCanvas from "./sections/ProductCardCanvas";
+import HeroCanvas from "./sections/hero-canvas";
+import ItemsGroupCanvas from "./sections/items-group-canvas";
+import FeaturedCanvas from "./sections/featured-canvas";
+import CategoriesCanvas from "./sections/categories-canvas";
+import FooterCanvas from "./sections/footer-canvas";
+import ProductCardCanvas from "./sections/product-card-canvas";
 
 export const CanvasLayout = CanvasLayoutComponent;
 

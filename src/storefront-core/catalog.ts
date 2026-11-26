@@ -10,9 +10,9 @@ import type {
   StoreCatalogCategory,
   StoreCatalogData,
   StoreCatalogProduct,
-} from "@/src/actions/storeCatalog.actions";
+} from "@/src/actions/store-catalog.actions";
 import { slugify } from "@/src/lib/slugify";
-import { UIProduct, UICategory, UIBanner } from "./types";
+import { UIProduct, UICategory, UIBanner } from "./storefront.types";
 interface RawProductImage {
   url: string;
   isThumbnail: boolean | null;
@@ -23,8 +23,8 @@ interface RawProduct {
   slug?: string | null;
   name: string;
   description?: string | null;
-  price?: { toString: () => string } | null;
-  discountPrice?: { toString: () => string } | null;
+  price?: { toString: () => string } | number | null;
+  discountPrice?: { toString: () => string } | number | null;
   quantity?: number;
   availability?: boolean;
   featured?: boolean;
@@ -45,7 +45,7 @@ interface RawCategory {
 }
 
 interface RawStore {
-  id: string;
+  id?: string;
   store_name?: string | null;
   name?: string | null;
   products?: RawProduct[];
@@ -136,7 +136,21 @@ optionCount: Array.isArray(p.options) ? p.options.length : 0,
 // `getCachedStoreData`. This avoids a second DB round-trip and guarantees the
 // public home page reflects the same (proven-working) store data.
 export const buildCatalogFromStore = (store: RawStore): StoreCatalogData => {
-  const products = (store?.products ?? []).map(mapRawProduct);
+  const products: StoreCatalogProduct[] = [];
+  const countsByCategory = new Map<string, number>();
+
+  for (const rawProduct of store?.products ?? []) {
+    if (rawProduct.availability === false) continue;
+    const mapped = mapRawProduct(rawProduct);
+    products.push(mapped);
+    if (mapped.categoryId) {
+      countsByCategory.set(
+        mapped.categoryId,
+        (countsByCategory.get(mapped.categoryId) ?? 0) + 1,
+      );
+    }
+  }
+
   const categoryRows: RawCategory[] = store?.categories ?? [];
 
   const categories: StoreCatalogCategory[] = categoryRows.map((c: RawCategory) => ({
@@ -144,7 +158,7 @@ export const buildCatalogFromStore = (store: RawStore): StoreCatalogData => {
     name: c.name,
     slug: c.slug && (c.slug as string).length > 0 ? c.slug : slugify(c.name),
     image: c.image ?? null,
-    productCount: products.filter((p: StoreCatalogProduct) => p.categoryId === c.id).length,
+    productCount: countsByCategory.get(c.id) ?? 0,
   }));
 
   return {

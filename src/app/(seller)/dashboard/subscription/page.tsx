@@ -1,4 +1,4 @@
-import SubscriptionPage from "./components/SubscriptionPage";
+import SubscriptionPage from "./components/subscription-page";
 
 const Subscription = () => {
   return <SubscriptionPage />;

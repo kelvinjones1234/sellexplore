@@ -9,7 +9,7 @@ import { sendMail } from "@/src/lib/email/mailer";
 import { buildBuyerInvoicePdfUrl, buildBuyerInvoiceUrl } from "./auth";
 import { formatDateLong, formatMoney } from "./format";
 import { INVOICE_PAYMENT_LABELS } from "./status";
-import type { InvoiceData } from "./types";
+import type { InvoiceData } from "./invoice.types";
 
 function escapeHtml(value: string): string {
   return value

@@ -18,9 +18,25 @@ const isLocalhost = (() => {
   }
 })();
 
+function resolveSslConfig() {
+  if (isLocalhost) return undefined;
+  const caCert = process.env.DATABASE_CA_CERT;
+  if (caCert && caCert.trim().length > 0) {
+    return {
+      ca: caCert.replace(/\\n/g, "\n"),
+      rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false",
+    };
+  }
+  if (process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "true") {
+    return { rejectUnauthorized: true };
+  }
+  return { rejectUnauthorized: false };
+}
+
+const ssl = resolveSslConfig();
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ...(isLocalhost ? {} : { ssl: { rejectUnauthorized: false } }),
+  ...(ssl ? { ssl } : {}),
 });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 

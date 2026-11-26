@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useToast } from "@/src/context/ToastContext";
+import { useToast } from "@/src/context/toast-context";
 import { CheckIcon } from "@/src/components/icons";
-import { statesInNigeria } from "../../../constants/statesInNigeria";
-import FloatingLabelInput from "../../../components/FloatingLabelInput";
-import FloatingLabelSelect from "../../../components/FloatingLabelSelect";
-import { getNichesAction } from "../../../actions/getNiche.actions";
-import { createStoreAction } from "../../../actions/store.actions";
+import { statesInNigeria } from "@/src/constants/states-in-nigeria";
+import FloatingLabelInput from "@/src/components/floating-label-input";
+import FloatingLabelSelect from "@/src/components/floating-label-select";
+import { getNichesAction } from "@/src/actions/get-niche.actions";
+import { createStoreAction } from "@/src/actions/store.actions";
 import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface Niche {

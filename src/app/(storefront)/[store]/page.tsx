@@ -1,7 +1,10 @@
 // ./app/(storefront)/[store]/page.tsx
 
 import { notFound } from "next/navigation";
-import { getCachedStoreData } from "@/src/lib/data-fetchers";
+import {
+  getCachedStoreCatalog,
+  serializePublicStore,
+} from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import {
   DEFAULT_TEMPLATE_ID,
@@ -24,7 +27,7 @@ export default async function StorefrontPage({
   const resolvedParams = await params;
   const subdomain = resolvedParams.store;
 
-  const storeData = await getCachedStoreData(subdomain);
+  const storeData = await getCachedStoreCatalog(subdomain);
 
   if (!storeData) {
     notFound();
@@ -38,9 +41,7 @@ export default async function StorefrontPage({
     resolvedSearchParams?.preview,
   );
 
-  // Build this store's catalog (own products/categories + featured/hot/recent)
-  // from the already-fetched store data — no second DB round-trip, so the home
-  // page always reflects real, working data (scoped to the selected store).
+  // Build this store's catalog from the request-cached catalog query.
   const catalog = buildCatalogFromStore(storeData);
 
   // Cast configuration to a typed shape — the Prisma Json fields are not
@@ -76,10 +77,12 @@ export default async function StorefrontPage({
     notFound();
   }
 
+  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+
   return (
-    <HomePageComponent 
-      storeData={storeData} 
-      customLayout={customLayout} 
+    <HomePageComponent
+      storeData={safeStoreData}
+      customLayout={customLayout}
       catalog={catalog}
       storeSlug={subdomain}
       isPreview={isDraftPreview}

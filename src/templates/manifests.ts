@@ -4,7 +4,7 @@
 // portability helpers because manifests never import React components.
 
 import { DEFAULT_TEMPLATE_MANIFEST } from "./default-template/manifest";
-import type { TemplateManifest } from "./types";
+import type { TemplateManifest } from "./template.types";
 
 export const DEFAULT_TEMPLATE_ID = "default-template";
 

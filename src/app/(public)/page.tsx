@@ -1,10 +1,10 @@
-import HeroSection from "./components/HeroSection";
-import Pricing from "./components/Pricing";
-import FaqSection from "./components/FaqSection";
-import OrangePattern from "./components/OrangePattern";
-import FeatureSlider from "./components/FeatureSlider";
-import SellerPainPoint from "./components/SellerPainPoint";
-import HowItWorks from "./components/HowItWorks";
+import HeroSection from "./components/hero-section";
+import Pricing from "./components/pricing";
+import FaqSection from "./components/faq-section";
+import OrangePattern from "./components/orange-pattern";
+import FeatureSlider from "./components/feature-slider";
+import SellerPainPoint from "./components/seller-pain-point";
+import HowItWorks from "./components/how-it-works";
 
 const HomePage = () => {
   return (

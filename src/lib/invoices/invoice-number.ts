@@ -24,7 +24,7 @@ export async function nextInvoiceNumber(
   tx: Prisma.TransactionClient,
   date: Date = new Date(),
 ): Promise<string> {
-  const year = date.getFullYear();
+  const year = date.getUTCFullYear();
 
   const rows = await tx.$queryRaw<{ sequence: number }[]>`
     INSERT INTO "invoice_counters" ("year", "sequence")

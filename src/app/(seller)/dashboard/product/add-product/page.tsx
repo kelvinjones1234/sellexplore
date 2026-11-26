@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AddProductForm from "./components/AddProductForm";
+import AddProductForm from "./components/add-product-form";
 
 export const metadata: Metadata = {
   title: "Add Product",

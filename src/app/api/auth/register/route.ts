@@ -31,13 +31,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json(
+        { message: "Invalid JSON request body." },
+        { status: 400 },
+      );
+    }
 
-    const email = normalizeEmail(body.email);
+    if (typeof rawBody !== "object" || rawBody === null || Array.isArray(rawBody)) {
+      return NextResponse.json(
+        { message: "Invalid request payload." },
+        { status: 400 },
+      );
+    }
+
+    const body = rawBody as Record<string, unknown>;
+    const email = normalizeEmail(typeof body.email === "string" ? body.email : "");
     const password = typeof body.password === "string" ? body.password : "";
-    const nameCheck = validateFullName(body.full_name);
+    const rawFullName = typeof body.full_name === "string" ? body.full_name : "";
+    const nameCheck = validateFullName(rawFullName);
 
-    if (!email || !password || !String(body.full_name ?? "").trim()) {
+    if (!email || !password || !rawFullName.trim()) {
       return NextResponse.json(
         { message: "All fields are required." },
         { status: 400 },
@@ -66,10 +83,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true },
-    });
+    // Compute password hash up-front so existing-email vs new-email branches pay
+    // uniform bcrypt CPU timing before returning.
+    const [existingUser, hashedPassword] = await Promise.all([
+      prisma.user.findUnique({
+        where: { email },
+        select: { id: true },
+      }),
+      hashPassword(password),
+    ]);
 
     if (existingUser) {
       return NextResponse.json(
@@ -78,9 +100,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const hashedPassword = await hashPassword(password);
-
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
@@ -92,7 +112,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         message: "Account created successfully.",
-        userId: user.id,
       },
       { status: 201 },
     );
@@ -108,7 +127,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    console.error(error);
+    console.error(
+      "[auth/register] error:",
+      error instanceof Error ? error.message : "unknown",
+    );
     return NextResponse.json(
       { message: "Internal Server Error" },
       { status: 500 },

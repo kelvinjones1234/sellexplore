@@ -13,13 +13,17 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_COST);
 }
 
+const PASSWORD_COMPARE_MAX_CHARS = 128;
+
 export async function verifyPassword(
   password: string,
   hash: string | null | undefined,
 ): Promise<boolean> {
-  const candidate = typeof password === "string" ? password : "";
+  if (typeof password !== "string" || password.length === 0 || password.length > PASSWORD_COMPARE_MAX_CHARS) {
+    return false;
+  }
   const targetHash = hash && hash.length > 0 ? hash : DUMMY_BCRYPT_HASH;
-  const matches = await bcrypt.compare(candidate, targetHash);
+  const matches = await bcrypt.compare(password, targetHash);
   return Boolean(hash) && matches;
 }
 

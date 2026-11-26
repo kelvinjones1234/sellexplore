@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
-import SessionSync from "@/src/components/SessionSync";
+import SessionSync from "@/src/components/session-sync";
 
 export default async function AdminLayout({
   children,

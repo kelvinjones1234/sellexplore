@@ -27,16 +27,15 @@ export function sanitizeCallbackUrl(
     return fallback;
   }
 
-  if (trimmed === "/api" || trimmed.startsWith("/api/")) {
+  const pathname = trimmed.split(/[?#]/)[0]?.toLowerCase() ?? "";
+
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
     return fallback;
   }
 
   if (
     BLOCKED_AUTH_PREFIXES.some(
-      (prefix) =>
-        trimmed === prefix ||
-        trimmed.startsWith(`${prefix}/`) ||
-        trimmed.startsWith(`${prefix}?`),
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     )
   ) {
     return fallback;

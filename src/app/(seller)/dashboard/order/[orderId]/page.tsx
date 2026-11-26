@@ -1,4 +1,4 @@
-import OrderDetailView from "./components/OrderDetailPage";
+import OrderDetailView from "./components/order-detail-page";
 
 interface OrderDetailPageProps {
   params: Promise<{ orderId: string }>;

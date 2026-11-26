@@ -3,13 +3,15 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { AUTH_SNAPSHOT_CACHE_TTL_MS } from "./config";
+import { legacyPasswordFingerprint, passwordFingerprint } from "./password";
 
 export type UserAuthSnapshot = {
   id: string;
   email: string;
   name: string;
   role: "SUPER_ADMIN" | "SELLER";
-  password: string;
+  pwdFp: string;
+  legacyPwdFp: string;
   store: { id: string; slug: string | null } | null;
 } | null;
 
@@ -71,21 +73,23 @@ export async function getUserAuthSnapshot(
       name: true,
       role: true,
       password: true,
-      stores: {
+      store: {
         select: { id: true, slug: true },
-        take: 1,
       },
     },
   });
 
+  // Never keep raw bcrypt password hashes in the in-memory cache; store only
+  // the HMAC-derived fingerprints used for JWT rotation verification.
   const snapshot: UserAuthSnapshot = dbUser
     ? {
         id: dbUser.id,
         email: dbUser.email,
         name: dbUser.name,
         role: dbUser.role,
-        password: dbUser.password,
-        store: dbUser.stores[0] ?? null,
+        pwdFp: passwordFingerprint(dbUser.password),
+        legacyPwdFp: legacyPasswordFingerprint(dbUser.password),
+        store: dbUser.store ?? null,
       }
     : null;
 

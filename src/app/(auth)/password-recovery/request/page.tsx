@@ -9,11 +9,11 @@ import {
   ArrowRightIcon,
   Loader2Icon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/FloatingLabelInput";
-import { useToast } from "@/src/context/ToastContext";
-import { requestPasswordRecoveryAction } from "@/src/actions/passwordRecovery.actions";
+import FloatingLabelInput from "@/src/components/floating-label-input";
+import { useToast } from "@/src/context/toast-context";
+import { requestPasswordRecoveryAction } from "@/src/actions/password-recovery.actions";
 import { isValidEmail, normalizeEmail } from "@/src/lib/auth/validation";
-import AuthShell from "../../components/AuthShell";
+import AuthShell from "@/src/app/(auth)/components/auth-shell";
 
 function RecoveryRequestForm() {
   const router = useRouter();

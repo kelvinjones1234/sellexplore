@@ -55,8 +55,14 @@ export interface OrderDetailItem {
 }
 
 export interface OrderDetail extends OrderListItem {
+  currency: string;
   paymentProvider: string | null;
   paymentMethod: string;
+  bachsCheckoutSessionId: string | null;
+  bachsPaymentId: string | null;
+  paidAt: string | null;
+  paymentLink: string | null;
+  storeName: string;
   coupon: { id: string; code: string } | null;
   items: OrderDetailItem[];
 }
@@ -93,7 +99,7 @@ export type OrderWithRelations = Prisma.OrderGetPayload<{
         };
       };
     };
-    paymentTransactions: true;
+    payment: true;
     invoice: { select: { id: true; number: true; status: true } };
   };
 }>;

@@ -27,3 +27,36 @@ export function getProductUrl(storeSlug: string, productSlug: string): string {
 export function getApexDomain(): string {
   return SITE_DOMAIN;
 }
+
+/** Full URL for the apex platform domain (used for dashboard onboarding redirects). */
+export function getApexUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  if (configured && process.env.NODE_ENV !== "development") {
+    return configured;
+  }
+  return `${PROTOCOL}://${SITE_DOMAIN}`;
+}
+
+/** Signed display-only checkout status URL on a vendor's storefront. */
+export function buildOrderStatusUrl(
+  storeSlug: string,
+  orderId: string,
+  token: string,
+  extra?: { cancelled?: boolean },
+): string {
+  const base = `${PROTOCOL}://${getStoreDomain(storeSlug)}/checkout/status`;
+  const params = new URLSearchParams({ order: orderId, token });
+  if (extra?.cancelled) params.set("cancelled", "1");
+  return `${base}?${params.toString()}`;
+}
+
+/** Signed direct payment link for WhatsApp / unpaid order collection. */
+export function buildOrderPaymentUrl(
+  storeSlug: string,
+  orderId: string,
+  token: string,
+): string {
+  const base = `${PROTOCOL}://${getStoreDomain(storeSlug)}/pay/${encodeURIComponent(orderId)}`;
+  const params = new URLSearchParams({ token });
+  return `${base}?${params.toString()}`;
+}

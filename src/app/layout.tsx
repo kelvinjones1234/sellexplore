@@ -35,7 +35,6 @@ const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dmsans" });
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
-  weight: ["500", "600", "700"],
 });
 
 export const viewport: Viewport = {

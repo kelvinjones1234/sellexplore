@@ -42,7 +42,7 @@ const PLANS: Plan[] = [
       "Chat order links",
       "Basic storefront",
       "Order & customer management",
-      "Paystack payments",
+      "Direct online payments via Bachs",
     ],
   },
   {

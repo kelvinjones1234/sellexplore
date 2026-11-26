@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogOutButton from "./LogOutButton";
 import {
-  CreditCardIcon,
+  BanknoteIcon,
   PackageIcon,
   LayoutDashboardIcon,
   SettingsIcon,
@@ -77,8 +77,8 @@ const workspaceLinks: NavItem[] = [
   },
   {
     href: "/dashboard/payment",
-    label: "Payment",
-    icon: CreditCardIcon,
+    label: "Payouts & Earnings",
+    icon: BanknoteIcon,
   },
 ];
 

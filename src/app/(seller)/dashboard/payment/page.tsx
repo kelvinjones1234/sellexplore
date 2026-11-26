@@ -1,12 +1,8 @@
-import React from 'react'
-import KycMain from './components/KycMain'
+import React from "react";
+import PayoutsEarningsPage from "./components/PayoutsEarningsPage";
 
-const PaymentPage = () => {
-  return (
-    <div>
-      <KycMain />
-    </div>
-  )
+export const dynamic = "force-dynamic";
+
+export default function PaymentPage() {
+  return <PayoutsEarningsPage />;
 }
-
-export default PaymentPage

@@ -22,7 +22,7 @@ export type InvoiceWithRelations = Prisma.InvoiceGetPayload<{
           include: { product: { select: { id: true; name: true } } };
         };
         deliveryArea: true;
-        paymentTransactions: true;
+        payment: true;
       };
     };
   };
@@ -40,21 +40,17 @@ export function serializeInvoice(invoice: InvoiceWithRelations): InvoiceData {
   const order = invoice.order;
   const total = round2(toNumber(invoice.total));
 
-  // Amount actually collected: the sum of successful payment transactions, or
-  // the full total when the order itself is already marked paid (covers orders
-  // paid through the webhook before a transaction row was linked).
-  const charged = order.paymentTransactions
-    .filter((t) => t.status === "success")
-    .reduce((sum, t) => sum + round2(toNumber(t.amount)), 0);
+  const charged =
+    order.payment && order.payment.paymentStatus === "paid"
+      ? round2(toNumber(order.payment.amount))
+      : 0;
   const amountPaid =
     order.paymentStatus === "paid"
       ? total
-      : Math.min(total, round2(charged));
+      : Math.min(total, charged);
   const amountDue = Math.max(0, round2(total - amountPaid));
 
-  const paidTx = order.paymentTransactions.find(
-    (t) => t.status === "success" && t.paidAt,
-  );
+  const paidAtDate = order.payment?.paidAt ?? order.paidAt ?? null;
 
   const items = order.items.map((item) => {
     const listPrice = round2(toNumber(item.price));
@@ -124,7 +120,7 @@ export function serializeInvoice(invoice: InvoiceWithRelations): InvoiceData {
     payment: {
       provider: order.paymentProvider,
       reference: order.reference,
-      paidAt: paidTx?.paidAt ? paidTx.paidAt.toISOString() : null,
+      paidAt: paidAtDate ? paidAtDate.toISOString() : null,
     },
     items,
   };

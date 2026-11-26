@@ -1,11 +1,8 @@
 // src/lib/whatsapp.ts
-// WhatsApp Cloud API integration for seller-facing order notifications.
+// WhatsApp Cloud API integration for seller-facing order notifications,
+// plus buyer WhatsApp payment-link message builders.
 // Dispatch is best-effort and NON-BLOCKING: every failure is caught and
 // logged, never thrown, so the core checkout transaction is unaffected.
-
-// WhatsApp follows the platform-wide PLATFORM_MODE switch
-// (see src/lib/platform-mode.ts): demo → simulated dispatch (no network),
-// live → real calls to the WhatsApp Cloud API.
 
 import { isPlatformLive } from "@/src/lib/platform-mode";
 
@@ -20,10 +17,9 @@ interface SendOrderAlertParams {
   itemsSummary: string;
   totalAmount: string;
   headerImageUrl?: string;
+  paymentUrl?: string;
 }
 
-// Header image used when the store has no logo. Served from the platform's
-// production public folder so WhatsApp can always fetch it over HTTPS.
 const DEFAULT_HEADER_IMAGE = "https://sellexplore.shop/favicon.png";
 
 /**
@@ -35,13 +31,44 @@ export function formatPhoneNumberForWhatsApp(
   phone: string,
   defaultCountryCode = "234",
 ): string {
-  let cleaned = phone.replace(/\D/g, ""); // Remove non-numeric characters
+  const cleaned = phone.replace(/\D/g, "");
 
   if (cleaned.startsWith("0")) {
-    cleaned = defaultCountryCode + cleaned.substring(1);
+    return defaultCountryCode + cleaned.substring(1);
   }
 
   return cleaned;
+}
+
+/**
+ * Builds a buyer-facing WhatsApp order message including the SellExplore/Bachs
+ * payment link for quick order settlement over chat.
+ */
+export function buildWhatsAppOrderPaymentMessage(params: {
+  storeName: string;
+  orderRef: string;
+  totalFormatted: string;
+  paymentUrl: string;
+  customerName?: string | null;
+}): string {
+  const greeting = params.customerName
+    ? `Hi ${params.customerName},`
+    : "Hello,";
+
+  return [
+    greeting,
+    `Thank you for your order (#${params.orderRef}) from ${params.storeName}.`,
+    `Amount due: ${params.totalFormatted}`,
+    `Complete your payment securely here: ${params.paymentUrl}`,
+  ].join("\n\n");
+}
+
+export function buildWhatsAppShareUrl(phone: string, message: string): string {
+  const normalized = formatPhoneNumberForWhatsApp(phone);
+  const encoded = encodeURIComponent(message);
+  return normalized
+    ? `https://wa.me/${normalized}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
 }
 
 /**
@@ -55,12 +82,17 @@ export async function sendWhatsAppOrderNotification({
   itemsSummary,
   totalAmount,
   headerImageUrl,
+  paymentUrl,
 }: SendOrderAlertParams) {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
 
   const recipient = formatPhoneNumberForWhatsApp(sellerPhone);
   const endpoint = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+
+  const summaryWithLink = paymentUrl
+    ? `${itemsSummary} (Payment link: ${paymentUrl})`
+    : itemsSummary;
 
   const payload = {
     messaging_product: "whatsapp",
@@ -86,7 +118,7 @@ export async function sendWhatsAppOrderNotification({
           parameters: [
             { type: "text", text: String(orderId) },
             { type: "text", text: storeName },
-            { type: "text", text: itemsSummary },
+            { type: "text", text: summaryWithLink },
             { type: "text", text: totalAmount },
           ],
         },
@@ -100,8 +132,6 @@ export async function sendWhatsAppOrderNotification({
     },
   };
 
-  // Demo mode: simulate a successful dispatch so the full checkout → alert
-  // flow can be exercised without touching Meta. No credentials required.
   if (!isWhatsAppLive()) {
     console.log("📱 [whatsapp demo] Would dispatch 'new_order_alert':", payload);
     return { success: true, demo: true, payload };

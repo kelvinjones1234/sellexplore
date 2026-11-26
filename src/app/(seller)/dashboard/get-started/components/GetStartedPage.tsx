@@ -48,7 +48,7 @@ const FAQS: FAQItem[] = [
     id: "what-is-sellexplore",
     question: "What is SellExplore?",
     answer:
-      "SellExplore gives you a ready-to-share online storefront with built-in Paystack checkout, order tracking, and invoicing—no coding needed.",
+      "SellExplore gives you a ready-to-share online storefront with built-in Bachs checkout, order tracking, and invoicing—no coding needed.",
   },
   {
     id: "cost",
@@ -94,7 +94,7 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: "03",
     title: "Collect payouts",
-    description: "Customers check out online and funds settle via Paystack.",
+    description: "Customers check out online and funds settle directly to your Bachs account.",
     href: "/dashboard/payment",
     linkLabel: "Payment setup",
   },
@@ -242,11 +242,11 @@ const GetStartedPage = ({
     },
     {
       id: "verify-identity",
-      title: "Connect payments",
+      title: "Set up Payouts",
       description:
-        "Connect a bank account to start receiving customer payments",
+        "Complete Bachs onboarding and link your Nigerian bank account to accept online payments",
       status: data.identity_verified ? "completed" : "pending",
-      action: "Connect Paystack",
+      action: "Set up Payouts",
       onClick: () => router.push("/dashboard/payment"),
     },
     {

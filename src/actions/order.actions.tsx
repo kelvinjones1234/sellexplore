@@ -5,7 +5,9 @@ import { findOrCreateCustomer } from "@/src/lib/customers";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
+import { signScopedToken } from "@/src/lib/auth/tokens";
 import { errorMessage } from "@/src/lib/error-message";
+import { buildOrderPaymentUrl } from "@/src/lib/site";
 import {
   abandonStaleOrders,
   markOrderRefunded,
@@ -172,6 +174,14 @@ export async function getOrderByIdAction(orderId: string) {
     const order = await prisma.order.findFirst({
       where: { id: orderId, storeId },
       include: {
+        store: {
+          select: {
+            slug: true,
+            store_name: true,
+            bachsAccountId: true,
+            bachsChargesEnabled: true,
+          },
+        },
         customer: true,
         deliveryArea: true,
         coupon: true,
@@ -186,6 +196,22 @@ export async function getOrderByIdAction(orderId: string) {
 
     if (!order) throw new Error("Order not found.");
 
+    const canSendPaymentLink =
+      order.paymentMethod !== "cash_on_delivery" &&
+      order.paymentStatus !== "paid" &&
+      order.paymentStatus !== "refunded" &&
+      order.status !== "cancelled" &&
+      order.status !== "abandoned" &&
+      Boolean(order.store.bachsAccountId && order.store.bachsChargesEnabled);
+
+    const paymentLink = canSendPaymentLink
+      ? buildOrderPaymentUrl(
+          order.store.slug,
+          order.id,
+          signScopedToken("order-pay", order.id),
+        )
+      : null;
+
     return {
       id: order.id,
       reference: order.reference,
@@ -196,9 +222,15 @@ export async function getOrderByIdAction(orderId: string) {
       discount: order.discount.toString(),
       deliveryFee: order.deliveryFee.toString(),
       total: order.total.toString(),
+      currency: order.currency,
       paymentStatus: order.paymentStatus,
       paymentProvider: order.paymentProvider,
       paymentMethod: order.paymentMethod,
+      bachsCheckoutSessionId: order.bachsCheckoutSessionId,
+      bachsPaymentId: order.bachsPaymentId,
+      paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+      paymentLink,
+      storeName: order.store.store_name,
       createdAt: order.createdAt.toISOString(),
       updatedAt: order.updatedAt.toISOString(),
       itemsCount: order.items.length,

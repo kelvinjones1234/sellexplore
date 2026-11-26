@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, MapPinIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
+import { AlertCircleIcon, ArrowLeftIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, LinkIcon, MapPinIcon, MessageCircleIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
 import { useRouter } from "next/navigation";
 import {
   getOrderByIdAction,
@@ -12,6 +12,10 @@ import { useToast } from "@/src/context/ToastContext";
 import PageLoader from "@/src/components/PageLoader";
 import { OrderDetail } from "../../types";
 import Link from "next/link";
+import {
+  buildWhatsAppOrderPaymentMessage,
+  buildWhatsAppShareUrl,
+} from "@/src/lib/whatsapp";
 
 // --- Helpers ---
 
@@ -235,6 +239,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
   const orderRef = order.reference || order.id.slice(0, 8);
   const isPaid = order.paymentStatus === "paid";
   const isRefunded = order.paymentStatus === "refunded";
+  const isDisputed = order.paymentStatus === "disputed";
   const isPod = order.paymentMethod === "cash_on_delivery";
   const status = statusMeta[order.status] ?? statusMeta.pending;
   const hasDiscount = parseFloat(order.discount) > 0;
@@ -242,6 +247,19 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
     typeof window !== "undefined"
       ? `${window.location.origin}/dashboard/order/${order.id}`
       : `/dashboard/order/${order.id}`;
+  const whatsappPaymentHref =
+    order.paymentLink && order.customer?.phone
+      ? buildWhatsAppShareUrl(
+          order.customer.phone,
+          buildWhatsAppOrderPaymentMessage({
+            storeName: order.storeName,
+            orderRef,
+            totalFormatted: formatCurrency(order.total),
+            paymentUrl: order.paymentLink,
+            customerName: order.customer.name,
+          }),
+        )
+      : null;
   const needsAction = order.status === "processing";
 
   return (
@@ -399,21 +417,31 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                     className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                       isRefunded
                         ? "text-gray-600"
-                        : isPaid
-                          ? "text-emerald-700"
-                          : "text-red-600"
+                        : isDisputed
+                          ? "text-amber-700"
+                          : isPaid
+                            ? "text-emerald-700"
+                            : "text-red-600"
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
                         isRefunded
                           ? "bg-gray-400"
-                          : isPaid
-                            ? "bg-emerald-500"
-                            : "bg-red-500"
+                          : isDisputed
+                            ? "bg-amber-500"
+                            : isPaid
+                              ? "bg-emerald-500"
+                              : "bg-red-500"
                       }`}
                     />
-                    {isRefunded ? "Refunded" : isPaid ? "Paid" : "Unpaid"}
+                    {isRefunded
+                      ? "Refunded"
+                      : isDisputed
+                        ? "Disputed"
+                        : isPaid
+                          ? "Paid"
+                          : "Unpaid"}
                   </span>
                 </div>
 
@@ -532,7 +560,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                         <span className="capitalize">Cash on delivery</span>
                       ) : (
                         <span className="capitalize">
-                          {order.paymentProvider || "Paystack"}
+                          {order.paymentProvider || "Bachs"}
                         </span>
                       )
                     }
@@ -548,6 +576,36 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                         copyToClipboard(order.reference!, "Reference")
                       }
                     />
+                  )}
+                  {order.paymentLink && (
+                    <div className="py-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-[var(--color-text-muted)]">
+                          Customer payment link
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyToClipboard(order.paymentLink!, "Payment link")
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-brand-primary)] hover:underline"
+                        >
+                          <LinkIcon className="w-3.5 h-3.5" />
+                          Copy payment link
+                        </button>
+                      </div>
+                      {whatsappPaymentHref && (
+                        <a
+                          href={whatsappPaymentHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full h-9 px-3 rounded-lg border border-[var(--color-border-strong)] text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <MessageCircleIcon className="w-3.5 h-3.5 text-emerald-600" />
+                          Send payment link on WhatsApp
+                        </a>
+                      )}
+                    </div>
                   )}
                   {order.coupon && (
                     <DetailRow

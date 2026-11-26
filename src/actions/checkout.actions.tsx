@@ -5,23 +5,26 @@ import { findOrCreateCustomer } from "@/src/lib/customers";
 import { errorMessage } from "@/src/lib/error-message";
 import { createInvoiceForOrder } from "@/src/lib/invoices/invoice.service";
 import { buildBuyerInvoiceUrl } from "@/src/lib/invoices/auth";
-import { getStoreUrl } from "@/src/lib/site";
+import { signScopedToken, verifyScopedToken } from "@/src/lib/auth/tokens";
 import {
-  syncInvoiceAfterPayment,
-  syncInvoiceForOrderStatus,
-} from "@/src/lib/invoices/invoice.service";
+  buildOrderStatusUrl,
+  getStoreUrl,
+} from "@/src/lib/site";
+import { getPlatformFeePercent } from "@/src/lib/platform";
+import { createDirectChargeCheckoutSession } from "@/src/lib/bachs/client";
+import {
+  computePlatformFeeDecimal,
+  decimalToMinorUnits,
+  minorUnitsToDecimal,
+} from "@/src/lib/bachs/money";
+import { dispatchWhatsAppOrderAlert } from "@/src/lib/orders/notifications";
 import type {
   CouponData,
   OrderItemInput,
   OrderResult,
 } from "@/src/templates/default-template/storefront/sections/checkout/types";
-import { sendWhatsAppOrderNotification } from "@/src/lib/whatsapp";
-import {
-  confirmPaymentFailure,
-  confirmPaymentSuccess,
-} from "@/src/lib/orders/order.service";
 
-async function getStoreId(storeSlug: string) {
+async function getStoreForCheckout(storeSlug: string) {
   const store = await prisma.store.findUnique({
     where: { slug: storeSlug },
     select: {
@@ -30,6 +33,10 @@ async function getStoreId(storeSlug: string) {
       store_name: true,
       phone: true,
       logo: true,
+      contactEmail: true,
+      bachsAccountId: true,
+      bachsChargesEnabled: true,
+      bachsOnboardingStatus: true,
       owner: { select: { notifications: true } },
     },
   });
@@ -38,53 +45,153 @@ async function getStoreId(storeSlug: string) {
   return store;
 }
 
-// True when the store owner enabled the "New orders" notification toggle
-// (Profile → Notifications). WhatsApp order alerts respect this preference.
-function wantsNewOrderNotifications(notifications: unknown): boolean {
-  if (typeof notifications !== "object" || notifications === null) return false;
-  return (notifications as Record<string, boolean>)["new_order"] === true;
+function generateOrderReference(): string {
+  return `SEX${Date.now()}_${Math.floor(100000 + Math.random() * 900000)}`;
 }
 
-// Builds the human-readable "2x Leather Jackets, 1x Shoes" summary from the
-// confirmed order items + product names, then dispatches the WhatsApp
-// 'new_order_alert' template to the seller. Never throws to the caller; any
-// error is caught inside sendWhatsAppOrderNotification and logged.
-// Skips dispatch when the store has no phone number or the owner has not
-// enabled the "New orders" notification preference.
-async function dispatchWhatsAppOrderAlert({
-  store,
-  order,
-  orderItems,
-  productMap,
-}: {
-  store: { store_name: string; phone: string | null; logo: string | null; owner: { notifications: unknown } };
-  order: { id: string; total: unknown };
-  orderItems: { productId: string; quantity: number }[];
-  productMap: Map<string, { id: string; name: string }>;
+async function prepareValidatedOrderData(params: {
+  storeId: string;
+  items: OrderItemInput[];
+  customerId: string;
+  deliveryAreaId?: string;
+  couponId?: string;
 }) {
-  if (!store.phone) return;
-  if (!wantsNewOrderNotifications(store.owner.notifications)) return;
+  const { storeId, items, customerId, deliveryAreaId, couponId } = params;
 
-  const itemsSummary = orderItems
-    .map((item) => {
-      const product = productMap.get(item.productId);
-      return `${item.quantity}x ${product?.name ?? "Item"}`;
-    })
-    .join(", ");
+  if (!items?.length || !customerId) {
+    throw new Error("items and customerId are required.");
+  }
+  if (items.length > 100) {
+    throw new Error("Too many items in a single order.");
+  }
+  for (const item of items) {
+    if (!item?.id || !Number.isInteger(item.quantity) || item.quantity <= 0) {
+      throw new Error("Each order item must have a valid positive quantity.");
+    }
+  }
 
-  const totalAmount = new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-  }).format(Number(order.total));
-
-  await sendWhatsAppOrderNotification({
-    sellerPhone: store.phone,
-    orderId: order.id,
-    storeName: store.store_name,
-    itemsSummary,
-    totalAmount,
-    headerImageUrl: store.logo ?? undefined,
+  const customer = await prisma.customer.findFirst({
+    where: { id: customerId, storeId },
+    select: { id: true, email: true, name: true },
   });
+  if (!customer) {
+    throw new Error("Customer not found for this store.");
+  }
+
+  const uniqueProductIds = [...new Set(items.map((i) => i.id))];
+  const products = await prisma.product.findMany({
+    where: { id: { in: uniqueProductIds }, storeId, availability: true },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      discountPrice: true,
+      quantity: true,
+    },
+  });
+  if (products.length !== uniqueProductIds.length) {
+    throw new Error("One or more products are not available from this store.");
+  }
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  const requestedQtyByProduct = new Map<string, number>();
+  for (const item of items) {
+    requestedQtyByProduct.set(
+      item.id,
+      (requestedQtyByProduct.get(item.id) ?? 0) + item.quantity,
+    );
+  }
+
+  let subtotalMinor = 0;
+  const orderItems = items.map((item) => {
+    const product = productMap.get(item.id);
+    if (!product) throw new Error(`Product ${item.id} not found`);
+    const totalRequested = requestedQtyByProduct.get(item.id) ?? item.quantity;
+    if (product.quantity < totalRequested) {
+      throw new Error(`Insufficient stock for ${product.name}`);
+    }
+
+    const effectiveDecimal = product.discountPrice
+      ? product.discountPrice.toString()
+      : product.price.toString();
+    const unitMinor = decimalToMinorUnits(effectiveDecimal);
+    subtotalMinor += unitMinor * item.quantity;
+
+    return {
+      productId: product.id,
+      option: item.option || null,
+      quantity: item.quantity,
+      price: product.price,
+      discountPrice: product.discountPrice,
+    };
+  });
+
+  let discountMinor = 0;
+  let appliedCouponId: string | null = null;
+  let couponUsageLimit: number | null = null;
+  if (couponId) {
+    const now = new Date();
+    const coupon = await prisma.coupon.findFirst({
+      where: {
+        id: couponId,
+        storeId,
+        is_active: true,
+        valid_from: { lte: now },
+        valid_until: { gte: now },
+      },
+    });
+    if (coupon) {
+      if (
+        coupon.usageLimit != null &&
+        coupon.usageCount >= coupon.usageLimit
+      ) {
+        throw new Error("This coupon has reached its usage limit.");
+      }
+      if (coupon.discount_amount) {
+        discountMinor = decimalToMinorUnits(coupon.discount_amount.toString());
+      } else if (coupon.discount_percentage) {
+        const pctBps = Math.round(Number(coupon.discount_percentage) * 100);
+        discountMinor = Math.floor((subtotalMinor * pctBps + 5000) / 10000);
+      }
+      if (discountMinor > subtotalMinor) {
+        discountMinor = subtotalMinor;
+      }
+      appliedCouponId = coupon.id;
+      couponUsageLimit = coupon.usageLimit;
+    }
+  }
+
+  let verifiedDeliveryAreaId: string | null = null;
+  let deliveryFeeMinor = 0;
+  if (deliveryAreaId) {
+    const area = await prisma.deliveryArea.findFirst({
+      where: { id: deliveryAreaId, storeId, isActive: true },
+      select: { id: true, deliveryFee: true },
+    });
+    if (!area) {
+      throw new Error("Selected delivery area is not available.");
+    }
+    verifiedDeliveryAreaId = area.id;
+    deliveryFeeMinor = decimalToMinorUnits(area.deliveryFee.toString());
+  }
+
+  const netSubtotalMinor =
+    subtotalMinor > discountMinor ? subtotalMinor - discountMinor : 0;
+  const totalMinor = netSubtotalMinor + deliveryFeeMinor;
+
+  return {
+    customer,
+    productMap,
+    orderItems,
+    appliedCouponId,
+    couponUsageLimit,
+    verifiedDeliveryAreaId,
+    subtotal: minorUnitsToDecimal(subtotalMinor),
+    discount: minorUnitsToDecimal(discountMinor),
+    deliveryFee: minorUnitsToDecimal(deliveryFeeMinor),
+    total: minorUnitsToDecimal(totalMinor),
+    totalMinor,
+  };
 }
 
 export async function applyCouponAction(
@@ -92,7 +199,7 @@ export async function applyCouponAction(
   code: string,
 ): Promise<CouponData> {
   try {
-    const store = await getStoreId(storeSlug);
+    const store = await getStoreForCheckout(storeSlug);
     const storeId = store.id;
 
     if (!code) throw new Error("Coupon code is invalid.");
@@ -142,7 +249,7 @@ export async function createCheckoutCustomerAction(payload: {
       throw new Error("storeSlug, name, phone and address are required.");
     }
 
-    const store = await getStoreId(storeSlug);
+    const store = await getStoreForCheckout(storeSlug);
     const storeId = store.id;
 
     const customer = await findOrCreateCustomer({
@@ -160,6 +267,11 @@ export async function createCheckoutCustomerAction(payload: {
   }
 }
 
+/**
+ * Places a Cash-on-Delivery (POD) order. Online card/transfer payments use
+ * `createBachsCheckoutAction` instead so Bachs Connect Direct Charges remain
+ * the single source of truth for payment confirmation.
+ */
 export async function createOrderAction(payload: {
   storeSlug: string;
   items: OrderItemInput[];
@@ -169,7 +281,7 @@ export async function createOrderAction(payload: {
   recipientType?: string;
   orderNotes?: string;
   reference?: string;
-  paymentMethod?: "online" | "cash_on_delivery";
+  paymentMethod?: "cash_on_delivery";
 }): Promise<OrderResult> {
   try {
     const {
@@ -181,19 +293,18 @@ export async function createOrderAction(payload: {
       recipientType,
       orderNotes,
       reference,
-      paymentMethod,
     } = payload;
 
     if (!storeSlug || !items?.length || !customerId) {
       throw new Error("storeSlug, items and customerId are required.");
     }
 
-    const store = await getStoreId(storeSlug);
+    const store = await getStoreForCheckout(storeSlug);
     const storeId = store.id;
 
     if (reference) {
-      const existing = await prisma.order.findUnique({
-        where: { reference },
+      const existing = await prisma.order.findFirst({
+        where: { reference, storeId },
       });
       if (existing) {
         return {
@@ -210,83 +321,17 @@ export async function createOrderAction(payload: {
       }
     }
 
-    const productIds = items.map((i) => i.id);
-    const products = await prisma.product.findMany({
-      where: { id: { in: productIds }, storeId },
-      select: { id: true, name: true, price: true, discountPrice: true, quantity: true },
-    });
-    if (products.length !== productIds.length) {
-      throw new Error("One or more products are not available from this store.");
-    }
-    const productMap = new Map(products.map((p) => [p.id, p]));
-
-    let subtotal = 0;
-    const orderItems = items.map((item) => {
-      const product = productMap.get(item.id);
-      if (!product) throw new Error(`Product ${item.id} not found`);
-      if (product.quantity < item.quantity)
-        throw new Error(`Insufficient stock for ${item.id}`);
-
-      const price = product.discountPrice
-        ? Number(product.discountPrice)
-        : Number(product.price);
-      const lineTotal = price * item.quantity;
-      subtotal += lineTotal;
-
-      return {
-        productId: product.id,
-        option: item.option || null,
-        quantity: item.quantity,
-        price: product.price,
-        discountPrice: product.discountPrice,
-      };
+    const prepared = await prepareValidatedOrderData({
+      storeId,
+      items,
+      customerId,
+      deliveryAreaId,
+      couponId,
     });
 
-    let discount = 0;
-    let appliedCouponId: string | null = null;
-    if (couponId) {
-      // Re-validate on the server: only an active, in-window coupon with
-      // remaining redemptions may discount the order, even if the client
-      // passes a stale coupon id.
-      const now = new Date();
-      const coupon = await prisma.coupon.findFirst({
-        where: {
-          id: couponId,
-          storeId,
-          is_active: true,
-          valid_from: { lte: now },
-          valid_until: { gte: now },
-        },
-      });
-      if (coupon) {
-        if (
-          coupon.usageLimit != null &&
-          coupon.usageCount >= coupon.usageLimit
-        ) {
-          throw new Error("This coupon has reached its usage limit.");
-        }
-        if (coupon.discount_amount) {
-          discount = Number(coupon.discount_amount);
-        } else if (coupon.discount_percentage) {
-          discount = (subtotal * Number(coupon.discount_percentage)) / 100;
-        }
-        appliedCouponId = coupon.id;
-      }
-    }
-
-    const deliveryFee = deliveryAreaId
-      ? await prisma.deliveryArea
-          .findFirst({ where: { id: deliveryAreaId, storeId } })
-          .then((area) => Number(area?.deliveryFee ?? 0))
-      : 0;
-
-    const total = Math.max(0, subtotal - discount) + deliveryFee;
-
-    const isPod = (paymentMethod || "online") === "cash_on_delivery";
-
+    const now = new Date();
     const order = await prisma.$transaction(async (tx) => {
-      // Decrement stock atomically, refusing to oversell.
-      for (const item of orderItems) {
+      for (const item of prepared.orderItems) {
         const decremented = await tx.product.updateMany({
           where: {
             id: item.productId,
@@ -302,62 +347,53 @@ export async function createOrderAction(payload: {
 
       const created = await tx.order.create({
         data: {
-          reference: reference || null,
-          // Online orders wait on payment (pending → abandoned via TTL); POD
-          // orders are paid at the door so they go straight to "needs a
-          // decision" so the seller can cancel or fulfill them.
-          status: isPod ? "processing" : "pending",
-          paymentMethod: paymentMethod || "online",
+          reference: reference || generateOrderReference(),
+          status: "processing",
+          paymentMethod: "cash_on_delivery",
+          paymentProvider: "cash_on_delivery",
+          paymentStatus: "pending",
+          currency: "NGN",
           recipientType: recipientType || "home",
           orderNotes: orderNotes || null,
-          subtotal: subtotal.toFixed(2),
-          discount: discount.toFixed(2),
-          deliveryFee: deliveryFee.toFixed(2),
-          total: total.toFixed(2),
+          subtotal: prepared.subtotal,
+          discount: prepared.discount,
+          deliveryFee: prepared.deliveryFee,
+          total: prepared.total,
+          stockDeductedAt: now,
           storeId,
-          customerId,
-          deliveryAreaId: deliveryAreaId || null,
-          couponId: appliedCouponId,
-          items: { create: orderItems },
+          customerId: prepared.customer.id,
+          deliveryAreaId: prepared.verifiedDeliveryAreaId,
+          couponId: prepared.appliedCouponId,
+          items: { create: prepared.orderItems },
         },
         include: { items: true },
       });
 
-      // Consume one redemption of the coupon inside the same transaction as
-      // the order, so an order that fails mid-way never burns a redemption.
-      if (appliedCouponId) {
-        await tx.coupon.update({
-          where: { id: appliedCouponId },
+      if (prepared.appliedCouponId) {
+        const consumed = await tx.coupon.updateMany({
+          where: {
+            id: prepared.appliedCouponId,
+            storeId,
+            is_active: true,
+            ...(prepared.couponUsageLimit != null
+              ? { usageCount: { lt: prepared.couponUsageLimit } }
+              : {}),
+          },
           data: { usageCount: { increment: 1 } },
         });
-      }
-
-      if (created.reference) {
-        // Link the payment transaction to the order inside the same
-        // transaction. A failure here must abort the order — otherwise an
-        // order could exist with no way to match its payment later.
-        const linked = await tx.paymentTransaction.updateMany({
-          where: { reference: created.reference },
-          data: { orderId: created.id },
-        });
-        if (linked.count === 0) {
-          throw new Error(
-            `No payment transaction found for reference ${created.reference}`,
-          );
+        if (consumed.count === 0) {
+          throw new Error("This coupon has reached its usage limit.");
         }
       }
 
-      // Generate the canonical invoice for this order inside the same
-      // transaction as the order insert, so the money snapshot and the invoice
-      // are always consistent and no retry can produce a duplicate.
       await createInvoiceForOrder(tx, {
         orderId: created.id,
         storeId,
-        customerId,
-        subtotal: subtotal.toFixed(2),
-        discount: discount.toFixed(2),
-        deliveryFee: deliveryFee.toFixed(2),
-        total: total.toFixed(2),
+        customerId: prepared.customer.id,
+        subtotal: prepared.subtotal,
+        discount: prepared.discount,
+        deliveryFee: prepared.deliveryFee,
+        total: prepared.total,
         notes: orderNotes || null,
       });
 
@@ -369,13 +405,11 @@ export async function createOrderAction(payload: {
       select: { id: true },
     });
 
-    // Best-effort WhatsApp seller alert. Runs AFTER the order + invoice are
-    // committed so a Meta failure can never roll back or block the checkout.
     dispatchWhatsAppOrderAlert({
       store,
       order,
-      orderItems,
-      productMap,
+      orderItems: prepared.orderItems,
+      productMap: prepared.productMap,
     }).catch((error) => {
       console.error("[checkout] WhatsApp alert dispatch failed:", error);
     });
@@ -401,145 +435,340 @@ export async function createOrderAction(payload: {
   }
 }
 
-// Links a payment transaction to an already-created order and adopts its
-// reference. Used when the order is placed BEFORE the payment is initialized
-// (order-first checkout), so a successful payment can still be reconciled.
-export async function linkOrderToPaymentAction(
-  orderId: string,
-  reference: string,
-): Promise<{ success: boolean }> {
+/**
+ * Direct Charge Checkout (Bachs Connect):
+ * Verifies the vendor has `bachsChargesEnabled === true`, persists the pending
+ * Order + Payment row, creates a Bachs Checkout Session acting as the vendor
+ * (`X-Account-Id: store.bachsAccountId`), and returns the hosted checkout URL.
+ */
+export async function createBachsCheckoutAction(payload: {
+  storeSlug: string;
+  items: OrderItemInput[];
+  customerId: string;
+  deliveryAreaId?: string;
+  couponId?: string;
+  recipientType?: string;
+  orderNotes?: string;
+}): Promise<
+  | {
+      success: true;
+      orderId: string;
+      checkoutUrl: string;
+      statusUrl: string;
+    }
+  | { success: false; error: string }
+> {
   try {
-    if (!orderId || !reference) {
-      throw new Error("orderId and reference are required.");
+    const store = await getStoreForCheckout(payload.storeSlug);
+    if (!store.bachsAccountId || !store.bachsChargesEnabled) {
+      return {
+        success: false,
+        error:
+          "Online payments are not active for this store yet. Please choose Pay on delivery or contact the seller.",
+      };
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id: orderId },
-        data: { reference },
-      });
-      await tx.paymentTransaction.updateMany({
-        where: { reference },
-        data: { orderId },
-      });
+    const prepared = await prepareValidatedOrderData({
+      storeId: store.id,
+      items: payload.items,
+      customerId: payload.customerId,
+      deliveryAreaId: payload.deliveryAreaId,
+      couponId: payload.couponId,
     });
 
-    return { success: true };
+    if (prepared.totalMinor <= 0) {
+      return {
+        success: false,
+        error: "Order total must be greater than zero for online payment.",
+      };
+    }
+
+    const platformFeeDecimal = computePlatformFeeDecimal(
+      prepared.total,
+      getPlatformFeePercent(),
+    );
+    const reference = generateOrderReference();
+
+    const order = await prisma.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          reference,
+          status: "pending",
+          paymentStatus: "pending",
+          paymentProvider: "bachs",
+          paymentMethod: "online",
+          currency: "NGN",
+          recipientType: payload.recipientType || "home",
+          orderNotes: payload.orderNotes || null,
+          subtotal: prepared.subtotal,
+          discount: prepared.discount,
+          deliveryFee: prepared.deliveryFee,
+          total: prepared.total,
+          stockDeductedAt: null,
+          storeId: store.id,
+          customerId: prepared.customer.id,
+          deliveryAreaId: prepared.verifiedDeliveryAreaId,
+          couponId: prepared.appliedCouponId,
+          items: { create: prepared.orderItems },
+        },
+        select: { id: true },
+      });
+
+      await tx.payment.create({
+        data: {
+          orderId: created.id,
+          storeId: store.id,
+          paymentStatus: "pending",
+          currency: "NGN",
+          amount: prepared.total,
+          platformFeeAmount: platformFeeDecimal,
+        },
+      });
+
+      return created;
+    });
+
+    const statusToken = signScopedToken("order-status", order.id);
+    const successUrl = buildOrderStatusUrl(store.slug, order.id, statusToken);
+    const cancelUrl = buildOrderStatusUrl(store.slug, order.id, statusToken, {
+      cancelled: true,
+    });
+
+    const session = await createDirectChargeCheckoutSession({
+      accountId: store.bachsAccountId,
+      amountDecimal: prepared.total,
+      currency: "NGN",
+      customerEmail:
+        prepared.customer.email || store.contactEmail || undefined,
+      successUrl,
+      cancelUrl,
+      metadata: {
+        order_id: order.id,
+        tenant_id: store.id,
+        store_slug: store.slug,
+        reference,
+      },
+      platformFeeDecimal,
+      idempotencyKey: `checkout-${order.id}`,
+    });
+
+    await prisma.$transaction([
+      prisma.order.update({
+        where: { id: order.id },
+        data: { bachsCheckoutSessionId: session.id },
+      }),
+      prisma.payment.update({
+        where: { orderId: order.id },
+        data: { bachsCheckoutSessionId: session.id },
+      }),
+    ]);
+
+    return {
+      success: true,
+      orderId: order.id,
+      checkoutUrl: session.checkoutUrl,
+      statusUrl: successUrl,
+    };
   } catch (error) {
-    console.error("linkOrderToPayment", error);
-    throw new Error(errorMessage(error, "Could not link payment to order."));
+    console.error("createBachsCheckoutAction", error);
+    return {
+      success: false,
+      error: errorMessage(error, "Could not start online checkout."),
+    };
   }
 }
 
-export async function verifyPaymentAction(
-  reference: string,
-): Promise<{ success: boolean }> {
+/**
+ * Generates a fresh Bachs hosted checkout session for an existing unpaid
+ * online order (used by WhatsApp payment links and retry buttons).
+ */
+export async function retryOrderCheckoutAction(
+  storeSlug: string,
+  orderId: string,
+  token: string,
+): Promise<{ success: true; checkoutUrl: string } | { success: false; error: string }> {
   try {
-    if (!reference) throw new Error("reference is required.");
+    const validToken =
+      verifyScopedToken("order-status", orderId, token) ||
+      verifyScopedToken("order-pay", orderId, token);
+    if (!validToken) {
+      return { success: false, error: "Invalid payment link." };
+    }
 
-    const order = await prisma.order.findUnique({
-      where: { reference },
-      select: {
-        id: true,
-        total: true,
-        paymentStatus: true,
-        status: true,
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, store: { slug: storeSlug } },
+      include: {
+        customer: { select: { email: true } },
+        store: {
+          select: {
+            id: true,
+            slug: true,
+            contactEmail: true,
+            bachsAccountId: true,
+            bachsChargesEnabled: true,
+          },
+        },
       },
     });
 
-    if (!order) throw new Error("Order not found.");
-
+    if (!order) return { success: false, error: "Order not found." };
     if (order.paymentStatus === "paid") {
-      return { success: true };
+      return { success: false, error: "This order has already been paid." };
+    }
+    if (order.status === "cancelled" || order.status === "abandoned") {
+      return { success: false, error: "This order is no longer active." };
+    }
+    if (!order.store.bachsAccountId || !order.store.bachsChargesEnabled) {
+      return {
+        success: false,
+        error: "Online payments are currently unavailable for this store.",
+      };
     }
 
-    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
-    if (!PAYSTACK_SECRET) {
-      throw new Error("PAYSTACK_SECRET_KEY is not configured.");
-    }
-
-    const response = await fetch(
-      `https://api.paystack.co/transaction/verify/${reference}`,
-      { headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` } },
+    const totalDecimal = order.total.toFixed(2);
+    const platformFeeDecimal = computePlatformFeeDecimal(
+      totalDecimal,
+      getPlatformFeePercent(),
+    );
+    const statusToken = signScopedToken("order-status", order.id);
+    const successUrl = buildOrderStatusUrl(
+      order.store.slug,
+      order.id,
+      statusToken,
+    );
+    const cancelUrl = buildOrderStatusUrl(
+      order.store.slug,
+      order.id,
+      statusToken,
+      { cancelled: true },
     );
 
-    if (!response.ok) {
-      throw new Error("Payment verification failed.");
-    }
+    const session = await createDirectChargeCheckoutSession({
+      accountId: order.store.bachsAccountId,
+      amountDecimal: totalDecimal,
+      currency: order.currency || "NGN",
+      customerEmail:
+        order.customer.email || order.store.contactEmail || undefined,
+      successUrl,
+      cancelUrl,
+      metadata: {
+        order_id: order.id,
+        tenant_id: order.store.id,
+        store_slug: order.store.slug,
+        reference: order.reference || order.id,
+      },
+      platformFeeDecimal,
+      idempotencyKey: `checkout-${order.id}-${Date.now()}`,
+    });
 
-    const data = await response.json();
-    const isSuccess = data?.status === true && data?.data?.status === "success";
-
-    // The charged amount is the source of truth. Never confirm an order for a
-    // different amount than the server-computed order total.
-    const expectedKobo = Math.round(Number(order.total) * 100);
-    const chargedKobo = Number(data?.data?.amount);
-    const amountMatches =
-      Number.isFinite(chargedKobo) && chargedKobo === expectedKobo;
-
-    const chargedNaira = Number.isFinite(chargedKobo)
-      ? String(chargedKobo / 100)
-      : undefined;
-    const feesNaira = Number.isFinite(Number(data?.data?.fees))
-      ? String(Number(data.data.fees) / 100)
-      : undefined;
-
-    if (isSuccess && !amountMatches) {
-      // Money moved at Paystack but not for this order's total — record the
-      // real charge as failed, keep the order unpaid, release its stock, and
-      // surface it to the seller.
-      await confirmPaymentFailure({
-        orderId: order.id,
-        reference,
-        amount: chargedNaira,
-        fees: feesNaira,
-      });
-      throw new Error(
-        "Payment amount did not match the order total. The store has been notified.",
-      );
-    }
-
-    if (isSuccess) {
-      // Money confirmed at Paystack and the amount matches: mark the order +
-      // transaction paid in one idempotent transaction.
-      await confirmPaymentSuccess({
-        orderId: order.id,
-        reference,
-        amount: chargedNaira,
-        fees: feesNaira,
-        paidAt: data?.data?.paid_at ? new Date(data.data.paid_at) : new Date(),
-      });
-
-      // Keep the canonical invoice in lockstep with the confirmed payment
-      // (idempotent; delivers the invoice email exactly once on success).
-      await syncInvoiceAfterPayment(order.id).catch((error) => {
-        console.error("invoice sync after payment failed", {
+    await prisma.$transaction([
+      prisma.order.update({
+        where: { id: order.id },
+        data: {
+          bachsCheckoutSessionId: session.id,
+          paymentStatus: "pending",
+        },
+      }),
+      prisma.payment.upsert({
+        where: { orderId: order.id },
+        update: {
+          bachsCheckoutSessionId: session.id,
+          paymentStatus: "pending",
+        },
+        create: {
           orderId: order.id,
-          error,
-        });
-      });
+          storeId: order.store.id,
+          bachsCheckoutSessionId: session.id,
+          paymentStatus: "pending",
+          currency: order.currency || "NGN",
+          amount: totalDecimal,
+          platformFeeAmount: platformFeeDecimal,
+        },
+      }),
+    ]);
 
-      return { success: true };
+    return { success: true, checkoutUrl: session.checkoutUrl };
+  } catch (error) {
+    console.error("retryOrderCheckoutAction", error);
+    return {
+      success: false,
+      error: errorMessage(error, "Could not create checkout link."),
+    };
+  }
+}
+
+export interface CheckoutOrderStatusSnapshot {
+  orderId: string;
+  reference: string | null;
+  status: string;
+  paymentStatus: string;
+  currency: string;
+  total: string;
+  storeName: string;
+  storeSlug: string;
+  invoiceUrl: string | null;
+  paidAt: string | null;
+}
+
+/**
+ * Strictly read-only status check used by the display-only storefront
+ * `/checkout/status` page. Never marks an order as paid from return URLs;
+ * only reads the state recorded by the Bachs webhook.
+ */
+export async function getCheckoutOrderStatusAction(
+  storeSlug: string,
+  orderId: string,
+  token: string,
+): Promise<
+  | { success: true; order: CheckoutOrderStatusSnapshot }
+  | { success: false; error: string }
+> {
+  try {
+    if (!orderId || !token || !verifyScopedToken("order-status", orderId, token)) {
+      return { success: false, error: "Order not found." };
     }
 
-    // Payment failed or was abandoned — mark it failed, release the reserved
-    // stock + coupon use exactly once, and keep the invoice lifecycle in sync.
-    await confirmPaymentFailure({
-      orderId: order.id,
-      reference,
-      amount: chargedNaira,
-      fees: feesNaira,
-    });
-    await syncInvoiceForOrderStatus(order.id).catch((error) => {
-      console.error("invoice status sync failed", {
-        orderId: order.id,
-        error,
-      });
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, store: { slug: storeSlug } },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        paymentStatus: true,
+        currency: true,
+        total: true,
+        paidAt: true,
+        store: { select: { store_name: true, slug: true } },
+        invoice: { select: { id: true } },
+      },
     });
 
-    return { success: false };
+    if (!order) {
+      return { success: false, error: "Order not found." };
+    }
+
+    return {
+      success: true,
+      order: {
+        orderId: order.id,
+        reference: order.reference,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        currency: order.currency,
+        total: order.total.toFixed(2),
+        storeName: order.store.store_name,
+        storeSlug: order.store.slug,
+        invoiceUrl: order.invoice
+          ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
+          : null,
+        paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+      },
+    };
   } catch (error) {
-    console.error("verifyPayment", error);
-    throw new Error(errorMessage(error, "Payment verification failed."));
+    console.error("getCheckoutOrderStatusAction", error);
+    return {
+      success: false,
+      error: errorMessage(error, "Could not load order status."),
+    };
   }
 }

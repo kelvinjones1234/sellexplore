@@ -1,316 +1,492 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
-import { getPlatformCommission } from "@/src/lib/platform";
+import { getApexUrl } from "@/src/lib/site";
 import {
-  createSubaccount,
-  deactivateSubaccount,
-  listBanks,
-  resolveAccountNumber,
-  initializeTransaction,
-  type PaystackBank,
-  type ResolvedAccount,
-} from "@/src/lib/paystack/paystack";
+  createAccountOnboardingLink,
+  createConnectedAccount,
+  createPayout,
+  createPayoutDestination,
+  deriveBachsAccountState,
+  getAccountBalances,
+  getConnectedAccount,
+  isBachsConfigured,
+  listNigerianBanks,
+  listPayoutDestinations,
+  listPayouts,
+} from "@/src/lib/bachs/client";
+import {
+  decimalToMinorUnits,
+  normalizeDecimalAmount,
+} from "@/src/lib/bachs/money";
+import type {
+  BachsBank,
+  BachsCapabilitiesMap,
+  BachsOnboardingStatus,
+  BachsPayoutDestination,
+} from "@/src/lib/bachs/types";
 
-// ----------------------------------------------------------------------
-// Helpers
-// ----------------------------------------------------------------------
-
-function serializeAccount(account: {
+export interface PayoutHistoryItem {
   id: string;
-  paymentProvider: string;
-  subaccountCode: string;
-  businessName: string;
-  accountNumber: string;
-  accountName: string;
-  bankCode: string;
-  bankName: string;
-  email: string | null;
-  commissionPercentage: { toString: () => string } | null;
+  bachsPayoutId: string;
+  amount: string;
+  currency: string;
   status: string;
-  createdAt: Date;
-}) {
-  return {
-    id: account.id,
-    paymentProvider: account.paymentProvider,
-    subaccountCode: account.subaccountCode,
-    businessName: account.businessName,
-    accountNumber: account.accountNumber,
-    accountName: account.accountName,
-    bankCode: account.bankCode,
-    bankName: account.bankName,
-    email: account.email,
-    commissionPercentage: account.commissionPercentage
-      ? Number(account.commissionPercentage)
-      : null,
-    status: account.status,
-    createdAt: account.createdAt.toISOString(),
+  destinationId: string | null;
+  destinationLabel: string | null;
+  reference: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+export interface PayoutsDashboardData {
+  configured: boolean;
+  storeName: string;
+  bachsAccountId: string | null;
+  onboardingStatus: BachsOnboardingStatus;
+  capabilities: BachsCapabilitiesMap;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  balance: {
+    currency: string;
+    available: string;
+    pending: string;
   };
+  salesRevenue: {
+    totalPaidRevenue: string;
+    paidOrderCount: number;
+    currency: string;
+  };
+  destinations: BachsPayoutDestination[];
+  payouts: PayoutHistoryItem[];
+  liveSyncError: string | null;
+}
+
+function parseCapabilities(raw: unknown): BachsCapabilitiesMap {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as BachsCapabilitiesMap;
+  }
+  return {};
+}
+
+function normalizePayoutStatus(raw: string | undefined): string {
+  const s = (raw ?? "").toLowerCase();
+  if (s === "succeeded" || s === "paid") return "paid";
+  if (s === "failed") return "failed";
+  if (s === "cancelled" || s === "canceled") return "cancelled";
+  if (s === "processing") return "processing";
+  return "pending";
 }
 
 // ----------------------------------------------------------------------
-// READ: Payment setup status
+// READ: Payouts & Earnings Dashboard (Read-only Bachs balance + history)
 // ----------------------------------------------------------------------
-export async function getPaymentSettingsAction() {
+export async function getPayoutsDashboardAction(): Promise<
+  | { success: true; data: PayoutsDashboardData }
+  | { success: false; error: string }
+> {
   try {
     const storeId = await getAuthStoreId();
-    const account = await prisma.paymentAccount.findUnique({
-      where: { storeId },
-    });
+
+    const [store, paidOrdersAgg, payoutLogs] = await Promise.all([
+      prisma.store.findUnique({
+        where: { id: storeId },
+        select: {
+          id: true,
+          store_name: true,
+          bachsAccountId: true,
+          bachsOnboardingStatus: true,
+          bachsCapabilities: true,
+          bachsChargesEnabled: true,
+          bachsPayoutsEnabled: true,
+        },
+      }),
+      prisma.order.aggregate({
+        where: { storeId, paymentStatus: "paid" },
+        _sum: { total: true },
+        _count: { _all: true },
+      }),
+      prisma.payoutLog.findMany({
+        where: { storeId },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      }),
+    ]);
+
+    if (!store) throw new Error("Store not found.");
+
+    const salesRevenue = {
+      totalPaidRevenue: normalizeDecimalAmount(
+        paidOrdersAgg._sum.total?.toString() ?? "0.00",
+      ),
+      paidOrderCount: paidOrdersAgg._count._all,
+      currency: "NGN",
+    };
+
+    const configured = isBachsConfigured();
+    const capabilities = parseCapabilities(store.bachsCapabilities);
+    const onboardingStatus =
+      (store.bachsOnboardingStatus as BachsOnboardingStatus) || "not_started";
+
+    let balance = { currency: "NGN", available: "0.00", pending: "0.00" };
+    let destinations: BachsPayoutDestination[] = [];
+    const logById = new Map<string, PayoutHistoryItem>(
+      payoutLogs.map((l) => [
+        l.bachsPayoutId,
+        {
+          id: l.id,
+          bachsPayoutId: l.bachsPayoutId,
+          amount: l.amount.toFixed(2),
+          currency: l.currency,
+          status: l.status,
+          destinationId: l.destinationId,
+          destinationLabel: l.destinationLabel,
+          reference: l.reference,
+          failureReason: l.failureReason,
+          createdAt: l.createdAt.toISOString(),
+        },
+      ]),
+    );
+    let liveSyncError: string | null = null;
+
+    if (store.bachsAccountId && configured) {
+      const [balRes, destRes, payoutsRes] = await Promise.allSettled([
+        getAccountBalances(store.bachsAccountId),
+        listPayoutDestinations(store.bachsAccountId),
+        listPayouts(store.bachsAccountId),
+      ]);
+
+      if (balRes.status === "fulfilled") {
+        balance = {
+          currency: balRes.value.currency,
+          available: balRes.value.available,
+          pending: balRes.value.pending,
+        };
+      } else {
+        liveSyncError = errorMessage(balRes.reason, "Could not sync live Bachs balance.");
+      }
+
+      if (destRes.status === "fulfilled") {
+        destinations = destRes.value;
+      } else if (!liveSyncError) {
+        liveSyncError = errorMessage(destRes.reason, "Could not load linked bank accounts.");
+      }
+
+      if (payoutsRes.status === "fulfilled") {
+        for (const p of payoutsRes.value) {
+          if (!p?.id) continue;
+          const destObj =
+            p.destination && typeof p.destination === "object"
+              ? p.destination
+              : null;
+          const destId =
+            typeof p.destination === "string"
+              ? p.destination
+              : destObj?.id ?? null;
+          const matchedDest = destId
+            ? destinations.find((d) => d.id === destId)
+            : undefined;
+          const destLabel =
+            destObj?.bank_name ||
+            destObj?.name ||
+            (matchedDest
+              ? [matchedDest.bank_name || matchedDest.name, matchedDest.account_number]
+                  .filter(Boolean)
+                  .join(" · ")
+              : null);
+
+          logById.set(p.id, {
+            id: logById.get(p.id)?.id ?? p.id,
+            bachsPayoutId: p.id,
+            amount: normalizeDecimalAmount(p.amount),
+            currency: (p.currency || "NGN").toUpperCase(),
+            status: normalizePayoutStatus(p.status),
+            destinationId: destId,
+            destinationLabel: destLabel || logById.get(p.id)?.destinationLabel || null,
+            reference: p.reference ?? logById.get(p.id)?.reference ?? null,
+            failureReason: p.failure_reason ?? logById.get(p.id)?.failureReason ?? null,
+            createdAt: p.created_at ?? logById.get(p.id)?.createdAt ?? new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    const payouts = Array.from(logById.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
 
     return {
-      success: true as const,
-      commission: getPlatformCommission(),
-      account: account ? serializeAccount(account) : null,
+      success: true,
+      data: {
+        configured,
+        storeName: store.store_name,
+        bachsAccountId: store.bachsAccountId,
+        onboardingStatus,
+        capabilities,
+        chargesEnabled: store.bachsChargesEnabled,
+        payoutsEnabled: store.bachsPayoutsEnabled,
+        balance,
+        salesRevenue,
+        destinations,
+        payouts,
+        liveSyncError,
+      },
     };
   } catch (error: unknown) {
-    return { success: false as const, error: errorMessage(error) };
+    return { success: false, error: errorMessage(error) };
   }
 }
 
 // ----------------------------------------------------------------------
-// READ: Banks + account resolution
+// ONBOARDING: Create Bachs Connect Account (NGN enabled) + Hosted Link
 // ----------------------------------------------------------------------
-export async function listBanksAction(): Promise<
-  { success: true; banks: PaystackBank[] } | { success: false; error: string }
+export async function startBachsOnboardingAction(): Promise<
+  | { success: true; onboardingUrl: string; accountId: string }
+  | { success: false; error: string }
 > {
   try {
-    const banks = await listBanks("NGN");
+    const storeId = await getAuthStoreId();
+
+    const store = await prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        id: true,
+        slug: true,
+        store_name: true,
+        contactEmail: true,
+        bachsAccountId: true,
+        bachsOnboardingStatus: true,
+        owner: { select: { email: true } },
+      },
+    });
+    if (!store) throw new Error("Store not found.");
+
+    let accountId = store.bachsAccountId;
+    if (!accountId) {
+      const email = store.contactEmail || store.owner.email;
+      const account = await createConnectedAccount({
+        email,
+        displayName: store.store_name,
+        entityType: "individual",
+        metadata: {
+          tenant_id: store.id,
+          store_slug: store.slug,
+        },
+      });
+      accountId = account.id;
+      const derived = deriveBachsAccountState(account);
+
+      await prisma.store.update({
+        where: { id: store.id },
+        data: {
+          bachsAccountId: accountId,
+          bachsOnboardingStatus: derived.onboardingStatus,
+          bachsCapabilities: derived.capabilities as Prisma.InputJsonValue,
+          bachsChargesEnabled: derived.chargesEnabled,
+          bachsPayoutsEnabled: derived.payoutsEnabled,
+        },
+      });
+    }
+
+    const baseUrl = getApexUrl();
+    const link = await createAccountOnboardingLink({
+      accountId,
+      returnUrl: `${baseUrl}/dashboard/payment?onboarding=return`,
+      refreshUrl: `${baseUrl}/dashboard/payment?onboarding=refresh`,
+      type: store.bachsOnboardingStatus === "active" ? "update" : "onboarding",
+    });
+
+    revalidatePath("/dashboard/payment");
+    revalidatePath("/dashboard/get-started");
+    return { success: true, onboardingUrl: link.url, accountId };
+  } catch (error: unknown) {
+    console.error("startBachsOnboardingAction", error);
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+// ----------------------------------------------------------------------
+// SYNC: Pull latest account status & capabilities from Bachs
+// ----------------------------------------------------------------------
+export async function syncBachsAccountStatusAction(): Promise<
+  | { success: true; onboardingStatus: BachsOnboardingStatus }
+  | { success: false; error: string }
+> {
+  try {
+    const storeId = await getAuthStoreId();
+    const store = await prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        id: true,
+        bachsAccountId: true,
+        bachsCapabilities: true,
+      },
+    });
+    if (!store?.bachsAccountId) {
+      return { success: false, error: "No connected Bachs account found." };
+    }
+
+    const remote = await getConnectedAccount(store.bachsAccountId);
+    const derived = deriveBachsAccountState(
+      remote,
+      parseCapabilities(store.bachsCapabilities),
+    );
+
+    await prisma.store.update({
+      where: { id: store.id },
+      data: {
+        bachsCapabilities: derived.capabilities as Prisma.InputJsonValue,
+        bachsChargesEnabled: derived.chargesEnabled,
+        bachsPayoutsEnabled: derived.payoutsEnabled,
+        bachsOnboardingStatus: derived.onboardingStatus,
+      },
+    });
+
+    revalidatePath("/dashboard/payment");
+    revalidatePath("/dashboard/get-started");
+    return { success: true, onboardingStatus: derived.onboardingStatus };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+// ----------------------------------------------------------------------
+// PAYOUT DESTINATIONS & WITHDRAWALS (X-Account-Id, zero local ledger)
+// ----------------------------------------------------------------------
+export async function listNigerianBanksAction(): Promise<
+  { success: true; banks: BachsBank[] } | { success: false; error: string }
+> {
+  try {
+    await getAuthStoreId();
+    const banks = await listNigerianBanks();
     return { success: true, banks };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
   }
 }
 
-export async function resolveAccountAction(input: {
+export async function addPayoutBankAccountAction(input: {
   bankCode: string;
   accountNumber: string;
+  accountName: string;
+  label?: string;
 }): Promise<
-  | { success: true; account: ResolvedAccount }
+  | { success: true; destination: BachsPayoutDestination }
   | { success: false; error: string }
 > {
   try {
-    if (!input.bankCode || !input.accountNumber) {
-      throw new Error("Select a bank and enter your account number.");
+    const storeId = await getAuthStoreId();
+    const store = await prisma.store.findUnique({
+      where: { id: storeId },
+      select: { id: true, store_name: true, bachsAccountId: true },
+    });
+    if (!store?.bachsAccountId) {
+      throw new Error("Set up your Bachs payout account first.");
     }
-    const account = await resolveAccountNumber(input);
-    return { success: true, account };
+
+    const bankCode = input.bankCode.trim();
+    const accountNumber = input.accountNumber.trim();
+    const accountName = input.accountName.trim();
+
+    if (!bankCode) throw new Error("Select a bank.");
+    if (!/^\d{10}$/.test(accountNumber)) {
+      throw new Error("Enter a valid 10-digit Nigerian account number.");
+    }
+    if (!accountName) throw new Error("Account holder name is required.");
+
+    const destination = await createPayoutDestination(store.bachsAccountId, {
+      bankCode,
+      accountNumber,
+      accountName,
+      name: input.label?.trim() || store.store_name,
+    });
+
+    revalidatePath("/dashboard/payment");
+    return { success: true, destination };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
   }
 }
 
-// ----------------------------------------------------------------------
-// CONNECT: Create Paystack subaccount + persist account
-// ----------------------------------------------------------------------
-export async function connectPaymentAction(input: {
-  businessName: string;
-  bankCode: string;
-  bankName: string;
-  accountNumber: string;
-  accountName: string;
-  email?: string;
-}) {
+export async function triggerBachsPayoutAction(input: {
+  destinationId: string;
+  amount: string;
+  destinationLabel?: string;
+}): Promise<
+  | { success: true; payoutId: string; status: string }
+  | { success: false; error: string }
+> {
   try {
     const storeId = await getAuthStoreId();
-
-    const businessName = input.businessName.trim();
-    const accountNumber = input.accountNumber.trim();
-    const accountName = input.accountName.trim();
-
-    if (!businessName) throw new Error("Business name is required.");
-    if (!input.bankCode || !input.bankName)
-      throw new Error("Please select a settlement bank.");
-    if (!/^\d{10}$/.test(accountNumber))
-      throw new Error("Enter a valid 10-digit account number.");
-    if (!accountName) throw new Error("Account name is required.");
-
-    const existing = await prisma.paymentAccount.findUnique({
-      where: { storeId },
-    });
-    if (existing && existing.status === "active") {
-      return {
-        success: false as const,
-        error: "Your store already has an active payment account.",
-      };
-    }
-
-    const commission = getPlatformCommission();
-
-    const subaccount = await createSubaccount({
-      businessName,
-      settlementBank: input.bankCode,
-      accountNumber,
-      percentageCharge: commission,
-      primaryContactEmail: input.email || undefined,
-    });
-
-    const account = await prisma.paymentAccount.upsert({
-      where: { storeId },
-      update: {
-        subaccountCode: subaccount.subaccount_code,
-        businessName,
-        accountNumber,
-        accountName,
-        bankCode: input.bankCode,
-        bankName: input.bankName,
-        email: input.email || null,
-        commissionPercentage: commission,
-        status: "active",
-      },
-      create: {
-        storeId,
-        subaccountCode: subaccount.subaccount_code,
-        businessName,
-        accountNumber,
-        accountName,
-        bankCode: input.bankCode,
-        bankName: input.bankName,
-        email: input.email || null,
-        commissionPercentage: commission,
-      },
-    });
-
-    revalidatePath("/dashboard/payment");
-    return { success: true as const, account: serializeAccount(account) };
-  } catch (error: unknown) {
-    return { success: false as const, error: errorMessage(error) };
-  }
-}
-
-// ----------------------------------------------------------------------
-// DISCONNECT: Deactivate the subaccount on Paystack
-// ----------------------------------------------------------------------
-export async function disconnectPaymentAction() {
-  try {
-    const storeId = await getAuthStoreId();
-    const account = await prisma.paymentAccount.findUnique({
-      where: { storeId },
-    });
-
-    if (!account) {
-      throw new Error("No connected payment account found.");
-    }
-
-    try {
-      await deactivateSubaccount(account.subaccountCode);
-    } catch (error: unknown) {
-      // A missing/deactivated remote subaccount shouldn't block the UI.
-      console.warn("Paystack deactivate warning", errorMessage(error));
-    }
-
-    await prisma.paymentAccount.update({
-      where: { id: account.id },
-      data: { status: "disconnected" },
-    });
-
-    revalidatePath("/dashboard/payment");
-    return { success: true as const };
-  } catch (error: unknown) {
-    return { success: false as const, error: errorMessage(error) };
-  }
-}
-
-// ----------------------------------------------------------------------
-// READ: Wallet / transaction history (minimal wallet)
-// ----------------------------------------------------------------------
-export async function getWalletDataAction() {
-  try {
-    const storeId = await getAuthStoreId();
-
-    const transactions = await prisma.paymentTransaction.findMany({
-      where: { storeId },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
-
-    const totalReceived = transactions
-      .filter((t) => t.status === "success")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    const serialized = transactions.map((t) => ({
-      id: t.id,
-      reference: t.reference,
-      status: t.status,
-      amount: Number(t.amount),
-      currency: t.currency,
-      fees: t.fees !== null && t.fees !== undefined ? Number(t.fees) : null,
-      createdAt: t.createdAt.toISOString(),
-    }));
-
-    return {
-      success: true as const,
-      wallet: {
-        totalReceived: Number(totalReceived.toFixed(2)),
-        currency: "NGN",
-        transactionCount: serialized.length,
-      },
-      transactions: serialized,
-    };
-  } catch (error: unknown) {
-    return { success: false as const, error: errorMessage(error) };
-  }
-}
-
-// ----------------------------------------------------------------------
-// CHECKOUT: Server-side transaction init with subaccount split
-// ----------------------------------------------------------------------
-export async function initializeCheckoutPaymentAction(input: {
-  storeSlug: string;
-  email: string;
-  amount: number; // in naira (integer currency units × 100 internally)
-  metadata?: Record<string, unknown>;
-}) {
-  try {
     const store = await prisma.store.findUnique({
-      where: { slug: input.storeSlug },
+      where: { id: storeId },
       select: {
         id: true,
-        contactEmail: true,
-        paymentAccount: { select: { id: true, subaccountCode: true } },
+        bachsAccountId: true,
+        bachsPayoutsEnabled: true,
       },
     });
+    if (!store?.bachsAccountId) {
+      throw new Error("Set up your Bachs payout account first.");
+    }
+    if (!store.bachsPayoutsEnabled) {
+      throw new Error(
+        "Bank payouts are not enabled on your Bachs account yet. Complete verification first.",
+      );
+    }
 
-    if (!store) throw new Error("Store not found.");
+    const destinationId = input.destinationId.trim();
+    if (!destinationId) {
+      throw new Error("Select a verified bank account.");
+    }
 
-    const amountInKobo = Math.round(input.amount * 100);
-    if (!(amountInKobo > 0)) throw new Error("Invalid payment amount.");
+    const minor = decimalToMinorUnits(input.amount);
+    if (minor <= 0) {
+      throw new Error("Enter a valid withdrawal amount greater than zero.");
+    }
+    const amountDecimal = normalizeDecimalAmount(input.amount);
 
-    const reference = `SEX${Date.now()}_${Math.floor(
-      Math.random() * 1000000,
-    )}`;
+    const reference = `payout-${store.id.slice(0, 8)}-${Date.now()}`;
+    const payout = await createPayout(store.bachsAccountId, {
+      destinationId,
+      amountDecimal,
+      currency: "NGN",
+      reference,
+      idempotencyKey: reference,
+    });
 
-    // Persist the payment attempt (pending) so the webhook can reconcile it.
-    await prisma.paymentTransaction.create({
-      data: {
+    const normalizedStatus = normalizePayoutStatus(payout.status);
+    await prisma.payoutLog.upsert({
+      where: { bachsPayoutId: payout.id },
+      update: {
+        status: normalizedStatus,
+        destinationId,
+        destinationLabel: input.destinationLabel ?? null,
+      },
+      create: {
         storeId: store.id,
-        reference,
-        status: "pending",
-        amount: (amountInKobo / 100).toFixed(2),
-        accountId: store.paymentAccount?.id ?? null,
+        bachsPayoutId: payout.id,
+        bachsAccountId: store.bachsAccountId,
+        destinationId,
+        destinationLabel: input.destinationLabel ?? null,
+        amount: amountDecimal,
+        currency: "NGN",
+        status: normalizedStatus,
+        reference: payout.reference ?? reference,
       },
     });
 
-    const init = await initializeTransaction({
-      email: input.email || store.contactEmail || "customer@example.com",
-      amount: amountInKobo,
-      reference,
-      subaccount: store.paymentAccount?.subaccountCode,
-      metadata: input.metadata,
-    });
-
+    revalidatePath("/dashboard/payment");
     return {
-      success: true as const,
-      reference,
-      accessCode: init.access_code,
-      authorizationUrl: init.authorization_url,
-      subaccount: store.paymentAccount?.subaccountCode ?? null,
+      success: true,
+      payoutId: payout.id,
+      status: normalizedStatus,
     };
   } catch (error: unknown) {
-    console.error("initializeCheckoutPayment", error);
-    return { success: false as const, error: errorMessage(error) };
+    return { success: false, error: errorMessage(error) };
   }
 }

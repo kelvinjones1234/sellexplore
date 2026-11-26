@@ -1,75 +1,78 @@
 import {
-  getLockedWalletsAction,
-  reenableWalletAction,
-  resetWalletPinAction,
+  getConnectedStoresAction,
+  syncConnectedStoreAction,
 } from "@/src/actions/admin.actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const wallets = await getLockedWalletsAction();
+  const stores = await getConnectedStoresAction();
 
   return (
     <section>
-      <h2 className="text-xl font-semibold mb-1">Wallet Management</h2>
+      <h2 className="text-xl font-semibold mb-1">Bachs Connected Accounts</h2>
       <p className="text-sm text-neutral-600 mb-6">
-        Wallets locked after too many wrong PIN attempts, or with failed
-        attempts on record.
+        Merchant payment onboarding and capability status across SellExplore
+        stores.
       </p>
 
-      {wallets.length === 0 ? (
+      {stores.length === 0 ? (
         <div className="bg-white border border-neutral-200 rounded-xl p-8 text-center text-neutral-500 text-sm">
-          No wallets need attention.
+          No stores have connected Bachs Connect yet.
         </div>
       ) : (
         <div className="space-y-4">
-          {wallets.map((w) => (
+          {stores.map((s) => (
             <div
-              key={w.id}
+              key={s.storeId}
               className="bg-white border border-neutral-200 rounded-xl p-5 flex items-center justify-between gap-4"
             >
               <div>
-                <p className="font-medium">{w.storeName}</p>
+                <p className="font-medium">{s.storeName}</p>
                 <p className="text-sm text-neutral-500">
-                  /{w.slug}
-                  {w.contactEmail ? ` · ${w.contactEmail}` : ""}
+                  /{s.slug}
+                  {s.contactEmail ? ` · ${s.contactEmail}` : ""}
+                  {s.bachsAccountId ? ` · ${s.bachsAccountId}` : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <span
                     className={`px-2 py-0.5 rounded-full ${
-                      w.activated ? "bg-emerald-100 text-emerald-700" : "bg-neutral-100 text-neutral-600"
+                      s.bachsOnboardingStatus === "active"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : s.bachsOnboardingStatus === "restricted"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-amber-100 text-amber-700"
                     }`}
                   >
-                    {w.activated ? "Activated" : "Not set up"}
+                    {s.bachsOnboardingStatus}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full ${
-                      w.disabled ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
+                      s.bachsChargesEnabled
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-neutral-100 text-neutral-600"
                     }`}
                   >
-                    {w.disabled ? "Disabled" : `${w.attempts} failed attempt${w.attempts === 1 ? "" : "s"}`}
+                    {s.bachsChargesEnabled ? "Charges enabled" : "Charges off"}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full ${
+                      s.bachsPayoutsEnabled
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-neutral-100 text-neutral-600"
+                    }`}
+                  >
+                    {s.bachsPayoutsEnabled ? "Payouts enabled" : "Payouts off"}
                   </span>
                 </div>
               </div>
               <div className="flex gap-2 shrink-0">
-                {w.activated && (
-                  <form
-                    action={reenableWalletAction.bind(null, w.storeId)}
-                  >
-                    <button
-                      type="submit"
-                      className="px-4 py-2 text-sm font-medium rounded-lg bg-neutral-900 text-white hover:bg-neutral-700"
-                    >
-                      Re-enable
-                    </button>
-                  </form>
-                )}
-                <form action={resetWalletPinAction.bind(null, w.storeId)}>
+                <form action={syncConnectedStoreAction.bind(null, s.storeId)}>
                   <button
                     type="submit"
                     className="px-4 py-2 text-sm font-medium rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50"
                   >
-                    Reset PIN
+                    Sync from Bachs
                   </button>
                 </form>
               </div>

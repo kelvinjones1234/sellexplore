@@ -88,10 +88,10 @@ const SETTINGS_OPTIONS: SettingOption[] = [
   },
   {
     illustration: "/illustrations/payment.svg",
-    title: "Payments & payouts",
+    title: "Payouts & Earnings",
     description:
-      "Configure Paystack settlement, wallet settings, and withdrawal PIN.",
-    action: "Payment settings",
+      "Manage your Bachs Connect account, linked Nigerian banks, and direct payouts.",
+    action: "Payout settings",
     link: "/dashboard/payment",
   },
   {

@@ -141,3 +141,53 @@ export async function getPublicDeliveryAreasAction(storeSlug: string) {
     return { success: false, error: "Failed to load delivery areas." };
   }
 }
+
+export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
+  try {
+    const store = await prisma.store.findUnique({
+      where: { slug: storeSlug },
+      select: {
+        id: true,
+        bachsAccountId: true,
+        bachsChargesEnabled: true,
+      },
+    });
+
+    if (!store) {
+      throw new Error("Store not found");
+    }
+
+    const areas = await prisma.deliveryArea.findMany({
+      where: {
+        storeId: store.id,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        location: true,
+        deliveryFee: true,
+      },
+      orderBy: { location: "asc" },
+    });
+
+    return {
+      success: true as const,
+      onlinePaymentsEnabled: Boolean(
+        store.bachsAccountId && store.bachsChargesEnabled,
+      ),
+      areas: areas.map((area) => ({
+        id: area.id,
+        label: area.location,
+        fee: Number(area.deliveryFee),
+      })),
+    };
+  } catch (error) {
+    console.error("Error fetching store checkout config:", error);
+    return {
+      success: false as const,
+      onlinePaymentsEnabled: false,
+      areas: [],
+      error: "Failed to load checkout options.",
+    };
+  }
+}

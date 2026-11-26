@@ -1,6 +1,6 @@
 // src/lib/platform-mode.ts
 // Single platform-wide demo/live switch. One env var — PLATFORM_MODE —
-// drives every third-party integration (Paystack, Kora KYC, WhatsApp):
+// drives third-party integrations (WhatsApp):
 //
 //   PLATFORM_MODE=demo  → simulated responses, no network calls to any
 //                         third party. Works with fake/placeholder keys.

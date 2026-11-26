@@ -23,7 +23,7 @@ export async function verifyPassword(
   return Boolean(hash) && matches;
 }
 
-/** Standardized bcrypt helpers for non-password secrets (e.g. wallet PINs). */
+/** Standardized bcrypt helpers for non-password secrets. */
 export const hashSecret = hashPassword;
 export const verifySecret = verifyPassword;
 

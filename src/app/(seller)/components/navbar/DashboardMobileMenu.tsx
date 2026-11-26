@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
-  CreditCardIcon,
+  BanknoteIcon,
   FileTextIcon,
   LayoutDashboardIcon,
   PackageIcon,
@@ -81,8 +81,8 @@ const workspaceLinks: NavItem[] = [
   },
   {
     href: "/dashboard/payment",
-    label: "Payment",
-    icon: CreditCardIcon,
+    label: "Payouts & Earnings",
+    icon: BanknoteIcon,
   },
 ];
 

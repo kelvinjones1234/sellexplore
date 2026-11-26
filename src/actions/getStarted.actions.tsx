@@ -28,8 +28,9 @@ async function getAuthContext() {
       id: true,
       slug: true,
       socialLinks: true,
+      bachsOnboardingStatus: true,
+      bachsChargesEnabled: true,
       _count: { select: { products: true } },
-      paymentAccount: { select: { status: true } },
       setupProgress: {
         select: { email_verified: true, community_joined: true },
       },
@@ -84,7 +85,8 @@ export async function getSetupProgressAction(): Promise<{
 
     const emailVerified = store.setupProgress?.email_verified ?? false;
     const productUploaded = (store._count.products ?? 0) >= 2;
-    const identityVerified = store.paymentAccount?.status === "active";
+    const identityVerified =
+      store.bachsChargesEnabled && store.bachsOnboardingStatus === "active";
     const notificationEnabled = hasNotifications(user.notifications);
     const addedSocials = hasSocialLinks(store.socialLinks);
     const joinedCommunity = store.setupProgress?.community_joined ?? false;

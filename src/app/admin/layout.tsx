@@ -15,7 +15,7 @@ export default async function AdminLayout({
           <h1 className="text-lg font-semibold">SellExplore Admin</h1>
           <nav className="text-sm text-neutral-600">
             <Link href="/admin/dashboard" className="hover:text-neutral-900">
-              Wallet Management
+              Connected Accounts
             </Link>
           </nav>
         </div>

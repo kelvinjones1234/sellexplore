@@ -30,7 +30,7 @@ const INVOICE_WITH_RELATIONS = {
           include: { product: { select: { id: true, name: true } } },
         },
         deliveryArea: true,
-        paymentTransactions: true,
+        payment: true,
       },
     },
   },

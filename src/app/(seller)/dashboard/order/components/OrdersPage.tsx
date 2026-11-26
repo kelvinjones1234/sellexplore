@@ -64,6 +64,42 @@ const STATUS_META: Record<
   },
 };
 
+const PAYMENT_STATUS_META: Record<
+  string,
+  { label: string; dot: string; badge: string }
+> = {
+  paid: {
+    label: "Paid",
+    dot: "bg-[var(--dash-success)]",
+    badge:
+      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]",
+  },
+  pending: {
+    label: "Pending",
+    dot: "bg-[var(--dash-warning)]",
+    badge:
+      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-warning)]/20",
+  },
+  failed: {
+    label: "Failed",
+    dot: "bg-[var(--dash-danger)]",
+    badge:
+      "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20",
+  },
+  refunded: {
+    label: "Refunded",
+    dot: "bg-[var(--dash-ink-muted)]",
+    badge:
+      "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]",
+  },
+  disputed: {
+    label: "Disputed",
+    dot: "bg-[var(--dash-danger)]",
+    badge:
+      "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20",
+  },
+};
+
 const VALID_STATUS_TABS = new Set([
   "all",
   "pending",
@@ -178,18 +214,20 @@ const OrdersPage: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     const loadOverview = async () => {
-      try {
-        const [statsData, chartData] = await Promise.all([
-          getOrderStatsAction(),
-          getOrdersAction({ page: 1, pageSize: 200 }),
-        ]);
-        if (cancelled) return;
-        setStats(statsData);
-        setAllForChart(chartData.results);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Failed to load order overview:", err);
-        }
+      const [statsResult, chartResult] = await Promise.allSettled([
+        getOrderStatsAction(),
+        getOrdersAction({ page: 1, pageSize: 50 }),
+      ]);
+      if (cancelled) return;
+      if (statsResult.status === "fulfilled") {
+        setStats(statsResult.value);
+      } else {
+        console.error("Failed to load order stats:", statsResult.reason);
+      }
+      if (chartResult.status === "fulfilled") {
+        setAllForChart(chartResult.value.results);
+      } else {
+        console.error("Failed to load order chart:", chartResult.reason);
       }
     };
     void loadOverview();
@@ -385,12 +423,17 @@ const OrdersPage: React.FC = () => {
       {/* Overview Strip: Unified KPI Card + 12-Month Trend Card */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-8 dash-card shadow-none overflow-hidden grid grid-cols-2 sm:grid-cols-4">
-          {statItems.map((stat) => {
+          {statItems.map((stat, idx) => {
             const Icon = stat.icon;
+            const borderClasses = `${
+              idx % 2 === 0 ? "border-r" : "border-r-0"
+            } ${idx < 2 ? "border-b" : "border-b-0"} sm:border-b-0 ${
+              idx < statItems.length - 1 ? "sm:border-r" : "sm:border-r-0"
+            } border-[var(--dash-border)]`;
             return (
               <div
                 key={stat.label}
-                className="p-4 md:p-5 flex flex-col justify-between gap-3 border-b sm:border-b-0 odd:border-r sm:odd:border-r-0 sm:border-r last:border-r-0 [&:nth-last-child(-n+2)]:border-b-0 border-[var(--dash-border)] min-w-0"
+                className={`p-4 md:p-5 flex flex-col justify-between gap-3 ${borderClasses} min-w-0`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="dash-overline truncate">{stat.label}</span>
@@ -414,7 +457,7 @@ const OrdersPage: React.FC = () => {
         </div>
 
         <div className="lg:col-span-4 dash-card shadow-none p-4 md:p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--dash-border)]">
             <div>
               <h2 className="text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)]">
                 Order trend
@@ -466,11 +509,11 @@ const OrdersPage: React.FC = () => {
       {/* Orders Workbench Card */}
       <section className="dash-card shadow-none overflow-hidden">
         {/* Status Tabs + Search Toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-3 sm:px-4 pt-2 pb-2.5 md:py-0 border-b border-[var(--dash-border)] bg-[var(--dash-surface)]">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between md:gap-3 px-3 sm:px-4 border-b border-[var(--dash-border)] bg-[var(--dash-surface)]">
           <div
             role="tablist"
             aria-label="Order statuses"
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-1 px-1"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 border-b border-[var(--dash-border)] md:border-b-0"
           >
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -481,7 +524,7 @@ const OrdersPage: React.FC = () => {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleTabChange(tab.id)}
-                  className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
+                  className={`relative -mb-px inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
                     isActive
                       ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
                       : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
@@ -504,7 +547,7 @@ const OrdersPage: React.FC = () => {
             })}
           </div>
 
-          <div className="relative w-full md:w-64 lg:w-72 md:py-2 shrink-0">
+          <div className="relative w-full md:w-64 lg:w-72 py-2.5 md:py-2 md:border-l md:border-[var(--dash-border)] md:pl-3 shrink-0">
             <FloatingLabelInput
               type="search"
               name="order-search"
@@ -545,6 +588,7 @@ const OrdersPage: React.FC = () => {
             <div className="md:hidden divide-y divide-[var(--dash-border)]">
               {orders.map((order) => {
                 const statusInfo = STATUS_META[order.status];
+                const paymentInfo = PAYMENT_STATUS_META[order.paymentStatus];
                 return (
                   <div
                     key={order.id}
@@ -579,7 +623,20 @@ const OrdersPage: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 mt-1.5 text-[12px] text-[var(--dash-ink-tertiary)]">
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1.5 text-[12px] text-[var(--dash-ink-tertiary)]">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium shrink-0 ${
+                            paymentInfo?.badge ||
+                            "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              paymentInfo?.dot || "bg-[var(--dash-ink-muted)]"
+                            }`}
+                          />
+                          {paymentInfo?.label || order.paymentStatus}
+                        </span>
                         <span className="text-[var(--dash-ink-secondary)] truncate">
                           {order.customer?.name || "Guest checkout"}
                         </span>
@@ -622,7 +679,7 @@ const OrdersPage: React.FC = () => {
 
             {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse">
+              <table className="w-full min-w-[840px] border-collapse">
                 <thead>
                   <tr className="bg-[var(--dash-surface-subtle)] border-b border-[var(--dash-border)]">
                     <th className="py-3 px-4 text-left dash-overline">Order</th>
@@ -631,6 +688,9 @@ const OrdersPage: React.FC = () => {
                     </th>
                     <th className="py-3 px-4 text-left dash-overline">
                       Status
+                    </th>
+                    <th className="py-3 px-4 text-left dash-overline">
+                      Payment
                     </th>
                     <th className="py-3 px-4 text-left dash-overline">Items</th>
                     <th className="py-3 px-4 text-right dash-overline">
@@ -643,6 +703,8 @@ const OrdersPage: React.FC = () => {
                 <tbody className="divide-y divide-[var(--dash-border)]">
                   {orders.map((order) => {
                     const statusInfo = STATUS_META[order.status];
+                    const paymentInfo =
+                      PAYMENT_STATUS_META[order.paymentStatus];
                     return (
                       <tr
                         key={order.id}
@@ -706,6 +768,22 @@ const OrdersPage: React.FC = () => {
                               }`}
                             />
                             {statusInfo?.label || order.status}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                              paymentInfo?.badge ||
+                              "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                paymentInfo?.dot || "bg-[var(--dash-ink-muted)]"
+                              }`}
+                            />
+                            {paymentInfo?.label || order.paymentStatus}
                           </span>
                         </td>
 

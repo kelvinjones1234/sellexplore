@@ -27,7 +27,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How do I get paid?",
     answer:
-      "SellExplore integrates with Paystack so your customers can pay seamlessly via card, bank transfer, or USSD at checkout and through payment invoice links. Payments are verified automatically into your SellExplore wallet, and you can withdraw to your bank account anytime.",
+      "SellExplore integrates with Bachs Connect so your customers can pay seamlessly via card, bank transfer, or mobile money at checkout and through payment links. Funds settle directly into your own NGN Bachs balance, and you can withdraw to your linked Nigerian bank account anytime.",
   },
   {
     question: "Do I need a registered business to start?",

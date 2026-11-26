@@ -171,8 +171,8 @@ export default function SellerPainPoint() {
               Get paid without chasing receipts
             </h3>
             <p className="mt-2 text-[13.5px] leading-[1.5] tracking-[-0.015em] text-[#332f2d] text-pretty">
-              Accept cards, transfers, and invoice links — verified
-              automatically straight to your wallet.
+              Accept cards, transfers, and payment links — verified
+              automatically and settled directly to your payout account.
             </p>
           </div>
 

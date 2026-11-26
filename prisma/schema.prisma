@@ -90,17 +90,23 @@ model Store {
 
   configuration StoreConfiguration?
 
-  paymentAccount      PaymentAccount?
-  paymentTransactions PaymentTransaction[]
-  setupProgress       StoreSetupProgress?
-  verification        StoreVerification?
-  wallet              Wallet?
+  // ─── BACHS CONNECT (Zero Custody Direct Charges) ───
+  bachsAccountId        String? @unique @map("bachs_account_id")
+  bachsOnboardingStatus String  @default("not_started") @map("bachs_onboarding_status") // "not_started" | "pending" | "active" | "restricted"
+  bachsCapabilities     Json    @default("{}") @map("bachs_capabilities")
+  bachsPayoutsEnabled   Boolean @default(false) @map("bachs_payouts_enabled")
+  bachsChargesEnabled   Boolean @default(false) @map("bachs_charges_enabled")
+
+  payments          Payment[]
+  payoutLogs        PayoutLog[]
+  setupProgress     StoreSetupProgress?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([ownerId])
   @@index([nicheId])
+  @@index([bachsOnboardingStatus])
 }
 
 model StoreConfiguration {
@@ -404,17 +410,27 @@ model Order {
   recipientType String  @default("home")
   orderNotes    String?
 
-  subtotal        Decimal @db.Decimal(10, 2)
-  discount        Decimal @default(0) @db.Decimal(10, 2)
-  deliveryFee     Decimal @default(0) @db.Decimal(10, 2)
-  total           Decimal @db.Decimal(10, 2)
-  paymentProvider String? @default("paystack")
-  paymentStatus   String  @default("pending")
+  subtotal        Decimal  @db.Decimal(10, 2)
+  discount        Decimal  @default(0) @db.Decimal(10, 2)
+  deliveryFee     Decimal  @default(0) @db.Decimal(10, 2)
+  total           Decimal  @db.Decimal(10, 2)
+  currency        String   @default("NGN")
+  paymentProvider String?  @default("bachs")
+  paymentStatus   String   @default("pending")
 
-  // How the buyer intends to pay: "online" (Paystack at checkout) or
+  // Bachs Connect Direct Charge identifiers
+  bachsCheckoutSessionId String?   @unique @map("bachs_checkout_session_id")
+  bachsPaymentId         String?   @unique @map("bachs_payment_id")
+  paidAt                 DateTime? @map("paid_at")
+
+  // How the buyer intends to pay: "online" (Bachs Connect at checkout) or
   // "cash_on_delivery" (POD). POD orders skip the payment gateway entirely;
   // the seller marks them paid when the cash is collected at delivery.
   paymentMethod String @default("online")
+
+  // Set when inventory is deducted (immediately on POD creation, or atomically
+  // in the Bachs collection.succeeded webhook for online orders).
+  stockDeductedAt DateTime? @map("stock_deducted_at")
 
   // Set the first time reserved stock is released back to the catalog
   // (cancel / abandon / payment failure / refund). The claim is made
@@ -433,8 +449,8 @@ model Order {
   couponId String?
   coupon   Coupon? @relation(fields: [couponId], references: [id])
 
-  items OrderItem[]
-  paymentTransactions PaymentTransaction[]
+  items   OrderItem[]
+  payment Payment?
 
   invoice Invoice?
 
@@ -496,67 +512,77 @@ model ExploreBanner {
   @@map("explore_banners")
 }
 
-// ─── PAYMENTS: Paystack subaccount split support ───
-// A seller connects a Paystack subaccount per store so customer payments
-// are auto-split: the platform's commission lands in the main account and
-// the settlement remainder goes to the seller's bank account.
-model PaymentAccount {
+// ─── PAYMENTS: Bachs Connect Direct Charges ───
+// Zero custody: funds settle directly on the vendor's Bachs connected account.
+// These rows track order payment state and webhook idempotency only.
+model Payment {
   id      String @id @default(cuid())
-  storeId String @unique
+  orderId String @unique @map("order_id")
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  storeId String @map("store_id")
   store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
-  paymentProvider String @default("paystack")
+  bachsCheckoutSessionId String? @unique @map("bachs_checkout_session_id")
+  bachsPaymentId         String? @unique @map("bachs_payment_id")
 
-  subaccountCode String  @unique
-  businessName   String
-  accountNumber  String
-  accountName    String
-  bankCode       String
-  bankName       String
-  email          String?
+  paymentStatus     String    @default("pending") @map("payment_status") // "pending" | "paid" | "failed" | "refunded" | "disputed"
+  currency          String    @default("NGN")
+  amount            Decimal   @db.Decimal(12, 2)
+  platformFeeAmount Decimal   @default(0) @db.Decimal(12, 2) @map("platform_fee_amount")
+  paidAt            DateTime? @map("paid_at")
 
-  // The share (%) routed to the platform's main account on every sale.
-  commissionPercentage Decimal? @db.Decimal(5, 2)
-
-  status      String   @default("active") // "active" | "disconnected"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  transactions PaymentTransaction[]
-
-  @@index([storeId])
-  @@map("payment_accounts")
-}
-
-model PaymentTransaction {
-  id      String @id @default(cuid())
-  orderId String?
-  order   Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
-
-  storeId   String
-  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  accountId String?
-  account   PaymentAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
-
-  provider  String  @default("paystack")
-  reference String  @unique
-  status    String  @default("pending") // "pending" | "success" | "failed"
-  amount    Decimal @db.Decimal(10, 2)
-  currency  String  @default("NGN")
-  fees      Decimal? @db.Decimal(10, 2)
-
-  // Wallet ledger semantics: "order" (credit from a sale) | "withdrawal" (debit)
-  kind      String  @default("order")
-  recipient String?
-
-  paidAt    DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([orderId])
   @@index([storeId])
-  @@index([storeId, kind, status])
-  @@map("payment_transactions")
+  @@index([storeId, paymentStatus])
+  @@map("payments")
+}
+
+// ─── PAYOUT LOGS: Read-only audit trail from Bachs Connect payout webhooks ───
+// Never used to derive or mutate any local balance. Bachs Connect is the single
+// source of truth for seller balances and payouts.
+model PayoutLog {
+  id String @id @default(cuid())
+
+  storeId String @map("store_id")
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  bachsPayoutId    String  @unique @map("bachs_payout_id")
+  bachsAccountId   String  @map("bachs_account_id")
+  destinationId    String? @map("destination_id")
+  destinationLabel String? @map("destination_label")
+
+  amount        Decimal @db.Decimal(12, 2)
+  currency      String  @default("NGN")
+  status        String  // "pending" | "processing" | "paid" | "failed" | "cancelled"
+  reference     String?
+  failureReason String? @map("failure_reason")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId, createdAt])
+  @@index([bachsAccountId])
+  @@map("payout_logs")
+}
+
+// ─── WEBHOOK IDEMPOTENCY ───
+// Records every processed Bachs webhook event ID inside the same database
+// transaction as the state transition so duplicate deliveries are safely ignored.
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  eventId     String   @unique @map("event_id")
+  provider    String   @default("bachs")
+  eventType   String   @map("event_type")
+  accountId   String?  @map("account_id")
+  payload     Json?
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  @@index([eventType])
+  @@index([accountId])
+  @@map("webhook_events")
 }
 
 // ─── ONBOARDING: Tracks seller setup progress per store ───
@@ -577,70 +603,6 @@ model StoreSetupProgress {
 
   @@index([storeId])
   @@map("store_setup_progress")
-}
-
-// ─── KYC: Seller identity verification (name → BVN → NIN → address) ───
-// Created during the /dashboard/payment onboarding wizard. `provider`
-// records which backend ran the checks ("demo" | "korapay") so the UI can
-// switch between development and production via KYC_PROVIDER.
-model StoreVerification {
-  id      String @id @default(cuid())
-  storeId String @unique
-  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
-  firstName   String?
-  lastName    String?
-  bvn         String?
-  nin         String?
-  state       String?
-  lga         String?
-  city        String?
-  street      String?
-
-  bvnVerified Boolean @default(false)
-  ninVerified Boolean @default(false)
-
-  // "pending" | "submitted" | "verified"
-  status   String @default("pending")
-  provider String @default("demo")
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([storeId])
-  @@map("store_verifications")
-}
-
-// ─── WALLET: Platform-held seller wallet ───
-// Balances are derived from PaymentTransaction (credits from successful
-// order payments, debits from withdrawals). PIN is bcrypt-hashed.
-model Wallet {
-  id      String @id @default(cuid())
-  storeId String @unique
-  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
-
-  activated Boolean @default(false)
-  disabled  Boolean @default(false)
-
-  // Settlement account used for withdrawals
-  bankName      String?
-  bankCode      String?
-  accountNumber String?
-  accountName   String?
-
-  // Paystack transfer recipient code used for withdrawals (created lazily).
-  recipientCode String?
-
-  pinHash String?
-
-  // Wrong-PIN attempts: 5 failures disables the wallet until support resets.
-  attempts Int @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([storeId])
-  @@map("wallets")
 }
 
 // ─── INVOICES ───

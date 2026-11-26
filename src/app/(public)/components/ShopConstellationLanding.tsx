@@ -962,7 +962,7 @@ export default function ShopConstellationLanding({
                     Bring your products to SellExplore
                   </h2>
                   <p className="mt-2 text-[16px] font-normal tracking-[-0.031em] leading-[1.33] text-[#787574] max-w-lg">
-                    Launch a clean storefront in minutes, accept Paystack
+                    Launch a clean storefront in minutes, accept direct online
                     payments, and get discovered by shoppers nationwide.
                   </p>
                 </div>

@@ -1,69 +1,94 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { requireSuperAdmin } from "@/src/lib/auth";
+import {
+  deriveBachsAccountState,
+  getConnectedAccount,
+} from "@/src/lib/bachs/client";
+import type { BachsCapabilitiesMap } from "@/src/lib/bachs/types";
 
-export interface LockedWalletDTO {
-  id: string;
+export interface ConnectedStoreAccountDTO {
   storeId: string;
   storeName: string;
   slug: string;
   contactEmail: string | null;
-  activated: boolean;
-  disabled: boolean;
-  attempts: number;
+  bachsAccountId: string | null;
+  bachsOnboardingStatus: string;
+  bachsChargesEnabled: boolean;
+  bachsPayoutsEnabled: boolean;
   updatedAt: string;
 }
 
-export async function getLockedWalletsAction(): Promise<LockedWalletDTO[]> {
+export async function getConnectedStoresAction(): Promise<
+  ConnectedStoreAccountDTO[]
+> {
   const auth = await requireSuperAdmin();
   if (!auth.success) throw new Error(auth.error || "Forbidden");
 
-  const wallets = await prisma.wallet.findMany({
-    where: { OR: [{ disabled: true }, { attempts: { gt: 0 } }] },
-    include: {
-      store: {
-        select: { store_name: true, slug: true, contactEmail: true },
-      },
+  const stores = await prisma.store.findMany({
+    where: { bachsAccountId: { not: null } },
+    select: {
+      id: true,
+      store_name: true,
+      slug: true,
+      contactEmail: true,
+      bachsAccountId: true,
+      bachsOnboardingStatus: true,
+      bachsChargesEnabled: true,
+      bachsPayoutsEnabled: true,
+      updatedAt: true,
     },
     orderBy: { updatedAt: "desc" },
   });
 
-  return wallets.map((w) => ({
-    id: w.id,
-    storeId: w.storeId,
-    storeName: w.store.store_name,
-    slug: w.store.slug,
-    contactEmail: w.store.contactEmail,
-    activated: w.activated,
-    disabled: w.disabled,
-    attempts: w.attempts,
-    updatedAt: w.updatedAt.toISOString(),
+  return stores.map((s) => ({
+    storeId: s.id,
+    storeName: s.store_name,
+    slug: s.slug,
+    contactEmail: s.contactEmail,
+    bachsAccountId: s.bachsAccountId,
+    bachsOnboardingStatus: s.bachsOnboardingStatus,
+    bachsChargesEnabled: s.bachsChargesEnabled,
+    bachsPayoutsEnabled: s.bachsPayoutsEnabled,
+    updatedAt: s.updatedAt.toISOString(),
   }));
 }
 
-// Re-enable a wallet disabled after too many wrong-PIN attempts.
-export async function reenableWalletAction(storeId: string): Promise<void> {
+export async function syncConnectedStoreAction(storeId: string): Promise<void> {
   const auth = await requireSuperAdmin();
   if (!auth.success) throw new Error(auth.error || "Forbidden");
 
-  await prisma.wallet.update({
-    where: { storeId },
-    data: { disabled: false, attempts: 0 },
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      id: true,
+      bachsAccountId: true,
+      bachsCapabilities: true,
+    },
   });
+  if (!store?.bachsAccountId) return;
 
-  revalidatePath("/admin/dashboard");
-}
+  const remote = await getConnectedAccount(store.bachsAccountId);
+  const existingCaps =
+    store.bachsCapabilities &&
+    typeof store.bachsCapabilities === "object" &&
+    !Array.isArray(store.bachsCapabilities)
+      ? (store.bachsCapabilities as BachsCapabilitiesMap)
+      : undefined;
 
-// Force-reset a wallet's PIN so the seller can set a fresh one (also unlocks it).
-export async function resetWalletPinAction(storeId: string): Promise<void> {
-  const auth = await requireSuperAdmin();
-  if (!auth.success) throw new Error(auth.error || "Forbidden");
+  const derived = deriveBachsAccountState(remote, existingCaps);
 
-  await prisma.wallet.update({
-    where: { storeId },
-    data: { disabled: false, attempts: 0, pinHash: null },
+  await prisma.store.update({
+    where: { id: store.id },
+    data: {
+      bachsCapabilities: derived.capabilities as Prisma.InputJsonValue,
+      bachsChargesEnabled: derived.chargesEnabled,
+      bachsPayoutsEnabled: derived.payoutsEnabled,
+      bachsOnboardingStatus: derived.onboardingStatus,
+    },
   });
 
   revalidatePath("/admin/dashboard");

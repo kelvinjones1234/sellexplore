@@ -7,9 +7,8 @@ deliveries.
 
 ## How it works
 
-1. A customer completes checkout → `createOrderAction` commits the order.
-2. `dispatchWhatsAppOrderAlert` builds the alert payload and sends it
-   best-effort (non-blocking; failures never roll back or block checkout).
+1. A customer places a Pay-on-Delivery order (`createOrderAction`) or completes an online Bachs Connect payment (`collection.succeeded` webhook at `/api/webhooks/bachs`).
+2. `dispatchWhatsAppOrderAlert` builds the alert payload (including the customer's SellExplore/Bachs payment link when unpaid) and sends it best-effort (non-blocking; failures never roll back or block checkout).
 3. Dispatch is gated on the store owner's **Profile → Notifications → New
    orders** toggle, and requires the store to have a phone number
    (**Store Details → Phone**).
@@ -28,7 +27,7 @@ Code locations:
 | `WHATSAPP_PHONE_NUMBER_ID` | Business phone number's ID (not the phone number itself). |
 | `WHATSAPP_ACCESS_TOKEN` | System user token (starts with `EAA...`). |
 | `WHATSAPP_APP_SECRET` | App secret used to verify inbound webhook signatures. |
-| `PLATFORM_MODE` | The single demo/live switch driving Paystack, KYC and WhatsApp together. `demo` (simulated, no network) or `live`. Omitted → `demo` in development, `live` in production. |
+| `PLATFORM_MODE` | The single demo/live switch driving WhatsApp (`demo` = simulated, no network; `live` = real Graph API calls). Omitted → `demo` in development, `live` in production. |
 
 ## 1. Create the Meta assets
 

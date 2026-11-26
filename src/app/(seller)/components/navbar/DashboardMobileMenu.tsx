@@ -141,7 +141,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
   const getItemClasses = (isActive: boolean) =>
     `relative isolate w-full group flex items-center gap-2.5 min-h-[44px] px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] rounded-full transition-[transform,color] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-brand-primary)] ${
       isActive
-        ? "text-ink"
+        ? "text-[var(--dash-brand)]"
         : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
     }`;
 
@@ -155,11 +155,14 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
       <p className="dash-overline px-2.5 mb-1.5">{title}</p>
       <ul className="space-y-0.5">
         {items.map(({ href, label, icon: Icon, children }) => {
+          const isChildActive =
+            children?.some(
+              (c) => pathname === c.href || pathname.startsWith(`${c.href}/`),
+            ) ?? false;
           const isActive =
-            pathname === href ||
-            (href !== "/dashboard" &&
-              (pathname.startsWith(`${href}/`) ||
-                (children?.some((c) => pathname.startsWith(c.href)) ?? false)));
+            !isChildActive &&
+            (pathname === href ||
+              (href !== "/dashboard" && pathname.startsWith(`${href}/`)));
 
           if (children) {
             return (
@@ -167,6 +170,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
                 <Link
                   href={href}
                   onClick={toggleMenu}
+                  aria-current={isActive ? "page" : undefined}
                   className={getItemClasses(isActive)}
                 >
                   <span aria-hidden="true" className={getHoverPillClasses(isActive)} />
@@ -175,12 +179,15 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
                 </Link>
                 <ul className="ml-5 mt-0.5 pl-2.5 space-y-0.5 border-l border-[var(--dash-border)]">
                   {children.map(({ href: subHref, label: subLabel, icon: SubIcon }) => {
-                    const isSubActive = pathname === subHref;
+                    const isSubActive =
+                      pathname === subHref ||
+                      pathname.startsWith(`${subHref}/`);
                     return (
                       <li key={subHref}>
                         <Link
                           href={subHref}
                           onClick={toggleMenu}
+                          aria-current={isSubActive ? "page" : undefined}
                           className={getItemClasses(isSubActive)}
                         >
                           <span aria-hidden="true" className={getHoverPillClasses(isSubActive)} />
@@ -200,6 +207,7 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
               <Link
                 href={href}
                 onClick={toggleMenu}
+                aria-current={isActive ? "page" : undefined}
                 className={getItemClasses(isActive)}
               >
                 <span aria-hidden="true" className={getHoverPillClasses(isActive)} />

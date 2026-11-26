@@ -106,12 +106,14 @@ export async function createProductsAction(productsPayload: CreateProductInput[]
 
     // Generate a unique, URL-safe slug for every product before writing.
     // The slug is what public URLs use (never the internal CUID).
+    const reservedInBatch = new Set<string>();
     const slugResults: string[] = [];
     for (const product of productsPayload) {
       const slug = await makeUniqueProductSlug(
         prisma,
         storeId,
         product.details.name,
+        { reservedInBatch },
       );
       slugResults.push(slug);
     }

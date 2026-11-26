@@ -5,7 +5,10 @@ import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
-import { makeUniqueProductSlug } from "@/src/lib/product-slug";
+import {
+  makeUniqueProductSlug,
+  syncProductSlugHistory,
+} from "@/src/lib/product-slug";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -74,6 +77,7 @@ export async function getProductByIdAction(productId: string) {
         images: { orderBy: { order: "asc" } },
         options: true,
         category: true,
+        store: { select: { slug: true, store_name: true } },
       },
     });
 
@@ -86,6 +90,8 @@ export async function getProductByIdAction(productId: string) {
       ...product,
       price: product.price.toString(),
       discountPrice: product.discountPrice?.toString() || null,
+      storeSlug: product.store?.slug ?? null,
+      storeName: product.store?.store_name ?? null,
     };
   } catch (error: unknown) {
     console.error("Error fetching product:", error);
@@ -288,26 +294,40 @@ export async function updateProductAction(formData: FormData) {
       }
     }
 
-    // If the name changed, keep the public URL slug in sync (unique per store).
-    let nextSlug = existingProduct.slug;
-    if (existingProduct.name !== name) {
-      nextSlug = await makeUniqueProductSlug(prisma, storeId, name, id);
-    }
+    // If the name changed, keep the public URL slug in sync and record the
+    // previous slug in product_slug_history so old shared links 301-redirect.
+    await prisma.$transaction(async (tx) => {
+      let nextSlug = existingProduct.slug;
+      if (existingProduct.name !== name) {
+        nextSlug = await makeUniqueProductSlug(tx, storeId, name, {
+          excludeProductId: id,
+        });
+      }
 
-    // 2. Perform the database update for primitive fields
-    await prisma.product.update({
-      where: { id },
-      data: {
-        name,
-        slug: nextSlug,
-        description,
-        price,
-        quantity,
-        availability,
-        discountPrice,
-        extraInfo,
-        categoryId,
-      },
+      if (nextSlug !== existingProduct.slug) {
+        await syncProductSlugHistory(tx, {
+          storeId,
+          productId: id,
+          previousSlug: existingProduct.slug,
+          nextSlug,
+        });
+      }
+
+      // 2. Perform the database update for primitive fields
+      await tx.product.update({
+        where: { id },
+        data: {
+          name,
+          slug: nextSlug,
+          description,
+          price,
+          quantity,
+          availability,
+          discountPrice,
+          extraInfo,
+          categoryId,
+        },
+      });
     });
 
     // 3. Handle Deleted Images (if provided)

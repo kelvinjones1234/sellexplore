@@ -2,8 +2,11 @@
 
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { buildCatalogFromStore } from "@/src/templates/default-template/shared/catalog";
-import { getTemplate } from "@/src/templates/registry";
+import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
+import {
+  DEFAULT_TEMPLATE_ID,
+  loadStorefrontTemplate,
+} from "@/src/templates/registry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 
@@ -43,14 +46,18 @@ export default async function StorefrontPage({
   // Cast configuration to a typed shape — the Prisma Json fields are not
   // strongly typed, but the shape is known.
   interface StoredConfig {
-    templateId?: string;
+    templateId?: string | null;
+    draftTemplateId?: string | null;
     schemaVersion?: number;
     pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
   }
 
   const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
-  
-  const templateId = config?.templateId || "default-template";
+
+  const activeTemplateId =
+    (isDraftPreview
+      ? config?.draftTemplateId || config?.templateId
+      : config?.templateId) || DEFAULT_TEMPLATE_ID;
 
   // Safely find the specific layout saved for the Home Page route ("/")
   const homePageData = config?.pages?.find((page) => page.route === "/");
@@ -60,10 +67,10 @@ export default async function StorefrontPage({
       ? pickDraftOrLive(homePageData?.draftLayout, liveLayout)
       : liveLayout,
     config?.schemaVersion,
-  ); 
+  );
 
-  const Theme = getTemplate(templateId);
-  const HomePageComponent = Theme.storefront.pages.home;
+  const Theme = await loadStorefrontTemplate(activeTemplateId);
+  const HomePageComponent = Theme.pages.home;
 
   if (!HomePageComponent) {
     notFound();

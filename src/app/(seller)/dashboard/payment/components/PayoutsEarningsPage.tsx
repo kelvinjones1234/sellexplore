@@ -63,7 +63,8 @@ function capabilityBadge(status: string | undefined) {
   }
   return {
     label: "Pending",
-    classes: "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
+    classes:
+      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
   };
 }
 
@@ -85,7 +86,8 @@ function payoutStatusBadge(status: string) {
   }
   return {
     label: s === "processing" ? "Processing" : "Pending",
-    classes: "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
+    classes:
+      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
   };
 }
 
@@ -123,7 +125,9 @@ export default function PayoutsEarningsPage() {
       setData(res.data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load payouts & earnings.",
+        err instanceof Error
+          ? err.message
+          : "Failed to load payouts & earnings.",
       );
     } finally {
       setLoading(false);
@@ -182,7 +186,11 @@ export default function PayoutsEarningsPage() {
       if (!res.success) {
         showToast("Sync failed", res.error, "error");
       } else {
-        showToast("Status updated", `Account is ${res.onboardingStatus}`, "success");
+        showToast(
+          "Status updated",
+          `Account is ${res.onboardingStatus}`,
+          "success",
+        );
       }
       await loadDashboard(true);
     } finally {
@@ -205,7 +213,8 @@ export default function PayoutsEarningsPage() {
             <div>
               <h1 className="dash-section-title">Could not load payouts</h1>
               <p className="dash-body-sm mt-1">
-                {error || "Something went wrong while fetching your Bachs account."}
+                {error ||
+                  "Something went wrong while fetching your Bachs account."}
               </p>
             </div>
           </div>
@@ -294,12 +303,12 @@ export default function PayoutsEarningsPage() {
         /* ── Onboarding / Verification Required View ── */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <section className="lg:col-span-8 dash-card shadow-none p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] flex items-center justify-center shrink-0">
-                  <ShieldCheckIcon className="w-5 h-5" />
-                </div>
-                <div>
+            <div className="flex items-start gap-3.5">
+              <div className="text-[var(--dash-brand)] flex items-center justify-center shrink-0">
+                <ShieldCheckIcon className="w-14 h-14" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="dash-section-title">
                     {isNotStarted
                       ? "Set up direct payouts with Bachs"
@@ -307,33 +316,33 @@ export default function PayoutsEarningsPage() {
                         ? "Verification attention required"
                         : "Complete your Bachs verification"}
                   </h2>
-                  <p className="dash-body-sm mt-1 max-w-xl">
-                    {isNotStarted
-                      ? "Accept cards, bank transfers, and mobile money directly into your own NGN Bachs account and withdraw to any Nigerian bank anytime."
-                      : "Finish identity verification and link your Nigerian bank account in Bachs to activate online checkout and payouts."}
-                  </p>
-                </div>
-              </div>
 
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${
-                  data.onboardingStatus === "restricted"
-                    ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
-                    : data.onboardingStatus === "pending"
-                      ? "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent"
-                      : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
-                }`}
-              >
-                {isNotStarted
-                  ? "Not started"
-                  : data.onboardingStatus === "restricted"
-                    ? "Restricted"
-                    : "Pending verification"}
-              </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border shrink-0 ${
+                      data.onboardingStatus === "restricted"
+                        ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                        : data.onboardingStatus === "pending"
+                          ? "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
+                    }`}
+                  >
+                    {isNotStarted
+                      ? "Not started"
+                      : data.onboardingStatus === "restricted"
+                        ? "Restricted"
+                        : "Pending verification"}
+                  </span>
+                </div>
+                <p className="dash-body-sm mt-1.5 max-w-xl">
+                  {isNotStarted
+                    ? "Accept cards, bank transfers, and mobile money directly into your own NGN Bachs account and withdraw to any Nigerian bank anytime."
+                    : "Finish identity verification and link your Nigerian bank account in Bachs to activate online checkout and payouts."}
+                </p>
+              </div>
             </div>
 
             {data.bachsAccountId && (
-              <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 space-y-2.5">
+              <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 space-y-2.5 sm:ml-[70px]">
                 <p className="dash-overline">Account capabilities</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {CAPABILITY_LABELS.map((cap) => {
@@ -358,12 +367,12 @@ export default function PayoutsEarningsPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 pt-1 sm:pl-[70px]">
               <button
                 type="button"
                 onClick={handleLaunchOnboarding}
                 disabled={onboardingBusy || !data.configured}
-                className="dash-btn-primary shadow-none h-10 px-5 inline-flex items-center gap-2 disabled:opacity-60"
+                className="dash-btn-primary shadow-none h-10 px-5 w-full sm:w-auto inline-flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <span>
                   {onboardingBusy
@@ -372,7 +381,6 @@ export default function PayoutsEarningsPage() {
                       ? "Set up Payouts"
                       : "Continue Verification"}
                 </span>
-                <ArrowRightIcon className="w-4 h-4" />
               </button>
 
               {data.bachsAccountId && (
@@ -380,7 +388,7 @@ export default function PayoutsEarningsPage() {
                   type="button"
                   onClick={handleSyncStatus}
                   disabled={refreshing}
-                  className="dash-btn-secondary shadow-none h-10 px-4 inline-flex items-center gap-1.5"
+                  className="dash-btn-secondary shadow-none h-10 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5"
                 >
                   <ClockIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
                   <span>Check verification status</span>
@@ -401,8 +409,8 @@ export default function PayoutsEarningsPage() {
               </p>
             </div>
             <p className="dash-body-sm pt-3 border-t border-[var(--dash-border)]">
-              SellExplore never holds seller funds. Payments settle directly into
-              your Bachs NGN balance.
+              SellExplore never holds seller funds. Payments settle directly
+              into your Bachs NGN balance.
             </p>
           </aside>
         </div>
@@ -413,7 +421,9 @@ export default function PayoutsEarningsPage() {
           <section className="dash-card shadow-none p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="dash-overline">Available Bachs NGN balance</span>
+                <span className="dash-overline">
+                  Available Bachs NGN balance
+                </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]">
                   <CheckCircle2Icon className="w-3 h-3" />
                   <span>Active</span>
@@ -494,7 +504,8 @@ export default function PayoutsEarningsPage() {
                             {formatNgn(payout.amount)}
                           </p>
                           <p className="dash-caption mt-0.5 truncate">
-                            {payout.destinationLabel || "Linked Nigerian bank"} ·{" "}
+                            {payout.destinationLabel || "Linked Nigerian bank"}{" "}
+                            ·{" "}
                             <span className="tabular-nums">
                               {formatDateShort(payout.createdAt)}
                             </span>

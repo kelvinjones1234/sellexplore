@@ -4,15 +4,20 @@
 // (never the internal CUID). It resolves the category scoped to the store and
 // renders a themed product grid for just that category's products.
 
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
 import {
   buildCatalogFromStore,
   mapProduct,
-} from "@/src/templates/default-template/shared/catalog";
-import { PublicRegistry } from "@/src/templates/registry";
+} from "@/src/storefront-core/catalog";
+import {
+  DEFAULT_TEMPLATE_ID,
+  loadStorefrontTemplate,
+} from "@/src/templates/registry";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
+import { getCategoryCanonicalUrl } from "@/src/lib/site";
 
 interface CategoryPageProps {
   params: Promise<{
@@ -20,6 +25,42 @@ interface CategoryPageProps {
     slug: string;
   }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export async function generateMetadata({
+  params,
+}: CategoryPageProps): Promise<Metadata> {
+  const resolvedParams = await params;
+  const storeData = await getCachedStoreData(resolvedParams.store);
+  if (!storeData) return {};
+
+  const category = storeData.categories?.find(
+    (c) => c.slug === resolvedParams.slug,
+  );
+  if (!category) return {};
+
+  const canonical = getCategoryCanonicalUrl(storeData.slug, category.slug);
+  const title = `${category.name} | ${storeData.store_name}`;
+  const description =
+    category.description?.trim() ||
+    `Browse ${category.name} products from ${storeData.store_name} on SellExplore.`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical,
+    },
+    robots: storeData.maintenanceMode
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      images: category.image ? [{ url: category.image, alt: category.name }] : [],
+    },
+  };
 }
 
 export default async function StoreCategoryPage({
@@ -54,13 +95,17 @@ export default async function StoreCategoryPage({
 
   // Pull the theme + the layout saved for the category route if one exists.
   interface StoredConfig {
-    templateId?: string;
+    templateId?: string | null;
+    draftTemplateId?: string | null;
     schemaVersion?: number;
     pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
   }
 
   const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
-  const templateId = config?.templateId || "default-template";
+  const activeTemplateId =
+    (isDraftPreview
+      ? config?.draftTemplateId || config?.templateId
+      : config?.templateId) || DEFAULT_TEMPLATE_ID;
 
   const categoryPageData = config?.pages?.find(
     (page) => page.route === "/categories/[slug]",
@@ -73,13 +118,8 @@ export default async function StoreCategoryPage({
     config?.schemaVersion,
   );
 
-  const Theme =
-    PublicRegistry[templateId as keyof typeof PublicRegistry] ||
-    PublicRegistry["default-template"];
-
-  const CategoryDetailComponent =
-    Theme.pages["category-detail"] ||
-    PublicRegistry["default-template"].pages["category-detail"];
+  const Theme = await loadStorefrontTemplate(activeTemplateId);
+  const CategoryDetailComponent = Theme.pages["category-detail"];
 
   if (!CategoryDetailComponent) {
     notFound();

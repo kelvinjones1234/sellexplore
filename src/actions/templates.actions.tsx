@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
+import { isRegisteredTemplate } from "@/src/templates/manifests";
 
 export async function getActiveTemplatesAction() {
   try {
@@ -17,16 +18,18 @@ export async function getActiveTemplatesAction() {
       },
     });
 
-    const formattedTemplates = templates.map((template) => ({
-      id: template.id,
-      name: template.name,
-      slug: template.slug,
-      // Safely access the name, fallback to "Uncategorized"
-      category: template.category?.name || "Uncategorized",
-      thumbnail: template.thumbnail || "",
-      isPro: template.isPro,
-      isNew: template.isNew,
-    }));
+    const formattedTemplates = templates
+      .filter((template) => isRegisteredTemplate(template.slug))
+      .map((template) => ({
+        id: template.id,
+        name: template.name,
+        slug: template.slug,
+        // Safely access the name, fallback to "Uncategorized"
+        category: template.category?.name || "Uncategorized",
+        thumbnail: template.thumbnail || "",
+        isPro: template.isPro,
+        isNew: template.isNew,
+      }));
 
     return { success: true, data: formattedTemplates };
   } catch (error) {

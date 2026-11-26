@@ -6,13 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
   CalendarIcon,
+  CheckIcon,
   CheckCircle2Icon,
   CircleOffIcon,
   ClockIcon,
+  CopyIcon,
   EditIcon,
+  ExternalLinkIcon,
   ImageIcon,
   InfoIcon,
   LayersIcon,
+  MessageCircleIcon,
   TagIcon,
   Trash2Icon,
 } from "@/src/components/icons";
@@ -24,6 +28,8 @@ import {
 } from "@/src/actions/manageProduct.actions";
 import { getPaginatedCategoriesAction } from "@/src/actions/category.actions";
 import { useToast } from "@/src/context/ToastContext";
+import { getProductUrl } from "@/src/lib/site";
+import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import PageLoader from "@/src/components/PageLoader";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import EditProductModal from "../../components/EditProductModal";
@@ -98,6 +104,7 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [copiedProductLink, setCopiedProductLink] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -319,6 +326,30 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
   const optionCount = countOptionValues(product.options);
   const qty = Number(product.quantity);
   const isLowStock = qty > 0 && qty <= 5;
+  const publicProductUrl =
+    product.storeSlug && product.slug
+      ? getProductUrl(product.storeSlug, product.slug)
+      : null;
+  const whatsappShareUrl = publicProductUrl
+    ? buildProductWhatsAppShareUrl({
+        productName: product.name,
+        storeName: product.storeName || product.storeSlug || "our store",
+        productUrl: publicProductUrl,
+        priceFormatted: formatPrice(effectivePrice),
+      })
+    : null;
+
+  const handleCopyProductLink = async () => {
+    if (!publicProductUrl) return;
+    try {
+      await navigator.clipboard.writeText(publicProductUrl);
+      setCopiedProductLink(true);
+      showToast("Link copied", "Product link copied to clipboard", "success");
+      window.setTimeout(() => setCopiedProductLink(false), 2000);
+    } catch {
+      showToast("Copy failed", "Could not copy product link", "error");
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
@@ -662,6 +693,63 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
               />
             </div>
           </section>
+
+          {publicProductUrl && (
+            <section className="dash-card shadow-none p-4 md:p-5 space-y-3">
+              <div>
+                <h2 className="dash-section-title">Product link</h2>
+                <p className="dash-caption mt-0.5">
+                  Share this public product URL with customers
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-[var(--dash-surface-subtle)]">
+                <a
+                  href={publicProductUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[12.5px] font-medium text-[var(--dash-ink)] hover:text-[var(--dash-brand)] truncate transition-colors"
+                >
+                  {publicProductUrl.replace(/^https?:\/\//, "")}
+                </a>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyProductLink}
+                    aria-label="Copy product link"
+                    className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                  >
+                    {copiedProductLink ? (
+                      <CheckIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    ) : (
+                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    )}
+                  </button>
+                  <a
+                    href={publicProductUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open public product page"
+                    className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                  >
+                    <ExternalLinkIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  </a>
+                </div>
+              </div>
+
+              {whatsappShareUrl && (
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dash-btn-secondary w-full h-9 px-3.5 inline-flex items-center justify-center gap-2 text-[13px]"
+                >
+                  <MessageCircleIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  <span>Share on WhatsApp</span>
+                </a>
+              )}
+            </section>
+          )}
         </aside>
       </div>
 

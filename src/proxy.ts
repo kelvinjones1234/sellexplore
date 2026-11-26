@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAMES,
 } from "@/src/lib/auth/config";
 import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
+import { isReservedSlug } from "@/src/lib/slugs";
 
 const APEX_ONLY_PREFIXES = [
   "/dashboard",
@@ -54,17 +55,18 @@ export default async function proxy(req: NextRequest) {
   const url = req.nextUrl;
   const hostname = req.headers.get("host") || "";
 
+  // Strip untrusted client headers before setting trusted internal headers.
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete("x-draft-preview");
+  requestHeaders.delete("x-storefront-base-path");
+
   // Surface ?preview=1 to server components (layouts don't receive
   // searchParams) by injecting a request header the layout can read.
-  let requestHeaders = req.headers;
   if (url.searchParams.get("preview") === "1") {
-    requestHeaders = new Headers(requestHeaders);
     requestHeaders.set("x-draft-preview", "1");
   }
-  const withPreview = () =>
-    requestHeaders === req.headers
-      ? NextResponse.next()
-      : NextResponse.next({ request: { headers: requestHeaders } });
+  const withHeaders = () =>
+    NextResponse.next({ request: { headers: requestHeaders } });
 
   // Rate limit only credentials sign-in attempts (not /api/auth/session or signout).
   if (
@@ -106,10 +108,11 @@ export default async function proxy(req: NextRequest) {
     !hostname.startsWith("www.")
   ) {
     const subdomain = hostname.replace(`.${baseDomain}`, "");
+    requestHeaders.set("x-storefront-base-path", "");
 
     // API routes (e.g. buyer invoice PDF downloads) live at root /api/*, not /${subdomain}/api/*.
     if (url.pathname.startsWith("/api/")) {
-      return withPreview();
+      return withHeaders();
     }
 
     if (isApexOnlyPath(url.pathname)) {
@@ -121,10 +124,45 @@ export default async function proxy(req: NextRequest) {
       );
     }
 
+    // Defensive guard against double-prefixed links like store.sellexplore.shop/store/...
+    if (
+      url.pathname === `/${subdomain}` ||
+      url.pathname.startsWith(`/${subdomain}/`)
+    ) {
+      const stripped = url.pathname.slice(subdomain.length + 1) || "/";
+      return NextResponse.redirect(
+        new URL(`${url.protocol}//${hostname}${stripped}${url.search}`, req.url),
+        { status: 301 },
+      );
+    }
+
     return NextResponse.rewrite(
       new URL(`/${subdomain}${url.pathname}${url.search}`, req.url),
       { request: { headers: requestHeaders } },
     );
+  }
+
+  // In production on the apex domain, canonicalize non-preview storefront
+  // product URLs to the store's subdomain via 301 Permanent Redirect.
+  if (
+    process.env.NODE_ENV === "production" &&
+    url.searchParams.get("preview") !== "1"
+  ) {
+    const apexProductMatch = url.pathname.match(
+      /^\/([^/]+)\/(p|product)\/([^/]+)$/,
+    );
+    if (apexProductMatch) {
+      const [, storeSlug, routeType, productSlug] = apexProductMatch;
+      if (storeSlug && !isReservedSlug(storeSlug)) {
+        return NextResponse.redirect(
+          new URL(
+            `${url.protocol}//${storeSlug}.${baseDomain}/${routeType}/${productSlug}${url.search}`,
+            req.url,
+          ),
+          { status: 301 },
+        );
+      }
+    }
   }
 
   // ==========================================
@@ -141,13 +179,13 @@ export default async function proxy(req: NextRequest) {
   // the Server Components handle verified signed-in redirects via DB session.
   if (isAuthRoute) {
     if (url.searchParams.get("sessionExpired") === "1") {
-      return clearSessionCookies(req, withPreview());
+      return clearSessionCookies(req, withHeaders());
     }
-    return withPreview();
+    return withHeaders();
   }
 
   if (!isAdminRoute && !isSellerRoute) {
-    return withPreview();
+    return withHeaders();
   }
 
   const token = await getToken({
@@ -178,7 +216,7 @@ export default async function proxy(req: NextRequest) {
       const redirectTo = hasStore ? "/dashboard" : "/onboarding";
       return NextResponse.redirect(new URL(redirectTo, req.url));
     }
-    return withPreview();
+    return withHeaders();
   }
 
   // Protect Seller Routes
@@ -192,7 +230,7 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", req.url));
   }
 
-  return withPreview();
+  return withHeaders();
 }
 
 export const config = {

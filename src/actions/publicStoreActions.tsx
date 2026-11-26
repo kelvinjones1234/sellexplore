@@ -4,7 +4,7 @@ import { prisma } from "@/src/lib/prisma";
 import {
   flattenOptions,
   type RawOption,
-} from "@/src/templates/default-template/shared/product";
+} from "@/src/storefront-core/product";
 
 export interface CartPriceRefreshInput {
   id: string;

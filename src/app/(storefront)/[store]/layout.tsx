@@ -6,16 +6,23 @@ import { notFound } from "next/navigation";
 import {
   resolveBorderRadius,
   resolveNavbarHeight,
-} from "@/src/templates/default-template/shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getServerAuthSession } from "@/src/lib/auth";
-import { PublicRegistry } from "@/src/templates/registry";
+import {
+  buildGoogleFontsHref,
+  DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  loadStorefrontTemplate,
+} from "@/src/templates/registry";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { QuickViewProvider } from "@/src/templates/default-template/storefront/sections/QuickViewContext";
-import { CartDrawerProvider } from "@/src/templates/default-template/storefront/sections/CartDrawerContext";
+import { QuickViewProvider } from "@/src/storefront-core/QuickViewContext";
+import { CartDrawerProvider } from "@/src/storefront-core/CartDrawerContext";
 import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
 import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
+import { getStoreCanonicalUrl } from "@/src/lib/site";
+import { StorefrontRoutingProvider } from "@/src/context/StorefrontRoutingContext";
 import MaintenancePage from "./maintenance";
 
 interface StoreLayoutProps {
@@ -49,13 +56,21 @@ export async function generateMetadata({
   const name = storeData.store_name || store;
   const description =
     storeData.description || `Shop ${name} on SellExplore.`;
+  const canonical = getStoreCanonicalUrl(storeData.slug);
 
   return {
     title: name,
     description,
+    alternates: {
+      canonical,
+    },
+    robots: storeData.maintenanceMode
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
     openGraph: {
       title: name,
       description,
+      url: canonical,
       images: storeData.logo ? [{ url: storeData.logo }] : [],
     },
   };
@@ -75,6 +90,8 @@ export default async function PublicStoreLayout({
   // The query string is surfaced here via a header set by src/proxy.ts because
   // Next.js does not pass searchParams to layouts.
   const requestHeaders = await headers();
+  const basePath =
+    requestHeaders.get("x-storefront-base-path") ?? `/${resolvedParams.store}`;
   const isDraftPreview = await isPreviewRequest(
     storeData,
     requestHeaders.get("x-draft-preview") ?? undefined,
@@ -85,7 +102,8 @@ export default async function PublicStoreLayout({
     draftNavigation?: unknown;
     globalTemplate?: unknown;
     navigation?: unknown;
-    templateId?: string;
+    templateId?: string | null;
+    draftTemplateId?: string | null;
     schemaVersion?: number;
   };
 
@@ -97,7 +115,10 @@ export default async function PublicStoreLayout({
       : config.globalTemplate ?? {},
     schemaVersion,
   ) as GlobalTemplate;
-  const templateId = config?.templateId || "default-template";
+  const activeTemplateId =
+    (isDraftPreview
+      ? config.draftTemplateId || config.templateId
+      : config.templateId) || DEFAULT_TEMPLATE_ID;
 
   const storedNav = migrateNavigation(
     (isDraftPreview
@@ -155,11 +176,13 @@ export default async function PublicStoreLayout({
 
   const hasPreviewBanner = isOwnerPreview || isDraftPreview;
 
-  const Theme =
-    PublicRegistry[templateId as keyof typeof PublicRegistry] ||
-    PublicRegistry["default-template"];
+  const [Theme, manifest] = [
+    await loadStorefrontTemplate(activeTemplateId),
+    getTemplateManifest(activeTemplateId),
+  ];
 
-  const LayoutWrapper = Theme.StorefrontLayout;
+  const LayoutWrapper = Theme.layout;
+  const fontsHref = buildGoogleFontsHref(manifest.googleFonts);
 
   return (
     <div
@@ -169,6 +192,9 @@ export default async function PublicStoreLayout({
       } as React.CSSProperties}
       className={`template-light flex flex-col w-full min-h-screen font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased ${hasPreviewBanner ? "pt-[var(--preview-banner-height,0px)]" : ""}`}
     >
+      {fontsHref && (
+        <link rel="stylesheet" href={fontsHref} precedence="default" />
+      )}
       {hasPreviewBanner && (
         <div
           role="status"
@@ -217,17 +243,22 @@ export default async function PublicStoreLayout({
           </div>
         </div>
       )}
-      <QuickViewProvider>
-        <CartDrawerProvider storeSlug={resolvedParams.store}>
-          <LayoutWrapper
-            storeName={storeData.store_name || "My Store"}
-            logoUrl={storeData.logo || undefined}
-            navItems={navItems}
-          >
-            {children}
-          </LayoutWrapper>
-        </CartDrawerProvider>
-      </QuickViewProvider>
+      <StorefrontRoutingProvider
+        storeSlug={resolvedParams.store}
+        basePath={basePath}
+      >
+        <QuickViewProvider>
+          <CartDrawerProvider storeSlug={resolvedParams.store}>
+            <LayoutWrapper
+              storeName={storeData.store_name || "My Store"}
+              logoUrl={storeData.logo || undefined}
+              navItems={navItems}
+            >
+              {children}
+            </LayoutWrapper>
+          </CartDrawerProvider>
+        </QuickViewProvider>
+      </StorefrontRoutingProvider>
     </div>
   );
 }

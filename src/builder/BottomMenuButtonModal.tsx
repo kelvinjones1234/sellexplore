@@ -7,8 +7,13 @@ import VersionHistory from "./utils/VersionHistory";
 import { PAGE_REGISTRY } from "./pageRegistry";
 import { useBuilderStore, type NavItem } from "./store/useBuilderStore";
 import { useToast } from "@/src/context/ToastContext";
-import { getAllTemplates, getTemplate } from "@/src/templates/registry";
+import {
+  DEFAULT_TEMPLATE_ID,
+  getAllTemplateManifests,
+  getTemplateManifest,
+} from "@/src/templates/registry";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
+import { switchStoreTemplateDraftAction } from "@/src/actions/template.actions";
 
 // --- TYPES ---
 type TabType = "templates" | "pages" | "brand" | null;
@@ -20,6 +25,7 @@ interface EditorPanelProps {
   setActivePage: React.Dispatch<React.SetStateAction<string>>;
   activeTemplate?: string;
   setActiveTemplate?: (templateId: string) => void;
+  availableTemplateSlugs?: string[];
 }
 
 /* =======================
@@ -32,6 +38,7 @@ export const EditorPanel = ({
   setActivePage,
   activeTemplate,
   setActiveTemplate,
+  availableTemplateSlugs,
 }: EditorPanelProps) => {
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -61,6 +68,7 @@ export const EditorPanel = ({
             <TemplatesSettings
               activeTemplate={activeTemplate}
               setActiveTemplate={setActiveTemplate}
+              availableTemplateSlugs={availableTemplateSlugs}
             />
           ),
         };
@@ -347,19 +355,23 @@ const NavigationEditor = () => {
 interface TemplatesSettingsProps {
   activeTemplate?: string;
   setActiveTemplate?: (templateId: string) => void;
+  availableTemplateSlugs?: string[];
 }
 
 const TemplatesSettings = ({
-  activeTemplate = "default-template",
+  activeTemplate = DEFAULT_TEMPLATE_ID,
   setActiveTemplate,
+  availableTemplateSlugs,
 }: TemplatesSettingsProps) => {
   const { showToast } = useToast();
-  const templates = getAllTemplates();
+  const templates = getAllTemplateManifests().filter(
+    (tpl) => !availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id),
+  );
 
-  const handleSelect = (templateId: string) => {
+  const handleSelect = async (templateId: string) => {
     if (templateId === activeTemplate) return;
 
-    const targetTemplate = getTemplate(templateId);
+    const targetTemplate = getTemplateManifest(templateId);
     const state = useBuilderStore.getState();
 
     const currentLayout = {
@@ -378,6 +390,7 @@ const TemplatesSettings = ({
       buttonBorderWidths: state.buttonBorderWidths,
       buttonRadii: state.buttonRadii,
       buttonLinks: state.buttonLinks,
+      iconProps: state.iconProps,
       sectionProps: state.sectionProps,
       pageSections: state.pageSections,
       positions: state.positions,
@@ -391,8 +404,19 @@ const TemplatesSettings = ({
       targetTemplate,
     });
 
+    state.setActiveTemplateId(templateId);
     state.setInitialState(portedLayout, portedBrand, state.navigation);
     if (setActiveTemplate) setActiveTemplate(templateId);
+
+    const switchResult = await switchStoreTemplateDraftAction(templateId);
+    if (!switchResult.success) {
+      showToast(
+        "Switch incomplete",
+        switchResult.message || "Switched locally, but failed to persist draft template.",
+        "error",
+      );
+      return;
+    }
 
     showToast(
       "Theme Applied",

@@ -21,9 +21,9 @@ import {
   MobileLayoutStyles,
   normalizeBackgroundAnimation,
   resolveSpatialStyles,
-  resolveStoreHref,
   resolveTextStyles,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { DecoupledNode } from "../../shared/DecoupledNode";
 import {
   useResolvedContent,
@@ -64,6 +64,7 @@ export default function CategoriesIndexUI({
   storeSlug = storeData?.slug || "store",
   isPreview = false,
 }: CategoriesIndexUIProps) {
+  const resolveStoreHref = useStorefrontHref(storeSlug);
   const layout = customLayout || {};
   const sectionProps = layout.sectionProps || {};
   const sectionId = "categories-page-1";
@@ -253,7 +254,7 @@ export default function CategoriesIndexUI({
             className="text-xs mb-4 flex items-center gap-1.5 text-white/70 uppercase tracking-wider font-semibold"
           >
             <Link
-              href={resolveStoreHref(storeSlug, "/")}
+              href={resolveStoreHref("/")}
               className="hover:text-white transition-colors"
             >
               Home

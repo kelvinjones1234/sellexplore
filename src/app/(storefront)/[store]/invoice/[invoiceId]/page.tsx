@@ -20,7 +20,10 @@ interface BuyerInvoicePageProps {
   searchParams: Promise<{ token?: string }>;
 }
 
-export const metadata: Metadata = { title: "Invoice" };
+export const metadata: Metadata = {
+  title: "Invoice",
+  robots: { index: false, follow: false },
+};
 
 export default async function BuyerInvoicePage({
   params,

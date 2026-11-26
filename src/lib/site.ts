@@ -1,4 +1,4 @@
-// Central site constants.
+// Central site constants and URL builders.
 //
 // NEXT_PUBLIC_SITE_DOMAIN lets you switch between production and development.
 //   - Production: sellexplore.shop
@@ -18,9 +18,54 @@ export function getStoreUrl(storeSlug: string): string {
   return `${PROTOCOL}://${getStoreDomain(storeSlug)}/`;
 }
 
+/** Canonical absolute URL for a store homepage. */
+export function getStoreCanonicalUrl(storeSlug: string): string {
+  return getStoreUrl(storeSlug);
+}
+
+/** Storefront-relative product path (`/p/{productSlug}`). */
+export function buildProductPath(productSlug: string): string {
+  return `/p/${encodeURIComponent(productSlug)}`;
+}
+
 /** Full product URL inside a store. `productSlug` is the SEO slug, never the CUID. */
 export function getProductUrl(storeSlug: string, productSlug: string): string {
-  return `${PROTOCOL}://${getStoreDomain(storeSlug)}/product/${productSlug}`;
+  return `${PROTOCOL}://${getStoreDomain(storeSlug)}${buildProductPath(productSlug)}`;
+}
+
+/** Canonical absolute URL for a product detail page. */
+export function getProductCanonicalUrl(
+  storeSlug: string,
+  productSlug: string,
+): string {
+  return getProductUrl(storeSlug, productSlug);
+}
+
+/** Canonical absolute URL for a store category page. */
+export function getCategoryCanonicalUrl(
+  storeSlug: string,
+  categorySlug: string,
+): string {
+  return `${PROTOCOL}://${getStoreDomain(storeSlug)}/categories/${encodeURIComponent(categorySlug)}`;
+}
+
+/** Apex-scoped draft preview path used by the seller builder. */
+export function getPreviewProductPath(
+  storeSlug: string,
+  productSlug: string,
+): string {
+  return `/${encodeURIComponent(storeSlug)}${buildProductPath(productSlug)}?preview=1`;
+}
+
+/**
+ * Resolves a storefront-relative path against `basePath` (`""` on subdomain
+ * hosts, `"/{storeSlug}"` on apex path previews) without double-prefixing.
+ */
+export function resolveStorefrontPath(basePath: string, pathname: string): string {
+  const cleanBase = basePath.replace(/\/+$/, "");
+  const normalized = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  if (!cleanBase) return normalized;
+  return normalized === "/" ? cleanBase : `${cleanBase}${normalized}`;
 }
 
 /** Base domain (the apex domain, no subdomain). */

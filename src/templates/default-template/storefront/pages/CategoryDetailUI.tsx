@@ -9,10 +9,10 @@ import {
   gridColsClass,
   MobileLayoutStyles,
   resolveSpatialStyles,
-  resolveStoreHref,
   resolveTextStyles,
   resolveVerticalDisplacement,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { DecoupledNode } from "../../shared/DecoupledNode";
 import {
   useMediaQuery,
@@ -53,6 +53,7 @@ export default function CategoryDetailUI({
   const accent = primaryColor;
 
   const sectionId = "category-detail-1";
+  const resolveStoreHref = useStorefrontHref(storeSlug);
   const layout = customLayout;
   const secProps = layout?.sectionProps?.[sectionId] || {};
 
@@ -217,14 +218,14 @@ export default function CategoryDetailUI({
               }}
             >
               <Link
-                href={resolveStoreHref(storeSlug, "/")}
+                href={resolveStoreHref("/")}
                 className="hover:opacity-80 transition-opacity"
               >
                 Home
               </Link>
               <span aria-hidden>›</span>
               <Link
-                href={resolveStoreHref(storeSlug, "/categories")}
+                href={resolveStoreHref("/categories")}
                 className="hover:opacity-80 transition-opacity"
               >
                 Categories
@@ -307,7 +308,7 @@ export default function CategoryDetailUI({
               No items in this category yet.
             </p>
             <Link
-              href={resolveStoreHref(storeSlug, "/")}
+              href={resolveStoreHref("/")}
               className="mt-4 text-sm font-semibold hover:opacity-80 transition-opacity"
               style={{ color: accent }}
             >

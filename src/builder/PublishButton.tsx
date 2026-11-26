@@ -5,6 +5,7 @@ import { publishTemplateAction } from "@/src/actions/template.actions";
 import ConfirmationModal from "@/src/components/ConfirmationModal";
 import { useToast } from "@/src/context/ToastContext";
 import { Loader2Icon, RocketIcon, SaveIcon } from "@/src/components/icons";
+import { DEFAULT_TEMPLATE_ID } from "@/src/templates/registry";
 
 interface PublishButtonProps {
   storeId: string;
@@ -28,7 +29,7 @@ export default function PublishButton({
       if (onBeforePublish) await onBeforePublish();
 
       const result = await publishTemplateAction(
-        templateId || "default-template",
+        templateId || DEFAULT_TEMPLATE_ID,
       );
 
       if (result.success) {

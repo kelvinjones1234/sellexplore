@@ -116,7 +116,7 @@ export default function AuthFloatingNav() {
                   aria-current={item.active ? "page" : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 ${
                     item.active
-                      ? "text-ink"
+                      ? "text-[var(--color-brand-primary)]"
                       : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
                   }`}
                 >
@@ -127,7 +127,7 @@ export default function AuthFloatingNav() {
                 </Link>
                 <div
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-1 -z-10 rounded-full transition-opacity duration-150 `}
+                  className="pointer-events-none absolute inset-1 -z-10 rounded-full transition-opacity duration-150"
                 />
 
                 <TooltipPill label={item.tooltip} />

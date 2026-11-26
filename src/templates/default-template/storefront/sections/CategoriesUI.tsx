@@ -6,10 +6,10 @@ import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LayersIcon } from "@
 import {
   resolveSpatialStyles,
   resolveTextStyles,
-  resolveStoreHref,
   paddingYClass,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { DecoupledNode } from "../../shared/DecoupledNode";
 import {
   useResolvedContent,
@@ -89,6 +89,7 @@ export default function CategoriesUI({
   itemFontFamily,
 }: CategoriesUIProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const resolveStoreHref = useStorefrontHref(storeSlug);
   const resolvedTitle = useResolvedContent(layout, "categories-1-title", title);
 
   const { ref: titleRef, style: titleStyle } = useScaledTextStyle(
@@ -198,7 +199,6 @@ export default function CategoriesUI({
             <Link
               key={cat.id}
               href={resolveStoreHref(
-                storeSlug,
                 `/categories/${cat.slug}`,
                 `/categories/${cat.slug}`,
               )}

@@ -1,5 +1,6 @@
 export interface StoreCatalogProduct {
   id: string;
+  slug: string;
   name: string;
   description: string | null;
   price: string;

@@ -97,9 +97,10 @@ model Store {
   bachsPayoutsEnabled   Boolean @default(false) @map("bachs_payouts_enabled")
   bachsChargesEnabled   Boolean @default(false) @map("bachs_charges_enabled")
 
-  payments          Payment[]
-  payoutLogs        PayoutLog[]
-  setupProgress     StoreSetupProgress?
+  payments             Payment[]
+  payoutLogs           PayoutLog[]
+  setupProgress        StoreSetupProgress?
+  productSlugHistory   ProductSlugHistory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -136,8 +137,9 @@ model StoreConfiguration {
   // The builder edits these draft fields; Publish copies them into the live
   // columns above. Preview renders the drafts so nothing reaches the live
   // storefront until the seller explicitly publishes.
-  draftGlobalTemplate Json @default("{}")
-  draftNavigation  Json @default("[]")
+  draftTemplateId     String?
+  draftGlobalTemplate Json    @default("{}")
+  draftNavigation     Json    @default("[]")
 
   // Published snapshots used for rollback (one row per publish)
   versions DesignVersion[]
@@ -173,6 +175,9 @@ model DesignVersion {
   name   String // e.g. "Published Aug 13, 2026"
   storeConfigurationId String
   storeConfiguration   StoreConfiguration @relation(fields: [storeConfigurationId], references: [id], onDelete: Cascade)
+
+  // Template active when this version was published (used to restore theme identity)
+  templateId String?
 
   // Version of the design schema this snapshot conforms to. Rollback restores
   // data as-is; the schemaVersion lets readers migrate old snapshots too.
@@ -279,18 +284,35 @@ model Product {
 
   categoryId String
   category   ProductCategory @relation(fields: [categoryId], references: [id])
-  coupons    Coupon[]
-  images     Image[]
-  options    ProductOption[]
-  orderItems OrderItem[]
+  coupons     Coupon[]
+  images      Image[]
+  options     ProductOption[]
+  orderItems  OrderItem[]
+  slugHistory ProductSlugHistory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([storeId])
   @@index([categoryId])
+  @@index([storeId, availability, createdAt])
   @@unique([storeId, slug])
   @@map("products")
+}
+
+model ProductSlugHistory {
+  id        String   @id @default(cuid())
+  storeId   String   @map("store_id")
+  productId String   @map("product_id")
+  slug      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, slug])
+  @@index([productId])
+  @@map("product_slug_history")
 }
 
 model Image {

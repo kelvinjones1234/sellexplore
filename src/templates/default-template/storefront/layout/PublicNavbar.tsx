@@ -4,6 +4,7 @@ import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { MenuIcon, SearchIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { useCartDrawer } from "../sections/CartDrawerContext";
 
 // ── TYPES & INTERFACES ──
@@ -28,6 +29,7 @@ const Logo: React.FC<{
   logoUrl?: string;
   isBuilder?: boolean;
 }> = ({ storeName, logoUrl, isBuilder = false }) => {
+  const resolveHref = useStorefrontHref();
   const logoContent = logoUrl ? (
     <img
       src={logoUrl}
@@ -52,7 +54,7 @@ const Logo: React.FC<{
   }
 
   return (
-    <Link href="/" className="flex items-center gap-2 cursor-pointer">
+    <Link href={resolveHref("/")} className="flex items-center gap-2 cursor-pointer">
       {logoContent}
     </Link>
   );
@@ -82,7 +84,9 @@ const MobileNavbar: React.FC<{
   isOpen: boolean;
   toggleMenu: () => void;
   navItems: NavItem[];
-}> = ({ isOpen, toggleMenu, navItems }) => (
+}> = ({ isOpen, toggleMenu, navItems }) => {
+  const resolveHref = useStorefrontHref();
+  return (
   <div
     className={`fixed z-[999] inset-0 transition-all duration-300 ${
       isOpen ? "visible opacity-100" : "invisible opacity-0"
@@ -114,7 +118,7 @@ const MobileNavbar: React.FC<{
             {navItems.map(({ label, href, disabled }) => (
               <li key={href}>
                 <Link
-                  href={href}
+                  href={resolveHref(href)}
                   aria-disabled={disabled ? "true" : "false"}
                   onClick={(e) => {
                     if (disabled) e.preventDefault();
@@ -133,7 +137,8 @@ const MobileNavbar: React.FC<{
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // ── 4. DESKTOP NAVIGATION BAR ──
 const Nav: React.FC<{
@@ -156,6 +161,7 @@ const Nav: React.FC<{
   isBuilder = false,
 }) => {
   const searchRef = useRef<HTMLDivElement>(null);
+  const resolveHref = useStorefrontHref();
 
   return (
     <div
@@ -188,7 +194,7 @@ const Nav: React.FC<{
           ) : (
             <Link
               key={`${href}-${idx}`}
-              href={href}
+              href={resolveHref(href)}
               className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors"
             >
               {label}

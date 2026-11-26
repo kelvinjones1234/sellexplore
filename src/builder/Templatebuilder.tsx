@@ -15,6 +15,7 @@ import {
   ExternalLinkIcon,
   ImageIcon,
   LayersIcon,
+  Loader2Icon,
   MinusIcon,
   MonitorIcon,
   MoveIcon,
@@ -29,26 +30,32 @@ import {
   XIcon,
 } from "@/src/components/icons";
 import { PAGE_REGISTRY, getPageById } from "./pageRegistry";
+import { getPreviewProductPath } from "@/src/lib/site";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { useToast } from "@/src/context/ToastContext";
 import {
-  getAllTemplates,
-  getTemplate,
+  DEFAULT_TEMPLATE_ID,
+  getAllTemplateManifests,
+  getTemplateManifest,
 } from "@/src/templates/registry";
+import { useCanvasTemplate } from "@/src/templates/useCanvasTemplate";
 import type { StandardPageKey } from "@/src/templates/types";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
-import { getStoreDesignAction } from "@/src/actions/template.actions";
+import {
+  getStoreDesignAction,
+  switchStoreTemplateDraftAction,
+} from "@/src/actions/template.actions";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   BUILDER_CANVAS_SCALE,
   BUILDER_CANVAS_WIDTH,
   DESIGN_WIDTH,
   MOBILE_DESIGN_WIDTH,
-} from "@/src/templates/default-template/shared/designConstants";
+} from "@/src/storefront-core/designConstants";
 import {
   resolveBorderRadius,
   resolveNavbarHeight,
-} from "@/src/templates/default-template/shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 import PublishButton from "./PublishButton";
 import BrandSettings from "./utils/BrandSettings";
 import SnapLinesOverlay from "./utils/SnapLinesOverlay";
@@ -135,6 +142,7 @@ interface TemplatebuilderProps {
   storeId: string;
   templateId?: string;
   templateName?: string;
+  availableTemplateSlugs?: string[];
   storeSlug?: string;
   storeInfo?: {
     storeName?: string;
@@ -161,6 +169,7 @@ export default function Templatebuilder({
   storeId,
   templateId,
   templateName,
+  availableTemplateSlugs,
   storeSlug,
   storeInfo,
   initialCatalog,
@@ -175,7 +184,7 @@ export default function Templatebuilder({
   const [activeTool, setActiveTool] = useState<BuilderToolId | null>("sections");
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
   const [activeTemplate, setActiveTemplate] = useState<string>(
-    templateId || "default-template",
+    templateId || DEFAULT_TEMPLATE_ID,
   );
   const [activePage, setActivePage] = useState<string>("home");
   const [isPageMenuOpen, setIsPageMenuOpen] = useState(false);
@@ -184,6 +193,7 @@ export default function Templatebuilder({
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
 
   const setInitialState = useBuilderStore((s) => s.setInitialState);
+  const setActiveTemplateId = useBuilderStore((s) => s.setActiveTemplateId);
   const setStoreInfo = useBuilderStore((s) => s.setStoreInfo);
   const setStoreCatalog = useBuilderStore((s) => s.setStoreCatalog);
   const setActiveBreakpoint = useBuilderStore((s) => s.setActiveBreakpoint);
@@ -394,7 +404,12 @@ export default function Templatebuilder({
   }, [totalVisualScale, setCanvasVisualScale]);
 
   useEffect(() => {
+    setActiveTemplateId(activeTemplate);
+  }, [activeTemplate, setActiveTemplateId]);
+
+  useEffect(() => {
     if (!isHydrated) {
+      setActiveTemplateId(activeTemplate);
       const layoutToLoad = initialData?.layout || {};
       const themeToLoad = initialData?.theme || null;
       const navigationToLoad = initialData?.navigation || null;
@@ -402,7 +417,14 @@ export default function Templatebuilder({
       clearHistory();
       setIsHydrated(true);
     }
-  }, [initialData, setInitialState, clearHistory, isHydrated]);
+  }, [
+    activeTemplate,
+    initialData,
+    setActiveTemplateId,
+    setInitialState,
+    clearHistory,
+    isHydrated,
+  ]);
 
   const firstPageLoadRef = useRef(true);
   useEffect(() => {
@@ -474,9 +496,9 @@ export default function Templatebuilder({
     onZoomFit: () => setZoom("fit"),
   });
 
-  const handleSwitchTemplate = (tplId: string) => {
+  const handleSwitchTemplate = async (tplId: string) => {
     if (tplId === activeTemplate) return;
-    const targetTemplate = getTemplate(tplId);
+    const targetTemplate = getTemplateManifest(tplId);
     const state = useBuilderStore.getState();
 
     const currentLayout = {
@@ -495,6 +517,7 @@ export default function Templatebuilder({
       buttonBorderWidths: state.buttonBorderWidths,
       buttonRadii: state.buttonRadii,
       buttonLinks: state.buttonLinks,
+      iconProps: state.iconProps,
       sectionProps: state.sectionProps,
       pageSections: state.pageSections,
       positions: state.positions,
@@ -508,8 +531,20 @@ export default function Templatebuilder({
       targetTemplate,
     });
 
+    state.setActiveTemplateId(tplId);
     state.setInitialState(portedLayout, portedBrand, state.navigation);
     setActiveTemplate(tplId);
+
+    const switchResult = await switchStoreTemplateDraftAction(tplId);
+    if (!switchResult.success) {
+      showToast(
+        "Switch incomplete",
+        switchResult.message || "Theme applied locally, but failed to persist draft.",
+        "error",
+      );
+      return;
+    }
+
     showToast(
       "Theme applied",
       `Switched to "${targetTemplate.name}". Content and brand colors preserved.`,
@@ -517,12 +552,15 @@ export default function Templatebuilder({
     );
   };
 
-  const currentTheme = getTemplate(activeTemplate);
-  const ActiveLayout = currentTheme?.canvas?.layout;
+  const { canvasBundle, loading: canvasLoading } =
+    useCanvasTemplate(activeTemplate);
+  const ActiveLayout = canvasBundle?.layout;
   const ActivePageContent =
-    currentTheme?.canvas?.pages?.[activePage as StandardPageKey];
+    canvasBundle?.pages?.[activePage as StandardPageKey];
   const currentPageMeta = getPageById(activePage);
-  const templates = getAllTemplates();
+  const templates = getAllTemplateManifests().filter(
+    (tpl) => !availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id),
+  );
 
   const previewHref = (() => {
     if (!storeSlug) return null;
@@ -538,7 +576,7 @@ export default function Templatebuilder({
     }
     if (activePage === "product-detail") {
       return previewProductSlug
-        ? `/${storeSlug}/product/${previewProductSlug}?preview=1`
+        ? getPreviewProductPath(storeSlug, previewProductSlug)
         : `/${storeSlug}?preview=1`;
     }
     return `/${storeSlug}?preview=1`;
@@ -1366,7 +1404,12 @@ export default function Templatebuilder({
                 >
                   <SnapLinesOverlay />
 
-                  {ActiveLayout ? (
+                  {canvasLoading ? (
+                    <div className="min-h-[520px] flex flex-col items-center justify-center gap-2.5 text-[var(--dash-ink-tertiary)]">
+                      <Loader2Icon className="w-5 h-5 animate-spin text-[var(--dash-brand)]" />
+                      <span className="text-[12px] font-medium">Loading template canvas…</span>
+                    </div>
+                  ) : ActiveLayout ? (
                     <ActiveLayout>
                       {ActivePageContent ? <ActivePageContent /> : null}
                     </ActiveLayout>

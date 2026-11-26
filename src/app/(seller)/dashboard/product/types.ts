@@ -44,6 +44,8 @@ export interface Product {
   extraInfo?: string | null;
 
   storeId?: string;
+  storeSlug?: string | null;
+  storeName?: string | null;
   categoryId: string;
 
   category?: Category | { id: string; name: string };

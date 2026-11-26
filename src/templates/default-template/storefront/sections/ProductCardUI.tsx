@@ -1,8 +1,11 @@
 "use client";
 
 import React, { memo, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { MinusIcon, PlusIcon, ShoppingBagIcon, ShoppingCartIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
+import { buildProductPath } from "@/src/lib/site";
 import { useQuickView } from "./QuickViewContext";
 import { UIProduct } from "../../shared/catalog";
 import { Product, ProductOption } from "../../shared/product";
@@ -19,12 +22,14 @@ interface ProductCardUIProps {
 
 const ProductCardUI = memo(function ProductCardUI({
   product,
+  storeSlug,
   accentColor,
   onOpenDetail,
   onOpenOptions,
 }: ProductCardUIProps) {
   const { cart, addToCart, updateQuantity } = useCart();
   const { openDetail } = useQuickView();
+  const resolveHref = useStorefrontHref(storeSlug);
 
   // Normalize the two product shapes the card may receive.
   const norm = useMemo(() => {
@@ -47,6 +52,7 @@ const ProductCardUI = memo(function ProductCardUI({
 
     return {
       id: String(p.id),
+      slug: p.slug ? String(p.slug) : "",
       name: p.name,
       price,
       discount,
@@ -62,6 +68,7 @@ const ProductCardUI = memo(function ProductCardUI({
   const richProduct: Product = useMemo(
     () => ({
       id: norm.id,
+      slug: norm.slug || undefined,
       name: norm.name,
       price: norm.price,
       discount_price: norm.discount,
@@ -72,6 +79,10 @@ const ProductCardUI = memo(function ProductCardUI({
     }),
     [norm],
   );
+
+  const productHref = norm.slug
+    ? resolveHref(buildProductPath(norm.slug))
+    : null;
 
   const hasDiscount =
     norm.discount !== null && norm.discount < norm.price;
@@ -144,34 +155,65 @@ const ProductCardUI = memo(function ProductCardUI({
       )}
 
       {/* Image */}
-      <button
-        onClick={handleOpenDetail}
-        className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
-        aria-label={`View ${norm.name}`}
-      >
-        <img
-          src={norm.thumbnail}
-          alt={norm.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-        />
-        {!norm.available && (
-          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <span className="text-white text-xs font-semibold tracking-wide">
-              Sold out
-            </span>
-          </div>
-        )}
-      </button>
+      {productHref && !onOpenDetail ? (
+        <Link
+          href={productHref}
+          className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          aria-label={`View ${norm.name}`}
+        >
+          <img
+            src={norm.thumbnail}
+            alt={norm.name}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          />
+          {!norm.available && (
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <span className="text-white text-xs font-semibold tracking-wide">
+                Sold out
+              </span>
+            </div>
+          )}
+        </Link>
+      ) : (
+        <button
+          onClick={handleOpenDetail}
+          className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          aria-label={`View ${norm.name}`}
+        >
+          <img
+            src={norm.thumbnail}
+            alt={norm.name}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          />
+          {!norm.available && (
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <span className="text-white text-xs font-semibold tracking-wide">
+                Sold out
+              </span>
+            </div>
+          )}
+        </button>
+      )}
 
       {/* Content */}
       <div className="py-3 sm:py-5 px-2 sm:px-4">
-        <button
-          onClick={handleOpenDetail}
-          className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
-          title={norm.name}
-        >
-          {norm.name}
-        </button>
+        {productHref && !onOpenDetail ? (
+          <Link
+            href={productHref}
+            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            title={norm.name}
+          >
+            {norm.name}
+          </Link>
+        ) : (
+          <button
+            onClick={handleOpenDetail}
+            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            title={norm.name}
+          >
+            {norm.name}
+          </button>
+        )}
 
         <div className="space-y-1 sm:space-y-2 mb-3">
           <div className="flex items-center gap-1">

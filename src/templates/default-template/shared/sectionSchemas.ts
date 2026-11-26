@@ -1,77 +1,17 @@
+import type {
+  SectionControlDef,
+  SectionNodeDef,
+  SectionSubSectionDef,
+  SectionSchema,
+} from "@/src/templates/types";
 import { DEFAULT_HOME_SECTIONS } from "../config";
 
-export type SectionControlDef =
-  | { type: "alignment"; propKey: string; label: string }
-  | {
-      type: "select";
-      propKey: string;
-      label: string;
-      defaultValue: string;
-      options: { value: string; label: string }[];
-    }
-  | {
-      type: "columns";
-      propKey: string;
-      label: string;
-      defaultValue: number;
-      options: number[];
-    }
-  | {
-      type: "toggle";
-      propKey: string;
-      label: string;
-      description?: string;
-      defaultValue: boolean;
-    }
-  | {
-      type: "color";
-      propKey: string;
-      label: string;
-      defaultValue: string;
-    }
-  | {
-      type: "text";
-      propKey: string;
-      label: string;
-      placeholder: string;
-      defaultValue?: string;
-    }
-  | {
-      type: "link";
-      propKey: string;
-      label: string;
-      placeholder: string;
-      defaultValue?: string;
-    }
-  | {
-      type: "backgroundMedia";
-      label: string;
-      maxImages?: number;
-      allowAnimation?: boolean;
-    }
-  | {
-      type: "overlay";
-      label: string;
-      allowOpacity?: boolean;
-    };
-
-export interface SectionNodeDef {
-  id: string;
-  label: string;
-  kind: "heading" | "text" | "button" | "icon";
-  defaultIconName?: string;
-}
-
-export interface SectionSchema {
-  id: string;
-  label: string;
-  description: string;
-  pageId: string;
-  removable?: boolean;
-  reorderable?: boolean;
-  editableNodes: SectionNodeDef[];
-  controls: SectionControlDef[];
-}
+export type {
+  SectionControlDef,
+  SectionNodeDef,
+  SectionSubSectionDef,
+  SectionSchema,
+};
 
 const HEIGHT_OPTIONS = [
   { value: "h-[60vh] min-h-[380px]", label: "Compact (60vh)" },
@@ -148,6 +88,11 @@ export const SECTION_SCHEMAS: Record<string, SectionSchema> = {
     pageId: "home",
     removable: true,
     reorderable: true,
+    subSections: [
+      { id: "items-group-all", shortLabel: "All Items" },
+      { id: "items-group-featured", shortLabel: "Featured" },
+      { id: "items-group-recent", shortLabel: "Recent" },
+    ],
     editableNodes: [
       { id: "items-group-all-title", label: "All Card Title", kind: "heading" },
       { id: "items-group-all-count", label: "All Card Count", kind: "text" },
@@ -767,4 +712,32 @@ export function getPageSectionIds(
       : DEFAULT_HOME_SECTIONS;
   }
   return PAGE_STATIC_SECTIONS[pageId] ?? [];
+}
+
+/** Returns ordered section IDs eligible for media editing on a page. */
+export function getMediaSectionIds(
+  pageId: string,
+  pageSections: Record<string, string[]>,
+): string[] {
+  const active = getPageSectionIds(pageId, pageSections);
+  const expanded: string[] = [];
+
+  for (const id of active) {
+    const schema = SECTION_SCHEMAS[id];
+    if (schema?.subSections?.length) {
+      for (const sub of schema.subSections) {
+        expanded.push(sub.id);
+      }
+    } else if (id === "about-gallery") {
+      for (let i = 0; i < 6; i++) {
+        expanded.push(`about-gallery-${i}`);
+      }
+    } else {
+      expanded.push(id);
+    }
+  }
+
+  return expanded.filter((id) =>
+    SECTION_SCHEMAS[id]?.controls.some((c) => c.type === "backgroundMedia"),
+  );
 }

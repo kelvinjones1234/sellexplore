@@ -11,11 +11,8 @@ import {
 import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import {
-  getPageSectionIds,
-  SECTION_SCHEMAS,
-} from "@/src/templates/default-template/shared/sectionSchemas";
-import { OVERLAY_OPTIONS } from "@/src/templates/default-template/shared/overlayPresets";
+import { getTemplateManifest } from "@/src/templates/manifests";
+import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlayPresets";
 import { useToast } from "@/src/context/ToastContext";
 
 interface MediaPanelProps {
@@ -24,48 +21,17 @@ interface MediaPanelProps {
 
 const EMPTY_PROPS: Record<string, unknown> = {};
 
-function getMediaSectionIds(
-  activePage: string,
-  pageSections: Record<string, string[]>,
-): string[] {
-  if (activePage === "home") {
-    const active = getPageSectionIds("home", pageSections);
-    const candidates: string[] = [];
-    if (active.includes("hero-1")) candidates.push("hero-1");
-    if (active.includes("items-group")) {
-      candidates.push(
-        "items-group-all",
-        "items-group-featured",
-        "items-group-recent",
-      );
-    }
-    return candidates;
-  }
-  if (activePage === "about") {
-    return [
-      "about-1",
-      "about-gallery-0",
-      "about-gallery-1",
-      "about-gallery-2",
-      "about-gallery-3",
-      "about-gallery-4",
-      "about-gallery-5",
-    ];
-  }
-  if (activePage === "categories-index") return ["categories-page-1"];
-  if (activePage === "category-detail") return ["category-detail-1"];
-  return [];
-}
-
 export default function MediaPanel({ activePage }: MediaPanelProps) {
   const { showToast } = useToast();
   const pageSections = useBuilderStore((s) => s.pageSections);
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
   const selectedSectionId = useBuilderStore((s) => s.selectedSectionId);
   const sectionPropsMap = useBuilderStore((s) => s.sectionProps);
   const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
   const setSelectedSectionId = useBuilderStore((s) => s.setSelectedSectionId);
 
-  const mediaSectionIds = getMediaSectionIds(activePage, pageSections);
+  const manifest = getTemplateManifest(activeTemplateId);
+  const mediaSectionIds = manifest.getMediaSectionIds(activePage, pageSections);
   const [targetSectionId, setTargetSectionId] = useState<string>(
     mediaSectionIds[0] || "",
   );
@@ -73,10 +39,12 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
+  const selectedSubFirst = selectedSectionId
+    ? manifest.sectionSchemas[selectedSectionId]?.subSections?.[0]?.id
+    : undefined;
   const mappedSelection =
-    selectedSectionId === "items-group" &&
-    mediaSectionIds.includes("items-group-all")
-      ? "items-group-all"
+    selectedSubFirst && mediaSectionIds.includes(selectedSubFirst)
+      ? selectedSubFirst
       : selectedSectionId === "about-gallery" &&
           mediaSectionIds.includes("about-gallery-0")
         ? "about-gallery-0"
@@ -109,7 +77,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       : mediaSectionIds.includes(targetSectionId)
         ? targetSectionId
         : mediaSectionIds[0];
-  const schema = SECTION_SCHEMAS[activeId];
+  const schema = manifest.sectionSchemas[activeId];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sectionProps = (sectionPropsMap[activeId] || EMPTY_PROPS) as Record<string, any>;
 
@@ -200,7 +168,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
         <div className="flex flex-wrap gap-1.5">
           {mediaSectionIds.map((secId) => {
             const active = secId === activeId;
-            const secSchema = SECTION_SCHEMAS[secId];
+            const secSchema = manifest.sectionSchemas[secId];
             return (
               <button
                 key={secId}

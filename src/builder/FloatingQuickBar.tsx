@@ -26,7 +26,7 @@ import {
 } from "@/src/builder/store/nodeRuntimeRegistry";
 import ColorPickerPopover from "@/src/builder/utils/ColorPickerPopover";
 import IconPickerPopover from "@/src/builder/utils/IconPickerPopover";
-import { SECTION_SCHEMAS } from "@/src/templates/default-template/shared/sectionSchemas";
+import { getTemplateManifest } from "@/src/templates/manifests";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
@@ -47,6 +47,7 @@ export default function FloatingQuickBar({
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
   const globalBrand = useBuilderStore((s) => s.globalBrand);
   const pageSections = useBuilderStore((s) => s.pageSections);
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
 
   const fontSize = useBuilderStore((s) =>
     selectedBlockId ? s.fontSize[selectedBlockId] : undefined,
@@ -132,7 +133,8 @@ export default function FloatingQuickBar({
 
   // ── SECTION CONTEXTUAL ACTION BAR (when a section is selected, no block active) ──
   if (!selectedBlockId && selectedSectionId) {
-    const schema = SECTION_SCHEMAS[selectedSectionId];
+    const schema =
+      getTemplateManifest(activeTemplateId).sectionSchemas[selectedSectionId];
     const sectionLabel = schema?.label || selectedSectionId;
     const homeSections = pageSections.home ?? [];
     const index = homeSections.indexOf(selectedSectionId);

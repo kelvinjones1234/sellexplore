@@ -10,9 +10,9 @@ import Link from "next/link";
 import {
   resolveSpatialStyles,
   resolveTextStyles,
-  resolveStoreHref,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { DecoupledNode } from "../../shared/DecoupledNode";
 import { StorefrontIcon } from "../../shared/StorefrontIcon";
 import { useScaledTextStyle } from "../../shared/useScaledTextStyle";
@@ -92,6 +92,7 @@ export default function FooterUI({
   accentColor,
 }: FooterUIProps) {
   const currentYear = new Date().getFullYear();
+  const resolveStoreHref = useStorefrontHref(storeSlug);
   const secProps = footerProps || layout?.sectionProps?.["footer-1"] || {};
   const resolvedBg = backgroundColor || secProps.backgroundColor || "#ffffff";
   const resolvedBorder = borderColor || secProps.borderColor || "#e5e7eb";
@@ -246,7 +247,7 @@ export default function FooterUI({
                   key={idx}
                   className="hover:text-[var(--footer-accent)] cursor-pointer transition-colors"
                 >
-                  <Link href={resolveStoreHref(storeSlug, link.url, "/")}>
+                  <Link href={resolveStoreHref(link.url, "/")}>
                     {link.label}
                   </Link>
                 </li>

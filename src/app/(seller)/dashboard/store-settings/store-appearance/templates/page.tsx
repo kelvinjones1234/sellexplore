@@ -10,14 +10,26 @@ async function getActiveTemplateKey(): Promise<string | null> {
     const store = session.user.storeId
       ? await prisma.store.findFirst({
           where: { id: session.user.storeId, ownerId: session.user.id },
-          select: { configuration: { select: { templateId: true } } },
+          select: {
+            configuration: {
+              select: { templateId: true, draftTemplateId: true },
+            },
+          },
         })
       : await prisma.store.findFirst({
           where: { ownerId: session.user.id },
-          select: { configuration: { select: { templateId: true } } },
+          select: {
+            configuration: {
+              select: { templateId: true, draftTemplateId: true },
+            },
+          },
         });
 
-    return store?.configuration?.templateId ?? null;
+    return (
+      store?.configuration?.draftTemplateId ??
+      store?.configuration?.templateId ??
+      null
+    );
   } catch (error) {
     console.error("Failed to resolve active store template:", error);
     return null;

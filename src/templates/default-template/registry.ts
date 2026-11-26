@@ -14,16 +14,8 @@
 // EditableButton. Storefront components accept `layout` and use
 // resolveContent / resolveElementStyles from shared/layoutUtils.ts.
 
-import {
-  CanvasLayout,
-  CanvasPages,
-  CanvasSections,
-} from "./canvas";
-import {
-  StorefrontLayout,
-  StorefrontPages,
-  StorefrontSections,
-} from "./storefront";
+import { defaultCanvasBundle } from "./canvas";
+import { defaultStorefrontBundle } from "./storefront";
 import { TemplateConfig } from "./config";
 import type { TemplateDefinition } from "../types";
 
@@ -35,42 +27,11 @@ export const DefaultTemplate: TemplateDefinition = {
   previewImage: "/templates/default-template.png",
   config: TemplateConfig,
   canvas: {
-    layout: CanvasLayout,
-    pages: {
-      home: CanvasPages.HomeCanvas,
-      about: CanvasPages.AboutCanvas,
-      "categories-index": CanvasPages.CategoriesIndexCanvas,
-      "category-detail": CanvasPages.CategoryDetailCanvas,
-      "product-detail": CanvasPages.ProductDetailCanvas,
-    },
-    sections: {
-      "hero-1": CanvasSections.HeroCanvas,
-      "items-group": CanvasSections.ItemsGroupCanvas,
-      "featured-1": CanvasSections.FeaturedCanvas,
-      "categories-1": CanvasSections.CategoriesCanvas,
-      "footer-1": CanvasSections.FooterCanvas,
-      "product-card": CanvasSections.ProductCardCanvas,
-    },
+    layout: defaultCanvasBundle.layout,
+    pages: defaultCanvasBundle.pages,
+    sections: defaultCanvasBundle.sections,
   },
-  storefront: {
-    layout: StorefrontLayout,
-    pages: {
-      home: StorefrontPages.HomeUI,
-      about: StorefrontPages.AboutUI,
-      "categories-index": StorefrontPages.CategoriesIndexUI,
-      "category-detail": StorefrontPages.CategoryDetailUI,
-      "product-detail": StorefrontPages.ProductDetailUI,
-    },
-    sections: {
-      "hero-1": StorefrontSections.HeroUI,
-      "items-group": StorefrontSections.ItemsGroupUI,
-      "featured-1": StorefrontSections.FeaturedUI,
-      "categories-1": StorefrontSections.CategoriesUI,
-      "footer-1": StorefrontSections.FooterUI,
-      "product-card": StorefrontSections.ProductCardUI,
-      "product-grid": StorefrontSections.ProductGridUI,
-    },
-  },
+  storefront: defaultStorefrontBundle,
 };
 
 export type DefaultTemplateShape = typeof DefaultTemplate;

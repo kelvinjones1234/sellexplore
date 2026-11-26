@@ -72,6 +72,23 @@ export function buildWhatsAppShareUrl(phone: string, message: string): string {
 }
 
 /**
+ * Builds a WhatsApp share link (`https://wa.me/?text=...`) for a product page.
+ */
+export function buildProductWhatsAppShareUrl(params: {
+  productName: string;
+  storeName: string;
+  productUrl: string;
+  priceFormatted?: string;
+}): string {
+  const lines = [
+    `Check out ${params.productName} from ${params.storeName}:`,
+    ...(params.priceFormatted ? [`Price: ${params.priceFormatted}`] : []),
+    params.productUrl,
+  ];
+  return buildWhatsAppShareUrl("", lines.join("\n"));
+}
+
+/**
  * Dispatches the pre-approved 'new_order_alert' WhatsApp utility template.
  * Returns a result object; it never throws.
  */

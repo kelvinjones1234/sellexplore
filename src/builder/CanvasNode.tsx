@@ -10,7 +10,7 @@ import { calculateSnapping } from "./utils/snapping";
 import {
   CONTENT_FRAME_WIDTH,
   MOBILE_DESIGN_WIDTH,
-} from "@/src/templates/default-template/shared/designConstants";
+} from "@/src/storefront-core/designConstants";
 import { MoveIcon } from "@/src/components/icons";
 
 // ============================================================================

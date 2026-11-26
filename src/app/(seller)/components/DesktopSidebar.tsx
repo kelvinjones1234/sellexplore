@@ -105,7 +105,7 @@ const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
   const getLinkClasses = (isActive: boolean) =>
     `relative isolate w-full group flex items-center gap-2.5 px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] rounded-full transition-[transform,color] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-brand-primary)] ${
       isActive
-        ? "text-ink"
+        ? "text-[var(--dash-brand)]"
         : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
     }`;
 
@@ -121,17 +121,24 @@ const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
       <p className="dash-overline px-2.5 mb-1.5">{title}</p>
       <div className="space-y-0.5">
         {items.map(({ href, label, icon: Icon, children }) => {
+          const isChildActive =
+            children?.some(
+              (c) => pathname === c.href || pathname.startsWith(`${c.href}/`),
+            ) ?? false;
           const isActive =
-            pathname === href ||
-            (href !== "/dashboard" &&
-              (pathname.startsWith(`${href}/`) ||
-                (children?.some((c) => pathname.startsWith(c.href)) ?? false)));
+            !isChildActive &&
+            (pathname === href ||
+              (href !== "/dashboard" && pathname.startsWith(`${href}/`)));
 
           return (
             <div key={href}>
               {children ? (
                 <div>
-                  <Link href={href} className={getLinkClasses(isActive)}>
+                  <Link
+                    href={href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={getLinkClasses(isActive)}
+                  >
                     <span aria-hidden="true" className={getHoverPillClasses(isActive)} />
                     <Icon className={getIconClasses()} />
                     <span className="flex-1 text-left truncate">{label}</span>
@@ -140,11 +147,14 @@ const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
                   <div className="ml-5 mt-0.5 pl-2.5 space-y-0.5 border-l border-[var(--dash-border)]">
                     {children.map(
                       ({ href: subHref, label: subLabel, icon: SubIcon }) => {
-                        const isSubActive = pathname === subHref;
+                        const isSubActive =
+                          pathname === subHref ||
+                          pathname.startsWith(`${subHref}/`);
                         return (
                           <Link
                             key={subHref}
                             href={subHref}
+                            aria-current={isSubActive ? "page" : undefined}
                             className={getLinkClasses(isSubActive)}
                           >
                             <span aria-hidden="true" className={getHoverPillClasses(isSubActive)} />
@@ -157,7 +167,11 @@ const Sidebar = ({ storeName, storeLogo }: SidebarProps) => {
                   </div>
                 </div>
               ) : (
-                <Link href={href} className={getLinkClasses(isActive)}>
+                <Link
+                  href={href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={getLinkClasses(isActive)}
+                >
                   <span aria-hidden="true" className={getHoverPillClasses(isActive)} />
                   <Icon className={getIconClasses()} />
                   <span className="flex-1 text-left truncate">{label}</span>

@@ -5,7 +5,7 @@ import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import {
   CONTENT_FRAME_WIDTH,
   DESIGN_WIDTH,
-} from "@/src/templates/default-template/shared/designConstants";
+} from "@/src/storefront-core/designConstants";
 
 export default function SnapLinesOverlay() {
   const activeSnapLines = useBuilderStore((state) => state.activeSnapLines);

@@ -6,13 +6,10 @@ import { Inter, DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "../context/Providers";
 import { ToastProvider } from "../context/ToastContext";
 
-function siteUrl(): string {
-  const domain = process.env.NEXT_PUBLIC_SITE_DOMAIN || "sellexplore.com";
-  return domain.startsWith("http") ? domain : `https://${domain}`;
-}
+import { getApexUrl } from "../lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
+  metadataBase: new URL(getApexUrl()),
   title: {
     default: "SellExplore | Sell Online Without a Website",
     template: "%s | SellExplore",

@@ -22,7 +22,7 @@ import type {
   CouponData,
   OrderItemInput,
   OrderResult,
-} from "@/src/templates/default-template/storefront/sections/checkout/types";
+} from "@/src/storefront-core/checkout/types";
 
 async function getStoreForCheckout(storeSlug: string) {
   const store = await prisma.store.findUnique({

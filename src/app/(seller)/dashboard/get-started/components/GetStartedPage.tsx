@@ -94,16 +94,14 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: "03",
     title: "Collect payouts",
-    description: "Customers check out online and funds settle directly to your Bachs account.",
+    description:
+      "Customers check out online and funds settle directly to your Bachs account.",
     href: "/dashboard/payment",
     linkLabel: "Payment setup",
   },
 ];
 
-const GetStartedPage = ({
-  initialData,
-  initialError,
-}: GetStartedPageProps) => {
+const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
   const router = useRouter();
   const hasInitialPayload =
     initialData !== undefined || initialError !== undefined;
@@ -209,7 +207,8 @@ const GetStartedPage = ({
                 Could not load setup checklist
               </h1>
               <p className="dash-body-sm mt-1">
-                {error || "Something went wrong while fetching your store progress."}
+                {error ||
+                  "Something went wrong while fetching your store progress."}
               </p>
             </div>
           </div>
@@ -283,15 +282,18 @@ const GetStartedPage = ({
   const isReadyToSell = data.product_uploaded && data.identity_verified;
 
   const nextStepItem =
-    setupItems.find((item) => item.status === "pending" && Boolean(item.action)) ??
-    setupItems.find((item) => item.status === "pending");
+    setupItems.find(
+      (item) => item.status === "pending" && Boolean(item.action),
+    ) ?? setupItems.find((item) => item.status === "pending");
   const nextStepId = nextStepItem?.id ?? null;
 
   return (
     <div className="mx-auto w-full max-w-[1040px] px-3 sm:px-6 lg:px-8 py-4 md:py-7">
       <DashboardPageHeader
         title={
-          data.user_name ? `Welcome, ${data.user_name}` : "Welcome to SellExplore"
+          data.user_name
+            ? `Welcome, ${data.user_name}`
+            : "Welcome to SellExplore"
         }
         subtitle="Complete setup to publish your store and accept payouts."
       />
@@ -414,10 +416,6 @@ const GetStartedPage = ({
                             ) : (
                               <>
                                 <span>{item.action}</span>
-                                <ArrowRightIcon
-                                  className="w-3.5 h-3.5"
-                                  strokeWidth={1.75}
-                                />
                               </>
                             )}
                           </button>
@@ -434,7 +432,10 @@ const GetStartedPage = ({
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-7 h-7 rounded-full bg-[var(--dash-success-soft)] text-[var(--dash-success)] flex items-center justify-center shrink-0">
-                            <CheckIcon className="w-3.5 h-3.5" strokeWidth={2} />
+                            <CheckIcon
+                              className="w-3.5 h-3.5"
+                              strokeWidth={2}
+                            />
                           </div>
                           <div className="min-w-0">
                             <h3 className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink-tertiary)] truncate">
@@ -503,7 +504,10 @@ const GetStartedPage = ({
                       className="dash-btn-secondary shadow-none h-8 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <span>Go to Dashboard</span>
-                      <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <ArrowRightIcon
+                        className="w-3.5 h-3.5"
+                        strokeWidth={1.75}
+                      />
                     </Link>
                   </div>
                 )}
@@ -558,7 +562,10 @@ const GetStartedPage = ({
                       className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--dash-ink)] hover:text-[var(--dash-brand)] transition-colors duration-150"
                     >
                       <span>{item.linkLabel}</span>
-                      <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <ArrowRightIcon
+                        className="w-3.5 h-3.5"
+                        strokeWidth={1.75}
+                      />
                     </Link>
                   </div>
                 ))}
@@ -585,7 +592,9 @@ const GetStartedPage = ({
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() =>
-                        setOpenFaqId((prev) => (prev === faq.id ? null : faq.id))
+                        setOpenFaqId((prev) =>
+                          prev === faq.id ? null : faq.id,
+                        )
                       }
                       className="w-full flex items-center justify-between gap-3 py-3 text-left text-[13px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] hover:text-[var(--dash-brand)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] rounded-[6px]"
                     >

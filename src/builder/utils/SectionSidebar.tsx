@@ -7,7 +7,7 @@ import FloatingLabelInput from "@/src/components/FloatingLabelInput";
 import FloatingLabelSelect from "@/src/components/FloatingLabelSelect";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { useToast } from "@/src/context/ToastContext";
-import { OverlayType } from "../../templates/default-template/storefront/sections/HeroUI";
+import type { OverlayType } from "@/src/storefront-core/overlayPresets";
 
 const OVERLAY_OPTIONS: { value: OverlayType; label: string; desc: string }[] = [
   {

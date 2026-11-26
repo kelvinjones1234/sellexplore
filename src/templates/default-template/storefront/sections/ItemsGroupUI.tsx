@@ -5,11 +5,11 @@ import Link from "next/link";
 import {
   resolveTextStyles,
   resolveSpatialStyles,
-  resolveStoreHref,
   normalizeBackgroundAnimation,
   paddingYClass,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import { DecoupledNode } from "../../shared/DecoupledNode";
 import { StorefrontIcon } from "../../shared/StorefrontIcon";
 import {
@@ -211,12 +211,12 @@ const Card = ({
           count: "text-[10px]",
         };
 
+  const resolveStoreHref = useStorefrontHref(storeSlug);
   const cardSectionProps = layout?.sectionProps?.[id] || {};
   const imageUrl =
     item.image ||
     "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80";
   const targetHref = resolveStoreHref(
-    storeSlug,
     cardSectionProps.href || item.href,
     "/categories",
   );

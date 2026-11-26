@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { temporal } from "zundo";
-import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/config";
-import { DEFAULT_BRAND } from "@/src/templates/default-template/shared/designConstants";
+import {
+  DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+} from "@/src/templates/manifests";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
 
 export type Breakpoint = "desktop" | "mobile";
@@ -49,15 +51,19 @@ export const DEFAULT_STORE_INFO: StoreInfo = {
   socialLinks: {},
 };
 
+const DEFAULT_MANIFEST = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+const DEFAULT_BRAND = DEFAULT_MANIFEST.brandDefaults;
+
 /**
  * The default ordered list of sections for each page. Consumers render
  * sections in this order (or the seller's saved pageSections order) by
  * looking each id up in their section registry.
  */
-export { DEFAULT_HOME_SECTIONS };
+export const DEFAULT_HOME_SECTIONS: string[] =
+  DEFAULT_MANIFEST.defaultSections.home || [];
 
 const DEFAULT_PAGE_SECTIONS: Record<string, string[]> = {
-  home: DEFAULT_HOME_SECTIONS,
+  ...DEFAULT_MANIFEST.defaultSections,
 };
 
 export interface SizeState {
@@ -112,6 +118,9 @@ interface BuilderState {
   // canvas content like the footer brand/contact columns.
   storeInfo: StoreInfo;
   setStoreInfo: (info: Partial<StoreInfo>) => void;
+
+  activeTemplateId: string;
+  setActiveTemplateId: (templateId: string) => void;
 
   // Ordered, per-page section lists (e.g. home -> ["hero-1", "items-group", ...])
   pageSections: Record<string, string[]>;
@@ -332,6 +341,9 @@ export const useBuilderStore = create<BuilderState>()(
           "moveNavItem",
         ),
       storeInfo: DEFAULT_STORE_INFO,
+      activeTemplateId: DEFAULT_TEMPLATE_ID,
+      setActiveTemplateId: (templateId) =>
+        set({ activeTemplateId: templateId }, false, "setActiveTemplateId"),
       setStoreInfo: (info) =>
         set(
           (state) => ({ storeInfo: { ...state.storeInfo, ...info } }),
@@ -1018,11 +1030,16 @@ export const useBuilderStore = create<BuilderState>()(
                 : state.navigation,
             );
 
-            // 3. Merge per-page section orders (falls back to defaults for
-            // pages a seller never customized)
+            // 3. Merge per-page section orders (falls back to active template defaults
+            // for pages a seller never customized)
+            const activeTemplateDefaults = getTemplateManifest(
+              state.activeTemplateId,
+            ).defaultSections;
             const savedPageSections = layout?.pageSections || {};
             const mergedPageSections = {
-              ...DEFAULT_PAGE_SECTIONS,
+              ...(Object.keys(activeTemplateDefaults).length > 0
+                ? activeTemplateDefaults
+                : DEFAULT_PAGE_SECTIONS),
               ...(savedPageSections && typeof savedPageSections === "object"
                 ? savedPageSections
                 : {}),
@@ -1184,6 +1201,7 @@ export const useBuilderStore = create<BuilderState>()(
           gridSize,
           canvasVisualScale,
           storeInfo,
+          activeTemplateId,
           ...rest
         } = state;
         return rest;

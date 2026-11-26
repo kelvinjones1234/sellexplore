@@ -2,12 +2,17 @@
 
 import React, { useState } from "react";
 import {
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CopyIcon,
+  MessageCircleIcon,
   MinusIcon,
   PlusIcon,
 } from "@/src/components/icons";
 import { useCart } from "@/src/context/CartContext";
+import { getProductUrl } from "@/src/lib/site";
+import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import { formatNaira, Product } from "../../shared/product";
 import {
   gridColsClass,
@@ -26,10 +31,9 @@ import {
 } from "../../shared/useScaledTextStyle";
 import ProductCardUI from "../sections/ProductCardUI";
 import OptionModal from "../sections/OptionModal";
-import DetailModal from "../sections/DetailModal";
 
 interface ProductDetailUIProps {
-  storeData?: { slug?: string };
+  storeData?: { slug?: string; store_name?: string };
   customLayout?: unknown;
   storeSlug?: string;
   productData?: Product;
@@ -46,12 +50,11 @@ export default function ProductDetailUI({
   const { cart, addToCart, updateQuantity } = useCart();
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
   const [optionModalProduct, setOptionModalProduct] = useState<Product | null>(
     null,
   );
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const sectionId = "product-detail-1";
   const layout = (customLayout as LayoutShape) || {};
@@ -177,14 +180,6 @@ export default function ProductDetailUI({
     setOptionModalProduct(null);
     setIsOptionModalOpen(false);
   };
-  const openDetailModal = (p: Product) => {
-    setSelectedProduct(p);
-    setIsDetailModalOpen(true);
-  };
-  const closeDetailModal = () => {
-    setSelectedProduct(null);
-    setIsDetailModalOpen(false);
-  };
 
   const handleAddToCart = (p: Product) => {
     if (p.options.length > 0) {
@@ -230,6 +225,29 @@ export default function ProductDetailUI({
       effectivePrice
     );
   })();
+
+  const canonicalShareUrl = product.slug
+    ? getProductUrl(slug, product.slug)
+    : null;
+  const whatsappShareHref = canonicalShareUrl
+    ? buildProductWhatsAppShareUrl({
+        productName: product.name,
+        storeName: storeData?.store_name || slug,
+        productUrl: canonicalShareUrl,
+        priceFormatted: formatNaira(effectivePrice),
+      })
+    : null;
+
+  const handleCopyShareLink = async () => {
+    if (!canonicalShareUrl) return;
+    try {
+      await navigator.clipboard.writeText(canonicalShareUrl);
+      setCopiedShareLink(true);
+      window.setTimeout(() => setCopiedShareLink(false), 2000);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts.
+    }
+  };
 
   const mainImage = images[currentImageIndex]?.image || "/placeholder.png";
 
@@ -569,6 +587,42 @@ export default function ProductDetailUI({
                 </DecoupledNode>
               )}
             </div>
+
+            {/* Share actions */}
+            {canonicalShareUrl && (
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  aria-label="Copy product link"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                >
+                  {copiedShareLink ? (
+                    <>
+                      <CheckIcon className="w-3.5 h-3.5 text-[var(--color-brand-primary)]" strokeWidth={1.75} />
+                      <span>Link copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      <span>Copy link</span>
+                    </>
+                  )}
+                </button>
+                {whatsappShareHref && (
+                  <a
+                    href={whatsappShareHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Share product on WhatsApp"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                  >
+                    <MessageCircleIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>Share on WhatsApp</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -667,7 +721,6 @@ export default function ProductDetailUI({
                 key={rec.id}
                 product={rec}
                 storeSlug={slug}
-                onOpenDetail={openDetailModal}
                 onOpenOptions={openOptionModal}
               />
             ))}
@@ -682,14 +735,6 @@ export default function ProductDetailUI({
           options={optionModalProduct.options}
           basePrice={optionModalPrice}
           product={optionModalProduct}
-        />
-      )}
-
-      {isDetailModalOpen && selectedProduct && (
-        <DetailModal
-          isOpen={isDetailModalOpen}
-          onClose={closeDetailModal}
-          product={selectedProduct}
         />
       )}
 

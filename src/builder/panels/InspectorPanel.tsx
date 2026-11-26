@@ -31,16 +31,17 @@ import {
   getNodeRuntimeMetrics,
   subscribeNodeRuntime,
 } from "@/src/builder/store/nodeRuntimeRegistry";
-import {
-  SECTION_SCHEMAS,
-  type SectionControlDef,
-} from "@/src/templates/default-template/shared/sectionSchemas";
-import { OVERLAY_OPTIONS } from "@/src/templates/default-template/shared/overlayPresets";
+import type {
+  SectionControlDef,
+  SectionSubSectionDef,
+} from "@/src/templates/types";
+import { getTemplateManifest } from "@/src/templates/manifests";
+import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlayPresets";
 import { PAGE_REGISTRY } from "@/src/builder/pageRegistry";
 import ColorPickerPopover from "@/src/builder/utils/ColorPickerPopover";
 import IconPickerPopover from "@/src/builder/utils/IconPickerPopover";
 import NavbarHeightControl from "@/src/builder/utils/NavbarHeightControl";
-import { NAVBAR_HEIGHT_DEFAULT } from "@/src/templates/default-template/shared/layoutUtils";
+import { NAVBAR_HEIGHT_DEFAULT } from "@/src/storefront-core/layoutUtils";
 import { getIconComponent, getIconEntry } from "@/src/builder/iconRegistry";
 import { useToast } from "@/src/context/ToastContext";
 
@@ -77,26 +78,23 @@ const EMPTY_SECTION_PROPS = {} as NonNullable<
   ReturnType<typeof useBuilderStore.getState>["sectionProps"][string]
 >;
 
-const ITEMS_GROUP_CARDS = [
-  { id: "items-group-all", shortLabel: "All Items" },
-  { id: "items-group-featured", shortLabel: "Featured" },
-  { id: "items-group-recent", shortLabel: "Recent" },
-] as const;
-
-const ITEMS_GROUP_CARD_IDS = new Set<string>(
-  ITEMS_GROUP_CARDS.map((card) => card.id),
-);
-
-function BentoCardTabs({
+function SubSectionTabs({
+  subSections,
   activeCardId,
   onSelect,
 }: {
+  subSections: SectionSubSectionDef[];
   activeCardId: string;
   onSelect: (cardId: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-      {ITEMS_GROUP_CARDS.map((card) => {
+    <div
+      className="grid gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+      style={{
+        gridTemplateColumns: `repeat(${Math.min(Math.max(subSections.length, 1), 4)}, minmax(0, 1fr))`,
+      }}
+    >
+      {subSections.map((card) => {
         const active = activeCardId === card.id;
         return (
           <button
@@ -1934,12 +1932,20 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
   const globalBrand = useBuilderStore((s) => s.globalBrand);
   const updateGlobalBrand = useBuilderStore((s) => s.updateGlobalBrand);
 
-  const [activeBentoCardId, setActiveBentoCardId] =
-    useState<string>("items-group-all");
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
+  const manifest = getTemplateManifest(activeTemplateId);
 
-  const schema = SECTION_SCHEMAS[sectionId];
+  const [selectedSubSectionId, setSelectedSubSectionId] = useState<string>("");
+
+  const schema = manifest.sectionSchemas[sectionId];
   const isHidden = Boolean(sectionProps.hidden);
-  const isBentoCard = ITEMS_GROUP_CARD_IDS.has(sectionId);
+  const subSections = schema?.subSections ?? [];
+  const parentCompositeSchema = Object.values(manifest.sectionSchemas).find(
+    (s) => s.subSections?.some((sub) => sub.id === sectionId),
+  );
+  const activeSubId = subSections.some((s) => s.id === selectedSubSectionId)
+    ? selectedSubSectionId
+    : (subSections[0]?.id ?? "");
 
   const renderControl = (ctrl: SectionControlDef, idx: number) => {
     if (ctrl.type === "alignment") {
@@ -2224,15 +2230,15 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
         </div>
       </div>
 
-      {/* Bento Card Images (when Item Groups section is selected) */}
-      {sectionId === "items-group" && (
+      {/* Sub-section media switcher for composite sections */}
+      {subSections.length > 0 && activeSubId && (
         <div className="p-3.5 space-y-3">
           <SectionHeader
             title="Card Images"
             action={
               <button
                 type="button"
-                onClick={() => setSelectedSectionId(activeBentoCardId)}
+                onClick={() => setSelectedSectionId(activeSubId)}
                 className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
               >
                 Open card link &amp; elements →
@@ -2240,14 +2246,15 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
             }
           />
 
-          <BentoCardTabs
-            activeCardId={activeBentoCardId}
-            onSelect={setActiveBentoCardId}
+          <SubSectionTabs
+            subSections={subSections}
+            activeCardId={activeSubId}
+            onSelect={setSelectedSubSectionId}
           />
 
           <BackgroundMediaControl
-            key={activeBentoCardId}
-            targetSectionId={activeBentoCardId}
+            key={activeSubId}
+            targetSectionId={activeSubId}
             label="Card Media"
             maxImages={3}
             allowAnimation={true}
@@ -2263,10 +2270,10 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
         <SectionHeader
           title="Section Controls"
           action={
-            isBentoCard ? (
+            parentCompositeSchema ? (
               <button
                 type="button"
-                onClick={() => setSelectedSectionId("items-group")}
+                onClick={() => setSelectedSectionId(parentCompositeSchema.id)}
                 className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
               >
                 ← Section
@@ -2274,8 +2281,9 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
             ) : undefined
           }
         />
-        {isBentoCard && (
-          <BentoCardTabs
+        {parentCompositeSchema?.subSections && (
+          <SubSectionTabs
+            subSections={parentCompositeSchema.subSections}
             activeCardId={sectionId}
             onSelect={setSelectedSectionId}
           />

@@ -135,7 +135,7 @@ export default function FloatingNavHeader() {
                 aria-current={isHome ? "page" : undefined}
                 className={`relative flex items-center justify-center transition-[transform,color] ${
                   isHome
-                    ? "text-ink"
+                    ? "text-[var(--color-brand-primary)]"
                     : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
                 }`}
               >
@@ -164,7 +164,7 @@ export default function FloatingNavHeader() {
                 aria-current={isExplore ? "page" : undefined}
                 className={`relative flex items-center justify-center transition-[transform,color] ${
                   isExplore
-                    ? "text-ink"
+                    ? "text-[var(--color-brand-primary)]"
                     : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
                 }`}
               >
@@ -192,7 +192,7 @@ export default function FloatingNavHeader() {
                 aria-current={isStores ? "page" : undefined}
                 className={`relative flex items-center justify-center transition-[transform,color] ${
                   isStores
-                    ? "text-ink"
+                    ? "text-[var(--color-brand-primary)]"
                     : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
                 }`}
               >
@@ -241,7 +241,7 @@ export default function FloatingNavHeader() {
                 aria-current={isDashboard ? "page" : undefined}
                 className={`relative flex items-center justify-center transition-[transform,color] ${
                   isDashboard
-                    ? "text-ink"
+                    ? "text-[var(--color-brand-primary)]"
                     : "text-[var(--color-muted-gray)] hover:text-ink focus-visible:text-ink"
                 }`}
               >

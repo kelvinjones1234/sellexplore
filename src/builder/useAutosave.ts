@@ -5,6 +5,7 @@ import { useBuilderStore } from "./store/useBuilderStore";
 import { saveTemplateDraftAction } from "@/src/actions/template.actions";
 import { getPageById } from "./pageRegistry";
 import { sanitizePayload } from "./utils/Sanitize";
+import { DEFAULT_TEMPLATE_ID } from "@/src/templates/registry";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "unsaved" | "error";
 
@@ -71,6 +72,7 @@ export function useAutosave({
     delete cleanState.previewDataMode;
     delete cleanState.storeCatalog;
     delete cleanState.storeInfo;
+    delete cleanState.activeTemplateId;
     delete cleanState.globalBrand;
     delete cleanState.navigation;
 
@@ -107,7 +109,7 @@ export function useAutosave({
     hasPendingChangeRef.current = false;
 
     const result = await saveTemplateDraftAction(
-      templateIdRef.current || "default-template",
+      templateIdRef.current || DEFAULT_TEMPLATE_ID,
       route,
       pageName,
       payload.layout,

@@ -13,11 +13,7 @@ import {
   Trash2Icon,
 } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { HOME_SECTIONS } from "@/src/templates/default-template/config";
-import {
-  getPageSectionIds,
-  SECTION_SCHEMAS,
-} from "@/src/templates/default-template/shared/sectionSchemas";
+import { getTemplateManifest } from "@/src/templates/manifests";
 
 interface SectionsLayersPanelProps {
   activePage: string;
@@ -29,6 +25,7 @@ export default function SectionsLayersPanel({
   onInspectSelection,
 }: SectionsLayersPanelProps) {
   const pageSections = useBuilderStore((state) => state.pageSections);
+  const activeTemplateId = useBuilderStore((state) => state.activeTemplateId);
   const addSection = useBuilderStore((state) => state.addSection);
   const removeSection = useBuilderStore((state) => state.removeSection);
   const moveSection = useBuilderStore((state) => state.moveSection);
@@ -57,10 +54,11 @@ export default function SectionsLayersPanel({
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const sectionIds = getPageSectionIds(activePage, pageSections);
+  const manifest = getTemplateManifest(activeTemplateId);
+  const sectionIds = manifest.getPageSectionIds(activePage, pageSections);
   const missingHomeSections =
     activePage === "home"
-      ? HOME_SECTIONS.filter((sec) => !sectionIds.includes(sec.id))
+      ? manifest.homeSections.filter((sec) => !sectionIds.includes(sec.id))
       : [];
 
   const hiddenElementIds = Object.entries(isHidden)
@@ -84,7 +82,7 @@ export default function SectionsLayersPanel({
 
         <div className="space-y-2.5">
           {sectionIds.map((sectionId, idx) => {
-            const schema = SECTION_SCHEMAS[sectionId];
+            const schema = manifest.sectionSchemas[sectionId];
             const label = schema?.label ?? sectionId;
             const nodes = schema?.editableNodes ?? [];
             const isSectionSelected = selectedSectionId === sectionId;

@@ -7,10 +7,7 @@ import {
 } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
 import { getIconComponent, getIconEntry } from "@/src/builder/iconRegistry";
-import {
-  getPageSectionIds,
-  SECTION_SCHEMAS,
-} from "@/src/templates/default-template/shared/sectionSchemas";
+import { getTemplateManifest } from "@/src/templates/manifests";
 
 interface ElementsPanelProps {
   activePage: string;
@@ -29,6 +26,7 @@ export default function ElementsPanel({
   onInspectSelection,
 }: ElementsPanelProps) {
   const pageSections = useBuilderStore((s) => s.pageSections);
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
   const content = useBuilderStore((s) => s.content);
   const mobileContent = useBuilderStore((s) => s.mobileContent);
   const iconProps = useBuilderStore((s) => s.iconProps);
@@ -41,9 +39,10 @@ export default function ElementsPanel({
   const restoreElement = useBuilderStore((s) => s.restoreElement);
   const restoreAllElements = useBuilderStore((s) => s.restoreAllElements);
 
-  const sectionIds = getPageSectionIds(activePage, pageSections);
+  const manifest = getTemplateManifest(activeTemplateId);
+  const sectionIds = manifest.getPageSectionIds(activePage, pageSections);
   const groups = sectionIds
-    .map((id) => SECTION_SCHEMAS[id])
+    .map((id) => manifest.sectionSchemas[id])
     .filter((schema) => Boolean(schema && schema.editableNodes.length > 0));
 
   const hiddenElementIds = Object.entries(isHidden)

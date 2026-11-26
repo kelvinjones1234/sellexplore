@@ -7,7 +7,7 @@ import {
   NAVBAR_HEIGHT_MAX,
   NAVBAR_HEIGHT_MIN,
   parseNavbarHeightPx,
-} from "@/src/templates/default-template/shared/layoutUtils";
+} from "@/src/storefront-core/layoutUtils";
 
 const HEIGHT_PRESETS = [
   { label: "Compact", value: 52 },

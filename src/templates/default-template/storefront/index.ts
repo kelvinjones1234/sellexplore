@@ -4,6 +4,7 @@
 // layout-AST renderers that use resolveContent / resolveElementStyles from
 // shared/layoutUtils.ts — never the builder's Zustand components.
 
+import type { TemplateStorefrontBundle } from "@/src/templates/types";
 import StorefrontLayoutComponent from "./layout/StorefrontLayout";
 
 import HomeUI from "./pages/HomeUI";
@@ -38,4 +39,25 @@ export const StorefrontSections = {
   FooterUI,
   ProductCardUI,
   ProductGridUI,
+};
+
+export const defaultStorefrontBundle: TemplateStorefrontBundle = {
+  id: "default-template",
+  layout: StorefrontLayoutComponent,
+  pages: {
+    home: HomeUI,
+    about: AboutUI,
+    "categories-index": CategoriesIndexUI,
+    "category-detail": CategoryDetailUI,
+    "product-detail": ProductDetailUI,
+  },
+  sections: {
+    "hero-1": HeroUI,
+    "items-group": ItemsGroupUI,
+    "featured-1": FeaturedUI,
+    "categories-1": CategoriesUI,
+    "footer-1": FooterUI,
+    "product-card": ProductCardUI,
+    "product-grid": ProductGridUI,
+  },
 };

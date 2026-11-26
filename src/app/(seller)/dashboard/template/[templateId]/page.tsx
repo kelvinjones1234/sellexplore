@@ -1,11 +1,18 @@
+import Link from "next/link";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import Templatebuilder from "@/src/builder/Templatebuilder";
 // 1. Import your database fetch action (adjust path if necessary)
 import { getStoreDesignAction } from "@/src/actions/template.actions";
 import { getCachedStoreData } from "@/src/lib/data-fetchers";
-import { buildCatalogFromStore } from "@/src/templates/default-template/shared/catalog";
+import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import type { StoreCatalogData } from "@/src/actions/storeCatalog.actions";
+import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
+import {
+  DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isRegisteredTemplate,
+} from "@/src/templates/manifests";
 
 export default async function TemplatePage({
   params,
@@ -46,21 +53,76 @@ export default async function TemplatePage({
 
   const storeId = userStore.id;
 
-  // 3. Resolve the clicked template from the database so the builder renders
-  // the right theme (slug = registry key) and shows its real name.
-  const template = await prisma.template.findUnique({
-    where: { id: templateId },
-    select: { slug: true, name: true },
-  });
+  // 3. Resolve the clicked template from the database + verify it is active and registered.
+  const [template, activeDbTemplates] = await Promise.all([
+    prisma.template.findFirst({
+      where: { OR: [{ id: templateId }, { slug: templateId }] },
+      select: { slug: true, name: true, isActive: true },
+    }),
+    prisma.template.findMany({
+      where: { isActive: true },
+      select: { slug: true },
+    }),
+  ]);
 
-  const activeTemplate = template?.slug || "default-template";
-  const templateName = template?.name || "Template";
+  if (
+    !template ||
+    !template.isActive ||
+    !isRegisteredTemplate(template.slug)
+  ) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center">
+        <div className="max-w-md space-y-3">
+          <h1 className="text-lg font-semibold text-[var(--dash-ink)]">
+            Template unavailable
+          </h1>
+          <p className="text-sm text-[var(--dash-ink-secondary)]">
+            This template is either inactive or no longer supported. Choose an active template from the gallery to continue editing.
+          </p>
+          <Link
+            href="/dashboard/store-settings/store-appearance/templates"
+            className="inline-flex items-center justify-center h-9 px-4 rounded-full text-sm font-medium bg-[var(--dash-brand)] text-white hover:opacity-90 transition-opacity"
+          >
+            Back to templates
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const activeTemplate = template.slug || DEFAULT_TEMPLATE_ID;
+  const templateName = template.name || "Template";
+  const availableTemplateSlugs = activeDbTemplates
+    .map((t) => t.slug)
+    .filter((slug) => isRegisteredTemplate(slug));
 
   // 4. Fetch the existing layout from the database using the REAL storeId
-  const [initialData, storeWithCatalog] = await Promise.all([
+  const [rawInitialData, storeWithCatalog] = await Promise.all([
     getStoreDesignAction(storeId, "/"),
     getCachedStoreData(storeId),
   ]);
+
+  // If the seller opened a different registered template from the gallery,
+  // auto-port their existing home layout & brand onto the target template manifest.
+  let initialData = rawInitialData;
+  if (
+    rawInitialData &&
+    "templateId" in rawInitialData &&
+    rawInitialData.templateId &&
+    rawInitialData.templateId !== activeTemplate
+  ) {
+    const targetManifest = getTemplateManifest(activeTemplate);
+    const { portedLayout, portedBrand } = portLayoutToTargetTheme({
+      currentLayout: (rawInitialData.layout ?? {}) as Record<string, unknown>,
+      currentBrand: (rawInitialData.theme ?? {}) as Record<string, unknown>,
+      targetTemplate: targetManifest,
+    });
+    initialData = {
+      ...rawInitialData,
+      layout: portedLayout,
+      theme: portedBrand,
+    };
+  }
 
   const initialCatalog: StoreCatalogData | null = storeWithCatalog
     ? buildCatalogFromStore(
@@ -82,6 +144,9 @@ export default async function TemplatePage({
         storeId={storeId}
         templateId={activeTemplate}
         templateName={templateName}
+        availableTemplateSlugs={
+          availableTemplateSlugs.length > 0 ? availableTemplateSlugs : undefined
+        }
         storeSlug={userStore.slug}
         storeInfo={{
           storeName: userStore.store_name,

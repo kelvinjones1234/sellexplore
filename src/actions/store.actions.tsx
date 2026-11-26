@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthUserId } from "@/src/lib/auth";
 import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
+import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface CreateStoreInput {
   storeName: string;
@@ -50,9 +51,18 @@ export async function createStoreAction(
       };
     }
 
+    const slugValidation = validateStoreSlug(input.slug || input.storeName);
+    if (!slugValidation.valid) {
+      return {
+        success: false,
+        message: slugValidation.error,
+      };
+    }
+    const normalizedSlug = slugValidation.slug;
+
     // Check if slug already exists
     const existingStore = await prisma.store.findUnique({
-      where: { slug: input.slug },
+      where: { slug: normalizedSlug },
     });
 
     if (existingStore) {
@@ -78,7 +88,7 @@ export async function createStoreAction(
     const store = await prisma.store.create({
       data: {
         store_name: input.storeName.trim(),
-        slug: input.slug,
+        slug: normalizedSlug,
         description: input.description?.trim() || null,
         nicheId: input.nicheId,
         location: input.location,

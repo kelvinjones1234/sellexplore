@@ -7,7 +7,7 @@ import {
   EyeOffIcon,
 } from "@/src/components/icons";
 import { useBuilderStore } from "@/src/builder/store/useBuilderStore";
-import { SECTION_SCHEMAS } from "@/src/templates/default-template/shared/sectionSchemas";
+import { getTemplateManifest } from "@/src/templates/manifests";
 
 interface CanvasSectionWrapperProps {
   sectionId: string;
@@ -41,10 +41,12 @@ export default function CanvasSectionWrapper({
     (state) => state.toggleSectionHidden,
   );
   const pageSections = useBuilderStore((state) => state.pageSections);
+  const activeTemplateId = useBuilderStore((state) => state.activeTemplateId);
   const moveSection = useBuilderStore((state) => state.moveSection);
   const canvasVisualScale = useBuilderStore((state) => state.canvasVisualScale);
 
-  const schema = SECTION_SCHEMAS[sectionId];
+  const manifest = getTemplateManifest(activeTemplateId);
+  const schema = manifest.sectionSchemas[sectionId];
   const displayLabel = label ?? schema?.label ?? sectionId;
   const isSelected = selectedSectionId === sectionId;
   const isHovered = hoveredSectionId === sectionId;

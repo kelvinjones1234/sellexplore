@@ -1,57 +1,73 @@
 // src/lib/ast-portability.ts
-import type { TemplateDefinition, GlobalBrandDefaults } from "@/src/templates/types";
+import type {
+  GlobalBrandDefaults,
+  TemplateManifest,
+} from "@/src/templates/types";
 
 export interface PortLayoutOptions {
-  currentLayout: Record<string, any> | null | undefined;
-  currentBrand?: Record<string, any> | null;
-  targetTemplate: TemplateDefinition;
+  currentLayout: unknown;
+  currentBrand?: unknown;
+  targetTemplate: TemplateManifest;
 }
 
 export interface PortedLayoutResult {
-  portedLayout: Record<string, any>;
+  portedLayout: Record<string, unknown>;
   portedBrand: GlobalBrandDefaults;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 /**
  * Option A AST Portability Engine.
  *
  * When a merchant switches between templates:
- * 1. Preserves all customized authored copy (content), typography, colors,
- *    button styling, and section properties.
- * 2. Resets spatial translation coordinates (positions, sizes, elementBounds)
- *    to {} so all nodes mount cleanly in the new template's natural layout flow.
- * 3. Adopts the target template's default section order for each supported page.
+ * 1. Preserves all customized authored copy (content, mobileContent),
+ *    typography, colors, button styling, icon customizations (`iconProps`),
+ *    and section properties.
+ * 2. Resets spatial translation coordinates (`positions`, `sizes`,
+ *    `elementBounds`) to `{}` so all nodes mount cleanly in the new template's
+ *    natural layout flow.
+ * 3. Adopts the target template manifest's default section order.
  */
 export function portLayoutToTargetTheme({
   currentLayout,
   currentBrand,
   targetTemplate,
 }: PortLayoutOptions): PortedLayoutResult {
-  const source = currentLayout || {};
+  const source = asRecord(currentLayout);
+  const brandSource = asRecord(currentBrand);
 
-  const portedLayout: Record<string, any> = {
+  const portedLayout: Record<string, unknown> = {
     // 1. Preserve authored text content and custom typography / colors
-    content: { ...(source.content || {}) },
-    mobileContent: { ...(source.mobileContent || {}) },
-    textColor: { ...(source.textColor || {}) },
-    fontFamily: { ...(source.fontFamily || {}) },
-    fontSize: { ...(source.fontSize || {}) },
-    textAlign: { ...(source.textAlign || {}) },
-    textTransform: { ...(source.textTransform || {}) },
-    textFormats: { ...(source.textFormats || {}) },
-    lineHeight: { ...(source.lineHeight || {}) },
-    letterSpacing: { ...(source.letterSpacing || {}) },
+    content: { ...asRecord(source.content) },
+    mobileContent: { ...asRecord(source.mobileContent) },
+    textColor: { ...asRecord(source.textColor) },
+    fontFamily: { ...asRecord(source.fontFamily) },
+    fontSize: { ...asRecord(source.fontSize) },
+    textAlign: { ...asRecord(source.textAlign) },
+    textTransform: { ...asRecord(source.textTransform) },
+    textFormats: { ...asRecord(source.textFormats) },
+    lineHeight: { ...asRecord(source.lineHeight) },
+    letterSpacing: { ...asRecord(source.letterSpacing) },
 
     // 2. Preserve button & icon customizations
-    buttonBackgrounds: { ...(source.buttonBackgrounds || {}) },
-    buttonBorderColors: { ...(source.buttonBorderColors || {}) },
-    buttonBorderWidths: { ...(source.buttonBorderWidths || {}) },
-    buttonRadii: { ...(source.buttonRadii || {}) },
-    buttonLinks: { ...(source.buttonLinks || {}) },
-    iconProps: { ...(source.iconProps || {}) },
+    buttonBackgrounds: { ...asRecord(source.buttonBackgrounds) },
+    buttonBorderColors: { ...asRecord(source.buttonBorderColors) },
+    buttonBorderWidths: { ...asRecord(source.buttonBorderWidths) },
+    buttonRadii: { ...asRecord(source.buttonRadii) },
+    buttonLinks: { ...asRecord(source.buttonLinks) },
+    iconProps: { ...asRecord(source.iconProps) },
 
     // 3. Preserve section properties (background images, overlays, etc.)
-    sectionProps: { ...(source.sectionProps || {}) },
+    sectionProps: { ...asRecord(source.sectionProps) },
 
     // 4. Option A: Reset spatial coordinates & bounds to prevent layout collisions
     positions: {},
@@ -60,7 +76,7 @@ export function portLayoutToTargetTheme({
 
     // 5. Adopt the target template's default section layout
     pageSections: {
-      ...(targetTemplate.config.defaultSections || {}),
+      ...targetTemplate.defaultSections,
     },
 
     // 6. Reset layer overrides that might conflict with the new DOM tree
@@ -68,34 +84,24 @@ export function portLayoutToTargetTheme({
     isHidden: {},
   };
 
-  const defaultBrand: GlobalBrandDefaults = targetTemplate.config.brandDefaults || {
-    primaryColor: "#111827",
-    secondaryColor: "#4b5563",
-    backgroundColor: "#ffffff",
-    textColor: "#111827",
-    headingFont: "inherit",
-    bodyFont: "inherit",
-  };
+  const defaultBrand = targetTemplate.brandDefaults;
+  const borderRadius =
+    (asString(brandSource.borderRadius) as GlobalBrandDefaults["borderRadius"]) ??
+    defaultBrand.borderRadius;
+  const navbarHeight =
+    asString(brandSource.navbarHeight) ?? defaultBrand.navbarHeight;
 
   const portedBrand: GlobalBrandDefaults = {
-    primaryColor: currentBrand?.primaryColor || defaultBrand.primaryColor,
-    secondaryColor: currentBrand?.secondaryColor || defaultBrand.secondaryColor,
-    backgroundColor: currentBrand?.backgroundColor || defaultBrand.backgroundColor,
-    textColor: currentBrand?.textColor || defaultBrand.textColor,
-    headingFont: currentBrand?.headingFont || defaultBrand.headingFont,
-    bodyFont: currentBrand?.bodyFont || defaultBrand.bodyFont,
-    ...(currentBrand?.borderRadius || defaultBrand.borderRadius
-      ? {
-          borderRadius:
-            currentBrand?.borderRadius || defaultBrand.borderRadius,
-        }
-      : {}),
-    ...(currentBrand?.navbarHeight || defaultBrand.navbarHeight
-      ? {
-          navbarHeight:
-            currentBrand?.navbarHeight || defaultBrand.navbarHeight,
-        }
-      : {}),
+    primaryColor: asString(brandSource.primaryColor) ?? defaultBrand.primaryColor,
+    secondaryColor:
+      asString(brandSource.secondaryColor) ?? defaultBrand.secondaryColor,
+    backgroundColor:
+      asString(brandSource.backgroundColor) ?? defaultBrand.backgroundColor,
+    textColor: asString(brandSource.textColor) ?? defaultBrand.textColor,
+    headingFont: asString(brandSource.headingFont) ?? defaultBrand.headingFont,
+    bodyFont: asString(brandSource.bodyFont) ?? defaultBrand.bodyFont,
+    ...(borderRadius ? { borderRadius } : {}),
+    ...(navbarHeight ? { navbarHeight } : {}),
   };
 
   return {

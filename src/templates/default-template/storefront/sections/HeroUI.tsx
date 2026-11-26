@@ -6,11 +6,11 @@ import { renderButtonIcon } from "../../shared/StorefrontIcon";
 import {
   resolveElementStyles,
   resolveFontScale,
-  resolveStoreHref,
   normalizeBackgroundAnimation,
   paddingYClass,
   MobileLayoutStyles,
 } from "../../shared/layoutUtils";
+import { useStorefrontHref } from "@/src/context/StorefrontRoutingContext";
 import {
   useMediaQuery,
   useResolvedContent,
@@ -198,6 +198,7 @@ export default function HeroUI({
   );
 
   const { viewportRef } = useDesignFrameScale();
+  const resolveStoreHref = useStorefrontHref(storeSlug);
 
   const containerAlign = `${ALIGN_MAP[mPos].mobile.container} ${ALIGN_MAP[dPos].desktop.container}`;
   const buttonAlign = `${ALIGN_MAP[mPos].mobile.button} ${ALIGN_MAP[dPos].desktop.button}`;
@@ -517,7 +518,6 @@ export default function HeroUI({
                   </span>
                   <Link
                     href={resolveStoreHref(
-                      storeSlug,
                       layout?.buttonLinks?.["hero-1-button-1"] || buttonOneLink,
                       "/categories",
                     )}
@@ -586,7 +586,6 @@ export default function HeroUI({
                   </span>
                   <Link
                     href={resolveStoreHref(
-                      storeSlug,
                       layout?.buttonLinks?.["hero-1-button-2"] || buttonTwoLink,
                       "/about",
                     )}

@@ -163,10 +163,16 @@ const ProductActions = ({
     e.stopPropagation();
     setIsMenuOpen(false);
 
-    const targetUrl =
-      storeSlug && product.slug
-        ? getProductUrl(storeSlug, product.slug)
-        : `${window.location.origin}/dashboard/product/${product.id}`;
+    if (!storeSlug || !product.slug) {
+      showToast(
+        "Link unavailable",
+        "Publish your store or save this product to generate a public link.",
+        "error",
+      );
+      return;
+    }
+
+    const targetUrl = getProductUrl(storeSlug, product.slug);
 
     try {
       await navigator.clipboard.writeText(targetUrl);

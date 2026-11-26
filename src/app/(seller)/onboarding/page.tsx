@@ -10,6 +10,7 @@ import FloatingLabelInput from "../../../components/FloatingLabelInput";
 import FloatingLabelSelect from "../../../components/FloatingLabelSelect";
 import { getNichesAction } from "../../../actions/getNiche.actions";
 import { createStoreAction } from "../../../actions/store.actions";
+import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface Niche {
   id: string;
@@ -58,13 +59,6 @@ export default function OnboardingPage() {
   const handleSelectChange = (name: string, value: string | number) => {
     setFormData((prev) => ({ ...prev, [name]: String(value) }));
   };
-  const generateSlug = (name: string) => {
-    return name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, "")
-      .replace(/\s+/g, "-");
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,11 +68,17 @@ export default function OnboardingPage() {
       return;
     }
 
+    const slugCheck = validateStoreSlug(formData.storeName);
+    if (!slugCheck.valid) {
+      showToast("Invalid store name", slugCheck.error, "error");
+      return;
+    }
+
     setIsLoading(true);
 
     const result = await createStoreAction({
       storeName: formData.storeName.trim(),
-      slug: generateSlug(formData.storeName),
+      slug: slugCheck.slug,
       nicheId: formData.niche,
       location: formData.location,
     });

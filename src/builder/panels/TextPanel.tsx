@@ -23,10 +23,7 @@ import {
   getNodeRuntimeMetrics,
   subscribeNodeRuntime,
 } from "@/src/builder/store/nodeRuntimeRegistry";
-import {
-  getPageSectionIds,
-  SECTION_SCHEMAS,
-} from "@/src/templates/default-template/shared/sectionSchemas";
+import { getTemplateManifest } from "@/src/templates/manifests";
 
 interface TextPanelProps {
   activePage: string;
@@ -53,6 +50,7 @@ export default function TextPanel({
   onInspectSelection,
 }: TextPanelProps) {
   const pageSections = useBuilderStore((s) => s.pageSections);
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
   const globalBrand = useBuilderStore((s) => s.globalBrand);
   const selectedBlockId = useBuilderStore((s) => s.selectedBlockId);
@@ -83,9 +81,10 @@ export default function TextPanel({
     () => undefined,
   );
 
-  const sectionIds = getPageSectionIds(activePage, pageSections);
+  const manifest = getTemplateManifest(activeTemplateId);
+  const sectionIds = manifest.getPageSectionIds(activePage, pageSections);
   const textNodes = sectionIds.flatMap((secId) => {
-    const schema = SECTION_SCHEMAS[secId];
+    const schema = manifest.sectionSchemas[secId];
     if (!schema) return [];
     return schema.editableNodes.map((node) => ({
       ...node,

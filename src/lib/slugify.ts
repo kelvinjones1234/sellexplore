@@ -1,9 +1,5 @@
-export function slugify(value: string): string {
-  return (
-    value
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)+/g, "") || "category"
-  );
+import { slugify as baseSlugify, type SlugifyOptions } from "@/src/lib/slugs";
+
+export function slugify(value: string, options?: SlugifyOptions): string {
+  return baseSlugify(value, { fallback: "category", ...options });
 }

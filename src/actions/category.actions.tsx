@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
-import { slugify } from "@/src/lib/slugify";
+import { slugifyCategory } from "@/src/lib/slugs";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -12,7 +13,7 @@ import { slugify } from "@/src/lib/slugify";
 
 // Derive a slug that is unique within a store (avoids [storeId, slug] collisions)
 async function uniqueStoreSlug(storeId: string, name: string, excludeId?: string) {
-  const base = slugify(name);
+  const base = slugifyCategory(name);
   let slug = base;
   let counter = 2;
 
@@ -96,7 +97,7 @@ export async function getPaginatedCategoriesAction(
     const storeId = await getAuthStoreId();
     const skip = (page - 1) * itemsPerPage;
 
-    const whereClause: any = { storeId };
+    const whereClause: Prisma.ProductCategoryWhereInput = { storeId };
 
     if (searchQuery) {
       whereClause.name = {

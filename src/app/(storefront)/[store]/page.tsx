@@ -37,6 +37,9 @@ export default async function StorefrontPage({
   if (!storeShell) {
     notFound();
   }
+  if (storeShell.suspendedAt) {
+    return null;
+  }
 
   const resolvedSearchParams = await searchParams;
   const isDraftPreview = await isPreviewRequest(

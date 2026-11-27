@@ -3,6 +3,10 @@ import { randomUUID } from "crypto";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { checkRateLimit } from "@/src/lib/auth/rate-limit";
+import {
+  assertStoreNotSuspended,
+  StoreSuspendedError,
+} from "@/src/lib/store-suspension";
 
 // Initialize the S3 client pointed at Cloudflare R2
 const s3Client = new S3Client({
@@ -80,7 +84,11 @@ export async function POST(request: Request) {
     let storeId: string;
     try {
       storeId = await getAuthStoreId();
-    } catch {
+      await assertStoreNotSuspended(storeId);
+    } catch (err) {
+      if (err instanceof StoreSuspendedError) {
+        return NextResponse.json({ error: err.message }, { status: 403 });
+      }
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

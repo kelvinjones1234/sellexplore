@@ -160,7 +160,7 @@ export async function getLiveDraftStoreProducts(
   storeId: string,
 ): Promise<PublicStoreProduct[]> {
   const products = await prisma.product.findMany({
-    where: { storeId },
+    where: { storeId, adminUnlistedAt: null },
     orderBy: { createdAt: "desc" },
     take: 200,
     select: BUILDER_PRODUCT_SELECT,
@@ -206,10 +206,16 @@ export async function getLiveDraftProductBySlug(
 ): Promise<CachedProductDetailResult> {
   const product = await prisma.product.findUnique({
     where: { storeId_slug: { storeId, slug: productSlug } },
-    select: BUILDER_PRODUCT_SELECT,
+    select: {
+      ...BUILDER_PRODUCT_SELECT,
+      adminUnlistedAt: true,
+    },
   });
 
   if (product) {
+    if (product.adminUnlistedAt) {
+      return { status: "unavailable", productName: product.name };
+    }
     return {
       status: "found",
       product: {
@@ -253,9 +259,20 @@ export async function getLiveDraftProductBySlug(
   const history = await prisma.productSlugHistory.findUnique({
     where: { storeId_slug: { storeId, slug: productSlug } },
     select: {
-      product: { select: { slug: true, availability: true } },
+      product: {
+        select: {
+          name: true,
+          slug: true,
+          availability: true,
+          adminUnlistedAt: true,
+        },
+      },
     },
   });
+
+  if (history?.product?.adminUnlistedAt) {
+    return { status: "unavailable", productName: history.product.name };
+  }
 
   if (history?.product) {
     return {

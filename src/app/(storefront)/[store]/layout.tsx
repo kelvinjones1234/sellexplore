@@ -33,6 +33,7 @@ import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-versi
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
 import MaintenancePage from "./maintenance";
+import StoreSuspendedPage from "./suspended";
 
 interface StoreLayoutProps {
   children: React.ReactNode;
@@ -61,6 +62,14 @@ export async function generateMetadata({
   const { store } = await params;
   const storeShell = await getCachedStoreShellBySlug(store);
   if (!storeShell) return {};
+
+  if (storeShell.suspendedAt) {
+    return {
+      title: "Store Unavailable",
+      description: "This store is currently unavailable on SellExplore.",
+      robots: { index: false, follow: false },
+    };
+  }
 
   const name = storeShell.store_name || store;
   const description =
@@ -93,6 +102,10 @@ export default async function PublicStoreLayout({
   const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
 
   if (!storeShell) notFound();
+
+  if (storeShell.suspendedAt) {
+    return <StoreSuspendedPage storeName={storeShell.store_name} />;
+  }
 
   const requestHeaders = await headers();
   const basePath =

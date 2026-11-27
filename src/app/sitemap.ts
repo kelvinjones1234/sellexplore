@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [stores, products] = await Promise.all([
       prisma.store.findMany({
-        where: { maintenanceMode: false },
+        where: { maintenanceMode: false, suspendedAt: null },
         select: { slug: true, updatedAt: true },
         orderBy: { updatedAt: "desc" },
         take: 1000,
@@ -27,7 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       prisma.product.findMany({
         where: {
           availability: true,
-          store: { maintenanceMode: false },
+          adminUnlistedAt: null,
+          store: { maintenanceMode: false, suspendedAt: null },
         },
         select: {
           slug: true,

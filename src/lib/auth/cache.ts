@@ -4,12 +4,13 @@
 import { prisma } from "@/src/lib/prisma";
 import { AUTH_SNAPSHOT_CACHE_TTL_MS } from "./config";
 import { legacyPasswordFingerprint, passwordFingerprint } from "./password";
+import type { UserRole } from "./roles";
 
 export type UserAuthSnapshot = {
   id: string;
   email: string;
   name: string;
-  role: "SUPER_ADMIN" | "SELLER";
+  role: UserRole;
   pwdFp: string;
   legacyPwdFp: string;
   store: { id: string; slug: string | null } | null;

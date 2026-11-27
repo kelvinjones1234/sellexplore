@@ -45,9 +45,12 @@ export async function refreshCartPricesAction(
 
     const store = await prisma.store.findUnique({
       where: { slug: storeSlug },
-      select: { id: true },
+      select: { id: true, suspendedAt: true },
     });
     if (!store) return { success: false, error: "Store not found." };
+    if (store.suspendedAt) {
+      return { success: false, error: "This store is currently unavailable." };
+    }
 
     const ids = [...new Set(items.map((i) => i.id))];
     const products = await prisma.product.findMany({
@@ -59,6 +62,7 @@ export async function refreshCartPricesAction(
         discountPrice: true,
         quantity: true,
         availability: true,
+        adminUnlistedAt: true,
         options: true,
       },
     });
@@ -67,7 +71,7 @@ export async function refreshCartPricesAction(
 
     const refreshed: CartPriceRefreshResult[] = items.map((item) => {
       const product = productMap.get(item.id);
-      if (!product) {
+      if (!product || product.adminUnlistedAt) {
         return {
           id: item.id,
           name: "Unavailable",
@@ -113,6 +117,7 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
       where: { slug: storeSlug },
       select: {
         id: true,
+        suspendedAt: true,
         bachsAccountId: true,
         bachsChargesEnabled: true,
       },
@@ -120,6 +125,14 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
 
     if (!store) {
       throw new Error("Store not found");
+    }
+    if (store.suspendedAt) {
+      return {
+        success: false as const,
+        onlinePaymentsEnabled: false,
+        areas: [],
+        error: "This store is currently unavailable.",
+      };
     }
 
     const areas = await getCachedStoreDeliveryAreas(store.id);

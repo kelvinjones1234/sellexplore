@@ -1,6 +1,11 @@
 import { NextAuthOptions, Session } from "next-auth";
 import { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
+import {
+  ADMIN_AUDIT_ACTIONS,
+  ADMIN_AUDIT_TARGETS,
+  logAdminAction,
+} from "@/src/lib/admin/audit";
 import { prisma } from "@/src/lib/prisma";
 import { getUserAuthSnapshot } from "./cache";
 import {
@@ -20,6 +25,7 @@ import {
   recordRateLimitAttempt,
   resetRateLimit,
 } from "./rate-limit";
+import { isAdminRole } from "./roles";
 import { safeCompareSecret, verifyPasswordRotationToken } from "./tokens";
 import { normalizeEmail } from "./validation";
 
@@ -114,6 +120,27 @@ export const authOptions: NextAuthOptions = {
         }
 
         resetRateLimit("auth:login:email", loginLimitKey);
+
+        if (isAdminRole(user.role)) {
+          try {
+            await logAdminAction({
+              actorId: user.id,
+              action: ADMIN_AUDIT_ACTIONS.ADMIN_SIGN_IN,
+              targetType: ADMIN_AUDIT_TARGETS.AUTH,
+              targetId: user.id,
+              metadata: {
+                email: user.email,
+                role: user.role,
+              },
+              headers: req?.headers,
+            });
+          } catch (auditError) {
+            console.error(
+              "[auth] failed to write ADMIN_SIGN_IN audit log:",
+              auditError instanceof Error ? auditError.message : "unknown",
+            );
+          }
+        }
 
         const store = user.store ?? null;
 

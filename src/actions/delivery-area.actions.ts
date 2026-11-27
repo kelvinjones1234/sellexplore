@@ -5,6 +5,7 @@ import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { invalidateDeliveryAreas } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -39,6 +40,7 @@ export interface DeliveryAreaInput {
 export async function createDeliveryAreaAction(input: DeliveryAreaInput) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const location = input.location.trim();
 
     if (!location) {
@@ -98,6 +100,7 @@ export async function updateDeliveryAreaAction(
 ) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const location = input.location.trim();
 
     if (!location) {
@@ -144,6 +147,7 @@ export async function updateDeliveryAreaAction(
 export async function deleteDeliveryAreaAction(id: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const deleted = await prisma.deliveryArea.deleteMany({
       where: { id, storeId },

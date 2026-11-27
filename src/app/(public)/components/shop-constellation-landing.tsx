@@ -6,11 +6,16 @@ import Image from "next/image";
 import {
   ArrowRightIcon,
   ChevronRightIcon,
+  FlameIcon,
+  GiftIcon,
+  GlobeIcon,
   PackageIcon,
   ShoppingBagIcon,
+  SparklesIcon,
   StarIcon,
   StoreIcon,
   TagIcon,
+  ZapIcon,
 } from "@/src/components/icons";
 import type {
   ExploreFeaturedProduct,
@@ -324,7 +329,31 @@ function getDepartmentImage(slug: string): string {
   return "/image6.jpg";
 }
 
-function getCategoryIcon(slug: string) {
+function getCategoryIcon(slug: string, iconKey?: string | null) {
+  switch (iconKey) {
+    case "star":
+      return { Icon: StarIcon, colorClass: "text-[#c06c52]" };
+    case "package":
+      return { Icon: PackageIcon, colorClass: "text-[#332f2d]" };
+    case "shopping-bag":
+      return { Icon: ShoppingBagIcon, colorClass: "text-[var(--shop-accent)]" };
+    case "store":
+      return { Icon: StoreIcon, colorClass: "text-[#5c7457]" };
+    case "sparkles":
+      return { Icon: SparklesIcon, colorClass: "text-[var(--shop-accent)]" };
+    case "flame":
+      return { Icon: FlameIcon, colorClass: "text-[#c2410c]" };
+    case "zap":
+      return { Icon: ZapIcon, colorClass: "text-[#332f2d]" };
+    case "gift":
+      return { Icon: GiftIcon, colorClass: "text-[#c06c52]" };
+    case "globe":
+      return { Icon: GlobeIcon, colorClass: "text-[#5c7457]" };
+    case "tag":
+      return { Icon: TagIcon, colorClass: "text-black" };
+    default:
+      break;
+  }
   if (slug.includes("beauty")) {
     return { Icon: StarIcon, colorClass: "text-[#c06c52]" };
   }
@@ -395,6 +424,7 @@ export default function ShopConstellationLanding({
       if (activePill !== "all" && activePill !== "deals") {
         const keywords = activePill.split("-").filter((w) => w.length > 2);
         const matchesDept =
+          product.category_slug === activePill ||
           product.departmentSlug === activePill ||
           keywords.some(
             (kw) =>
@@ -570,7 +600,10 @@ export default function ShopConstellationLanding({
 
                 {departments.map((dept) => {
                   const name = splitNiche(dept.niche).name;
-                  const { Icon, colorClass } = getCategoryIcon(dept.slug);
+                  const { Icon, colorClass } = getCategoryIcon(
+                    dept.slug,
+                    dept.icon,
+                  );
                   const isActive = activePill === dept.slug;
 
                   return (

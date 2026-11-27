@@ -322,7 +322,8 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
       ? Math.round(((priceNum - discountNum) / priceNum) * 100)
       : null;
   const effectivePrice = hasDiscount ? discountNum : priceNum;
-  const isAvailable = product.availability;
+  const isAdminUnlisted = Boolean(product.adminUnlistedAt);
+  const isAvailable = !isAdminUnlisted && product.availability;
   const optionCount = countOptionValues(product.options);
   const qty = Number(product.quantity);
   const isLowStock = qty > 0 && qty <= 5;
@@ -372,9 +373,11 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
 
             <span
               className={`inline-flex items-center gap-1.5 text-[12px] font-medium rounded-full px-2.5 py-0.5 ${
-                isAvailable
-                  ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]"
-                  : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20"
+                isAdminUnlisted
+                  ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]"
+                  : isAvailable
+                    ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]"
+                    : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20"
               }`}
             >
               <span
@@ -384,7 +387,11 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
                     : "bg-[var(--dash-danger)]"
                 }`}
               />
-              {isAvailable ? "Available" : "Unavailable"}
+              {isAdminUnlisted
+                ? "Unlisted by Admin"
+                : isAvailable
+                  ? "Available"
+                  : "Unavailable"}
             </span>
 
             <span className="text-[12px] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1">
@@ -417,6 +424,30 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
           </>
         }
       />
+
+      {isAdminUnlisted && (
+        <div
+          role="alert"
+          className="dash-card p-4 border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] flex items-start gap-3"
+        >
+          <AlertCircleIcon
+            className="w-4 h-4 text-[var(--dash-danger)] shrink-0 mt-0.5"
+            strokeWidth={1.75}
+          />
+          <div className="min-w-0 text-[13px] leading-[1.45] text-[var(--dash-ink-secondary)]">
+            <p className="font-semibold text-[var(--dash-danger)]">
+              Unlisted by Admin
+            </p>
+            <p className="mt-0.5">
+              {product.adminUnlistedReason
+                ? `Reason: ${product.adminUnlistedReason}. `
+                : ""}
+              This product is hidden from your storefront and Explore, and
+              cannot be re-published until an administrator relists it.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 12-Column Asymmetric Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
@@ -629,7 +660,11 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
                         : "text-[var(--dash-danger)]"
                     }
                   >
-                    {isAvailable ? "Available" : "Unavailable"}
+                    {isAdminUnlisted
+                      ? "Unlisted by Admin (Locked)"
+                      : isAvailable
+                        ? "Available"
+                        : "Unavailable"}
                   </span>
                 }
               />

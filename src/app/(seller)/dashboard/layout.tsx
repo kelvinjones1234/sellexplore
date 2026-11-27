@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { requireSessionOrRedirect } from "@/src/lib/auth";
+import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
+import { AlertTriangleIcon } from "@/src/components/icons";
 import SessionSync from "@/src/components/session-sync";
 import Sidebar from "../components/desktop-sidebar";
 import DashboardNavbar from "../components/navbar/dashboard-navbar";
@@ -10,10 +11,19 @@ export default async function DashboardLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await requireSessionOrRedirect({ role: "SELLER" });
 
+  const storeSelect = {
+    id: true,
+    store_name: true,
+    slug: true,
+    logo: true,
+    suspendedAt: true,
+    suspendedReason: true,
+  } as const;
+
   let store = session.user.storeId
     ? await prisma.store.findFirst({
         where: { id: session.user.storeId, ownerId: session.user.id },
-        select: { id: true, store_name: true, slug: true, logo: true },
+        select: storeSelect,
       })
     : null;
 
@@ -21,7 +31,7 @@ export default async function DashboardLayout({
     store = await prisma.store.findFirst({
       where: { ownerId: session.user.id },
       orderBy: { createdAt: "asc" },
-      select: { id: true, store_name: true, slug: true, logo: true },
+      select: storeSelect,
     });
   }
 
@@ -33,11 +43,13 @@ export default async function DashboardLayout({
     if (!user) {
       redirect("/signin?sessionExpired=1");
     }
-    if (user.role === "SUPER_ADMIN") {
-      redirect("/admin/dashboard");
+    if (isAdminRole(user.role)) {
+      redirect("/admin");
     }
     redirect("/onboarding");
   }
+
+  const isSuspended = Boolean(store.suspendedAt);
 
   return (
     <div className="dash-shell flex h-screen overflow-hidden">
@@ -57,6 +69,30 @@ export default async function DashboardLayout({
           storeSlug={store.slug}
           storeLogo={store.logo ?? null}
         />
+        {isSuspended && (
+          <div
+            role="alert"
+            className="shrink-0 px-3 sm:px-6 py-3 bg-[var(--dash-danger-soft)] border-b border-[var(--dash-danger-border)] flex items-start gap-2.5"
+          >
+            <AlertTriangleIcon
+              className="w-4 h-4 text-[var(--dash-danger)] shrink-0 mt-0.5"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0 text-[12.5px] leading-[1.45] text-[var(--dash-ink-secondary)]">
+              <p className="font-semibold text-[var(--dash-danger)]">
+                Your store is currently suspended
+              </p>
+              <p className="mt-0.5">
+                {store.suspendedReason
+                  ? `Reason: ${store.suspendedReason}. `
+                  : ""}
+                Your public storefront is offline and editing or publishing
+                products and templates is disabled. Past orders, invoices, and
+                payout records remain accessible in read-only mode.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="flex-1 overflow-auto">{children}</div>
       </main>
     </div>

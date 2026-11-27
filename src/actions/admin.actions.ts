@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
-import { requireSuperAdmin } from "@/src/lib/auth";
+import { requireAdmin } from "@/src/lib/auth";
+import {
+  ADMIN_AUDIT_ACTIONS,
+  ADMIN_AUDIT_TARGETS,
+  logAdminAction,
+} from "@/src/lib/admin/audit";
 import {
   deriveBachsAccountState,
   getConnectedAccount,
@@ -25,8 +30,7 @@ export interface ConnectedStoreAccountDTO {
 export async function getConnectedStoresAction(): Promise<
   ConnectedStoreAccountDTO[]
 > {
-  const auth = await requireSuperAdmin();
-  if (!auth.success) throw new Error(auth.error || "Forbidden");
+  await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
 
   const stores = await prisma.store.findMany({
     where: { bachsAccountId: { not: null } },
@@ -58,15 +62,18 @@ export async function getConnectedStoresAction(): Promise<
 }
 
 export async function syncConnectedStoreAction(storeId: string): Promise<void> {
-  const auth = await requireSuperAdmin();
-  if (!auth.success) throw new Error(auth.error || "Forbidden");
+  const actor = await requireAdmin(["SUPER_ADMIN"]);
 
   const store = await prisma.store.findUnique({
     where: { id: storeId },
     select: {
       id: true,
+      store_name: true,
       bachsAccountId: true,
       bachsCapabilities: true,
+      bachsOnboardingStatus: true,
+      bachsChargesEnabled: true,
+      bachsPayoutsEnabled: true,
     },
   });
   if (!store?.bachsAccountId) return;
@@ -91,5 +98,27 @@ export async function syncConnectedStoreAction(storeId: string): Promise<void> {
     },
   });
 
-  revalidatePath("/admin/dashboard");
+  await logAdminAction({
+    actorId: actor.id,
+    action: ADMIN_AUDIT_ACTIONS.BACHS_ACCOUNT_SYNCED,
+    targetType: ADMIN_AUDIT_TARGETS.STORE,
+    targetId: store.id,
+    metadata: {
+      storeName: store.store_name,
+      bachsAccountId: store.bachsAccountId,
+      before: {
+        onboardingStatus: store.bachsOnboardingStatus,
+        chargesEnabled: store.bachsChargesEnabled,
+        payoutsEnabled: store.bachsPayoutsEnabled,
+      },
+      after: {
+        onboardingStatus: derived.onboardingStatus,
+        chargesEnabled: derived.chargesEnabled,
+        payoutsEnabled: derived.payoutsEnabled,
+      },
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/stores");
 }

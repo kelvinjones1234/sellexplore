@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAMES,
 } from "@/src/lib/auth/config";
 import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
+import { isAdminRole } from "@/src/lib/auth/roles";
 import { isReservedSlug } from "@/src/lib/slugs";
 
 const APEX_ONLY_PREFIXES = [
@@ -16,6 +17,27 @@ const APEX_ONLY_PREFIXES = [
   "/signup",
   "/password-recovery",
 ];
+
+function isAdminPagePath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+function isAdminApiPath(pathname: string): boolean {
+  return pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+}
+
+const STEALTH_404_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404: This page could not be found.</title><style>body{margin:0;color:#000;background:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex;align-items:center;justify-content:center}.c{display:flex;align-items:center;gap:20px}h1{margin:0;padding-right:20px;border-right:1px solid rgba(0,0,0,.3);font-size:24px;font-weight:500;line-height:49px}h2{margin:0;font-size:14px;font-weight:400;line-height:49px}</style></head><body><div class="c"><h1>404</h1><h2>This page could not be found.</h2></div></body></html>`;
+
+function buildStealthNotFoundResponse(): NextResponse {
+  return new NextResponse(STEALTH_404_HTML, {
+    status: 404,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow",
+    },
+  });
+}
 
 function isApexOnlyPath(pathname: string): boolean {
   return APEX_ONLY_PREFIXES.some(
@@ -111,7 +133,11 @@ export default async function proxy(req: NextRequest) {
     requestHeaders.set("x-storefront-base-path", "");
 
     // API routes (e.g. buyer invoice PDF downloads) live at root /api/*, not /${subdomain}/api/*.
+    // Block /api/admin/* on tenant subdomains so admin endpoints are apex-only.
     if (url.pathname.startsWith("/api/")) {
+      if (isAdminApiPath(url.pathname)) {
+        return NextResponse.json({ error: "Not Found" }, { status: 404 });
+      }
       return withHeaders();
     }
 
@@ -170,7 +196,8 @@ export default async function proxy(req: NextRequest) {
   // ==========================================
   const isAuthRoute =
     url.pathname === "/signin" || url.pathname === "/signup";
-  const isAdminRoute = url.pathname.startsWith("/admin");
+  const isAdminPageRoute = isAdminPagePath(url.pathname);
+  const isAdminApiRoute = isAdminApiPath(url.pathname);
   const isSellerRoute =
     url.pathname.startsWith("/dashboard") ||
     url.pathname.startsWith("/onboarding");
@@ -184,7 +211,7 @@ export default async function proxy(req: NextRequest) {
     return withHeaders();
   }
 
-  if (!isAdminRoute && !isSellerRoute) {
+  if (!isAdminPageRoute && !isAdminApiRoute && !isSellerRoute) {
     return withHeaders();
   }
 
@@ -195,12 +222,21 @@ export default async function proxy(req: NextRequest) {
   });
 
   if (!token) {
+    if (isAdminApiRoute) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const signInUrl = new URL("/signin", req.url);
     signInUrl.searchParams.set("callbackUrl", `${url.pathname}${url.search}`);
     return NextResponse.redirect(signInUrl);
   }
 
   if (Boolean(token.revoked)) {
+    if (isAdminApiRoute) {
+      return clearSessionCookies(
+        req,
+        NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+      );
+    }
     return clearSessionCookies(
       req,
       NextResponse.redirect(new URL("/signin?sessionExpired=1", req.url)),
@@ -210,18 +246,35 @@ export default async function proxy(req: NextRequest) {
   const userRole = (token.role as string)?.toUpperCase() || "SELLER";
   const hasStore = Boolean(token.hasStore);
 
-  // Protect Admin Routes
-  if (isAdminRoute) {
-    if (userRole !== "SUPER_ADMIN") {
-      const redirectTo = hasStore ? "/dashboard" : "/onboarding";
-      return NextResponse.redirect(new URL(redirectTo, req.url));
+  // Protect Admin API Routes (fail closed with 403 JSON)
+  if (isAdminApiRoute) {
+    if (!isAdminRole(userRole)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return withHeaders();
+  }
+
+  // Protect Admin Page Routes (stealth 404 for authenticated non-admins)
+  if (isAdminPageRoute) {
+    if (!isAdminRole(userRole)) {
+      return buildStealthNotFoundResponse();
+    }
+    if (
+      (url.pathname === "/admin/settings" ||
+        url.pathname.startsWith("/admin/settings/")) &&
+      userRole !== "SUPER_ADMIN"
+    ) {
+      return buildStealthNotFoundResponse();
+    }
+    if (url.pathname === "/admin/dashboard") {
+      return NextResponse.redirect(new URL("/admin", req.url));
     }
     return withHeaders();
   }
 
   // Protect Seller Routes
-  if (userRole === "SUPER_ADMIN") {
-    return NextResponse.redirect(new URL("/admin/dashboard", req.url));
+  if (isAdminRole(userRole)) {
+    return NextResponse.redirect(new URL("/admin", req.url));
   }
   if (url.pathname.startsWith("/dashboard") && !hasStore) {
     return NextResponse.redirect(new URL("/onboarding", req.url));

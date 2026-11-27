@@ -34,6 +34,7 @@ import {
   getProductCanonicalUrl,
   resolveStorefrontPath,
 } from "@/src/lib/site";
+import ProductUnavailablePage from "./unavailable";
 
 interface ProductPageProps {
   params: Promise<{
@@ -68,8 +69,11 @@ export async function generateMetadata({
   const resolvedParams = await params;
   const resolvedSearchParams = await searchParams;
   const store = await getCachedStoreShellBySlug(resolvedParams.store);
-  if (!store) {
-    return { robots: { index: false, follow: false } };
+  if (!store || store.suspendedAt) {
+    return {
+      title: store?.suspendedAt ? "Store Unavailable" : undefined,
+      robots: { index: false, follow: false },
+    };
   }
 
   const isDraftPreview = await isPreviewRequest(
@@ -79,6 +83,14 @@ export async function generateMetadata({
   const result = isDraftPreview
     ? await getLiveDraftProductBySlug(store.id, resolvedParams.productSlug)
     : await getCachedStoreProductBySlug(store.id, resolvedParams.productSlug);
+
+  if (result.status === "unavailable") {
+    return {
+      title: "Product Unavailable",
+      description: "This product is currently unavailable on SellExplore.",
+      robots: { index: false, follow: false },
+    };
+  }
 
   if (result.status !== "found") {
     return { robots: { index: false, follow: false } };
@@ -151,6 +163,9 @@ export default async function StoreProductPage({
   if (!store) {
     return notFound();
   }
+  if (store.suspendedAt) {
+    return null;
+  }
 
   const isDraftPreview = await isPreviewRequest(
     store.id,
@@ -160,6 +175,15 @@ export default async function StoreProductPage({
   const result = isDraftPreview
     ? await getLiveDraftProductBySlug(store.id, currentProductSlug)
     : await getCachedStoreProductBySlug(store.id, currentProductSlug);
+
+  if (result.status === "unavailable") {
+    return (
+      <ProductUnavailablePage
+        storeName={store.store_name}
+        storeSlug={store.slug}
+      />
+    );
+  }
 
   if (result.status === "not_found") {
     return notFound();

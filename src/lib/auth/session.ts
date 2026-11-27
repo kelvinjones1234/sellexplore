@@ -3,8 +3,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/admin/auth";
 import { SESSION_COOKIE_NAMES } from "./config";
 import { authOptions } from "./options";
+import { isAdminRole } from "./roles";
 
 export type AuthErrorCode = "UNAUTHENTICATED" | "FORBIDDEN" | "NO_STORE";
 
@@ -56,12 +58,12 @@ export async function requireSessionOrRedirect(options?: {
     redirect(expired ? "/signin?sessionExpired=1" : "/signin");
   }
 
-  if (options?.role === "SUPER_ADMIN" && session.user.role !== "SUPER_ADMIN") {
+  if (options?.role === "SUPER_ADMIN" && !isAdminRole(session.user.role)) {
     redirect(session.user.hasStore ? "/dashboard" : "/onboarding");
   }
 
-  if (options?.role === "SELLER" && session.user.role === "SUPER_ADMIN") {
-    redirect("/admin/dashboard");
+  if (options?.role === "SELLER" && isAdminRole(session.user.role)) {
+    redirect("/admin");
   }
 
   return session;
@@ -179,13 +181,14 @@ export const requireSuperAdmin = cache(
     | { success: true }
     | { success: false; error: string; code: AuthErrorCode }
   > => {
-    const session = await getServerAuthSession();
-    if (!session?.user?.id) {
-      return { success: false, error: "Unauthorized", code: "UNAUTHENTICATED" };
-    }
-    if (session.user.role !== "SUPER_ADMIN") {
+    try {
+      await requireAdmin(["SUPER_ADMIN"]);
+      return { success: true };
+    } catch (error) {
+      if (isAuthError(error)) {
+        return { success: false, error: error.message, code: error.code };
+      }
       return { success: false, error: "Forbidden", code: "FORBIDDEN" };
     }
-    return { success: true };
   },
 );

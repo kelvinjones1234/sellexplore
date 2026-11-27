@@ -5,6 +5,7 @@ import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
 import { getAuthUserId } from "@/src/lib/auth";
 import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store (full detail columns)
@@ -104,6 +105,7 @@ export interface UpdateStoreDetailsInput {
 export async function updateStoreDetailsAction(input: UpdateStoreDetailsInput) {
   try {
     const store = await getAuthStore();
+    await assertStoreNotSuspended(store.id);
 
     if (input.storeName !== undefined && input.storeName.trim().length < 2) {
       throw new Error("Store name must be at least 2 characters long.");
@@ -241,6 +243,7 @@ export async function updateStoreBrandingAction(input: {
 }): Promise<StoreBrandingResult> {
   try {
     const { id: storeId } = await getAuthStore();
+    await assertStoreNotSuspended(storeId);
 
     const updateData: { logo?: string | null; coverImage?: string | null } = {};
 
@@ -292,6 +295,7 @@ export async function setStoreMaintenanceModeAction(
 ): Promise<MaintenanceModeResult> {
   try {
     const store = await getAuthStore();
+    await assertStoreNotSuspended(store.id);
 
     await prisma.store.update({
       where: { id: store.id },

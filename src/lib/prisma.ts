@@ -87,8 +87,13 @@ function getOrCreatePool(): Pool {
 
 const pool = getOrCreatePool();
 
+const cachedPrisma =
+  globalForPrisma.prisma && "adminAuditLog" in globalForPrisma.prisma
+    ? globalForPrisma.prisma
+    : undefined;
+
 const prisma =
-  globalForPrisma.prisma ??
+  cachedPrisma ??
   (() => {
     const adapter = new PrismaPg(pool);
     return new PrismaClient({ adapter });

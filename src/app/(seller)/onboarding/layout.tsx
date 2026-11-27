@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireSessionOrRedirect } from "@/src/lib/auth";
+import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import SessionSync from "@/src/components/session-sync";
 
@@ -20,8 +20,8 @@ export default async function OnboardingLayout({
   if (!user) {
     redirect("/signin?sessionExpired=1");
   }
-  if (user.role === "SUPER_ADMIN") {
-    redirect("/admin/dashboard");
+  if (isAdminRole(user.role)) {
+    redirect("/admin");
   }
   if (user.store) {
     if (session.user.hasStore) {

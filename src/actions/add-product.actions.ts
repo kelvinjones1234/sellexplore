@@ -6,6 +6,7 @@ import { getAuthStoreId } from "@/src/lib/auth";
 import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { makeUniqueProductSlug } from "@/src/lib/product-slug";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 // --- NEW REAL TEMPLATE ACTION ---
 export async function getOptionTemplatesAction() {
@@ -70,6 +71,7 @@ interface CreateProductInput {
 export async function createProductsAction(productsPayload: CreateProductInput[]) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     if (!Array.isArray(productsPayload) || productsPayload.length === 0) {
       throw new Error("No products to save.");

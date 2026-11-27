@@ -39,6 +39,7 @@ export default async function StorePage({
 
   const storeShell = await getCachedStoreShellBySlug(store);
   if (!storeShell) notFound();
+  if (storeShell.suspendedAt) return null;
 
   const resolvedSearchParams = await searchParams;
   const isDraftPreview = await isPreviewRequest(

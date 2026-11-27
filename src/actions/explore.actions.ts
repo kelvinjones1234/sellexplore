@@ -14,6 +14,7 @@ export interface ExploreNiche {
   niche: string; // "Name; Description"
   total: number;
   slug: string;
+  icon?: string | null;
 }
 
 export interface ExploreStore {
@@ -43,6 +44,7 @@ export interface ExploreFeaturedProduct {
   discount_price: string | null;
   has_discount: boolean;
   discount_percentage: number;
+  category_slug?: string | null;
 }
 
 export interface ExploreBannerItem {

@@ -40,6 +40,13 @@ export async function generateMetadata({
   const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
   if (!storeShell) return {};
 
+  if (storeShell.suspendedAt) {
+    return {
+      title: "Store Unavailable",
+      robots: { index: false, follow: false },
+    };
+  }
+
   const categories = await getCachedStoreCategories(storeShell.id);
   const category = categories.find((c) => c.slug === resolvedParams.slug);
   if (!category) return {};
@@ -78,6 +85,7 @@ export default async function StoreCategoryPage({
 
   const storeShell = await getCachedStoreShellBySlug(subdomain);
   if (!storeShell) notFound();
+  if (storeShell.suspendedAt) return null;
 
   const resolvedSearchParams = await searchParams;
   const isDraftPreview = await isPreviewRequest(

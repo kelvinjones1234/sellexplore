@@ -20,14 +20,21 @@ export async function GET(
 
   const store = await prisma.store.findUnique({
     where: { slug: storeSlug },
-    select: { id: true, slug: true },
+    select: { id: true, slug: true, suspendedAt: true },
   });
 
-  if (!store) {
-    return new NextResponse("Not Found", { status: 404 });
+  if (!store || store.suspendedAt) {
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
   }
 
   let resolvedSlug: string | null = null;
+  let isAdminUnlisted = false;
 
   const product = await prisma.product.findUnique({
     where: {
@@ -36,11 +43,12 @@ export async function GET(
         slug: productSlug,
       },
     },
-    select: { slug: true },
+    select: { slug: true, adminUnlistedAt: true },
   });
 
   if (product) {
     resolvedSlug = product.slug;
+    isAdminUnlisted = Boolean(product.adminUnlistedAt);
   } else {
     const history = await prisma.productSlugHistory.findUnique({
       where: {
@@ -50,14 +58,21 @@ export async function GET(
         },
       },
       select: {
-        product: { select: { slug: true } },
+        product: { select: { slug: true, adminUnlistedAt: true } },
       },
     });
     resolvedSlug = history?.product?.slug ?? null;
+    isAdminUnlisted = Boolean(history?.product?.adminUnlistedAt);
   }
 
-  if (!resolvedSlug) {
-    return new NextResponse("Not Found", { status: 404 });
+  if (!resolvedSlug || isAdminUnlisted) {
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
   }
 
   const isPreview = req.nextUrl.searchParams.get("preview") === "1";

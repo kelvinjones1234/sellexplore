@@ -7,8 +7,36 @@ generator client {
 }
 
 enum Role {
-  SUPER_ADMIN
+  USER
   SELLER
+  MODERATOR
+  SUPER_ADMIN
+}
+
+enum StorePlan {
+  FREE
+  GROW
+  PRO
+}
+
+enum StorePlanStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  MANUAL_OVERRIDE
+}
+
+enum AdPoolStatus {
+  DRAFT
+  OPEN
+  RUNNING
+  COMPLETED
+  PAUSED
+}
+
+enum AdPoolParticipantStatus {
+  ACTIVE
+  REMOVED
 }
 
 model User {
@@ -31,6 +59,29 @@ model User {
 
   store               Store?
   passwordResetTokens PasswordResetToken[]
+  adminAuditLogs      AdminAuditLog[]      @relation("AdminAuditActor")
+  suspendedStores     Store[]              @relation("StoreSuspendedBy")
+  unlistedProducts    Product[]            @relation("ProductAdminUnlistedBy")
+}
+
+// ─── ADMIN: Append-Only Audit Log ───
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  actorId    String   @map("actor_id")
+  actor      User     @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  metadata   Json     @default("{}")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType, targetId])
+  @@index([createdAt(sort: Desc)])
+  @@map("admin_audit_logs")
 }
 
 model PasswordResetToken {
@@ -65,11 +116,28 @@ model Store {
 
   // Admin-only: controls whether this store is surfaced on the public
   // Explore page. The seller cannot toggle this.
-  adminFeatured Boolean @default(false)
+  adminFeatured Boolean   @default(false)
+  isFeatured    Boolean   @default(false) @map("is_featured")
+  featuredOrder Int?      @map("featured_order")
+  featuredUntil DateTime? @map("featured_until")
 
   // Seller-controlled: when enabled, the public storefront shows a
   // maintenance page instead of the store. Store owners can still preview.
   maintenanceMode Boolean @default(false)
+
+  // Admin moderation & verification
+  suspendedAt     DateTime? @map("suspended_at")
+  suspendedReason String?   @map("suspended_reason")
+  suspendedById   String?   @map("suspended_by_id")
+  suspendedBy     User?     @relation("StoreSuspendedBy", fields: [suspendedById], references: [id], onDelete: SetNull)
+
+  isVerified Boolean   @default(false) @map("is_verified")
+  verifiedAt DateTime? @map("verified_at")
+
+  plan          StorePlan       @default(FREE) @map("plan")
+  planStatus    StorePlanStatus @default(ACTIVE) @map("plan_status")
+  planExpiresAt DateTime?       @map("plan_expires_at")
+  planUpdatedAt DateTime?       @map("plan_updated_at")
 
   ownerId String @unique
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -101,12 +169,22 @@ model Store {
   payoutLogs           PayoutLog[]
   setupProgress        StoreSetupProgress?
   productSlugHistory   ProductSlugHistory[]
+  adPoolParticipations AdPoolParticipant[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([nicheId])
   @@index([bachsOnboardingStatus])
+  @@index([suspendedAt])
+  @@index([isVerified])
+  @@index([suspendedById])
+  @@index([plan])
+  @@index([planStatus])
+  @@index([planExpiresAt])
+  @@index([isFeatured])
+  @@index([featuredUntil])
+  @@index([isFeatured, featuredUntil, featuredOrder])
   @@index([adminFeatured, maintenanceMode, createdAt(sort: Desc)])
   @@index([nicheId, adminFeatured, createdAt(sort: Desc)])
 }
@@ -233,10 +311,69 @@ model Niche {
   name        String @unique
   description String
 
-  stores Store[]
+  stores  Store[]
+  adPools AdPool[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model AdPool {
+  id              String       @id @default(uuid())
+  name            String
+  nicheId         String       @map("niche_id")
+  niche           Niche        @relation(fields: [nicheId], references: [id], onDelete: Restrict)
+  status          AdPoolStatus @default(DRAFT)
+  targetBudget    Decimal      @map("target_budget") @db.Decimal(12, 2)
+  collectedAmount Decimal      @default(0) @map("collected_amount") @db.Decimal(12, 2)
+  startDate       DateTime?    @map("start_date")
+  endDate         DateTime?    @map("end_date")
+  targetUrl       String?      @map("target_url")
+  notes           String?
+
+  participants AdPoolParticipant[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([nicheId])
+  @@index([status])
+  @@map("ad_pools")
+}
+
+model AdPoolParticipant {
+  id                 String                  @id @default(uuid())
+  adPoolId           String                  @map("ad_pool_id")
+  adPool             AdPool                  @relation(fields: [adPoolId], references: [id], onDelete: Cascade)
+  storeId            String                  @map("store_id")
+  store              Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  contributionAmount Decimal                 @default(0) @map("contribution_amount") @db.Decimal(12, 2)
+  status             AdPoolParticipantStatus @default(ACTIVE)
+  joinedAt           DateTime                @default(now()) @map("joined_at")
+
+  @@unique([adPoolId, storeId])
+  @@index([adPoolId])
+  @@index([storeId])
+  @@map("ad_pool_participants")
+}
+
+model ExploreCategory {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
+  icon        String?
+  imageUrl    String? @map("image_url")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
+
+  products Product[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("explore_categories")
 }
 
 model ProductCategory {
@@ -280,7 +417,19 @@ model Product {
 
   // Admin-only: controls whether this product is surfaced on the public
   // Explore page. The seller cannot toggle this.
-  adminFeatured Boolean @default(false)
+  adminFeatured Boolean   @default(false)
+  isFeatured    Boolean   @default(false) @map("is_featured")
+  featuredOrder Int?      @map("featured_order")
+  featuredUntil DateTime? @map("featured_until")
+
+  // Admin moderation takedown fields (prevents vendor self-republish)
+  adminUnlistedAt     DateTime? @map("admin_unlisted_at")
+  adminUnlistedReason String?   @map("admin_unlisted_reason")
+  adminUnlistedById   String?   @map("admin_unlisted_by_id")
+  adminUnlistedBy     User?     @relation("ProductAdminUnlistedBy", fields: [adminUnlistedById], references: [id], onDelete: SetNull)
+
+  exploreCategoryId String?          @map("explore_category_id")
+  exploreCategory   ExploreCategory? @relation(fields: [exploreCategoryId], references: [id], onDelete: SetNull)
 
   extraInfo String?
 
@@ -300,8 +449,15 @@ model Product {
 
   @@index([storeId])
   @@index([categoryId])
+  @@index([adminUnlistedAt])
+  @@index([adminUnlistedById])
+  @@index([isFeatured])
+  @@index([featuredUntil])
+  @@index([exploreCategoryId])
   @@index([storeId, createdAt(sort: Desc)])
   @@index([storeId, availability, createdAt])
+  @@index([adminUnlistedAt, availability, createdAt(sort: Desc)])
+  @@index([isFeatured, featuredUntil, featuredOrder])
   @@index([adminFeatured, availability, createdAt(sort: Desc)])
   @@unique([storeId, slug])
   @@map("products")
@@ -525,19 +681,29 @@ model OrderItem {
   @@map("order_items")
 }
 
+enum ExploreBannerPlacement {
+  TOP_BAR
+  MID_PAGE
+  CATEGORY_HEADER
+}
+
 // ─── ADMIN: Explore Banners ───
-// Curated by the super admin. Only `isActive` banners are shown on the
+// Curated by the super admin. Active and schedule-valid banners are shown on the
 // public Explore page (ordered by `order` ascending).
 model ExploreBanner {
   id String @id @default(uuid())
 
-  media_type String  @default("image") // "image" | "video"
+  media_type String                 @default("image") // "image" | "video"
   file_url   String
   caption    String
   subcaption String?
+  ctaLabel   String?                @map("cta_label")
   link       String?
-  order      Int     @default(0)
-  is_active  Boolean @default(true)
+  placement  ExploreBannerPlacement @default(MID_PAGE)
+  order      Int                    @default(0)
+  is_active  Boolean                @default(true)
+  startsAt   DateTime?              @map("starts_at")
+  endsAt     DateTime?              @map("ends_at")
 
   caption_color    String? @default("#ffffff")
   subcaption_color String? @default("#e5e5e5")
@@ -548,7 +714,53 @@ model ExploreBanner {
   updatedAt DateTime @updatedAt
 
   @@index([is_active, order])
+  @@index([is_active, placement, order])
+  @@index([startsAt, endsAt])
   @@map("explore_banners")
+}
+
+model ExploreConfig {
+  id String @id @default("default")
+
+  heroBadge             String? @map("hero_badge")
+  heroHeadline          String  @default("sellexplore") @map("hero_headline")
+  heroSubheadline       String? @map("hero_subheadline")
+  heroSearchPlaceholder String  @default("What are you shopping for today?") @map("hero_search_placeholder")
+  heroPrimaryCtaLabel   String? @map("hero_primary_cta_label")
+  heroPrimaryCtaUrl     String? @map("hero_primary_cta_url")
+  heroSecondaryCtaLabel String? @map("hero_secondary_cta_label")
+  heroSecondaryCtaUrl   String? @map("hero_secondary_cta_url")
+  heroMediaUrl          String? @map("hero_media_url")
+
+  editorialCategorySlug   String? @map("editorial_category_slug")
+  editorialSubtitle       String  @default("Independent Nigerian brands") @map("editorial_subtitle")
+  sellerCtaTitle          String  @default("Bring your products to SellExplore") @map("seller_cta_title")
+  sellerCtaSubtitle       String  @default("Launch a clean storefront in minutes, accept direct online payments, and get discovered by shoppers nationwide.") @map("seller_cta_subtitle")
+  sellerCtaPrimaryLabel   String  @default("Start selling free") @map("seller_cta_primary_label")
+  sellerCtaPrimaryUrl     String  @default("/signup") @map("seller_cta_primary_url")
+  sellerCtaSecondaryLabel String  @default("Sign in") @map("seller_cta_secondary_label")
+  sellerCtaSecondaryUrl   String  @default("/signin") @map("seller_cta_secondary_url")
+
+  sectionOrder         Json @map("section_order")
+  sections             Json
+  maxHeroProducts      Int  @default(5) @map("max_hero_products")
+  maxFeaturedStores    Int  @default(8) @map("max_featured_stores")
+  maxSpotlightProducts Int  @default(8) @map("max_spotlight_products")
+
+  autoBackfillStores   Boolean @default(true) @map("auto_backfill_stores")
+  autoBackfillProducts Boolean @default(true) @map("auto_backfill_products")
+  hideEmptySections    Boolean @default(false) @map("hide_empty_sections")
+
+  seoTitle       String  @default("Explore Marketplace | SellExplore") @map("seo_title")
+  seoDescription String  @default("Discover independent Nigerian brands, curated stores, and trending products on SellExplore.") @map("seo_description")
+  seoOgImageUrl  String? @map("seo_og_image_url")
+
+  updatedById String? @map("updated_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("explore_config")
 }
 
 // ─── PAYMENTS: Bachs Connect Direct Charges ───

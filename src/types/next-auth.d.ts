@@ -1,12 +1,13 @@
 import type { DefaultSession } from "next-auth";
 import "next-auth/jwt";
+import type { UserRole } from "@/src/lib/auth/roles";
 
 declare module "next-auth" {
   interface User {
     id: string;
     email: string;
     name?: string | null;
-    role: "SUPER_ADMIN" | "SELLER";
+    role: UserRole;
     hasStore: boolean;
     storeId: string | null;
     storeSlug: string | null;
@@ -18,7 +19,7 @@ declare module "next-auth" {
       id: string;
       email: string;
       name?: string | null;
-      role: "SUPER_ADMIN" | "SELLER";
+      role: UserRole;
       hasStore: boolean;
       storeId: string | null;
       storeSlug: string | null;
@@ -31,7 +32,7 @@ declare module "next-auth/jwt" {
     id: string;
     email: string;
     name?: string | null;
-    role: "SUPER_ADMIN" | "SELLER";
+    role: UserRole;
     hasStore: boolean;
     storeId: string | null;
     storeSlug: string | null;

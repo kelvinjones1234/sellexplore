@@ -35,6 +35,7 @@ async function getStoreForCheckout(storeSlug: string) {
       phone: true,
       logo: true,
       contactEmail: true,
+      suspendedAt: true,
       bachsAccountId: true,
       bachsChargesEnabled: true,
       bachsOnboardingStatus: true,
@@ -43,6 +44,9 @@ async function getStoreForCheckout(storeSlug: string) {
   });
 
   if (!store) throw new Error("Store not found.");
+  if (store.suspendedAt) {
+    throw new Error("This store is currently unavailable.");
+  }
   return store;
 }
 
@@ -81,7 +85,12 @@ async function prepareValidatedOrderData(params: {
 
   const uniqueProductIds = [...new Set(items.map((i) => i.id))];
   const products = await prisma.product.findMany({
-    where: { id: { in: uniqueProductIds }, storeId, availability: true },
+    where: {
+      id: { in: uniqueProductIds },
+      storeId,
+      availability: true,
+      adminUnlistedAt: null,
+    },
     select: {
       id: true,
       slug: true,
@@ -614,11 +623,17 @@ export async function retryOrderCheckoutAction(
       where: { id: orderId, store: { slug: storeSlug } },
       include: {
         customer: { select: { email: true } },
+        items: {
+          select: {
+            product: { select: { adminUnlistedAt: true } },
+          },
+        },
         store: {
           select: {
             id: true,
             slug: true,
             contactEmail: true,
+            suspendedAt: true,
             bachsAccountId: true,
             bachsChargesEnabled: true,
           },
@@ -627,6 +642,15 @@ export async function retryOrderCheckoutAction(
     });
 
     if (!order) return { success: false, error: "Order not found." };
+    if (order.store.suspendedAt) {
+      return { success: false, error: "This store is currently unavailable." };
+    }
+    if (order.items.some((item) => item.product.adminUnlistedAt)) {
+      return {
+        success: false,
+        error: "One or more items in this order are no longer available.",
+      };
+    }
     if (order.paymentStatus === "paid") {
       return { success: false, error: "This order has already been paid." };
     }

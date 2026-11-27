@@ -38,6 +38,8 @@ export interface Product {
   quantity: number | string;
 
   availability: boolean;
+  adminUnlistedAt?: string | null;
+  adminUnlistedReason?: string | null;
   featured?: boolean;
   hotDeal?: boolean;
   recent?: boolean;

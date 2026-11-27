@@ -310,7 +310,11 @@ const EditProductModalInner: React.FC<EditProductModalInnerProps> = ({
       .filter((img) => img.isNew && !img.toDelete && img.file)
       .map((img) => img.file as File);
 
-    onSave(currentProduct, filesToUpload);
+    const payload = currentProduct.adminUnlistedAt
+      ? { ...currentProduct, availability: false }
+      : currentProduct;
+
+    onSave(payload, filesToUpload);
   };
 
   const visibleImages = currentProduct.images.filter((img) => !img.toDelete);
@@ -593,17 +597,32 @@ const EditProductModalInner: React.FC<EditProductModalInnerProps> = ({
                       Available for purchase
                     </p>
                     <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
-                      Show product on storefront
+                      {currentProduct.adminUnlistedAt
+                        ? "Locked: Unlisted by Admin"
+                        : "Show product on storefront"}
                     </p>
                   </div>
                   <DashSwitch
-                    checked={currentProduct.availability}
-                    onChange={() =>
-                      updateDetail("availability", !currentProduct.availability)
+                    checked={
+                      currentProduct.adminUnlistedAt
+                        ? false
+                        : currentProduct.availability
                     }
+                    disabled={Boolean(currentProduct.adminUnlistedAt)}
+                    onChange={() => {
+                      if (currentProduct.adminUnlistedAt) return;
+                      updateDetail("availability", !currentProduct.availability);
+                    }}
                     ariaLabel="Toggle product availability"
                   />
                 </div>
+              </div>
+            )}
+            {currentProduct.adminUnlistedAt && (
+              <div className="mx-4 mb-4 p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[12px] text-[var(--dash-danger)]">
+                <span className="font-semibold">Unlisted by Admin:</span>{" "}
+                {currentProduct.adminUnlistedReason ||
+                  "Publishing is locked until an administrator relists this item."}
               </div>
             )}
           </div>

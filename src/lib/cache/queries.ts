@@ -31,6 +31,9 @@ export interface PublicStoreShell {
   address: string | null;
   socialLinks: unknown;
   maintenanceMode: boolean;
+  suspendedAt: string | null;
+  isVerified: boolean;
+  plan: "FREE" | "GROW" | "PRO";
 }
 
 export interface PublicStorePageLayout {
@@ -83,6 +86,7 @@ export interface PublicDeliveryArea {
 
 export type CachedProductDetailResult =
   | { status: "not_found" }
+  | { status: "unavailable"; productName: string }
   | { status: "redirect"; targetSlug: string; available: boolean }
   | { status: "found"; product: PublicStoreProduct };
 
@@ -140,6 +144,9 @@ export async function getCachedStoreShellBySlug(
       address: true,
       socialLinks: true,
       maintenanceMode: true,
+      suspendedAt: true,
+      isVerified: true,
+      plan: true,
     },
   });
 
@@ -158,6 +165,9 @@ export async function getCachedStoreShellBySlug(
     address: store.address ?? null,
     socialLinks: store.socialLinks ?? null,
     maintenanceMode: Boolean(store.maintenanceMode),
+    suspendedAt: store.suspendedAt ? store.suspendedAt.toISOString() : null,
+    isVerified: Boolean(store.isVerified),
+    plan: store.plan,
   };
 }
 
@@ -228,7 +238,7 @@ export async function getCachedStoreProducts(
   );
 
   const products = await prisma.product.findMany({
-    where: { storeId, availability: true },
+    where: { storeId, availability: true, adminUnlistedAt: null },
     orderBy: { createdAt: "desc" },
     take: 200,
     select: {
@@ -318,6 +328,7 @@ export async function getCachedStoreProductBySlug(
       discountPrice: true,
       quantity: true,
       availability: true,
+      adminUnlistedAt: true,
       featured: true,
       hotDeal: true,
       recent: true,
@@ -333,6 +344,9 @@ export async function getCachedStoreProductBySlug(
   });
 
   if (product) {
+    if (product.adminUnlistedAt) {
+      return { status: "unavailable", productName: product.name };
+    }
     if (!product.availability) {
       return { status: "not_found" };
     }
@@ -383,12 +397,18 @@ export async function getCachedStoreProductBySlug(
     select: {
       product: {
         select: {
+          name: true,
           slug: true,
           availability: true,
+          adminUnlistedAt: true,
         },
       },
     },
   });
+
+  if (history?.product?.adminUnlistedAt) {
+    return { status: "unavailable", productName: history.product.name };
+  }
 
   if (history?.product && history.product.availability) {
     cacheTag(CACHE_TAGS.storeProduct(storeId, history.product.slug));
@@ -469,92 +489,149 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
 
-  const [nicheRows, storeRows, featuredProductRows, bannerRows] =
-    await Promise.all([
-      prisma.niche.findMany({
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          _count: {
-            select: {
-              stores: { where: { maintenanceMode: false } },
+  const now = new Date();
+
+  const [
+    exploreCategoryRows,
+    nicheRows,
+    storeRows,
+    featuredProductRows,
+    bannerRows,
+  ] = await Promise.all([
+    prisma.exploreCategory.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        icon: true,
+        _count: {
+          select: {
+            products: {
+              where: {
+                availability: true,
+                adminUnlistedAt: null,
+                store: { maintenanceMode: false, suspendedAt: null },
+              },
             },
           },
         },
-        orderBy: { name: "asc" },
-        take: 50,
-      }),
-      prisma.store.findMany({
-        where: { adminFeatured: true, maintenanceMode: false },
-        select: {
-          id: true,
-          store_name: true,
-          slug: true,
-          logo: true,
-          location: true,
-          niche: { select: { name: true, description: true } },
-          _count: { select: { products: true } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      take: 50,
+    }),
+    prisma.niche.findMany({
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        _count: {
+          select: {
+            stores: { where: { maintenanceMode: false, suspendedAt: null } },
+          },
         },
-        orderBy: { createdAt: "desc" },
-        take: 60,
-      }),
-      prisma.product.findMany({
-        where: {
-          availability: true,
-          adminFeatured: true,
-          images: { some: {} },
-          store: { maintenanceMode: false },
+      },
+      orderBy: { name: "asc" },
+      take: 50,
+    }),
+    prisma.store.findMany({
+      where: {
+        isFeatured: true,
+        maintenanceMode: false,
+        suspendedAt: null,
+        OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
+      },
+      select: {
+        id: true,
+        store_name: true,
+        slug: true,
+        logo: true,
+        location: true,
+        niche: { select: { name: true, description: true } },
+        _count: {
+          select: {
+            products: { where: { availability: true, adminUnlistedAt: null } },
+          },
         },
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          price: true,
-          discountPrice: true,
-          images: { select: { url: true, isThumbnail: true } },
-          store: { select: { store_name: true, slug: true } },
+      },
+      orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+      take: 60,
+    }),
+    prisma.product.findMany({
+      where: {
+        availability: true,
+        adminUnlistedAt: null,
+        isFeatured: true,
+        OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
+        images: { some: {} },
+        store: { maintenanceMode: false, suspendedAt: null },
+      },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        price: true,
+        discountPrice: true,
+        exploreCategory: { select: { slug: true } },
+        images: { select: { url: true, isThumbnail: true } },
+        store: {
+          select: {
+            store_name: true,
+            slug: true,
+            niche: { select: { name: true } },
+          },
         },
-        orderBy: { createdAt: "desc" },
-        take: 12,
-      }),
-      prisma.exploreBanner.findMany({
-        where: { is_active: true },
-        select: {
-          id: true,
-          media_type: true,
-          file_url: true,
-          caption: true,
-          subcaption: true,
-          link: true,
-          order: true,
-          caption_color: true,
-          subcaption_color: true,
-          button_color: true,
-          text_color: true,
-        },
-        orderBy: { order: "asc" },
-        take: 50,
-      }),
-    ]);
+      },
+      orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+      take: 12,
+    }),
+    prisma.exploreBanner.findMany({
+      where: { is_active: true },
+      select: {
+        id: true,
+        media_type: true,
+        file_url: true,
+        caption: true,
+        subcaption: true,
+        link: true,
+        order: true,
+        caption_color: true,
+        subcaption_color: true,
+        button_color: true,
+        text_color: true,
+      },
+      orderBy: { order: "asc" },
+      take: 50,
+    }),
+  ]);
 
-  const niches: ExploreNiche[] = nicheRows.map((row) => ({
-    niche: formatNiche(row),
-    total: row._count.stores,
-    slug: slugify(row.name),
+  const niches: ExploreNiche[] =
+    exploreCategoryRows.length > 0
+      ? exploreCategoryRows.map((row) => ({
+          niche: row.description
+            ? `${row.name}; ${row.description}`
+            : row.name,
+          total: row._count.products,
+          slug: row.slug,
+          icon: row.icon ?? null,
+        }))
+      : nicheRows.map((row) => ({
+          niche: formatNiche(row),
+          total: row._count.stores,
+          slug: slugify(row.name),
+          icon: null,
+        }));
+
+  const stores: ExploreStore[] = storeRows.map((row) => ({
+    id: row.id,
+    store_name: row.store_name,
+    slug: row.slug,
+    logo: resolveImageUrl(row.logo),
+    location: row.location,
+    niche: formatNiche(row.niche),
+    products_count: row._count.products,
   }));
-
-  const stores: ExploreStore[] = storeRows
-    .map((row) => ({
-      id: row.id,
-      store_name: row.store_name,
-      slug: row.slug,
-      logo: resolveImageUrl(row.logo),
-      location: row.location,
-      niche: formatNiche(row.niche),
-      products_count: row._count.products,
-    }))
-    .sort((a, b) => b.products_count - a.products_count);
 
   const featuredProducts: ExploreFeaturedProduct[] = featuredProductRows
     .filter((product) => product.images.length > 0)
@@ -580,6 +657,8 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         discount_percentage: has_discount
           ? Math.round(((price - (discountPrice as number)) / price) * 100)
           : 0,
+        category_slug:
+          product.exploreCategory?.slug ?? slugify(product.store.niche.name),
       };
     })
     .slice(0, 12);
@@ -629,7 +708,7 @@ export async function getCachedExploreFallback(options: {
   const [storeRows, productRows] = await Promise.all([
     options.needStores
       ? prisma.store.findMany({
-          where: { maintenanceMode: false },
+          where: { maintenanceMode: false, suspendedAt: null },
           select: {
             id: true,
             store_name: true,
@@ -647,8 +726,9 @@ export async function getCachedExploreFallback(options: {
       ? prisma.product.findMany({
           where: {
             availability: true,
+            adminUnlistedAt: null,
             images: { some: {} },
-            store: { maintenanceMode: false },
+            store: { maintenanceMode: false, suspendedAt: null },
           },
           select: {
             id: true,
@@ -656,8 +736,15 @@ export async function getCachedExploreFallback(options: {
             name: true,
             price: true,
             discountPrice: true,
+            exploreCategory: { select: { slug: true } },
             images: { select: { url: true, isThumbnail: true } },
-            store: { select: { store_name: true, slug: true } },
+            store: {
+              select: {
+                store_name: true,
+                slug: true,
+                niche: { select: { name: true } },
+              },
+            },
           },
           orderBy: { createdAt: "desc" },
           take: 10,
@@ -701,6 +788,8 @@ export async function getCachedExploreFallback(options: {
         discount_percentage: has_discount
           ? Math.round(((price - (discountPrice as number)) / price) * 100)
           : 0,
+        category_slug:
+          product.exploreCategory?.slug ?? slugify(product.store.niche.name),
       };
     }),
   };
@@ -711,8 +800,14 @@ export async function getCachedExploreAllStores(): Promise<AllStoresData> {
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
 
+  const now = new Date();
   const rows = await prisma.store.findMany({
-    where: { adminFeatured: true, maintenanceMode: false },
+    where: {
+      isFeatured: true,
+      maintenanceMode: false,
+      suspendedAt: null,
+      OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
+    },
     select: {
       id: true,
       store_name: true,
@@ -720,9 +815,13 @@ export async function getCachedExploreAllStores(): Promise<AllStoresData> {
       logo: true,
       location: true,
       niche: { select: { name: true, description: true } },
-      _count: { select: { products: true } },
+      _count: {
+        select: {
+          products: { where: { availability: true, adminUnlistedAt: null } },
+        },
+      },
     },
-    orderBy: { store_name: "asc" },
+    orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { store_name: "asc" }],
     take: 60,
   });
 
@@ -758,12 +857,15 @@ export async function getCachedExploreStoresByNiche(
     return { success: false, stores: [], error: "Niche not found." };
   }
 
+  const now = new Date();
   const normalizedLocation = location?.trim() || undefined;
   const rows = await prisma.store.findMany({
     where: {
       nicheId: niche.id,
-      adminFeatured: true,
+      isFeatured: true,
       maintenanceMode: false,
+      suspendedAt: null,
+      OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
       ...(normalizedLocation
         ? {
             location: {
@@ -780,9 +882,13 @@ export async function getCachedExploreStoresByNiche(
       logo: true,
       location: true,
       niche: { select: { name: true, description: true } },
-      _count: { select: { products: true } },
+      _count: {
+        select: {
+          products: { where: { availability: true, adminUnlistedAt: null } },
+        },
+      },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
     take: 60,
   });
 

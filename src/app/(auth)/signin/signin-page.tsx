@@ -22,6 +22,7 @@ import FloatingLabelInput from "@/src/components/floating-label-input";
 import PageLoader from "@/src/components/page-loader";
 import { useToast } from "@/src/context/toast-context";
 import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
+import { isAdminRole } from "@/src/lib/auth/roles";
 import { normalizeEmail } from "@/src/lib/auth/validation";
 import AuthShell from "../components/auth-shell";
 
@@ -143,8 +144,12 @@ function LoginForm() {
       const callbackUrl = searchParams.get("callbackUrl");
 
       let destination: string;
-      if (session.user.role === "SUPER_ADMIN") {
-        destination = "/admin/dashboard";
+      if (isAdminRole(session.user.role)) {
+        const safeCallback = sanitizeCallbackUrl(callbackUrl, "/admin");
+        destination =
+          safeCallback === "/admin" || safeCallback.startsWith("/admin/")
+            ? safeCallback
+            : "/admin";
       } else if (!session.user.hasStore) {
         destination = "/onboarding";
       } else {

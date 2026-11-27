@@ -51,6 +51,14 @@ interface ProductsTabProps {
 }
 
 function getStockStatus(product: Product) {
+  if (product.adminUnlistedAt) {
+    return {
+      label: "Unlisted by Admin",
+      badgeClass:
+        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]",
+      dotClass: "bg-[var(--dash-danger)]",
+    };
+  }
   const qty = Number(product.quantity);
   if (!product.availability) {
     return {
@@ -358,7 +366,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 mt-1 text-[11.5px] text-[var(--dash-ink-tertiary)] tabular-nums">
+                      <div className="flex items-center gap-2 mt-1 text-[11.5px] text-[var(--dash-ink-tertiary)] tabular-nums flex-wrap">
                         <span className="inline-flex items-center gap-1">
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`}
@@ -374,6 +382,11 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                           </>
                         )}
                       </div>
+                      {product.adminUnlistedAt && product.adminUnlistedReason && (
+                        <p className="text-[11px] text-[var(--dash-danger)] truncate mt-0.5">
+                          Reason: {product.adminUnlistedReason}
+                        </p>
+                      )}
                     </div>
                   </button>
 
@@ -497,6 +510,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
 
                     <td className="px-4 py-3.5">
                       <span
+                        title={product.adminUnlistedReason || undefined}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${status.badgeClass}`}
                       >
                         <span
@@ -504,6 +518,11 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                         />
                         {status.label}
                       </span>
+                      {product.adminUnlistedAt && product.adminUnlistedReason && (
+                        <p className="text-[11px] text-[var(--dash-danger)] truncate max-w-[180px] mt-1">
+                          {product.adminUnlistedReason}
+                        </p>
+                      )}
                     </td>
 
                     <td className="px-4 py-3.5">

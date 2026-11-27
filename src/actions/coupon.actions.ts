@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { errorMessage } from "@/src/lib/error-message";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 interface CouponPayload {
   code: string;
@@ -178,6 +179,7 @@ export async function getCouponsAction(
 export async function createCouponAction(payload: CouponPayload) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const { code, validFrom, validUntil, productIds } =
       await validateAndNormalizeCouponPayload(storeId, payload);
 
@@ -210,6 +212,7 @@ export async function createCouponAction(payload: CouponPayload) {
 export async function updateCouponAction(id: string, payload: CouponPayload) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const existingCoupon = await prisma.coupon.findFirst({
       where: { id, storeId },
@@ -263,6 +266,7 @@ export async function updateCouponAction(id: string, payload: CouponPayload) {
 export async function deleteCouponAction(id: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const deleted = await prisma.coupon.deleteMany({
       where: { id, storeId },
@@ -284,6 +288,7 @@ export async function deleteCouponAction(id: string) {
 export async function deleteCouponsBulkAction(ids: string[]) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     if (!ids.length) {
       throw new Error("No coupons selected");

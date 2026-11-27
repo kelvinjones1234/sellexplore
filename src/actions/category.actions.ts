@@ -7,6 +7,7 @@ import { getAuthStoreId } from "@/src/lib/auth";
 import { invalidateCategories } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { slugifyCategory } from "@/src/lib/slugs";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -48,6 +49,7 @@ export interface CreateCategoryInput {
 export async function createCategoryAction(data: CreateCategoryInput) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const slug = await uniqueStoreSlug(storeId, data.name);
 
@@ -153,6 +155,7 @@ export interface UpdateCategoryInput {
 export async function updateCategoryAction(data: UpdateCategoryInput) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const slug = await uniqueStoreSlug(storeId, data.name, data.id);
 
@@ -191,6 +194,7 @@ export async function updateCategoryAction(data: UpdateCategoryInput) {
 export async function deleteCategoryAction(id: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const outcome = await prisma.$transaction(async (tx) => {
       const existingCategory = await tx.productCategory.findFirst({
@@ -247,6 +251,7 @@ export async function deleteCategoryAction(id: string) {
 export async function deleteCategoriesBulkAction(ids: string[]) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     if (!ids.length) {
       throw new Error("No categories selected");

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { requireAuthStore } from "@/src/lib/auth";
 import { invalidateStoreDesign } from "@/src/lib/cache/invalidate";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 import {
   parsePayloadJson,
   validateLayout,
@@ -48,6 +49,7 @@ export async function saveTemplateDraftAction(
     }
 
     const realStoreId = auth.store.id;
+    await assertStoreNotSuspended(realStoreId);
 
     const access = await canStoreUseTemplate(realStoreId, templateSlug);
     if (!access.allowed) {
@@ -158,6 +160,8 @@ export async function publishTemplateAction(templateSlug: string) {
             : auth.error,
       };
     }
+
+    await assertStoreNotSuspended(auth.store.id);
 
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: auth.store.id },
@@ -364,6 +368,8 @@ export async function rollbackDesignAction(versionId: string) {
       };
     }
 
+    await assertStoreNotSuspended(auth.store.id);
+
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: auth.store.id },
     });
@@ -547,6 +553,8 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
             : auth.error,
       };
     }
+
+    await assertStoreNotSuspended(auth.store.id);
 
     const access = await canStoreUseTemplate(auth.store.id, targetTemplateSlug);
     if (!access.allowed) {

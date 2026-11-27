@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
 import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
+import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 import {
   makeUniqueProductSlug,
   syncProductSlugHistory,
@@ -61,6 +62,8 @@ export async function getProductsAction(
       ...p,
       price: p.price.toString(),
       discountPrice: p.discountPrice?.toString() || null,
+      adminUnlistedAt: p.adminUnlistedAt ? p.adminUnlistedAt.toISOString() : null,
+      adminUnlistedReason: p.adminUnlistedReason ?? null,
     }));
 
     return { results: formattedProducts, count: total };
@@ -96,6 +99,10 @@ export async function getProductByIdAction(productId: string) {
       ...product,
       price: product.price.toString(),
       discountPrice: product.discountPrice?.toString() || null,
+      adminUnlistedAt: product.adminUnlistedAt
+        ? product.adminUnlistedAt.toISOString()
+        : null,
+      adminUnlistedReason: product.adminUnlistedReason ?? null,
       storeSlug: product.store?.slug ?? null,
       storeName: product.store?.store_name ?? null,
     };
@@ -111,6 +118,7 @@ export async function getProductByIdAction(productId: string) {
 export async function duplicateProductAction(productId: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     // 1. Fetch the original product to ensure it exists and belongs to the user
     const originalProduct = await prisma.product.findUnique({
@@ -123,6 +131,12 @@ export async function duplicateProductAction(productId: string) {
 
     if (!originalProduct || originalProduct.storeId !== storeId) {
       throw new Error("Product not found or unauthorized");
+    }
+
+    if (originalProduct.adminUnlistedAt) {
+      throw new Error(
+        "This product was unlisted by an administrator and cannot be duplicated.",
+      );
     }
 
     // 2. Create the copy (duplicate gets its own unique slug)
@@ -183,6 +197,7 @@ export async function duplicateProductAction(productId: string) {
 export async function deleteProductAction(productId: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const result = await prisma.$transaction(async (tx) => {
       // Scope the target to the user's own store.
@@ -231,6 +246,7 @@ export async function deleteProductAction(productId: string) {
 export async function deleteProductsBulkAction(productIds: string[]) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     const result = await prisma.$transaction(async (tx) => {
       // Scope to the user's store only (deleteMany uses the intersection).
@@ -277,6 +293,7 @@ export async function deleteProductsBulkAction(productIds: string[]) {
 export async function updateProductAction(formData: FormData) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
 
     // 1. Extract standard fields
     const id = formData.get("id") as string;
@@ -346,6 +363,16 @@ export async function updateProductAction(formData: FormData) {
       throw new Error("Product not found or unauthorized");
     }
 
+    if (existingProduct.adminUnlistedAt && availability) {
+      throw new Error(
+        "This product was unlisted by an administrator and cannot be re-published.",
+      );
+    }
+
+    const effectiveAvailability = existingProduct.adminUnlistedAt
+      ? false
+      : availability;
+
     // The category must belong to this store — never trust an arbitrary id.
     if (categoryId) {
       const category = await prisma.productCategory.findFirst({
@@ -383,7 +410,7 @@ export async function updateProductAction(formData: FormData) {
           description,
           price,
           quantity,
-          availability,
+          availability: effectiveAvailability,
           discountPrice,
           extraInfo,
           categoryId,
@@ -452,6 +479,10 @@ export async function updateProductAction(formData: FormData) {
       ...completeUpdatedProduct,
       price: completeUpdatedProduct.price.toString(),
       discountPrice: completeUpdatedProduct.discountPrice?.toString() || null,
+      adminUnlistedAt: completeUpdatedProduct.adminUnlistedAt
+        ? completeUpdatedProduct.adminUnlistedAt.toISOString()
+        : null,
+      adminUnlistedReason: completeUpdatedProduct.adminUnlistedReason ?? null,
     };
 
     invalidateProduct(storeId, {
@@ -500,6 +531,7 @@ export async function createProductOptionAction(
 ) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const product = await prisma.product.findFirst({
       where: { id: input.productId, storeId },
       select: { id: true, slug: true },
@@ -534,6 +566,7 @@ export async function updateProductOptionAction(
 ) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const owned = await getOwnedOption(optionId);
     if (!owned) throw new Error("Option not found.");
 
@@ -567,6 +600,7 @@ export async function updateProductOptionAction(
 export async function deleteProductOptionAction(optionId: string) {
   try {
     const storeId = await getAuthStoreId();
+    await assertStoreNotSuspended(storeId);
     const owned = await getOwnedOption(optionId);
     if (!owned) throw new Error("Option not found.");
 

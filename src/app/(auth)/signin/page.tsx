@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getServerAuthSession } from "@/src/lib/auth";
+import { getServerAuthSession, isAdminRole } from "@/src/lib/auth";
 import SigninPage from "./signin-page";
 
 export default async function SigninRoutePage({
@@ -16,8 +16,8 @@ export default async function SigninRoutePage({
   if (!isExpired) {
     const session = await getServerAuthSession();
     if (session?.user?.id) {
-      if (session.user.role === "SUPER_ADMIN") {
-        redirect("/admin/dashboard");
+      if (isAdminRole(session.user.role)) {
+        redirect("/admin");
       }
       redirect(session.user.hasStore ? "/dashboard" : "/onboarding");
     }

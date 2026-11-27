@@ -37,12 +37,16 @@ export default async function PayOrderPage({
       id: true,
       paymentStatus: true,
       status: true,
-      store: { select: { slug: true, store_name: true } },
+      store: { select: { slug: true, store_name: true, suspendedAt: true } },
     },
   });
 
   if (!order) {
     notFound();
+  }
+
+  if (order.store.suspendedAt) {
+    return null;
   }
 
   if (order.paymentStatus === "paid") {

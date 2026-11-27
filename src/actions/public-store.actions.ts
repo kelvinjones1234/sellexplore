@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/src/lib/prisma";
+import { getCachedStoreDeliveryAreas } from "@/src/lib/cache/queries";
 import {
   flattenOptions,
   type RawOption,
@@ -121,18 +122,7 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
       throw new Error("Store not found");
     }
 
-    const areas = await prisma.deliveryArea.findMany({
-      where: {
-        storeId: store.id,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        location: true,
-        deliveryFee: true,
-      },
-      orderBy: { location: "asc" },
-    });
+    const areas = await getCachedStoreDeliveryAreas(store.id);
 
     return {
       success: true as const,
@@ -142,7 +132,7 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
       areas: areas.map((area) => ({
         id: area.id,
         label: area.location,
-        fee: Number(area.deliveryFee),
+        fee: area.deliveryFee,
       })),
     };
   } catch (error) {

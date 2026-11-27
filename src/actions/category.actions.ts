@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
+import { invalidateCategories } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { slugifyCategory } from "@/src/lib/slugs";
 
@@ -60,6 +61,7 @@ export async function createCategoryAction(data: CreateCategoryInput) {
       },
     });
 
+    invalidateCategories(storeId, { source: "action" });
     revalidatePath("/dashboard/product/add-product");
     return { success: true as const, category };
   } catch (error: unknown) {
@@ -175,6 +177,7 @@ export async function updateCategoryAction(data: UpdateCategoryInput) {
       throw new Error("Category not found or unauthorized");
     }
 
+    invalidateCategories(storeId, { source: "action" });
     revalidatePath("/dashboard/product");
     return { success: true as const, category };
   } catch (error: unknown) {
@@ -230,6 +233,7 @@ export async function deleteCategoryAction(id: string) {
       };
     }
 
+    invalidateCategories(storeId, { source: "action" });
     revalidatePath("/dashboard/product");
     return { success: true as const };
   } catch (error: unknown) {
@@ -284,6 +288,9 @@ export async function deleteCategoriesBulkAction(ids: string[]) {
       return { skipped: blocked, deletedCount: removed };
     });
 
+    if (deletedCount > 0) {
+      invalidateCategories(storeId, { source: "action" });
+    }
     revalidatePath("/dashboard/product");
     return {
       success: true as const,

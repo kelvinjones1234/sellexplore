@@ -2,7 +2,13 @@
 
 import { notFound } from "next/navigation";
 import {
-  getCachedStoreCatalog,
+  getCachedStoreCategories,
+  getCachedStoreDesign,
+  getCachedStoreProducts,
+  getCachedStoreShellBySlug,
+  getLiveDraftStoreDesign,
+  getLiveDraftStoreProducts,
+  isLiveDraftDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
@@ -27,47 +33,50 @@ export default async function StorefrontPage({
   const resolvedParams = await params;
   const subdomain = resolvedParams.store;
 
-  const storeData = await getCachedStoreCatalog(subdomain);
-
-  if (!storeData) {
+  const storeShell = await getCachedStoreShellBySlug(subdomain);
+  if (!storeShell) {
     notFound();
   }
 
-  // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
-  // layout instead of the live one.
   const resolvedSearchParams = await searchParams;
   const isDraftPreview = await isPreviewRequest(
-    storeData,
+    storeShell.id,
     resolvedSearchParams?.preview,
   );
 
-  // Build this store's catalog from the request-cached catalog query.
-  const catalog = buildCatalogFromStore(storeData);
+  const [design, products, categories] = await Promise.all([
+    isDraftPreview
+      ? getLiveDraftStoreDesign(storeShell.id)
+      : getCachedStoreDesign(storeShell.id),
+    isDraftPreview
+      ? getLiveDraftStoreProducts(storeShell.id)
+      : getCachedStoreProducts(storeShell.id),
+    getCachedStoreCategories(storeShell.id),
+  ]);
 
-  // Cast configuration to a typed shape — the Prisma Json fields are not
-  // strongly typed, but the shape is known.
-  interface StoredConfig {
-    templateId?: string | null;
-    draftTemplateId?: string | null;
-    schemaVersion?: number;
-    pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
-  }
+  const catalog = buildCatalogFromStore({
+    id: storeShell.id,
+    store_name: storeShell.store_name,
+    products,
+    categories,
+  });
 
-  const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
-
+  const draftDesign =
+    isDraftPreview && isLiveDraftDesign(design) ? design : null;
   const activeTemplateId =
-    (isDraftPreview
-      ? config?.draftTemplateId || config?.templateId
-      : config?.templateId) || DEFAULT_TEMPLATE_ID;
+    (draftDesign
+      ? draftDesign.draftTemplateId || draftDesign.templateId
+      : design.templateId) || DEFAULT_TEMPLATE_ID;
 
-  // Safely find the specific layout saved for the Home Page route ("/")
-  const homePageData = config?.pages?.find((page) => page.route === "/");
+  const homePageData = draftDesign
+    ? draftDesign.pages.find((page) => page.route === "/")
+    : design.pages.find((page) => page.route === "/");
   const liveLayout = homePageData?.layout || null;
   const customLayout = migrateLayout(
-    isDraftPreview
-      ? pickDraftOrLive(homePageData?.draftLayout, liveLayout)
+    draftDesign && homePageData && "draftLayout" in homePageData
+      ? pickDraftOrLive(homePageData.draftLayout, liveLayout)
       : liveLayout,
-    config?.schemaVersion,
+    design.schemaVersion,
   );
 
   const Theme = await loadStorefrontTemplate(activeTemplateId);
@@ -77,7 +86,10 @@ export default async function StorefrontPage({
     notFound();
   }
 
-  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+  const safeStoreData = serializePublicStore(
+    { shell: storeShell, design, products, categories },
+    { isDraftPreview },
+  );
 
   return (
     <HomePageComponent

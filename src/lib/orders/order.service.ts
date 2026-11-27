@@ -18,6 +18,7 @@
 //      └──► failed ─┘        (failed → paid = retry)
 
 import { prisma } from "@/src/lib/prisma";
+import { invalidateProduct, type InvalidationSource } from "@/src/lib/cache/invalidate";
 import { nextInvoiceNumber } from "@/src/lib/invoices/invoice-number";
 import { syncInvoiceForOrderStatus } from "@/src/lib/invoices/invoice.service";
 import type { Prisma } from "@prisma/client";
@@ -89,10 +90,16 @@ export function assertPaymentTransition(
  * Only restores stock if it was previously deducted (`stockDeductedAt !== null`)
  * and has not already been restored (`stockRestoredAt === null`).
  */
+export interface StockMutationInfo {
+  stockChanged: boolean;
+  storeId: string;
+  productSlugs: string[];
+}
+
 export async function releaseOrderStock(
   tx: Prisma.TransactionClient,
   orderId: string,
-): Promise<boolean> {
+): Promise<StockMutationInfo> {
   const order = await tx.order.findUnique({
     where: { id: orderId },
     select: {
@@ -101,12 +108,18 @@ export async function releaseOrderStock(
       stockDeductedAt: true,
       stockRestoredAt: true,
       couponId: true,
-      items: { select: { productId: true, quantity: true } },
+      items: {
+        select: {
+          productId: true,
+          quantity: true,
+          product: { select: { slug: true } },
+        },
+      },
     },
   });
   if (!order) throw new Error("Order not found.");
   if (order.stockDeductedAt === null || order.stockRestoredAt !== null) {
-    return false;
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
   }
 
   const claimed = await tx.order.updateMany({
@@ -118,13 +131,19 @@ export async function releaseOrderStock(
     },
     data: { stockRestoredAt: new Date() },
   });
-  if (claimed.count === 0) return false;
+  if (claimed.count === 0) {
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+  }
 
+  const productSlugs = new Set<string>();
   for (const item of order.items) {
     await tx.product.updateMany({
       where: { id: item.productId, storeId: order.storeId },
       data: { quantity: { increment: item.quantity } },
     });
+    if (item.product?.slug) {
+      productSlugs.add(item.product.slug);
+    }
   }
 
   if (order.couponId) {
@@ -134,7 +153,11 @@ export async function releaseOrderStock(
     });
   }
 
-  return true;
+  return {
+    stockChanged: true,
+    storeId: order.storeId,
+    productSlugs: [...productSlugs],
+  };
 }
 
 // ----------------------------------------------------------------------
@@ -144,9 +167,9 @@ export async function releaseOrderStock(
 export async function transitionOrderStatus(
   orderId: string,
   to: OrderStatus,
-  options?: { storeId?: string },
+  options?: { storeId?: string; source?: InvalidationSource },
 ): Promise<{ id: string; status: string; paymentStatus: string }> {
-  const updated = await prisma.$transaction(async (tx) => {
+  const { updatedOrder, stockInfo } = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: {
         id: orderId,
@@ -162,7 +185,18 @@ export async function transitionOrderStatus(
     });
     if (!order) throw new Error("Order not found.");
     if (order.status === to) {
-      return { id: order.id, status: order.status, paymentStatus: order.paymentStatus };
+      return {
+        updatedOrder: {
+          id: order.id,
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+        },
+        stockInfo: {
+          stockChanged: false,
+          storeId: order.storeId,
+          productSlugs: [] as string[],
+        },
+      };
     }
     assertOrderTransition(order.status as OrderStatus, to);
 
@@ -185,9 +219,14 @@ export async function transitionOrderStatus(
       data.paidAt = new Date();
     }
 
+    let released: StockMutationInfo = {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
     // Cancelling/abandoning returns any deducted stock (and coupon use).
     if (to === "cancelled" || to === "abandoned") {
-      await releaseOrderStock(tx, orderId);
+      released = await releaseOrderStock(tx, orderId);
     }
 
     const res = await tx.order.updateMany({
@@ -196,19 +235,26 @@ export async function transitionOrderStatus(
     });
     if (res.count === 0) throw new Error("Order not found.");
 
-    const updatedOrder = await tx.order.findUnique({
+    const updated = await tx.order.findUnique({
       where: { id: orderId },
       select: { id: true, status: true, paymentStatus: true },
     });
-    if (!updatedOrder) throw new Error("Order not found.");
-    return updatedOrder;
+    if (!updated) throw new Error("Order not found.");
+    return { updatedOrder: updated, stockInfo: released };
   });
+
+  if (stockInfo.stockChanged) {
+    invalidateProduct(stockInfo.storeId, {
+      productSlugs: stockInfo.productSlugs,
+      source: options?.source ?? "action",
+    });
+  }
 
   await syncInvoiceForOrderStatus(orderId).catch((error) => {
     console.error("invoice status sync failed", { orderId, error });
   });
 
-  return updated;
+  return updatedOrder;
 }
 
 // ----------------------------------------------------------------------
@@ -232,7 +278,13 @@ export interface PaymentConfirmationInput {
 export async function confirmPaymentSuccessInTx(
   tx: Prisma.TransactionClient,
   input: PaymentConfirmationInput,
-): Promise<{ success: boolean; alreadyPaid: boolean }> {
+): Promise<{
+  success: boolean;
+  alreadyPaid: boolean;
+  stockChanged: boolean;
+  storeId: string;
+  productSlugs: string[];
+}> {
   const order = await tx.order.findUnique({
     where: { id: input.orderId },
     select: {
@@ -251,16 +303,34 @@ export async function confirmPaymentSuccessInTx(
       currency: true,
       orderNotes: true,
       bachsCheckoutSessionId: true,
-      items: { select: { productId: true, quantity: true } },
+      items: {
+        select: {
+          productId: true,
+          quantity: true,
+          product: { select: { slug: true } },
+        },
+      },
     },
   });
   if (!order) throw new Error("Order not found.");
 
   if (order.paymentStatus === "paid") {
-    return { success: true, alreadyPaid: true };
+    return {
+      success: true,
+      alreadyPaid: true,
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
   }
   if (order.paymentStatus === "refunded") {
-    return { success: false, alreadyPaid: false };
+    return {
+      success: false,
+      alreadyPaid: false,
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
   }
 
   const paidAt = input.paidAt ?? new Date();
@@ -292,9 +362,16 @@ export async function confirmPaymentSuccessInTx(
       select: { paymentStatus: true },
     });
     const alreadyPaid = latest?.paymentStatus === "paid";
-    return { success: alreadyPaid, alreadyPaid };
+    return {
+      success: alreadyPaid,
+      alreadyPaid,
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
   }
 
+  const productSlugs = new Set<string>();
   if (needsStockDeduction) {
     for (const item of order.items) {
       await tx.product.updateMany({
@@ -305,6 +382,9 @@ export async function confirmPaymentSuccessInTx(
         },
         data: { quantity: { decrement: item.quantity } },
       });
+      if (item.product?.slug) {
+        productSlugs.add(item.product.slug);
+      }
     }
     if (order.couponId) {
       await tx.coupon.updateMany({
@@ -365,19 +445,40 @@ export async function confirmPaymentSuccessInTx(
     });
   }
 
-  return { success: true, alreadyPaid: false };
+  return {
+    success: true,
+    alreadyPaid: false,
+    stockChanged: needsStockDeduction,
+    storeId: order.storeId,
+    productSlugs: [...productSlugs],
+  };
 }
 
 export async function confirmPaymentSuccess(
   input: PaymentConfirmationInput,
 ): Promise<{ success: boolean; alreadyPaid: boolean }> {
-  return prisma.$transaction((tx) => confirmPaymentSuccessInTx(tx, input));
+  const res = await prisma.$transaction((tx) =>
+    confirmPaymentSuccessInTx(tx, input),
+  );
+  if (res.stockChanged) {
+    invalidateProduct(res.storeId, {
+      productSlugs: res.productSlugs,
+      source: "route",
+    });
+  }
+  return { success: res.success, alreadyPaid: res.alreadyPaid };
 }
 
 export async function confirmPaymentFailureInTx(
   tx: Prisma.TransactionClient,
   input: PaymentConfirmationInput,
-): Promise<{ success: boolean; alreadyPaid: boolean }> {
+): Promise<{
+  success: boolean;
+  alreadyPaid: boolean;
+  stockChanged: boolean;
+  storeId: string;
+  productSlugs: string[];
+}> {
   const order = await tx.order.findUnique({
     where: { id: input.orderId },
     select: { id: true, storeId: true, paymentStatus: true },
@@ -385,10 +486,22 @@ export async function confirmPaymentFailureInTx(
   if (!order) throw new Error("Order not found.");
 
   if (order.paymentStatus === "paid") {
-    return { success: true, alreadyPaid: true };
+    return {
+      success: true,
+      alreadyPaid: true,
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
   }
   if (order.paymentStatus === "refunded") {
-    return { success: true, alreadyPaid: false };
+    return {
+      success: true,
+      alreadyPaid: false,
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+    };
   }
 
   const claimed = await tx.order.updateMany({
@@ -410,6 +523,9 @@ export async function confirmPaymentFailureInTx(
     return {
       success: true,
       alreadyPaid: latest?.paymentStatus === "paid",
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
     };
   }
 
@@ -425,22 +541,37 @@ export async function confirmPaymentFailureInTx(
     },
   });
 
-  await releaseOrderStock(tx, input.orderId);
+  const released = await releaseOrderStock(tx, input.orderId);
 
-  return { success: true, alreadyPaid: false };
+  return {
+    success: true,
+    alreadyPaid: false,
+    stockChanged: released.stockChanged,
+    storeId: released.storeId,
+    productSlugs: released.productSlugs,
+  };
 }
 
 export async function confirmPaymentFailure(
   input: PaymentConfirmationInput,
 ): Promise<{ success: boolean; alreadyPaid: boolean }> {
-  return prisma.$transaction((tx) => confirmPaymentFailureInTx(tx, input));
+  const res = await prisma.$transaction((tx) =>
+    confirmPaymentFailureInTx(tx, input),
+  );
+  if (res.stockChanged) {
+    invalidateProduct(res.storeId, {
+      productSlugs: res.productSlugs,
+      source: "route",
+    });
+  }
+  return { success: res.success, alreadyPaid: res.alreadyPaid };
 }
 
 export async function markOrderRefundedInTx(
   tx: Prisma.TransactionClient,
   orderId: string,
   options?: { storeId?: string },
-): Promise<void> {
+): Promise<StockMutationInfo> {
   const order = await tx.order.findFirst({
     where: {
       id: orderId,
@@ -449,7 +580,9 @@ export async function markOrderRefundedInTx(
     select: { id: true, storeId: true, paymentStatus: true },
   });
   if (!order) throw new Error("Order not found.");
-  if (order.paymentStatus === "refunded") return;
+  if (order.paymentStatus === "refunded") {
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+  }
   assertPaymentTransition(order.paymentStatus as PaymentStatus, "refunded");
 
   await tx.order.updateMany({
@@ -462,7 +595,7 @@ export async function markOrderRefundedInTx(
     data: { paymentStatus: "refunded" },
   });
 
-  await releaseOrderStock(tx, orderId);
+  return releaseOrderStock(tx, orderId);
 }
 
 /**
@@ -470,16 +603,24 @@ export async function markOrderRefundedInTx(
  */
 export async function markOrderRefunded(
   orderId: string,
-  options?: { storeId?: string },
+  options?: { storeId?: string; source?: InvalidationSource },
 ): Promise<void> {
-  await prisma.$transaction((tx) => markOrderRefundedInTx(tx, orderId, options));
+  const stockInfo = await prisma.$transaction((tx) =>
+    markOrderRefundedInTx(tx, orderId, options),
+  );
+  if (stockInfo.stockChanged) {
+    invalidateProduct(stockInfo.storeId, {
+      productSlugs: stockInfo.productSlugs,
+      source: options?.source ?? "action",
+    });
+  }
 }
 
 export async function updateOrderDisputeInTx(
   tx: Prisma.TransactionClient,
   orderId: string,
   outcome: "opened" | "won" | "lost",
-): Promise<void> {
+): Promise<StockMutationInfo> {
   const order = await tx.order.findUnique({
     where: { id: orderId },
     select: { id: true, storeId: true, paymentStatus: true },
@@ -487,7 +628,9 @@ export async function updateOrderDisputeInTx(
   if (!order) throw new Error("Order not found.");
 
   if (outcome === "opened") {
-    if (order.paymentStatus !== "paid") return;
+    if (order.paymentStatus !== "paid") {
+      return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    }
     await tx.order.update({
       where: { id: orderId },
       data: { paymentStatus: "disputed" },
@@ -496,11 +639,13 @@ export async function updateOrderDisputeInTx(
       where: { orderId, storeId: order.storeId },
       data: { paymentStatus: "disputed" },
     });
-    return;
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
   }
 
   if (outcome === "won") {
-    if (order.paymentStatus !== "disputed") return;
+    if (order.paymentStatus !== "disputed") {
+      return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    }
     await tx.order.update({
       where: { id: orderId },
       data: { paymentStatus: "paid" },
@@ -509,11 +654,13 @@ export async function updateOrderDisputeInTx(
       where: { orderId, storeId: order.storeId },
       data: { paymentStatus: "paid" },
     });
-    return;
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
   }
 
   // outcome === "lost" -> treat like refunded and restore stock once
-  if (order.paymentStatus === "refunded") return;
+  if (order.paymentStatus === "refunded") {
+    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+  }
   await tx.order.update({
     where: { id: orderId },
     data: { paymentStatus: "refunded" },
@@ -522,7 +669,7 @@ export async function updateOrderDisputeInTx(
     where: { orderId, storeId: order.storeId },
     data: { paymentStatus: "refunded" },
   });
-  await releaseOrderStock(tx, orderId);
+  return releaseOrderStock(tx, orderId);
 }
 
 // ----------------------------------------------------------------------
@@ -537,6 +684,7 @@ export async function updateOrderDisputeInTx(
 export async function abandonStaleOrders(options?: {
   storeId?: string;
   limit?: number;
+  source?: InvalidationSource;
 }): Promise<number> {
   const parsedHours = Number(process.env.ORDER_ABANDONMENT_HOURS);
   const hours =
@@ -557,9 +705,11 @@ export async function abandonStaleOrders(options?: {
   });
 
   let abandoned = 0;
+  const invalidatedByStore = new Map<string, Set<string>>();
+
   for (const order of stale) {
     try {
-      const claimed = await prisma.$transaction(async (tx) => {
+      const outcome = await prisma.$transaction(async (tx) => {
         const res = await tx.order.updateMany({
           where: {
             id: order.id,
@@ -570,9 +720,9 @@ export async function abandonStaleOrders(options?: {
           },
           data: { status: "abandoned" },
         });
-        if (res.count === 0) return false;
+        if (res.count === 0) return null;
 
-        await releaseOrderStock(tx, order.id);
+        const released = await releaseOrderStock(tx, order.id);
 
         await tx.invoice.updateMany({
           where: {
@@ -582,9 +732,21 @@ export async function abandonStaleOrders(options?: {
           },
           data: { status: "cancelled" },
         });
-        return true;
+        return released;
       });
-      if (claimed) abandoned++;
+      if (outcome) {
+        abandoned++;
+        if (outcome.stockChanged) {
+          let bucket = invalidatedByStore.get(outcome.storeId);
+          if (!bucket) {
+            bucket = new Set<string>();
+            invalidatedByStore.set(outcome.storeId, bucket);
+          }
+          for (const slug of outcome.productSlugs) {
+            bucket.add(slug);
+          }
+        }
+      }
     } catch (error) {
       console.error("[abandon] failed to abandon order", {
         orderId: order.id,
@@ -592,5 +754,14 @@ export async function abandonStaleOrders(options?: {
       });
     }
   }
+
+  const invSource = options?.source ?? "route";
+  for (const [storeId, slugs] of invalidatedByStore) {
+    invalidateProduct(storeId, {
+      productSlugs: [...slugs],
+      source: invSource,
+    });
+  }
+
   return abandoned;
 }

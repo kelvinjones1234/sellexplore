@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
 import { getAuthUserId } from "@/src/lib/auth";
+import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store (full detail columns)
@@ -172,6 +173,10 @@ export async function updateStoreDetailsAction(input: UpdateStoreDetailsInput) {
       },
     });
 
+    invalidateStoreShell(store.id, store.slug, {
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/store-details");
 
     return {
@@ -252,6 +257,10 @@ export async function updateStoreBrandingAction(input: {
       select: { slug: true, logo: true, coverImage: true, maintenanceMode: true },
     });
 
+    invalidateStoreShell(storeId, updated.slug, {
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/store-settings");
     revalidatePath("/dashboard/store-details");
 
@@ -289,6 +298,10 @@ export async function setStoreMaintenanceModeAction(
       data: { maintenanceMode: enabled },
     });
 
+    invalidateStoreShell(store.id, store.slug, {
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/store-settings");
     // Storefront is served under both /[slug] and (via proxy) subdomains.
     revalidatePath(`/${store.slug}`);

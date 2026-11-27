@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { getAuthStoreId } from "@/src/lib/auth";
+import { invalidateDeliveryAreas } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 
 // ----------------------------------------------------------------------
@@ -53,6 +54,7 @@ export async function createDeliveryAreaAction(input: DeliveryAreaInput) {
       },
     });
 
+    invalidateDeliveryAreas(storeId, { source: "action" });
     revalidatePath("/dashboard/store-settings/delivery-areas");
     return { success: true as const, area };
   } catch (error: unknown) {
@@ -122,6 +124,7 @@ export async function updateDeliveryAreaAction(
       throw new Error("Delivery area not found or unauthorized.");
     }
 
+    invalidateDeliveryAreas(storeId, { source: "action" });
     revalidatePath("/dashboard/store-settings/delivery-areas");
     return { success: true as const, area };
   } catch (error: unknown) {
@@ -150,6 +153,7 @@ export async function deleteDeliveryAreaAction(id: string) {
       throw new Error("Delivery area not found or unauthorized.");
     }
 
+    invalidateDeliveryAreas(storeId, { source: "action" });
     revalidatePath("/dashboard/store-settings/delivery-areas");
     return { success: true as const };
   } catch (error: unknown) {

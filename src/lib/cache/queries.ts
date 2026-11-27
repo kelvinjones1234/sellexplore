@@ -1,0 +1,838 @@
+// Pure, tenant-isolated Next.js Data Cache queries (`"use cache"`).
+// RULES:
+// 1. NEVER import or read cookies(), headers(), or auth/session helpers here.
+// 2. Always key by explicit primitive arguments (storeId, slug, productSlug, etc.).
+// 3. Strip ownerId, draft* JSON fields, and availability: false on public reads.
+// 4. Convert all Prisma.Decimal and Date instances into plain numbers / ISO strings
+//    before returning so cached entries are JSON-safe and compact.
+
+import { cacheLife, cacheTag } from "next/cache";
+import { prisma } from "@/src/lib/prisma";
+import { slugify } from "@/src/lib/slugify";
+import { isRegisteredTemplate } from "@/src/templates/manifests";
+import type {
+  AllStoresData,
+  ExploreBannerItem,
+  ExploreFeaturedProduct,
+  ExploreNiche,
+  ExplorePageData,
+  ExploreStore,
+} from "@/src/actions/explore.actions";
+import { CACHE_TAGS } from "./tags";
+
+export interface PublicStoreShell {
+  id: string;
+  slug: string;
+  store_name: string;
+  description: string | null;
+  logo: string | null;
+  phone: string | null;
+  contactEmail: string | null;
+  address: string | null;
+  socialLinks: unknown;
+  maintenanceMode: boolean;
+}
+
+export interface PublicStorePageLayout {
+  route: string;
+  name: string;
+  layout: unknown;
+  schemaVersion: number;
+}
+
+export interface PublicStoreDesign {
+  templateId: string | null;
+  schemaVersion: number;
+  globalTemplate: unknown;
+  navigation: unknown;
+  pages: PublicStorePageLayout[];
+}
+
+export interface PublicStoreProduct {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  price: number;
+  discountPrice: number | null;
+  quantity: number;
+  availability: boolean;
+  featured: boolean;
+  hotDeal: boolean;
+  recent: boolean;
+  categoryId: string;
+  createdAt: string;
+  images: { id: string; url: string; isThumbnail: boolean; order: number }[];
+  category: { id: string; name: string; slug: string } | null;
+  options: { id: string; options: string[] }[];
+}
+
+export interface PublicStoreCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  image: string | null;
+}
+
+export interface PublicDeliveryArea {
+  id: string;
+  location: string;
+  deliveryFee: number;
+}
+
+export type CachedProductDetailResult =
+  | { status: "not_found" }
+  | { status: "redirect"; targetSlug: string; available: boolean }
+  | { status: "found"; product: PublicStoreProduct };
+
+export interface CachedPlatformTemplate {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  thumbnail: string;
+  isPro: boolean;
+  isNew: boolean;
+}
+
+function resolveImageUrl(src: string | null | undefined): string | null {
+  if (!src) return null;
+  const trimmed = src.trim();
+  return trimmed || null;
+}
+
+function formatNiche(niche: { name: string; description: string }): string {
+  return niche.description
+    ? `${niche.name}; ${niche.description}`
+    : niche.name;
+}
+
+function getThumbnail(
+  images: { url: string; isThumbnail: boolean }[],
+): string | null {
+  const thumbnail = images.find((img) => img.isThumbnail)?.url || images[0]?.url;
+  return resolveImageUrl(thumbnail);
+}
+
+/**
+ * Lightweight slug -> store shell lookup. Strips `ownerId` and all draft fields.
+ */
+export async function getCachedStoreShellBySlug(
+  slug: string,
+): Promise<PublicStoreShell | null> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.storeBySlug(slug));
+
+  if (!slug || typeof slug !== "string") return null;
+
+  const store = await prisma.store.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      slug: true,
+      store_name: true,
+      description: true,
+      logo: true,
+      phone: true,
+      contactEmail: true,
+      address: true,
+      socialLinks: true,
+      maintenanceMode: true,
+    },
+  });
+
+  if (!store) return null;
+
+  cacheTag(CACHE_TAGS.storeConfig(store.id));
+
+  return {
+    id: store.id,
+    slug: store.slug,
+    store_name: store.store_name,
+    description: store.description ?? null,
+    logo: store.logo ?? null,
+    phone: store.phone ?? null,
+    contactEmail: store.contactEmail ?? null,
+    address: store.address ?? null,
+    socialLinks: store.socialLinks ?? null,
+    maintenanceMode: Boolean(store.maintenanceMode),
+  };
+}
+
+/**
+ * Published theme, navigation, and page layouts for a store.
+ * Excludes all `draft*` columns.
+ */
+export async function getCachedStoreDesign(
+  storeId: string,
+): Promise<PublicStoreDesign> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.storeConfig(storeId), CACHE_TAGS.storePages(storeId));
+
+  const config = await prisma.storeConfiguration.findUnique({
+    where: { storeId },
+    select: {
+      templateId: true,
+      schemaVersion: true,
+      globalTemplate: true,
+      navigation: true,
+      pages: {
+        select: {
+          route: true,
+          name: true,
+          layout: true,
+          schemaVersion: true,
+        },
+      },
+    },
+  });
+
+  if (!config) {
+    return {
+      templateId: null,
+      schemaVersion: 1,
+      globalTemplate: {},
+      navigation: [],
+      pages: [],
+    };
+  }
+
+  return {
+    templateId: config.templateId ?? null,
+    schemaVersion: config.schemaVersion,
+    globalTemplate: config.globalTemplate ?? {},
+    navigation: config.navigation ?? [],
+    pages: config.pages.map((p) => ({
+      route: p.route,
+      name: p.name,
+      layout: p.layout ?? {},
+      schemaVersion: p.schemaVersion,
+    })),
+  };
+}
+
+/**
+ * Available public catalog products for a store (bounded, Decimals converted).
+ */
+export async function getCachedStoreProducts(
+  storeId: string,
+): Promise<PublicStoreProduct[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(
+    CACHE_TAGS.storeProducts(storeId),
+    CACHE_TAGS.storeCategories(storeId),
+  );
+
+  const products = await prisma.product.findMany({
+    where: { storeId, availability: true },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      price: true,
+      discountPrice: true,
+      quantity: true,
+      availability: true,
+      featured: true,
+      hotDeal: true,
+      recent: true,
+      categoryId: true,
+      createdAt: true,
+      images: {
+        orderBy: { order: "asc" },
+        select: { id: true, url: true, isThumbnail: true, order: true },
+      },
+      category: {
+        select: { id: true, name: true, slug: true },
+      },
+      options: {
+        select: { id: true, options: true },
+      },
+    },
+  });
+
+  return products.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    description: p.description ?? null,
+    price: Number(p.price.toString()),
+    discountPrice:
+      p.discountPrice != null ? Number(p.discountPrice.toString()) : null,
+    quantity: p.quantity,
+    availability: p.availability,
+    featured: Boolean(p.featured),
+    hotDeal: Boolean(p.hotDeal),
+    recent: Boolean(p.recent),
+    categoryId: p.categoryId,
+    createdAt: p.createdAt.toISOString(),
+    images: p.images.map((img) => ({
+      id: img.id,
+      url: img.url,
+      isThumbnail: Boolean(img.isThumbnail),
+      order: img.order,
+    })),
+    category: p.category
+      ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
+      : null,
+    options: p.options.map((opt) => ({
+      id: opt.id,
+      options: [...opt.options],
+    })),
+  }));
+}
+
+/**
+ * Single public product detail lookup by (storeId, productSlug) with slug-history fallback.
+ * Keyed strictly by its own product tag + category tag so unrelated product writes
+ * never evict other product pages.
+ */
+export async function getCachedStoreProductBySlug(
+  storeId: string,
+  productSlug: string,
+): Promise<CachedProductDetailResult> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(
+    CACHE_TAGS.storeProduct(storeId, productSlug),
+    CACHE_TAGS.storeCategories(storeId),
+  );
+
+  const product = await prisma.product.findUnique({
+    where: {
+      storeId_slug: { storeId, slug: productSlug },
+    },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      price: true,
+      discountPrice: true,
+      quantity: true,
+      availability: true,
+      featured: true,
+      hotDeal: true,
+      recent: true,
+      categoryId: true,
+      createdAt: true,
+      images: {
+        orderBy: { order: "asc" },
+        select: { id: true, url: true, isThumbnail: true, order: true },
+      },
+      category: { select: { id: true, name: true, slug: true } },
+      options: { select: { id: true, options: true } },
+    },
+  });
+
+  if (product) {
+    if (!product.availability) {
+      return { status: "not_found" };
+    }
+    return {
+      status: "found",
+      product: {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description ?? null,
+        price: Number(product.price.toString()),
+        discountPrice:
+          product.discountPrice != null
+            ? Number(product.discountPrice.toString())
+            : null,
+        quantity: product.quantity,
+        availability: product.availability,
+        featured: Boolean(product.featured),
+        hotDeal: Boolean(product.hotDeal),
+        recent: Boolean(product.recent),
+        categoryId: product.categoryId,
+        createdAt: product.createdAt.toISOString(),
+        images: product.images.map((img) => ({
+          id: img.id,
+          url: img.url,
+          isThumbnail: Boolean(img.isThumbnail),
+          order: img.order,
+        })),
+        category: product.category
+          ? {
+              id: product.category.id,
+              name: product.category.name,
+              slug: product.category.slug,
+            }
+          : null,
+        options: product.options.map((opt) => ({
+          id: opt.id,
+          options: [...opt.options],
+        })),
+      },
+    };
+  }
+
+  const history = await prisma.productSlugHistory.findUnique({
+    where: {
+      storeId_slug: { storeId, slug: productSlug },
+    },
+    select: {
+      product: {
+        select: {
+          slug: true,
+          availability: true,
+        },
+      },
+    },
+  });
+
+  if (history?.product && history.product.availability) {
+    cacheTag(CACHE_TAGS.storeProduct(storeId, history.product.slug));
+    return {
+      status: "redirect",
+      targetSlug: history.product.slug,
+      available: history.product.availability,
+    };
+  }
+
+  return { status: "not_found" };
+}
+
+/**
+ * Product categories for a store.
+ */
+export async function getCachedStoreCategories(
+  storeId: string,
+): Promise<PublicStoreCategory[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.storeCategories(storeId));
+
+  const categories = await prisma.productCategory.findMany({
+    where: { storeId },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      description: true,
+      image: true,
+    },
+  });
+
+  return categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    description: c.description ?? null,
+    image: c.image ?? null,
+  }));
+}
+
+/**
+ * Active delivery areas for a store's public checkout.
+ */
+export async function getCachedStoreDeliveryAreas(
+  storeId: string,
+): Promise<PublicDeliveryArea[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.storeDeliveryAreas(storeId));
+
+  const areas = await prisma.deliveryArea.findMany({
+    where: { storeId, isActive: true },
+    select: {
+      id: true,
+      location: true,
+      deliveryFee: true,
+    },
+    orderBy: { location: "asc" },
+  });
+
+  return areas.map((area) => ({
+    id: area.id,
+    location: area.location,
+    deliveryFee: Number(area.deliveryFee.toString()),
+  }));
+}
+
+/**
+ * Public Explore homepage feed (curated stores, niches, featured products, banners).
+ */
+export async function getCachedExploreFeed(): Promise<ExplorePageData> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.exploreFeed());
+
+  const [nicheRows, storeRows, featuredProductRows, bannerRows] =
+    await Promise.all([
+      prisma.niche.findMany({
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          _count: {
+            select: {
+              stores: { where: { maintenanceMode: false } },
+            },
+          },
+        },
+        orderBy: { name: "asc" },
+        take: 50,
+      }),
+      prisma.store.findMany({
+        where: { adminFeatured: true, maintenanceMode: false },
+        select: {
+          id: true,
+          store_name: true,
+          slug: true,
+          logo: true,
+          location: true,
+          niche: { select: { name: true, description: true } },
+          _count: { select: { products: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+      }),
+      prisma.product.findMany({
+        where: {
+          availability: true,
+          adminFeatured: true,
+          images: { some: {} },
+          store: { maintenanceMode: false },
+        },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          price: true,
+          discountPrice: true,
+          images: { select: { url: true, isThumbnail: true } },
+          store: { select: { store_name: true, slug: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+      }),
+      prisma.exploreBanner.findMany({
+        where: { is_active: true },
+        select: {
+          id: true,
+          media_type: true,
+          file_url: true,
+          caption: true,
+          subcaption: true,
+          link: true,
+          order: true,
+          caption_color: true,
+          subcaption_color: true,
+          button_color: true,
+          text_color: true,
+        },
+        orderBy: { order: "asc" },
+        take: 50,
+      }),
+    ]);
+
+  const niches: ExploreNiche[] = nicheRows.map((row) => ({
+    niche: formatNiche(row),
+    total: row._count.stores,
+    slug: slugify(row.name),
+  }));
+
+  const stores: ExploreStore[] = storeRows
+    .map((row) => ({
+      id: row.id,
+      store_name: row.store_name,
+      slug: row.slug,
+      logo: resolveImageUrl(row.logo),
+      location: row.location,
+      niche: formatNiche(row.niche),
+      products_count: row._count.products,
+    }))
+    .sort((a, b) => b.products_count - a.products_count);
+
+  const featuredProducts: ExploreFeaturedProduct[] = featuredProductRows
+    .filter((product) => product.images.length > 0)
+    .map((product) => {
+      const thumbnail = getThumbnail(product.images);
+      const price = Number(product.price.toString());
+      const discountPrice = product.discountPrice
+        ? Number(product.discountPrice.toString())
+        : null;
+      const has_discount =
+        discountPrice !== null && discountPrice > 0 && discountPrice < price;
+
+      return {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        store_name: product.store.store_name,
+        store_slug: product.store.slug,
+        thumbnail: thumbnail || "",
+        price: price.toFixed(2),
+        discount_price: discountPrice !== null ? discountPrice.toFixed(2) : null,
+        has_discount,
+        discount_percentage: has_discount
+          ? Math.round(((price - (discountPrice as number)) / price) * 100)
+          : 0,
+      };
+    })
+    .slice(0, 12);
+
+  const banners: ExploreBannerItem[] = bannerRows.map((row) => ({
+    id: row.id,
+    media_type: row.media_type,
+    file_url: resolveImageUrl(row.file_url) || "",
+    caption: row.caption,
+    subcaption: row.subcaption ?? undefined,
+    link: row.link ?? "/explore",
+    order: row.order,
+    caption_color: row.caption_color ?? undefined,
+    subcaption_color: row.subcaption_color ?? undefined,
+    button_color: row.button_color ?? undefined,
+    text_color: row.text_color ?? undefined,
+  }));
+
+  return {
+    featuredStores: stores.slice(0, 8),
+    niches,
+    totalStores: storeRows.length,
+    stores: storeRows.map((row) => ({
+      store_name: row.store_name,
+      slug: row.slug,
+      logo: resolveImageUrl(row.logo),
+    })),
+    featuredProducts,
+    banners,
+  };
+}
+
+/**
+ * Fallback Explore recent stores/products when featured sets are empty.
+ */
+export async function getCachedExploreFallback(options: {
+  needStores: boolean;
+  needProducts: boolean;
+}): Promise<{
+  recentStores: ExploreStore[];
+  recentProducts: ExploreFeaturedProduct[];
+}> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.exploreFeed());
+
+  const [storeRows, productRows] = await Promise.all([
+    options.needStores
+      ? prisma.store.findMany({
+          where: { maintenanceMode: false },
+          select: {
+            id: true,
+            store_name: true,
+            slug: true,
+            logo: true,
+            location: true,
+            niche: { select: { name: true, description: true } },
+            _count: { select: { products: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 8,
+        })
+      : Promise.resolve([]),
+    options.needProducts
+      ? prisma.product.findMany({
+          where: {
+            availability: true,
+            images: { some: {} },
+            store: { maintenanceMode: false },
+          },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            price: true,
+            discountPrice: true,
+            images: { select: { url: true, isThumbnail: true } },
+            store: { select: { store_name: true, slug: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    recentStores: storeRows.map((row) => ({
+      id: row.id,
+      store_name: row.store_name,
+      slug: row.slug,
+      logo: resolveImageUrl(row.logo),
+      location: row.location,
+      niche: formatNiche(row.niche),
+      products_count: row._count.products,
+    })),
+    recentProducts: productRows.map((product) => {
+      const thumbnail =
+        product.images.find((img) => img.isThumbnail)?.url ||
+        product.images[0]?.url ||
+        "";
+      const price = Number(product.price.toString());
+      const discountPrice = product.discountPrice
+        ? Number(product.discountPrice.toString())
+        : null;
+      const has_discount =
+        discountPrice !== null && discountPrice > 0 && discountPrice < price;
+
+      return {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        store_name: product.store.store_name,
+        store_slug: product.store.slug,
+        thumbnail: thumbnail.trim(),
+        price: price.toFixed(2),
+        discount_price:
+          discountPrice !== null ? discountPrice.toFixed(2) : null,
+        has_discount,
+        discount_percentage: has_discount
+          ? Math.round(((price - (discountPrice as number)) / price) * 100)
+          : 0,
+      };
+    }),
+  };
+}
+
+export async function getCachedExploreAllStores(): Promise<AllStoresData> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.exploreFeed());
+
+  const rows = await prisma.store.findMany({
+    where: { adminFeatured: true, maintenanceMode: false },
+    select: {
+      id: true,
+      store_name: true,
+      slug: true,
+      logo: true,
+      location: true,
+      niche: { select: { name: true, description: true } },
+      _count: { select: { products: true } },
+    },
+    orderBy: { store_name: "asc" },
+    take: 60,
+  });
+
+  return {
+    totalStores: rows.length,
+    stores: rows.map((row) => ({
+      id: row.id,
+      store_name: row.store_name,
+      slug: row.slug,
+      logo: resolveImageUrl(row.logo),
+      location: row.location,
+      niche: formatNiche(row.niche),
+      products_count: row._count.products,
+    })),
+  };
+}
+
+export async function getCachedExploreStoresByNiche(
+  nicheSlug: string,
+  location?: string,
+): Promise<{ success: boolean; stores: ExploreStore[]; error?: string }> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.exploreFeed());
+
+  const niches = await prisma.niche.findMany({
+    select: { id: true, name: true, description: true },
+    take: 50,
+  });
+
+  const niche = niches.find((row) => slugify(row.name) === nicheSlug);
+  if (!niche) {
+    return { success: false, stores: [], error: "Niche not found." };
+  }
+
+  const normalizedLocation = location?.trim() || undefined;
+  const rows = await prisma.store.findMany({
+    where: {
+      nicheId: niche.id,
+      adminFeatured: true,
+      maintenanceMode: false,
+      ...(normalizedLocation
+        ? {
+            location: {
+              contains: normalizedLocation,
+              mode: "insensitive" as const,
+            },
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      store_name: true,
+      slug: true,
+      logo: true,
+      location: true,
+      niche: { select: { name: true, description: true } },
+      _count: { select: { products: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 60,
+  });
+
+  return {
+    success: true,
+    stores: rows.map((row) => ({
+      id: row.id,
+      store_name: row.store_name,
+      slug: row.slug,
+      logo: resolveImageUrl(row.logo),
+      location: row.location,
+      niche: formatNiche(row.niche),
+      products_count: row._count.products,
+    })),
+  };
+}
+
+/**
+ * Active platform templates registered in the template registry.
+ */
+export async function getCachedPlatformTemplates(): Promise<
+  CachedPlatformTemplate[]
+> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(CACHE_TAGS.platformTemplates());
+
+  const templates = await prisma.template.findMany({
+    where: { isActive: true },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      thumbnail: true,
+      isPro: true,
+      isNew: true,
+      category: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return templates
+    .filter((template) => isRegisteredTemplate(template.slug))
+    .map((template) => ({
+      id: template.id,
+      name: template.name,
+      slug: template.slug,
+      category: template.category?.name || "Uncategorized",
+      thumbnail: template.thumbnail || "",
+      isPro: template.isPro,
+      isNew: template.isNew,
+    }));
+}

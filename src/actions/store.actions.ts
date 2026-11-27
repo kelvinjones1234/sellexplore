@@ -5,6 +5,7 @@ import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthUserId } from "@/src/lib/auth";
 import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
+import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
 import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface CreateStoreInput {
@@ -121,6 +122,10 @@ export async function createStoreAction(
     const store = txResult.store;
 
     invalidateUserAuthCache(ownerId);
+    invalidateStoreShell(store.id, store.slug, {
+      affectsExplore: true,
+      source: "action",
+    });
 
     revalidatePath("/dashboard");
     revalidatePath("/onboarding");

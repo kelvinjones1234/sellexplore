@@ -1,16 +1,22 @@
 // src/app/(storefront)/[store]/p/[productSlug]/page.tsx
 //
 // Canonical public product detail page (`/p/{productSlug}` on the vendor's
-// subdomain). Uses an indexed lookup on (storeId, slug), falls back to
-// `product_slug_history` with a permanent redirect when a product was renamed,
-// and emits full Open Graph, canonical, and JSON-LD Product metadata.
+// subdomain). Uses tagged Data Cache queries for normal public traffic and
+// bypasses cache for verified owner `?preview=1` requests.
 
-import { cache } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
-import { prisma } from "@/src/lib/prisma";
-import { getCachedStoreShell } from "@/src/lib/data-fetchers";
+import {
+  getCachedStoreDesign,
+  getCachedStoreProductBySlug,
+  getCachedStoreProducts,
+  getCachedStoreShellBySlug,
+  getLiveDraftProductBySlug,
+  getLiveDraftStoreDesign,
+  isLiveDraftDesign,
+  type PublicStoreProduct,
+} from "@/src/lib/data-fetchers";
 import {
   flattenOptions,
   formatNaira,
@@ -37,107 +43,23 @@ interface ProductPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-interface DbProductForUI {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  price: { toString(): string };
-  discountPrice: { toString(): string } | null;
-  quantity: number;
-  availability: boolean;
-  category: { name: string } | null;
-  colors?: string[];
-  length?: string;
-  images?: { url: string; isThumbnail: boolean }[];
-  options?: { id: string; options: string[] }[];
-}
-
-const mapProductForUI = (dbProduct: DbProductForUI): Product => {
+const mapProductForUI = (dbProduct: PublicStoreProduct): Product => {
   return {
     id: dbProduct.id,
     slug: dbProduct.slug,
     name: dbProduct.name,
     description: dbProduct.description,
-    price: Number(dbProduct.price),
-    discount_price: dbProduct.discountPrice
-      ? Number(dbProduct.discountPrice)
-      : null,
+    price: dbProduct.price,
+    discount_price: dbProduct.discountPrice,
     quantity: dbProduct.quantity,
-    category: dbProduct.category,
-    colors: dbProduct.colors,
-    length: dbProduct.length,
-    images:
-      dbProduct.images?.map((img) => ({
-        image: img.url,
-        is_thumbnail: img.isThumbnail ?? false,
-      })) || [],
-    options: flattenOptions(dbProduct.options || []),
+    category: dbProduct.category ? { name: dbProduct.category.name } : null,
+    images: dbProduct.images.map((img) => ({
+      image: img.url,
+      is_thumbnail: img.isThumbnail ?? false,
+    })),
+    options: flattenOptions(dbProduct.options),
   };
 };
-
-const loadStoreProduct = cache(async (storeSlug: string, productSlug: string) => {
-  const store = await getCachedStoreShell(storeSlug);
-
-  if (!store) return { status: "not_found" as const };
-
-  const product = await prisma.product.findUnique({
-    where: {
-      storeId_slug: {
-        storeId: store.id,
-        slug: productSlug,
-      },
-    },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      description: true,
-      price: true,
-      discountPrice: true,
-      quantity: true,
-      availability: true,
-      images: {
-        orderBy: { order: "asc" },
-        select: { url: true, isThumbnail: true },
-      },
-      category: { select: { name: true, slug: true } },
-      options: { select: { id: true, options: true } },
-    },
-  });
-
-  if (product) {
-    return { status: "found" as const, store, product };
-  }
-
-  const history = await prisma.productSlugHistory.findUnique({
-    where: {
-      storeId_slug: {
-        storeId: store.id,
-        slug: productSlug,
-      },
-    },
-    select: {
-      product: {
-        select: {
-          slug: true,
-          availability: true,
-        },
-      },
-    },
-  });
-
-  if (history?.product) {
-    return {
-      status: "redirect" as const,
-      store,
-      targetSlug: history.product.slug,
-      available: history.product.availability,
-    };
-  }
-
-  return { status: "not_found" as const };
-});
 
 export async function generateMetadata({
   params,
@@ -145,26 +67,29 @@ export async function generateMetadata({
 }: ProductPageProps): Promise<Metadata> {
   const resolvedParams = await params;
   const resolvedSearchParams = await searchParams;
-  const result = await loadStoreProduct(
-    resolvedParams.store,
-    resolvedParams.productSlug,
+  const store = await getCachedStoreShellBySlug(resolvedParams.store);
+  if (!store) {
+    return { robots: { index: false, follow: false } };
+  }
+
+  const isDraftPreview = await isPreviewRequest(
+    store.id,
+    resolvedSearchParams?.preview,
   );
+  const result = isDraftPreview
+    ? await getLiveDraftProductBySlug(store.id, resolvedParams.productSlug)
+    : await getCachedStoreProductBySlug(store.id, resolvedParams.productSlug);
 
   if (result.status !== "found") {
     return { robots: { index: false, follow: false } };
   }
 
-  const { store, product } = result;
-  const isDraftPreview = await isPreviewRequest(
-    store,
-    resolvedSearchParams?.preview,
-  );
-
+  const { product } = result;
   if (!product.availability && !isDraftPreview) {
     return { robots: { index: false, follow: false } };
   }
 
-  const effectivePrice = Number(product.discountPrice ?? product.price);
+  const effectivePrice = product.discountPrice ?? product.price;
   const priceLabel = Number.isFinite(effectivePrice)
     ? formatNaira(effectivePrice)
     : "";
@@ -222,20 +147,29 @@ export default async function StoreProductPage({
   const storeSlug = resolvedParams.store;
   const currentProductSlug = resolvedParams.productSlug;
 
-  const result = await loadStoreProduct(storeSlug, currentProductSlug);
+  const store = await getCachedStoreShellBySlug(storeSlug);
+  if (!store) {
+    return notFound();
+  }
+
+  const isDraftPreview = await isPreviewRequest(
+    store.id,
+    resolvedSearchParams?.preview,
+  );
+
+  const result = isDraftPreview
+    ? await getLiveDraftProductBySlug(store.id, currentProductSlug)
+    : await getCachedStoreProductBySlug(store.id, currentProductSlug);
+
   if (result.status === "not_found") {
     return notFound();
   }
 
-  const { store } = result;
   if (result.status === "redirect") {
-    const [isDraftPreview, requestHeaders] = await Promise.all([
-      isPreviewRequest(store, resolvedSearchParams?.preview),
-      headers(),
-    ]);
     if (!result.available && !isDraftPreview) {
       return notFound();
     }
+    const requestHeaders = await headers();
     const basePath =
       requestHeaders.get("x-storefront-base-path") ?? `/${store.slug}`;
     const target = isDraftPreview
@@ -245,51 +179,39 @@ export default async function StoreProductPage({
   }
 
   const { product: productData } = result;
-
-  const [isDraftPreview, recommendedData] = await Promise.all([
-    isPreviewRequest(store, resolvedSearchParams?.preview),
-    prisma.product.findMany({
-      where: {
-        storeId: store.id,
-        id: { not: productData.id },
-        availability: true,
-      },
-      orderBy: { createdAt: "desc" },
-      take: 4,
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        description: true,
-        price: true,
-        discountPrice: true,
-        quantity: true,
-        availability: true,
-        images: {
-          orderBy: { order: "asc" },
-          select: { url: true, isThumbnail: true },
-        },
-        category: { select: { name: true } },
-        options: { select: { id: true, options: true } },
-      },
-    }),
-  ]);
-
   if (!productData.availability && !isDraftPreview) {
     return notFound();
   }
 
-  const detailPageLayout = store.configuration?.pages?.find(
-    (page) => page.route === "/product/[id]" || page.name === "Detail Page",
-  );
+  const [design, allStoreProducts] = await Promise.all([
+    isDraftPreview
+      ? getLiveDraftStoreDesign(store.id)
+      : getCachedStoreDesign(store.id),
+    getCachedStoreProducts(store.id),
+  ]);
 
-  const draftLayout = detailPageLayout?.draftLayout;
+  const recommendedData = allStoreProducts
+    .filter((p) => p.id !== productData.id && p.availability)
+    .slice(0, 4);
+
+  const draftDesign =
+    isDraftPreview && isLiveDraftDesign(design) ? design : null;
+  const detailPageLayout = draftDesign
+    ? draftDesign.pages.find(
+        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
+      )
+    : design.pages.find(
+        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
+      );
+
+  const draftLayout =
+    draftDesign && detailPageLayout && "draftLayout" in detailPageLayout
+      ? detailPageLayout.draftLayout
+      : undefined;
   const hasDraft =
     draftLayout &&
     typeof draftLayout === "object" &&
     Object.keys(draftLayout as object).length > 0;
-
-  const schemaVersion = store.configuration?.schemaVersion;
 
   const customLayout = migrateLayout(
     isDraftPreview
@@ -297,16 +219,16 @@ export default async function StoreProductPage({
         ? draftLayout
         : detailPageLayout?.layout || "{}"
       : detailPageLayout?.layout || "{}",
-    schemaVersion,
+    design.schemaVersion,
   );
 
   const formattedProductData = mapProductForUI(productData);
   const formattedRecommendedData = recommendedData.map(mapProductForUI);
 
   const activeTemplateId =
-    (isDraftPreview
-      ? store.configuration?.draftTemplateId || store.configuration?.templateId
-      : store.configuration?.templateId) || DEFAULT_TEMPLATE_ID;
+    (draftDesign
+      ? draftDesign.draftTemplateId || draftDesign.templateId
+      : design.templateId) || DEFAULT_TEMPLATE_ID;
   const Theme = await loadStorefrontTemplate(activeTemplateId);
   const DetailComponent = Theme.pages["product-detail"];
 
@@ -315,9 +237,7 @@ export default async function StoreProductPage({
   }
 
   const canonicalUrl = getProductCanonicalUrl(store.slug, productData.slug);
-  const effectivePrice = Number(
-    productData.discountPrice ?? productData.price,
-  );
+  const effectivePrice = productData.discountPrice ?? productData.price;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",

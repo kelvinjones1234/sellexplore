@@ -1,36 +1,48 @@
 // src/lib/preview.ts
-// Draft-preview support for the storefront. A seller can view their
-// unpublished draft at `/{storeSlug}?preview=1`, gated to the store owner's
-// session (mirrors the existing maintenance-mode owner preview). Non-owners
-// and requests without the flag always get the live storefront.
+// Draft-preview and maintenance-owner verification for the storefront.
+// Never relies on exposing `ownerId` inside cached public store objects.
 
 import { getServerAuthSession } from "@/src/lib/auth";
+import { prisma } from "@/src/lib/prisma";
 
-type StoreLike = {
-  ownerId: string;
-  configuration?: {
-    draftGlobalTemplate?: unknown;
-    draftNavigation?: unknown;
-    globalTemplate?: unknown;
-    navigation?: unknown;
-    pages?: {
-      route: string;
-      layout: unknown;
-      draftLayout?: unknown;
-      name: string;
-    }[];
-  } | null;
-};
+type StoreRef = string | { id: string } | null | undefined;
 
+function extractStoreId(storeOrId: StoreRef): string | null {
+  if (!storeOrId) return null;
+  if (typeof storeOrId === "string") return storeOrId;
+  return storeOrId.id || null;
+}
+
+/**
+ * Verifies whether the current authenticated session owns `storeOrId`.
+ */
+export async function isStoreOwner(storeOrId: StoreRef): Promise<boolean> {
+  const storeId = extractStoreId(storeOrId);
+  if (!storeId) return false;
+
+  const session = await getServerAuthSession();
+  if (!session?.user?.id) return false;
+  if (session.user.storeId && session.user.storeId === storeId) {
+    return true;
+  }
+
+  const owned = await prisma.store.findFirst({
+    where: { id: storeId, ownerId: session.user.id },
+    select: { id: true },
+  });
+  return Boolean(owned);
+}
+
+/**
+ * Returns true only when `?preview=1` (or `x-draft-preview: 1`) is present AND
+ * the caller has a verified owner session for the store.
+ */
 export async function isPreviewRequest(
-  storeData: StoreLike | null | undefined,
+  storeOrId: StoreRef,
   previewParam: string | string[] | undefined,
 ): Promise<boolean> {
   if (previewParam !== "1") return false;
-  if (!storeData) return false;
-
-  const session = await getServerAuthSession();
-  return Boolean(session?.user?.id && session.user.id === storeData.ownerId);
+  return isStoreOwner(storeOrId);
 }
 
 /** Pick the draft (preview) or live value for a storefront field. */

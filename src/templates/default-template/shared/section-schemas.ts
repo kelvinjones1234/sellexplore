@@ -359,6 +359,14 @@ export const SECTION_SCHEMAS: Record<string, SectionSchema> = {
     removable: true,
     reorderable: true,
     editableNodes: [
+      { id: "footer-1-brand", label: "Brand Name", kind: "heading" },
+      { id: "footer-1-desc", label: "Brand Description", kind: "text" },
+      { id: "footer-1-nav-heading", label: "Navigation Heading", kind: "heading" },
+      { id: "footer-1-contact-heading", label: "Contact Heading", kind: "heading" },
+      { id: "footer-1-email", label: "Email", kind: "text" },
+      { id: "footer-1-phone", label: "Phone", kind: "text" },
+      { id: "footer-1-address", label: "Address", kind: "text" },
+      { id: "footer-1-copyright", label: "Copyright Text", kind: "text" },
       {
         id: "footer-1-email-icon",
         label: "Email Icon",

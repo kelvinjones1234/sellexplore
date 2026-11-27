@@ -31,7 +31,11 @@ export async function getOrderStatsAction() {
     // Opportunistically release stock for this store's stale unpaid orders so
     // reservations never hold inventory indefinitely (the cron job covers all
     // stores; this is the belt-and-suspenders for the seller dashboard).
-    await abandonStaleOrders({ storeId, limit: 25 }).catch((error) => {
+    await abandonStaleOrders({
+      storeId,
+      limit: 25,
+      source: "action",
+    }).catch((error) => {
       console.error("opportunistic abandonment failed", error);
     });
 
@@ -306,7 +310,7 @@ export async function updateOrderStatusAction(
     const order = await transitionOrderStatus(
       orderId,
       status as (typeof ALLOWED_STATUSES)[number],
-      { storeId },
+      { storeId, source: "action" },
     );
 
     revalidatePath("/dashboard/order");
@@ -331,7 +335,7 @@ export async function refundOrderAction(orderId: string) {
 
     if (!existing) throw new Error("Order not found.");
 
-    await markOrderRefunded(orderId, { storeId });
+    await markOrderRefunded(orderId, { storeId, source: "action" });
 
     revalidatePath("/dashboard/order");
     revalidatePath(`/dashboard/order/${orderId}`);

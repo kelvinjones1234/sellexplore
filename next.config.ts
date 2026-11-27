@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone", // CRITICAL: Tells Next to bundle exactly what is needed for Docker
+  experimental: {
+    useCache: true,
+    // Work around Next.js 16 dev debug-channel reload loop in Firefox when SSR streams
+    // report navigation transferSize === 0 before response completion.
+    reactDebugChannel: false,
+  },
 
   // @react-pdf/renderer embeds its fonts at build time, so there is no runtime
   // font discovery to strip — unlike pdfkit. Keep it external to avoid bundling

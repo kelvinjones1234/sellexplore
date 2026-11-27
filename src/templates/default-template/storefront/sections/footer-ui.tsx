@@ -11,11 +11,15 @@ import {
   resolveSpatialStyles,
   resolveTextStyles,
   MobileLayoutStyles,
+  type LayoutShape,
 } from "@/src/storefront-core/layout-utils";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { DecoupledNode } from "@/src/storefront-core/decoupled-node";
 import { StorefrontIcon } from "@/src/storefront-core/storefront-icon";
-import { useScaledTextStyle } from "@/src/storefront-core/use-scaled-text-style";
+import {
+  useResolvedContent,
+  useScaledTextStyle,
+} from "@/src/storefront-core/use-scaled-text-style";
 
 /* =======================
    TYPES & DEFAULT PROPS
@@ -26,8 +30,7 @@ export interface FooterLink {
 }
 
 export interface FooterUIProps {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  layout?: any;
+  layout?: LayoutShape;
   storeSlug?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   footerProps?: Record<string, any>;
@@ -62,6 +65,20 @@ const DEFAULT_LINKS: FooterLink[] = [
   { label: "Recent Arrivals", url: "/categories/new-arrivals" },
   { label: "About", url: "/about" },
 ];
+
+function extractPlaceholderTextStyle(
+  style: React.CSSProperties,
+): React.CSSProperties {
+  return {
+    fontFamily: style.fontFamily,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    textTransform: style.textTransform,
+    lineHeight: style.lineHeight,
+    letterSpacing: style.letterSpacing,
+    fontSize: style.fontSize,
+  };
+}
 
 /* =======================
    MAIN PUBLIC COMPONENT
@@ -103,36 +120,156 @@ export default function FooterUI({
       ? secProps.copyrightText.trim()
       : "";
 
-  // Shared text styling object for reuse (content is passed as props, so this
-  // applies the saved text styles from the layout to the footer text nodes).
-  const textStyles = {
-    color: textColor || "#6b7280", // Default text-secondary equivalent
+  const resolvedBrand = useResolvedContent(layout, "footer-1-brand", brandName);
+  const resolvedDesc = useResolvedContent(layout, "footer-1-desc", description);
+  const resolvedNavHeading = useResolvedContent(
+    layout,
+    "footer-1-nav-heading",
+    "Navigation",
+  );
+  const resolvedContactHeading = useResolvedContent(
+    layout,
+    "footer-1-contact-heading",
+    "Contact",
+  );
+  const resolvedEmail = useResolvedContent(layout, "footer-1-email", email ?? "");
+  const resolvedPhone = useResolvedContent(layout, "footer-1-phone", phone ?? "");
+  const resolvedAddress = useResolvedContent(
+    layout,
+    "footer-1-address",
+    address ?? "",
+  );
+  const defaultCopyright = `© ${currentYear} ${resolvedBrand.replace("_", "")}. ${
+    customCopyright || "All rights reserved."
+  }`;
+  const resolvedCopyright = useResolvedContent(
+    layout,
+    "footer-1-copyright",
+    defaultCopyright,
+  );
+
+  // Shared legacy text/heading styles (used as fallback when per-node styles are unset)
+  const textStyles: React.CSSProperties = {
+    color: textColor || "#4b5563",
     fontFamily: textFontFamily || "var(--font-body, inherit)",
     ...resolveTextStyles(layout, "footer-1-text", undefined, {
       fontWeight: "normal",
     }),
   };
 
-  const { ref: brandRef, style: brandStyle } = useScaledTextStyle(
-    layout,
-    "footer-1-brand",
-    {
-      color: brandNameColor || "#111827", // text-primary equivalent
+  const legacyHeadingStyles: React.CSSProperties = {
+    color: headingColor || "#1f2937",
+    fontFamily: headingFontFamily || "var(--font-heading, inherit)",
+    ...resolveTextStyles(layout, "footer-1-heading", undefined, {
+      fontWeight: "600",
+    }),
+  };
+
+  const { ref: brandRef, style: brandStyle } =
+    useScaledTextStyle<HTMLHeadingElement>(layout, "footer-1-brand", {
+      color: brandNameColor || "#1f2937",
       fontFamily: brandNameFontFamily || "var(--font-heading, inherit)",
       ...resolveTextStyles(layout, "footer-1-brand", undefined, {
         fontWeight: "700",
       }),
       ...resolveSpatialStyles(layout, "footer-1-brand"),
-    },
-  );
-  const { ref: descRef, style: descStyle } = useScaledTextStyle(
-    layout,
-    "footer-1-desc",
-    {
+    });
+
+  const { ref: descRef, style: descStyle } =
+    useScaledTextStyle<HTMLParagraphElement>(layout, "footer-1-desc", {
       ...textStyles,
+      ...resolveTextStyles(layout, "footer-1-desc", undefined, {
+        fontWeight: "normal",
+      }),
       ...resolveSpatialStyles(layout, "footer-1-desc"),
+    });
+
+  const { ref: navHeadingRef, style: navHeadingStyle } =
+    useScaledTextStyle<HTMLHeadingElement>(layout, "footer-1-nav-heading", {
+      ...legacyHeadingStyles,
+      ...resolveTextStyles(layout, "footer-1-nav-heading", undefined, {
+        fontWeight: "600",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-nav-heading"),
+    });
+
+  const { ref: contactHeadingRef, style: contactHeadingStyle } =
+    useScaledTextStyle<HTMLHeadingElement>(
+      layout,
+      "footer-1-contact-heading",
+      {
+        ...legacyHeadingStyles,
+        ...resolveTextStyles(layout, "footer-1-contact-heading", undefined, {
+          fontWeight: "600",
+        }),
+        ...resolveSpatialStyles(layout, "footer-1-contact-heading"),
+      },
+    );
+
+  const { ref: emailRef, style: emailStyle } =
+    useScaledTextStyle<HTMLSpanElement>(layout, "footer-1-email", {
+      ...textStyles,
+      ...resolveTextStyles(layout, "footer-1-email", undefined, {
+        fontWeight: "normal",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-email"),
+    });
+
+  const { ref: phoneRef, style: phoneStyle } =
+    useScaledTextStyle<HTMLSpanElement>(layout, "footer-1-phone", {
+      ...textStyles,
+      ...resolveTextStyles(layout, "footer-1-phone", undefined, {
+        fontWeight: "normal",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-phone"),
+    });
+
+  const { ref: addressRef, style: addressStyle } =
+    useScaledTextStyle<HTMLSpanElement>(layout, "footer-1-address", {
+      ...textStyles,
+      ...resolveTextStyles(layout, "footer-1-address", undefined, {
+        fontWeight: "normal",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-address"),
+    });
+
+  const { ref: copyrightRef, style: copyrightStyle } =
+    useScaledTextStyle<HTMLParagraphElement>(layout, "footer-1-copyright", {
+      color: textColor || "#9ca3af",
+      fontFamily: textFontFamily || "var(--font-body, inherit)",
+      ...resolveTextStyles(layout, "footer-1-text"),
+      ...resolveTextStyles(layout, "footer-1-copyright", undefined, {
+        fontWeight: "normal",
+      }),
+      ...resolveSpatialStyles(layout, "footer-1-copyright"),
+    });
+
+  const contactItems = [
+    {
+      iconId: "footer-1-email-icon",
+      defaultIcon: "mail",
+      textId: "footer-1-email",
+      value: resolvedEmail,
+      ref: emailRef,
+      style: emailStyle,
     },
-  );
+    {
+      iconId: "footer-1-phone-icon",
+      defaultIcon: "phone",
+      textId: "footer-1-phone",
+      value: resolvedPhone,
+      ref: phoneRef,
+      style: phoneStyle,
+    },
+    {
+      iconId: "footer-1-address-icon",
+      defaultIcon: "map-pin",
+      textId: "footer-1-address",
+      value: resolvedAddress,
+      ref: addressRef,
+      style: addressStyle,
+    },
+  ] as const;
 
   return (
     <footer
@@ -157,17 +294,9 @@ export default function FooterUI({
               placeholder={
                 <h3
                   className="text-xl"
-                  style={{
-                    fontFamily: brandStyle.fontFamily,
-                    fontWeight: brandStyle.fontWeight,
-                    fontStyle: brandStyle.fontStyle,
-                    textTransform: brandStyle.textTransform,
-                    lineHeight: brandStyle.lineHeight,
-                    letterSpacing: brandStyle.letterSpacing,
-                    fontSize: brandStyle.fontSize,
-                  }}
+                  style={extractPlaceholderTextStyle(brandStyle)}
                 >
-                  {brandName || "\u00A0"}
+                  {resolvedBrand || "\u00A0"}
                 </h3>
               }
             >
@@ -185,7 +314,7 @@ export default function FooterUI({
                   margin: 0,
                 }}
               >
-                {brandName}
+                {resolvedBrand}
               </h3>
             </DecoupledNode>
             <DecoupledNode
@@ -194,17 +323,9 @@ export default function FooterUI({
               placeholder={
                 <p
                   className="text-sm leading-relaxed"
-                  style={{
-                    fontFamily: descStyle.fontFamily,
-                    fontWeight: descStyle.fontWeight,
-                    fontStyle: descStyle.fontStyle,
-                    textTransform: descStyle.textTransform,
-                    lineHeight: descStyle.lineHeight,
-                    letterSpacing: descStyle.letterSpacing,
-                    fontSize: descStyle.fontSize,
-                  }}
+                  style={extractPlaceholderTextStyle(descStyle)}
                 >
-                  {description || "\u00A0"}
+                  {resolvedDesc || "\u00A0"}
                 </p>
               }
             >
@@ -222,25 +343,42 @@ export default function FooterUI({
                   margin: 0,
                 }}
               >
-                {description}
+                {resolvedDesc}
               </p>
             </DecoupledNode>
           </div>
 
           {/* Column 2: Quick Links */}
           <div className="flex flex-col gap-4">
-            <h4
-              className="text-base"
-              style={{
-                color: headingColor || "#111827",
-                fontFamily: headingFontFamily || "var(--font-heading, inherit)",
-                ...resolveTextStyles(layout, "footer-1-heading", undefined, {
-                  fontWeight: "600",
-                }),
-              }}
+            <DecoupledNode
+              hidden={Boolean(layout?.isHidden?.["footer-1-nav-heading"])}
+              display="block"
+              placeholder={
+                <h4
+                  className="text-base"
+                  style={extractPlaceholderTextStyle(navHeadingStyle)}
+                >
+                  {resolvedNavHeading || "\u00A0"}
+                </h4>
+              }
             >
-              Navigation
-            </h4>
+              <h4
+                data-layout-node="footer-1-nav-heading"
+                ref={navHeadingRef}
+                className="text-base"
+                style={{
+                  ...navHeadingStyle,
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: navHeadingStyle.width ?? "100%",
+                  minHeight: navHeadingStyle.height,
+                  margin: 0,
+                }}
+              >
+                {resolvedNavHeading}
+              </h4>
+            </DecoupledNode>
             <ul className="flex flex-col gap-2 text-sm" style={textStyles}>
               {navLinks.map((link, idx) => (
                 <li
@@ -258,50 +396,78 @@ export default function FooterUI({
           {/* Column 3: Contact Details */}
           {showContact && (
             <div className="flex flex-col gap-4">
-              <h4
-                className="text-base"
-                style={{
-                  color: headingColor || "#111827",
-                  fontFamily:
-                    headingFontFamily || "var(--font-heading, inherit)",
-                  ...resolveTextStyles(layout, "footer-1-heading", undefined, {
-                    fontWeight: "600",
-                  }),
-                }}
+              <DecoupledNode
+                hidden={Boolean(layout?.isHidden?.["footer-1-contact-heading"])}
+                display="block"
+                placeholder={
+                  <h4
+                    className="text-base"
+                    style={extractPlaceholderTextStyle(contactHeadingStyle)}
+                  >
+                    {resolvedContactHeading || "\u00A0"}
+                  </h4>
+                }
               >
-                Contact
-              </h4>
+                <h4
+                  data-layout-node="footer-1-contact-heading"
+                  ref={contactHeadingRef}
+                  className="text-base"
+                  style={{
+                    ...contactHeadingStyle,
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: contactHeadingStyle.width ?? "100%",
+                    minHeight: contactHeadingStyle.height,
+                    margin: 0,
+                  }}
+                >
+                  {resolvedContactHeading}
+                </h4>
+              </DecoupledNode>
               <ul className="flex flex-col gap-3 text-sm" style={textStyles}>
-                {email && (
-                  <li className="flex items-center gap-2">
-                    <StorefrontIcon
-                      layout={layout}
-                      id="footer-1-email-icon"
-                      defaults={{ name: "mail", size: 16, padding: 0 }}
-                    />
-                    <span>{email}</span>
-                  </li>
-                )}
-                {phone && (
-                  <li className="flex items-center gap-2">
-                    <StorefrontIcon
-                      layout={layout}
-                      id="footer-1-phone-icon"
-                      defaults={{ name: "phone", size: 16, padding: 0 }}
-                    />
-                    <span>{phone}</span>
-                  </li>
-                )}
-                {address && (
-                  <li className="flex items-center gap-2">
-                    <StorefrontIcon
-                      layout={layout}
-                      id="footer-1-address-icon"
-                      defaults={{ name: "map-pin", size: 16, padding: 0 }}
-                    />
-                    <span>{address}</span>
-                  </li>
-                )}
+                {contactItems.map((item) => {
+                  const isHidden = Boolean(layout?.isHidden?.[item.textId]);
+                  if (!item.value.trim() || isHidden) return null;
+                  return (
+                    <li key={item.textId} className="flex items-center gap-2">
+                      <StorefrontIcon
+                        layout={layout}
+                        id={item.iconId}
+                        defaults={{ name: item.defaultIcon, size: 16, padding: 0 }}
+                      />
+                      <DecoupledNode
+                        display="block"
+                        wrapperClassName="min-w-0 flex-1"
+                        placeholder={
+                          <span
+                            className="block text-sm"
+                            style={extractPlaceholderTextStyle(item.style)}
+                          >
+                            {item.value || "\u00A0"}
+                          </span>
+                        }
+                      >
+                        <span
+                          data-layout-node={item.textId}
+                          ref={item.ref}
+                          className="block text-sm"
+                          style={{
+                            ...item.style,
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            width: item.style.width ?? "100%",
+                            minHeight: item.style.height,
+                            margin: 0,
+                          }}
+                        >
+                          {item.value}
+                        </span>
+                      </DecoupledNode>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -312,10 +478,35 @@ export default function FooterUI({
           className="flex flex-col sm:flex-row justify-between items-center pt-8 gap-4"
           style={{ borderTop: `1px solid ${resolvedBorder}` }}
         >
-          <p className="text-xs" style={{ ...textStyles, opacity: 0.8 }}>
-            © {currentYear} {brandName.replace("_", "")}.{" "}
-            {customCopyright || "All rights reserved."}
-          </p>
+          <DecoupledNode
+            hidden={Boolean(layout?.isHidden?.["footer-1-copyright"])}
+            display="inline-block"
+            placeholder={
+              <p
+                className="text-xs"
+                style={extractPlaceholderTextStyle(copyrightStyle)}
+              >
+                {resolvedCopyright || "\u00A0"}
+              </p>
+            }
+          >
+            <p
+              data-layout-node="footer-1-copyright"
+              ref={copyrightRef}
+              className="text-xs"
+              style={{
+                ...copyrightStyle,
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: copyrightStyle.width ?? "100%",
+                minHeight: copyrightStyle.height,
+                margin: 0,
+              }}
+            >
+              {resolvedCopyright}
+            </p>
+          </DecoupledNode>
 
           {/* Social Icons */}
           {showSocials && (
@@ -367,9 +558,12 @@ export default function FooterUI({
         ids={[
           "footer-1-brand",
           "footer-1-desc",
+          "footer-1-nav-heading",
+          "footer-1-contact-heading",
           "footer-1-email",
           "footer-1-phone",
           "footer-1-address",
+          "footer-1-copyright",
           "footer-1-email-icon",
           "footer-1-phone-icon",
           "footer-1-address-icon",

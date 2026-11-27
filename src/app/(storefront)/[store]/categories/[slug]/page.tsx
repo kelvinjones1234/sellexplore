@@ -1,14 +1,19 @@
 // src/app/(storefront)/[store]/categories/[slug]/page.tsx
 //
-// Public category collection page. The URL uses the category's public slug
-// (never the internal CUID). It resolves the category scoped to the store and
-// renders a themed product grid for just that category's products.
+// Public category collection page. Resolves the store shell, categories,
+// published design, and products from tagged Data Cache queries (bypassing cache
+// only on verified owner draft preview).
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { prisma } from "@/src/lib/prisma";
 import {
-  getCachedStoreShell,
+  getCachedStoreCategories,
+  getCachedStoreDesign,
+  getCachedStoreProducts,
+  getCachedStoreShellBySlug,
+  getLiveDraftStoreDesign,
+  getLiveDraftStoreProducts,
+  isLiveDraftDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
 import { UIProduct } from "@/src/storefront-core/catalog";
@@ -32,22 +37,18 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const resolvedParams = await params;
-  const storeData = await getCachedStoreShell(resolvedParams.store);
-  if (!storeData) return {};
+  const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
+  if (!storeShell) return {};
 
-  const category = await prisma.productCategory.findUnique({
-    where: {
-      storeId_slug: { storeId: storeData.id, slug: resolvedParams.slug },
-    },
-    select: { name: true, slug: true, description: true, image: true },
-  });
+  const categories = await getCachedStoreCategories(storeShell.id);
+  const category = categories.find((c) => c.slug === resolvedParams.slug);
   if (!category) return {};
 
-  const canonical = getCategoryCanonicalUrl(storeData.slug, category.slug);
-  const title = `${category.name} | ${storeData.store_name}`;
+  const canonical = getCategoryCanonicalUrl(storeShell.slug, category.slug);
+  const title = `${category.name} | ${storeShell.store_name}`;
   const description =
     category.description?.trim() ||
-    `Browse ${category.name} products from ${storeData.store_name} on SellExplore.`;
+    `Browse ${category.name} products from ${storeShell.store_name} on SellExplore.`;
 
   return {
     title,
@@ -55,7 +56,7 @@ export async function generateMetadata({
     alternates: {
       canonical,
     },
-    robots: storeData.maintenanceMode
+    robots: storeShell.maintenanceMode
       ? { index: false, follow: false }
       : { index: true, follow: true },
     openGraph: {
@@ -75,89 +76,64 @@ export default async function StoreCategoryPage({
   const subdomain = resolvedParams.store;
   const categorySlug = resolvedParams.slug;
 
-  const storeData = await getCachedStoreShell(subdomain);
-  if (!storeData) notFound();
+  const storeShell = await getCachedStoreShellBySlug(subdomain);
+  if (!storeShell) notFound();
 
-  // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
-  // layout instead of the live one.
   const resolvedSearchParams = await searchParams;
-  const [isDraftPreview, category] = await Promise.all([
-    isPreviewRequest(storeData, resolvedSearchParams?.preview),
-    prisma.productCategory.findUnique({
-      where: {
-        storeId_slug: { storeId: storeData.id, slug: categorySlug },
-      },
-      select: { id: true, name: true, slug: true, description: true, image: true },
-    }),
+  const isDraftPreview = await isPreviewRequest(
+    storeShell.id,
+    resolvedSearchParams?.preview,
+  );
+
+  const [design, categories, products] = await Promise.all([
+    isDraftPreview
+      ? getLiveDraftStoreDesign(storeShell.id)
+      : getCachedStoreDesign(storeShell.id),
+    getCachedStoreCategories(storeShell.id),
+    isDraftPreview
+      ? getLiveDraftStoreProducts(storeShell.id)
+      : getCachedStoreProducts(storeShell.id),
   ]);
 
+  const category = categories.find((c) => c.slug === categorySlug);
   if (!category) notFound();
 
-  const rawCategoryProducts = await prisma.product.findMany({
-    where: {
-      storeId: storeData.id,
-      categoryId: category.id,
-      ...(isDraftPreview ? {} : { availability: true }),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      price: true,
-      discountPrice: true,
-      categoryId: true,
-      quantity: true,
-      availability: true,
-      images: {
-        orderBy: { order: "asc" },
-        select: { url: true, isThumbnail: true },
-      },
-    },
-  });
+  const categoryProducts: UIProduct[] = products
+    .filter((p) => p.categoryId === category.id)
+    .map((p) => {
+      const thumb =
+        p.images.find((img) => img.isThumbnail)?.url ?? p.images[0]?.url ?? null;
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        price: p.price,
+        discount_price: p.discountPrice,
+        image: thumb,
+        category: category.name,
+        categoryId: p.categoryId,
+        quantity: p.quantity,
+        available: p.availability,
+        incoming: "all",
+      };
+    });
 
-  const categoryProducts: UIProduct[] = rawCategoryProducts.map((p) => {
-    const thumb =
-      p.images.find((img) => img.isThumbnail)?.url ?? p.images[0]?.url ?? null;
-    return {
-      id: p.id,
-      slug: p.slug,
-      name: p.name,
-      price: Number(p.price),
-      discount_price: p.discountPrice != null ? Number(p.discountPrice) : null,
-      image: thumb,
-      category: category.name,
-      categoryId: p.categoryId,
-      quantity: p.quantity,
-      available: p.availability,
-      incoming: "all",
-    };
-  });
-
-  // Pull the theme + the layout saved for the category route if one exists.
-  interface StoredConfig {
-    templateId?: string | null;
-    draftTemplateId?: string | null;
-    schemaVersion?: number;
-    pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
-  }
-
-  const config = (storeData.configuration ?? {}) as unknown as StoredConfig;
+  const draftDesign =
+    isDraftPreview && isLiveDraftDesign(design) ? design : null;
   const activeTemplateId =
-    (isDraftPreview
-      ? config?.draftTemplateId || config?.templateId
-      : config?.templateId) || DEFAULT_TEMPLATE_ID;
+    (draftDesign
+      ? draftDesign.draftTemplateId || draftDesign.templateId
+      : design.templateId) || DEFAULT_TEMPLATE_ID;
 
-  const categoryPageData = config?.pages?.find(
-    (page) => page.route === "/categories/[slug]",
-  );
+  const categoryPageData = draftDesign
+    ? draftDesign.pages.find((page) => page.route === "/categories/[slug]")
+    : design.pages.find((page) => page.route === "/categories/[slug]");
   const liveLayout = categoryPageData?.layout || null;
   const customLayout = migrateLayout(
-    isDraftPreview
-      ? pickDraftOrLive(categoryPageData?.draftLayout, liveLayout)
+    draftDesign && categoryPageData && "draftLayout" in categoryPageData
+      ? pickDraftOrLive(categoryPageData.draftLayout, liveLayout)
       : liveLayout,
-    config?.schemaVersion,
+    design.schemaVersion,
   );
 
   const Theme = await loadStorefrontTemplate(activeTemplateId);
@@ -167,7 +143,10 @@ export default async function StoreCategoryPage({
     notFound();
   }
 
-  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+  const safeStoreData = serializePublicStore(
+    { shell: storeShell, design, categories },
+    { isDraftPreview },
+  );
 
   return (
     <CategoryDetailComponent

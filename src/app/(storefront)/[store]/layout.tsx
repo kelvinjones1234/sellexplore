@@ -9,17 +9,26 @@ import {
 } from "@/src/storefront-core/layout-utils";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { getServerAuthSession } from "@/src/lib/auth";
 import {
   buildGoogleFontsHref,
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { getCachedStoreShell } from "@/src/lib/data-fetchers";
+import {
+  getCachedStoreDesign,
+  getCachedStoreShellBySlug,
+  getLiveDraftStoreDesign,
+  isLiveDraftDesign,
+} from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/storefront-core/quick-view-context";
 import { CartDrawerProvider } from "@/src/storefront-core/cart-drawer-context";
-import { isPreviewRequest, pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
+import {
+  isPreviewRequest,
+  isStoreOwner,
+  pickDraftOrLive,
+  pickDraftOrLiveArray,
+} from "@/src/lib/preview";
 import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
@@ -50,13 +59,13 @@ export async function generateMetadata({
   params,
 }: StoreLayoutProps): Promise<Metadata> {
   const { store } = await params;
-  const storeData = await getCachedStoreShell(store);
-  if (!storeData) return {};
+  const storeShell = await getCachedStoreShellBySlug(store);
+  if (!storeShell) return {};
 
-  const name = storeData.store_name || store;
+  const name = storeShell.store_name || store;
   const description =
-    storeData.description || `Shop ${name} on SellExplore.`;
-  const canonical = getStoreCanonicalUrl(storeData.slug);
+    storeShell.description || `Shop ${name} on SellExplore.`;
+  const canonical = getStoreCanonicalUrl(storeShell.slug);
 
   return {
     title: name,
@@ -64,14 +73,14 @@ export async function generateMetadata({
     alternates: {
       canonical,
     },
-    robots: storeData.maintenanceMode
+    robots: storeShell.maintenanceMode
       ? { index: false, follow: false }
       : { index: true, follow: true },
     openGraph: {
       title: name,
       description,
       url: canonical,
-      images: storeData.logo ? [{ url: storeData.logo }] : [],
+      images: storeShell.logo ? [{ url: storeShell.logo }] : [],
     },
   };
 }
@@ -81,58 +90,53 @@ export default async function PublicStoreLayout({
   params,
 }: StoreLayoutProps) {
   const resolvedParams = await params;
-  const storeData = await getCachedStoreShell(resolvedParams.store);
+  const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
 
-  if (!storeData) notFound();
+  if (!storeShell) notFound();
 
-  // Draft preview: ?preview=1 lets the owner (and only the owner) inspect the
-  // unpublished draft — draft theme + navigation — instead of the live ones.
-  // The query string is surfaced here via a header set by src/proxy.ts because
-  // Next.js does not pass searchParams to layouts.
   const requestHeaders = await headers();
   const basePath =
     requestHeaders.get("x-storefront-base-path") ?? `/${resolvedParams.store}`;
-  const isDraftPreview = await isPreviewRequest(
-    storeData,
-    requestHeaders.get("x-draft-preview") ?? undefined,
-  );
 
-  const config = (storeData.configuration ?? {}) as {
-    draftGlobalTemplate?: unknown;
-    draftNavigation?: unknown;
-    globalTemplate?: unknown;
-    navigation?: unknown;
-    templateId?: string | null;
-    draftTemplateId?: string | null;
-    schemaVersion?: number;
-  };
+  const [isDraftPreview, isOwnerPreview] = await Promise.all([
+    isPreviewRequest(storeShell.id, requestHeaders.get("x-draft-preview") ?? undefined),
+    storeShell.maintenanceMode ? isStoreOwner(storeShell.id) : Promise.resolve(false),
+  ]);
 
-  const schemaVersion = config.schemaVersion;
+  const design = isDraftPreview
+    ? await getLiveDraftStoreDesign(storeShell.id)
+    : await getCachedStoreDesign(storeShell.id);
+
+  const schemaVersion = design.schemaVersion;
+  const draftDesign =
+    isDraftPreview && isLiveDraftDesign(design) ? design : null;
 
   const globalTemplate = migrateGlobalTemplate(
-    isDraftPreview
-      ? pickDraftOrLive(config.draftGlobalTemplate, config.globalTemplate ?? {})
-      : config.globalTemplate ?? {},
+    draftDesign
+      ? pickDraftOrLive(draftDesign.draftGlobalTemplate, draftDesign.globalTemplate ?? {})
+      : (design.globalTemplate ?? {}),
     schemaVersion,
   ) as GlobalTemplate;
+
   const activeTemplateId =
-    (isDraftPreview
-      ? config.draftTemplateId || config.templateId
-      : config.templateId) || DEFAULT_TEMPLATE_ID;
+    (draftDesign
+      ? draftDesign.draftTemplateId || draftDesign.templateId
+      : design.templateId) || DEFAULT_TEMPLATE_ID;
 
   const storedNav = migrateNavigation(
-    (isDraftPreview
+    (draftDesign
       ? pickDraftOrLiveArray(
-          config.draftNavigation as { label: string; href: string }[] | undefined,
-          Array.isArray(config.navigation)
-            ? (config.navigation as { label: string; href: string }[])
+          draftDesign.draftNavigation as { label: string; href: string }[] | undefined,
+          Array.isArray(draftDesign.navigation)
+            ? (draftDesign.navigation as { label: string; href: string }[])
             : [],
         )
-      : Array.isArray(config.navigation)
-        ? (config.navigation as { label: string; href: string }[])
+      : Array.isArray(design.navigation)
+        ? (design.navigation as { label: string; href: string }[])
         : []) as NavItem[],
     schemaVersion,
   );
+
   const navItems =
     storedNav.length > 0
       ? storedNav
@@ -153,25 +157,16 @@ export default async function PublicStoreLayout({
     "--navbar-height": resolveNavbarHeight(globalTemplate.navbarHeight),
   } as React.CSSProperties;
 
-  // Maintenance mode: visitors get a branded "offline" page; the store owner
-  // (logged-in session matching the store's ownerId) can still preview the
-  // storefront with a notice bar so they can verify changes before going live.
-  let isOwnerPreview = false;
-  if (storeData.maintenanceMode) {
-    const session = await getServerAuthSession();
-    isOwnerPreview = !!session?.user?.id && session.user.id === storeData.ownerId;
-
-    if (!isOwnerPreview) {
-      return (
-        <MaintenancePage
-          storeName={storeData.store_name}
-          logo={storeData.logo}
-          contactEmail={storeData.contactEmail}
-          phone={storeData.phone}
-          themeStyles={themeStyles as Record<string, string>}
-        />
-      );
-    }
+  if (storeShell.maintenanceMode && !isOwnerPreview) {
+    return (
+      <MaintenancePage
+        storeName={storeShell.store_name}
+        logo={storeShell.logo}
+        contactEmail={storeShell.contactEmail}
+        phone={storeShell.phone}
+        themeStyles={themeStyles as Record<string, string>}
+      />
+    );
   }
 
   const hasPreviewBanner = isOwnerPreview || isDraftPreview;
@@ -250,8 +245,8 @@ export default async function PublicStoreLayout({
         <QuickViewProvider>
           <CartDrawerProvider storeSlug={resolvedParams.store}>
             <LayoutWrapper
-              storeName={storeData.store_name || "My Store"}
-              logoUrl={storeData.logo || undefined}
+              storeName={storeShell.store_name || "My Store"}
+              logoUrl={storeShell.logo || undefined}
               navItems={navItems}
             >
               {children}

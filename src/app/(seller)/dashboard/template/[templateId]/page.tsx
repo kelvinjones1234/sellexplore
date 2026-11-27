@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
-import { prisma } from "@/src/lib/prisma";
 import Templatebuilder from "@/src/builder/template-builder";
 // 1. Import your database fetch action (adjust path if necessary)
 import { getStoreDesignAction } from "@/src/actions/template.actions";
-import { getStoreForBuilder } from "@/src/lib/data-fetchers";
+import {
+  getCachedPlatformTemplates,
+  getStoreForBuilder,
+} from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
@@ -50,24 +52,17 @@ export default async function TemplatePage({
 
   const storeId = userStore.id;
 
-  // 3. Resolve the clicked template, active templates, and design in parallel.
-  const [template, activeDbTemplates, rawInitialData] = await Promise.all([
-    prisma.template.findFirst({
-      where: { OR: [{ id: templateId }, { slug: templateId }] },
-      select: { slug: true, name: true, isActive: true },
-    }),
-    prisma.template.findMany({
-      where: { isActive: true },
-      select: { slug: true },
-    }),
+  // 3. Resolve the clicked template from cached platform templates + fetch store design in parallel.
+  const [activeDbTemplates, rawInitialData] = await Promise.all([
+    getCachedPlatformTemplates(),
     getStoreDesignAction(storeId, "/"),
   ]);
 
-  if (
-    !template ||
-    !template.isActive ||
-    !isRegisteredTemplate(template.slug)
-  ) {
+  const template = activeDbTemplates.find(
+    (t) => t.id === templateId || t.slug === templateId,
+  );
+
+  if (!template || !isRegisteredTemplate(template.slug)) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center">
         <div className="max-w-md space-y-3">

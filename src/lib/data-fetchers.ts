@@ -1,44 +1,46 @@
 // src/lib/data-fetchers.ts
-import { cache } from "react";
+// Focused storefront data access layer:
+// - Public traffic reads from `@/src/lib/cache/queries` (tagged, zero cookies/auth).
+// - Authenticated owner `?preview=1` traffic bypasses the Data Cache and loads
+//   live draft designs/products directly from Prisma.
+// - Seller dashboard builder uses `getStoreForBuilder` (uncached).
+
 import { prisma } from "@/src/lib/prisma";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
-import { pickDraftOrLive, pickDraftOrLiveArray } from "@/src/lib/preview";
 import type { StorefrontStoreData } from "@/src/templates/template.types";
+import type {
+  CachedProductDetailResult,
+  PublicStoreCategory,
+  PublicStoreDesign,
+  PublicStoreProduct,
+  PublicStoreShell,
+} from "@/src/lib/cache/queries";
 
-const STORE_SHELL_SELECT = {
-  id: true,
-  slug: true,
-  store_name: true,
-  description: true,
-  logo: true,
-  phone: true,
-  contactEmail: true,
-  address: true,
-  socialLinks: true,
-  ownerId: true,
-  maintenanceMode: true,
-  configuration: {
-    select: {
-      templateId: true,
-      draftTemplateId: true,
-      schemaVersion: true,
-      globalTemplate: true,
-      navigation: true,
-      draftGlobalTemplate: true,
-      draftNavigation: true,
-      pages: {
-        select: {
-          route: true,
-          name: true,
-          layout: true,
-          draftLayout: true,
-        },
-      },
-    },
-  },
-} as const;
+export {
+  getCachedStoreShellBySlug,
+  getCachedStoreDesign,
+  getCachedStoreProducts,
+  getCachedStoreProductBySlug,
+  getCachedStoreCategories,
+  getCachedStoreDeliveryAreas,
+  getCachedExploreFeed,
+  getCachedExploreFallback,
+  getCachedExploreAllStores,
+  getCachedExploreStoresByNiche,
+  getCachedPlatformTemplates,
+} from "@/src/lib/cache/queries";
 
-const STORE_PRODUCT_SELECT = {
+export type {
+  PublicStoreShell,
+  PublicStoreDesign,
+  PublicStoreProduct,
+  PublicStoreCategory,
+  PublicDeliveryArea,
+  CachedProductDetailResult,
+  CachedPlatformTemplate,
+} from "@/src/lib/cache/queries";
+
+const BUILDER_PRODUCT_SELECT = {
   id: true,
   slug: true,
   name: true,
@@ -60,11 +62,11 @@ const STORE_PRODUCT_SELECT = {
     select: { id: true, name: true, slug: true },
   },
   options: {
-    select: { id: true },
+    select: { id: true, options: true },
   },
 } as const;
 
-const STORE_CATEGORY_SELECT = {
+const BUILDER_CATEGORY_SELECT = {
   id: true,
   name: true,
   slug: true,
@@ -72,50 +74,202 @@ const STORE_CATEGORY_SELECT = {
   image: true,
 } as const;
 
+export interface LiveDraftDesign extends PublicStoreDesign {
+  draftTemplateId: string | null;
+  draftGlobalTemplate: unknown;
+  draftNavigation: unknown;
+  pages: {
+    route: string;
+    name: string;
+    layout: unknown;
+    draftLayout: unknown;
+    schemaVersion: number;
+  }[];
+}
+
+export function isLiveDraftDesign(
+  design: PublicStoreDesign | LiveDraftDesign,
+): design is LiveDraftDesign {
+  return "draftTemplateId" in design;
+}
+
 /**
- * Lightweight request-memoized storefront shell lookup strictly by public `slug`.
- * Does NOT fetch catalog products/categories and does NOT swallow DB outages as 404.
+ * Uncached live draft design loader used strictly when owner `?preview=1` is verified.
  */
-export const getCachedStoreShell = cache(async (slug: string) => {
-  if (!slug || typeof slug !== "string") return null;
-  return prisma.store.findUnique({
-    where: { slug },
-    select: STORE_SHELL_SELECT,
+export async function getLiveDraftStoreDesign(
+  storeId: string,
+): Promise<LiveDraftDesign> {
+  const config = await prisma.storeConfiguration.findUnique({
+    where: { storeId },
+    select: {
+      templateId: true,
+      draftTemplateId: true,
+      schemaVersion: true,
+      globalTemplate: true,
+      navigation: true,
+      draftGlobalTemplate: true,
+      draftNavigation: true,
+      pages: {
+        select: {
+          route: true,
+          name: true,
+          layout: true,
+          draftLayout: true,
+          schemaVersion: true,
+        },
+      },
+    },
   });
-});
 
-/**
- * Request-memoized storefront shell + available catalog lookup strictly by public `slug`.
- */
-export const getCachedStoreCatalog = cache(async (slug: string) => {
-  const shell = await getCachedStoreShell(slug);
-  if (!shell) return null;
-
-  const [products, categories] = await Promise.all([
-    prisma.product.findMany({
-      where: { storeId: shell.id, availability: true },
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      select: STORE_PRODUCT_SELECT,
-    }),
-    prisma.productCategory.findMany({
-      where: { storeId: shell.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      select: STORE_CATEGORY_SELECT,
-    }),
-  ]);
+  if (!config) {
+    return {
+      templateId: null,
+      draftTemplateId: null,
+      schemaVersion: 1,
+      globalTemplate: {},
+      navigation: [],
+      draftGlobalTemplate: {},
+      draftNavigation: [],
+      pages: [],
+    };
+  }
 
   return {
-    ...shell,
-    products,
-    categories,
+    templateId: config.templateId ?? null,
+    draftTemplateId: config.draftTemplateId ?? null,
+    schemaVersion: config.schemaVersion,
+    globalTemplate: config.globalTemplate ?? {},
+    navigation: config.navigation ?? [],
+    draftGlobalTemplate: config.draftGlobalTemplate ?? {},
+    draftNavigation: config.draftNavigation ?? [],
+    pages: config.pages.map((p) => ({
+      route: p.route,
+      name: p.name,
+      layout: p.layout ?? {},
+      draftLayout: p.draftLayout ?? {},
+      schemaVersion: p.schemaVersion,
+    })),
   };
-});
+}
 
 /**
- * Authenticated seller builder fetch scoped by `ownerId`. Replaces the legacy
- * triple store fetch on `/dashboard/template/[templateId]`.
+ * Uncached product list used strictly when owner `?preview=1` is verified
+ * so sellers can preview unavailable/draft items.
+ */
+export async function getLiveDraftStoreProducts(
+  storeId: string,
+): Promise<PublicStoreProduct[]> {
+  const products = await prisma.product.findMany({
+    where: { storeId },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: BUILDER_PRODUCT_SELECT,
+  });
+
+  return products.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    description: p.description ?? null,
+    price: Number(p.price.toString()),
+    discountPrice:
+      p.discountPrice != null ? Number(p.discountPrice.toString()) : null,
+    quantity: p.quantity,
+    availability: p.availability,
+    featured: Boolean(p.featured),
+    hotDeal: Boolean(p.hotDeal),
+    recent: Boolean(p.recent),
+    categoryId: p.categoryId,
+    createdAt: p.createdAt.toISOString(),
+    images: p.images.map((img) => ({
+      id: img.id,
+      url: img.url,
+      isThumbnail: Boolean(img.isThumbnail),
+      order: img.order,
+    })),
+    category: p.category
+      ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
+      : null,
+    options: p.options.map((opt) => ({
+      id: opt.id,
+      options: [...opt.options],
+    })),
+  }));
+}
+
+/**
+ * Uncached product detail loader used strictly when owner `?preview=1` is verified.
+ */
+export async function getLiveDraftProductBySlug(
+  storeId: string,
+  productSlug: string,
+): Promise<CachedProductDetailResult> {
+  const product = await prisma.product.findUnique({
+    where: { storeId_slug: { storeId, slug: productSlug } },
+    select: BUILDER_PRODUCT_SELECT,
+  });
+
+  if (product) {
+    return {
+      status: "found",
+      product: {
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        description: product.description ?? null,
+        price: Number(product.price.toString()),
+        discountPrice:
+          product.discountPrice != null
+            ? Number(product.discountPrice.toString())
+            : null,
+        quantity: product.quantity,
+        availability: product.availability,
+        featured: Boolean(product.featured),
+        hotDeal: Boolean(product.hotDeal),
+        recent: Boolean(product.recent),
+        categoryId: product.categoryId,
+        createdAt: product.createdAt.toISOString(),
+        images: product.images.map((img) => ({
+          id: img.id,
+          url: img.url,
+          isThumbnail: Boolean(img.isThumbnail),
+          order: img.order,
+        })),
+        category: product.category
+          ? {
+              id: product.category.id,
+              name: product.category.name,
+              slug: product.category.slug,
+            }
+          : null,
+        options: product.options.map((opt) => ({
+          id: opt.id,
+          options: [...opt.options],
+        })),
+      },
+    };
+  }
+
+  const history = await prisma.productSlugHistory.findUnique({
+    where: { storeId_slug: { storeId, slug: productSlug } },
+    select: {
+      product: { select: { slug: true, availability: true } },
+    },
+  });
+
+  if (history?.product) {
+    return {
+      status: "redirect",
+      targetSlug: history.product.slug,
+      available: history.product.availability,
+    };
+  }
+
+  return { status: "not_found" };
+}
+
+/**
+ * Authenticated seller builder fetch scoped by `ownerId`. Uncached.
  */
 export async function getStoreForBuilder(
   ownerId: string,
@@ -134,12 +288,12 @@ export async function getStoreForBuilder(
     products: {
       orderBy: { createdAt: "desc" as const },
       take: 200,
-      select: STORE_PRODUCT_SELECT,
+      select: BUILDER_PRODUCT_SELECT,
     },
     categories: {
       orderBy: { createdAt: "desc" as const },
       take: 100,
-      select: STORE_CATEGORY_SELECT,
+      select: BUILDER_CATEGORY_SELECT,
     },
   } as const;
 
@@ -158,155 +312,123 @@ export async function getStoreForBuilder(
   });
 }
 
-type SerializableStoreInput = {
-  id: string;
-  slug: string;
-  store_name: string;
-  description?: string | null;
-  logo?: string | null;
-  phone?: string | null;
-  contactEmail?: string | null;
-  address?: string | null;
-  socialLinks?: unknown;
-  maintenanceMode?: boolean;
-  configuration?: {
-    templateId?: string | null;
-    draftTemplateId?: string | null;
-    schemaVersion?: number;
-    globalTemplate?: unknown;
-    navigation?: unknown;
-    draftGlobalTemplate?: unknown;
-    draftNavigation?: unknown;
-  } | null;
-  products?: Array<{
-    id: string;
-    slug?: string | null;
-    name: string;
-    description?: string | null;
-    price?: { toString(): string } | number | null;
-    discountPrice?: { toString(): string } | number | null;
-    quantity?: number;
-    availability?: boolean;
-    featured?: boolean;
-    hotDeal?: boolean;
-    recent?: boolean;
-    categoryId?: string | null;
-    createdAt?: Date | string;
-    images?: Array<{ id?: string; url: string; isThumbnail: boolean; order?: number }>;
-    category?: { id?: string; name: string; slug?: string | null } | null;
-    options?: Array<{ id?: string }>;
-  }>;
-  categories?: Array<{
-    id: string;
-    name: string;
-    slug?: string | null;
-    description?: string | null;
-    image?: string | null;
-  }>;
-};
-
 /**
- * Strips sensitive owner/internal fields, unpublished draft payloads (when not in
- * owner preview), unavailable products, and Prisma.Decimal instances before passing
- * store data across the RSC -> Client boundary.
+ * Builds a clean, leak-free `StorefrontStoreData` payload for RSC -> Client props
+ * from split public shell, resolved design, and optional catalog collections.
  */
 export function serializePublicStore(
-  store: SerializableStoreInput,
+  input: {
+    shell: PublicStoreShell;
+    design?: PublicStoreDesign | LiveDraftDesign | null;
+    products?: PublicStoreProduct[];
+    categories?: PublicStoreCategory[];
+  },
   options: { isDraftPreview: boolean },
 ): StorefrontStoreData {
+  const { shell, design, products, categories } = input;
   const { isDraftPreview } = options;
-  const config = store.configuration;
-  const schemaVersion = config?.schemaVersion;
 
-  const resolvedGlobalTemplate = config
-    ? migrateGlobalTemplate(
-        isDraftPreview
-          ? pickDraftOrLive(config.draftGlobalTemplate, config.globalTemplate ?? {})
-          : (config.globalTemplate ?? {}),
-        schemaVersion,
-      )
-    : undefined;
+  let configuration: StorefrontStoreData["configuration"] = null;
+  if (design) {
+    const schemaVersion = design.schemaVersion;
+    const isLiveDraftDesign =
+      isDraftPreview && "draftTemplateId" in design;
 
-  const liveNav = Array.isArray(config?.navigation)
-    ? (config.navigation as { label: string; href: string }[])
-    : [];
-  const draftNav = Array.isArray(config?.draftNavigation)
-    ? (config.draftNavigation as { label: string; href: string }[])
-    : undefined;
+    const activeTemplateId =
+      (isLiveDraftDesign
+        ? design.draftTemplateId || design.templateId
+        : design.templateId) ?? null;
 
-  const resolvedNavigation = config
-    ? migrateNavigation(
-        isDraftPreview ? pickDraftOrLiveArray(draftNav, liveNav) : liveNav,
-        schemaVersion,
-      )
-    : undefined;
+    const liveGlobal = design.globalTemplate ?? {};
+    const draftGlobal =
+      isLiveDraftDesign && "draftGlobalTemplate" in design
+        ? design.draftGlobalTemplate
+        : undefined;
+    const hasNonEmptyDraftGlobal =
+      draftGlobal &&
+      typeof draftGlobal === "object" &&
+      !Array.isArray(draftGlobal) &&
+      Object.keys(draftGlobal as object).length > 0;
 
-  const activeTemplateId =
-    (isDraftPreview
-      ? config?.draftTemplateId || config?.templateId
-      : config?.templateId) ?? null;
+    const resolvedGlobalTemplate = migrateGlobalTemplate(
+      isLiveDraftDesign && hasNonEmptyDraftGlobal ? draftGlobal : liveGlobal,
+      schemaVersion,
+    );
 
-  const safeProducts = Array.isArray(store.products)
-    ? store.products
+    const liveNav = Array.isArray(design.navigation)
+      ? (design.navigation as { label: string; href: string }[])
+      : [];
+    const draftNav =
+      isLiveDraftDesign &&
+      "draftNavigation" in design &&
+      Array.isArray(design.draftNavigation) &&
+      design.draftNavigation.length > 0
+        ? (design.draftNavigation as { label: string; href: string }[])
+        : undefined;
+
+    const resolvedNavigation = migrateNavigation(
+      draftNav ?? liveNav,
+      schemaVersion,
+    );
+
+    configuration = {
+      templateId: activeTemplateId,
+      schemaVersion,
+      globalTemplate: resolvedGlobalTemplate,
+      navigation: resolvedNavigation,
+    };
+  }
+
+  const safeProducts = Array.isArray(products)
+    ? products
         .filter((p) => isDraftPreview || p.availability !== false)
         .map((p) => ({
           id: p.id,
-          slug: p.slug ?? "",
+          slug: p.slug,
           name: p.name,
-          description: p.description ?? null,
-          price: p.price != null ? Number(p.price.toString()) : 0,
-          discountPrice:
-            p.discountPrice != null ? Number(p.discountPrice.toString()) : null,
-          quantity: p.quantity ?? 0,
-          availability: p.availability ?? true,
-          featured: Boolean(p.featured),
-          hotDeal: Boolean(p.hotDeal),
-          recent: Boolean(p.recent),
-          categoryId: p.categoryId ?? "",
-          createdAt:
-            p.createdAt instanceof Date
-              ? p.createdAt.toISOString()
-              : (p.createdAt ?? ""),
-          images: (p.images ?? []).map((img) => ({
+          description: p.description,
+          price: p.price,
+          discountPrice: p.discountPrice,
+          quantity: p.quantity,
+          availability: p.availability,
+          featured: p.featured,
+          hotDeal: p.hotDeal,
+          recent: p.recent,
+          categoryId: p.categoryId,
+          createdAt: p.createdAt,
+          images: p.images.map((img) => ({
             url: img.url,
-            isThumbnail: Boolean(img.isThumbnail),
+            isThumbnail: img.isThumbnail,
           })),
           category: p.category
-            ? { id: p.category.id, name: p.category.name, slug: p.category.slug ?? null }
+            ? { id: p.category.id, name: p.category.name, slug: p.category.slug }
             : null,
-          options: (p.options ?? []).map((o) => ({ id: o.id ?? "" })),
+          options: p.options.map((o) => ({ id: o.id })),
         }))
     : undefined;
 
-  const safeCategories = Array.isArray(store.categories)
-    ? store.categories.map((c) => ({
+  const safeCategories = Array.isArray(categories)
+    ? categories.map((c) => ({
         id: c.id,
         name: c.name,
-        slug: c.slug ?? null,
-        description: c.description ?? null,
-        image: c.image ?? null,
+        slug: c.slug,
+        description: c.description,
+        image: c.image,
       }))
     : undefined;
 
   return {
-    id: store.id,
-    slug: store.slug,
-    store_name: store.store_name,
-    description: store.description ?? null,
-    logo: store.logo ?? null,
-    phone: store.phone ?? null,
-    contactEmail: store.contactEmail ?? null,
-    address: store.address ?? null,
-    socialLinks: store.socialLinks ?? null,
-    maintenanceMode: Boolean(store.maintenanceMode),
-    configuration: config
-      ? {
-          templateId: activeTemplateId,
-          schemaVersion,
-          globalTemplate: resolvedGlobalTemplate,
-          navigation: resolvedNavigation,
-        }
-      : null,
+    id: shell.id,
+    slug: shell.slug,
+    store_name: shell.store_name,
+    description: shell.description,
+    logo: shell.logo,
+    phone: shell.phone,
+    contactEmail: shell.contactEmail,
+    address: shell.address,
+    socialLinks: shell.socialLinks,
+    maintenanceMode: shell.maintenanceMode,
+    configuration,
     ...(safeProducts !== undefined ? { products: safeProducts } : {}),
     ...(safeCategories !== undefined ? { categories: safeCategories } : {}),
   };

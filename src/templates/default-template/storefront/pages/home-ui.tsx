@@ -310,11 +310,14 @@ export default function HomeUI({
             ? storeData.socialLinks
             : undefined
         }
-        brandName={content["footer-1-brand"] || storeData.store_name}
-        description={content["footer-1-desc"] ?? storeData.description}
-        email={content["footer-1-email"] ?? storeData.contactEmail}
-        phone={content["footer-1-phone"] ?? storeData.phone}
-        address={content["footer-1-address"] ?? storeData.address}
+        brandName={storeData.store_name || "MyBrand_"}
+        description={
+          storeData.description ||
+          "Crafting premium digital experiences and curated lifestyle essentials for the modern explorer."
+        }
+        email={storeData.contactEmail ?? ""}
+        phone={storeData.phone ?? ""}
+        address={storeData.address ?? ""}
         navLinks={footerNavLinks}
         backgroundColor={footerProps.backgroundColor}
         borderColor={footerProps.borderColor}

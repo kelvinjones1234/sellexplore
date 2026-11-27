@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma"; // Adjust path to your Prisma client
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
+import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import {
   makeUniqueProductSlug,
@@ -163,6 +164,11 @@ export async function duplicateProductAction(productId: string) {
       },
     });
 
+    invalidateProduct(storeId, {
+      productSlug: duplicateSlug,
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true, data: duplicatedProduct };
   } catch (error: unknown) {
@@ -182,9 +188,9 @@ export async function deleteProductAction(productId: string) {
       // Scope the target to the user's own store.
       const scoped = await tx.product.findFirst({
         where: { id: productId, storeId },
-        select: { id: true },
+        select: { id: true, slug: true },
       });
-      if (!scoped) return { count: 0 };
+      if (!scoped) return { count: 0, slug: null as string | null };
 
       // Order items snapshot their price/quantity; detach them first so a
       // product that appears in past orders can still be deleted.
@@ -193,18 +199,24 @@ export async function deleteProductAction(productId: string) {
       });
 
       // Images/options cascade and implicit coupon links are handled by Prisma.
-      return tx.product.deleteMany({
+      const deleted = await tx.product.deleteMany({
         where: {
           id: scoped.id,
           storeId: storeId,
         },
       });
+      return { count: deleted.count, slug: scoped.slug };
     });
 
     if (result.count === 0) {
       throw new Error("Product not found or unauthorized");
     }
 
+    invalidateProduct(storeId, {
+      productSlug: result.slug,
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true };
   } catch (error: unknown) {
@@ -224,10 +236,10 @@ export async function deleteProductsBulkAction(productIds: string[]) {
       // Scope to the user's store only (deleteMany uses the intersection).
       const scoped = await tx.product.findMany({
         where: { id: { in: productIds }, storeId },
-        select: { id: true },
+        select: { id: true, slug: true },
       });
       const scopedIds = scoped.map((p) => p.id);
-      if (scopedIds.length === 0) return { count: 0 };
+      if (scopedIds.length === 0) return { count: 0, slugs: [] as string[] };
 
       // Remove order items referencing these products before deletion.
       await tx.orderItem.deleteMany({
@@ -235,14 +247,22 @@ export async function deleteProductsBulkAction(productIds: string[]) {
       });
 
       // Images/options cascade and implicit coupon links are handled by Prisma.
-      return tx.product.deleteMany({
+      const deleted = await tx.product.deleteMany({
         where: {
           id: { in: scopedIds },
           storeId: storeId,
         },
       });
+      return { count: deleted.count, slugs: scoped.map((p) => p.slug) };
     });
 
+    if (result.count > 0) {
+      invalidateProduct(storeId, {
+        productSlugs: result.slugs,
+        affectsExplore: true,
+        source: "action",
+      });
+    }
     revalidatePath("/dashboard/product");
     return { success: true, deleted: result.count };
   } catch (error: unknown) {
@@ -434,6 +454,12 @@ export async function updateProductAction(formData: FormData) {
       discountPrice: completeUpdatedProduct.discountPrice?.toString() || null,
     };
 
+    invalidateProduct(storeId, {
+      productSlug: completeUpdatedProduct.slug,
+      previousSlug: existingProduct.slug,
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return formattedResult;
   } catch (error: unknown) {
@@ -463,6 +489,9 @@ async function getOwnedOption(optionId: string) {
       id: optionId,
       product: { storeId },
     },
+    include: {
+      product: { select: { slug: true } },
+    },
   });
 }
 
@@ -473,7 +502,7 @@ export async function createProductOptionAction(
     const storeId = await getAuthStoreId();
     const product = await prisma.product.findFirst({
       where: { id: input.productId, storeId },
-      select: { id: true },
+      select: { id: true, slug: true },
     });
     if (!product) throw new Error("Product not found.");
 
@@ -487,6 +516,10 @@ export async function createProductOptionAction(
       },
     });
 
+    invalidateProduct(storeId, {
+      productSlug: product.slug,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true, data: created };
   } catch (error: unknown) {
@@ -519,6 +552,10 @@ export async function updateProductOptionAction(
       where: { id: optionId, product: { storeId } },
     });
 
+    invalidateProduct(storeId, {
+      productSlug: owned.product.slug,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true, data: updated };
   } catch (error: unknown) {
@@ -530,11 +567,18 @@ export async function updateProductOptionAction(
 export async function deleteProductOptionAction(optionId: string) {
   try {
     const storeId = await getAuthStoreId();
+    const owned = await getOwnedOption(optionId);
+    if (!owned) throw new Error("Option not found.");
+
     const deleted = await prisma.productOption.deleteMany({
       where: { id: optionId, product: { storeId } },
     });
     if (deleted.count === 0) throw new Error("Option not found.");
 
+    invalidateProduct(storeId, {
+      productSlug: owned.product.slug,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true };
   } catch (error: unknown) {

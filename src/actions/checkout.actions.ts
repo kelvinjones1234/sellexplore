@@ -2,6 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
+import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { createInvoiceForOrder } from "@/src/lib/invoices/invoice.service";
 import { buildBuyerInvoiceUrl } from "@/src/lib/invoices/auth";
@@ -83,6 +84,7 @@ async function prepareValidatedOrderData(params: {
     where: { id: { in: uniqueProductIds }, storeId, availability: true },
     select: {
       id: true,
+      slug: true,
       name: true,
       price: true,
       discountPrice: true,
@@ -398,6 +400,19 @@ export async function createOrderAction(payload: {
       });
 
       return created;
+    });
+
+    const orderedProductSlugs = [
+      ...new Set(
+        prepared.orderItems
+          .map((item) => prepared.productMap.get(item.productId)?.slug)
+          .filter((slug): slug is string => Boolean(slug)),
+      ),
+    ];
+
+    invalidateProduct(storeId, {
+      productSlugs: orderedProductSlugs,
+      source: "action",
     });
 
     const invoice = await prisma.invoice.findUnique({

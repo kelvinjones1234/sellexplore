@@ -3,6 +3,7 @@
 import { prisma } from "@/src/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getAuthStoreId } from "@/src/lib/auth";
+import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { makeUniqueProductSlug } from "@/src/lib/product-slug";
 
@@ -186,6 +187,11 @@ export async function createProductsAction(productsPayload: CreateProductInput[]
       }),
     );
 
+    invalidateProduct(storeId, {
+      productSlugs: slugResults,
+      affectsExplore: true,
+      source: "action",
+    });
     revalidatePath("/dashboard/product");
     return { success: true, count: createdProducts.length };
   } catch (error: unknown) {

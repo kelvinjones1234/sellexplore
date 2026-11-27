@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
+import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { deriveBachsAccountState } from "@/src/lib/bachs/client";
 import {
   amountsMatchExact,
@@ -187,9 +188,12 @@ export async function POST(req: NextRequest) {
 
   let paidOrderIdToNotify: string | null = null;
   let statusSyncOrderId: string | null = null;
+  type StockInvalidation = { storeId: string; productSlugs: string[] } | null;
+  let committedStockInvalidation: StockInvalidation = null;
 
   try {
     const txResult = await prisma.$transaction(async (tx) => {
+      let stockInvalidation: StockInvalidation = null;
       // 1. Strict idempotency guard inside the same transaction.
       try {
         await tx.webhookEvent.create({
@@ -255,11 +259,17 @@ export async function POST(req: NextRequest) {
               rawAmount,
               rawCurrency,
             });
-            await confirmPaymentFailureInTx(tx, {
+            const failRes = await confirmPaymentFailureInTx(tx, {
               orderId: order.id,
               bachsPaymentId: paymentId,
               bachsCheckoutSessionId: checkoutSessionId,
             });
+            if (failRes.stockChanged) {
+              stockInvalidation = {
+                storeId: failRes.storeId,
+                productSlugs: failRes.productSlugs,
+              };
+            }
             statusSyncOrderId = order.id;
             break;
           }
@@ -277,6 +287,12 @@ export async function POST(req: NextRequest) {
             paidAt: Number.isNaN(paidAt.getTime()) ? new Date() : paidAt,
           });
 
+          if (confirmed.stockChanged) {
+            stockInvalidation = {
+              storeId: confirmed.storeId,
+              productSlugs: confirmed.productSlugs,
+            };
+          }
           if (confirmed.success && !confirmed.alreadyPaid) {
             paidOrderIdToNotify = order.id;
           }
@@ -289,11 +305,17 @@ export async function POST(req: NextRequest) {
           const order = await resolveOrderForEvent(tx, data, store?.id ?? null);
           if (!order) break;
           const { checkoutSessionId, paymentId } = extractOrderLookup(data);
-          await confirmPaymentFailureInTx(tx, {
+          const failRes = await confirmPaymentFailureInTx(tx, {
             orderId: order.id,
             bachsPaymentId: paymentId,
             bachsCheckoutSessionId: checkoutSessionId,
           });
+          if (failRes.stockChanged) {
+            stockInvalidation = {
+              storeId: failRes.storeId,
+              productSlugs: failRes.productSlugs,
+            };
+          }
           statusSyncOrderId = order.id;
           break;
         }
@@ -337,7 +359,13 @@ export async function POST(req: NextRequest) {
         case "refund.paid": {
           const order = await resolveOrderForEvent(tx, data, store?.id ?? null);
           if (!order) break;
-          await markOrderRefundedInTx(tx, order.id);
+          const refundRes = await markOrderRefundedInTx(tx, order.id);
+          if (refundRes.stockChanged) {
+            stockInvalidation = {
+              storeId: refundRes.storeId,
+              productSlugs: refundRes.productSlugs,
+            };
+          }
           statusSyncOrderId = order.id;
           break;
         }
@@ -349,12 +377,17 @@ export async function POST(req: NextRequest) {
           const order = await resolveOrderForEvent(tx, data, store?.id ?? null);
           if (!order) break;
           const disputeStatus = (asString(data.status) ?? "").toLowerCase();
-          if (event.type === "dispute.won" || disputeStatus === "won") {
-            await updateOrderDisputeInTx(tx, order.id, "won");
-          } else if (event.type === "dispute.lost" || disputeStatus === "lost") {
-            await updateOrderDisputeInTx(tx, order.id, "lost");
-          } else {
-            await updateOrderDisputeInTx(tx, order.id, "opened");
+          const disputeRes =
+            event.type === "dispute.won" || disputeStatus === "won"
+              ? await updateOrderDisputeInTx(tx, order.id, "won")
+              : event.type === "dispute.lost" || disputeStatus === "lost"
+                ? await updateOrderDisputeInTx(tx, order.id, "lost")
+                : await updateOrderDisputeInTx(tx, order.id, "opened");
+          if (disputeRes.stockChanged) {
+            stockInvalidation = {
+              storeId: disputeRes.storeId,
+              productSlugs: disputeRes.productSlugs,
+            };
           }
           statusSyncOrderId = order.id;
           break;
@@ -425,18 +458,27 @@ export async function POST(req: NextRequest) {
           break;
       }
 
-      return { duplicate: false as const };
+      return { duplicate: false as const, stockInvalidation };
     });
 
     if (txResult.duplicate) {
       return NextResponse.json({ received: true, duplicate: true });
     }
+    committedStockInvalidation = txResult.stockInvalidation;
   } catch (error) {
     console.error("Bachs webhook processing error:", error);
     return NextResponse.json(
       { error: "Webhook processing failed" },
       { status: 500 },
     );
+  }
+
+  // Post-commit cache invalidation for product stock/quantity changes.
+  if (committedStockInvalidation) {
+    invalidateProduct(committedStockInvalidation.storeId, {
+      productSlugs: committedStockInvalidation.productSlugs,
+      source: "route",
+    });
   }
 
   // Post-commit best-effort notifications & invoice email delivery.

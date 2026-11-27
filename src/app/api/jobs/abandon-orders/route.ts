@@ -37,7 +37,7 @@ function isAuthorized(req: NextRequest): boolean {
 async function runMaintenanceSweep() {
   const locked = await withPgAdvisoryLock(MAINTENANCE_LOCK_ID, async () => {
     const [abandoned, purgedResetTokens] = await Promise.all([
-      abandonStaleOrders(),
+      abandonStaleOrders({ source: "route" }),
       purgeExpiredPasswordResetTokens(),
     ]);
     return { abandoned, purgedResetTokens, at: new Date().toISOString() };

@@ -1,7 +1,12 @@
 import { notFound } from "next/navigation";
 import {
-  getCachedStoreCatalog,
-  getCachedStoreShell,
+  getCachedStoreCategories,
+  getCachedStoreDesign,
+  getCachedStoreProducts,
+  getCachedStoreShellBySlug,
+  getLiveDraftStoreDesign,
+  getLiveDraftStoreProducts,
+  isLiveDraftDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
 import {
@@ -27,49 +32,58 @@ export default async function StorePage({
   const { store, path } = await params;
 
   const route = "/" + path.join("/");
-  // Check registered storefront routes BEFORE hitting the database so 404 probes
-  // don't amplify DB traffic.
+  // Check registered storefront routes BEFORE hitting cache/DB so 404 probes
+  // exit immediately.
   const pageInfo = PAGE_REGISTRY.find((page) => page.path === route);
   if (!pageInfo) notFound();
 
-  const storeData =
-    pageInfo.id === "about"
-      ? await getCachedStoreShell(store)
-      : await getCachedStoreCatalog(store);
+  const storeShell = await getCachedStoreShellBySlug(store);
+  if (!storeShell) notFound();
 
-  if (!storeData) notFound();
-
-  const config = (storeData.configuration ?? {}) as unknown as {
-    templateId?: string | null;
-    draftTemplateId?: string | null;
-    schemaVersion?: number;
-    pages?: { route: string; layout: unknown; draftLayout?: unknown }[];
-  };
-
-  // Draft preview: ?preview=1 lets the owner inspect the unpublished draft
-  // layout and draftTemplateId instead of the live ones.
   const resolvedSearchParams = await searchParams;
   const isDraftPreview = await isPreviewRequest(
-    storeData,
+    storeShell.id,
     resolvedSearchParams?.preview,
   );
 
+  const needsCatalog = pageInfo.id !== "about";
+  const [design, products, categories] = await Promise.all([
+    isDraftPreview
+      ? getLiveDraftStoreDesign(storeShell.id)
+      : getCachedStoreDesign(storeShell.id),
+    needsCatalog
+      ? isDraftPreview
+        ? getLiveDraftStoreProducts(storeShell.id)
+        : getCachedStoreProducts(storeShell.id)
+      : Promise.resolve(undefined),
+    needsCatalog
+      ? getCachedStoreCategories(storeShell.id)
+      : Promise.resolve(undefined),
+  ]);
+
+  const draftDesign =
+    isDraftPreview && isLiveDraftDesign(design) ? design : null;
   const activeTemplateId =
-    (isDraftPreview
-      ? config?.draftTemplateId || config?.templateId
-      : config?.templateId) || DEFAULT_TEMPLATE_ID;
+    (draftDesign
+      ? draftDesign.draftTemplateId || draftDesign.templateId
+      : design.templateId) || DEFAULT_TEMPLATE_ID;
   const Theme = await loadStorefrontTemplate(activeTemplateId);
 
-  const savedPage = config?.pages?.find((page) => page.route === route);
+  const savedPage = draftDesign
+    ? draftDesign.pages.find((page) => page.route === route)
+    : design.pages.find((page) => page.route === route);
   const liveLayout = savedPage?.layout || null;
   const customLayout = migrateLayout(
-    isDraftPreview
-      ? pickDraftOrLive(savedPage?.draftLayout, liveLayout)
+    draftDesign && savedPage && "draftLayout" in savedPage
+      ? pickDraftOrLive(savedPage.draftLayout, liveLayout)
       : liveLayout,
-    config?.schemaVersion,
+    design.schemaVersion,
   );
 
-  const safeStoreData = serializePublicStore(storeData, { isDraftPreview });
+  const safeStoreData = serializePublicStore(
+    { shell: storeShell, design, products, categories },
+    { isDraftPreview },
+  );
 
   if (pageInfo.id === "home") {
     const HomePageComponent = Theme.pages.home;

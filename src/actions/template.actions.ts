@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { requireAuthStore } from "@/src/lib/auth";
+import { invalidateStoreDesign } from "@/src/lib/cache/invalidate";
 import {
   parsePayloadJson,
   validateLayout,
@@ -293,10 +294,8 @@ export async function publishTemplateAction(templateSlug: string) {
       });
     });
 
-    // The live storefront changed: purge any cached rendering of the store.
-    // The storefront is served both at /[slug] and (via the proxy) subdomains,
-    // both of which resolve to the /[store] route group that revalidatePath
-    // covers. Draft-only changes never need this — previews always read fresh.
+    // The live storefront changed: purge cached store design + any cached path.
+    invalidateStoreDesign(auth.store.id, { source: "action" });
     let storeSlug = auth.store.slug;
     if (!storeSlug) {
       const storeRow = await prisma.store.findUnique({
@@ -442,9 +441,8 @@ export async function rollbackDesignAction(versionId: string) {
       }
     });
 
-    // The live storefront changed: purge any cached rendering of the store.
-    // Rollback writes straight to the live columns, so the same invalidation
-    // as publish is required for the change to be visible.
+    // The live storefront changed: purge cached store design + any cached path.
+    invalidateStoreDesign(auth.store.id, { source: "action" });
     let storeSlug = auth.store.slug;
     if (!storeSlug) {
       const storeRow = await prisma.store.findUnique({
@@ -575,6 +573,7 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
           schemaVersion: CURRENT_SCHEMA_VERSION,
         },
       });
+      invalidateStoreDesign(auth.store.id, { source: "action" });
       return {
         success: true,
         templateId: targetTemplateSlug,

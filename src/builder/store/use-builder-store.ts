@@ -136,6 +136,10 @@ interface BuilderState {
     borderRadius?: "sharp" | "soft" | "pill";
     navbarHeight?: string;
   };
+  activeBrandDefaults: BuilderState["globalBrand"];
+  setActiveBrandDefaults: (
+    defaults: Partial<BuilderState["globalBrand"]>,
+  ) => void;
 
   updateGlobalBrand: (
     key: keyof BuilderState["globalBrand"],
@@ -1151,6 +1155,27 @@ export const useBuilderStore = create<BuilderState>()(
         borderRadius: "soft",
         navbarHeight: "64px",
       },
+      activeBrandDefaults: {
+        primaryColor: DEFAULT_BRAND.primaryColor,
+        secondaryColor: DEFAULT_BRAND.secondaryColor,
+        backgroundColor: DEFAULT_BRAND.backgroundColor,
+        textColor: DEFAULT_BRAND.textColor,
+        headingFont: DEFAULT_BRAND.headingFont,
+        bodyFont: DEFAULT_BRAND.bodyFont,
+        borderRadius: "soft",
+        navbarHeight: "64px",
+      },
+      setActiveBrandDefaults: (defaults) =>
+        set(
+          (state) => ({
+            activeBrandDefaults: {
+              ...state.activeBrandDefaults,
+              ...defaults,
+            },
+          }),
+          false,
+          "setActiveBrandDefaults",
+        ),
 
       updateGlobalBrand: (key, value) =>
         set(
@@ -1162,18 +1187,9 @@ export const useBuilderStore = create<BuilderState>()(
         ),
       resetGlobalBrand: () =>
         set(
-          {
-            globalBrand: {
-              primaryColor: DEFAULT_BRAND.primaryColor,
-              secondaryColor: DEFAULT_BRAND.secondaryColor,
-              backgroundColor: DEFAULT_BRAND.backgroundColor,
-              textColor: DEFAULT_BRAND.textColor,
-              headingFont: DEFAULT_BRAND.headingFont,
-              bodyFont: DEFAULT_BRAND.bodyFont,
-              borderRadius: "soft",
-              navbarHeight: "64px",
-            },
-          },
+          (state) => ({
+            globalBrand: { ...state.activeBrandDefaults },
+          }),
           false,
           "resetGlobalBrand",
         ),
@@ -1199,6 +1215,7 @@ export const useBuilderStore = create<BuilderState>()(
           canvasVisualScale,
           storeInfo,
           activeTemplateId,
+          activeBrandDefaults,
           ...rest
         } = state;
         return rest;

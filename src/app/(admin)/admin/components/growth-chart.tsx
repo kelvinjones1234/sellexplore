@@ -34,17 +34,6 @@ function buildSmoothLinePath(coords: Array<{ x: number; y: number }>): string {
   return path;
 }
 
-function buildAreaPath(
-  coords: Array<{ x: number; y: number }>,
-  baselineY: number,
-): string {
-  if (coords.length === 0) return "";
-  const line = buildSmoothLinePath(coords);
-  const last = coords[coords.length - 1];
-  const first = coords[0];
-  return `${line} L ${last.x.toFixed(1)} ${baselineY.toFixed(1)} L ${first.x.toFixed(1)} ${baselineY.toFixed(1)} Z`;
-}
-
 function pickNiceMax(rawMax: number): number {
   if (rawMax <= 4) return 4;
   const magnitude = 10 ** Math.floor(Math.log10(rawMax));
@@ -147,18 +136,22 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
               if (showStores && !showProducts) return;
               setShowStores((v) => !v);
             }}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[12px] font-medium transition-[background-color,border-color,opacity,transform] duration-150 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[12px] font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
               showStores
-                ? "bg-[var(--dash-brand-soft)] border-[var(--dash-brand-border)] text-[var(--dash-ink)]"
-                : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-muted)] opacity-70"
+                ? "bg-[var(--dash-brand)] border-[var(--dash-brand)] text-white"
+                : "bg-white border-[var(--dash-border-strong)] text-[var(--dash-ink-tertiary)]"
             }`}
           >
             <span
               aria-hidden="true"
-              className="w-2 h-2 rounded-full bg-[var(--dash-brand)]"
+              className={`w-2 h-2 rounded-full ${showStores ? "bg-white" : "bg-[var(--dash-brand)]"}`}
             />
             <span>Stores</span>
-            <span className="font-mono tabular-nums text-[11px] text-[var(--dash-ink-tertiary)]">
+            <span
+              className={`font-mono tabular-nums text-[11px] ${
+                showStores ? "text-white" : "text-[var(--dash-ink-tertiary)]"
+              }`}
+            >
               {data.totals.stores}
             </span>
           </button>
@@ -170,18 +163,22 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
               if (showProducts && !showStores) return;
               setShowProducts((v) => !v);
             }}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[12px] font-medium transition-[background-color,border-color,opacity,transform] duration-150 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[12px] font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
               showProducts
-                ? "bg-[var(--dash-surface-inset)] border-[var(--dash-border-strong)] text-[var(--dash-ink)]"
-                : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-muted)] opacity-70"
+                ? "bg-[var(--dash-ink)] border-[var(--dash-ink)] text-white"
+                : "bg-white border-[var(--dash-border-strong)] text-[var(--dash-ink-tertiary)]"
             }`}
           >
             <span
               aria-hidden="true"
-              className="w-2 h-2 rounded-full bg-[#332f2d]"
+              className={`w-2 h-2 rounded-full ${showProducts ? "bg-white" : "bg-[#332f2d]"}`}
             />
             <span>Products</span>
-            <span className="font-mono tabular-nums text-[11px] text-[var(--dash-ink-tertiary)]">
+            <span
+              className={`font-mono tabular-nums text-[11px] ${
+                showProducts ? "text-white" : "text-[var(--dash-ink-tertiary)]"
+              }`}
+            >
               {data.totals.products}
             </span>
           </button>
@@ -243,19 +240,6 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
             aria-label={`Platform growth chart showing ${data.totals.stores} new stores and ${data.totals.products} new products`}
             className="w-full h-auto overflow-visible"
           >
-            <defs>
-              <linearGradient
-                id="admin-stores-fill"
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop offset="0%" stopColor="#BC5633" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#BC5633" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
             {/* Horizontal Gridlines + Y-axis labels */}
             {yTicks.map((tick) => {
               const y = PAD_TOP + PLOT_H - (tick / maxVal) * PLOT_H;
@@ -266,7 +250,7 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
                     y1={y}
                     x2={SVG_WIDTH - PAD_RIGHT}
                     y2={y}
-                    stroke="rgba(15, 14, 13, 0.07)"
+                    stroke="#eeeeee"
                     strokeWidth="1"
                   />
                   <text
@@ -295,22 +279,16 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
               />
             )}
 
-            {/* Stores Area + Line (SellExplore Orange) */}
+            {/* Stores Line (SellExplore Orange) */}
             {showStores && (
-              <>
-                <path
-                  d={buildAreaPath(storeCoords, PAD_TOP + PLOT_H)}
-                  fill="url(#admin-stores-fill)"
-                />
-                <path
-                  d={buildSmoothLinePath(storeCoords)}
-                  fill="none"
-                  stroke="#BC5633"
-                  strokeWidth="2.25"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </>
+              <path
+                d={buildSmoothLinePath(storeCoords)}
+                fill="none"
+                stroke="#BC5633"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             )}
 
             {/* Active Crosshair & Dots */}
@@ -321,7 +299,7 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
                   y1={PAD_TOP}
                   x2={activeX}
                   y2={PAD_TOP + PLOT_H}
-                  stroke="rgba(15, 14, 13, 0.16)"
+                  stroke="#d9d9d9"
                   strokeWidth="1"
                   strokeDasharray="3 3"
                 />

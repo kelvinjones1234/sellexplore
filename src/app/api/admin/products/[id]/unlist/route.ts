@@ -104,7 +104,7 @@ export async function POST(
       affectsExplore: true,
       source: "route",
     });
-    revalidatePath("/admin");
+    revalidatePath("/admin/overview");
     revalidatePath("/admin/products");
     revalidatePath("/admin/explore");
     revalidatePath("/sitemap.xml");

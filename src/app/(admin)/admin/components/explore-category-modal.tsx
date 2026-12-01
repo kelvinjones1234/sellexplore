@@ -74,6 +74,7 @@ function ExploreCategoryModalDialog({
     initialCategory?.description ?? "",
   );
   const [icon, setIcon] = useState(initialCategory?.icon ?? "");
+  const [imageUrl, setImageUrl] = useState(initialCategory?.imageUrl ?? "");
   const [isActive, setIsActive] = useState(initialCategory?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -142,6 +143,7 @@ function ExploreCategoryModalDialog({
           slug: normalizedSlug,
           description: description.trim() || null,
           icon: icon || null,
+          imageUrl: imageUrl.trim() || null,
           isActive,
         }),
       });
@@ -240,6 +242,13 @@ function ExploreCategoryModalDialog({
             onChange={(val) => setIcon(String(val))}
             placeholder="Pill icon"
             options={iconOptions}
+          />
+
+          <FloatingLabelInput
+            name="imageUrl"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            placeholder="Cover image URL (optional, https://...)"
           />
 
           <FloatingLabelTextarea

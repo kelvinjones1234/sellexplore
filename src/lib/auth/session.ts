@@ -63,7 +63,7 @@ export async function requireSessionOrRedirect(options?: {
   }
 
   if (options?.role === "SELLER" && isAdminRole(session.user.role)) {
-    redirect("/admin");
+    redirect("/admin/overview");
   }
 
   return session;

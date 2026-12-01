@@ -12,11 +12,13 @@ import {
   validateGlobalTemplate,
 } from "@/src/lib/validate-payload";
 import { CURRENT_SCHEMA_VERSION, migrateLayout, migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
-import { canStoreUseTemplate } from "@/src/lib/template-access";
+import {
+  canStoreUseTemplate,
+  resolveTemplateRuntimeBySlug,
+} from "@/src/lib/template-access";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
 
@@ -395,10 +397,20 @@ export async function rollbackDesignAction(versionId: string) {
       version.schemaVersion,
     );
 
-    const restoredTemplateId =
-      version.templateId && isRegisteredTemplate(version.templateId)
-        ? version.templateId
-        : storeConfig.templateId;
+    let restoredTemplateId = storeConfig.templateId;
+    if (version.templateId) {
+      if (isRegisteredTemplate(version.templateId)) {
+        restoredTemplateId = version.templateId;
+      } else {
+        const versionAccess = await canStoreUseTemplate(
+          auth.store.id,
+          version.templateId,
+        );
+        if (versionAccess.allowed) {
+          restoredTemplateId = version.templateId;
+        }
+      }
+    }
 
     const pages =
       (version.pages as Array<{
@@ -564,7 +576,8 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
       };
     }
 
-    const targetManifest = getTemplateManifest(targetTemplateSlug);
+    const { manifest: targetManifest } =
+      await resolveTemplateRuntimeBySlug(targetTemplateSlug);
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: auth.store.id },
       include: { pages: true },
@@ -604,6 +617,7 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
       currentLayout: null,
       currentBrand,
       targetTemplate: targetManifest,
+      adoptTargetBrand: true,
     });
 
     await prisma.$transaction(async (tx) => {

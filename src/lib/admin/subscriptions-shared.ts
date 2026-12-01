@@ -140,11 +140,11 @@ export function formatPlanTierLabel(plan: StorePlanValue): string {
 export function getPlanTierBadgeClasses(plan: StorePlanValue): string {
   switch (plan) {
     case "PRO":
-      return "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]";
+      return "bg-[var(--dash-brand)] text-white border-transparent";
     case "GROW":
-      return "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]";
+      return "bg-[var(--dash-success)] text-white border-transparent";
     default:
-      return "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)]";
+      return "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-transparent";
   }
 }
 
@@ -155,38 +155,33 @@ export function getSubscriptionStatusMeta(
     case "manual_override":
       return {
         label: "Manual Override",
-        badgeClasses:
-          "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]",
+        badgeClasses: "bg-[var(--dash-brand)] text-white border-transparent",
       };
     case "expiring_soon":
       return {
         label: "Expiring Soon",
-        badgeClasses:
-          "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-warning-border)]",
+        badgeClasses: "bg-[#b45309] text-white border-transparent",
       };
     case "expired":
       return {
         label: "Expired",
-        badgeClasses:
-          "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+        badgeClasses: "bg-[var(--dash-danger)] text-white border-transparent",
       };
     case "past_due":
       return {
         label: "Past Due",
-        badgeClasses:
-          "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+        badgeClasses: "bg-[var(--dash-danger)] text-white border-transparent",
       };
     case "canceled":
       return {
         label: "Canceled",
         badgeClasses:
-          "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]",
+          "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-transparent",
       };
     default:
       return {
         label: "Active",
-        badgeClasses:
-          "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+        badgeClasses: "bg-[var(--dash-success)] text-white border-transparent",
       };
   }
 }

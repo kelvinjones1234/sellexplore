@@ -79,7 +79,7 @@ const StoreByNiche = ({ stores }: StoreByNicheProps) => {
               placeholder="Search stores by name or location..."
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 rounded-full border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:border-transparent outline-none shadow-sm transition-all"
+              className="w-full pl-12 pr-4 py-3 rounded-full border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:ring-2 focus:ring-[var(--color-brand-primary)] focus:border-transparent outline-none shadow-sm transition-[border-color,box-shadow] duration-150"
             />
           </div>
         </div>

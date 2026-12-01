@@ -168,7 +168,7 @@ function FeatureProductModalDialog({
       >
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--dash-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-[var(--dash-brand-soft)] border border-[var(--dash-brand-border)] text-[var(--dash-brand)] flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-full bg-[var(--dash-brand)] text-white flex items-center justify-center shrink-0">
               <SparklesIcon className="w-4 h-4" strokeWidth={1.75} />
             </span>
             <h2
@@ -270,7 +270,7 @@ function FeatureProductModalDialog({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => void submitFeature(false)}
-                className="dash-btn-secondary h-9 px-3.5 text-[12.5px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-60"
+                className="inline-flex items-center justify-center h-9 px-3.5 rounded-full bg-[var(--dash-danger)] hover:opacity-90 text-white text-[12.5px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 cursor-pointer disabled:opacity-60"
               >
                 Unpin
               </button>

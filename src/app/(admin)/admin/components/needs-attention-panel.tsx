@@ -23,9 +23,9 @@ interface NeedsAttentionPanelProps {
 
 function statusPillClasses(status: string): string {
   if (status === "restricted") {
-    return "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]";
+    return "bg-[var(--dash-danger)] text-white border-transparent";
   }
-  return "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-border)]";
+  return "bg-[#b45309] text-white border-transparent";
 }
 
 export default function NeedsAttentionPanel({
@@ -80,8 +80,8 @@ export default function NeedsAttentionPanel({
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums border ${
                 totalActionableCount > 0
-                  ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                  : "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                  ? "bg-[var(--dash-brand)] text-white border-transparent"
+                  : "bg-[var(--dash-success)] text-white border-transparent"
               }`}
             >
               {totalActionableCount > 0
@@ -122,12 +122,12 @@ export default function NeedsAttentionPanel({
 
         <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-medium tabular-nums">
           {connectedAccounts.restricted > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]">
+            <span className="px-2 py-0.5 rounded-full bg-[var(--dash-danger)] text-white">
               {connectedAccounts.restricted} restricted
             </span>
           )}
           {connectedAccounts.pending > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-border)]">
+            <span className="px-2 py-0.5 rounded-full bg-[#b45309] text-white">
               {connectedAccounts.pending} pending
             </span>
           )}
@@ -151,7 +151,7 @@ export default function NeedsAttentionPanel({
         <div className="space-y-2 max-h-[260px] overflow-y-auto pr-0.5">
           {/* Payment / Payout Alerts */}
           {(payments.failedOrDisputed > 0 || payments.failedPayouts > 0) && (
-            <div className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] flex items-center justify-between gap-2">
+            <div className="p-3 rounded-[10px] bg-white border border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <AlertTriangleIcon
                   className="w-4 h-4 text-[var(--dash-danger)] shrink-0"
@@ -180,14 +180,14 @@ export default function NeedsAttentionPanel({
           {suspendedStores.items.map((store) => (
             <div
               key={store.storeId}
-              className="p-3 rounded-[10px] border border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] flex items-center justify-between gap-2.5"
+              className="p-3 rounded-[10px] bg-white border border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)] flex items-center justify-between gap-2.5"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <p className="text-[13px] font-medium text-[var(--dash-ink)] truncate">
                     {store.storeName}
                   </p>
-                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--dash-surface)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--dash-danger)] text-white">
                     Suspended
                   </span>
                 </div>
@@ -275,7 +275,7 @@ export default function NeedsAttentionPanel({
                   <p className="text-[13px] font-medium text-[var(--dash-ink)] truncate">
                     {store.storeName}
                   </p>
-                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border border-[var(--dash-border-strong)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium text-[var(--dash-ink-secondary)] border border-[var(--dash-border-strong)]">
                     Maintenance
                   </span>
                 </div>

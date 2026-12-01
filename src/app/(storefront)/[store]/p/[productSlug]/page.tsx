@@ -26,6 +26,7 @@ import {
   DEFAULT_TEMPLATE_ID,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
+import { resolveTemplateRuntimeBySlug } from "@/src/lib/template-access";
 import { isPreviewRequest } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 import {
@@ -253,7 +254,9 @@ export default async function StoreProductPage({
     (draftDesign
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
-  const Theme = await loadStorefrontTemplate(activeTemplateId);
+  const { baseTemplateSlug } =
+    await resolveTemplateRuntimeBySlug(activeTemplateId);
+  const Theme = await loadStorefrontTemplate(baseTemplateSlug);
   const DetailComponent = Theme.pages["product-detail"];
 
   if (!DetailComponent) {

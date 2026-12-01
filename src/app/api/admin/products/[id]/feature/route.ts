@@ -183,7 +183,7 @@ export async function PATCH(
       affectsExplore: true,
       source: "route",
     });
-    revalidatePath("/admin");
+    revalidatePath("/admin/overview");
     revalidatePath("/admin/products");
     revalidatePath("/admin/explore");
     revalidatePath("/explore", "layout");

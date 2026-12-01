@@ -78,8 +78,7 @@ function getStatusBadge(status: ComputedStoreStatus): {
   if (status === "suspended") {
     return {
       label: "Suspended",
-      classes:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+      classes: "bg-[var(--dash-danger)] text-white border-transparent",
     };
   }
   if (status === "maintenance") {
@@ -91,8 +90,7 @@ function getStatusBadge(status: ComputedStoreStatus): {
   }
   return {
     label: "Live",
-    classes:
-      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+    classes: "bg-[var(--dash-success)] text-white border-transparent",
   };
 }
 
@@ -104,27 +102,24 @@ function getBachsStatusBadge(store: AdminStoreListItem): {
     return {
       label: "Not connected",
       classes:
-        "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-muted)] border-[var(--dash-border)]",
+        "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]",
     };
   }
   if (store.bachsOnboardingStatus === "active") {
     return {
       label: "Active",
-      classes:
-        "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+      classes: "bg-[var(--dash-success)] text-white border-transparent",
     };
   }
   if (store.bachsOnboardingStatus === "restricted") {
     return {
       label: "Restricted",
-      classes:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+      classes: "bg-[var(--dash-danger)] text-white border-transparent",
     };
   }
   return {
     label: store.bachsOnboardingStatus.replaceAll("_", " "),
-    classes:
-      "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-border)]",
+    classes: "bg-[var(--dash-warning)] text-white border-transparent",
   };
 }
 
@@ -462,7 +457,7 @@ export default function StoresDirectoryClient({
       {error && (
         <div
           role="alert"
-          className="dash-card p-4 border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] flex items-center justify-between gap-3"
+          className="dash-card p-4 bg-[var(--dash-surface)] border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--dash-danger)]">
             <AlertCircleIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
@@ -579,9 +574,12 @@ export default function StoresDirectoryClient({
                         </td>
 
                         <td className="px-4 py-3 align-top min-w-[170px]">
-                          <p className="text-[13px] text-[var(--dash-ink)] truncate">
+                          <Link
+                            href={`/admin/users/${store.owner.id}`}
+                            className="block text-[13px] font-medium text-[var(--dash-ink)] hover:text-[var(--dash-brand)] transition-colors truncate"
+                          >
                             {store.owner.name}
-                          </p>
+                          </Link>
                           <p className="text-[12px] text-[var(--dash-ink-tertiary)] truncate">
                             {store.owner.email}
                           </p>
@@ -630,7 +628,7 @@ export default function StoresDirectoryClient({
                             aria-expanded={openMenu?.store.id === store.id}
                             aria-label={`Actions for ${store.storeName}`}
                             onClick={(e) => toggleRowMenu(e, store)}
-                            className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                           >
                             <MoreHorizontalIcon
                               className="w-4 h-4"
@@ -694,7 +692,14 @@ export default function StoresDirectoryClient({
 
                   <div className="text-[12px] text-[var(--dash-ink-tertiary)] space-y-1">
                     <p className="truncate">
-                      Owner: <span className="text-[var(--dash-ink-secondary)]">{store.owner.name}</span> ({store.owner.email})
+                      Owner:{" "}
+                      <Link
+                        href={`/admin/users/${store.owner.id}`}
+                        className="text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] transition-colors font-medium"
+                      >
+                        {store.owner.name}
+                      </Link>{" "}
+                      ({store.owner.email})
                     </p>
                     <div className="flex items-center gap-2 flex-wrap tabular-nums">
                       <span>Plan: {store.plan}</span>
@@ -733,7 +738,7 @@ export default function StoresDirectoryClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleUnsuspend(store)}
-                        className="dash-btn-secondary inline-flex items-center h-9 px-3 text-[12px] text-[var(--dash-success)] border-[var(--dash-success-border)] ml-auto disabled:opacity-50"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-full bg-[var(--dash-success)] hover:opacity-90 text-white text-[12px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 ml-auto cursor-pointer disabled:opacity-50"
                       >
                         Unsuspend
                       </button>
@@ -748,7 +753,7 @@ export default function StoresDirectoryClient({
                             slug: store.slug,
                           })
                         }
-                        className="dash-btn-secondary inline-flex items-center h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] ml-auto disabled:opacity-50"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-full bg-[var(--dash-danger)] hover:opacity-90 text-white text-[12px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 ml-auto cursor-pointer disabled:opacity-50"
                       >
                         Suspend
                       </button>
@@ -860,7 +865,7 @@ export default function StoresDirectoryClient({
                   setOpenMenu(null);
                   void handleUnsuspend(target);
                 }}
-                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-success)] hover:bg-[var(--dash-success-soft)] transition-colors duration-150 text-left cursor-pointer"
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-success)] hover:bg-[var(--dash-success)] hover:text-white transition-colors duration-150 text-left cursor-pointer"
               >
                 <CheckCircle2Icon
                   className="w-3.5 h-3.5 shrink-0"
@@ -881,7 +886,7 @@ export default function StoresDirectoryClient({
                     slug: target.slug,
                   });
                 }}
-                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] transition-colors duration-150 text-left cursor-pointer"
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors duration-150 text-left cursor-pointer"
               >
                 <AlertTriangleIcon
                   className="w-3.5 h-3.5 shrink-0"

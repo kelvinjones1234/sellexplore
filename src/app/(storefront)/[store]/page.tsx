@@ -16,6 +16,7 @@ import {
   DEFAULT_TEMPLATE_ID,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
+import { resolveTemplateRuntimeBySlug } from "@/src/lib/template-access";
 import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 
@@ -82,7 +83,9 @@ export default async function StorefrontPage({
     design.schemaVersion,
   );
 
-  const Theme = await loadStorefrontTemplate(activeTemplateId);
+  const { baseTemplateSlug } =
+    await resolveTemplateRuntimeBySlug(activeTemplateId);
+  const Theme = await loadStorefrontTemplate(baseTemplateSlug);
   const HomePageComponent = Theme.pages.home;
 
   if (!HomePageComponent) {

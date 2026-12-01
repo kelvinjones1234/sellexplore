@@ -145,11 +145,14 @@ function LoginForm() {
 
       let destination: string;
       if (isAdminRole(session.user.role)) {
-        const safeCallback = sanitizeCallbackUrl(callbackUrl, "/admin");
+        const safeCallback = sanitizeCallbackUrl(
+          callbackUrl,
+          "/admin/overview",
+        );
         destination =
-          safeCallback === "/admin" || safeCallback.startsWith("/admin/")
+          safeCallback.startsWith("/admin/") && safeCallback !== "/admin"
             ? safeCallback
-            : "/admin";
+            : "/admin/overview";
       } else if (!session.user.hasStore) {
         destination = "/onboarding";
       } else {
@@ -199,7 +202,12 @@ function LoginForm() {
         </div>
       )}
 
-      <form method="post" onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+      <form
+        method="post"
+        onSubmit={handleSubmit}
+        noValidate
+        className="mt-6 space-y-4"
+      >
         <FloatingLabelInput
           type="email"
           name="email"
@@ -274,16 +282,11 @@ function LoginForm() {
           >
             {isLoading ? (
               <>
-                <Loader2Icon
-                  className="w-4 h-4 animate-spin"
-                  strokeWidth={1.75}
-                />
                 <span>Signing in...</span>
               </>
             ) : (
               <>
                 <span>Sign in</span>
-                <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
               </>
             )}
           </button>

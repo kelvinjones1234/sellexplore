@@ -267,14 +267,14 @@ export default async function proxy(req: NextRequest) {
       return buildStealthNotFoundResponse();
     }
     if (url.pathname === "/admin/dashboard") {
-      return NextResponse.redirect(new URL("/admin", req.url));
+      return NextResponse.redirect(new URL("/admin/overview", req.url));
     }
     return withHeaders();
   }
 
   // Protect Seller Routes
   if (isAdminRole(userRole)) {
-    return NextResponse.redirect(new URL("/admin", req.url));
+    return NextResponse.redirect(new URL("/admin/overview", req.url));
   }
   if (url.pathname.startsWith("/dashboard") && !hasStore) {
     return NextResponse.redirect(new URL("/onboarding", req.url));

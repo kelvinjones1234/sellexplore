@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -8,14 +9,15 @@ import {
   ExploreGridIcon,
   FileTextIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   LockIcon,
   LogOutIcon,
   PackageIcon,
   RefreshCwIcon,
   TrendingUpIcon,
   SettingsIcon,
-  ShieldCheckIcon,
   StoreIcon,
+  UsersIcon,
 } from "@/src/components/icons";
 import type { AdminRole } from "@/src/lib/auth/roles";
 
@@ -29,9 +31,15 @@ export interface AdminNavItem {
 }
 
 export const ADMIN_PLATFORM_LINKS: AdminNavItem[] = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboardIcon },
+  { href: "/admin/overview", label: "Overview", icon: LayoutDashboardIcon },
   { href: "/admin/stores", label: "Stores", icon: StoreIcon },
+  { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/products", label: "Products", icon: PackageIcon },
+  {
+    href: "/admin/templates",
+    label: "Templates",
+    icon: LayoutTemplateIcon,
+  },
   {
     href: "/admin/explore",
     label: "Explore",
@@ -64,9 +72,14 @@ export const ADMIN_ROUTE_TITLES: Array<{
   match: (pathname: string) => boolean;
   title: string;
 }> = [
-  { match: (p) => p === "/admin", title: "Overview" },
+  {
+    match: (p) => p === "/admin" || p.startsWith("/admin/overview"),
+    title: "Overview",
+  },
   { match: (p) => p.startsWith("/admin/stores"), title: "Stores" },
+  { match: (p) => p.startsWith("/admin/users"), title: "Users" },
   { match: (p) => p.startsWith("/admin/products"), title: "Products" },
+  { match: (p) => p.startsWith("/admin/templates"), title: "Templates" },
   { match: (p) => p.startsWith("/admin/explore"), title: "Explore Curation" },
   {
     match: (p) => p.startsWith("/admin/subscriptions"),
@@ -99,17 +112,12 @@ export function AdminNavContent({
   const pathname = usePathname();
 
   const getLinkClasses = (isActive: boolean) =>
-    `relative isolate w-full group flex items-center gap-2.5 ${
+    `w-full group flex items-center gap-2.5 ${
       minTapTarget ? "min-h-[44px]" : ""
-    } px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] rounded-full transition-[transform,color] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--dash-brand)] ${
+    } px-3 py-2 text-[13px] font-medium tracking-[-0.01em] rounded-full transition-[transform,color,background-color] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--dash-brand)] ${
       isActive
-        ? "text-[var(--dash-brand)]"
-        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] focus-visible:text-[var(--dash-ink)]"
-    }`;
-
-  const getHoverPillClasses = (isActive: boolean) =>
-    `pointer-events-none absolute inset-0 -z-10 rounded-full bg-black/[0.05] transition-opacity duration-150 ${
-      isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        ? "bg-[var(--dash-brand)] text-white"
+        : "text-[var(--dash-ink-tertiary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] focus-visible:text-[var(--dash-ink)]"
     }`;
 
   const renderGroup = (title: string, items: AdminNavItem[]) => {
@@ -124,9 +132,7 @@ export function AdminNavContent({
         <ul className="space-y-0.5">
           {visibleItems.map(({ href, label, icon: Icon, superAdminOnly }) => {
             const isActive =
-              href === "/admin"
-                ? pathname === "/admin"
-                : pathname === href || pathname.startsWith(`${href}/`);
+              pathname === href || pathname.startsWith(`${href}/`);
 
             return (
               <li key={href}>
@@ -136,15 +142,15 @@ export function AdminNavContent({
                   aria-current={isActive ? "page" : undefined}
                   className={getLinkClasses(isActive)}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={getHoverPillClasses(isActive)}
-                  />
                   <Icon className="size-5 shrink-0 text-inherit" strokeWidth={1.6} />
                   <span className="flex-1 text-left truncate">{label}</span>
                   {superAdminOnly && (
                     <LockIcon
-                      className="w-3.5 h-3.5 text-[var(--dash-ink-muted)] shrink-0"
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive
+                          ? "text-white"
+                          : "text-[var(--dash-ink-muted)]"
+                      }`}
                       aria-hidden="true"
                       strokeWidth={1.75}
                     />
@@ -172,7 +178,7 @@ export function AdminNavContent({
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: "/signin" })}
-          className="group flex items-center gap-2.5 w-full min-h-[44px] px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--dash-ink-tertiary)] rounded-[10px] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[color,background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+          className="group flex items-center gap-2.5 w-full min-h-[44px] px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--dash-ink-tertiary)] rounded-[10px] hover:text-white hover:bg-[var(--dash-danger)] active:scale-[0.96] transition-[color,background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
         >
           <LogOutIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.6} />
           <span>Sign Out</span>
@@ -185,10 +191,13 @@ export function AdminNavContent({
 export function AdminBrandHeader() {
   return (
     <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] min-w-0 flex-1">
-      <div className="h-9 w-9 bg-[var(--dash-brand)] rounded-[8px] flex items-center justify-center shrink-0">
-        <ShieldCheckIcon
-          className="h-4 w-4 text-[var(--dash-on-brand)]"
-          strokeWidth={1.75}
+      <div className="h-9 w-9 flex items-center justify-center shrink-0 overflow-hidden">
+        <Image
+          src="/favicon.png"
+          alt="SellExplore logo"
+          width={30}
+          height={30}
+          className="h-8 w-8 object-contain"
         />
       </div>
       <div className="min-w-0">

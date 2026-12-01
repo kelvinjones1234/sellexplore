@@ -77,8 +77,7 @@ function getStatusBadge(status: ComputedProductStatus): {
   if (status === "admin_unlisted") {
     return {
       label: "Admin Unlisted",
-      classes:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+      classes: "bg-[var(--dash-danger)] text-white border-transparent",
     };
   }
   if (status === "draft") {
@@ -90,8 +89,7 @@ function getStatusBadge(status: ComputedProductStatus): {
   }
   return {
     label: "Listed",
-    classes:
-      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+    classes: "bg-[var(--dash-success)] text-white border-transparent",
   };
 }
 
@@ -483,7 +481,7 @@ export default function ProductsModerationClient({
       {error && (
         <div
           role="alert"
-          className="dash-card p-4 border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] flex items-center justify-between gap-3"
+          className="dash-card p-4 bg-[var(--dash-surface)] border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--dash-danger)]">
             <AlertCircleIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
@@ -578,7 +576,7 @@ export default function ProductsModerationClient({
                       >
                         <td className="px-4 py-3 align-top min-w-[240px]">
                           <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-[8px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 shrink-0 overflow-hidden flex items-center justify-center">
+                            <div className="w-10 h-10 rounded-[8px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] shrink-0 overflow-hidden flex items-center justify-center">
                               {product.thumbnail ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -608,8 +606,8 @@ export default function ProductsModerationClient({
                                     }
                                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
                                       product.isSpotlightActive
-                                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                                        : "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-border)]"
+                                        ? "bg-[var(--dash-brand)] text-white border-transparent"
+                                        : "bg-[var(--dash-warning)] text-white border-transparent"
                                     }`}
                                   >
                                     <SparklesIcon
@@ -655,7 +653,7 @@ export default function ProductsModerationClient({
                               /{product.store.slug}
                             </span>
                             {product.store.suspendedAt && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]">
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--dash-danger)] text-white border border-transparent">
                                 Suspended
                               </span>
                             )}
@@ -702,7 +700,7 @@ export default function ProductsModerationClient({
                             aria-expanded={openMenu?.product.id === product.id}
                             aria-label={`Actions for ${product.name}`}
                             onClick={(e) => toggleRowMenu(e, product)}
-                            className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                           >
                             <MoreHorizontalIcon
                               className="w-4 h-4"
@@ -728,7 +726,7 @@ export default function ProductsModerationClient({
               return (
                 <div key={product.id} className="dash-card p-3.5 space-y-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 shrink-0 overflow-hidden flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] shrink-0 overflow-hidden flex items-center justify-center">
                       {product.thumbnail ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -763,14 +761,20 @@ export default function ProductsModerationClient({
                         <span>·</span>
                         <Link
                           href={`/admin/stores/${product.store.id}`}
-                          className="text-[var(--dash-brand)] truncate"
+                          className="text-[var(--dash-ink)] hover:text-[var(--dash-brand)] transition-colors truncate"
                         >
                           {product.store.storeName}
                         </Link>
                         {product.isFeatured && (
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]">
+                          <span
+                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                              product.isSpotlightActive
+                                ? "bg-[var(--dash-brand)] text-white border-transparent"
+                                : "bg-[var(--dash-warning)] text-white border-transparent"
+                            }`}
+                          >
                             <SparklesIcon className="w-2.5 h-2.5" />
-                            Featured
+                            {product.isSpotlightActive ? "Featured" : "Expired"}
                           </span>
                         )}
                       </div>
@@ -817,7 +821,7 @@ export default function ProductsModerationClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleRelist(product)}
-                        className="dash-btn-secondary inline-flex items-center h-9 px-3 text-[12px] text-[var(--dash-success)] border-[var(--dash-success-border)] ml-auto disabled:opacity-50"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-full bg-[var(--dash-success)] hover:opacity-90 text-white text-[12px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 ml-auto cursor-pointer disabled:opacity-50"
                       >
                         Relist
                       </button>
@@ -833,7 +837,7 @@ export default function ProductsModerationClient({
                             storeName: product.store.storeName,
                           })
                         }
-                        className="dash-btn-secondary inline-flex items-center h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] ml-auto disabled:opacity-50"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-full bg-[var(--dash-danger)] hover:opacity-90 text-white text-[12px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 ml-auto cursor-pointer disabled:opacity-50"
                       >
                         Unlist
                       </button>
@@ -934,7 +938,7 @@ export default function ProductsModerationClient({
                   className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 text-left cursor-pointer"
                 >
                   <SparklesIcon
-                    className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
+                    className="w-3.5 h-3.5 text-[var(--dash-ink-secondary)] shrink-0"
                     strokeWidth={1.75}
                   />
                   <span>
@@ -976,7 +980,7 @@ export default function ProductsModerationClient({
                   setOpenMenu(null);
                   void handleRelist(target);
                 }}
-                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-success)] hover:bg-[var(--dash-success-soft)] transition-colors duration-150 text-left cursor-pointer"
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-success)] hover:bg-[var(--dash-success)] hover:text-white transition-colors duration-150 text-left cursor-pointer"
               >
                 <CheckCircle2Icon
                   className="w-3.5 h-3.5 shrink-0"
@@ -998,7 +1002,7 @@ export default function ProductsModerationClient({
                     storeName: target.store.storeName,
                   });
                 }}
-                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] transition-colors duration-150 text-left cursor-pointer"
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors duration-150 text-left cursor-pointer"
               >
                 <AlertTriangleIcon
                   className="w-3.5 h-3.5 shrink-0"

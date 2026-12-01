@@ -206,6 +206,18 @@
   }
 }
 
+/* Admin console: solid replacements for the translucent dashboard tones.
+   Scoped with :has(.admin-dash) so the seller dashboard keeps the shared
+   tokens, and portaled admin modals (mounted on <body>) inherit them too. */
+html:has(.admin-dash) {
+  --dash-border: #ececec;
+  --dash-border-strong: #dddddd;
+  --dash-brand-border: #ebcbc0;
+  --dash-success-border: #c3dfd2;
+  --dash-danger-border: #f2c8c8;
+  --dash-shadow-brand: none;
+}
+
 /* ── Default template: ALWAYS light ──
    No component or page in the default storefront template may follow the
    app's light/dark toggle — the template is light-mode only. Custom props
@@ -454,7 +466,7 @@
 
   .dash-btn-primary:focus-visible {
     outline: none;
-    box-shadow: var(--dash-shadow-brand), 0 0 0 2px var(--dash-surface), 0 0 0 4px var(--dash-brand);
+    box-shadow: 0 0 0 2px var(--dash-surface), 0 0 0 4px var(--dash-brand);
   }
 
   .dash-btn-secondary {

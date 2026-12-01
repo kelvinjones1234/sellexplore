@@ -190,7 +190,7 @@ export default function StoreDetailClient({
       {store.suspendedAt && (
         <div
           role="alert"
-          className="dash-card p-4 border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] flex items-start gap-3"
+          className="dash-card p-4 bg-[var(--dash-surface)] border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)] flex items-start gap-3"
         >
           <AlertTriangleIcon
             className="w-4 h-4 text-[var(--dash-danger)] shrink-0 mt-0.5"
@@ -218,16 +218,16 @@ export default function StoreDetailClient({
             <span
               className={`px-2.5 py-0.5 rounded-full text-[12px] font-medium border capitalize ${
                 store.status === "suspended"
-                  ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                  ? "bg-[var(--dash-danger)] text-white border-transparent"
                   : store.status === "maintenance"
                     ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
-                    : "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                    : "bg-[var(--dash-success)] text-white border-transparent"
               }`}
             >
               {store.status}
             </span>
             {store.isVerified && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-brand)] text-white border border-transparent">
                 <BadgeCheckIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Verified
               </span>
@@ -265,7 +265,12 @@ export default function StoreDetailClient({
             <div>
               <dt className="dash-overline">Owner</dt>
               <dd className="mt-1 font-medium text-[var(--dash-ink)]">
-                {store.owner.name}
+                <Link
+                  href={`/admin/users/${store.owner.id}`}
+                  className="hover:text-[var(--dash-brand)] transition-colors"
+                >
+                  {store.owner.name}
+                </Link>
               </dd>
               <dd className="text-[12px] text-[var(--dash-ink-tertiary)] break-all">
                 {store.owner.email}
@@ -348,8 +353,8 @@ export default function StoreDetailClient({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                       store.bachsChargesEnabled
-                        ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                        : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
+                        ? "bg-[var(--dash-success)] text-white border-transparent"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
                     }`}
                   >
                     {store.bachsChargesEnabled
@@ -359,8 +364,8 @@ export default function StoreDetailClient({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                       store.bachsPayoutsEnabled
-                        ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                        : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
+                        ? "bg-[var(--dash-success)] text-white border-transparent"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
                     }`}
                   >
                     {store.bachsPayoutsEnabled

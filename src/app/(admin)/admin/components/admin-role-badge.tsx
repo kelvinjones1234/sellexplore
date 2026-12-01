@@ -17,8 +17,8 @@ export default function AdminRoleBadge({
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-[0.02em] leading-none border shrink-0 ${
         isSuperAdmin
-          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
+          ? "bg-[var(--dash-brand)] text-white border-transparent"
+          : "bg-[var(--dash-ink)] text-white border-transparent"
       } ${className}`.trim()}
     >
       {isSuperAdmin ? (

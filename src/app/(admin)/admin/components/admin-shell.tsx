@@ -3,8 +3,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
-import { LogOutIcon, MenuIcon, XIcon } from "@/src/components/icons";
+import { MenuIcon, XIcon } from "@/src/components/icons";
 import type { AdminActor } from "@/src/lib/admin/auth";
 import AdminRoleBadge from "./admin-role-badge";
 import {
@@ -52,7 +51,7 @@ export default function AdminShell({ actor, children }: AdminShellProps) {
   }, [isMobileMenuOpen]);
 
   return (
-    <div className="dash-shell flex h-screen overflow-hidden">
+    <div className="dash-shell admin-dash flex h-screen overflow-hidden">
       {/* Desktop Sidebar */}
       <div className="hidden md:flex w-[240px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border)]">
         <aside className="flex flex-col h-full w-full bg-[var(--dash-surface)]">
@@ -95,19 +94,6 @@ export default function AdminShell({ actor, children }: AdminShellProps) {
             </div>
 
             <AdminRoleBadge role={actor.role} />
-
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/signin" })}
-              aria-label="Sign out"
-              className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3 text-[12.5px] shrink-0"
-            >
-              <LogOutIcon
-                className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]"
-                strokeWidth={1.75}
-              />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
           </div>
         </header>
 

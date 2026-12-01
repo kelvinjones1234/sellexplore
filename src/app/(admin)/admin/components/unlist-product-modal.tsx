@@ -126,7 +126,7 @@ function UnlistProductModalDialog({
       >
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--dash-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[var(--dash-danger)] flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-full bg-[var(--dash-danger)] text-white flex items-center justify-center shrink-0">
               <AlertTriangleIcon className="w-4 h-4" strokeWidth={1.75} />
             </span>
             <h2

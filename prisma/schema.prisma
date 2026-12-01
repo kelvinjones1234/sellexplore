@@ -287,21 +287,26 @@ model TemplateCategory {
 }
 
 model Template {
-  id        String  @id @default(uuid())
-  name      String
-  slug      String  @unique // Registry key used to look up the theme (e.g. "default-template")
-  thumbnail String?
-  isActive  Boolean @default(true)
-  isPro     Boolean @default(false)
-  isNew     Boolean @default(false)
+  id               String  @id @default(uuid())
+  name             String
+  slug             String  @unique // Registry key or preset slug (e.g. "default-template", "luxe-boutique")
+  description      String?
+  baseTemplateSlug String  @default("default-template") @map("base_template_slug")
+  thumbnail        String?
+  isActive         Boolean @default(true)
+  isPro            Boolean @default(false)
+  isNew            Boolean @default(false)
+  brandDefaults    Json?   @map("brand_defaults")
+  defaultSections  Json?   @map("default_sections")
 
   categoryId String?
-  category   TemplateCategory? @relation(fields: [categoryId], references: [id])
+  category   TemplateCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([categoryId])
+  @@index([baseTemplateSlug])
   @@index([isActive, createdAt(sort: Desc)])
 }
 

@@ -105,6 +105,13 @@ export async function PATCH(
         typeof body.icon === "string" ? body.icon.trim() || null : null;
     }
 
+    if (body.imageUrl !== undefined) {
+      updateData.imageUrl =
+        typeof body.imageUrl === "string"
+          ? body.imageUrl.trim() || null
+          : null;
+    }
+
     if (body.isActive !== undefined) {
       if (typeof body.isActive !== "boolean") {
         return NextResponse.json(
@@ -137,6 +144,7 @@ export async function PATCH(
           slug: existing.slug,
           description: existing.description,
           icon: existing.icon,
+          imageUrl: existing.imageUrl,
           isActive: existing.isActive,
         },
         after: {
@@ -144,6 +152,7 @@ export async function PATCH(
           slug: updated.slug,
           description: updated.description,
           icon: updated.icon,
+          imageUrl: updated.imageUrl,
           isActive: updated.isActive,
         },
       },
@@ -158,6 +167,7 @@ export async function PATCH(
           slug: updated.slug,
           description: updated.description,
           icon: updated.icon,
+          imageUrl: updated.imageUrl ?? null,
           sortOrder: updated.sortOrder,
           isActive: updated.isActive,
           productsCount: updated._count.products,

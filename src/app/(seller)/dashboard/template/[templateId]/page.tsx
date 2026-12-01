@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { LockIcon } from "@/src/components/icons";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import Templatebuilder from "@/src/builder/template-builder";
-// 1. Import your database fetch action (adjust path if necessary)
 import { getStoreDesignAction } from "@/src/actions/template.actions";
 import {
   getCachedPlatformTemplates,
@@ -11,8 +11,15 @@ import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
+  canStoreUseTemplate,
+  doesStoreHaveProTemplateAccess,
+} from "@/src/lib/template-access";
+import {
+  mergeTemplateManifest,
+  toBuilderTemplateOption,
+} from "@/src/lib/templates/resolve-template";
+import {
   DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
 
@@ -26,15 +33,12 @@ export default async function TemplatePage({
 
   if (!templateId) {
     return (
-      <div className="p-10 text-red-500 font-bold">
+      <div className="p-10 text-red-500 font-medium">
         Error: Missing templateId in URL.
       </div>
     );
   }
 
-  // 2. Resolve the ACTUAL store (plus builder catalog) belonging to the logged-in user.
-  // The templateId in the URL is just the blueprint/template being edited —
-  // it is NOT the storeId, and must never be passed to getStoreDesignAction directly.
   const session = await requireSessionOrRedirect({ role: "SELLER" });
 
   const userStore = await getStoreForBuilder(
@@ -44,7 +48,7 @@ export default async function TemplatePage({
 
   if (!userStore) {
     return (
-      <div className="p-10 text-red-500 font-bold">
+      <div className="p-10 text-red-500 font-medium">
         Error: You must create a store before editing a template.
       </div>
     );
@@ -52,17 +56,21 @@ export default async function TemplatePage({
 
   const storeId = userStore.id;
 
-  // 3. Resolve the clicked template from cached platform templates + fetch store design in parallel.
-  const [activeDbTemplates, rawInitialData] = await Promise.all([
-    getCachedPlatformTemplates(),
-    getStoreDesignAction(storeId, "/"),
-  ]);
+  const [activeDbTemplates, rawInitialData, storeHasProAccess] =
+    await Promise.all([
+      getCachedPlatformTemplates(),
+      getStoreDesignAction(storeId, "/"),
+      doesStoreHaveProTemplateAccess(storeId),
+    ]);
 
   const template = activeDbTemplates.find(
     (t) => t.id === templateId || t.slug === templateId,
   );
 
-  if (!template || !isRegisteredTemplate(template.slug)) {
+  if (
+    !template ||
+    !isRegisteredTemplate(template.baseTemplateSlug || DEFAULT_TEMPLATE_ID)
+  ) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center">
         <div className="max-w-md space-y-3">
@@ -70,7 +78,8 @@ export default async function TemplatePage({
             Template unavailable
           </h1>
           <p className="text-sm text-[var(--dash-ink-secondary)]">
-            This template is either inactive or no longer supported. Choose an active template from the gallery to continue editing.
+            This template is either inactive or no longer supported. Choose an
+            active template from the gallery to continue editing.
           </p>
           <Link
             href="/dashboard/store-settings/store-appearance/templates"
@@ -83,29 +92,103 @@ export default async function TemplatePage({
     );
   }
 
-  const activeTemplate = template.slug || DEFAULT_TEMPLATE_ID;
-  const templateName = template.name || "Template";
-  const availableTemplateSlugs = activeDbTemplates
-    .map((t) => t.slug)
-    .filter((slug) => isRegisteredTemplate(slug));
+  const access = await canStoreUseTemplate(storeId, template.slug);
+  if (!access.allowed && access.requiresUpgrade) {
+    return (
+      <div className="min-h-[65vh] flex flex-col items-center justify-center p-6 sm:p-8 text-center">
+        <div className="dash-card max-w-md w-full p-6 sm:p-7 space-y-4">
+          <div className="w-11 h-11 rounded-full bg-[var(--dash-ink)] text-white flex items-center justify-center mx-auto">
+            <LockIcon className="w-5 h-5" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="dash-overline">Pro Theme</p>
+            <h1 className="dash-section-title text-[17px]">
+              Upgrade to unlock {template.name}
+            </h1>
+            <p className="dash-body-sm text-[var(--dash-ink-secondary)]">
+              &ldquo;{template.name}&rdquo; is a Pro storefront theme. Upgrade
+              your store to an active Grow or Pro plan to customize and publish
+              it.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <Link
+              href="/dashboard/subscription"
+              className="dash-btn-primary shadow-none w-full sm:w-auto h-9 px-4 inline-flex items-center justify-center"
+            >
+              View Plans &amp; Upgrade
+            </Link>
+            <Link
+              href="/dashboard/store-settings/store-appearance/templates"
+              className="dash-btn-secondary shadow-none w-full sm:w-auto h-9 px-4 inline-flex items-center justify-center"
+            >
+              Back to templates
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  // If the seller opened a different registered template from the gallery,
-  // auto-port their existing home layout & brand onto the target template manifest.
-  let initialData = rawInitialData;
-  if (
+  const activeTemplate = template.slug || DEFAULT_TEMPLATE_ID;
+  const baseTemplateSlug = template.baseTemplateSlug || DEFAULT_TEMPLATE_ID;
+  const templateName = template.name || "Template";
+  const targetManifest = mergeTemplateManifest(template);
+
+  const availableTemplates = activeDbTemplates
+    .filter((t) => isRegisteredTemplate(t.baseTemplateSlug || DEFAULT_TEMPLATE_ID))
+    .map((t) => toBuilderTemplateOption(t, Boolean(t.isPro && !storeHasProAccess)));
+
+  const availableTemplateSlugs = availableTemplates.map((t) => t.slug);
+
+  const hasExistingTheme = Boolean(
+    rawInitialData?.theme &&
+      typeof rawInitialData.theme === "object" &&
+      !Array.isArray(rawInitialData.theme) &&
+      Object.keys(rawInitialData.theme as Record<string, unknown>).length > 0,
+  );
+
+  let initialData: {
+    theme: unknown;
+    layout: unknown;
+    navigation?: unknown;
+  } = {
+    theme: rawInitialData?.theme ?? null,
+    layout: rawInitialData?.layout ?? null,
+    navigation: rawInitialData?.navigation ?? null,
+  };
+  if (!hasExistingTheme) {
+    const existingLayout =
+      rawInitialData?.layout &&
+      typeof rawInitialData.layout === "object" &&
+      !Array.isArray(rawInitialData.layout)
+        ? (rawInitialData.layout as Record<string, unknown>)
+        : {};
+    initialData = {
+      navigation: rawInitialData?.navigation ?? null,
+      theme: { ...targetManifest.brandDefaults },
+      layout: {
+        ...existingLayout,
+        pageSections: {
+          ...targetManifest.defaultSections,
+          ...((existingLayout.pageSections as Record<string, string[]>) ?? {}),
+        },
+      },
+    };
+  } else if (
     rawInitialData &&
     "templateId" in rawInitialData &&
     rawInitialData.templateId &&
     rawInitialData.templateId !== activeTemplate
   ) {
-    const targetManifest = getTemplateManifest(activeTemplate);
     const { portedLayout, portedBrand } = portLayoutToTargetTheme({
       currentLayout: (rawInitialData.layout ?? {}) as Record<string, unknown>,
       currentBrand: (rawInitialData.theme ?? {}) as Record<string, unknown>,
       targetTemplate: targetManifest,
+      adoptTargetBrand: true,
     });
     initialData = {
-      ...rawInitialData,
+      navigation: rawInitialData?.navigation ?? null,
       layout: portedLayout,
       theme: portedBrand,
     };
@@ -124,14 +207,18 @@ export default async function TemplatePage({
 
   return (
     <main className="h-full w-full">
-      {/* 5. Pass initialData to satisfy TypeScript and hydrate Zustand */}
       <Templatebuilder
         storeId={storeId}
         templateId={activeTemplate}
+        canvasTemplateId={baseTemplateSlug}
         templateName={templateName}
         availableTemplateSlugs={
           availableTemplateSlugs.length > 0 ? availableTemplateSlugs : undefined
         }
+        availableTemplates={
+          availableTemplates.length > 0 ? availableTemplates : undefined
+        }
+        activeBrandDefaults={targetManifest.brandDefaults}
         storeSlug={userStore.slug}
         storeInfo={{
           storeName: userStore.store_name,

@@ -118,32 +118,29 @@ export function getAdPoolStatusMeta(status: AdPoolStatusValue): {
     case "OPEN":
       return {
         label: "Open",
-        badgeClasses:
-          "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]",
+        badgeClasses: "bg-[var(--dash-brand)] text-white border-transparent",
       };
     case "RUNNING":
       return {
         label: "Running",
-        badgeClasses:
-          "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+        badgeClasses: "bg-[var(--dash-success)] text-white border-transparent",
       };
     case "PAUSED":
       return {
         label: "Paused",
-        badgeClasses:
-          "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-warning-border)]",
+        badgeClasses: "bg-[#b45309] text-white border-transparent",
       };
     case "COMPLETED":
       return {
         label: "Completed",
         badgeClasses:
-          "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]",
+          "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-transparent",
       };
     default:
       return {
         label: "Draft",
         badgeClasses:
-          "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]",
+          "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-transparent",
       };
   }
 }

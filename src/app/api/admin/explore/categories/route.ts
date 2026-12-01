@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireAdmin(["SUPER_ADMIN"]);
+    await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
     const categories = await listExploreCategories();
     return NextResponse.json(
       { categories },
@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
         : null;
     const icon =
       typeof body.icon === "string" ? body.icon.trim() || null : null;
+    const imageUrl =
+      typeof body.imageUrl === "string" ? body.imageUrl.trim() || null : null;
     const isActive =
       typeof body.isActive === "boolean" ? body.isActive : true;
 
@@ -96,6 +98,7 @@ export async function POST(req: NextRequest) {
         slug,
         description,
         icon,
+        imageUrl,
         isActive,
         sortOrder: nextSortOrder,
       },
@@ -116,6 +119,7 @@ export async function POST(req: NextRequest) {
         slug: created.slug,
         description: created.description,
         icon: created.icon,
+        imageUrl: created.imageUrl,
         isActive: created.isActive,
         sortOrder: created.sortOrder,
       },
@@ -130,6 +134,7 @@ export async function POST(req: NextRequest) {
           slug: created.slug,
           description: created.description,
           icon: created.icon,
+          imageUrl: created.imageUrl ?? null,
           sortOrder: created.sortOrder,
           isActive: created.isActive,
           productsCount: 0,

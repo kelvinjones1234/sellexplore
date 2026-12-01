@@ -66,7 +66,7 @@ function getActionBadgeClasses(action: string): string {
     (upper.includes("FEATURED") && !upper.includes("UNFEATURED")) ||
     upper.includes("CREATED")
   ) {
-    return "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]";
+    return "bg-[var(--dash-success)] text-white border-transparent";
   }
   if (
     upper.includes("SUSPENDED") ||
@@ -77,7 +77,7 @@ function getActionBadgeClasses(action: string): string {
     upper.includes("REMOVED") ||
     upper.includes("DELETED")
   ) {
-    return "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]";
+    return "bg-[var(--dash-danger)] text-white border-transparent";
   }
   if (
     upper.includes("ROLE") ||
@@ -87,7 +87,7 @@ function getActionBadgeClasses(action: string): string {
     upper.includes("STATUS_CHANGED") ||
     upper.includes("UPDATED")
   ) {
-    return "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]";
+    return "bg-[var(--dash-brand)] text-white border-transparent";
   }
   return "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]";
 }
@@ -102,7 +102,7 @@ function WidgetErrorCard({
   onRetry: () => void;
 }) {
   return (
-    <div className="dash-card p-5 flex items-center justify-between gap-3 border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)]">
+    <div className="dash-card p-5 flex items-center justify-between gap-3 bg-[var(--dash-surface)] border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)]">
       <div className="flex items-start gap-2.5 min-w-0">
         <AlertCircleIcon
           className="w-4 h-4 text-[var(--dash-danger)] shrink-0 mt-0.5"
@@ -152,7 +152,9 @@ export default function OverviewDashboardClient({
 
       if (syncUrl) {
         const href =
-          targetRange === "30d" ? "/admin" : `/admin?range=${targetRange}`;
+          targetRange === "30d"
+            ? "/admin/overview"
+            : `/admin/overview?range=${targetRange}`;
         router.replace(href, { scroll: false });
       }
 
@@ -276,7 +278,7 @@ export default function OverviewDashboardClient({
 
             <div className="flex items-baseline justify-between gap-2">
               <p className="dash-metric">{data.kpis.data.stores.total}</p>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums bg-[var(--dash-brand)] text-white border border-transparent">
                 +{data.kpis.data.stores.newInPeriod}{" "}
                 {range === "all" ? "total" : range}
               </span>
@@ -356,7 +358,7 @@ export default function OverviewDashboardClient({
               <p className="dash-metric">
                 {data.kpis.data.plans.grow + data.kpis.data.plans.pro}
               </p>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--dash-brand)] text-white border border-transparent">
                 Paid tiers
               </span>
             </div>
@@ -519,10 +521,10 @@ export default function OverviewDashboardClient({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
                           store.suspendedAt
-                            ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                            ? "bg-[var(--dash-danger)] text-white border-transparent"
                             : store.maintenanceMode
                               ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
-                              : "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                              : "bg-[var(--dash-success)] text-white border-transparent"
                         }`}
                       >
                         {store.suspendedAt

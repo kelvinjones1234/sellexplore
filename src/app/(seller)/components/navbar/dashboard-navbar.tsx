@@ -60,7 +60,7 @@ const DashboardNavbar = ({
             onClick={toggleMobileMenu}
             aria-label="Open navigation menu"
             aria-expanded={isMobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center rounded-[10px] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+            className="md:hidden inline-flex items-center justify-center w-11 h-11 -ml-1.5 rounded-[10px] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
           >
             <MenuIcon className="w-5 h-5" strokeWidth={1.6} />
           </button>

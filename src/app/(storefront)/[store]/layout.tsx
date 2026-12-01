@@ -12,9 +12,10 @@ import { headers } from "next/headers";
 import {
   buildGoogleFontsHref,
   DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
+import { resolveTemplateRuntimeBySlug } from "@/src/lib/template-access";
+import { deriveGoogleFontsFromBrand } from "@/src/lib/templates/resolve-template";
 import {
   getCachedStoreDesign,
   getCachedStoreShellBySlug,
@@ -159,15 +160,27 @@ export default async function PublicStoreLayout({
           { label: "About", href: "/about" },
         ];
 
+  const { baseTemplateSlug, manifest } =
+    await resolveTemplateRuntimeBySlug(activeTemplateId);
+
   const themeStyles = {
-    "--color-bg-primary": globalTemplate.backgroundColor || "#ffffff",
-    "--color-text-primary": globalTemplate.textColor || "#1f2937",
-    "--color-brand-primary": globalTemplate.primaryColor || "#f97316",
-    "--color-brand-secondary": globalTemplate.secondaryColor || "#3b82f6",
-    "--font-heading": globalTemplate.headingFont || "'Playfair Display', serif",
-    "--font-body": globalTemplate.bodyFont || "Inter, sans-serif",
-    "--radius-storefront": resolveBorderRadius(globalTemplate.borderRadius),
-    "--navbar-height": resolveNavbarHeight(globalTemplate.navbarHeight),
+    "--color-bg-primary":
+      globalTemplate.backgroundColor || manifest.brandDefaults.backgroundColor,
+    "--color-text-primary":
+      globalTemplate.textColor || manifest.brandDefaults.textColor,
+    "--color-brand-primary":
+      globalTemplate.primaryColor || manifest.brandDefaults.primaryColor,
+    "--color-brand-secondary":
+      globalTemplate.secondaryColor || manifest.brandDefaults.secondaryColor,
+    "--font-heading":
+      globalTemplate.headingFont || manifest.brandDefaults.headingFont,
+    "--font-body": globalTemplate.bodyFont || manifest.brandDefaults.bodyFont,
+    "--radius-storefront": resolveBorderRadius(
+      globalTemplate.borderRadius || manifest.brandDefaults.borderRadius,
+    ),
+    "--navbar-height": resolveNavbarHeight(
+      globalTemplate.navbarHeight || manifest.brandDefaults.navbarHeight,
+    ),
   } as React.CSSProperties;
 
   if (storeShell.maintenanceMode && !isOwnerPreview) {
@@ -184,13 +197,12 @@ export default async function PublicStoreLayout({
 
   const hasPreviewBanner = isOwnerPreview || isDraftPreview;
 
-  const [Theme, manifest] = [
-    await loadStorefrontTemplate(activeTemplateId),
-    getTemplateManifest(activeTemplateId),
-  ];
+  const Theme = await loadStorefrontTemplate(baseTemplateSlug);
 
   const LayoutWrapper = Theme.layout;
-  const fontsHref = buildGoogleFontsHref(manifest.googleFonts);
+  const fontsHref = buildGoogleFontsHref(
+    deriveGoogleFontsFromBrand(globalTemplate, manifest.googleFonts),
+  );
 
   return (
     <div

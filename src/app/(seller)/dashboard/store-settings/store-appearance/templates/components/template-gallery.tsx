@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeftIcon,
   LayoutTemplateIcon,
+  LockIcon,
   PaletteIcon,
   SearchIcon,
   XIcon,
@@ -33,12 +34,14 @@ interface Props {
   initialTemplates: Template[];
   initialError?: string | null;
   activeTemplateKey?: string | null;
+  storeHasProAccess?: boolean;
 }
 
 export default function TemplateGallery({
   initialTemplates,
   initialError = null,
   activeTemplateKey = null,
+  storeHasProAccess = true,
 }: Props) {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
@@ -141,6 +144,12 @@ export default function TemplateGallery({
 
   const handleSelectTemplate = (templateId: string) => {
     if (navigatingId) return;
+    const target = templates.find((t) => t.id === templateId);
+    if (target?.isPro && !storeHasProAccess) {
+      setNavigatingId(templateId);
+      router.push("/dashboard/subscription");
+      return;
+    }
     setNavigatingId(templateId);
     router.push(`/dashboard/template/${templateId}`);
   };
@@ -345,6 +354,7 @@ export default function TemplateGallery({
                         key={template.id}
                         template={template}
                         isActive={isTemplateActive(template)}
+                        isLocked={Boolean(template.isPro && !storeHasProAccess)}
                         isNavigating={navigatingId === template.id}
                         isAnyNavigating={Boolean(navigatingId)}
                         onSelect={handleSelectTemplate}
@@ -379,6 +389,7 @@ export default function TemplateGallery({
                             key={template.id}
                             template={template}
                             isActive={isTemplateActive(template)}
+                            isLocked={Boolean(template.isPro && !storeHasProAccess)}
                             isNavigating={navigatingId === template.id}
                             isAnyNavigating={Boolean(navigatingId)}
                             onSelect={handleSelectTemplate}
@@ -402,6 +413,7 @@ export default function TemplateGallery({
                       key={template.id}
                       template={template}
                       isActive={isTemplateActive(template)}
+                      isLocked={Boolean(template.isPro && !storeHasProAccess)}
                       isNavigating={navigatingId === template.id}
                       isAnyNavigating={Boolean(navigatingId)}
                       onSelect={handleSelectTemplate}
@@ -420,6 +432,7 @@ export default function TemplateGallery({
 interface TemplateCardProps {
   template: Template;
   isActive: boolean;
+  isLocked: boolean;
   isNavigating: boolean;
   isAnyNavigating: boolean;
   onSelect: (templateId: string) => void;
@@ -428,6 +441,7 @@ interface TemplateCardProps {
 function TemplateCard({
   template,
   isActive,
+  isLocked,
   isNavigating,
   isAnyNavigating,
   onSelect,
@@ -440,7 +454,11 @@ function TemplateCard({
         type="button"
         onClick={() => onSelect(template.id)}
         disabled={isAnyNavigating}
-        aria-label={`${isActive ? "Customize" : "Use"} ${template.name} template`}
+        aria-label={
+          isLocked
+            ? `Upgrade to unlock ${template.name} Pro template`
+            : `${isActive ? "Customize" : "Use"} ${template.name} template`
+        }
         className="w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 rounded-[12px] active:scale-[0.98] transition-transform duration-150 motion-reduce:transform-none disabled:cursor-wait"
       >
         {/* Thumbnail */}
@@ -483,8 +501,9 @@ function TemplateCard({
                 </span>
               )}
               {template.isPro && (
-                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-[var(--dash-surface)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                  Pro
+                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-[var(--dash-surface)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1">
+                  {isLocked && <LockIcon className="w-2.5 h-2.5" />}
+                  <span>Pro</span>
                 </span>
               )}
             </span>
@@ -508,15 +527,22 @@ function TemplateCard({
                 : "translate-y-0 opacity-100 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100"
             }`}
           >
-            <span className="w-full h-8 px-2.5 rounded-full bg-[var(--dash-brand)] group-hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)] text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-150">
+            <span
+              className={`w-full h-8 px-2.5 rounded-full text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-150 ${
+                isLocked
+                  ? "bg-[var(--dash-ink)] text-white"
+                  : "bg-[var(--dash-brand)] group-hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)]"
+              }`}
+            >
               {isNavigating ? (
+                <span>Opening...</span>
+              ) : isLocked ? (
                 <>
-                  <span>Opening...</span>
+                  <LockIcon className="w-3 h-3" />
+                  <span>Upgrade to Pro</span>
                 </>
               ) : (
-                <>
-                  <span>{isActive ? "Customize" : "Use template"}</span>
-                </>
+                <span>{isActive ? "Customize" : "Use template"}</span>
               )}
             </span>
           </span>

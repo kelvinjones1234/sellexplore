@@ -462,7 +462,7 @@ export default function SubscriptionsClient({
                       return (
                         <tr
                           key={item.storeId}
-                          className="hover:bg-[var(--dash-surface-subtle)]/70 transition-[background-color] duration-150"
+                          className="hover:bg-[var(--dash-surface-subtle)] transition-[background-color] duration-150"
                         >
                           <td className="py-3.5 px-4">
                             <div className="min-w-0">

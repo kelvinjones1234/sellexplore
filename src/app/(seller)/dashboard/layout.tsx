@@ -44,7 +44,7 @@ export default async function DashboardLayout({
       redirect("/signin?sessionExpired=1");
     }
     if (isAdminRole(user.role)) {
-      redirect("/admin");
+      redirect("/admin/overview");
     }
     redirect("/onboarding");
   }

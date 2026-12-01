@@ -5,6 +5,10 @@ import {
   getCachedExploreFeed,
   getCachedExploreStoresByNiche,
 } from "@/src/lib/cache/queries";
+import type {
+  ExploreBannerPlacementValue,
+  ExploreConfigDTO,
+} from "@/src/lib/admin/explore-shared";
 
 // ----------------------------------------------------------------------
 // SHARED TYPES
@@ -15,6 +19,7 @@ export interface ExploreNiche {
   total: number;
   slug: string;
   icon?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface ExploreStore {
@@ -25,6 +30,7 @@ export interface ExploreStore {
   location: string;
   niche: string;
   products_count: number;
+  swatches?: string[];
 }
 
 export interface ExploreStoreRef {
@@ -53,8 +59,12 @@ export interface ExploreBannerItem {
   file_url: string;
   caption: string;
   subcaption?: string;
+  cta_label?: string | null;
   link: string;
+  placement: ExploreBannerPlacementValue;
   order: number;
+  starts_at?: string | null;
+  ends_at?: string | null;
   caption_color?: string;
   subcaption_color?: string;
   button_color?: string;
@@ -62,6 +72,7 @@ export interface ExploreBannerItem {
 }
 
 export interface ExplorePageData {
+  config: ExploreConfigDTO;
   featuredStores: ExploreStore[];
   niches: ExploreNiche[];
   totalStores: number;

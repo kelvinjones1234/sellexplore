@@ -100,7 +100,7 @@ export async function PATCH(
       affectsExplore: true,
       source: "route",
     });
-    revalidatePath("/admin");
+    revalidatePath("/admin/overview");
     revalidatePath("/admin/stores");
     revalidatePath(`/admin/stores/${store.id}`);
     revalidatePath("/explore", "layout");

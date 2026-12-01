@@ -1,12 +1,30 @@
 import { prisma } from "@/src/lib/prisma";
-import type {
-  AdminExploreCategoryDTO,
-  AdminSpotlightData,
+import {
+  computeBannerScheduleStatus,
+  normalizeExploreConfig,
+  type AdminExploreBannerDTO,
+  type AdminExploreCategoryDTO,
+  type AdminSpotlightData,
+  type ExploreConfigDTO,
 } from "./explore-shared";
 
 export * from "./explore-shared";
 
-export async function listExploreCategories(): Promise<AdminExploreCategoryDTO[]> {
+export async function getAdminExploreConfig(): Promise<ExploreConfigDTO> {
+  const row = await prisma.exploreConfig.findUnique({
+    where: { id: "default" },
+  });
+
+  if (!row) {
+    return normalizeExploreConfig(null);
+  }
+
+  return normalizeExploreConfig(row as unknown as Record<string, unknown>);
+}
+
+export async function listExploreCategories(): Promise<
+  AdminExploreCategoryDTO[]
+> {
   const rows = await prisma.exploreCategory.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
@@ -15,6 +33,7 @@ export async function listExploreCategories(): Promise<AdminExploreCategoryDTO[]
       slug: true,
       description: true,
       icon: true,
+      imageUrl: true,
       sortOrder: true,
       isActive: true,
       createdAt: true,
@@ -31,9 +50,68 @@ export async function listExploreCategories(): Promise<AdminExploreCategoryDTO[]
     slug: row.slug,
     description: row.description,
     icon: row.icon,
+    imageUrl: row.imageUrl ?? null,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
     productsCount: row._count.products,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+export async function listAdminExploreBanners(): Promise<
+  AdminExploreBannerDTO[]
+> {
+  const nowMs = Date.now();
+  const rows = await prisma.exploreBanner.findMany({
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      media_type: true,
+      file_url: true,
+      caption: true,
+      subcaption: true,
+      ctaLabel: true,
+      link: true,
+      placement: true,
+      order: true,
+      is_active: true,
+      startsAt: true,
+      endsAt: true,
+      caption_color: true,
+      subcaption_color: true,
+      button_color: true,
+      text_color: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    media_type: row.media_type,
+    file_url: row.file_url,
+    caption: row.caption,
+    subcaption: row.subcaption ?? null,
+    ctaLabel: row.ctaLabel ?? null,
+    link: row.link ?? null,
+    placement: row.placement,
+    order: row.order,
+    is_active: row.is_active,
+    startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+    endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+    scheduleStatus: computeBannerScheduleStatus(
+      {
+        is_active: row.is_active,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+      },
+      nowMs,
+    ),
+    caption_color: row.caption_color ?? null,
+    subcaption_color: row.subcaption_color ?? null,
+    button_color: row.button_color ?? null,
+    text_color: row.text_color ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));
@@ -101,10 +179,10 @@ export async function getAdminSpotlightData(): Promise<AdminSpotlightData> {
           isFeatured: false,
           availability: true,
           adminUnlistedAt: null,
-          store: { suspendedAt: null },
+          store: { suspendedAt: null, maintenanceMode: false },
         },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: 200,
         select: {
           id: true,
           name: true,
@@ -115,9 +193,10 @@ export async function getAdminSpotlightData(): Promise<AdminSpotlightData> {
         where: {
           isFeatured: false,
           suspendedAt: null,
+          maintenanceMode: false,
         },
         orderBy: { store_name: "asc" },
-        take: 100,
+        take: 200,
         select: {
           id: true,
           store_name: true,

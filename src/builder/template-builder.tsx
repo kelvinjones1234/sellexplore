@@ -16,6 +16,7 @@ import {
   ImageIcon,
   LayersIcon,
   Loader2Icon,
+  LockIcon,
   MinusIcon,
   MonitorIcon,
   MoveIcon,
@@ -34,12 +35,21 @@ import { getPreviewProductPath } from "@/src/lib/site";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import { useToast } from "@/src/context/toast-context";
 import {
+  buildGoogleFontsHref,
   DEFAULT_TEMPLATE_ID,
   getAllTemplateManifests,
   getTemplateManifest,
 } from "@/src/templates/registry";
 import { useCanvasTemplate } from "@/src/templates/use-canvas-template";
-import type { StandardPageKey } from "@/src/templates/template.types";
+import type {
+  GlobalBrandDefaults,
+  StandardPageKey,
+} from "@/src/templates/template.types";
+import {
+  deriveGoogleFontsFromBrand,
+  mergeTemplateManifest,
+  type BuilderTemplateOption,
+} from "@/src/lib/templates/resolve-template";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import {
   getStoreDesignAction,
@@ -141,8 +151,11 @@ const AUTOSAVE_DOT_COLOR: Record<AutosaveStatus, string> = {
 interface TemplatebuilderProps {
   storeId: string;
   templateId?: string;
+  canvasTemplateId?: string;
   templateName?: string;
   availableTemplateSlugs?: string[];
+  availableTemplates?: BuilderTemplateOption[];
+  activeBrandDefaults?: GlobalBrandDefaults;
   storeSlug?: string;
   storeInfo?: {
     storeName?: string;
@@ -168,8 +181,11 @@ interface TemplatebuilderProps {
 export default function Templatebuilder({
   storeId,
   templateId,
+  canvasTemplateId,
   templateName,
   availableTemplateSlugs,
+  availableTemplates,
+  activeBrandDefaults,
   storeSlug,
   storeInfo,
   initialCatalog,
@@ -194,6 +210,9 @@ export default function Templatebuilder({
 
   const setInitialState = useBuilderStore((s) => s.setInitialState);
   const setActiveTemplateId = useBuilderStore((s) => s.setActiveTemplateId);
+  const setActiveBrandDefaults = useBuilderStore(
+    (s) => s.setActiveBrandDefaults,
+  );
   const setStoreInfo = useBuilderStore((s) => s.setStoreInfo);
   const setStoreCatalog = useBuilderStore((s) => s.setStoreCatalog);
   const setActiveBreakpoint = useBuilderStore((s) => s.setActiveBreakpoint);
@@ -403,9 +422,35 @@ export default function Templatebuilder({
     setCanvasVisualScale(totalVisualScale);
   }, [totalVisualScale, setCanvasVisualScale]);
 
+  const selectedTemplateOption =
+    availableTemplates?.find((t) => t.slug === activeTemplate) ?? null;
+  const activeCanvasEngine =
+    selectedTemplateOption?.baseTemplateSlug ??
+    canvasTemplateId ??
+    DEFAULT_TEMPLATE_ID;
+  const activeThemeName = selectedTemplateOption?.name ?? templateName;
+  const builderFontsHref = buildGoogleFontsHref(
+    deriveGoogleFontsFromBrand(
+      globalBrand,
+      selectedTemplateOption?.googleFonts ?? [],
+    ),
+  );
+
   useEffect(() => {
     setActiveTemplateId(activeTemplate);
-  }, [activeTemplate, setActiveTemplateId]);
+    setActiveBrandDefaults(
+      selectedTemplateOption?.brandDefaults ??
+        activeBrandDefaults ??
+        getTemplateManifest(activeCanvasEngine).brandDefaults,
+    );
+  }, [
+    activeTemplate,
+    activeCanvasEngine,
+    selectedTemplateOption,
+    activeBrandDefaults,
+    setActiveTemplateId,
+    setActiveBrandDefaults,
+  ]);
 
   useEffect(() => {
     if (!isHydrated) {
@@ -498,7 +543,19 @@ export default function Templatebuilder({
 
   const handleSwitchTemplate = async (tplId: string) => {
     if (tplId === activeTemplate) return;
-    const targetTemplate = getTemplateManifest(tplId);
+    const tplOption = availableTemplates?.find((t) => t.slug === tplId);
+    if (tplOption?.locked) {
+      showToast(
+        "Pro theme locked",
+        "Upgrade to an active Grow or Pro plan to use this theme.",
+        "error",
+      );
+      return;
+    }
+
+    const targetTemplate = tplOption
+      ? mergeTemplateManifest(tplOption)
+      : getTemplateManifest(tplId);
     const state = useBuilderStore.getState();
 
     const currentLayout = {
@@ -529,8 +586,10 @@ export default function Templatebuilder({
       currentLayout,
       currentBrand: state.globalBrand,
       targetTemplate,
+      adoptTargetBrand: true,
     });
 
+    setActiveBrandDefaults(targetTemplate.brandDefaults);
     state.setActiveTemplateId(tplId);
     state.setInitialState(portedLayout, portedBrand, state.navigation);
     setActiveTemplate(tplId);
@@ -547,20 +606,40 @@ export default function Templatebuilder({
 
     showToast(
       "Theme applied",
-      `Switched to "${targetTemplate.name}". Content and brand colors preserved.`,
+      `Switched to "${targetTemplate.name}".`,
       "success",
     );
   };
 
   const { canvasBundle, loading: canvasLoading } =
-    useCanvasTemplate(activeTemplate);
+    useCanvasTemplate(activeCanvasEngine);
   const ActiveLayout = canvasBundle?.layout;
   const ActivePageContent =
     canvasBundle?.pages?.[activePage as StandardPageKey];
   const currentPageMeta = getPageById(activePage);
-  const templates = getAllTemplateManifests().filter(
-    (tpl) => !availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id),
-  );
+  const themeChoices =
+    availableTemplates && availableTemplates.length > 0
+      ? availableTemplates.map((tpl) => ({
+          slug: tpl.slug,
+          name: tpl.name,
+          description: tpl.description,
+          brandDefaults: tpl.brandDefaults,
+          isPro: tpl.isPro,
+          locked: tpl.locked,
+        }))
+      : getAllTemplateManifests()
+          .filter(
+            (tpl) =>
+              !availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id),
+          )
+          .map((tpl) => ({
+            slug: tpl.id,
+            name: tpl.name,
+            description: tpl.description,
+            brandDefaults: tpl.brandDefaults,
+            isPro: tpl.accessTier === "pro",
+            locked: false,
+          }));
 
   const previewHref = (() => {
     if (!storeSlug) return null;
@@ -587,17 +666,17 @@ export default function Templatebuilder({
       <div>
         <p className="dash-overline">Storefront theme</p>
         <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1">
-          Switch base layout while keeping your copy and brand palette.
+          Switch theme presets while keeping your store content and products.
         </p>
       </div>
       <div className="space-y-2">
-        {templates.map((tpl) => {
-          const isActive = tpl.id === activeTemplate;
+        {themeChoices.map((tpl) => {
+          const isActive = tpl.slug === activeTemplate;
           return (
             <button
-              key={tpl.id}
+              key={tpl.slug}
               type="button"
-              onClick={() => handleSwitchTemplate(tpl.id)}
+              onClick={() => handleSwitchTemplate(tpl.slug)}
               className={`w-full text-left p-3 rounded-xl border active:scale-[0.98] transition-[border-color,background-color,transform] duration-150 ${
                 isActive
                   ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)]"
@@ -605,18 +684,39 @@ export default function Templatebuilder({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12.5px] font-medium text-[var(--dash-ink)]">
+                <span className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
                   {tpl.name}
                 </span>
-                {isActive && (
-                  <span className="w-5 h-5 rounded-full bg-[var(--dash-brand)] text-white flex items-center justify-center shrink-0">
-                    <CheckIcon className="w-3 h-3" />
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {tpl.locked ? (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-ink)] text-white text-[10px] font-semibold uppercase tracking-wide">
+                      <LockIcon className="w-2.5 h-2.5" />
+                      <span>Pro</span>
+                    </span>
+                  ) : isActive ? (
+                    <span className="w-5 h-5 rounded-full bg-[var(--dash-brand)] text-white flex items-center justify-center">
+                      <CheckIcon className="w-3 h-3" />
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1 line-clamp-2">
                 {tpl.description}
               </p>
+              <div className="flex items-center gap-1.5 mt-2">
+                {[
+                  tpl.brandDefaults.primaryColor,
+                  tpl.brandDefaults.secondaryColor,
+                  tpl.brandDefaults.backgroundColor,
+                  tpl.brandDefaults.textColor,
+                ].map((hex, idx) => (
+                  <span
+                    key={`${tpl.slug}-swatch-${idx}`}
+                    className="w-3.5 h-3.5 rounded-full border border-[var(--dash-border-strong)]"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
             </button>
           );
         })}
@@ -891,6 +991,9 @@ export default function Templatebuilder({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--dash-canvas)] text-[var(--dash-ink)] font-sans">
+      {builderFontsHref && (
+        <link rel="stylesheet" href={builderFontsHref} precedence="default" />
+      )}
       {/* ── COMPACT CANVA-INSPIRED TOP BAR ── */}
       <header className="flex-none h-14 sm:h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] flex items-center justify-between gap-2 px-2.5 sm:px-3.5 z-40">
         {/* Left: Exit + Page Selector */}
@@ -961,9 +1064,9 @@ export default function Templatebuilder({
             )}
           </div>
 
-          {templateName && (
+          {activeThemeName && (
             <span className="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11px] text-[var(--dash-ink-tertiary)] truncate max-w-[160px]">
-              {templateName}
+              {activeThemeName}
             </span>
           )}
         </div>

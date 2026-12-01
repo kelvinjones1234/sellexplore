@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ConfirmationModal from "@/src/components/confirmation-modal";
+import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import {
   ArrowUpRightIcon,
@@ -14,24 +15,41 @@ import {
   EyeOffIcon,
   PackageIcon,
   PlusIcon,
+  SearchIcon,
   SparklesIcon,
   StoreIcon,
   Trash2Icon,
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
 import type {
+  AdminExploreBannerDTO,
   AdminExploreCategoryDTO,
   AdminSpotlightData,
+  ExploreConfigDTO,
 } from "@/src/lib/admin/explore-shared";
+import type { UserRole } from "@/src/lib/auth/roles";
 import { getProductUrl, getStoreUrl } from "@/src/lib/site";
 import ExploreCategoryModal, {
   type ExploreCategoryModalTarget,
 } from "./explore-category-modal";
+import ExploreLayoutTab from "./explore-layout-tab";
+import ExploreBannersTab from "./explore-banners-tab";
+import ExploreSeoTab from "./explore-seo-tab";
+
+export type ExploreAdminTab =
+  | "layout"
+  | "categories"
+  | "spotlight"
+  | "banners"
+  | "seo";
 
 interface ExploreCurationClientProps {
-  initialTab: "categories" | "spotlight";
+  initialTab: ExploreAdminTab;
+  initialConfig: ExploreConfigDTO;
   initialCategories: AdminExploreCategoryDTO[];
   initialSpotlight: AdminSpotlightData;
+  initialBanners: AdminExploreBannerDTO[];
+  actorRole: UserRole;
 }
 
 function toDateInputValue(iso: string | null): string {
@@ -47,15 +65,18 @@ function formatPrice(value: string): string {
 
 export default function ExploreCurationClient({
   initialTab,
+  initialConfig,
   initialCategories,
   initialSpotlight,
+  initialBanners,
+  actorRole,
 }: ExploreCurationClientProps) {
   const router = useRouter();
   const { showToast } = useToast();
+  const isSuperAdmin = actorRole === "SUPER_ADMIN";
 
-  const [activeTab, setActiveTab] = useState<"categories" | "spotlight">(
-    initialTab,
-  );
+  const [activeTab, setActiveTab] = useState<ExploreAdminTab>(initialTab);
+  const [config, setConfig] = useState<ExploreConfigDTO>(initialConfig);
   const [categories, setCategories] =
     useState<AdminExploreCategoryDTO[]>(initialCategories);
   const [spotlight, setSpotlight] =
@@ -69,6 +90,8 @@ export default function ExploreCurationClient({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
+  const [productSearch, setProductSearch] = useState("");
+  const [storeSearch, setStoreSearch] = useState("");
   const [pinProductId, setPinProductId] = useState("");
   const [pinStoreId, setPinStoreId] = useState("");
   const [productUntilDrafts, setProductUntilDrafts] = useState<
@@ -92,14 +115,29 @@ export default function ExploreCurationClient({
     ),
   );
 
-  const switchTab = (nextTab: "categories" | "spotlight") => {
-    setActiveTab(nextTab);
-    router.replace(
-      nextTab === "categories"
-        ? "/admin/explore"
-        : `/admin/explore?tab=${nextTab}`,
-      { scroll: false },
+  const filteredEligibleProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return spotlight.eligibleProducts;
+    return spotlight.eligibleProducts.filter(
+      (p) =>
+        p.label.toLowerCase().includes(q) ||
+        p.secondary.toLowerCase().includes(q),
     );
+  }, [spotlight.eligibleProducts, productSearch]);
+
+  const filteredEligibleStores = useMemo(() => {
+    const q = storeSearch.trim().toLowerCase();
+    if (!q) return spotlight.eligibleStores;
+    return spotlight.eligibleStores.filter(
+      (s) =>
+        s.label.toLowerCase().includes(q) ||
+        s.secondary.toLowerCase().includes(q),
+    );
+  }, [spotlight.eligibleStores, storeSearch]);
+
+  const switchTab = (nextTab: ExploreAdminTab) => {
+    setActiveTab(nextTab);
+    router.replace(`/admin/explore?tab=${nextTab}`, { scroll: false });
   };
 
   const refreshSpotlight = async () => {
@@ -122,6 +160,7 @@ export default function ExploreCurationClient({
   };
 
   const handleToggleCategoryActive = async (cat: AdminExploreCategoryDTO) => {
+    if (!isSuperAdmin) return;
     setBusyKey(`cat-${cat.id}`);
     try {
       const res = await fetch(`/api/admin/explore/categories/${cat.id}`, {
@@ -156,6 +195,7 @@ export default function ExploreCurationClient({
   };
 
   const handleMoveCategory = async (index: number, direction: -1 | 1) => {
+    if (!isSuperAdmin) return;
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= categories.length) return;
 
@@ -166,7 +206,7 @@ export default function ExploreCurationClient({
     const previous = categories;
 
     setCategories(updatedList);
-    setBusyKey(`cat-reorder`);
+    setBusyKey("cat-reorder");
 
     try {
       const res = await fetch("/api/admin/explore/categories/reorder", {
@@ -194,7 +234,7 @@ export default function ExploreCurationClient({
   };
 
   const handleDeleteCategory = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !isSuperAdmin) return;
     setIsDeleting(true);
     setDeleteError(null);
     try {
@@ -229,6 +269,7 @@ export default function ExploreCurationClient({
     index: number,
     direction: -1 | 1,
   ) => {
+    if (!isSuperAdmin) return;
     const list = entity === "product" ? spotlight.products : spotlight.stores;
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= list.length) return;
@@ -281,6 +322,7 @@ export default function ExploreCurationClient({
     },
     successTitle: string,
   ) => {
+    if (!isSuperAdmin) return;
     setBusyKey(`${target}-${id}`);
     try {
       const res = await fetch("/api/admin/explore/spotlight", {
@@ -307,46 +349,58 @@ export default function ExploreCurationClient({
     }
   };
 
+  const liveProductsCount = spotlight.products.filter(
+    (p) => !p.isExpired && !p.store.suspendedAt,
+  ).length;
+  const expiredProductsCount = spotlight.products.filter(
+    (p) => p.isExpired,
+  ).length;
+  const liveStoresCount = spotlight.stores.filter(
+    (s) => !s.isExpired && !s.suspendedAt && !s.maintenanceMode,
+  ).length;
+  const hiddenStoresCount = spotlight.stores.filter(
+    (s) => s.suspendedAt || s.maintenanceMode || s.isExpired,
+  ).length;
+
+  const tabs: { id: ExploreAdminTab; label: string }[] = [
+    { id: "layout", label: "Hero & Layout" },
+    { id: "categories", label: `Categories (${categories.length})` },
+    {
+      id: "spotlight",
+      label: `Spotlight (${spotlight.products.length + spotlight.stores.length})`,
+    },
+    { id: "banners", label: `Banners (${initialBanners.length})` },
+    { id: "seo", label: "SEO & Settings" },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Tabs */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div
           role="tablist"
-          aria-label="Explore curation sections"
-          className="inline-flex items-center p-1 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-[var(--dash-shadow-card)]"
+          aria-label="Explore console sections"
+          className="inline-flex items-center flex-wrap gap-1 p-1 rounded-[16px] sm:rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-[var(--dash-shadow-card)]"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "categories"}
-            onClick={() => switchTab("categories")}
-            className={`h-9 px-4 rounded-full text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer ${
-              activeTab === "categories"
-                ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)] shadow-[var(--dash-shadow-brand)]"
-                : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-            }`}
-          >
-            Categories ({categories.length})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "spotlight"}
-            onClick={() => switchTab("spotlight")}
-            className={`h-9 px-4 rounded-full text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer ${
-              activeTab === "spotlight"
-                ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)] shadow-[var(--dash-shadow-brand)]"
-                : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-            }`}
-          >
-            Spotlight Placements (
-            {spotlight.products.length + spotlight.stores.length})
-          </button>
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => switchTab(tab.id)}
+              className={`h-9 px-3.5 rounded-full text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer ${
+                activeTab === tab.id
+                  ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)] shadow-[var(--dash-shadow-brand)]"
+                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {activeTab === "categories" && (
+        {activeTab === "categories" && isSuperAdmin && (
           <button
             type="button"
             onClick={() => setCategoryModalTarget({ mode: "create" })}
@@ -357,6 +411,17 @@ export default function ExploreCurationClient({
           </button>
         )}
       </div>
+
+      {/* Hero & Layout Tab */}
+      {activeTab === "layout" && (
+        <ExploreLayoutTab
+          key={config.updatedAt ?? "layout"}
+          config={config}
+          categories={categories}
+          isSuperAdmin={isSuperAdmin}
+          onSaved={setConfig}
+        />
+      )}
 
       {/* Categories Tab */}
       {activeTab === "categories" && (
@@ -371,13 +436,15 @@ export default function ExploreCurationClient({
                 Create curated categories to organize pills on the public
                 Explore page.
               </p>
-              <button
-                type="button"
-                onClick={() => setCategoryModalTarget({ mode: "create" })}
-                className="dash-btn-primary mt-4 h-9 px-4 text-[13px]"
-              >
-                Create first category
-              </button>
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalTarget({ mode: "create" })}
+                  className="dash-btn-primary mt-4 h-9 px-4 text-[13px]"
+                >
+                  Create first category
+                </button>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-[var(--dash-border)]">
@@ -388,35 +455,37 @@ export default function ExploreCurationClient({
                 return (
                   <div
                     key={cat.id}
-                    className="p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                    className="p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)] transition-[background-color] duration-150"
                   >
                     <div className="flex items-start sm:items-center gap-3 min-w-0">
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          disabled={idx === 0 || isBusy}
-                          onClick={() => void handleMoveCategory(idx, -1)}
-                          aria-label={`Move ${cat.name} up`}
-                          className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                        >
-                          <ChevronDownIcon
-                            className="w-4 h-4 rotate-180"
-                            strokeWidth={1.75}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === categories.length - 1 || isBusy}
-                          onClick={() => void handleMoveCategory(idx, 1)}
-                          aria-label={`Move ${cat.name} down`}
-                          className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                        >
-                          <ChevronDownIcon
-                            className="w-4 h-4"
-                            strokeWidth={1.75}
-                          />
-                        </button>
-                      </div>
+                      {isSuperAdmin && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0 || isBusy}
+                            onClick={() => void handleMoveCategory(idx, -1)}
+                            aria-label={`Move ${cat.name} up`}
+                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <ChevronDownIcon
+                              className="w-4 h-4 rotate-180"
+                              strokeWidth={1.75}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === categories.length - 1 || isBusy}
+                            onClick={() => void handleMoveCategory(idx, 1)}
+                            aria-label={`Move ${cat.name} down`}
+                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            <ChevronDownIcon
+                              className="w-4 h-4"
+                              strokeWidth={1.75}
+                            />
+                          </button>
+                        </div>
+                      )}
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -432,7 +501,7 @@ export default function ExploreCurationClient({
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
                               cat.isActive
-                                ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                                ? "text-[var(--dash-success)] border-[var(--dash-success-border)]"
                                 : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
                             }`}
                           >
@@ -452,58 +521,68 @@ export default function ExploreCurationClient({
                         {cat.productsCount} mapped
                       </span>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleToggleCategoryActive(cat)}
-                        className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3 text-[12px] disabled:opacity-50"
-                      >
-                        {cat.isActive ? (
-                          <>
-                            <EyeOffIcon
+                      {isSuperAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleToggleCategoryActive(cat)}
+                            className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3 text-[12px] disabled:opacity-50"
+                          >
+                            {cat.isActive ? (
+                              <>
+                                <EyeOffIcon
+                                  className="w-3.5 h-3.5"
+                                  strokeWidth={1.6}
+                                />
+                                <span>Hide</span>
+                              </>
+                            ) : (
+                              <>
+                                <EyeIcon
+                                  className="w-3.5 h-3.5"
+                                  strokeWidth={1.6}
+                                />
+                                <span>Show</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              setCategoryModalTarget({
+                                mode: "edit",
+                                category: cat,
+                              })
+                            }
+                            className="dash-btn-secondary inline-flex items-center gap-1 h-8 px-3 text-[12px] disabled:opacity-50"
+                          >
+                            <EditIcon
                               className="w-3.5 h-3.5"
                               strokeWidth={1.6}
                             />
-                            <span>Hide</span>
-                          </>
-                        ) : (
-                          <>
-                            <EyeIcon
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteTarget(cat);
+                            }}
+                            aria-label={`Delete ${cat.name}`}
+                            className="dash-btn-secondary inline-flex items-center justify-center w-8 h-8 p-0 text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
+                          >
+                            <Trash2Icon
                               className="w-3.5 h-3.5"
                               strokeWidth={1.6}
                             />
-                            <span>Show</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          setCategoryModalTarget({
-                            mode: "edit",
-                            category: cat,
-                          })
-                        }
-                        className="dash-btn-secondary inline-flex items-center gap-1 h-8 px-3 text-[12px] disabled:opacity-50"
-                      >
-                        <EditIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                        <span>Edit</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setDeleteTarget(cat);
-                        }}
-                        aria-label={`Delete ${cat.name}`}
-                        className="dash-btn-secondary inline-flex items-center justify-center w-8 h-8 p-0 text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
-                      >
-                        <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                      </button>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -516,9 +595,48 @@ export default function ExploreCurationClient({
       {/* Spotlight Placements Tab */}
       {activeTab === "spotlight" && (
         <div className="space-y-5">
+          {/* Preview Summary Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="dash-card p-3.5">
+              <p className="dash-overline">Live Products</p>
+              <p className="dash-metric mt-1">{liveProductsCount}</p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1 tabular-nums">
+                {expiredProductsCount} expired / {config.maxSpotlightProducts}{" "}
+                max shown
+              </p>
+            </div>
+            <div className="dash-card p-3.5">
+              <p className="dash-overline">Live Stores</p>
+              <p className="dash-metric mt-1">{liveStoresCount}</p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1 tabular-nums">
+                {hiddenStoresCount} paused/expired / {config.maxFeaturedStores}{" "}
+                max shown
+              </p>
+            </div>
+            <div className="dash-card p-3.5">
+              <p className="dash-overline">Auto-Backfill</p>
+              <p className="text-[14px] font-semibold text-[var(--dash-ink)] mt-1.5">
+                Stores: {config.autoBackfillStores ? "On" : "Off"} · Products:{" "}
+                {config.autoBackfillProducts ? "On" : "Off"}
+              </p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1">
+                Configurable in Hero &amp; Layout tab
+              </p>
+            </div>
+            <div className="dash-card p-3.5">
+              <p className="dash-overline">Moderation Guardrail</p>
+              <p className="text-[13px] font-semibold text-[var(--dash-success)] mt-1.5">
+                Suspended &amp; Unlisted Excluded
+              </p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-1">
+                Maintenance stores excluded live
+              </p>
+            </div>
+          </div>
+
           {/* Pinned Products */}
           <section className="dash-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h2 className="dash-section-title flex items-center gap-2">
                   <SparklesIcon
@@ -529,21 +647,35 @@ export default function ExploreCurationClient({
                 </h2>
                 <p className="dash-body-sm mt-0.5">
                   Pinned live products displayed in the Explore hero
-                  constellation and Featured grid.
+                  constellation and Spotlight grid.
                 </p>
               </div>
 
-              {spotlight.eligibleProducts.length > 0 && (
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+              {isSuperAdmin && spotlight.eligibleProducts.length > 0 && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="w-full sm:w-44">
+                    <FloatingLabelInput
+                      name="spotlightProductFilter"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder="Filter live items..."
+                      icon={<SearchIcon className="w-3.5 h-3.5" />}
+                      margin="mb-0"
+                    />
+                  </div>
                   <div className="w-full sm:w-64">
                     <FloatingLabelSelect
                       name="pinProductId"
                       value={pinProductId}
                       onChange={(val) => setPinProductId(String(val))}
                       placeholder="Select live product to pin"
+                      margin="mb-0"
                       options={[
-                        { value: "", label: "Select live product..." },
-                        ...spotlight.eligibleProducts.map((p) => ({
+                        {
+                          value: "",
+                          label: `Select product (${filteredEligibleProducts.length})...`,
+                        },
+                        ...filteredEligibleProducts.map((p) => ({
                           value: p.id,
                           label: `${p.label} — ${p.secondary}`,
                         })),
@@ -592,38 +724,40 @@ export default function ExploreCurationClient({
                       className="p-3.5 bg-[var(--dash-surface)] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0 || isBusy}
-                            onClick={() =>
-                              void handleMoveSpotlight("product", idx, -1)
-                            }
-                            aria-label={`Move ${product.name} up`}
-                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            <ChevronDownIcon
-                              className="w-4 h-4 rotate-180"
-                              strokeWidth={1.75}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              idx === spotlight.products.length - 1 || isBusy
-                            }
-                            onClick={() =>
-                              void handleMoveSpotlight("product", idx, 1)
-                            }
-                            aria-label={`Move ${product.name} down`}
-                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            <ChevronDownIcon
-                              className="w-4 h-4"
-                              strokeWidth={1.75}
-                            />
-                          </button>
-                        </div>
+                        {isSuperAdmin && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || isBusy}
+                              onClick={() =>
+                                void handleMoveSpotlight("product", idx, -1)
+                              }
+                              aria-label={`Move ${product.name} up`}
+                              className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronDownIcon
+                                className="w-4 h-4 rotate-180"
+                                strokeWidth={1.75}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                idx === spotlight.products.length - 1 || isBusy
+                              }
+                              onClick={() =>
+                                void handleMoveSpotlight("product", idx, 1)
+                              }
+                              aria-label={`Move ${product.name} down`}
+                              className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronDownIcon
+                                className="w-4 h-4"
+                                strokeWidth={1.75}
+                              />
+                            </button>
+                          </div>
+                        )}
 
                         <div className="w-10 h-10 rounded-[8px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 shrink-0 overflow-hidden flex items-center justify-center">
                           {product.thumbnail ? (
@@ -660,15 +794,21 @@ export default function ExploreCurationClient({
                             </a>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
-                                product.isExpired
-                                  ? "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-border)]"
-                                  : "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                                product.store.suspendedAt
+                                  ? "text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                                  : product.isExpired
+                                    ? "text-[var(--dash-warning)] border-[var(--dash-border)]"
+                                    : "text-[var(--dash-success)] border-[var(--dash-success-border)]"
                               }`}
                             >
-                              {product.isExpired ? "Expired" : "Active"}
+                              {product.store.suspendedAt
+                                ? "Store Suspended"
+                                : product.isExpired
+                                  ? "Expired"
+                                  : "Live"}
                             </span>
                           </div>
-                          <p className="text-[12px] text-[var(--dash-ink-tertiary)] truncate">
+                          <p className="text-[12px] text-[var(--dash-ink-tertiary)] truncate tabular-nums">
                             <Link
                               href={`/admin/stores/${product.store.id}`}
                               className="hover:underline"
@@ -683,57 +823,59 @@ export default function ExploreCurationClient({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap lg:shrink-0">
-                        <input
-                          type="date"
-                          aria-label={`Spotlight expiry for ${product.name}`}
-                          value={draftUntil}
-                          disabled={isBusy}
-                          onChange={(e) =>
-                            setProductUntilDrafts((prev) => ({
-                              ...prev,
-                              [product.id]: e.target.value,
-                            }))
-                          }
-                          className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 text-[12px] tabular-nums text-[var(--dash-ink)]"
-                        />
+                      {isSuperAdmin && (
+                        <div className="flex items-center gap-2 flex-wrap lg:shrink-0">
+                          <input
+                            type="date"
+                            aria-label={`Spotlight expiry for ${product.name}`}
+                            value={draftUntil}
+                            disabled={isBusy}
+                            onChange={(e) =>
+                              setProductUntilDrafts((prev) => ({
+                                ...prev,
+                                [product.id]: e.target.value,
+                              }))
+                            }
+                            className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 text-[12px] tabular-nums text-[var(--dash-ink)]"
+                          />
 
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleSpotlightMutation(
-                              "product",
-                              product.id,
-                              {
-                                isFeatured: true,
-                                featuredOrder: product.featuredOrder ?? idx,
-                                featuredUntil: draftUntil || null,
-                              },
-                              "Expiry saved",
-                            )
-                          }
-                          className="dash-btn-secondary h-9 px-3 text-[12px] disabled:opacity-50"
-                        >
-                          Save date
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleSpotlightMutation(
+                                "product",
+                                product.id,
+                                {
+                                  isFeatured: true,
+                                  featuredOrder: product.featuredOrder ?? idx,
+                                  featuredUntil: draftUntil || null,
+                                },
+                                "Expiry saved",
+                              )
+                            }
+                            className="dash-btn-secondary h-9 px-3 text-[12px] disabled:opacity-50"
+                          >
+                            Save date
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleSpotlightMutation(
-                              "product",
-                              product.id,
-                              { isFeatured: false },
-                              "Product unpinned",
-                            )
-                          }
-                          className="dash-btn-secondary h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
-                        >
-                          Unpin
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleSpotlightMutation(
+                                "product",
+                                product.id,
+                                { isFeatured: false },
+                                "Product unpinned",
+                              )
+                            }
+                            className="dash-btn-secondary h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
+                          >
+                            Unpin
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -743,7 +885,7 @@ export default function ExploreCurationClient({
 
           {/* Pinned Stores */}
           <section className="dash-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h2 className="dash-section-title flex items-center gap-2">
                   <StoreIcon
@@ -758,17 +900,31 @@ export default function ExploreCurationClient({
                 </p>
               </div>
 
-              {spotlight.eligibleStores.length > 0 && (
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+              {isSuperAdmin && spotlight.eligibleStores.length > 0 && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="w-full sm:w-44">
+                    <FloatingLabelInput
+                      name="spotlightStoreFilter"
+                      value={storeSearch}
+                      onChange={(e) => setStoreSearch(e.target.value)}
+                      placeholder="Filter active stores..."
+                      icon={<SearchIcon className="w-3.5 h-3.5" />}
+                      margin="mb-0"
+                    />
+                  </div>
                   <div className="w-full sm:w-64">
                     <FloatingLabelSelect
                       name="pinStoreId"
                       value={pinStoreId}
                       onChange={(val) => setPinStoreId(String(val))}
                       placeholder="Select store to feature"
+                      margin="mb-0"
                       options={[
-                        { value: "", label: "Select active store..." },
-                        ...spotlight.eligibleStores.map((s) => ({
+                        {
+                          value: "",
+                          label: `Select store (${filteredEligibleStores.length})...`,
+                        },
+                        ...filteredEligibleStores.map((s) => ({
                           value: s.id,
                           label: `${s.label} (${s.secondary})`,
                         })),
@@ -817,38 +973,40 @@ export default function ExploreCurationClient({
                       className="p-3.5 bg-[var(--dash-surface)] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0 || isBusy}
-                            onClick={() =>
-                              void handleMoveSpotlight("store", idx, -1)
-                            }
-                            aria-label={`Move ${store.storeName} up`}
-                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            <ChevronDownIcon
-                              className="w-4 h-4 rotate-180"
-                              strokeWidth={1.75}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              idx === spotlight.stores.length - 1 || isBusy
-                            }
-                            onClick={() =>
-                              void handleMoveSpotlight("store", idx, 1)
-                            }
-                            aria-label={`Move ${store.storeName} down`}
-                            className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            <ChevronDownIcon
-                              className="w-4 h-4"
-                              strokeWidth={1.75}
-                            />
-                          </button>
-                        </div>
+                        {isSuperAdmin && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || isBusy}
+                              onClick={() =>
+                                void handleMoveSpotlight("store", idx, -1)
+                              }
+                              aria-label={`Move ${store.storeName} up`}
+                              className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronDownIcon
+                                className="w-4 h-4 rotate-180"
+                                strokeWidth={1.75}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                idx === spotlight.stores.length - 1 || isBusy
+                              }
+                              onClick={() =>
+                                void handleMoveSpotlight("store", idx, 1)
+                              }
+                              aria-label={`Move ${store.storeName} down`}
+                              className="w-8 h-8 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronDownIcon
+                                className="w-4 h-4"
+                                strokeWidth={1.75}
+                              />
+                            </button>
+                          </div>
+                        )}
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -873,78 +1031,83 @@ export default function ExploreCurationClient({
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${
                                 store.suspendedAt
-                                  ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
-                                  : store.isExpired
-                                    ? "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[var(--dash-border)]"
-                                    : "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                                  ? "text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                                  : store.maintenanceMode
+                                    ? "text-[var(--dash-warning)] border-[var(--dash-border)]"
+                                    : store.isExpired
+                                      ? "text-[var(--dash-warning)] border-[var(--dash-border)]"
+                                      : "text-[var(--dash-success)] border-[var(--dash-success-border)]"
                               }`}
                             >
                               {store.suspendedAt
                                 ? "Suspended"
-                                : store.isExpired
-                                  ? "Expired"
-                                  : "Active"}
+                                : store.maintenanceMode
+                                  ? "Maintenance"
+                                  : store.isExpired
+                                    ? "Expired"
+                                    : "Live"}
                             </span>
                           </div>
                           <p className="text-[12px] text-[var(--dash-ink-tertiary)] tabular-nums mt-0.5">
                             {store.nicheName} · {store.productsCount} live
                             products
-                            {store.maintenanceMode ? " · Maintenance mode" : ""}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap lg:shrink-0">
-                        <input
-                          type="date"
-                          aria-label={`Spotlight expiry for ${store.storeName}`}
-                          value={draftUntil}
-                          disabled={isBusy}
-                          onChange={(e) =>
-                            setStoreUntilDrafts((prev) => ({
-                              ...prev,
-                              [store.id]: e.target.value,
-                            }))
-                          }
-                          className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 text-[12px] tabular-nums text-[var(--dash-ink)]"
-                        />
+                      {isSuperAdmin && (
+                        <div className="flex items-center gap-2 flex-wrap lg:shrink-0">
+                          <input
+                            type="date"
+                            aria-label={`Spotlight expiry for ${store.storeName}`}
+                            value={draftUntil}
+                            disabled={isBusy}
+                            onChange={(e) =>
+                              setStoreUntilDrafts((prev) => ({
+                                ...prev,
+                                [store.id]: e.target.value,
+                              }))
+                            }
+                            className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 text-[12px] tabular-nums text-[var(--dash-ink)]"
+                          />
 
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleSpotlightMutation(
-                              "store",
-                              store.id,
-                              {
-                                isFeatured: true,
-                                featuredOrder: store.featuredOrder ?? idx,
-                                featuredUntil: draftUntil || null,
-                              },
-                              "Expiry saved",
-                            )
-                          }
-                          className="dash-btn-secondary h-9 px-3 text-[12px] disabled:opacity-50"
-                        >
-                          Save date
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleSpotlightMutation(
+                                "store",
+                                store.id,
+                                {
+                                  isFeatured: true,
+                                  featuredOrder: store.featuredOrder ?? idx,
+                                  featuredUntil: draftUntil || null,
+                                },
+                                "Expiry saved",
+                              )
+                            }
+                            className="dash-btn-secondary h-9 px-3 text-[12px] disabled:opacity-50"
+                          >
+                            Save date
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleSpotlightMutation(
-                              "store",
-                              store.id,
-                              { isFeatured: false },
-                              "Store unpinned",
-                            )
-                          }
-                          className="dash-btn-secondary h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
-                        >
-                          Unpin
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleSpotlightMutation(
+                                "store",
+                                store.id,
+                                { isFeatured: false },
+                                "Store unpinned",
+                              )
+                            }
+                            className="dash-btn-secondary h-9 px-3 text-[12px] text-[var(--dash-danger)] border-[var(--dash-danger-border)] disabled:opacity-50"
+                          >
+                            Unpin
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -952,6 +1115,24 @@ export default function ExploreCurationClient({
             )}
           </section>
         </div>
+      )}
+
+      {/* Banners Tab */}
+      {activeTab === "banners" && (
+        <ExploreBannersTab
+          initialBanners={initialBanners}
+          isSuperAdmin={isSuperAdmin}
+        />
+      )}
+
+      {/* SEO & Settings Tab */}
+      {activeTab === "seo" && (
+        <ExploreSeoTab
+          key={`seo-${config.updatedAt ?? "default"}`}
+          config={config}
+          isSuperAdmin={isSuperAdmin}
+          onSaved={setConfig}
+        />
       )}
 
       <ExploreCategoryModal

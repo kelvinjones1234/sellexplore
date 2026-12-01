@@ -8,6 +8,7 @@ export interface PortLayoutOptions {
   currentLayout: unknown;
   currentBrand?: unknown;
   targetTemplate: TemplateManifest;
+  adoptTargetBrand?: boolean;
 }
 
 export interface PortedLayoutResult {
@@ -41,6 +42,7 @@ export function portLayoutToTargetTheme({
   currentLayout,
   currentBrand,
   targetTemplate,
+  adoptTargetBrand = false,
 }: PortLayoutOptions): PortedLayoutResult {
   const source = asRecord(currentLayout);
   const brandSource = asRecord(currentBrand);
@@ -85,6 +87,13 @@ export function portLayoutToTargetTheme({
   };
 
   const defaultBrand = targetTemplate.brandDefaults;
+  if (adoptTargetBrand) {
+    return {
+      portedLayout,
+      portedBrand: { ...defaultBrand },
+    };
+  }
+
   const borderRadius =
     (asString(brandSource.borderRadius) as GlobalBrandDefaults["borderRadius"]) ??
     defaultBrand.borderRadius;

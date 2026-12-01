@@ -496,7 +496,7 @@ export default function AdPoolDetailClient({
                 {detail.participants.map((p) => (
                   <tr
                     key={p.id}
-                    className="hover:bg-[var(--dash-surface-subtle)]/70"
+                    className="hover:bg-[var(--dash-surface-subtle)]"
                   >
                     <td className="py-3.5 px-4">
                       <Link
@@ -524,7 +524,7 @@ export default function AdPoolDetailClient({
                     </td>
                     <td className="py-3.5 px-4">
                       {p.status === "ACTIVE" ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium text-[var(--dash-success)] border border-[var(--dash-success-border)]">
                           Active
                         </span>
                       ) : (

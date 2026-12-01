@@ -38,7 +38,7 @@ function parseFeaturedUntil(
 
 export async function GET() {
   try {
-    await requireAdmin(["SUPER_ADMIN"]);
+    await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
     const spotlight = await getAdminSpotlightData();
     return NextResponse.json(spotlight, {
       status: 200,

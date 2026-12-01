@@ -60,7 +60,7 @@ function getActionBadgeClasses(action: string): string {
     (upper.includes("FEATURED") && !upper.includes("UNFEATURED")) ||
     upper.includes("CREATED")
   ) {
-    return "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]";
+    return "text-[var(--dash-success)] border-[var(--dash-success-border)]";
   }
   if (
     upper.includes("SUSPENDED") ||
@@ -71,7 +71,7 @@ function getActionBadgeClasses(action: string): string {
     upper.includes("REMOVED") ||
     upper.includes("DELETED")
   ) {
-    return "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]";
+    return "text-[var(--dash-danger)] border-[var(--dash-danger-border)]";
   }
   if (
     upper.includes("ROLE") ||
@@ -81,7 +81,7 @@ function getActionBadgeClasses(action: string): string {
     upper.includes("STATUS_CHANGED") ||
     upper.includes("UPDATED")
   ) {
-    return "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]";
+    return "text-[var(--dash-brand)] border-[var(--dash-brand-border)]";
   }
   return "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]";
 }
@@ -633,7 +633,7 @@ export default function AuditLogsClient({
                   type="button"
                   onClick={() => setSelectedLog(null)}
                   aria-label="Close audit log details"
-                  className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-[10px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                  className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-full text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                 >
                   <XIcon className="w-5 h-5" strokeWidth={1.6} />
                 </button>

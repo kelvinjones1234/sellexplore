@@ -6,7 +6,7 @@ export default async function RegisterPage() {
   const session = await getServerAuthSession();
   if (session?.user?.id) {
     if (isAdminRole(session.user.role)) {
-      redirect("/admin");
+      redirect("/admin/overview");
     }
     redirect(session.user.hasStore ? "/dashboard" : "/onboarding");
   }

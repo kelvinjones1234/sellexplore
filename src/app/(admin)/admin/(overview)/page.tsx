@@ -1,9 +1,4 @@
-import { requireAdminPage } from "@/src/lib/auth";
-import {
-  getAdminOverviewData,
-  parseOverviewRange,
-} from "@/src/lib/admin/overview";
-import OverviewDashboardClient from "../components/overview-dashboard-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -12,20 +7,15 @@ function firstString(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
-export default async function AdminOverviewPage({
+export default async function AdminRootRedirectPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const actor = await requireAdminPage(["SUPER_ADMIN", "MODERATOR"]);
   const params = await searchParams;
-  const range = parseOverviewRange(firstString(params.range));
-  const initialData = await getAdminOverviewData(range);
-
-  return (
-    <OverviewDashboardClient
-      initialData={initialData}
-      canSyncBachs={actor.role === "SUPER_ADMIN"}
-    />
-  );
+  const range = firstString(params.range).trim();
+  const target = range
+    ? `/admin/overview?range=${encodeURIComponent(range)}`
+    : "/admin/overview";
+  redirect(target);
 }

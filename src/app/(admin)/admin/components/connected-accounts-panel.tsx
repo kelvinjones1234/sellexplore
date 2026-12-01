@@ -15,12 +15,12 @@ interface ConnectedAccountsPanelProps {
 
 function getStatusPillStyle(status: string): string {
   if (status === "active") {
-    return "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]";
+    return "bg-[var(--dash-success)] text-white border border-transparent";
   }
   if (status === "restricted") {
-    return "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]";
+    return "bg-[var(--dash-danger)] text-white border border-transparent";
   }
-  return "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-border)]";
+  return "bg-[#b45309] text-white border border-transparent";
 }
 
 function SyncStoreButton({
@@ -126,8 +126,8 @@ export default function ConnectedAccountsPanel({
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                     store.bachsChargesEnabled
-                      ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
+                      ? "bg-[var(--dash-success)] text-white border-transparent"
+                      : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-transparent"
                   }`}
                 >
                   {store.bachsChargesEnabled ? "Charges enabled" : "Charges off"}
@@ -136,8 +136,8 @@ export default function ConnectedAccountsPanel({
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                     store.bachsPayoutsEnabled
-                      ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border)]"
+                      ? "bg-[var(--dash-success)] text-white border-transparent"
+                      : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-transparent"
                   }`}
                 >
                   {store.bachsPayoutsEnabled ? "Payouts enabled" : "Payouts off"}

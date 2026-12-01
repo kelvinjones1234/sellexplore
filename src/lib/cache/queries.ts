@@ -9,7 +9,16 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { slugify } from "@/src/lib/slugify";
-import { isRegisteredTemplate } from "@/src/templates/manifests";
+import {
+  DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isRegisteredTemplate,
+} from "@/src/templates/manifests";
+import type { GlobalBrandDefaults } from "@/src/templates/template.types";
+import {
+  normalizeBrandDefaults,
+  normalizeDefaultSections,
+} from "@/src/lib/templates/resolve-template";
 import type {
   AllStoresData,
   ExploreBannerItem,
@@ -19,6 +28,7 @@ import type {
   ExploreStore,
 } from "@/src/actions/explore.actions";
 import { CACHE_TAGS } from "./tags";
+import { normalizeExploreConfig } from "@/src/lib/admin/explore-shared";
 
 export interface PublicStoreShell {
   id: string;
@@ -94,10 +104,14 @@ export interface CachedPlatformTemplate {
   id: string;
   name: string;
   slug: string;
+  description: string | null;
+  baseTemplateSlug: string;
   category: string;
   thumbnail: string;
   isPro: boolean;
   isNew: boolean;
+  brandDefaults: GlobalBrandDefaults | null;
+  defaultSections: Record<string, string[]> | null;
 }
 
 function resolveImageUrl(src: string | null | undefined): string | null {
@@ -492,12 +506,14 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
   const now = new Date();
 
   const [
+    configRow,
     exploreCategoryRows,
     nicheRows,
-    storeRows,
+    featuredStoreRows,
     featuredProductRows,
     bannerRows,
   ] = await Promise.all([
+    prisma.exploreConfig.findUnique({ where: { id: "default" } }),
     prisma.exploreCategory.findMany({
       where: { isActive: true },
       select: {
@@ -506,6 +522,7 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         slug: true,
         description: true,
         icon: true,
+        imageUrl: true,
         _count: {
           select: {
             products: {
@@ -549,14 +566,33 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         logo: true,
         location: true,
         niche: { select: { name: true, description: true } },
+        products: {
+          where: {
+            availability: true,
+            adminUnlistedAt: null,
+            images: { some: {} },
+          },
+          select: {
+            images: {
+              orderBy: [{ isThumbnail: "desc" }, { order: "asc" }],
+              take: 1,
+              select: { url: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 4,
+        },
         _count: {
           select: {
             products: { where: { availability: true, adminUnlistedAt: null } },
           },
         },
       },
-      orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 60,
+      orderBy: [
+        { featuredOrder: { sort: "asc", nulls: "last" } },
+        { createdAt: "desc" },
+      ],
+      take: 30,
     }),
     prisma.product.findMany({
       where: {
@@ -583,19 +619,32 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
           },
         },
       },
-      orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 12,
+      orderBy: [
+        { featuredOrder: { sort: "asc", nulls: "last" } },
+        { createdAt: "desc" },
+      ],
+      take: 24,
     }),
     prisma.exploreBanner.findMany({
-      where: { is_active: true },
+      where: {
+        is_active: true,
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+        ],
+      },
       select: {
         id: true,
         media_type: true,
         file_url: true,
         caption: true,
         subcaption: true,
+        ctaLabel: true,
         link: true,
+        placement: true,
         order: true,
+        startsAt: true,
+        endsAt: true,
         caption_color: true,
         subcaption_color: true,
         button_color: true,
@@ -606,6 +655,98 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
     }),
   ]);
 
+  const config = normalizeExploreConfig(
+    configRow as unknown as Record<string, unknown> | null,
+  );
+
+  let combinedStoreRows = featuredStoreRows;
+  if (
+    config.autoBackfillStores &&
+    combinedStoreRows.length < config.maxFeaturedStores
+  ) {
+    const needed = config.maxFeaturedStores - combinedStoreRows.length;
+    const backfillStores = await prisma.store.findMany({
+      where: {
+        maintenanceMode: false,
+        suspendedAt: null,
+        id: { notIn: combinedStoreRows.map((s) => s.id) },
+      },
+      select: {
+        id: true,
+        store_name: true,
+        slug: true,
+        logo: true,
+        location: true,
+        niche: { select: { name: true, description: true } },
+        products: {
+          where: {
+            availability: true,
+            adminUnlistedAt: null,
+            images: { some: {} },
+          },
+          select: {
+            images: {
+              orderBy: [{ isThumbnail: "desc" }, { order: "asc" }],
+              take: 1,
+              select: { url: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 4,
+        },
+        _count: {
+          select: {
+            products: { where: { availability: true, adminUnlistedAt: null } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: needed,
+    });
+    combinedStoreRows = [...combinedStoreRows, ...backfillStores];
+  }
+
+  const productPoolTarget = Math.max(
+    config.maxHeroProducts,
+    config.maxSpotlightProducts,
+    8,
+  );
+  let combinedProductRows = featuredProductRows;
+  if (
+    config.autoBackfillProducts &&
+    combinedProductRows.length < productPoolTarget
+  ) {
+    const needed = productPoolTarget - combinedProductRows.length;
+    const backfillProducts = await prisma.product.findMany({
+      where: {
+        availability: true,
+        adminUnlistedAt: null,
+        images: { some: {} },
+        store: { maintenanceMode: false, suspendedAt: null },
+        id: { notIn: combinedProductRows.map((p) => p.id) },
+      },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        price: true,
+        discountPrice: true,
+        exploreCategory: { select: { slug: true } },
+        images: { select: { url: true, isThumbnail: true } },
+        store: {
+          select: {
+            store_name: true,
+            slug: true,
+            niche: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: needed,
+    });
+    combinedProductRows = [...combinedProductRows, ...backfillProducts];
+  }
+
   const niches: ExploreNiche[] =
     exploreCategoryRows.length > 0
       ? exploreCategoryRows.map((row) => ({
@@ -615,15 +756,17 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
           total: row._count.products,
           slug: row.slug,
           icon: row.icon ?? null,
+          imageUrl: resolveImageUrl(row.imageUrl),
         }))
       : nicheRows.map((row) => ({
           niche: formatNiche(row),
           total: row._count.stores,
           slug: slugify(row.name),
           icon: null,
+          imageUrl: null,
         }));
 
-  const stores: ExploreStore[] = storeRows.map((row) => ({
+  const stores: ExploreStore[] = combinedStoreRows.map((row) => ({
     id: row.id,
     store_name: row.store_name,
     slug: row.slug,
@@ -631,9 +774,12 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
     location: row.location,
     niche: formatNiche(row.niche),
     products_count: row._count.products,
+    swatches: row.products
+      .map((p) => resolveImageUrl(p.images[0]?.url))
+      .filter((u): u is string => Boolean(u)),
   }));
 
-  const featuredProducts: ExploreFeaturedProduct[] = featuredProductRows
+  const featuredProducts: ExploreFeaturedProduct[] = combinedProductRows
     .filter((product) => product.images.length > 0)
     .map((product) => {
       const thumbnail = getThumbnail(product.images);
@@ -660,8 +806,7 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         category_slug:
           product.exploreCategory?.slug ?? slugify(product.store.niche.name),
       };
-    })
-    .slice(0, 12);
+    });
 
   const banners: ExploreBannerItem[] = bannerRows.map((row) => ({
     id: row.id,
@@ -669,8 +814,12 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
     file_url: resolveImageUrl(row.file_url) || "",
     caption: row.caption,
     subcaption: row.subcaption ?? undefined,
+    cta_label: row.ctaLabel ?? null,
     link: row.link ?? "/explore",
+    placement: row.placement,
     order: row.order,
+    starts_at: row.startsAt ? row.startsAt.toISOString() : null,
+    ends_at: row.endsAt ? row.endsAt.toISOString() : null,
     caption_color: row.caption_color ?? undefined,
     subcaption_color: row.subcaption_color ?? undefined,
     button_color: row.button_color ?? undefined,
@@ -678,10 +827,11 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
   }));
 
   return {
-    featuredStores: stores.slice(0, 8),
+    config,
+    featuredStores: stores.slice(0, config.maxFeaturedStores),
     niches,
-    totalStores: storeRows.length,
-    stores: storeRows.map((row) => ({
+    totalStores: stores.length,
+    stores: combinedStoreRows.map((row) => ({
       store_name: row.store_name,
       slug: row.slug,
       logo: resolveImageUrl(row.logo),
@@ -907,7 +1057,7 @@ export async function getCachedExploreStoresByNiche(
 }
 
 /**
- * Active platform templates registered in the template registry.
+ * Active platform templates whose base layout engine is registered in code.
  */
 export async function getCachedPlatformTemplates(): Promise<
   CachedPlatformTemplate[]
@@ -922,23 +1072,50 @@ export async function getCachedPlatformTemplates(): Promise<
       id: true,
       name: true,
       slug: true,
+      description: true,
+      baseTemplateSlug: true,
       thumbnail: true,
       isPro: true,
       isNew: true,
+      brandDefaults: true,
+      defaultSections: true,
       category: { select: { name: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
   return templates
-    .filter((template) => isRegisteredTemplate(template.slug))
-    .map((template) => ({
-      id: template.id,
-      name: template.name,
-      slug: template.slug,
-      category: template.category?.name || "Uncategorized",
-      thumbnail: template.thumbnail || "",
-      isPro: template.isPro,
-      isNew: template.isNew,
-    }));
+    .filter((template) =>
+      isRegisteredTemplate(template.baseTemplateSlug || DEFAULT_TEMPLATE_ID),
+    )
+    .map((template) => {
+      const baseSlug = template.baseTemplateSlug || DEFAULT_TEMPLATE_ID;
+      const baseManifest = getTemplateManifest(baseSlug);
+      const allowedHomeIds = baseManifest.homeSections.map((sec) => sec.id);
+
+      return {
+        id: template.id,
+        name: template.name,
+        slug: template.slug,
+        description: template.description ?? null,
+        baseTemplateSlug: baseSlug,
+        category: template.category?.name || "Uncategorized",
+        thumbnail: template.thumbnail || "",
+        isPro: template.isPro,
+        isNew: template.isNew,
+        brandDefaults: template.brandDefaults
+          ? normalizeBrandDefaults(
+              template.brandDefaults,
+              baseManifest.brandDefaults,
+            )
+          : null,
+        defaultSections: template.defaultSections
+          ? normalizeDefaultSections(
+              template.defaultSections,
+              baseManifest.defaultSections,
+              allowedHomeIds,
+            )
+          : null,
+      };
+    });
 }

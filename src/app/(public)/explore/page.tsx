@@ -1,16 +1,38 @@
-import { getCachedExploreFallback } from "@/src/lib/cache/queries";
+import type { Metadata } from "next";
 import {
   getExplorePageData,
-  type ExploreFeaturedProduct,
   type ExplorePageData,
-  type ExploreStore,
 } from "@/src/actions/explore.actions";
+import { DEFAULT_EXPLORE_CONFIG } from "@/src/lib/admin/explore-shared";
 import ShopConstellationLanding from "../components/shop-constellation-landing";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata(): Promise<Metadata> {
+  try {
+    const data = await getExplorePageData();
+    const { seoTitle, seoDescription, seoOgImageUrl } = data.config;
+
+    return {
+      title: seoTitle,
+      description: seoDescription,
+      openGraph: {
+        title: seoTitle,
+        description: seoDescription,
+        ...(seoOgImageUrl ? { images: [{ url: seoOgImageUrl }] } : {}),
+      },
+    };
+  } catch {
+    return {
+      title: DEFAULT_EXPLORE_CONFIG.seoTitle,
+      description: DEFAULT_EXPLORE_CONFIG.seoDescription,
+    };
+  }
+}
+
 export default async function ExplorePage() {
   let data: ExplorePageData = {
+    config: DEFAULT_EXPLORE_CONFIG,
     featuredStores: [],
     niches: [],
     totalStores: 0,
@@ -19,31 +41,19 @@ export default async function ExplorePage() {
     banners: [],
   };
 
-  let storesToShow: ExploreStore[] = [];
-  let productsToShow: ExploreFeaturedProduct[] = [];
-
   try {
     data = await getExplorePageData();
-    storesToShow = data.featuredStores;
-    productsToShow = data.featuredProducts;
-
-    if (storesToShow.length === 0 || productsToShow.length === 0) {
-      const fallback = await getCachedExploreFallback({
-        needStores: storesToShow.length === 0,
-        needProducts: productsToShow.length === 0,
-      });
-      if (storesToShow.length === 0) storesToShow = fallback.recentStores;
-      if (productsToShow.length === 0) productsToShow = fallback.recentProducts;
-    }
   } catch {
-    // Render curated discovery showcase if DB is temporarily unreachable
+    // Render empty/safe state if DB is temporarily unreachable
   }
 
   return (
     <ShopConstellationLanding
+      config={data.config}
       niches={data.niches}
-      featuredStores={storesToShow}
-      featuredProducts={productsToShow}
+      featuredStores={data.featuredStores}
+      featuredProducts={data.featuredProducts}
+      banners={data.banners}
     />
   );
 }

@@ -119,6 +119,6 @@ export async function syncConnectedStoreAction(storeId: string): Promise<void> {
     },
   });
 
-  revalidatePath("/admin");
+  revalidatePath("/admin/overview");
   revalidatePath("/admin/stores");
 }

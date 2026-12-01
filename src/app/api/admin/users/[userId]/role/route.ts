@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import {
   handleAdminApiError,
@@ -126,6 +127,10 @@ export async function PATCH(
       },
       headers: req.headers,
     });
+
+    revalidatePath("/admin/users");
+    revalidatePath(`/admin/users/${target.id}`);
+    revalidatePath("/admin/overview");
 
     return NextResponse.json(
       {

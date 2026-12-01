@@ -169,7 +169,7 @@ export async function POST(
       source: "route",
     });
     revalidatePath("/dashboard/subscription");
-    revalidatePath("/admin");
+    revalidatePath("/admin/overview");
     revalidatePath("/admin/subscriptions");
     revalidatePath("/admin/stores");
     revalidatePath(`/admin/stores/${store.id}`);

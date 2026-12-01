@@ -95,7 +95,7 @@ export async function POST(
       affectsExplore: true,
       source: "route",
     });
-    revalidatePath("/admin");
+    revalidatePath("/admin/overview");
     revalidatePath("/admin/stores");
     revalidatePath(`/admin/stores/${store.id}`);
     revalidatePath("/sitemap.xml");

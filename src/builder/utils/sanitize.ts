@@ -2,7 +2,7 @@
  * Recursively removes empty objects ({}) and empty arrays ([]) from a payload.
  * Preserves primitive values like 0, false, and empty strings ("").
  */
-export function sanitizePayload(data: any): any {
+export function sanitizePayload(data: unknown): unknown {
   // 1. Base cases: return primitives, null, or undefined immediately
   if (data === null || data === undefined || typeof data !== "object") {
     return data;
@@ -19,7 +19,7 @@ export function sanitizePayload(data: any): any {
   }
 
   // 3. Handle Objects
-  const cleanedObject: Record<string, any> = {};
+  const cleanedObject: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     const cleanedValue = sanitizePayload(value);
 

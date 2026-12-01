@@ -13,10 +13,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   EyeIcon,
   EyeOffIcon,
-  Loader2Icon,
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import PageLoader from "@/src/components/page-loader";

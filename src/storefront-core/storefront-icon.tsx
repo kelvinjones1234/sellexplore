@@ -2,6 +2,7 @@
 
 import React from "react";
 import { getIconComponent } from "@/src/builder/icon-registry";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { DecoupledNode } from "./decoupled-node";
 import {
   resolveIconConfig,
@@ -36,9 +37,9 @@ export function StorefrontIcon({
 
   const cfg = resolveIconConfig(layout, id, defaults, bp);
   const spatial = resolveSpatialStyles(layout, id, bp);
-  const IconComponent = getIconComponent(cfg.name, defaults.name);
+  const hasIcon = Boolean(getIconComponent(cfg.name, defaults.name));
 
-  if (!IconComponent) return null;
+  if (!hasIcon) return null;
 
   const defaultSize = defaults.size ?? 20;
   const defaultPadding = defaults.padding ?? 0;
@@ -96,7 +97,9 @@ export function StorefrontIcon({
             borderRadius: defaults.borderRadius ?? "0px",
           }}
         >
-          <IconComponent
+          <RegistryIcon
+            name={cfg.name}
+            fallback={defaults.name}
             style={{ width: `${defaultSize}px`, height: `${defaultSize}px` }}
           />
         </span>
@@ -110,7 +113,9 @@ export function StorefrontIcon({
         className={`inline-flex items-center justify-center shrink-0 ${className}`}
         style={resolvedStyle}
       >
-        <IconComponent
+        <RegistryIcon
+          name={cfg.name}
+          fallback={defaults.name}
           className="shrink-0"
           style={{
             width: `${glyphSize}px`,
@@ -141,15 +146,17 @@ export function renderButtonIcon(
     },
     breakpoint,
   );
-  const IconComp = getIconComponent(cfg.name, defaultIconName);
-  if (!IconComp) {
+  const hasIcon = Boolean(getIconComponent(cfg.name, defaultIconName));
+  if (!hasIcon) {
     return { node: null, position: cfg.position };
   }
 
   return {
     position: cfg.position,
     node: (
-      <IconComp
+      <RegistryIcon
+        name={cfg.name}
+        fallback={defaultIconName}
         className="shrink-0"
         style={{
           width: `${cfg.size}px`,

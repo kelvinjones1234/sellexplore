@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ClockIcon, RefreshCwIcon } from "@/src/components/icons";
 import ConfirmationModal from "@/src/components/confirmation-modal";
 import { useToast } from "@/src/context/toast-context";
@@ -8,6 +8,8 @@ import {
   getDesignVersionsAction,
   rollbackDesignAction,
 } from "@/src/actions/template.actions";
+
+const emptySubscribe = () => () => {};
 
 interface Version {
   id: string;
@@ -20,12 +22,12 @@ export default function VersionHistory() {
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [pendingVersion, setPendingVersion] = useState<Version | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const { showToast } = useToast();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const loadVersions = async () => {
     setLoading(true);
@@ -39,7 +41,21 @@ export default function VersionHistory() {
   };
 
   useEffect(() => {
-    loadVersions();
+    let cancelled = false;
+    (async () => {
+      const result = await getDesignVersionsAction();
+      if (cancelled) return;
+      if (result.success) {
+        setVersions(result.versions as Version[]);
+      } else {
+        showToast("Couldn't load versions", result.message, "error");
+      }
+      setLoading(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

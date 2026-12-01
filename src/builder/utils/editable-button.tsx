@@ -7,6 +7,7 @@ import {
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/node-runtime-registry";
 import { getIconComponent } from "@/src/builder/icon-registry";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { LinkIcon } from "@/src/components/icons";
 import {
   useCallback,
@@ -104,16 +105,19 @@ export default function EditableButton({
   const effectiveIconColor = activeIconConfig?.color;
   const effectiveIconRotation = activeIconConfig?.rotation ?? 0;
 
-  const DynamicIconComp = effectiveIconName
-    ? getIconComponent(effectiveIconName, defaultIconName)
-    : null;
+  const hasDynamicIcon = Boolean(
+    effectiveIconName &&
+      getIconComponent(effectiveIconName, defaultIconName),
+  );
 
   const resolvedIconNode =
     effectiveIconName === "none"
       ? null
-      : DynamicIconComp
+      : hasDynamicIcon
         ? (
-            <DynamicIconComp
+            <RegistryIcon
+              name={effectiveIconName}
+              fallback={defaultIconName}
               className="shrink-0"
               style={{
                 width: `${effectiveIconSize}px`,
@@ -229,12 +233,15 @@ export default function EditableButton({
     return () => ro.disconnect();
   }, []);
 
-  const editingSeedRef = useRef(textValue);
-  const wasEditingRef = useRef(false);
-  if (isEditingThis && !wasEditingRef.current) {
-    editingSeedRef.current = textValue;
+  const [editingState, setEditingState] = useState<{
+    active: boolean;
+    seed: string;
+  }>({ active: false, seed: textValue });
+  if (isEditingThis && !editingState.active) {
+    setEditingState({ active: true, seed: textValue });
+  } else if (!isEditingThis && editingState.active) {
+    setEditingState({ active: false, seed: textValue });
   }
-  wasEditingRef.current = isEditingThis;
 
   useLayoutEffect(() => {
     if (!isEditingThis || !visibleRef.current) return;
@@ -242,7 +249,6 @@ export default function EditableButton({
     const domText = normalizeInlineText(visibleRef.current, true);
     if (domText !== textValue) {
       visibleRef.current.textContent = textValue;
-      editingSeedRef.current = textValue;
     }
   }, [isEditingThis, textValue]);
 
@@ -500,7 +506,7 @@ export default function EditableButton({
                   display: "inline-block",
                 }}
               >
-                {isEditingThis ? editingSeedRef.current : textValue}
+                {isEditingThis ? editingState.seed : textValue}
               </span>
               {effectiveIconPos === "right" && resolvedIconNode}
               {isSelected && supportsLink && activeButtonLink && (

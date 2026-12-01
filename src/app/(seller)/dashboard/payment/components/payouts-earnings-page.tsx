@@ -135,28 +135,56 @@ export default function PayoutsEarningsPage() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const onboardingParam = searchParams.get("onboarding");
-    if (onboardingParam === "return") {
-      syncBachsAccountStatusAction()
-        .then((syncRes) => {
-          if (syncRes.success) {
+
+    (async () => {
+      if (onboardingParam === "return") {
+        try {
+          const syncRes = await syncBachsAccountStatusAction();
+          if (!cancelled && syncRes.success) {
             showToast(
               "Verification synced",
               `Bachs account status: ${syncRes.onboardingStatus}`,
               "success",
             );
           }
-        })
-        .catch(() => {})
-        .finally(() => {
-          router.replace("/dashboard/payment");
-          void loadDashboard(false);
-        });
-      return;
-    }
+        } catch {
+          // Proceed to fetch dashboard state regardless of sync outcome.
+        }
+        if (cancelled) return;
+        router.replace("/dashboard/payment");
+      }
 
-    void loadDashboard(false);
-  }, [searchParams, router, showToast, loadDashboard]);
+      try {
+        const res = await getPayoutsDashboardAction();
+        if (cancelled) return;
+        if (!res.success) {
+          setError(res.error);
+        } else {
+          setError(null);
+          setData(res.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load payouts & earnings.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, router, showToast]);
 
   const handleLaunchOnboarding = async () => {
     setOnboardingBusy(true);

@@ -47,10 +47,12 @@ export function useAutosave({
   // Tracks whether any unsaved change is currently pending (timer armed).
   const hasPendingChangeRef = useRef(false);
 
-  storeIdRef.current = storeId;
-  templateIdRef.current = templateId;
-  enabledRef.current = enabled;
-  activePageRef.current = activePage;
+  useEffect(() => {
+    storeIdRef.current = storeId;
+    templateIdRef.current = templateId;
+    enabledRef.current = enabled;
+    activePageRef.current = activePage;
+  }, [storeId, templateId, enabled, activePage]);
 
   const buildPayload = () => {
     const rawState = useBuilderStore.getState();

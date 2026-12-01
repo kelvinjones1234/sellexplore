@@ -43,6 +43,7 @@ import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import NavbarHeightControl from "@/src/builder/utils/navbar-height-control";
 import { NAVBAR_HEIGHT_DEFAULT } from "@/src/storefront-core/layout-utils";
 import { getIconComponent, getIconEntry } from "@/src/builder/icon-registry";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useToast } from "@/src/context/toast-context";
 
 interface InspectorPanelProps {
@@ -683,9 +684,8 @@ function ElementInspector({ blockId }: { blockId: string }) {
   const currentIconName =
     iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName ?? "sparkles";
   const currentIconEntry = getIconEntry(currentIconName);
-  const CurrentIconGlyph = getIconComponent(
-    currentIconName,
-    metrics?.defaultIconName,
+  const hasCurrentIcon = Boolean(
+    getIconComponent(currentIconName, metrics?.defaultIconName),
   );
   const currentIconSize =
     iconConfig?.size?.[activeBreakpoint] ??
@@ -801,7 +801,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                 backgroundSize: "10px 10px",
               }}
             >
-              {CurrentIconGlyph && (
+              {hasCurrentIcon && (
                 <div
                   className="inline-flex items-center justify-center"
                   style={{
@@ -815,7 +815,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     opacity: currentIconOpacity,
                   }}
                 >
-                  <CurrentIconGlyph
+                  <RegistryIcon
+                    name={currentIconName}
+                    fallback={metrics?.defaultIconName}
                     className="w-5 h-5"
                     style={{
                       transform: currentIconRotation

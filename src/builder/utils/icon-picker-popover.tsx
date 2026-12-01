@@ -15,6 +15,7 @@ import {
   getIconEntry,
   type IconCategory,
 } from "@/src/builder/icon-registry";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 
 interface IconPickerPopoverProps {
   value?: string;
@@ -120,7 +121,7 @@ export default function IconPickerPopover({
   }, [query, category]);
 
   const activeEntry = getIconEntry(value);
-  const ActiveGlyph = getIconComponent(value);
+  const hasGlyph = Boolean(getIconComponent(value));
   const isNone = value === "none";
 
   const handleToggle = (e: React.MouseEvent) => {
@@ -150,10 +151,10 @@ export default function IconPickerPopover({
               : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
           }`}
         >
-          {isNone || !ActiveGlyph ? (
+          {isNone || !hasGlyph ? (
             <CircleOffIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[var(--dash-ink-tertiary)]" />
           ) : (
-            <ActiveGlyph className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <RegistryIcon name={value} className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           )}
           <span className="hidden md:inline max-w-[84px] truncate">
             {isNone ? "No icon" : activeEntry?.label || "Icon"}
@@ -173,10 +174,10 @@ export default function IconPickerPopover({
               : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)]"
           }`}
         >
-          {isNone || !ActiveGlyph ? (
+          {isNone || !hasGlyph ? (
             <CircleOffIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
           ) : (
-            <ActiveGlyph className="w-4 h-4" />
+            <RegistryIcon name={value} className="w-4 h-4" />
           )}
           <span>Swap icon</span>
           <ChevronDownIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />

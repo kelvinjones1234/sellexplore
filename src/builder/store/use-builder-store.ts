@@ -228,7 +228,7 @@ interface BuilderState {
   updateSectionProp: (sectionId: string, propKey: string, value: any) => void;
   toggleSectionHidden: (sectionId: string) => void;
   resetSectionProps: (sectionId: string) => void;
-  setInitialState: (layout: any, theme: any, navigation?: any) => void;
+  setInitialState: (layout: unknown, theme: unknown, navigation?: unknown) => void;
   // Actions
   updateContent: (id: string, value: string, breakpoint?: Breakpoint) => void;
   clearMobileContent: (id: string) => void;
@@ -1019,15 +1019,24 @@ export const useBuilderStore = create<BuilderState>()(
   setInitialState: (layout, theme, navigation) =>
         set(
           (state) => {
+            const layoutObj =
+              layout && typeof layout === "object" && !Array.isArray(layout)
+                ? (layout as Record<string, unknown>)
+                : null;
+            const themeObj =
+              theme && typeof theme === "object" && !Array.isArray(theme)
+                ? (theme as Partial<BuilderState["globalBrand"]>)
+                : null;
+
             // 1. Merge the database theme with default theme
-            const mergedBrand = theme
-              ? { ...state.globalBrand, ...theme }
+            const mergedBrand = themeObj
+              ? { ...state.globalBrand, ...themeObj }
               : state.globalBrand;
 
             // 2. Hydrate the store-wide navigation (falls back to defaults)
             const mergedNav = withNavIds(
-              navigation && Array.isArray(navigation) && navigation.length > 0
-                ? navigation
+              Array.isArray(navigation) && navigation.length > 0
+                ? (navigation as NavItem[])
                 : state.navigation,
             );
 
@@ -1036,13 +1045,15 @@ export const useBuilderStore = create<BuilderState>()(
             const activeTemplateDefaults = getTemplateManifest(
               state.activeTemplateId,
             ).defaultSections;
-            const savedPageSections = layout?.pageSections || {};
+            const savedPageSections = layoutObj?.pageSections;
             const mergedPageSections = {
               ...(Object.keys(activeTemplateDefaults).length > 0
                 ? activeTemplateDefaults
                 : DEFAULT_PAGE_SECTIONS),
-              ...(savedPageSections && typeof savedPageSections === "object"
-                ? savedPageSections
+              ...(savedPageSections &&
+              typeof savedPageSections === "object" &&
+              !Array.isArray(savedPageSections)
+                ? (savedPageSections as Record<string, string[]>)
                 : {}),
             };
 
@@ -1079,7 +1090,7 @@ export const useBuilderStore = create<BuilderState>()(
 
             // 5. If the layout is empty/null, this page simply has no saved
             // customization yet — return the clean page + theme/navigation.
-            if (!layout || Object.keys(layout).length === 0) {
+            if (!layoutObj || Object.keys(layoutObj).length === 0) {
               return {
                 ...cleanPage,
                 globalBrand: mergedBrand,
@@ -1096,7 +1107,10 @@ export const useBuilderStore = create<BuilderState>()(
             // sizes, and elementBounds are persisted per-page exactly as they
             // were dragged in the canvas so a refresh restores the same
             // absolute placement.
-            const hydrated = { ...cleanPage, ...layout };
+            const hydrated: Record<string, unknown> = {
+              ...cleanPage,
+              ...layoutObj,
+            };
 
             // 7. Defensive re-merge of the geometry slices: even if a saved
             // layout is missing one of these keys entirely (older drafts), the

@@ -64,8 +64,33 @@ const DetailPage = ({ invoiceId }: { invoiceId: string }) => {
   }, [invoiceId]);
 
   useEffect(() => {
-    fetchInvoice();
-  }, [fetchInvoice]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await getInvoiceDetailAction(invoiceId);
+        if (cancelled) return;
+        if (data.success) {
+          setInvoice(data.invoice);
+          setError(null);
+        } else {
+          setError(data.message || "Failed to load invoice.");
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(
+            (err instanceof Error ? err.message : null) ||
+              "Failed to load invoice.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [invoiceId]);
 
   const copyToClipboard = async (text: string, label: string) => {
     try {

@@ -19,10 +19,41 @@ import {
 } from "@/src/storefront-core/preview-sample-catalog";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import { DEFAULT_HOME_SECTIONS } from "@/src/templates/default-template/config";
+import type {
+  LayoutSectionProps,
+  LayoutShape,
+} from "@/src/storefront-core/layout-utils";
+import type { OverlayType } from "@/src/storefront-core/overlay-presets";
+import type { StorefrontStoreData } from "@/src/templates/template.types";
+
+interface HomeSectionProps extends LayoutSectionProps {
+  height?: string;
+  backgroundImages?: string[];
+  backgroundImage?: string;
+  backgroundAnimation?: "none" | "crossfade" | "ken-burns";
+  overlayStyle?: OverlayType;
+  overlayOpacity?: number;
+  position?: "start" | "center" | "end";
+  columns?: number;
+  showCategoryFilter?: boolean;
+  showHotDeals?: boolean;
+  showRecentlyAdded?: boolean;
+  navLinks?: { label: string; url: string }[];
+}
+
+interface HomeLayoutShape extends LayoutShape {
+  sectionProps?: Record<string, HomeSectionProps>;
+}
+
+interface HomeGlobalTemplate {
+  bodyFont?: string;
+  headingFont?: string;
+  primaryColor?: string;
+}
 
 interface HomeUIProps {
-  storeData: any;
-  customLayout?: any;
+  storeData: StorefrontStoreData;
+  customLayout?: unknown;
   catalog?: StoreCatalogData | null;
   storeSlug?: string;
   isPreview?: boolean;
@@ -36,16 +67,21 @@ export default function HomeUI({
   isPreview = false,
 }: HomeUIProps) {
   // 1. Extract Global Store Configurations (fonts/colors live inside globalTemplate JSON)
-  const globalTemplate = (storeData.configuration?.globalTemplate as any) || {};
+  const globalTemplate =
+    (storeData.configuration?.globalTemplate as HomeGlobalTemplate | null) ||
+    {};
   const bodyFont = globalTemplate.bodyFont || "inherit";
   const headingFont = globalTemplate.headingFont || "inherit";
   const primaryColor = globalTemplate.primaryColor || "#f97316";
 
   // 2. Extract layout and sections (already resolved for us in page.tsx)
-  const layout = customLayout || {};
+  const layout: HomeLayoutShape =
+    customLayout && typeof customLayout === "object"
+      ? (customLayout as HomeLayoutShape)
+      : {};
   const content = layout.content || {};
   const sectionProps = layout.sectionProps || {};
-  
+
   const textColor = layout.textColor || {};
   const fontFamily = layout.fontFamily || {};
   const buttonBackgrounds = layout.buttonBackgrounds || {};
@@ -54,24 +90,29 @@ export default function HomeUI({
   const buttonRadii = layout.buttonRadii || {};
   const buttonLinks = layout.buttonLinks || {};
 
-  const heroProps = sectionProps["hero-1"] || {};
-  const itemsGroupProps = sectionProps["items-group"] || {};
-  const featuredProps = sectionProps["featured-1"] || {};
-  const categoriesProps = sectionProps["categories-1"] || {};
-  const footerProps = sectionProps["footer-1"] || {};
+  const heroProps: HomeSectionProps = sectionProps["hero-1"] || {};
+  const itemsGroupProps: HomeSectionProps = sectionProps["items-group"] || {};
+  const featuredProps: HomeSectionProps = sectionProps["featured-1"] || {};
+  const categoriesProps: HomeSectionProps = sectionProps["categories-1"] || {};
+  const footerProps: HomeSectionProps = sectionProps["footer-1"] || {};
 
-  const storeNavigation = storeData.configuration?.navigation || [];
+  const storeNavigation = Array.isArray(storeData.configuration?.navigation)
+    ? (storeData.configuration.navigation as { label: string; href: string }[])
+    : [];
   const footerNavLinks =
     Array.isArray(footerProps.navLinks) && footerProps.navLinks.length > 0
       ? footerProps.navLinks
-      : storeNavigation.map((item: { label: string; href: string }) => ({
+      : storeNavigation.map((item) => ({
           label: item.label,
           url: item.href,
         }));
 
-  const itemsGroupAllProps = sectionProps["items-group-all"] || {};
-  const itemsGroupFeaturedProps = sectionProps["items-group-featured"] || {};
-  const itemsGroupRecentProps = sectionProps["items-group-recent"] || {};
+  const itemsGroupAllProps: HomeSectionProps =
+    sectionProps["items-group-all"] || {};
+  const itemsGroupFeaturedProps: HomeSectionProps =
+    sectionProps["items-group-featured"] || {};
+  const itemsGroupRecentProps: HomeSectionProps =
+    sectionProps["items-group-recent"] || {};
 
   const pickGroupImages = (
     props: {
@@ -307,7 +348,7 @@ export default function HomeUI({
           storeData.socialLinks &&
           typeof storeData.socialLinks === "object" &&
           !Array.isArray(storeData.socialLinks)
-            ? storeData.socialLinks
+            ? (storeData.socialLinks as Record<string, string>)
             : undefined
         }
         brandName={storeData.store_name || "MyBrand_"}
@@ -317,7 +358,7 @@ export default function HomeUI({
         }
         email={storeData.contactEmail ?? ""}
         phone={storeData.phone ?? ""}
-        address={storeData.address ?? ""}
+        address={typeof storeData.address === "string" ? storeData.address : ""}
         navLinks={footerNavLinks}
         backgroundColor={footerProps.backgroundColor}
         borderColor={footerProps.borderColor}

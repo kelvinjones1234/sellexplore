@@ -21,8 +21,16 @@ export default function AddBankDestinationModal({
   onClose,
   onAdded,
 }: AddBankDestinationModalProps) {
+  if (!isOpen) return null;
+  return <AddBankDestinationModalContent onClose={onClose} onAdded={onAdded} />;
+}
+
+function AddBankDestinationModalContent({
+  onClose,
+  onAdded,
+}: Omit<AddBankDestinationModalProps, "isOpen">) {
   const [banks, setBanks] = useState<BachsBank[]>([]);
-  const [loadingBanks, setLoadingBanks] = useState(false);
+  const [loadingBanks, setLoadingBanks] = useState(true);
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState("");
@@ -31,15 +39,13 @@ export default function AddBankDestinationModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
     let active = true;
-    setError(null);
-    setLoadingBanks(true);
     listNigerianBanksAction()
       .then((res) => {
         if (!active) return;
         if (res.success) {
           setBanks(res.banks);
+          setError(null);
         } else {
           setError(res.error);
         }
@@ -58,9 +64,7 @@ export default function AddBankDestinationModal({
     return () => {
       active = false;
     };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

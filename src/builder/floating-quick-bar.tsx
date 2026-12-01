@@ -91,10 +91,13 @@ export default function FloatingQuickBar({
     () => undefined,
   );
 
-  useEffect(() => {
+  const [prevSelectedBlockId, setPrevSelectedBlockId] =
+    useState(selectedBlockId);
+  if (prevSelectedBlockId !== selectedBlockId) {
+    setPrevSelectedBlockId(selectedBlockId);
     setLinkPopoverOpen(false);
     setIconPickerOpen(false);
-  }, [selectedBlockId]);
+  }
 
   useEffect(() => {
     const handleOpenPicker = (e: Event) => {

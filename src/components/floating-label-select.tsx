@@ -165,6 +165,7 @@ const FloatingLabelSelect: React.FC<FloatingLabelSelectProps> = ({
         {/* Trigger */}
         <button
           type="button"
+          role="combobox"
           id={fieldId}
           disabled={disabled}
           onClick={() => (open ? closeDropdown() : openDropdown())}

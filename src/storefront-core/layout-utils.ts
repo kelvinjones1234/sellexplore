@@ -28,6 +28,17 @@ export interface LayoutNodeBounds {
   width?: number;
   height?: number;
 }
+export interface LayoutSectionProps {
+  hidden?: boolean;
+  backgroundColor?: string;
+  borderColor?: string;
+  paddingY?: string;
+  showContact?: boolean;
+  showSocials?: boolean;
+  copyrightText?: string;
+  showRecommended?: boolean;
+  [key: string]: unknown;
+}
 
 export interface LayoutShape {
   content?: Record<string, string>;
@@ -56,7 +67,16 @@ export interface LayoutShape {
     Partial<Record<LayoutBreakpoint, LayoutNodeBounds>>
   >;
   iconProps?: Record<string, IconStyleConfig>;
-  [key: string]: any;
+  isHidden?: Record<string, boolean>;
+  zIndex?: Record<string, number>;
+  pageSections?: Record<string, string[]>;
+  sectionProps?: Record<string, LayoutSectionProps>;
+  buttonBackgrounds?: Record<string, string>;
+  buttonBorderWidths?: Record<string, string>;
+  buttonBorderColors?: Record<string, string>;
+  buttonRadii?: Record<string, string>;
+  buttonLinks?: Record<string, string>;
+  [key: string]: unknown;
 }
 
 const desktop = (v?: Record<string, unknown>): unknown => v?.desktop;

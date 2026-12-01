@@ -1,6 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+const emptySubscribe = () => () => {};
+const ZOOM_PRESETS = [25, 50, 75, 100, 125, 150];
 import Link from "next/link";
 import { useStore } from "zustand";
 import {
@@ -195,7 +205,11 @@ export default function Templatebuilder({
   const { showToast } = useToast();
 
   const [isHydrated, setIsHydrated] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [activeTool, setActiveTool] = useState<BuilderToolId | null>("sections");
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
@@ -207,6 +221,13 @@ export default function Templatebuilder({
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetTab | null>(null);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [prevMobileSheet, setPrevMobileSheet] = useState<MobileSheetTab | null>(
+    null,
+  );
+  if (prevMobileSheet !== mobileSheet) {
+    setPrevMobileSheet(mobileSheet);
+    if (!mobileSheet) setMobileSheetExpanded(false);
+  }
 
   const setInitialState = useBuilderStore((s) => s.setInitialState);
   const setActiveTemplateId = useBuilderStore((s) => s.setActiveTemplateId);
@@ -304,15 +325,10 @@ export default function Templatebuilder({
   }, [isPageMenuOpen, isZoomMenuOpen]);
 
   useEffect(() => {
-    setMounted(true);
-    if (typeof window !== "undefined" && window.innerWidth < 768) {
-      setDevice("mobile");
-    }
+    if (typeof window === "undefined" || window.innerWidth >= 768) return;
+    const raf = requestAnimationFrame(() => setDevice("mobile"));
+    return () => cancelAnimationFrame(raf);
   }, []);
-
-  useEffect(() => {
-    if (!mobileSheet) setMobileSheetExpanded(false);
-  }, [mobileSheet]);
 
   useEffect(() => {
     if (storeInfo) setStoreInfo(storeInfo);
@@ -359,12 +375,12 @@ export default function Templatebuilder({
   const designToCanvasScale =
     device === "desktop" ? BUILDER_CANVAS_SCALE : 1;
   const baseHeight = device === "desktop" ? 1800 : 812;
-  const zoomPresets = [25, 50, 75, 100, 125, 150];
   const [contentHeight, setContentHeight] = useState(baseHeight);
-
-  useEffect(() => {
+  const [prevBaseHeight, setPrevBaseHeight] = useState(baseHeight);
+  if (prevBaseHeight !== baseHeight) {
+    setPrevBaseHeight(baseHeight);
     setContentHeight(baseHeight);
-  }, [baseHeight]);
+  }
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -452,23 +468,24 @@ export default function Templatebuilder({
     setActiveBrandDefaults,
   ]);
 
+  const didHydrateRef = useRef(false);
   useEffect(() => {
-    if (!isHydrated) {
-      setActiveTemplateId(activeTemplate);
-      const layoutToLoad = initialData?.layout || {};
-      const themeToLoad = initialData?.theme || null;
-      const navigationToLoad = initialData?.navigation || null;
-      setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
-      clearHistory();
-      setIsHydrated(true);
-    }
+    if (didHydrateRef.current) return;
+    didHydrateRef.current = true;
+    setActiveTemplateId(activeTemplate);
+    const layoutToLoad = initialData?.layout || {};
+    const themeToLoad = initialData?.theme || null;
+    const navigationToLoad = initialData?.navigation || null;
+    setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
+    clearHistory();
+    const raf = requestAnimationFrame(() => setIsHydrated(true));
+    return () => cancelAnimationFrame(raf);
   }, [
     activeTemplate,
     initialData,
     setActiveTemplateId,
     setInitialState,
     clearHistory,
-    isHydrated,
   ]);
 
   const firstPageLoadRef = useRef(true);
@@ -498,22 +515,22 @@ export default function Templatebuilder({
   const handleZoomOut = useCallback(() => {
     if (zoom === "fit") {
       const nearest =
-        [...zoomPresets].reverse().find((p) => p < calculatedZoom) || 25;
+        [...ZOOM_PRESETS].reverse().find((p) => p < calculatedZoom) || 25;
       setZoom(nearest);
     } else {
-      const currentIndex = zoomPresets.indexOf(zoom);
-      if (currentIndex > 0) setZoom(zoomPresets[currentIndex - 1]);
+      const currentIndex = ZOOM_PRESETS.indexOf(zoom);
+      if (currentIndex > 0) setZoom(ZOOM_PRESETS[currentIndex - 1]);
     }
   }, [zoom, calculatedZoom]);
 
   const handleZoomIn = useCallback(() => {
     if (zoom === "fit") {
-      const nearest = zoomPresets.find((p) => p > calculatedZoom) || 150;
+      const nearest = ZOOM_PRESETS.find((p) => p > calculatedZoom) || 150;
       setZoom(nearest);
     } else {
-      const currentIndex = zoomPresets.indexOf(zoom);
-      if (currentIndex < zoomPresets.length - 1) {
-        setZoom(zoomPresets[currentIndex + 1]);
+      const currentIndex = ZOOM_PRESETS.indexOf(zoom);
+      if (currentIndex < ZOOM_PRESETS.length - 1) {
+        setZoom(ZOOM_PRESETS[currentIndex + 1]);
       }
     }
   }, [zoom, calculatedZoom]);
@@ -1153,7 +1170,7 @@ export default function Templatebuilder({
                 >
                   Fit to screen
                 </button>
-                {zoomPresets.map((preset) => (
+                {ZOOM_PRESETS.map((preset) => (
                   <button
                     key={preset}
                     type="button"

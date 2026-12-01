@@ -7,6 +7,7 @@ import {
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/node-runtime-registry";
 import { getIconComponent } from "@/src/builder/icon-registry";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { CanvasNode, type CanvasNodeProps } from "./canvas-node";
 
 export interface EditableIconProps extends Omit<
@@ -85,7 +86,7 @@ export default function EditableIcon({
     ? Math.max(12, Math.round(Math.min(boxWidth, boxHeight) - effectivePadding * 2))
     : effectiveSize;
 
-  const IconComponent = getIconComponent(effectiveName, defaultIcon);
+  const hasIcon = Boolean(getIconComponent(effectiveName, defaultIcon));
 
   useLayoutEffect(() => {
     const el = nodeRef.current;
@@ -196,8 +197,10 @@ export default function EditableIcon({
         borderRadius: defaultBorderRadius,
       }}
     >
-      {IconComponent && (
-        <IconComponent
+      {hasIcon && (
+        <RegistryIcon
+          name={effectiveName}
+          fallback={defaultIcon}
           style={{ width: `${defaultSize}px`, height: `${defaultSize}px` }}
         />
       )}
@@ -260,8 +263,10 @@ export default function EditableIcon({
           } ${className}`}
           style={containerStyle}
         >
-          {IconComponent && (
-            <IconComponent
+          {hasIcon && (
+            <RegistryIcon
+              name={effectiveName}
+              fallback={defaultIcon}
               className="shrink-0"
               style={{
                 width: `${glyphSize}px`,

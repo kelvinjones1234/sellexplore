@@ -360,15 +360,44 @@ export function CanvasNode({
   const latestSizeRef = useRef({ width, height, fontScale });
   const baseCoords = useRef({ x: 0, y: 0 });
 
-  // Single deterministic sync from store primitives when not actively dragging
-  useEffect(() => {
-    if (activeHandle !== null || isMoving) return;
-
+  const isInteracting = activeHandle !== null || isMoving;
+  const [syncedStore, setSyncedStore] = useState({
+    storeWidth,
+    storeHeight,
+    storeFontScale,
+    storeX,
+    storeY,
+    wasInteracting: false,
+  });
+  if (
+    !isInteracting &&
+    (syncedStore.storeWidth !== storeWidth ||
+      syncedStore.storeHeight !== storeHeight ||
+      syncedStore.storeFontScale !== storeFontScale ||
+      syncedStore.storeX !== storeX ||
+      syncedStore.storeY !== storeY ||
+      syncedStore.wasInteracting)
+  ) {
+    setSyncedStore({
+      storeWidth,
+      storeHeight,
+      storeFontScale,
+      storeX,
+      storeY,
+      wasInteracting: false,
+    });
     setWidth(storeWidth);
     setHeight(storeHeight);
     setFontScale(storeFontScale);
     setOffsetX(storeX);
     setOffsetY(storeY);
+  } else if (isInteracting && !syncedStore.wasInteracting) {
+    setSyncedStore((prev) => ({ ...prev, wasInteracting: true }));
+  }
+
+  // Keep imperative drag refs aligned with store primitives when not actively dragging
+  useEffect(() => {
+    if (activeHandle !== null || isMoving) return;
 
     latestPosRef.current = { x: storeX, y: storeY };
     latestSizeRef.current = {

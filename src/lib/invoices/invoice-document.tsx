@@ -43,6 +43,7 @@ export const InvoiceDocument = ({ invoice }: { invoice: InvoiceData }) => (
       {/* Header */}
       <View style={styles.header}>
         <View style={{ width: '60%' }}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
           {invoice.store.logo && <Image src={invoice.store.logo} style={{ width: 40, height: 40, marginBottom: 8, borderRadius: 4 }} />}
           <Text style={styles.storeName}>{invoice.store.name}</Text>
           <Text style={styles.storeDetails}>

@@ -245,12 +245,15 @@ export default function EditableText({
     return () => ro.disconnect();
   }, []);
 
-  const editingSeedRef = useRef(textValue);
-  const wasEditingRef = useRef(false);
-  if (isEditingThis && !wasEditingRef.current) {
-    editingSeedRef.current = textValue;
+  const [editingState, setEditingState] = useState<{
+    active: boolean;
+    seed: string;
+  }>({ active: false, seed: textValue });
+  if (isEditingThis && !editingState.active) {
+    setEditingState({ active: true, seed: textValue });
+  } else if (!isEditingThis && editingState.active) {
+    setEditingState({ active: false, seed: textValue });
   }
-  wasEditingRef.current = isEditingThis;
 
   // Sync external updates (e.g. Inspector textarea, Undo/Redo, breakpoint toggle)
   // without touching the DOM text node while the user is actively typing inline.
@@ -260,7 +263,6 @@ export default function EditableText({
     const domText = normalizeInlineText(visibleRef.current, false);
     if (domText !== textValue) {
       visibleRef.current.textContent = textValue;
-      editingSeedRef.current = textValue;
     }
   }, [isEditingThis, textValue]);
 
@@ -452,7 +454,9 @@ export default function EditableText({
           <>
             <Tag
               data-snap-target="text"
-              ref={probeRef as any}
+              ref={(node: HTMLElement | null) => {
+                probeRef.current = node;
+              }}
               aria-hidden="true"
               className={className}
               style={{
@@ -468,11 +472,13 @@ export default function EditableText({
               {textValue}
             </Tag>
 
-            {/* Note: {isEditingThis ? editingSeedRef.current : textValue} keeps DOM untouched during inline input */}
+            {/* Note: {isEditingThis ? editingState.seed : textValue} keeps DOM untouched during inline input */}
             <Tag
               data-snap-target="text"
               data-layout-node={id}
-              ref={visibleRef as any}
+              ref={(node: HTMLElement | null) => {
+                visibleRef.current = node;
+              }}
               contentEditable={isEditingThis && !readOnly}
               suppressContentEditableWarning={true}
               onInput={handleInput}
@@ -482,7 +488,7 @@ export default function EditableText({
               style={computedStyle} // The visible tag still gets the full computed styles
               className={`${className} w-full h-full outline-none transition-[font-size] duration-150 ease-out ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
             >
-              {isEditingThis ? editingSeedRef.current : textValue}
+              {isEditingThis ? editingState.seed : textValue}
             </Tag>
           </>
         );

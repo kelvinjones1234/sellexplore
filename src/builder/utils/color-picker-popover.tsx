@@ -43,13 +43,14 @@ export default function ColorPickerPopover({
   const [hexDraft, setHexDraft] = useState(
     cssColorToHex(currentColor, "#000000"),
   );
+  const [prevColor, setPrevColor] = useState(currentColor);
+  if (prevColor !== currentColor) {
+    setPrevColor(currentColor);
+    setHexDraft(cssColorToHex(currentColor, "#000000"));
+  }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const globalBrand = useBuilderStore((state) => state.globalBrand);
-
-  useEffect(() => {
-    setHexDraft(cssColorToHex(currentColor, "#000000"));
-  }, [currentColor]);
 
   useEffect(() => {
     if (!isOpen) return;

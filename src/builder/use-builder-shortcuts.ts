@@ -57,6 +57,10 @@ export function useBuilderShortcuts({
           state.setSelectedBlockId(null);
           return;
         }
+        if (state.selectedOS2Block) {
+          state.setSelectedOS2Block(null);
+          return;
+        }
         if (state.selectedSectionId) {
           state.setSelectedSectionId(null);
         }

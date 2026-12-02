@@ -13,12 +13,27 @@ import {
   XIcon,
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
+import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import type {
   OS2Scope,
   OS2SettingSchema,
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
 import { useOS2EditorStore } from "./use-os2-editor-store";
+
+const FONT_PICKER_OPTIONS = [
+  { label: "Inter (Clean Sans)", value: "Inter, sans-serif" },
+  {
+    label: "Plus Jakarta Sans",
+    value: "'Plus Jakarta Sans', Inter, sans-serif",
+  },
+  { label: "Playfair Display (Serif)", value: "'Playfair Display', serif" },
+  { label: "DM Sans (Geometric)", value: "'DM Sans', Inter, sans-serif" },
+  { label: "Space Grotesk", value: "'Space Grotesk', sans-serif" },
+  { label: "Merriweather (Editorial)", value: "'Merriweather', serif" },
+  { label: "System UI", value: "system-ui, -apple-system, sans-serif" },
+  { label: "Monospace", value: "ui-monospace, SFMono-Regular, monospace" },
+];
 
 interface OS2SchemaInspectorProps {
   manifest: TemplateManifestV2;
@@ -125,17 +140,17 @@ function ImagePickerField({
   );
 }
 
-function SettingFieldControl({
+export function SettingFieldControl({
   schema,
   value,
   catalog,
-  customPageRoutes,
+  customPageRoutes = [],
   onChange,
 }: {
   schema: OS2SettingSchema;
   value: unknown;
   catalog: StoreCatalogData | null;
-  customPageRoutes: { label: string; href: string }[];
+  customPageRoutes?: { label: string; href: string }[];
   onChange: (val: unknown) => void;
 }) {
   const effective = value !== undefined ? value : schema.default;
@@ -379,6 +394,107 @@ function SettingFieldControl({
             ))}
           </select>
         </label>
+      );
+    }
+
+    case "icon_picker":
+      return (
+        <div className="space-y-1.5">
+          <span className="block text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+            {schema.label}
+          </span>
+          <IconPickerPopover
+            label={schema.label}
+            value={typeof effective === "string" && effective ? effective : "sparkles"}
+            allowNone={true}
+            onChange={(nextIcon) => onChange(nextIcon)}
+          />
+        </div>
+      );
+
+    case "font_picker": {
+      const currentFont =
+        typeof effective === "string" && effective ? effective : "Inter, sans-serif";
+      const hasPreset = FONT_PICKER_OPTIONS.some((o) => o.value === currentFont);
+      return (
+        <label className="block space-y-1">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+            {schema.label}
+          </span>
+          <select
+            value={currentFont}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-full h-9 px-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+          >
+            {!hasPreset && (
+              <option value={currentFont}>{currentFont}</option>
+            )}
+            {FONT_PICKER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    }
+
+    case "image_list": {
+      const urls = Array.isArray(effective)
+        ? effective.filter((u): u is string => typeof u === "string")
+        : [];
+      return (
+        <label className="block space-y-1">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+            {schema.label} (one URL per line)
+          </span>
+          <textarea
+            rows={3}
+            value={urls.join("\n")}
+            onChange={(e) =>
+              onChange(
+                e.target.value
+                  .split("\n")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              )
+            }
+            placeholder="https://..."
+            className="w-full p-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+          />
+        </label>
+      );
+    }
+
+    case "alignment": {
+      const curAlign =
+        typeof effective === "string"
+          ? effective
+          : effective && typeof effective === "object"
+            ? String((effective as { desktop?: string }).desktop || "left")
+            : "left";
+      return (
+        <div className="space-y-1">
+          <span className="block text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+            {schema.label}
+          </span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {(["left", "center", "right"] as const).map((pos) => (
+              <button
+                key={pos}
+                type="button"
+                onClick={() => onChange(pos)}
+                className={`h-8 rounded-md text-[11.5px] font-medium capitalize transition-colors ${
+                  curAlign === pos
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {pos}
+              </button>
+            ))}
+          </div>
+        </div>
       );
     }
   }

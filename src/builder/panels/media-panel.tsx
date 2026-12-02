@@ -11,15 +11,29 @@ import {
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
+import {
+  getOS2ActiveMediaSectionIds,
+  getOS2SectionDynamicSchema,
+  resolveOS2SubSectionSchema,
+} from "@/src/builder/os2/os2-store-bridge";
 import { getTemplateManifest } from "@/src/templates/manifests";
 import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlay-presets";
 import { useToast } from "@/src/context/toast-context";
+import type {
+  OS2PageTemplateJson,
+  OS2SectionInstance,
+} from "@/src/templates/os2.types";
+import {
+  isOS2Manifest,
+  type SectionSchema,
+} from "@/src/templates/template.types";
 
 interface MediaPanelProps {
   activePage: string;
 }
 
 const EMPTY_PROPS: Record<string, unknown> = {};
+const EMPTY_OS2_PAGE: OS2PageTemplateJson = { sections: {}, order: [] };
 
 export default function MediaPanel({ activePage }: MediaPanelProps) {
   const { showToast } = useToast();
@@ -30,17 +44,64 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
   const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
   const setSelectedSectionId = useBuilderStore((s) => s.setSelectedSectionId);
 
+  const os2Mode = useBuilderStore((s) => s.os2Mode);
+  const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
+  const os2FooterGroup = useBuilderStore((s) => s.os2FooterGroup);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
+  const activePageKey = useBuilderStore((s) => s.activePageKey);
+
   const manifest = getTemplateManifest(activeTemplateId);
-  const mediaSectionIds = manifest.getMediaSectionIds(activePage, pageSections);
+  const os2Manifest = os2Mode && isOS2Manifest(manifest) ? manifest : null;
+  const pageTemplate =
+    os2PagesByKey[activePageKey]?.templateJson ?? EMPTY_OS2_PAGE;
+  const mediaSectionIds = os2Manifest
+    ? getOS2ActiveMediaSectionIds(
+        os2HeaderGroup,
+        pageTemplate,
+        os2FooterGroup,
+        os2Manifest,
+      )
+    : manifest.getMediaSectionIds(activePage, pageSections);
   const [targetSectionId, setTargetSectionId] = useState<string>(
     mediaSectionIds[0] || "",
   );
+  const [targetImageSettingId, setTargetImageSettingId] = useState<string>("");
   const [isAddingUrl, setIsAddingUrl] = useState(false);
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
+  const findOS2Instance = (id: string): OS2SectionInstance | undefined =>
+    pageTemplate.sections[id] ??
+    os2HeaderGroup.sections[id] ??
+    os2FooterGroup.sections[id];
+
+  const resolveMediaSchema = (id: string): SectionSchema | null | undefined => {
+    if (!os2Manifest) {
+      return manifest.sectionSchemas[id];
+    }
+    const directInst = findOS2Instance(id);
+    if (directInst) {
+      return getOS2SectionDynamicSchema(id, directInst, os2Manifest);
+    }
+    return resolveOS2SubSectionSchema(id, os2Manifest, {
+      headerGroup: os2HeaderGroup,
+      pageTemplate,
+      footerGroup: os2FooterGroup,
+    });
+  };
+
+  const selectedDyn =
+    os2Manifest && selectedSectionId
+      ? getOS2SectionDynamicSchema(
+          selectedSectionId,
+          findOS2Instance(selectedSectionId),
+          os2Manifest,
+        )
+      : null;
   const selectedSubFirst = selectedSectionId
-    ? manifest.sectionSchemas[selectedSectionId]?.subSections?.[0]?.id
+    ? os2Manifest
+      ? selectedDyn?.subSections?.[0]?.id
+      : manifest.sectionSchemas[selectedSectionId]?.subSections?.[0]?.id
     : undefined;
   const mappedSelection =
     selectedSubFirst && mediaSectionIds.includes(selectedSubFirst)
@@ -77,7 +138,10 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       : mediaSectionIds.includes(targetSectionId)
         ? targetSectionId
         : mediaSectionIds[0];
-  const schema = manifest.sectionSchemas[activeId];
+  const resolvedDyn = os2Manifest
+    ? getOS2SectionDynamicSchema(activeId, findOS2Instance(activeId), os2Manifest)
+    : null;
+  const schema = resolveMediaSchema(activeId);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sectionProps = (sectionPropsMap[activeId] || EMPTY_PROPS) as Record<string, any>;
 
@@ -85,24 +149,53 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
     (c) => c.type === "backgroundMedia",
   );
   const overlayControl = schema?.controls.find((c) => c.type === "overlay");
-  const maxImages =
-    mediaControl && mediaControl.type === "backgroundMedia"
+  const os2ImageSettings =
+    !mediaControl && os2Mode && resolvedDyn?.os2Schema
+      ? resolvedDyn.os2Schema.settings.filter(
+          (s) => s.type === "image_picker" || s.type === "image_list",
+        )
+      : [];
+  const activeImageSetting =
+    os2ImageSettings.find((s) => s.id === targetImageSettingId) ??
+    os2ImageSettings[0];
+  const isSinglePickerMode =
+    !mediaControl && activeImageSetting?.type === "image_picker";
+  const isImageListMode =
+    !mediaControl && activeImageSetting?.type === "image_list";
+  const activePropKey = activeImageSetting?.id ?? "backgroundImages";
+
+  const maxImages = mediaControl
+    ? mediaControl.type === "backgroundMedia"
       ? (mediaControl.maxImages ?? 3)
-      : 3;
+      : 3
+    : isSinglePickerMode
+      ? 1
+      : 6;
   const allowAnimation =
     mediaControl && mediaControl.type === "backgroundMedia"
       ? Boolean(mediaControl.allowAnimation)
-      : true;
+      : false;
   const allowOpacity =
     overlayControl && overlayControl.type === "overlay"
       ? Boolean(overlayControl.allowOpacity)
       : true;
 
-  const images: string[] = Array.isArray(sectionProps.backgroundImages)
-    ? sectionProps.backgroundImages
-    : sectionProps.backgroundImage
-      ? [sectionProps.backgroundImage]
-      : [];
+  const rawSettingValue = activeImageSetting
+    ? sectionProps[activePropKey]
+    : undefined;
+  const images: string[] = mediaControl
+    ? Array.isArray(sectionProps.backgroundImages)
+      ? sectionProps.backgroundImages
+      : sectionProps.backgroundImage
+        ? [sectionProps.backgroundImage]
+        : []
+    : isImageListMode
+      ? Array.isArray(rawSettingValue)
+        ? rawSettingValue.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : []
+      : typeof rawSettingValue === "string" && rawSettingValue.length > 0
+        ? [rawSettingValue]
+        : [];
 
   const animVal =
     sectionProps.backgroundAnimation === false
@@ -126,8 +219,15 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       );
       return;
     }
-    if (!url.trim()) return;
-    updateSectionProp(activeId, "backgroundImages", [...images, url.trim()]);
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    if (isSinglePickerMode) {
+      updateSectionProp(activeId, activePropKey, trimmed);
+    } else if (isImageListMode) {
+      updateSectionProp(activeId, activePropKey, [...images, trimmed]);
+    } else {
+      updateSectionProp(activeId, "backgroundImages", [...images, trimmed]);
+    }
     setNewImageUrl("");
     setIsAddingUrl(false);
     showToast(
@@ -168,13 +268,14 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
         <div className="flex flex-wrap gap-1.5">
           {mediaSectionIds.map((secId) => {
             const active = secId === activeId;
-            const secSchema = manifest.sectionSchemas[secId];
+            const secSchema = resolveMediaSchema(secId);
             return (
               <button
                 key={secId}
                 type="button"
                 onClick={() => {
                   setTargetSectionId(secId);
+                  setTargetImageSettingId("");
                   setSelectedSectionId(secId);
                 }}
                 className={`min-h-[38px] lg:min-h-[32px] px-3 rounded-full text-[12px] font-medium border transition-colors duration-150 active:scale-[0.96] ${
@@ -189,6 +290,31 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
           })}
         </div>
       </div>
+
+      {os2ImageSettings.length > 1 && (
+        <div className="space-y-2 pt-3 border-t border-[var(--dash-border)]">
+          <p className="dash-overline">Image field</p>
+          <div className="flex flex-wrap gap-1.5">
+            {os2ImageSettings.map((setting) => {
+              const active = setting.id === activeImageSetting?.id;
+              return (
+                <button
+                  key={setting.id}
+                  type="button"
+                  onClick={() => setTargetImageSettingId(setting.id)}
+                  className={`min-h-[34px] lg:min-h-[28px] px-2.5 rounded-lg text-[11.5px] font-medium border transition-colors duration-150 ${
+                    active
+                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
+                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                  }`}
+                >
+                  {setting.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Upload & URL Actions */}
       <div className="space-y-3 pt-3 border-t border-[var(--dash-border)]">
@@ -254,7 +380,6 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
               key={`${img}-${i}`}
               className="group relative aspect-square rounded-[12px] overflow-hidden border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={img}
                 alt={`Section media ${i + 1}`}
@@ -264,9 +389,19 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
                 type="button"
                 onClick={() => {
                   const nextImages = images.filter((_, idx2) => idx2 !== i);
-                  updateSectionProp(activeId, "backgroundImages", nextImages);
-                  if (nextImages.length === 0) {
-                    updateSectionProp(activeId, "backgroundImage", undefined);
+                  if (isSinglePickerMode) {
+                    updateSectionProp(activeId, activePropKey, "");
+                  } else if (isImageListMode) {
+                    updateSectionProp(activeId, activePropKey, nextImages);
+                  } else {
+                    updateSectionProp(activeId, "backgroundImages", nextImages);
+                    if (nextImages.length === 0) {
+                      updateSectionProp(
+                        activeId,
+                        "backgroundImage",
+                        undefined,
+                      );
+                    }
                   }
                 }}
                 aria-label={`Remove image ${i + 1}`}

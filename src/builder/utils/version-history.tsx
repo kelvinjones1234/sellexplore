@@ -8,6 +8,7 @@ import {
   getDesignVersionsAction,
   rollbackDesignAction,
 } from "@/src/actions/template.actions";
+import { listThemeVersionsAction } from "@/src/actions/theme-library.actions";
 
 const emptySubscribe = () => () => {};
 
@@ -17,7 +18,15 @@ interface Version {
   createdAt: string;
 }
 
-export default function VersionHistory() {
+interface VersionHistoryProps {
+  storeThemeId?: string | null;
+  onOS2Rollback?: (versionId: string) => Promise<void>;
+}
+
+export default function VersionHistory({
+  storeThemeId,
+  onOS2Rollback,
+}: VersionHistoryProps = {}) {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -31,6 +40,23 @@ export default function VersionHistory() {
 
   const loadVersions = async () => {
     setLoading(true);
+    if (storeThemeId) {
+      const result = await listThemeVersionsAction(storeThemeId);
+      if (result.success) {
+        setVersions(
+          result.versions.map((v) => ({
+            id: v.id,
+            name: v.label,
+            createdAt: v.createdAt,
+          })),
+        );
+      } else {
+        showToast("Couldn't load versions", result.message, "error");
+      }
+      setLoading(false);
+      return;
+    }
+
     const result = await getDesignVersionsAction();
     if (result.success) {
       setVersions(result.versions as Version[]);
@@ -43,6 +69,24 @@ export default function VersionHistory() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (storeThemeId) {
+        const result = await listThemeVersionsAction(storeThemeId);
+        if (cancelled) return;
+        if (result.success) {
+          setVersions(
+            result.versions.map((v) => ({
+              id: v.id,
+              name: v.label,
+              createdAt: v.createdAt,
+            })),
+          );
+        } else {
+          showToast("Couldn't load versions", result.message, "error");
+        }
+        setLoading(false);
+        return;
+      }
+
       const result = await getDesignVersionsAction();
       if (cancelled) return;
       if (result.success) {
@@ -57,19 +101,26 @@ export default function VersionHistory() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [storeThemeId]);
 
   const handleRollback = async () => {
     if (!pendingVersion) return;
     setRestoringId(pendingVersion.id);
-    const result = await rollbackDesignAction(pendingVersion.id);
-    if (result.success) {
-      showToast("Version restored", result.message, "success");
-    } else {
-      showToast("Restore failed", result.message, "error");
+    try {
+      if (storeThemeId && onOS2Rollback) {
+        await onOS2Rollback(pendingVersion.id);
+      } else {
+        const result = await rollbackDesignAction(pendingVersion.id);
+        if (result.success) {
+          showToast("Version restored", result.message, "success");
+        } else {
+          showToast("Restore failed", result.message, "error");
+        }
+      }
+    } finally {
+      setRestoringId(null);
+      setPendingVersion(null);
     }
-    setRestoringId(null);
-    setPendingVersion(null);
   };
 
   return (
@@ -79,7 +130,7 @@ export default function VersionHistory() {
           <div>
             <p className="dash-overline">Version history</p>
             <p className="dash-caption mt-0.5">
-              Restore any published snapshot to your live store.
+              Restore any published snapshot of your theme.
             </p>
           </div>
           <button
@@ -147,7 +198,7 @@ export default function VersionHistory() {
         title="Restore this version?"
         description={
           pendingVersion
-            ? `"${pendingVersion.name}" will replace your live storefront with this snapshot. Your current draft stays intact; only the live store changes.`
+            ? `"${pendingVersion.name}" will replace this theme's layout and settings with the snapshot.`
             : undefined
         }
         confirmText="Restore"

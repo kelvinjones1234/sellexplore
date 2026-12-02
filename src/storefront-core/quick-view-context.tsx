@@ -53,3 +53,6 @@ export const useQuickView = () => {
   }
   return context;
 };
+
+export const useOptionalQuickView = (): QuickViewContextType | undefined =>
+  useContext(QuickViewContext);

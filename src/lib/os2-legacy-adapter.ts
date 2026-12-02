@@ -8,6 +8,29 @@ import type {
   TemplateManifestV2,
 } from "@/src/templates/template.types";
 
+const CANVAS_OVERLAY_KEYS = [
+  "content",
+  "mobileContent",
+  "fontFamily",
+  "fontSize",
+  "textTransform",
+  "textAlign",
+  "textFormats",
+  "lineHeight",
+  "letterSpacing",
+  "textColor",
+  "buttonBackgrounds",
+  "buttonBorderWidths",
+  "buttonBorderColors",
+  "buttonRadii",
+  "buttonLinks",
+  "iconProps",
+  "positions",
+  "sizes",
+  "zIndex",
+  "isHidden",
+] as const;
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -54,7 +77,7 @@ function findFirstSectionByType(
   return undefined;
 }
 
-function mapOverlayToOS2Hero(raw: unknown): string | null {
+function mapOverlayToBlockTheme(raw: unknown): string | null {
   const val = asString(raw);
   if (!val) return null;
   if (val === "classic-noir") return "dark-vignette";
@@ -85,35 +108,182 @@ function mapAlignment(raw: unknown): "left" | "center" | "right" | null {
   return null;
 }
 
+function copyLegacySectionProps(
+  target: OS2SectionInstance,
+  rawProps: Record<string, unknown>,
+): void {
+  if (Object.keys(rawProps).length === 0) return;
+  if (rawProps.hidden === true) target.disabled = true;
+  const { hidden: _hidden, ...rest } = rawProps;
+  void _hidden;
+  target.settings = { ...target.settings, ...rest };
+}
+
+function attachCanvasNodeToSection(
+  section: OS2SectionInstance,
+  mapKey: (typeof CANVAS_OVERLAY_KEYS)[number],
+  nodeId: string,
+  val: unknown,
+): void {
+  if (!section.canvas) section.canvas = {};
+  const map = (section.canvas[mapKey] as Record<string, unknown> | undefined) ?? {};
+  map[nodeId] = val;
+  (section.canvas as Record<string, unknown>)[mapKey] = map;
+}
+
+function resolveDefaultTemplateOwner(
+  pageKey: string,
+  nodeId: string,
+): string | null {
+  if (nodeId.startsWith("footer-1-")) return null;
+  if (pageKey === "home") {
+    if (nodeId.startsWith("hero-1-")) return "hero-1";
+    if (nodeId.startsWith("items-group-")) return "items-group";
+    if (nodeId.startsWith("featured-1-")) return "featured-1";
+    if (nodeId.startsWith("categories-1-")) return "categories-1";
+    return null;
+  }
+  if (pageKey === "about") {
+    if (nodeId === "about-1-title" || nodeId === "about-1-intro") {
+      return "about-1";
+    }
+    if (
+      nodeId === "about-1-challenge-label" ||
+      nodeId.startsWith("about-1-offer-")
+    ) {
+      return "about-offer";
+    }
+    return null;
+  }
+  if (pageKey === "categories-index" && nodeId.startsWith("categories-page-1-")) {
+    return "categories-page-1";
+  }
+  if (pageKey === "category-detail" && nodeId.startsWith("category-detail-1-")) {
+    return "category-detail-1";
+  }
+  if (pageKey === "product-detail" && nodeId.startsWith("product-detail-1-")) {
+    return "product-detail-1";
+  }
+  return null;
+}
+
 /**
- * Returns true when `value` already conforms to an OS 2.0 `{ sections, order }` container.
+ * Returns true when `value` conforms to an OS 2.0 `{ sections, order }` container
+ * whose section types exist in `manifest.os2Sections` (when `manifest` is supplied).
  */
-export function isValidOS2Container(value: unknown): boolean {
+export function isValidOS2Container(
+  value: unknown,
+  manifest?: TemplateManifestV2,
+): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
   const rec = value as Record<string, unknown>;
-  return Boolean(
-    rec.sections &&
-      typeof rec.sections === "object" &&
-      !Array.isArray(rec.sections) &&
-      Array.isArray(rec.order) &&
-      rec.order.length > 0,
-  );
+  if (
+    !rec.sections ||
+    typeof rec.sections !== "object" ||
+    Array.isArray(rec.sections) ||
+    !Array.isArray(rec.order) ||
+    rec.order.length === 0
+  ) {
+    return false;
+  }
+  if (!manifest) return true;
+  const sections = rec.sections as Record<string, OS2SectionInstance | undefined>;
+  return rec.order.some((id) => {
+    if (typeof id !== "string") return false;
+    const sec = sections[id];
+    return Boolean(sec?.type && sec.type in manifest.os2Sections);
+  });
+}
+
+function adaptDefaultTemplatePage(
+  rec: Record<string, unknown>,
+  pageKey: string,
+  template: OS2PageTemplateJson,
+): OS2PageTemplateJson {
+  const sectionProps = asRecord(rec.sectionProps);
+  const pageSections = asRecord(rec.pageSections);
+
+  if (pageKey === "home" && Array.isArray(pageSections.home)) {
+    const nextOrder: string[] = [];
+    for (const id of pageSections.home) {
+      if (
+        typeof id === "string" &&
+        id !== "footer-1" &&
+        template.sections[id] &&
+        !nextOrder.includes(id)
+      ) {
+        nextOrder.push(id);
+      }
+    }
+    if (nextOrder.length > 0) {
+      template.order = nextOrder;
+    }
+  }
+
+  for (const secId of Object.keys(template.sections)) {
+    const sec = template.sections[secId];
+    const props = asRecord(sectionProps[secId]);
+    copyLegacySectionProps(sec, props);
+  }
+
+  if (pageKey === "home" && template.sections["items-group"]) {
+    const subIds = [
+      "items-group-all",
+      "items-group-featured",
+      "items-group-recent",
+    ];
+    for (const subId of subIds) {
+      const subProps = asRecord(sectionProps[subId]);
+      if (Object.keys(subProps).length === 0) continue;
+      const itemsSec = template.sections["items-group"];
+      if (!itemsSec.canvas) itemsSec.canvas = {};
+      if (!itemsSec.canvas.subSections) itemsSec.canvas.subSections = {};
+      itemsSec.canvas.subSections[subId] = subProps;
+    }
+  }
+
+  if (pageKey === "about" && template.sections["about-gallery"]) {
+    for (let i = 0; i < 6; i++) {
+      const subId = `about-gallery-${i}`;
+      const subProps = asRecord(sectionProps[subId]);
+      if (Object.keys(subProps).length === 0) continue;
+      const gallerySec = template.sections["about-gallery"];
+      if (!gallerySec.canvas) gallerySec.canvas = {};
+      if (!gallerySec.canvas.subSections) gallerySec.canvas.subSections = {};
+      gallerySec.canvas.subSections[subId] = subProps;
+    }
+  }
+
+  for (const mapKey of CANVAS_OVERLAY_KEYS) {
+    const flatMap = asRecord(rec[mapKey]);
+    for (const [nodeId, val] of Object.entries(flatMap)) {
+      if (val === undefined) continue;
+      const ownerId = resolveDefaultTemplateOwner(pageKey, nodeId);
+      if (!ownerId) continue;
+      const ownerSec = template.sections[ownerId];
+      if (!ownerSec) continue;
+      attachCanvasNodeToSection(ownerSec, mapKey, nodeId, val);
+    }
+  }
+
+  return template;
 }
 
 /**
  * Adapts a stored page payload into a valid OS 2.0 `OS2PageTemplateJson`.
- * - If `rawLayout` is already valid OS 2.0 JSON, returns it as-is.
+ * - If `rawLayout` already conforms to `manifest`, returns it as-is.
  * - Otherwise clones the target manifest's default page template and carries over
- *   authored Classic v1 content, imagery, visibility flags, and section order.
+ *   authored Classic v1 content, imagery, visibility flags, styling, geometry,
+ *   and section order.
  */
 export function adaptLegacyV1PageToOS2(
   rawLayout: unknown,
   pageKey: StandardPageKey | string,
   manifest: TemplateManifestV2,
 ): OS2PageTemplateJson {
-  if (isValidOS2Container(rawLayout)) {
+  if (isValidOS2Container(rawLayout, manifest)) {
     return rawLayout as OS2PageTemplateJson;
   }
 
@@ -128,6 +298,11 @@ export function adaptLegacyV1PageToOS2(
     return template;
   }
 
+  if (manifest.id === "default-template") {
+    return adaptDefaultTemplatePage(rec, pageKey, template);
+  }
+
+  // Carry-over adapter for block-driven OS 2.0 themes (e.g., atelier-dawn)
   const content = asRecord(rec.content);
   const sectionProps = asRecord(rec.sectionProps);
   const buttonLinks = asRecord(rec.buttonLinks);
@@ -142,12 +317,14 @@ export function adaptLegacyV1PageToOS2(
       if (asBool(heroProps.hidden) === true) heroSec.disabled = true;
       const heroBg = firstImage(heroProps);
       if (heroBg) heroSec.settings.backgroundImage = heroBg;
-      const overlay = mapOverlayToOS2Hero(heroProps.overlayStyle);
+      const overlay = mapOverlayToBlockTheme(heroProps.overlayStyle);
       if (overlay && "overlayStyle" in heroSec.settings) {
         heroSec.settings.overlayStyle = overlay;
       }
       const opacity = clampInt(heroProps.overlayOpacity, 0, 90);
-      if (opacity !== null) heroSec.settings.overlayOpacity = Math.round(opacity / 5) * 5;
+      if (opacity !== null) {
+        heroSec.settings.overlayOpacity = Math.round(opacity / 5) * 5;
+      }
       const align = mapAlignment(heroProps.position);
       if (align) heroSec.settings.alignment = align;
 
@@ -171,107 +348,50 @@ export function adaptLegacyV1PageToOS2(
 
       const btn1Label = asString(content["hero-1-button-1"]);
       const btn1Href = asString(buttonLinks["hero-1-button-1"]);
-      if (buttons[0]) {
-        if (btn1Label) buttons[0].settings.label = btn1Label;
-        if (btn1Href) buttons[0].settings.href = btn1Href;
-      }
-
       const btn2Label = asString(content["hero-1-button-2"]);
       const btn2Href = asString(buttonLinks["hero-1-button-2"]);
-      if (buttons[1]) {
-        if (btn2Label) buttons[1].settings.label = btn2Label;
-        if (btn2Href) buttons[1].settings.href = btn2Href;
-      }
-    }
+      const buttonsBlock = blockOrder
+        .map((id) => blocks[id])
+        .find((b) => b?.type === "buttons");
 
-    const bentoSec =
-      template.sections["bento-1"] ??
-      findFirstSectionByType(template.sections, template.order, "bento-showcase");
-    const itemsGroupProps = asRecord(sectionProps["items-group"]);
-    if (bentoSec) {
-      if (asBool(itemsGroupProps.hidden) === true) bentoSec.disabled = true;
-      const bentoMappings: [string, string][] = [
-        ["bento-all", "items-group-all"],
-        ["bento-featured", "items-group-featured"],
-        ["bento-recent", "items-group-recent"],
-      ];
-      for (const [os2BlockId, legacyId] of bentoMappings) {
-        const block = bentoSec.blocks?.[os2BlockId];
-        if (!block) continue;
-        const cardTitle = asString(content[`${legacyId}-title`]);
-        if (cardTitle) block.settings.title = cardTitle;
-        const cardCount = asString(content[`${legacyId}-count`]);
-        if (cardCount) block.settings.subtitle = cardCount;
-        const legacyCardProps = asRecord(sectionProps[legacyId]);
-        const cardImg = firstImage(legacyCardProps);
-        if (cardImg) block.settings.image = cardImg;
-        const cardHref = asString(legacyCardProps.href);
-        if (cardHref) block.settings.href = cardHref;
+      if (buttonsBlock) {
+        if (btn1Label) buttonsBlock.settings.primaryLabel = btn1Label;
+        if (btn1Href) buttonsBlock.settings.primaryHref = btn1Href;
+        if (btn2Label) buttonsBlock.settings.secondaryLabel = btn2Label;
+        if (btn2Href) buttonsBlock.settings.secondaryHref = btn2Href;
+      } else {
+        if (buttons[0]) {
+          if (btn1Label) buttons[0].settings.label = btn1Label;
+          if (btn1Href) buttons[0].settings.href = btn1Href;
+        }
+        if (buttons[1]) {
+          if (btn2Label) buttons[1].settings.label = btn2Label;
+          if (btn2Href) buttons[1].settings.href = btn2Href;
+        }
       }
     }
 
     const featuredSec =
       template.sections["featured-1"] ??
-      findFirstSectionByType(template.sections, template.order, "featured-products");
+      findFirstSectionByType(template.sections, template.order, "featured-products") ??
+      findFirstSectionByType(template.sections, template.order, "featured-collection");
     const featuredProps = asRecord(sectionProps["featured-1"]);
     if (featuredSec) {
       if (asBool(featuredProps.hidden) === true) featuredSec.disabled = true;
       const fTitle = asString(content["featured-1-title"]);
       if (fTitle) featuredSec.settings.heading = fTitle;
       const cols = clampInt(featuredProps.columns, 2, 5);
-      if (cols !== null) featuredSec.settings.columns = cols;
-      const showFilter = asBool(featuredProps.showCategoryFilter);
-      if (showFilter !== null) featuredSec.settings.showCategoryFilter = showFilter;
-    }
-
-    const hotDealsSec = template.sections["hot-deals-1"];
-    if (hotDealsSec) {
-      if (
-        asBool(featuredProps.hidden) === true ||
-        asBool(featuredProps.showHotDeals) === false
-      ) {
-        hotDealsSec.disabled = true;
+      if (cols !== null) {
+        featuredSec.settings.columns =
+          typeof featuredSec.settings.columns === "string" ? String(cols) : cols;
       }
-      const hotTitle = asString(content["featured-1-hot-deals-title"]);
-      if (hotTitle) hotDealsSec.settings.heading = hotTitle;
-    }
-
-    const catsSec =
-      template.sections["categories-1"] ??
-      findFirstSectionByType(template.sections, template.order, "categories-carousel");
-    const catsProps = asRecord(sectionProps["categories-1"]);
-    if (catsSec) {
-      if (asBool(catsProps.hidden) === true) catsSec.disabled = true;
-      const cTitle = asString(content["categories-1-title"]);
-      if (cTitle) catsSec.settings.heading = cTitle;
-    }
-
-    const recentSec = template.sections["recent-1"];
-    if (recentSec) {
-      if (
-        asBool(catsProps.hidden) === true ||
-        asBool(catsProps.showRecentlyAdded) === false
-      ) {
-        recentSec.disabled = true;
-      }
-      const rTitle = asString(content["categories-1-recent-title"]);
-      if (rTitle) recentSec.settings.heading = rTitle;
     }
 
     if (Array.isArray(pageSections.home) && pageSections.home.length > 0) {
-      const legacyToOS2: Record<string, string[]> = {
-        "hero-1": ["hero-1"],
-        "items-group": ["bento-1"],
-        "featured-1": ["featured-1", "hot-deals-1"],
-        "categories-1": ["categories-1", "recent-1"],
-      };
       const mappedOrder: string[] = [];
       for (const id of pageSections.home) {
-        if (typeof id !== "string") continue;
-        for (const nextId of legacyToOS2[id] ?? []) {
-          if (template.sections[nextId] && !mappedOrder.includes(nextId)) {
-            mappedOrder.push(nextId);
-          }
+        if (typeof id === "string" && template.sections[id] && !mappedOrder.includes(id)) {
+          mappedOrder.push(id);
         }
       }
       for (const fallbackId of template.order) {
@@ -286,105 +406,23 @@ export function adaptLegacyV1PageToOS2(
       "main-about",
     );
     const aboutProps = asRecord(sectionProps["about-1"]);
-    const galleryProps = asRecord(sectionProps["about-gallery"]);
     if (aboutSec) {
       if (asBool(aboutProps.hidden) === true) aboutSec.disabled = true;
       const heroBg = firstImage(aboutProps);
-      if (heroBg) aboutSec.settings.heroImage = heroBg;
-      if (asBool(galleryProps.hidden) === true) {
-        aboutSec.settings.showGallery = false;
+      if (heroBg) {
+        if ("coverImage" in aboutSec.settings) aboutSec.settings.coverImage = heroBg;
+        else aboutSec.settings.heroImage = heroBg;
       }
-      const cols = clampInt(galleryProps.columns, 2, 4);
-      if (cols !== null) aboutSec.settings.galleryColumns = cols;
-
-      const textMappings: [string, string][] = [
-        ["about-1-title", "title"],
-        ["about-1-intro", "intro"],
-        ["about-1-challenge-label", "challengeLabel"],
-        ["about-1-offer-title", "offerTitle"],
-        ["about-1-offer-desc", "offerDesc"],
-        ["about-1-offer-story", "offerStory"],
-      ];
-      for (const [legacyKey, targetKey] of textMappings) {
-        const val = asString(content[legacyKey]);
-        if (val) aboutSec.settings[targetKey] = val;
+      const title = asString(content["about-1-title"]);
+      if (title) {
+        if ("heading" in aboutSec.settings) aboutSec.settings.heading = title;
+        else aboutSec.settings.title = title;
       }
-
-      const galleryOrder = (aboutSec.blockOrder ?? []).filter(
-        (id) => aboutSec.blocks?.[id]?.type === "gallery_image",
-      );
-      galleryOrder.forEach((blockId, idx) => {
-        const cardImg = firstImage(asRecord(sectionProps[`about-gallery-${idx}`]));
-        if (cardImg && aboutSec.blocks?.[blockId]) {
-          aboutSec.blocks[blockId].settings.image = cardImg;
-        }
-      });
-    }
-  } else if (pageKey === "categories-index") {
-    const sec = findFirstSectionByType(
-      template.sections,
-      template.order,
-      "main-categories-index",
-    );
-    const props = asRecord(sectionProps["categories-page-1"]);
-    if (sec) {
-      if (asBool(props.hidden) === true) sec.disabled = true;
-      const bg = firstImage(props);
-      if (bg) sec.settings.heroImage = bg;
-      const cols = clampInt(props.columns, 2, 5);
-      if (cols !== null) sec.settings.columns = cols;
-      const showSearch = asBool(props.showSearchBar);
-      if (showSearch !== null) sec.settings.showSearchBar = showSearch;
-
-      const title = asString(content["categories-page-1-title"]);
-      if (title) sec.settings.title = title;
-      const subtitle = asString(content["categories-page-1-subtitle"]);
-      if (subtitle) sec.settings.subtitle = subtitle;
-      const emptyLabel = asString(content["categories-page-1-empty"]);
-      if (emptyLabel) sec.settings.emptyLabel = emptyLabel;
-    }
-  } else if (pageKey === "category-detail") {
-    const sec = findFirstSectionByType(
-      template.sections,
-      template.order,
-      "main-category",
-    );
-    const props = asRecord(sectionProps["category-detail-1"]);
-    if (sec) {
-      if (asBool(props.hidden) === true) sec.disabled = true;
-      const cols = clampInt(props.columns, 2, 5);
-      if (cols !== null) sec.settings.columns = cols;
-      const showBreadcrumb = asBool(props.showBreadcrumb);
-      if (showBreadcrumb !== null) sec.settings.showBreadcrumb = showBreadcrumb;
-      const showItemCount = asBool(props.showItemCount);
-      if (showItemCount !== null) sec.settings.showItemCount = showItemCount;
-      const bg = firstImage(props);
-      if (bg) sec.settings.fallbackImage = bg;
-    }
-  } else if (pageKey === "product-detail") {
-    const sec = findFirstSectionByType(
-      template.sections,
-      template.order,
-      "main-product",
-    );
-    const props = asRecord(sectionProps["product-detail-1"]);
-    if (sec) {
-      if (asBool(props.hidden) === true) sec.disabled = true;
-      const showStock = asBool(props.showStockBadge);
-      if (showStock !== null) sec.settings.showStockBadge = showStock;
-      const showCat = asBool(props.showCategoryBadge);
-      if (showCat !== null) sec.settings.showCategoryBadge = showCat;
-      const showDesc = asBool(props.showDescription);
-      if (showDesc !== null) sec.settings.showDescription = showDesc;
-      const showRec = asBool(props.showRecommended);
-      if (showRec !== null) sec.settings.showRecommended = showRec;
-      const recCols = clampInt(props.recommendedColumns, 2, 5);
-      if (recCols !== null) sec.settings.recommendedColumns = recCols;
-
-      const cta = asString(content["product-detail-1-cta"]);
-      if (cta) sec.settings.ctaLabel = cta;
-      const recHeading = asString(content["product-detail-1-recommended-heading"]);
-      if (recHeading) sec.settings.recommendedHeading = recHeading;
+      const intro = asString(content["about-1-intro"]);
+      if (intro) {
+        if ("story" in aboutSec.settings) aboutSec.settings.story = intro;
+        else aboutSec.settings.intro = intro;
+      }
     }
   }
 
@@ -393,27 +431,42 @@ export function adaptLegacyV1PageToOS2(
 
 /**
  * Adapts a stored footer group or falls back to extracting legacy v1 `footer-1`
- * customizations from `rawHomeLayout` onto `manifest.defaultFooterGroup`.
+ * customizations + canvas visual maps from `rawHomeLayout`.
  */
 export function adaptLegacyV1FooterGroupToOS2(
   rawFooterGroup: unknown,
   rawHomeLayout: unknown,
   manifest: TemplateManifestV2,
 ): OS2SectionGroupJson {
-  if (isValidOS2Container(rawFooterGroup)) {
+  if (isValidOS2Container(rawFooterGroup, manifest)) {
     return rawFooterGroup as OS2SectionGroupJson;
   }
 
   const group = cloneJson(manifest.defaultFooterGroup);
-  const ftrSec =
-    group.sections["ftr-main"] ??
-    findFirstSectionByType(group.sections, group.order, "footer-columns");
-  if (!ftrSec) return group;
-
   const homeRec = asRecord(rawHomeLayout);
   const content = asRecord(homeRec.content);
   const sectionProps = asRecord(homeRec.sectionProps);
   const ftrProps = asRecord(sectionProps["footer-1"]);
+
+  if (manifest.id === "default-template" && group.sections["footer-1"]) {
+    const ftr = group.sections["footer-1"];
+    copyLegacySectionProps(ftr, ftrProps);
+
+    for (const mapKey of CANVAS_OVERLAY_KEYS) {
+      const flatMap = asRecord(homeRec[mapKey]);
+      for (const [nodeId, val] of Object.entries(flatMap)) {
+        if (val !== undefined && nodeId.startsWith("footer-1-")) {
+          attachCanvasNodeToSection(ftr, mapKey, nodeId, val);
+        }
+      }
+    }
+    return group;
+  }
+
+  const ftrSec =
+    group.sections["ftr-main"] ??
+    findFirstSectionByType(group.sections, group.order, "footer-columns");
+  if (!ftrSec) return group;
 
   const desc = asString(content["footer-1-desc"]);
   if (desc) ftrSec.settings.description = desc;

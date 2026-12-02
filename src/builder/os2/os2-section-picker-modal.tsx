@@ -2,13 +2,13 @@
 
 import React, { useMemo, useState } from "react";
 import { PlusIcon, SearchIcon, XIcon } from "@/src/components/icons";
+import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
   isSectionAllowedInTarget,
   type OS2Scope,
   type OS2SectionSchema,
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
-import { useOS2EditorStore } from "./use-os2-editor-store";
 
 interface OS2SectionPickerModalProps {
   manifest: TemplateManifestV2;
@@ -24,18 +24,19 @@ export default function OS2SectionPickerModal({
   onClose,
 }: OS2SectionPickerModalProps) {
   const [query, setQuery] = useState("");
-  const activePageKey = useOS2EditorStore((s) => s.activePageKey);
-  const pagesByKey = useOS2EditorStore((s) => s.pagesByKey);
-  const headerGroup = useOS2EditorStore((s) => s.headerGroup);
-  const footerGroup = useOS2EditorStore((s) => s.footerGroup);
-  const addSection = useOS2EditorStore((s) => s.addSection);
+  const activePageKey = useBuilderStore((s) => s.activePageKey);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
+  const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
+  const os2FooterGroup = useBuilderStore((s) => s.os2FooterGroup);
+  const addOS2Section = useBuilderStore((s) => s.addOS2Section);
 
-  const activePage = pagesByKey[activePageKey];
+  const activePage = os2PagesByKey[activePageKey];
+  const activePageIsCustom = activePage?.isCustom;
   const container =
     scope === "header"
-      ? headerGroup
+      ? os2HeaderGroup
       : scope === "footer"
-        ? footerGroup
+        ? os2FooterGroup
         : (activePage?.templateJson ?? { sections: {}, order: [] });
 
   const eligibleSections = useMemo(() => {
@@ -46,7 +47,7 @@ export default function OS2SectionPickerModal({
         {
           scope,
           pageKey: activePageKey,
-          isCustomPage: activePage?.isCustom,
+          isCustomPage: activePageIsCustom,
         },
         container.order,
         container.sections,
@@ -63,14 +64,14 @@ export default function OS2SectionPickerModal({
     manifest.os2Sections,
     scope,
     activePageKey,
-    activePage?.isCustom,
+    activePageIsCustom,
     container.order,
     container.sections,
     query,
   ]);
 
   const handleAdd = (schema: OS2SectionSchema) => {
-    addSection(scope, schema, insertAfterIndex);
+    addOS2Section(scope, schema, insertAfterIndex);
     onClose();
   };
 
@@ -139,19 +140,17 @@ export default function OS2SectionPickerModal({
                     <span className="text-[13px] font-medium text-[var(--dash-ink)]">
                       {schema.name}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-medium text-[var(--dash-ink-tertiary)]">
                       {schema.category}
                     </span>
                   </div>
-                  {schema.description ? (
+                  {schema.description && (
                     <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] mt-0.5 line-clamp-2">
                       {schema.description}
                     </p>
-                  ) : null}
+                  )}
                 </div>
-                <span className="w-8 h-8 rounded-full bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] inline-flex items-center justify-center shrink-0">
-                  <PlusIcon className="w-4 h-4" />
-                </span>
+                <PlusIcon className="w-4 h-4 text-[var(--dash-brand)] shrink-0" />
               </button>
             ))
           )}

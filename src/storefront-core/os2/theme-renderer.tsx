@@ -150,6 +150,7 @@ export function OS2ThemeRenderer({
     "--brand-primary": resolvedPrimary,
     "--brand-secondary": resolvedSecondary,
     "--brand-radius": resolvedRadius,
+    "--primary-color": resolvedPrimary,
     "--color-bg-primary": resolvedBg,
     "--color-text-primary": resolvedText,
     "--color-brand-primary": resolvedPrimary,
@@ -193,6 +194,7 @@ export function OS2ThemeRenderer({
             removable={removable}
             duplicatable={duplicatable}
             reorderable={true}
+            floatingOverlay={Boolean(schema?.floatingOverlay)}
           >
             <SectionComponent
               sectionId={sectionId}
@@ -204,6 +206,7 @@ export function OS2ThemeRenderer({
                   ? instance.blockOrder
                   : Object.keys(instance.blocks ?? {})
               }
+              canvas={instance.canvas}
               storeData={storeData}
               catalog={catalog}
               storeSlug={storeSlug}
@@ -241,7 +244,9 @@ export function OS2ThemeRenderer({
       ) : null}
       <div
         style={themeVars}
-        className="flex flex-col min-h-screen w-full bg-[var(--brand-bg,#ffffff)] text-[var(--brand-text,#0f0e0d)] antialiased"
+        className={`flex flex-col w-full bg-[var(--brand-bg,#ffffff)] text-[var(--brand-text,#0f0e0d)] antialiased ${
+          isDesignMode ? "min-h-full" : "min-h-screen"
+        }`}
         onClick={() => {
           if (isDesignMode) {
             editorContext?.onSelectTarget?.(null);

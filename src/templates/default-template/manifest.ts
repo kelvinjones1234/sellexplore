@@ -1,1364 +1,1582 @@
+import { DEFAULT_BRAND } from "@/src/storefront-core/design-constants";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
   OS2SectionSchema,
 } from "@/src/templates/os2.types";
-import type { TemplateManifestV2 } from "@/src/templates/template.types";
+import type {
+  SectionControlDef,
+  SectionSchema,
+  TemplateManifestV2,
+} from "@/src/templates/template.types";
+
+const HEIGHT_OPTIONS = [
+  { value: "h-[60vh] min-h-[380px]", label: "Compact (60vh)" },
+  { value: "h-[75vh] min-h-[440px]", label: "Balanced (75vh)" },
+  { value: "h-[85vh] min-h-[500px]", label: "Standard (85vh)" },
+  { value: "h-[95vh] min-h-[580px]", label: "Full Screen (95vh)" },
+];
+
+const BANNER_HEIGHT_OPTIONS = [
+  { value: "min-h-[200px] @md:min-h-[240px]", label: "Compact" },
+  { value: "min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh]", label: "Standard" },
+  { value: "min-h-[320px] @md:min-h-[420px] lg:min-h-[45vh]", label: "Tall" },
+];
+
+const PADDING_Y_OPTIONS = [
+  { value: "compact", label: "Compact" },
+  { value: "normal", label: "Standard" },
+  { value: "spacious", label: "Spacious" },
+];
+
+const OVERLAY_STYLE_OPTIONS = [
+  { value: "frosted-glass", label: "Frosted Glass" },
+  { value: "classic-noir", label: "Classic Noir" },
+  { value: "warm-cinematic", label: "Warm Cinematic" },
+  { value: "accent-glow", label: "Accent Glow" },
+  { value: "subtle", label: "Subtle" },
+  { value: "none", label: "None" },
+];
+
+const ANIMATION_OPTIONS = [
+  { value: "crossfade", label: "Fade" },
+  { value: "ken-burns", label: "Zoom" },
+  { value: "none", label: "None" },
+];
+
+const DEFAULT_HERO_BG =
+  "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600";
+
+const HERO_LEGACY_CONTROLS: SectionControlDef[] = [
+  { type: "alignment", propKey: "position", label: "Content Alignment" },
+  {
+    type: "select",
+    propKey: "height",
+    label: "Banner Height",
+    defaultValue: "h-[85vh] min-h-[500px]",
+    options: HEIGHT_OPTIONS,
+  },
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Vertical Padding",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "backgroundMedia",
+    label: "Background Media",
+    maxImages: 3,
+    allowAnimation: true,
+  },
+  { type: "overlay", label: "Atmospheric Overlay", allowOpacity: true },
+];
+
+const ITEMS_GROUP_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Section Background",
+    defaultValue: "#ffffff",
+  },
+];
+
+const FEATURED_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "columns",
+    propKey: "columns",
+    label: "Grid Columns (Desktop)",
+    defaultValue: 5,
+    options: [2, 3, 4, 5],
+  },
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "toggle",
+    propKey: "showCategoryFilter",
+    label: "Show Category Filter",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showHotDeals",
+    label: "Show Hot Deals Strip",
+    defaultValue: true,
+  },
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Section Background",
+    defaultValue: "#ffffff",
+  },
+];
+
+const CATEGORIES_RAIL_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "columns",
+    propKey: "columns",
+    label: "Recent Grid Columns",
+    defaultValue: 5,
+    options: [2, 3, 4, 5],
+  },
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "toggle",
+    propKey: "showRecentlyAdded",
+    label: "Show Recently Added",
+    defaultValue: true,
+  },
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Section Background",
+    defaultValue: "#ffffff",
+  },
+];
+
+const FOOTER_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Footer Background",
+    defaultValue: "#ffffff",
+  },
+  {
+    type: "color",
+    propKey: "borderColor",
+    label: "Top Border Color",
+    defaultValue: "#e5e7eb",
+  },
+  {
+    type: "toggle",
+    propKey: "showContact",
+    label: "Show Contact Column",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showSocials",
+    label: "Show Social Links",
+    defaultValue: true,
+  },
+  {
+    type: "text",
+    propKey: "copyrightText",
+    label: "Custom Copyright Note",
+    placeholder: "All rights reserved.",
+  },
+];
+
+const ABOUT_HERO_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "select",
+    propKey: "height",
+    label: "Hero Height",
+    defaultValue: "h-[35vh] min-h-[300px] @lg:h-[45vh]",
+    options: [
+      { value: "h-[28vh] min-h-[240px] @lg:h-[34vh]", label: "Compact" },
+      { value: "h-[35vh] min-h-[300px] @lg:h-[45vh]", label: "Standard" },
+      { value: "h-[48vh] min-h-[360px] @lg:h-[58vh]", label: "Tall" },
+    ],
+  },
+  {
+    type: "backgroundMedia",
+    label: "Hero Background",
+    maxImages: 3,
+    allowAnimation: true,
+  },
+  { type: "overlay", label: "Hero Overlay", allowOpacity: true },
+];
+
+const ABOUT_GALLERY_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "columns",
+    propKey: "columns",
+    label: "Gallery Columns",
+    defaultValue: 4,
+    options: [2, 3, 4],
+  },
+];
+
+const ABOUT_OFFER_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+];
+
+const CATEGORIES_PAGE_LEGACY_CONTROLS: SectionControlDef[] = [
+  { type: "alignment", propKey: "position", label: "Banner Alignment" },
+  {
+    type: "select",
+    propKey: "height",
+    label: "Banner Height",
+    defaultValue: "min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh]",
+    options: BANNER_HEIGHT_OPTIONS,
+  },
+  {
+    type: "columns",
+    propKey: "columns",
+    label: "Product Columns",
+    defaultValue: 5,
+    options: [2, 3, 4, 5],
+  },
+  {
+    type: "toggle",
+    propKey: "showSearchBar",
+    label: "Show Search & Filter Bar",
+    defaultValue: true,
+  },
+  {
+    type: "backgroundMedia",
+    label: "Banner Media",
+    maxImages: 3,
+    allowAnimation: true,
+  },
+  { type: "overlay", label: "Banner Overlay", allowOpacity: true },
+];
+
+const MAIN_CATEGORY_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "columns",
+    propKey: "columns",
+    label: "Product Columns",
+    defaultValue: 5,
+    options: [2, 3, 4, 5],
+  },
+  {
+    type: "toggle",
+    propKey: "showBreadcrumb",
+    label: "Show Breadcrumb",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showItemCount",
+    label: "Show Item Count",
+    defaultValue: true,
+  },
+  {
+    type: "backgroundMedia",
+    label: "Fallback Banner Media",
+    maxImages: 1,
+    allowAnimation: false,
+  },
+  { type: "overlay", label: "Banner Overlay", allowOpacity: true },
+];
+
+const MAIN_PRODUCT_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "select",
+    propKey: "galleryLayout",
+    label: "Gallery Split",
+    defaultValue: "split-50",
+    options: [
+      { value: "split-50", label: "Balanced (50 / 50)" },
+      { value: "wide-60", label: "Wide Gallery (60 / 40)" },
+    ],
+  },
+  {
+    type: "columns",
+    propKey: "recommendedColumns",
+    label: "Recommended Columns",
+    defaultValue: 4,
+    options: [2, 3, 4],
+  },
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "toggle",
+    propKey: "showStockBadge",
+    label: "Show Stock Badge",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showCategoryBadge",
+    label: "Show Category Badge",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showDescription",
+    label: "Show Description",
+    defaultValue: true,
+  },
+  {
+    type: "toggle",
+    propKey: "showRecommended",
+    label: "Show Recommended Items",
+    defaultValue: true,
+  },
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Page Background",
+    defaultValue: "#ffffff",
+  },
+];
+
+const RICH_TEXT_LEGACY_CONTROLS: SectionControlDef[] = [
+  {
+    type: "select",
+    propKey: "paddingY",
+    label: "Section Spacing",
+    defaultValue: "normal",
+    options: PADDING_Y_OPTIONS,
+  },
+  {
+    type: "toggle",
+    propKey: "showCta",
+    label: "Show Call-to-Action Button",
+    defaultValue: true,
+  },
+  {
+    type: "color",
+    propKey: "backgroundColor",
+    label: "Section Background",
+    defaultValue: "#ffffff",
+  },
+];
 
 const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
-  "announcement-bar": {
-    type: "announcement-bar",
-    name: "Announcement Bar",
-    category: "Layout",
-    description: "Top utility bar for promotions, delivery updates, or store notices.",
-    limit: 2,
-    enabledOn: { groups: ["header"] },
-    settings: [
-      {
-        id: "text",
-        type: "text",
-        label: "Announcement text",
-        default: "Complimentary delivery on curated orders this week",
-      },
-      {
-        id: "linkHref",
-        type: "url",
-        label: "Link destination",
-        default: "/categories",
-      },
-      {
-        id: "backgroundColor",
-        type: "color",
-        label: "Bar background",
-        default: "#0F0E0D",
-      },
-      {
-        id: "textColor",
-        type: "color",
-        label: "Text color",
-        default: "#FFFFFF",
-      },
-    ],
-    presets: [{ name: "Announcement Bar" }],
-  },
-
   "header-navbar": {
     type: "header-navbar",
-    name: "Header Navigation",
+    name: "Navigation Bar",
     category: "Layout",
-    description:
-      "Modern Marketplace floating pill header with logo, navigation links, inline product search, and live cart drawer.",
+    description: "Storefront header height and navigation links",
     limit: 1,
+    floatingOverlay: true,
     enabledOn: { groups: ["header"] },
-    settings: [
-      {
-        id: "sticky",
-        type: "checkbox",
-        label: "Sticky header on scroll",
-        default: true,
-      },
-      {
-        id: "floatingPill",
-        type: "checkbox",
-        label: "Floating pill frame",
-        default: true,
-      },
-      {
-        id: "showLogo",
-        type: "checkbox",
-        label: "Show store logo",
-        default: true,
-      },
-      {
-        id: "showSearch",
-        type: "checkbox",
-        label: "Show product search button",
-        default: true,
-      },
-      {
-        id: "showCartButton",
-        type: "checkbox",
-        label: "Show cart button",
-        default: true,
-      },
-    ],
-    presets: [{ name: "Header Navigation" }],
+    settings: [],
+    editableNodes: [],
+    legacyControls: [],
+    presets: [{ name: "Navigation Bar" }],
   },
 
   "hero-banner": {
     type: "hero-banner",
     name: "Hero Banner",
     category: "Hero",
-    description:
-      "Editorial full-width hero banner with customizable backdrop image, overlay mood, and composable text/button blocks.",
-    maxBlocks: 6,
+    description: "Full-width headline hero with background media and CTAs",
     settings: [
       {
-        id: "backgroundImage",
-        type: "image_picker",
-        label: "Background image URL",
-        default:
-          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
-      },
-      {
-        id: "overlayStyle",
-        type: "select",
-        label: "Backdrop overlay",
-        default: "frosted-glass",
-        options: [
-          { value: "frosted-glass", label: "Frosted Glass" },
-          { value: "dark-vignette", label: "Dark Vignette" },
-          { value: "brand-wash", label: "Brand Wash" },
-          { value: "subtle", label: "Subtle Vignette" },
-          { value: "none", label: "None" },
-        ],
-      },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Overlay intensity",
-        default: 55,
-        min: 0,
-        max: 90,
-        step: 5,
-        unit: "%",
-      },
-      {
-        id: "alignment",
-        type: "select",
-        label: "Content alignment",
-        default: "left",
-        options: [
-          { value: "left", label: "Left aligned" },
-          { value: "center", label: "Centered" },
-          { value: "right", label: "Right aligned" },
-        ],
+        id: "position",
+        type: "alignment",
+        label: "Content Alignment",
+        default: "start",
       },
       {
         id: "height",
         type: "select",
-        label: "Banner height",
-        default: "tall",
-        options: [
-          { value: "compact", label: "Compact" },
-          { value: "medium", label: "Balanced" },
-          { value: "tall", label: "Full Marketplace Hero" },
-        ],
-      },
-      {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
-      },
-    ],
-    blocks: [
-      {
-        type: "eyebrow",
-        name: "Eyebrow",
-        limit: 1,
-        settings: [
-          {
-            id: "text",
-            type: "text",
-            label: "Eyebrow text",
-            default: "Curated Marketplace · {{ store.name }}",
-          },
-        ],
-      },
-      {
-        type: "heading",
-        name: "Headline",
-        limit: 1,
-        settings: [
-          {
-            id: "text",
-            type: "text",
-            label: "Heading",
-            default: "Elevate Your Lifestyle",
-          },
-          {
-            id: "size",
-            type: "select",
-            label: "Title scale",
-            default: "xl",
-            options: [
-              { value: "md", label: "Medium" },
-              { value: "lg", label: "Large" },
-              { value: "xl", label: "Editorial Display" },
-            ],
-          },
-        ],
-      },
-      {
-        type: "text",
-        name: "Subheading",
-        limit: 2,
-        settings: [
-          {
-            id: "text",
-            type: "textarea",
-            label: "Body text",
-            default:
-              "Experience the perfect blend of style and quality with our curated essentials.",
-          },
-        ],
-      },
-      {
-        type: "button",
-        name: "CTA Button",
-        limit: 2,
-        settings: [
-          {
-            id: "label",
-            type: "text",
-            label: "Button label",
-            default: "Shop Collection",
-          },
-          {
-            id: "href",
-            type: "url",
-            label: "Button link",
-            default: "/categories",
-          },
-          {
-            id: "style",
-            type: "select",
-            label: "Button style",
-            default: "primary",
-            options: [
-              { value: "primary", label: "Primary Accent" },
-              { value: "secondary", label: "Frosted Light" },
-              { value: "outline", label: "Outline" },
-            ],
-          },
-        ],
-      },
-    ],
-    presets: [
-      {
-        name: "Hero Banner",
-        blocks: [
-          { type: "heading", settings: { text: "Elevate Your Lifestyle", size: "xl" } },
-          {
-            type: "text",
-            settings: {
-              text: "Experience the perfect blend of style and quality with our curated essentials.",
-            },
-          },
-          {
-            type: "button",
-            settings: { label: "Shop Collection", href: "/categories", style: "primary" },
-          },
-          {
-            type: "button",
-            settings: { label: "Learn More", href: "/about", style: "outline" },
-          },
-        ],
-      },
-    ],
-  },
-
-  "bento-showcase": {
-    type: "bento-showcase",
-    name: "Bento Item Groups",
-    category: "Merchandising",
-    description:
-      "Asymmetric 3-card marketplace showcase linking to All Items, Featured Picks, and Recent Arrivals with live product counts.",
-    maxBlocks: 3,
-    settings: [
-      {
-        id: "heading",
-        type: "text",
-        label: "Optional section heading",
-        default: "",
+        label: "Banner Height",
+        default: "h-[85vh] min-h-[500px]",
+        options: HEIGHT_OPTIONS,
       },
       {
         id: "paddingY",
         type: "select",
-        label: "Vertical spacing",
+        label: "Vertical Padding",
         default: "normal",
-        options: [
-          { value: "compact", label: "Compact" },
-          { value: "normal", label: "Normal" },
-          { value: "spacious", label: "Spacious" },
-        ],
+        options: PADDING_Y_OPTIONS,
       },
       {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
+        id: "backgroundImages",
+        type: "image_list",
+        label: "Background Media",
+        default: [DEFAULT_HERO_BG],
       },
-    ],
-    blocks: [
       {
-        type: "bento_card",
-        name: "Showcase Card",
-        limit: 3,
-        settings: [
-          {
-            id: "title",
-            type: "text",
-            label: "Card title",
-            default: "All Items",
-          },
-          {
-            id: "subtitle",
-            type: "text",
-            label: "Custom count label (leave blank for live catalog count)",
-            default: "",
-          },
-          {
-            id: "source",
-            type: "select",
-            label: "Collection source",
-            default: "all",
-            options: [
-              { value: "all", label: "All Store Products" },
-              { value: "featured", label: "Featured Products" },
-              { value: "recent", label: "Recently Added" },
-              { value: "custom", label: "Custom Static Label" },
-            ],
-          },
-          {
-            id: "image",
-            type: "image_picker",
-            label: "Override image URL",
-            default: "",
-          },
-          {
-            id: "href",
-            type: "url",
-            label: "Destination URL",
-            default: "/categories",
-          },
-        ],
+        id: "backgroundImage",
+        type: "image_picker",
+        label: "Primary Background Image",
+        default: DEFAULT_HERO_BG,
+      },
+      {
+        id: "backgroundAnimation",
+        type: "select",
+        label: "Motion Effect",
+        default: "crossfade",
+        options: ANIMATION_OPTIONS,
+      },
+      {
+        id: "overlayStyle",
+        type: "select",
+        label: "Atmospheric Overlay",
+        default: "frosted-glass",
+        options: OVERLAY_STYLE_OPTIONS,
+      },
+      {
+        id: "overlayOpacity",
+        type: "range",
+        label: "Overlay Strength",
+        default: 55,
+        min: 0,
+        max: 100,
+        step: 5,
+        unit: "%",
       },
     ],
+    editableNodes: [
+      { id: "hero-1-headline", label: "Headline", kind: "heading" },
+      { id: "hero-1-subheading", label: "Subheading", kind: "text" },
+      { id: "hero-1-button-1", label: "Primary Button", kind: "button" },
+      { id: "hero-1-button-2", label: "Secondary Button", kind: "button" },
+    ],
+    legacyControls: HERO_LEGACY_CONTROLS,
     presets: [
       {
-        name: "Bento Item Groups",
-        blocks: [
-          {
-            type: "bento_card",
-            settings: {
-              title: "All Items",
-              source: "all",
-              image:
-                "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80",
-              href: "/categories",
-            },
-          },
-          {
-            type: "bento_card",
-            settings: {
-              title: "Featured",
-              source: "featured",
-              image:
-                "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80",
-              href: "/categories",
-            },
-          },
-          {
-            type: "bento_card",
-            settings: {
-              title: "Recent",
-              source: "recent",
-              image:
-                "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&q=80",
-              href: "/categories",
-            },
-          },
-        ],
+        name: "Hero Banner",
+        settings: {
+          position: "start",
+          height: "h-[85vh] min-h-[500px]",
+          paddingY: "normal",
+          overlayStyle: "frosted-glass",
+          backgroundImage: DEFAULT_HERO_BG,
+        },
+      },
+    ],
+  },
+
+  "items-group": {
+    type: "items-group",
+    name: "Item Groups Bento",
+    category: "Merchandising",
+    description: "All, Featured, and Recent spotlight cards",
+    subSections: [
+      { id: "items-group-all", shortLabel: "All Items" },
+      { id: "items-group-featured", shortLabel: "Featured" },
+      { id: "items-group-recent", shortLabel: "Recent" },
+    ],
+    settings: [
+      {
+        id: "paddingY",
+        type: "select",
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Section Background",
+        default: "#ffffff",
+      },
+    ],
+    editableNodes: [
+      { id: "items-group-all-title", label: "All Card Title", kind: "heading" },
+      { id: "items-group-all-count", label: "All Card Count", kind: "text" },
+      {
+        id: "items-group-all-icon",
+        label: "All Card Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+      {
+        id: "items-group-featured-title",
+        label: "Featured Card Title",
+        kind: "heading",
+      },
+      {
+        id: "items-group-featured-count",
+        label: "Featured Card Count",
+        kind: "text",
+      },
+      {
+        id: "items-group-featured-icon",
+        label: "Featured Card Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+      {
+        id: "items-group-recent-title",
+        label: "Recent Card Title",
+        kind: "heading",
+      },
+      {
+        id: "items-group-recent-count",
+        label: "Recent Card Count",
+        kind: "text",
+      },
+      {
+        id: "items-group-recent-icon",
+        label: "Recent Card Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+    ],
+    legacyControls: ITEMS_GROUP_LEGACY_CONTROLS,
+    presets: [
+      {
+        name: "Item Groups Bento",
+        settings: { paddingY: "normal", backgroundColor: "#ffffff" },
       },
     ],
   },
 
   "featured-products": {
     type: "featured-products",
-    name: "Featured Products",
+    name: "Featured & Hot Deals",
     category: "Merchandising",
-    description:
-      "Filterable product grid bound to live store collections with inline cart controls.",
+    description: "Curated product grid with category filter and hot deals",
     settings: [
       {
-        id: "heading",
-        type: "text",
-        label: "Section title",
-        default: "Featured Items",
+        id: "columns",
+        type: "range",
+        label: "Grid Columns (Desktop)",
+        default: 5,
+        min: 2,
+        max: 5,
+        step: 1,
       },
       {
-        id: "source",
-        type: "collection_source",
-        label: "Collection source",
-        default: "featured",
+        id: "paddingY",
+        type: "select",
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
       },
       {
         id: "showCategoryFilter",
         type: "checkbox",
-        label: "Show category filter pills",
+        label: "Show Category Filter",
         default: true,
       },
       {
-        id: "columns",
-        type: "range",
-        label: "Desktop columns",
-        default: 4,
-        min: 2,
-        max: 5,
-        step: 1,
-      },
-      {
-        id: "limit",
-        type: "range",
-        label: "Maximum products",
-        default: 8,
-        min: 2,
-        max: 16,
-        step: 1,
-      },
-      {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
-      },
-    ],
-    presets: [{ name: "Featured Products" }],
-  },
-
-  "categories-carousel": {
-    type: "categories-carousel",
-    name: "Categories Carousel",
-    category: "Merchandising",
-    description:
-      "Horizontal snap-scrolling storefront category rail with smooth arrow navigation.",
-    settings: [
-      {
-        id: "heading",
-        type: "text",
-        label: "Section title",
-        default: "Browse Categories",
-      },
-      {
-        id: "showArrows",
+        id: "showHotDeals",
         type: "checkbox",
-        label: "Show scroll arrows",
+        label: "Show Hot Deals Strip",
         default: true,
       },
       {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
+        id: "backgroundColor",
+        type: "color",
+        label: "Section Background",
+        default: "#ffffff",
       },
     ],
-    presets: [{ name: "Categories Carousel" }],
+    editableNodes: [
+      { id: "featured-1-title", label: "Featured Heading", kind: "heading" },
+      {
+        id: "featured-1-hot-deals-title",
+        label: "Hot Deals Heading",
+        kind: "heading",
+      },
+    ],
+    legacyControls: FEATURED_LEGACY_CONTROLS,
+    presets: [
+      {
+        name: "Featured & Hot Deals",
+        settings: {
+          columns: 5,
+          paddingY: "normal",
+          showCategoryFilter: true,
+          showHotDeals: true,
+          backgroundColor: "#ffffff",
+        },
+      },
+    ],
   },
 
-  "product-shelf": {
-    type: "product-shelf",
-    name: "Product Shelf",
+  "categories-rail": {
+    type: "categories-rail",
+    name: "Categories & Recent",
     category: "Merchandising",
-    description:
-      "Focused product shelf for Hot Deals, New Arrivals, or any category.",
+    description: "Horizontal category rail plus recently added products",
     settings: [
-      {
-        id: "heading",
-        type: "text",
-        label: "Shelf title",
-        default: "Hot Deals",
-      },
-      {
-        id: "source",
-        type: "collection_source",
-        label: "Collection source",
-        default: "hot-deals",
-      },
       {
         id: "columns",
         type: "range",
-        label: "Desktop columns",
-        default: 4,
+        label: "Recent Grid Columns",
+        default: 5,
         min: 2,
         max: 5,
         step: 1,
       },
       {
-        id: "limit",
-        type: "range",
-        label: "Maximum products",
-        default: 4,
-        min: 2,
-        max: 12,
-        step: 1,
-      },
-      {
-        id: "emptyText",
-        type: "text",
-        label: "Preview empty state message",
-        default: "No items match this shelf yet.",
-      },
-      {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-2",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
-      },
-    ],
-    presets: [{ name: "Product Shelf" }],
-  },
-
-  "rich-text": {
-    type: "rich-text",
-    name: "Rich Text Editorial",
-    category: "Story",
-    description: "Focused editorial heading, paragraph, and optional call-to-action.",
-    maxBlocks: 4,
-    settings: [
-      {
-        id: "alignment",
+        id: "paddingY",
         type: "select",
-        label: "Text alignment",
-        default: "center",
-        options: [
-          { value: "left", label: "Left" },
-          { value: "center", label: "Center" },
-        ],
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
       },
       {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
+        id: "showRecentlyAdded",
+        type: "checkbox",
+        label: "Show Recently Added",
+        default: true,
       },
       {
-        id: "heading",
-        type: "text",
-        label: "Heading",
-        default: "About {{ store.name }}",
-      },
-      {
-        id: "body",
-        type: "textarea",
-        label: "Body text",
-        default:
-          "Use the Sections panel to add curated shelves, hero stories, and rich content blocks anywhere on this page.",
-      },
-      {
-        id: "ctaLabel",
-        type: "text",
-        label: "Button label",
-        default: "Browse Categories",
-      },
-      {
-        id: "ctaHref",
-        type: "url",
-        label: "Button link",
-        default: "/categories",
+        id: "backgroundColor",
+        type: "color",
+        label: "Section Background",
+        default: "#ffffff",
       },
     ],
-    presets: [{ name: "Rich Text Editorial" }],
+    editableNodes: [
+      {
+        id: "categories-1-title",
+        label: "Categories Heading",
+        kind: "heading",
+      },
+      {
+        id: "categories-1-recent-title",
+        label: "Recently Added Heading",
+        kind: "heading",
+      },
+    ],
+    legacyControls: CATEGORIES_RAIL_LEGACY_CONTROLS,
+    presets: [
+      {
+        name: "Categories & Recent",
+        settings: {
+          columns: 5,
+          paddingY: "normal",
+          showRecentlyAdded: true,
+          backgroundColor: "#ffffff",
+        },
+      },
+    ],
   },
 
-  "footer-columns": {
-    type: "footer-columns",
-    name: "Footer",
+  footer: {
+    type: "footer",
+    name: "Store Footer",
     category: "Layout",
-    description:
-      "Multi-column store footer with brand bio, link columns, store contact info, and social links.",
+    description: "Brand summary, navigation links, contact info & socials",
     limit: 1,
     enabledOn: { groups: ["footer"] },
-    maxBlocks: 3,
     settings: [
       {
-        id: "description",
-        type: "textarea",
-        label: "Store summary (falls back to store description)",
-        default: "",
+        id: "backgroundColor",
+        type: "color",
+        label: "Footer Background",
+        default: "#ffffff",
+      },
+      {
+        id: "borderColor",
+        type: "color",
+        label: "Top Border Color",
+        default: "#e5e7eb",
       },
       {
         id: "showContact",
         type: "checkbox",
-        label: "Show contact details",
+        label: "Show Contact Column",
         default: true,
       },
       {
         id: "showSocials",
         type: "checkbox",
-        label: "Show social media icons",
+        label: "Show Social Links",
         default: true,
       },
       {
         id: "copyrightText",
         type: "text",
-        label: "Copyright suffix",
-        default: "All rights reserved.",
-      },
-      {
-        id: "colorScheme",
-        type: "color_scheme",
-        label: "Color surface",
-        default: "scheme-1",
-        options: [
-          { value: "scheme-1", label: "Canvas Default" },
-          { value: "scheme-2", label: "Warm Stone" },
-          { value: "scheme-3", label: "Deep Ink" },
-        ],
+        label: "Custom Copyright Note",
+        default: "",
       },
     ],
-    blocks: [
+    editableNodes: [
+      { id: "footer-1-brand", label: "Brand Name", kind: "heading" },
+      { id: "footer-1-desc", label: "Brand Description", kind: "text" },
+      { id: "footer-1-nav-heading", label: "Navigation Heading", kind: "heading" },
+      { id: "footer-1-contact-heading", label: "Contact Heading", kind: "heading" },
+      { id: "footer-1-email", label: "Email", kind: "text" },
+      { id: "footer-1-phone", label: "Phone", kind: "text" },
+      { id: "footer-1-address", label: "Address", kind: "text" },
+      { id: "footer-1-copyright", label: "Copyright Text", kind: "text" },
       {
-        type: "link_list",
-        name: "Link Column",
-        limit: 3,
-        settings: [
-          {
-            id: "heading",
-            type: "text",
-            label: "Column heading",
-            default: "Navigation",
-          },
-          {
-            id: "linksText",
-            type: "textarea",
-            label: "Links (Label | /path, one per line)",
-            default:
-              "Shop All | /categories\nFeatured | /categories\nAbout Us | /about",
-          },
-        ],
+        id: "footer-1-email-icon",
+        label: "Email Icon",
+        kind: "icon",
+        defaultIconName: "mail",
+      },
+      {
+        id: "footer-1-phone-icon",
+        label: "Phone Icon",
+        kind: "icon",
+        defaultIconName: "phone",
+      },
+      {
+        id: "footer-1-address-icon",
+        label: "Location Icon",
+        kind: "icon",
+        defaultIconName: "map-pin",
       },
     ],
+    legacyControls: FOOTER_LEGACY_CONTROLS,
     presets: [
       {
-        name: "Footer",
-        blocks: [
-          {
-            type: "link_list",
-            settings: {
-              heading: "Navigation",
-              linksText:
-                "Shop All | /categories\nFeatured | /categories\nAbout Us | /about",
-            },
-          },
-        ],
+        name: "Store Footer",
+        settings: {
+          backgroundColor: "#ffffff",
+          borderColor: "#e5e7eb",
+          showContact: true,
+          showSocials: true,
+          copyrightText: "",
+        },
       },
     ],
   },
 
-  "main-about": {
-    type: "main-about",
-    name: "About Page Showcase",
+  "about-hero": {
+    type: "about-hero",
+    name: "About Hero & Story",
     category: "Page Core",
-    description:
-      "About hero banner, brand introduction, masonry lookbook gallery, and brand story section.",
+    description: "About page hero banner and editorial intro",
     limit: 1,
-    maxBlocks: 6,
     enabledOn: { templates: ["about"] },
     settings: [
       {
-        id: "heroImage",
+        id: "height",
+        type: "select",
+        label: "Hero Height",
+        default: "h-[35vh] min-h-[300px] @lg:h-[45vh]",
+        options: [
+          { value: "h-[28vh] min-h-[240px] @lg:h-[34vh]", label: "Compact" },
+          { value: "h-[35vh] min-h-[300px] @lg:h-[45vh]", label: "Standard" },
+          { value: "h-[48vh] min-h-[360px] @lg:h-[58vh]", label: "Tall" },
+        ],
+      },
+      {
+        id: "backgroundImages",
+        type: "image_list",
+        label: "Hero Background",
+        default: [],
+      },
+      {
+        id: "backgroundImage",
         type: "image_picker",
-        label: "Hero image URL",
-        default:
-          "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&q=80&w=1600",
+        label: "Hero Image URL",
+        default: "",
       },
       {
-        id: "title",
-        type: "text",
-        label: "Page heading",
-        default: "Our Story",
+        id: "backgroundAnimation",
+        type: "select",
+        label: "Motion Effect",
+        default: "crossfade",
+        options: ANIMATION_OPTIONS,
       },
       {
-        id: "intro",
-        type: "textarea",
-        label: "Lead statement",
-        default: "Welcome to {{ store.name }} — where quality meets everyday living.",
+        id: "overlayStyle",
+        type: "select",
+        label: "Hero Overlay",
+        default: "frosted-glass",
+        options: OVERLAY_STYLE_OPTIONS,
       },
       {
-        id: "showGallery",
-        type: "checkbox",
-        label: "Show lookbook gallery",
-        default: true,
-      },
-      {
-        id: "galleryColumns",
+        id: "overlayOpacity",
         type: "range",
-        label: "Gallery columns",
-        default: 3,
+        label: "Overlay Strength",
+        default: 55,
+        min: 0,
+        max: 100,
+        step: 5,
+        unit: "%",
+      },
+    ],
+    editableNodes: [
+      { id: "about-1-title", label: "Hero Title", kind: "heading" },
+      { id: "about-1-intro", label: "Intro Statement", kind: "heading" },
+    ],
+    legacyControls: ABOUT_HERO_LEGACY_CONTROLS,
+    presets: [{ name: "About Hero & Story" }],
+  },
+
+  "about-gallery": {
+    type: "about-gallery",
+    name: "Masonry Gallery",
+    category: "Story",
+    description: "Editorial photo grid showcasing your brand",
+    limit: 1,
+    enabledOn: { templates: ["about"] },
+    subSections: [
+      { id: "about-gallery-0", shortLabel: "Image 1" },
+      { id: "about-gallery-1", shortLabel: "Image 2" },
+      { id: "about-gallery-2", shortLabel: "Image 3" },
+      { id: "about-gallery-3", shortLabel: "Image 4" },
+      { id: "about-gallery-4", shortLabel: "Image 5" },
+      { id: "about-gallery-5", shortLabel: "Image 6" },
+    ],
+    settings: [
+      {
+        id: "columns",
+        type: "range",
+        label: "Gallery Columns",
+        default: 4,
         min: 2,
         max: 4,
         step: 1,
       },
-      {
-        id: "challengeLabel",
-        type: "text",
-        label: "Story eyebrow",
-        default: "The Craft",
-      },
-      {
-        id: "offerTitle",
-        type: "text",
-        label: "Story heading",
-        default: "What We Offer",
-      },
-      {
-        id: "offerDesc",
-        type: "textarea",
-        label: "Primary story paragraph",
-        default:
-          "We specialize in delivering thoughtfully selected products and seamless customer care at {{ store.name }}.",
-      },
-      {
-        id: "offerStory",
-        type: "textarea",
-        label: "Supporting story copy",
-        default:
-          "Every piece in our catalog is chosen for lasting value, fair pricing, and everyday usefulness.",
-      },
     ],
-    blocks: [
-      {
-        type: "gallery_image",
-        name: "Gallery Image",
-        limit: 6,
-        settings: [
-          {
-            id: "image",
-            type: "image_picker",
-            label: "Image URL",
-            default:
-              "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&q=80&w=800",
-          },
-          {
-            id: "caption",
-            type: "text",
-            label: "Image alt / caption",
-            default: "Store lookbook moment",
-          },
-        ],
-      },
-    ],
-    presets: [{ name: "About Page Showcase" }],
+    editableNodes: [],
+    legacyControls: ABOUT_GALLERY_LEGACY_CONTROLS,
+    presets: [{ name: "Masonry Gallery", settings: { columns: 4 } }],
   },
 
-  "main-categories-index": {
-    type: "main-categories-index",
-    name: "Categories Index Explorer",
+  "about-offer": {
+    type: "about-offer",
+    name: "What We Offer",
+    category: "Story",
+    description: "Brand promise and story columns",
+    limit: 1,
+    enabledOn: { templates: ["about"] },
+    settings: [
+      {
+        id: "paddingY",
+        type: "select",
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
+      },
+    ],
+    editableNodes: [
+      { id: "about-1-challenge-label", label: "Eyebrow Label", kind: "text" },
+      { id: "about-1-offer-title", label: "Offer Heading", kind: "heading" },
+      { id: "about-1-offer-desc", label: "Offer Summary", kind: "text" },
+      { id: "about-1-offer-story", label: "Story Body", kind: "text" },
+    ],
+    legacyControls: ABOUT_OFFER_LEGACY_CONTROLS,
+    presets: [{ name: "What We Offer", settings: { paddingY: "normal" } }],
+  },
+
+  "categories-page": {
+    type: "categories-page",
+    name: "Categories Banner & Grid",
     category: "Page Core",
-    description:
-      "Full store catalog header, live search bar, category filter bar, and product grid.",
+    description: "Category index hero banner, filter bar, and catalog grid",
     limit: 1,
     enabledOn: { templates: ["categories-index"] },
     settings: [
       {
-        id: "heroImage",
-        type: "image_picker",
-        label: "Header image URL",
-        default:
-          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
+        id: "position",
+        type: "alignment",
+        label: "Banner Alignment",
+        default: "left",
       },
       {
-        id: "title",
-        type: "text",
-        label: "Page heading",
-        default: "Browse Categories",
-      },
-      {
-        id: "subtitle",
-        type: "textarea",
-        label: "Page subtitle",
-        default: "Explore every category and find exactly what you're looking for.",
-      },
-      {
-        id: "showSearchBar",
-        type: "checkbox",
-        label: "Show sticky search & filter bar",
-        default: true,
+        id: "height",
+        type: "select",
+        label: "Banner Height",
+        default: "min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh]",
+        options: BANNER_HEIGHT_OPTIONS,
       },
       {
         id: "columns",
         type: "range",
-        label: "Desktop columns",
-        default: 4,
+        label: "Product Columns",
+        default: 5,
         min: 2,
         max: 5,
         step: 1,
       },
       {
-        id: "emptyLabel",
-        type: "text",
-        label: "Empty state text",
-        default: "No products match your filter.",
+        id: "showSearchBar",
+        type: "checkbox",
+        label: "Show Search & Filter Bar",
+        default: true,
+      },
+      {
+        id: "backgroundImages",
+        type: "image_list",
+        label: "Banner Media",
+        default: [],
+      },
+      {
+        id: "backgroundImage",
+        type: "image_picker",
+        label: "Banner Image URL",
+        default: "",
+      },
+      {
+        id: "backgroundAnimation",
+        type: "select",
+        label: "Motion Effect",
+        default: "crossfade",
+        options: ANIMATION_OPTIONS,
+      },
+      {
+        id: "overlayStyle",
+        type: "select",
+        label: "Banner Overlay",
+        default: "classic-noir",
+        options: OVERLAY_STYLE_OPTIONS,
+      },
+      {
+        id: "overlayOpacity",
+        type: "range",
+        label: "Overlay Strength",
+        default: 55,
+        min: 0,
+        max: 100,
+        step: 5,
+        unit: "%",
       },
     ],
-    presets: [{ name: "Categories Index Explorer" }],
+    editableNodes: [
+      { id: "categories-page-1-title", label: "Banner Title", kind: "heading" },
+      {
+        id: "categories-page-1-subtitle",
+        label: "Banner Subtitle",
+        kind: "text",
+      },
+      {
+        id: "categories-page-1-empty",
+        label: "Empty Filter Message",
+        kind: "text",
+      },
+    ],
+    legacyControls: CATEGORIES_PAGE_LEGACY_CONTROLS,
+    presets: [{ name: "Categories Banner & Grid" }],
   },
 
   "main-category": {
     type: "main-category",
-    name: "Main Category Collection",
+    name: "Category Header & Grid",
     category: "Page Core",
-    description:
-      "Category banner, breadcrumb navigation, item count, and responsive category product grid.",
+    description: "Category collection hero and product grid",
     limit: 1,
     enabledOn: { templates: ["category-detail"] },
     settings: [
       {
+        id: "columns",
+        type: "range",
+        label: "Product Columns",
+        default: 5,
+        min: 2,
+        max: 5,
+        step: 1,
+      },
+      {
         id: "showBreadcrumb",
         type: "checkbox",
-        label: "Show breadcrumb navigation",
+        label: "Show Breadcrumb",
         default: true,
       },
       {
         id: "showItemCount",
         type: "checkbox",
-        label: "Show product count",
+        label: "Show Item Count",
         default: true,
       },
       {
-        id: "showDescription",
-        type: "checkbox",
-        label: "Show category description",
-        default: true,
+        id: "backgroundImages",
+        type: "image_list",
+        label: "Fallback Banner Media",
+        default: [],
       },
       {
-        id: "columns",
-        type: "range",
-        label: "Desktop columns",
-        default: 4,
-        min: 2,
-        max: 5,
-        step: 1,
-      },
-      {
-        id: "fallbackImage",
+        id: "backgroundImage",
         type: "image_picker",
-        label: "Fallback banner image (when category has none)",
-        default:
-          "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&q=80",
+        label: "Fallback Banner URL",
+        default: "",
+      },
+      {
+        id: "overlayStyle",
+        type: "select",
+        label: "Banner Overlay",
+        default: "classic-noir",
+        options: OVERLAY_STYLE_OPTIONS,
+      },
+      {
+        id: "overlayOpacity",
+        type: "range",
+        label: "Overlay Strength",
+        default: 55,
+        min: 0,
+        max: 100,
+        step: 5,
+        unit: "%",
       },
     ],
-    presets: [{ name: "Main Category Collection" }],
+    editableNodes: [
+      { id: "category-detail-1-title", label: "Fallback Title", kind: "heading" },
+      {
+        id: "category-detail-1-description",
+        label: "Fallback Description",
+        kind: "text",
+      },
+    ],
+    legacyControls: MAIN_CATEGORY_LEGACY_CONTROLS,
+    presets: [{ name: "Category Header & Grid" }],
   },
 
   "main-product": {
     type: "main-product",
-    name: "Main Product Details",
+    name: "Product Showcase",
     category: "Page Core",
-    description:
-      "Interactive product gallery, variant selector, cart CTA, share actions, and recommended grid.",
+    description: "Product gallery, variant picker, CTA, and recommendations",
     limit: 1,
-    maxBlocks: 8,
     enabledOn: { templates: ["product-detail"] },
     settings: [
       {
-        id: "galleryAspect",
+        id: "galleryLayout",
         type: "select",
-        label: "Gallery aspect ratio",
-        default: "square",
+        label: "Gallery Split",
+        default: "split-50",
         options: [
-          { value: "square", label: "Square (1:1)" },
-          { value: "portrait", label: "Portrait (4:5)" },
+          { value: "split-50", label: "Balanced (50 / 50)" },
+          { value: "wide-60", label: "Wide Gallery (60 / 40)" },
         ],
+      },
+      {
+        id: "recommendedColumns",
+        type: "range",
+        label: "Recommended Columns",
+        default: 4,
+        min: 2,
+        max: 4,
+        step: 1,
+      },
+      {
+        id: "paddingY",
+        type: "select",
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
       },
       {
         id: "showStockBadge",
         type: "checkbox",
-        label: "Show stock badge",
+        label: "Show Stock Badge",
         default: true,
       },
       {
         id: "showCategoryBadge",
         type: "checkbox",
-        label: "Show category badge",
+        label: "Show Category Badge",
         default: true,
       },
       {
         id: "showDescription",
         type: "checkbox",
-        label: "Show product description",
-        default: true,
-      },
-      {
-        id: "showShareActions",
-        type: "checkbox",
-        label: "Show Copy & WhatsApp share actions",
+        label: "Show Description",
         default: true,
       },
       {
         id: "showRecommended",
         type: "checkbox",
-        label: "Show recommended products",
+        label: "Show Recommended Items",
         default: true,
       },
       {
-        id: "recommendedHeading",
-        type: "text",
-        label: "Recommended section heading",
-        default: "Recommended Items",
-      },
-      {
-        id: "recommendedColumns",
-        type: "range",
-        label: "Recommended columns",
-        default: 4,
-        min: 2,
-        max: 5,
-        step: 1,
-      },
-      {
-        id: "ctaLabel",
-        type: "text",
-        label: "Primary button label",
-        default: "Add to Cart",
+        id: "backgroundColor",
+        type: "color",
+        label: "Page Background",
+        default: "#ffffff",
       },
     ],
-    blocks: [
-      { type: "title", name: "Title", limit: 1, settings: [] },
-      { type: "price", name: "Price", limit: 1, settings: [] },
-      { type: "badges", name: "Stock & Category Badges", limit: 1, settings: [] },
-      { type: "variants", name: "Variant Options", limit: 1, settings: [] },
-      { type: "buy_buttons", name: "Buy / Quantity Controls", limit: 1, settings: [] },
+    editableNodes: [
       {
-        type: "description",
-        name: "Description",
-        limit: 1,
-        settings: [
-          {
-            id: "heading",
-            type: "text",
-            label: "Description heading",
-            default: "Description",
-          },
-        ],
+        id: "product-detail-1-desc-heading",
+        label: "Description Heading",
+        kind: "heading",
       },
-      { type: "share", name: "Share Buttons", limit: 1, settings: [] },
-    ],
-    presets: [
       {
-        name: "Main Product Details",
-        blocks: [
-          { type: "title" },
-          { type: "price" },
-          { type: "badges" },
-          { type: "variants" },
-          { type: "buy_buttons" },
-          { type: "description", settings: { heading: "Description" } },
-          { type: "share" },
-        ],
+        id: "product-detail-1-options-heading",
+        label: "Options Heading",
+        kind: "heading",
+      },
+      {
+        id: "product-detail-1-cta",
+        label: "Add to Cart Button",
+        kind: "button",
+      },
+      {
+        id: "product-detail-1-recommended-heading",
+        label: "Recommended Heading",
+        kind: "heading",
       },
     ],
+    legacyControls: MAIN_PRODUCT_LEGACY_CONTROLS,
+    presets: [{ name: "Product Showcase" }],
+  },
+
+  "rich-text": {
+    type: "rich-text",
+    name: "Editorial Text",
+    category: "Story",
+    description: "Clean heading, narrative copy, and call-to-action button",
+    settings: [
+      {
+        id: "paddingY",
+        type: "select",
+        label: "Section Spacing",
+        default: "normal",
+        options: PADDING_Y_OPTIONS,
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show Call-to-Action Button",
+        default: true,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Section Background",
+        default: "#ffffff",
+      },
+    ],
+    editableNodes: [
+      { id: "rich-text-heading", label: "Heading", kind: "heading" },
+      { id: "rich-text-body", label: "Narrative Copy", kind: "text" },
+      { id: "rich-text-cta", label: "CTA Button", kind: "button" },
+    ],
+    legacyControls: RICH_TEXT_LEGACY_CONTROLS,
+    presets: [{ name: "Editorial Text", settings: { paddingY: "normal", showCta: true } }],
   },
 };
 
 const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
+  order: ["navbar-1"],
   sections: {
-    "hdr-nav": {
+    "navbar-1": {
       type: "header-navbar",
-      settings: {
-        sticky: true,
-        floatingPill: true,
-        showLogo: true,
-        showSearch: true,
-        showCartButton: true,
-      },
+      settings: {},
     },
   },
-  order: ["hdr-nav"],
 };
 
 const DEFAULT_FOOTER_GROUP: OS2SectionGroupJson = {
+  order: ["footer-1"],
   sections: {
-    "ftr-main": {
-      type: "footer-columns",
+    "footer-1": {
+      type: "footer",
       settings: {
-        description: "",
+        backgroundColor: "#ffffff",
+        borderColor: "#e5e7eb",
         showContact: true,
         showSocials: true,
-        copyrightText: "All rights reserved.",
-        colorScheme: "scheme-1",
+        copyrightText: "",
       },
-      blocks: {
-        col1: {
-          type: "link_list",
-          settings: {
-            heading: "Navigation",
-            linksText:
-              "Shop All | /categories\nFeatured | /categories\nAbout Us | /about",
-          },
-        },
-        col2: {
-          type: "link_list",
-          settings: {
-            heading: "Explore",
-            linksText: "All Categories | /categories\nOur Story | /about",
-          },
-        },
-      },
-      blockOrder: ["col1", "col2"],
     },
   },
-  order: ["ftr-main"],
 };
 
 const DEFAULT_HOME_TEMPLATE: OS2PageTemplateJson = {
+  order: ["hero-1", "items-group", "featured-1", "categories-1"],
   sections: {
     "hero-1": {
       type: "hero-banner",
       settings: {
-        backgroundImage:
-          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
         overlayStyle: "frosted-glass",
-        overlayOpacity: 55,
-        alignment: "left",
-        height: "tall",
-        colorScheme: "scheme-1",
+        position: "start",
+        backgroundImage: DEFAULT_HERO_BG,
+        backgroundImages: [DEFAULT_HERO_BG],
+        backgroundAnimation: "crossfade",
       },
-      blocks: {
-        headline: {
-          type: "heading",
-          settings: { text: "Elevate Your Lifestyle", size: "xl" },
-        },
-        subheading: {
-          type: "text",
-          settings: {
-            text: "Experience the perfect blend of style and quality with our curated essentials.",
-          },
-        },
-        cta1: {
-          type: "button",
-          settings: {
-            label: "Shop Collection",
-            href: "/categories",
-            style: "primary",
-          },
-        },
-        cta2: {
-          type: "button",
-          settings: {
-            label: "Learn More",
-            href: "/about",
-            style: "outline",
-          },
-        },
-      },
-      blockOrder: ["headline", "subheading", "cta1", "cta2"],
     },
-    "bento-1": {
-      type: "bento-showcase",
+    "items-group": {
+      type: "items-group",
       settings: {
-        heading: "",
         paddingY: "normal",
-        colorScheme: "scheme-1",
+        backgroundColor: "#ffffff",
       },
-      blocks: {
-        "bento-all": {
-          type: "bento_card",
-          settings: {
-            title: "All Items",
-            subtitle: "",
-            source: "all",
-            image:
-              "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80",
-            href: "/categories",
-          },
-        },
-        "bento-featured": {
-          type: "bento_card",
-          settings: {
-            title: "Featured",
-            subtitle: "",
-            source: "featured",
-            image:
-              "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80",
-            href: "/categories",
-          },
-        },
-        "bento-recent": {
-          type: "bento_card",
-          settings: {
-            title: "Recent",
-            subtitle: "",
-            source: "recent",
-            image:
-              "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&q=80",
-            href: "/categories",
-          },
-        },
-      },
-      blockOrder: ["bento-all", "bento-featured", "bento-recent"],
     },
     "featured-1": {
       type: "featured-products",
       settings: {
-        heading: "Featured Items",
-        source: "featured",
+        columns: 5,
+        paddingY: "normal",
         showCategoryFilter: true,
-        columns: 4,
-        limit: 8,
-        colorScheme: "scheme-1",
-      },
-    },
-    "hot-deals-1": {
-      type: "product-shelf",
-      settings: {
-        heading: "Hot Deals",
-        source: "hot-deals",
-        columns: 4,
-        limit: 4,
-        emptyText: "No hot deals available right now.",
-        colorScheme: "scheme-2",
+        showHotDeals: true,
+        backgroundColor: "#ffffff",
       },
     },
     "categories-1": {
-      type: "categories-carousel",
+      type: "categories-rail",
       settings: {
-        heading: "Browse Categories",
-        showArrows: true,
-        colorScheme: "scheme-1",
-      },
-    },
-    "recent-1": {
-      type: "product-shelf",
-      settings: {
-        heading: "Recently Added",
-        source: "recent",
-        columns: 4,
-        limit: 4,
-        emptyText: "No recently added products yet.",
-        colorScheme: "scheme-1",
+        columns: 5,
+        paddingY: "normal",
+        showRecentlyAdded: true,
+        backgroundColor: "#ffffff",
       },
     },
   },
-  order: [
-    "hero-1",
-    "bento-1",
-    "featured-1",
-    "hot-deals-1",
-    "categories-1",
-    "recent-1",
-  ],
 };
 
 const DEFAULT_ABOUT_TEMPLATE: OS2PageTemplateJson = {
+  order: ["about-1", "about-gallery", "about-offer"],
   sections: {
-    "about-main": {
-      type: "main-about",
+    "about-1": {
+      type: "about-hero",
       settings: {
-        heroImage:
-          "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&q=80&w=1600",
-        title: "Our Story",
-        intro: "Welcome to {{ store.name }} — where quality meets everyday living.",
-        showGallery: true,
-        galleryColumns: 3,
-        challengeLabel: "The Challenge",
-        offerTitle: "What We Offer",
-        offerDesc:
-          "We specialize in delivering great products and experiences at {{ store.name }}.",
-        offerStory:
-          "Learn more about {{ store.name }} and what makes us different.",
+        height: "h-[35vh] min-h-[300px] @lg:h-[45vh]",
+        overlayStyle: "frosted-glass",
+        backgroundAnimation: "crossfade",
       },
-      blocks: {
-        g1: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&q=80&w=800",
-            caption: "Studio craft",
-          },
-        },
-        g2: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1573164713988-8665fc963095?auto=format&fit=crop&q=80&w=800",
-            caption: "Thoughtful curation",
-          },
-        },
-        g3: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=800",
-            caption: "Community & care",
-          },
-        },
-        g4: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?auto=format&fit=crop&q=80&w=800",
-            caption: "Daily essentials",
-          },
-        },
-        g5: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&q=80&w=800",
-            caption: "Designed for purpose",
-          },
-        },
-        g6: {
-          type: "gallery_image",
-          settings: {
-            image:
-              "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&q=80&w=800",
-            caption: "Made to last",
-          },
-        },
+    },
+    "about-gallery": {
+      type: "about-gallery",
+      settings: {
+        columns: 4,
       },
-      blockOrder: ["g1", "g2", "g3", "g4", "g5", "g6"],
+    },
+    "about-offer": {
+      type: "about-offer",
+      settings: {
+        paddingY: "normal",
+      },
     },
   },
-  order: ["about-main"],
 };
 
 const DEFAULT_CATEGORIES_INDEX_TEMPLATE: OS2PageTemplateJson = {
+  order: ["categories-page-1"],
   sections: {
-    "categories-index-main": {
-      type: "main-categories-index",
+    "categories-page-1": {
+      type: "categories-page",
       settings: {
-        heroImage:
-          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600",
-        title: "Browse Categories",
-        subtitle: "Explore every category and find exactly what you're looking for.",
+        columns: 5,
         showSearchBar: true,
-        columns: 4,
-        emptyLabel: "No products match your filter.",
+        overlayStyle: "classic-noir",
       },
     },
   },
-  order: ["categories-index-main"],
 };
 
 const DEFAULT_CATEGORY_DETAIL_TEMPLATE: OS2PageTemplateJson = {
+  order: ["category-detail-1"],
   sections: {
-    "category-detail-main": {
+    "category-detail-1": {
       type: "main-category",
       settings: {
+        columns: 5,
         showBreadcrumb: true,
         showItemCount: true,
-        showDescription: true,
-        columns: 4,
-        fallbackImage:
-          "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&q=80",
+        overlayStyle: "classic-noir",
       },
     },
   },
-  order: ["category-detail-main"],
 };
 
 const DEFAULT_PRODUCT_DETAIL_TEMPLATE: OS2PageTemplateJson = {
+  order: ["product-detail-1"],
   sections: {
-    "product-detail-main": {
+    "product-detail-1": {
       type: "main-product",
       settings: {
-        galleryAspect: "square",
+        galleryLayout: "split-50",
+        recommendedColumns: 4,
+        paddingY: "normal",
         showStockBadge: true,
         showCategoryBadge: true,
         showDescription: true,
-        showShareActions: true,
         showRecommended: true,
-        recommendedHeading: "Recommended Items",
-        recommendedColumns: 4,
-        ctaLabel: "Add to Cart",
+        backgroundColor: "#ffffff",
       },
-      blocks: {
-        "p-title": { type: "title", settings: {} },
-        "p-price": { type: "price", settings: {} },
-        "p-badges": { type: "badges", settings: {} },
-        "p-variants": { type: "variants", settings: {} },
-        "p-buy": { type: "buy_buttons", settings: {} },
-        "p-desc": {
-          type: "description",
-          settings: { heading: "Description" },
-        },
-        "p-share": { type: "share", settings: {} },
-      },
-      blockOrder: [
-        "p-title",
-        "p-price",
-        "p-badges",
-        "p-variants",
-        "p-buy",
-        "p-desc",
-        "p-share",
-      ],
     },
   },
-  order: ["product-detail-main"],
 };
 
 const DEFAULT_CUSTOM_PAGE_TEMPLATE: OS2PageTemplateJson = {
+  order: ["custom-hero", "custom-richtext"],
   sections: {
-    "custom-rich-text": {
+    "custom-hero": {
+      type: "hero-banner",
+      settings: {
+        height: "h-[60vh] min-h-[380px]",
+        paddingY: "compact",
+        position: "center",
+        overlayStyle: "frosted-glass",
+        backgroundImage: DEFAULT_HERO_BG,
+        backgroundImages: [DEFAULT_HERO_BG],
+        backgroundAnimation: "crossfade",
+      },
+    },
+    "custom-richtext": {
       type: "rich-text",
       settings: {
-        alignment: "left",
-        colorScheme: "scheme-1",
-        heading: "About {{ store.name }}",
-        body: "Use the Sections panel to add Hero Banners, Featured Products, Categories Carousels, or Rich Text anywhere on this page.",
-        ctaLabel: "Browse Store",
-        ctaHref: "/categories",
+        paddingY: "normal",
+        showCta: true,
+        backgroundColor: "#ffffff",
       },
     },
   },
-  order: ["custom-rich-text"],
+};
+
+// Mirror 87c143b flat sectionSchemas (including sub-sections items-group-* and
+// about-gallery-0..5) so SectionInspector, ElementsPanel, TextPanel, and
+// MediaPanel resolve exact 87c143b schemas seamlessly.
+const LEGACY_SECTION_SCHEMAS: Record<string, SectionSchema> = {
+  "navbar-1": {
+    id: "navbar-1",
+    label: OS2_SECTIONS["header-navbar"].name,
+    description: OS2_SECTIONS["header-navbar"].description ?? "",
+    pageId: "home",
+    editableNodes: OS2_SECTIONS["header-navbar"].editableNodes ?? [],
+    controls: OS2_SECTIONS["header-navbar"].legacyControls ?? [],
+  },
+  "hero-1": {
+    id: "hero-1",
+    label: OS2_SECTIONS["hero-banner"].name,
+    description: OS2_SECTIONS["hero-banner"].description ?? "",
+    pageId: "home",
+    removable: true,
+    reorderable: true,
+    editableNodes: OS2_SECTIONS["hero-banner"].editableNodes ?? [],
+    controls: OS2_SECTIONS["hero-banner"].legacyControls ?? [],
+  },
+  "items-group": {
+    id: "items-group",
+    label: OS2_SECTIONS["items-group"].name,
+    description: OS2_SECTIONS["items-group"].description ?? "",
+    pageId: "home",
+    removable: true,
+    reorderable: true,
+    subSections: OS2_SECTIONS["items-group"].subSections,
+    editableNodes: OS2_SECTIONS["items-group"].editableNodes ?? [],
+    controls: OS2_SECTIONS["items-group"].legacyControls ?? [],
+  },
+  "items-group-all": {
+    id: "items-group-all",
+    label: "All Items Card",
+    description: "Primary left bento card",
+    pageId: "home",
+    editableNodes: [
+      { id: "items-group-all-title", label: "Title", kind: "heading" },
+      { id: "items-group-all-count", label: "Count Label", kind: "text" },
+      {
+        id: "items-group-all-icon",
+        label: "Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+    ],
+    controls: [
+      {
+        type: "backgroundMedia",
+        label: "Card Media",
+        maxImages: 3,
+        allowAnimation: true,
+      },
+      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "link",
+        propKey: "href",
+        label: "Destination Link",
+        placeholder: "/categories",
+        defaultValue: "/categories",
+      },
+    ],
+  },
+  "items-group-featured": {
+    id: "items-group-featured",
+    label: "Featured Card",
+    description: "Top-right bento card",
+    pageId: "home",
+    editableNodes: [
+      { id: "items-group-featured-title", label: "Title", kind: "heading" },
+      { id: "items-group-featured-count", label: "Count Label", kind: "text" },
+      {
+        id: "items-group-featured-icon",
+        label: "Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+    ],
+    controls: [
+      {
+        type: "backgroundMedia",
+        label: "Card Media",
+        maxImages: 3,
+        allowAnimation: true,
+      },
+      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "link",
+        propKey: "href",
+        label: "Destination Link",
+        placeholder: "/categories/featured",
+        defaultValue: "/categories/featured",
+      },
+    ],
+  },
+  "items-group-recent": {
+    id: "items-group-recent",
+    label: "Recent Card",
+    description: "Bottom-right bento card",
+    pageId: "home",
+    editableNodes: [
+      { id: "items-group-recent-title", label: "Title", kind: "heading" },
+      { id: "items-group-recent-count", label: "Count Label", kind: "text" },
+      {
+        id: "items-group-recent-icon",
+        label: "Icon",
+        kind: "icon",
+        defaultIconName: "arrow-up-right",
+      },
+    ],
+    controls: [
+      {
+        type: "backgroundMedia",
+        label: "Card Media",
+        maxImages: 3,
+        allowAnimation: true,
+      },
+      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "link",
+        propKey: "href",
+        label: "Destination Link",
+        placeholder: "/categories/new-arrivals",
+        defaultValue: "/categories/new-arrivals",
+      },
+    ],
+  },
+  "featured-1": {
+    id: "featured-1",
+    label: OS2_SECTIONS["featured-products"].name,
+    description: OS2_SECTIONS["featured-products"].description ?? "",
+    pageId: "home",
+    removable: true,
+    reorderable: true,
+    editableNodes: OS2_SECTIONS["featured-products"].editableNodes ?? [],
+    controls: OS2_SECTIONS["featured-products"].legacyControls ?? [],
+  },
+  "categories-1": {
+    id: "categories-1",
+    label: OS2_SECTIONS["categories-rail"].name,
+    description: OS2_SECTIONS["categories-rail"].description ?? "",
+    pageId: "home",
+    removable: true,
+    reorderable: true,
+    editableNodes: OS2_SECTIONS["categories-rail"].editableNodes ?? [],
+    controls: OS2_SECTIONS["categories-rail"].legacyControls ?? [],
+  },
+  "footer-1": {
+    id: "footer-1",
+    label: OS2_SECTIONS.footer.name,
+    description: OS2_SECTIONS.footer.description ?? "",
+    pageId: "home",
+    removable: false,
+    reorderable: false,
+    editableNodes: OS2_SECTIONS.footer.editableNodes ?? [],
+    controls: OS2_SECTIONS.footer.legacyControls ?? [],
+  },
+  "about-1": {
+    id: "about-1",
+    label: OS2_SECTIONS["about-hero"].name,
+    description: OS2_SECTIONS["about-hero"].description ?? "",
+    pageId: "about",
+    editableNodes: OS2_SECTIONS["about-hero"].editableNodes ?? [],
+    controls: OS2_SECTIONS["about-hero"].legacyControls ?? [],
+  },
+  "about-gallery": {
+    id: "about-gallery",
+    label: OS2_SECTIONS["about-gallery"].name,
+    description: OS2_SECTIONS["about-gallery"].description ?? "",
+    pageId: "about",
+    subSections: OS2_SECTIONS["about-gallery"].subSections,
+    editableNodes: [],
+    controls: ABOUT_GALLERY_LEGACY_CONTROLS,
+  },
+  "about-offer": {
+    id: "about-offer",
+    label: OS2_SECTIONS["about-offer"].name,
+    description: OS2_SECTIONS["about-offer"].description ?? "",
+    pageId: "about",
+    editableNodes: OS2_SECTIONS["about-offer"].editableNodes ?? [],
+    controls: ABOUT_OFFER_LEGACY_CONTROLS,
+  },
+  "categories-page-1": {
+    id: "categories-page-1",
+    label: OS2_SECTIONS["categories-page"].name,
+    description: OS2_SECTIONS["categories-page"].description ?? "",
+    pageId: "categories-index",
+    editableNodes: OS2_SECTIONS["categories-page"].editableNodes ?? [],
+    controls: CATEGORIES_PAGE_LEGACY_CONTROLS,
+  },
+  "category-detail-1": {
+    id: "category-detail-1",
+    label: OS2_SECTIONS["main-category"].name,
+    description: OS2_SECTIONS["main-category"].description ?? "",
+    pageId: "category-detail",
+    editableNodes: OS2_SECTIONS["main-category"].editableNodes ?? [],
+    controls: MAIN_CATEGORY_LEGACY_CONTROLS,
+  },
+  "product-detail-1": {
+    id: "product-detail-1",
+    label: OS2_SECTIONS["main-product"].name,
+    description: OS2_SECTIONS["main-product"].description ?? "",
+    pageId: "product-detail",
+    editableNodes: OS2_SECTIONS["main-product"].editableNodes ?? [],
+    controls: MAIN_PRODUCT_LEGACY_CONTROLS,
+  },
+};
+
+for (let i = 0; i < 6; i++) {
+  LEGACY_SECTION_SCHEMAS[`about-gallery-${i}`] = {
+    id: `about-gallery-${i}`,
+    label: `Gallery Image ${i + 1}`,
+    description: "Masonry gallery card media and overlay",
+    pageId: "about",
+    editableNodes: [],
+    controls: [
+      {
+        type: "backgroundMedia",
+        label: "Gallery Media",
+        maxImages: 3,
+        allowAnimation: true,
+      },
+      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+    ],
+  };
+}
+
+const DEFAULT_HOME_SECTION_IDS = ["hero-1", "items-group", "featured-1", "categories-1"];
+
+const PAGE_STATIC_SECTIONS: Record<string, string[]> = {
+  about: ["about-1", "about-gallery", "about-offer"],
+  "categories-index": ["categories-page-1"],
+  "category-detail": ["category-detail-1"],
+  "product-detail": ["product-detail-1"],
 };
 
 export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
   id: "default-template",
   name: "Modern Marketplace",
   description:
-    "Clean modern marketplace storefront with floating pill header, editorial hero, asymmetric bento showcase, filterable product grids, category carousel, and modular OS 2.0 sections.",
-  version: 2,
+    "A flexible e-commerce template with hero, item groups, featured products, categories, and a store footer.",
+  version: 1,
   engineVersion: 2,
   previewImage: "/templates/default-template.png",
   accessTier: "free",
   googleFonts: [
-    "Playfair Display:wght@500;600;700",
+    "Playfair Display:wght@400;500;600;700;800;900",
     "Inter:wght@400;500;600;700",
   ],
   brandDefaults: {
-    primaryColor: "#BC5633",
-    secondaryColor: "#787574",
-    backgroundColor: "#FFFFFF",
-    textColor: "#0F0E0D",
-    headingFont: "'Playfair Display', serif",
-    bodyFont: "Inter, sans-serif",
+    ...DEFAULT_BRAND,
     borderRadius: "soft",
     navbarHeight: "64px",
   },
@@ -1366,10 +1584,10 @@ export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
     "scheme-1": {
       id: "scheme-1",
       label: "Canvas Default",
-      background: "#FFFFFF",
-      surface: "#F2F4F5",
-      text: "#0F0E0D",
-      accent: "#BC5633",
+      background: "#ffffff",
+      surface: "#f8fbfd",
+      text: "#1f2937",
+      accent: "#f97316",
     },
     "scheme-2": {
       id: "scheme-2",
@@ -1392,43 +1610,33 @@ export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
     {
       id: "modern-marketplace",
       name: "Modern Marketplace",
-      description: "Crisp white marble canvas with SellExplore Orange and Playfair titles",
+      description:
+        "Signature crisp white canvas paired with vibrant orange accents and Playfair titles",
       settingsData: {
-        primaryColor: "#BC5633",
-        secondaryColor: "#787574",
-        backgroundColor: "#FFFFFF",
-        textColor: "#0F0E0D",
+        primaryColor: "#f97316",
+        secondaryColor: "#3b82f6",
+        backgroundColor: "#ffffff",
+        textColor: "#1f2937",
         headingFont: "'Playfair Display', serif",
         bodyFont: "Inter, sans-serif",
         borderRadius: "soft",
+        navbarHeight: "64px",
       },
     },
     {
       id: "warm-editorial",
       name: "Warm Editorial",
-      description: "Soft parchment canvas paired with warm sienna accents",
+      description:
+        "Soft parchment canvas paired with warm terracotta accents",
       settingsData: {
-        primaryColor: "#9A3412",
-        secondaryColor: "#78716C",
+        primaryColor: "#BC5633",
+        secondaryColor: "#787574",
         backgroundColor: "#FAF8F5",
         textColor: "#1C1917",
         headingFont: "'Playfair Display', serif",
         bodyFont: "'DM Sans', Inter, sans-serif",
         borderRadius: "pill",
-      },
-    },
-    {
-      id: "midnight-studio",
-      name: "Midnight Studio",
-      description: "High-contrast dark showcase with crisp geometric sans typography",
-      settingsData: {
-        primaryColor: "#D97706",
-        secondaryColor: "#9CA3AF",
-        backgroundColor: "#0F0E0D",
-        textColor: "#F9FAFB",
-        headingFont: "'Space Grotesk', sans-serif",
-        bodyFont: "Inter, sans-serif",
-        borderRadius: "sharp",
+        navbarHeight: "64px",
       },
     },
   ],
@@ -1440,25 +1648,25 @@ export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
           id: "primaryColor",
           type: "color",
           label: "Primary Accent",
-          default: "#BC5633",
+          default: "#f97316",
         },
         {
           id: "secondaryColor",
           type: "color",
           label: "Secondary Accent",
-          default: "#787574",
+          default: "#3b82f6",
         },
         {
           id: "backgroundColor",
           type: "color",
           label: "Page Background",
-          default: "#FFFFFF",
+          default: "#ffffff",
         },
         {
           id: "textColor",
           type: "color",
           label: "Body Text",
-          default: "#0F0E0D",
+          default: "#1f2937",
         },
       ],
     },
@@ -1502,17 +1710,6 @@ export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
             { value: "pill", label: "Rounded (24px)" },
           ],
         },
-        {
-          id: "containerWidth",
-          type: "select",
-          label: "Content max width",
-          default: "1200px",
-          options: [
-            { value: "1080px", label: "Compact (1080px)" },
-            { value: "1200px", label: "Standard (1200px)" },
-            { value: "1320px", label: "Wide (1320px)" },
-          ],
-        },
       ],
     },
   ],
@@ -1528,31 +1725,76 @@ export const DEFAULT_TEMPLATE_MANIFEST: TemplateManifestV2 = {
   },
   defaultCustomPageTemplate: DEFAULT_CUSTOM_PAGE_TEMPLATE,
 
-  // Lightweight v1 metadata compatibility fields
+  // Metadata & legacy builder compatibility fields
   defaultSections: {
-    home: [...DEFAULT_HOME_TEMPLATE.order],
+    home: [...DEFAULT_HOME_SECTION_IDS],
   },
   defaultLayout: {
     content: {},
     sectionProps: {},
-    pageSections: { home: [...DEFAULT_HOME_TEMPLATE.order] },
+    pageSections: { home: [...DEFAULT_HOME_SECTION_IDS] },
   },
-  homeSections: DEFAULT_HOME_TEMPLATE.order.map((id) => {
-    const inst = DEFAULT_HOME_TEMPLATE.sections[id];
-    const schema = OS2_SECTIONS[inst.type];
-    return {
-      id,
-      label: schema?.name ?? id,
-      description: schema?.description ?? "",
+  homeSections: [
+    {
+      id: "hero-1",
+      label: "Hero Banner",
+      description: "Full-width headline hero with background media and CTAs",
       isRemovable: true,
-    };
-  }),
-  sectionSchemas: {},
-  pageStaticSections: {},
+    },
+    {
+      id: "items-group",
+      label: "Item Groups Bento",
+      description: "All, Featured, and Recent spotlight cards",
+      isRemovable: true,
+    },
+    {
+      id: "featured-1",
+      label: "Featured & Hot Deals",
+      description: "Curated product grid with category filter and hot deals",
+      isRemovable: true,
+    },
+    {
+      id: "categories-1",
+      label: "Categories & Recent",
+      description: "Horizontal category rail plus recently added products",
+      isRemovable: true,
+    },
+  ],
+  sectionSchemas: LEGACY_SECTION_SCHEMAS,
+  pageStaticSections: PAGE_STATIC_SECTIONS,
   getPageSectionIds(pageId, pageSections) {
-    return pageSections[pageId] ?? [];
+    if (pageId === "home") {
+      const saved = pageSections.home;
+      return Array.isArray(saved) && saved.length > 0
+        ? saved
+        : DEFAULT_HOME_SECTION_IDS;
+    }
+    return PAGE_STATIC_SECTIONS[pageId] ?? [];
   },
   getMediaSectionIds(pageId, pageSections) {
-    return pageSections[pageId] ?? [];
+    const active =
+      pageId === "home"
+        ? Array.isArray(pageSections.home) && pageSections.home.length > 0
+          ? pageSections.home
+          : DEFAULT_HOME_SECTION_IDS
+        : PAGE_STATIC_SECTIONS[pageId] ?? [];
+    const expanded: string[] = [];
+
+    for (const id of active) {
+      const schema = LEGACY_SECTION_SCHEMAS[id];
+      if (schema?.subSections?.length) {
+        for (const sub of schema.subSections) {
+          expanded.push(sub.id);
+        }
+      } else {
+        expanded.push(id);
+      }
+    }
+
+    return expanded.filter((id) =>
+      LEGACY_SECTION_SCHEMAS[id]?.controls.some(
+        (c) => c.type === "backgroundMedia",
+      ),
+    );
   },
 };

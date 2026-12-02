@@ -9,9 +9,73 @@ export interface OS2SelectionTarget {
   blockId?: string;
 }
 
+export interface OS2CanvasTextDesignProps {
+  id: string;
+  as?: React.ElementType;
+  defaultText: string;
+  readOnly?: boolean;
+  label?: string;
+  resizable?: boolean;
+  movable?: boolean;
+  minWidth?: number;
+  maxWidth?: number;
+  selectionPaddingX?: number;
+  selectionPaddingY?: number;
+  preserveInlineOnMobile?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export interface OS2CanvasButtonDesignProps {
+  id: string;
+  defaultText: string;
+  supportsLink?: boolean;
+  defaultIconName?: string;
+  icon?: React.ReactNode;
+  iconPosition?: "left" | "right";
+  label?: string;
+  resizable?: boolean;
+  movable?: boolean;
+  minWidth?: number;
+  maxWidth?: number;
+  selectionPaddingX?: number;
+  selectionPaddingY?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export interface OS2CanvasIconDesignProps {
+  id: string;
+  defaultIcon: string;
+  label?: string;
+  defaultSize?: number;
+  defaultColor?: string;
+  defaultBackgroundColor?: string;
+  defaultPadding?: number;
+  defaultBorderRadius?: string;
+  defaultBorderWidth?: string;
+  defaultBorderColor?: string;
+  defaultRotation?: number;
+  defaultOpacity?: number;
+  resizable?: boolean;
+  movable?: boolean;
+  minWidth?: number;
+  maxWidth?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
 export interface OS2EditorContextValue {
   isDesignMode: boolean;
   elementSelectorMode?: boolean;
+  previewDataMode?: "live" | "sample";
+  activeSectionProps?: Record<string, Record<string, unknown>>;
+  selectedSubSectionId?: string | null;
+  onSelectSubSection?: (subSectionId: string) => void;
+  canvasVisualScale?: number;
+  renderCanvasText?: React.ComponentType<OS2CanvasTextDesignProps>;
+  renderCanvasButton?: React.ComponentType<OS2CanvasButtonDesignProps>;
+  renderCanvasIcon?: React.ComponentType<OS2CanvasIconDesignProps>;
   selectedTarget: OS2SelectionTarget | null;
   hoveredTarget: OS2SelectionTarget | null;
   onSelectTarget?: (target: OS2SelectionTarget | null) => void;

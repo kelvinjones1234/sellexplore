@@ -2,7 +2,12 @@ import type React from "react";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import type { UIProduct } from "@/src/storefront-core/catalog";
 import type { Product } from "@/src/storefront-core/product";
-import type { StorefrontStoreData } from "@/src/templates/template.types";
+import type {
+  SectionControlDef,
+  SectionNodeDef,
+  SectionSubSectionDef,
+  StorefrontStoreData,
+} from "@/src/templates/template.types";
 
 export type OS2SettingType =
   | "text"
@@ -11,6 +16,8 @@ export type OS2SettingType =
   | "color"
   | "color_scheme"
   | "image_picker"
+  | "image_list"
+  | "alignment"
   | "url"
   | "select"
   | "range"
@@ -75,6 +82,72 @@ export interface OS2SectionSchema {
   settings: OS2SettingSchema[];
   blocks?: OS2BlockSchema[];
   presets?: OS2SectionPreset[];
+  editableNodes?: SectionNodeDef[];
+  subSections?: SectionSubSectionDef[];
+  legacyControls?: SectionControlDef[];
+  floatingOverlay?: boolean;
+}
+
+export interface OS2IconNodeStyle {
+  name?: string;
+  color?: string;
+  size?: { desktop?: number; mobile?: number };
+  backgroundColor?: string;
+  borderWidth?: string;
+  borderColor?: string;
+  borderRadius?: string;
+  padding?: number;
+  rotation?: number;
+  opacity?: number;
+  position?: "left" | "right";
+}
+
+export interface OS2CanvasLayoutOverlay {
+  content?: Record<string, string>;
+  mobileContent?: Record<string, string>;
+  fontFamily?: Record<string, string>;
+  fontSize?: Record<string, { desktop?: number; mobile?: number }>;
+  textTransform?: Record<
+    string,
+    {
+      desktop?: "none" | "uppercase" | "lowercase" | "capitalize";
+      mobile?: "none" | "uppercase" | "lowercase" | "capitalize";
+    }
+  >;
+  textAlign?: Record<
+    string,
+    {
+      desktop?: "left" | "center" | "right" | "justify";
+      mobile?: "left" | "center" | "right" | "justify";
+    }
+  >;
+  textFormats?: Record<string, string[]>;
+  lineHeight?: Record<string, { desktop?: number; mobile?: number }>;
+  letterSpacing?: Record<string, { desktop?: number; mobile?: number }>;
+  textColor?: Record<string, string>;
+  buttonBackgrounds?: Record<string, string>;
+  buttonBorderWidths?: Record<string, string>;
+  buttonBorderColors?: Record<string, string>;
+  buttonRadii?: Record<string, string>;
+  buttonLinks?: Record<string, string>;
+  iconProps?: Record<string, OS2IconNodeStyle>;
+  positions?: Record<
+    string,
+    {
+      desktop?: { x: number; y: number };
+      mobile?: { x: number; y: number };
+    }
+  >;
+  sizes?: Record<
+    string,
+    {
+      desktop?: { width?: number; height?: number; fontScale: number };
+      mobile?: { width?: number; height?: number; fontScale: number };
+    }
+  >;
+  zIndex?: Record<string, number>;
+  isHidden?: Record<string, boolean>;
+  subSections?: Record<string, Record<string, unknown>>;
 }
 
 export interface OS2BlockStyle {
@@ -105,6 +178,7 @@ export interface OS2SectionInstance {
   settings: Record<string, unknown>;
   blocks?: Record<string, OS2BlockInstance>;
   blockOrder?: string[];
+  canvas?: OS2CanvasLayoutOverlay;
 }
 
 export interface OS2PageTemplateJson {
@@ -170,6 +244,7 @@ export interface OS2SectionRenderProps {
   settings: Record<string, unknown>;
   blocks: Record<string, OS2BlockInstance>;
   blockOrder: string[];
+  canvas?: OS2CanvasLayoutOverlay;
   storeData: StorefrontStoreData;
   catalog?: StoreCatalogData | null;
   storeSlug: string;

@@ -1,0 +1,306 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
+import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "@/src/storefront-core/design-constants";
+import {
+  MobileLayoutStyles,
+  normalizeBackgroundAnimation,
+  paddingYClass,
+} from "@/src/storefront-core/layout-utils";
+import {
+  renderOverlay,
+  type OverlayType,
+} from "@/src/storefront-core/overlay-presets";
+import {
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
+import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+
+const ALIGN_MAP = {
+  start: {
+    mobile: {
+      container: "items-start text-left",
+      button: "items-start",
+      margin: "mr-auto",
+    },
+    desktop: {
+      container: "@md:items-start @md:text-left",
+      button: "@md:items-center @md:justify-start",
+      margin: "@md:mr-auto",
+    },
+  },
+  left: {
+    mobile: {
+      container: "items-start text-left",
+      button: "items-start",
+      margin: "mr-auto",
+    },
+    desktop: {
+      container: "@md:items-start @md:text-left",
+      button: "@md:items-center @md:justify-start",
+      margin: "@md:mr-auto",
+    },
+  },
+  center: {
+    mobile: {
+      container: "items-center text-center",
+      button: "items-center",
+      margin: "mx-auto",
+    },
+    desktop: {
+      container: "@md:items-center @md:text-center",
+      button: "@md:items-center @md:justify-center",
+      margin: "@md:mx-auto",
+    },
+  },
+  right: {
+    mobile: {
+      container: "items-end text-right",
+      button: "items-end",
+      margin: "ml-auto",
+    },
+    desktop: {
+      container: "@md:items-end @md:text-right",
+      button: "@md:items-center @md:justify-end",
+      margin: "@md:ml-auto",
+    },
+  },
+  end: {
+    mobile: {
+      container: "items-end text-right",
+      button: "items-end",
+      margin: "ml-auto",
+    },
+    desktop: {
+      container: "@md:items-end @md:text-right",
+      button: "@md:items-center @md:justify-end",
+      margin: "@md:ml-auto",
+    },
+  },
+} as const;
+
+const DEFAULT_HERO_BG =
+  "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600";
+
+export function HeroBannerSection({
+  sectionId,
+  settings,
+  canvas,
+  storeSlug,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const height =
+    typeof settings.height === "string" && settings.height
+      ? settings.height
+      : "h-[85vh] min-h-[500px]";
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const rawPosition = settings.position ?? "start";
+  const posConfig: { desktop?: string; mobile?: string } =
+    typeof rawPosition === "string"
+      ? { desktop: rawPosition }
+      : typeof rawPosition === "object" && rawPosition !== null
+        ? (rawPosition as { desktop?: string; mobile?: string })
+        : { desktop: "start" };
+  const dKey = (
+    posConfig.desktop && posConfig.desktop in ALIGN_MAP
+      ? posConfig.desktop
+      : "left"
+  ) as keyof typeof ALIGN_MAP;
+  const mKey = (
+    posConfig.mobile && posConfig.mobile in ALIGN_MAP ? posConfig.mobile : dKey
+  ) as keyof typeof ALIGN_MAP;
+
+  const containerAlign = `${ALIGN_MAP[mKey].mobile.container} ${ALIGN_MAP[dKey].desktop.container}`;
+  const buttonAlign = `${ALIGN_MAP[mKey].mobile.button} ${ALIGN_MAP[dKey].desktop.button}`;
+  const textMargin = `${ALIGN_MAP[mKey].mobile.margin} ${ALIGN_MAP[dKey].desktop.margin}`;
+
+  const images =
+    Array.isArray(settings.backgroundImages) &&
+    settings.backgroundImages.length > 0
+      ? (settings.backgroundImages as string[])
+      : typeof settings.backgroundImage === "string" && settings.backgroundImage
+        ? [settings.backgroundImage]
+        : [DEFAULT_HERO_BG];
+
+  const animationStyle = normalizeBackgroundAnimation(
+    settings.backgroundAnimation,
+    "crossfade",
+  );
+  const activeOverlayStyle =
+    (settings.overlayStyle as OverlayType | undefined) || "frosted-glass";
+  const overlayOpacity =
+    typeof settings.overlayOpacity === "number"
+      ? settings.overlayOpacity
+      : undefined;
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
+
+  useEffect(() => {
+    if (images.length <= 1 || animationStyle === "none") return;
+    const timer = setInterval(
+      () => setCurrentIndex((prev) => (prev + 1) % images.length),
+      5000,
+    );
+    return () => clearInterval(timer);
+  }, [images.length, animationStyle]);
+
+  const headlineId = `${sectionId}-headline`;
+  const subheadingId = `${sectionId}-subheading`;
+  const btn1Id = `${sectionId}-button-1`;
+  const btn2Id = `${sectionId}-button-2`;
+  const layout = canvasToLayoutShape(canvas);
+
+  return (
+    <section
+      className={`relative w-full ${height} overflow-hidden @container ${
+        images.length > 0
+          ? "bg-black text-white"
+          : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
+      }`}
+    >
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        {images.length > 0 && (
+          <div className="absolute inset-0 bg-black">
+            {images.map((img, idx) => {
+              const isActive = idx === safeIndex;
+              const isKenBurns = animationStyle === "ken-burns";
+              return (
+                <img
+                  key={`${img}-${idx}`}
+                  src={img}
+                  alt={`Hero ${idx + 1}`}
+                  className="absolute inset-0 object-cover w-full h-full transform-gpu"
+                  style={{
+                    opacity: isActive ? 1 : 0,
+                    transform:
+                      isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
+                    transition: `opacity 1s ease-in-out, transform ${
+                      isKenBurns ? "6s ease-out" : "0s"
+                    }`,
+                    zIndex: isActive ? 1 : 0,
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+        {renderOverlay(activeOverlayStyle, {
+          accentGradient: "from-[#f97316] to-[#ea580c]",
+          opacity: overlayOpacity,
+        })}
+      </div>
+
+      <div className="relative z-20 h-full w-full flex items-center justify-center overflow-hidden">
+        <div
+          className="@container flex flex-col justify-center"
+          style={{
+            width: "100%",
+            maxWidth: DESIGN_WIDTH,
+            flexShrink: 0,
+          }}
+        >
+          <div
+            data-layout-frame="hero"
+            className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${paddingYClass(paddingY)} ${containerAlign} transition-[padding] duration-300`}
+          >
+            <div className="max-w-3xl w-full pointer-events-none">
+              <div className={`mb-6 flex flex-col ${containerAlign} pointer-events-auto`}>
+                <OS2CanvasText
+                  id={headlineId}
+                  canvas={canvas}
+                  as="h1"
+                  defaultText="Elevate Your Lifestyle"
+                  className={HERO_TYPE_SCALE.headline}
+                  style={{
+                    color: "#f8fafc",
+                    fontFamily: "var(--font-heading, inherit)",
+                    fontWeight: "bold",
+                  }}
+                  defaults={{ fontWeight: "bold" }}
+                  resizable={true}
+                  minWidth={200}
+                  maxWidth={900}
+                  selectionPaddingY={-4}
+                />
+              </div>
+              <div className={`mb-[4rem] flex flex-col ${containerAlign} pointer-events-auto`}>
+                <OS2CanvasText
+                  id={subheadingId}
+                  canvas={canvas}
+                  as="p"
+                  defaultText="Experience the perfect blend of style and quality with our curated essentials."
+                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin}`}
+                  style={{
+                    color: "#cbd5e1",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "normal",
+                  }}
+                  defaults={{ fontWeight: "normal" }}
+                  resizable={true}
+                  minWidth={150}
+                  maxWidth={700}
+                />
+              </div>
+              <div
+                className={`flex flex-col @md:flex-row @md:flex-wrap gap-4 @md:gap-5 ${buttonAlign} pointer-events-auto`}
+              >
+                <OS2CanvasButton
+                  id={btn1Id}
+                  canvas={canvas}
+                  defaultText="Shop Collection"
+                  defaultHref="/categories"
+                  storeSlug={storeSlug}
+                  defaultIconName="shopping-bag"
+                  icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
+                  iconPosition="left"
+                  gradientClassName="bg-gradient-to-r from-[#f97316] to-[#ea580c]"
+                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
+                  style={{
+                    color: "#ffffff",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "bold",
+                  }}
+                  resizable={true}
+                  minWidth={120}
+                  maxWidth={400}
+                />
+                <OS2CanvasButton
+                  id={btn2Id}
+                  canvas={canvas}
+                  defaultText="Learn More"
+                  defaultHref="/about"
+                  storeSlug={storeSlug}
+                  defaultIconName="arrow-right"
+                  icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
+                  iconPosition="right"
+                  gradientClassName="bg-gradient-to-r from-[#f97316] to-[#ea580c]"
+                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
+                  style={{
+                    color: "#ffffff",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "bold",
+                  }}
+                  resizable={true}
+                  minWidth={120}
+                  maxWidth={400}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={layout}
+          ids={[headlineId, subheadingId, btn1Id, btn2Id]}
+        />
+      )}
+    </section>
+  );
+}

@@ -17,6 +17,7 @@ import {
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import { getOS2SectionDynamicSchema } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
   cssColorToHex,
@@ -24,6 +25,7 @@ import {
   subscribeNodeRuntime,
 } from "@/src/builder/store/node-runtime-registry";
 import { getTemplateManifest } from "@/src/templates/manifests";
+import { isOS2Manifest } from "@/src/templates/template.types";
 
 interface TextPanelProps {
   activePage: string;
@@ -49,6 +51,10 @@ export default function TextPanel({
   activePage,
   onInspectSelection,
 }: TextPanelProps) {
+  const os2Mode = useBuilderStore((s) => s.os2Mode);
+  const os2FooterGroup = useBuilderStore((s) => s.os2FooterGroup);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
+  const activePageKey = useBuilderStore((s) => s.activePageKey);
   const pageSections = useBuilderStore((s) => s.pageSections);
   const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
@@ -82,15 +88,33 @@ export default function TextPanel({
   );
 
   const manifest = getTemplateManifest(activeTemplateId);
-  const sectionIds = manifest.getPageSectionIds(activePage, pageSections);
-  const textNodes = sectionIds.flatMap((secId) => {
-    const schema = manifest.sectionSchemas[secId];
-    if (!schema) return [];
-    return schema.editableNodes.map((node) => ({
-      ...node,
-      sectionLabel: schema.label,
-    }));
-  });
+  const textNodes =
+    os2Mode && isOS2Manifest(manifest)
+      ? [
+          os2PagesByKey[activePageKey]?.templateJson,
+          os2FooterGroup,
+        ].flatMap((container) => {
+          if (!container) return [];
+          return container.order.flatMap((secId) => {
+            const inst = container.sections[secId];
+            const dyn = getOS2SectionDynamicSchema(secId, inst, manifest);
+            if (!dyn) return [];
+            return dyn.editableNodes
+              .filter((n) => n.kind !== "icon")
+              .map((node) => ({
+                ...node,
+                sectionLabel: dyn.label,
+              }));
+          });
+        })
+      : manifest.getPageSectionIds(activePage, pageSections).flatMap((secId) => {
+          const schema = manifest.sectionSchemas[secId];
+          if (!schema) return [];
+          return schema.editableNodes.map((node) => ({
+            ...node,
+            sectionLabel: schema.label,
+          }));
+        });
 
   const activeNodeMeta = textNodes.find((n) => n.id === selectedBlockId);
   const hasMobileCopyOverride = Boolean(

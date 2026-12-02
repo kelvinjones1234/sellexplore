@@ -1,43 +1,41 @@
 "use client";
 
 import type { TemplateOS2Bundle } from "@/src/templates/os2.types";
+import { HeaderNavbarSection } from "./sections/navbar-section";
+import { HeroBannerSection } from "./sections/hero-section";
+import { ItemsGroupSection } from "./sections/items-group-section";
+import { FeaturedProductsSection } from "./sections/featured-section";
+import { CategoriesRailSection } from "./sections/categories-section";
+import { FooterSection } from "./sections/footer-section";
 import {
-  AnnouncementBarSection,
-  FooterColumnsSection,
-  HeaderNavbarSection,
-} from "./sections/header-footer-sections";
+  AboutGallerySection,
+  AboutHeroSection,
+  AboutOfferSection,
+} from "./sections/about-sections";
 import {
-  BentoShowcaseSection,
-  CategoriesCarouselSection,
-  FeaturedProductsSection,
-  HeroBannerSection,
-  ProductShelfSection,
-  RichTextSection,
-} from "./sections/home-sections";
-import {
-  MainAboutSection,
-  MainCategoriesIndexSection,
+  CategoriesPageSection,
   MainCategorySection,
   MainProductSection,
-} from "./sections/page-sections";
+  RichTextSection,
+} from "./sections/catalog-page-sections";
 
-const DefaultTemplateOS2Bundle: TemplateOS2Bundle = {
+const DEFAULT_TEMPLATE_OS2_BUNDLE: TemplateOS2Bundle = {
   id: "default-template",
   sections: {
-    "announcement-bar": AnnouncementBarSection,
     "header-navbar": HeaderNavbarSection,
     "hero-banner": HeroBannerSection,
-    "bento-showcase": BentoShowcaseSection,
+    "items-group": ItemsGroupSection,
     "featured-products": FeaturedProductsSection,
-    "categories-carousel": CategoriesCarouselSection,
-    "product-shelf": ProductShelfSection,
-    "rich-text": RichTextSection,
-    "footer-columns": FooterColumnsSection,
-    "main-about": MainAboutSection,
-    "main-categories-index": MainCategoriesIndexSection,
+    "categories-rail": CategoriesRailSection,
+    footer: FooterSection,
+    "about-hero": AboutHeroSection,
+    "about-gallery": AboutGallerySection,
+    "about-offer": AboutOfferSection,
+    "categories-page": CategoriesPageSection,
     "main-category": MainCategorySection,
     "main-product": MainProductSection,
+    "rich-text": RichTextSection,
   },
 };
 
-export default DefaultTemplateOS2Bundle;
+export default DEFAULT_TEMPLATE_OS2_BUNDLE;

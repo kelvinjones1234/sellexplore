@@ -108,6 +108,7 @@ export function buildOS2EditorProps({
 
   const initialHeaderGroup: OS2SectionGroupJson = isValidOS2Container(
     theme.headerGroup,
+    manifest,
   )
     ? (theme.headerGroup as OS2SectionGroupJson)
     : manifest.defaultHeaderGroup;

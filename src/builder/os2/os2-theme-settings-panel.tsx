@@ -2,21 +2,33 @@
 
 import React from "react";
 import { CheckIcon, RefreshCwIcon } from "@/src/components/icons";
+import { GLOBAL_BRAND_KEYS } from "@/src/builder/os2/os2-store-bridge";
+import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
-import { useOS2EditorStore } from "./use-os2-editor-store";
 
 interface OS2ThemeSettingsPanelProps {
   manifest: TemplateManifestV2;
+  excludeBrandKeys?: boolean;
 }
 
 export default function OS2ThemeSettingsPanel({
   manifest,
+  excludeBrandKeys = false,
 }: OS2ThemeSettingsPanelProps) {
-  const settingsData = useOS2EditorStore((s) => s.settingsData);
-  const updateThemeSetting = useOS2EditorStore((s) => s.updateThemeSetting);
-  const applyThemePreset = useOS2EditorStore((s) => s.applyThemePreset);
+  const settingsData = useBuilderStore((s) => s.os2SettingsData);
+  const updateOS2ThemeSetting = useBuilderStore((s) => s.updateOS2ThemeSetting);
+  const applyOS2ThemePreset = useBuilderStore((s) => s.applyOS2ThemePreset);
 
   const presets = manifest.presets ?? [];
+  const brandKeySet = new Set<string>(GLOBAL_BRAND_KEYS);
+  const filteredGroups = manifest.settingsSchema
+    .map((group) => ({
+      ...group,
+      settings: excludeBrandKeys
+        ? group.settings.filter((field) => !brandKeySet.has(field.id))
+        : group.settings,
+    }))
+    .filter((group) => group.settings.length > 0);
 
   return (
     <div className="space-y-6 pb-8">
@@ -27,9 +39,14 @@ export default function OS2ThemeSettingsPanel({
             <button
               type="button"
               onClick={() =>
-                applyThemePreset(
-                  manifest.brandDefaults as unknown as Record<string, unknown>,
-                )
+                applyOS2ThemePreset({
+                  id: "default",
+                  name: "Default",
+                  settingsData: manifest.brandDefaults as unknown as Record<
+                    string,
+                    unknown
+                  >,
+                })
               }
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-brand)] hover:underline cursor-pointer"
             >
@@ -62,7 +79,7 @@ export default function OS2ThemeSettingsPanel({
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() => applyThemePreset(preset.settingsData)}
+                  onClick={() => applyOS2ThemePreset(preset)}
                   className={`w-full p-2.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-3 active:scale-[0.99] cursor-pointer ${
                     isCurrent
                       ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)]/35"
@@ -100,7 +117,7 @@ export default function OS2ThemeSettingsPanel({
         </div>
       )}
 
-      {manifest.settingsSchema.map((group) => (
+      {filteredGroups.map((group) => (
         <div
           key={group.name}
           className="pt-4 border-t border-[var(--dash-border)] space-y-3"
@@ -126,7 +143,7 @@ export default function OS2ThemeSettingsPanel({
                         type="color"
                         value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000"}
                         onChange={(e) =>
-                          updateThemeSetting(field.id, e.target.value)
+                          updateOS2ThemeSetting(field.id, e.target.value)
                         }
                         className="w-7 h-7 rounded-md border border-[var(--dash-border-strong)] bg-transparent cursor-pointer p-0"
                       />
@@ -144,7 +161,7 @@ export default function OS2ThemeSettingsPanel({
                     <select
                       value={String(current)}
                       onChange={(e) =>
-                        updateThemeSetting(field.id, e.target.value)
+                        updateOS2ThemeSetting(field.id, e.target.value)
                       }
                       className="w-full h-9 px-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
                     >
@@ -167,7 +184,7 @@ export default function OS2ThemeSettingsPanel({
                     type="text"
                     value={String(current)}
                     onChange={(e) =>
-                      updateThemeSetting(field.id, e.target.value)
+                      updateOS2ThemeSetting(field.id, e.target.value)
                     }
                     className="w-full h-9 px-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
                   />

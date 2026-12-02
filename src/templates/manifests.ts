@@ -147,6 +147,13 @@ export function collectOS2GoogleFonts(
       const secFont = resolveGoogleFontSpec(sec.settings?.fontFamily);
       if (secFont) result.add(secFont);
 
+      if (sec.canvas?.fontFamily) {
+        for (const fontVal of Object.values(sec.canvas.fontFamily)) {
+          const canvasFont = resolveGoogleFontSpec(fontVal);
+          if (canvasFont) result.add(canvasFont);
+        }
+      }
+
       if (sec.blocks) {
         for (const block of Object.values(sec.blocks)) {
           if (!block) continue;

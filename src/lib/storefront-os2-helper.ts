@@ -59,7 +59,7 @@ export function extractOS2ThemeProps(
     (p) => p.pageKey === "home" || p.route === "/",
   );
 
-  const headerGroup = isValidOS2Container(design.headerGroup)
+  const headerGroup = isValidOS2Container(design.headerGroup, manifest)
     ? (design.headerGroup as OS2SectionGroupJson)
     : manifest.defaultHeaderGroup;
   const footerGroup = adaptLegacyV1FooterGroupToOS2(

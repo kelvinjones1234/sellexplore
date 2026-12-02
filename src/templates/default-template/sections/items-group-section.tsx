@@ -1,0 +1,424 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { mapProduct } from "@/src/storefront-core/catalog";
+import {
+  MobileLayoutStyles,
+  normalizeBackgroundAnimation,
+  paddingYClass,
+} from "@/src/storefront-core/layout-utils";
+import { renderOverlay } from "@/src/storefront-core/overlay-presets";
+import {
+  canvasToLayoutShape,
+  OS2CanvasIcon,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
+import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import type { CardItem } from "@/src/storefront-core/storefront.types";
+import type {
+  OS2CanvasLayoutOverlay,
+  OS2SectionRenderProps,
+} from "@/src/templates/os2.types";
+
+const DEFAULT_ALL_ITEMS: CardItem = {
+  title: "All Items",
+  count: "124 Items Available",
+  image:
+    "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80",
+  href: "/categories",
+};
+
+const DEFAULT_FEATURED: CardItem = {
+  title: "Featured",
+  count: "12 Items Available",
+  image:
+    "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80",
+  href: "/categories/featured",
+};
+
+const DEFAULT_RECENT: CardItem = {
+  title: "Recent",
+  count: "24 Items Available",
+  image:
+    "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=800&q=80",
+  href: "/categories/new-arrivals",
+};
+
+function BentoCard({
+  id,
+  item,
+  canvas,
+  storeSlug,
+  isMedium,
+  isLarge,
+}: {
+  id: string;
+  item: CardItem;
+  canvas?: OS2CanvasLayoutOverlay;
+  storeSlug: string;
+  isMedium?: boolean;
+  isLarge?: boolean;
+}) {
+  const editor = useOS2Editor();
+  const resolveStoreHref = useStorefrontHref(storeSlug);
+  const isDesignMode = editor.isDesignMode;
+
+  const cardProps = (
+    isDesignMode
+      ? editor.activeSectionProps?.[id]
+      : canvas?.subSections?.[id]
+  ) ?? {};
+
+  const isSelected =
+    isDesignMode && editor.selectedSubSectionId === id;
+  const invScale =
+    1 / Math.max(0.3, Math.min(2, editor.canvasVisualScale || 1));
+
+  const sizeClasses = isLarge
+    ? {
+        wrapper: "h-64 @md:h-80 @lg:h-full",
+        iconPos: "top-3 right-3 @lg:top-6 @lg:right-6",
+        iconDefaultSize: 22,
+        iconDefaultPadding: 14,
+        iconLabel: "All Card Icon",
+        badgeLabel: "All Items Card",
+        padding: "p-4 @md:p-6 @lg:p-10",
+        title: "text-2xl @md:text-3xl @lg:text-5xl",
+        count: "text-[10px] @lg:text-sm",
+      }
+    : isMedium
+      ? {
+          wrapper: "h-52 @md:h-60 @lg:h-[calc(50%-0.75rem)] @lg:min-h-[288px]",
+          iconPos: "top-3 right-3 @lg:top-4 @lg:right-4",
+          iconDefaultSize: 18,
+          iconDefaultPadding: 11,
+          iconLabel: id.endsWith("featured")
+            ? "Featured Card Icon"
+            : "Recent Card Icon",
+          badgeLabel: id.endsWith("featured") ? "Featured Card" : "Recent Card",
+          padding: "p-4 @lg:p-6",
+          title: "text-lg @lg:text-2xl",
+          count: "text-[10px] @lg:text-xs",
+        }
+      : {
+          wrapper: "h-52 @md:h-60",
+          iconPos: "top-3 right-3",
+          iconDefaultSize: 16,
+          iconDefaultPadding: 10,
+          iconLabel: "Card Icon",
+          badgeLabel: "Card",
+          padding: "p-4",
+          title: "text-lg",
+          count: "text-[10px]",
+        };
+
+  const imageUrl =
+    item.image ||
+    "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&q=80";
+
+  const images =
+    Array.isArray(cardProps.backgroundImages) &&
+    cardProps.backgroundImages.length > 0
+      ? (cardProps.backgroundImages as string[])
+      : typeof cardProps.backgroundImage === "string" &&
+          cardProps.backgroundImage
+        ? [cardProps.backgroundImage]
+        : [imageUrl];
+
+  const animationStyle = normalizeBackgroundAnimation(
+    cardProps.backgroundAnimation,
+    "crossfade",
+  );
+  const activeOverlayStyle = cardProps.overlayStyle as string | undefined;
+  const activeOverlayOpacity =
+    typeof cardProps.overlayOpacity === "number"
+      ? cardProps.overlayOpacity
+      : undefined;
+  const targetHref = resolveStoreHref(
+    (typeof cardProps.href === "string" && cardProps.href) ||
+      item.href ||
+      "/categories",
+  );
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
+
+  useEffect(() => {
+    if (images.length <= 1 || animationStyle === "none") return;
+    const timer = setInterval(
+      () => setCurrentIndex((prev) => (prev + 1) % images.length),
+      5000,
+    );
+    return () => clearInterval(timer);
+  }, [images.length, animationStyle]);
+
+  const cardInner = (
+    <div className={`relative ${sizeClasses.wrapper} w-full`}>
+      <div className="absolute inset-0 rounded-[var(--radius-storefront,24px)] overflow-hidden pointer-events-none">
+        <div className="absolute inset-0 bg-black pointer-events-none">
+          {images.map((img, idx) => {
+            const isActive = idx === safeIndex;
+            const isKenBurns = animationStyle === "ken-burns";
+            const isAnimated = images.length > 1 || isKenBurns;
+
+            let imgClass = "absolute inset-0 w-full h-full object-cover transform-gpu ";
+            const inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
+
+            if (isAnimated) {
+              inlineStyle.opacity = isActive ? 1 : 0;
+              inlineStyle.transform =
+                isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
+              inlineStyle.transition = `opacity 1s ease-in-out, transform ${
+                isKenBurns ? "6s ease-out" : "0s"
+              }`;
+            } else {
+              imgClass += `transition-transform duration-1000 ease-out ${
+                !isSelected ? "group-hover:scale-110" : ""
+              }`;
+            }
+
+            return (
+              <img
+                key={`${img}-${idx}`}
+                src={img}
+                alt={`${item.title} - ${idx + 1}`}
+                className={imgClass}
+                style={inlineStyle}
+              />
+            );
+          })}
+        </div>
+
+        {activeOverlayStyle ? (
+          renderOverlay(activeOverlayStyle, {
+            accentGradient:
+              "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
+            opacity: activeOverlayOpacity,
+          })
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
+        )}
+      </div>
+
+      <div className={`absolute z-20 ${sizeClasses.iconPos}`}>
+        <OS2CanvasIcon
+          id={`${id}-icon`}
+          canvas={canvas}
+          defaultIcon="arrow-up-right"
+          label={sizeClasses.iconLabel}
+          defaultSize={sizeClasses.iconDefaultSize}
+          defaultPadding={sizeClasses.iconDefaultPadding}
+          defaultBorderRadius="9999px"
+          minWidth={24}
+          maxWidth={96}
+          className="bg-white text-black shadow-lg transition-[background-color,color,transform] duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45"
+        />
+      </div>
+
+      <div className={`absolute bottom-0 left-0 right-0 z-20 ${sizeClasses.padding}`}>
+        <OS2CanvasText
+          id={`${id}-count`}
+          canvas={canvas}
+          as="p"
+          defaultText={item.count}
+          className={`font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
+          style={{
+            display: "block",
+            color: "rgba(255, 255, 255, 0.8)",
+            fontFamily: "var(--font-body, inherit)",
+          }}
+          defaults={{ fontWeight: "bold" }}
+          wrapperClassName="mb-2"
+          resizable={true}
+          minWidth={80}
+          maxWidth={300}
+        />
+        <OS2CanvasText
+          id={`${id}-title`}
+          canvas={canvas}
+          as="h3"
+          defaultText={item.title}
+          className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
+          style={{
+            display: "block",
+            color: "#ffffff",
+            fontFamily: "var(--font-heading, inherit)",
+          }}
+          defaults={{ fontWeight: "bold" }}
+          resizable={true}
+          minWidth={100}
+          maxWidth={400}
+        />
+        <div className="mt-4 h-[1px] w-0 bg-white/40 transition-[width] duration-700 ease-in-out group-hover:w-full" />
+      </div>
+    </div>
+  );
+
+  if (isDesignMode) {
+    return (
+      <div className="h-full">
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            editor.onSelectSubSection?.(id);
+          }}
+          className={`group relative block h-full rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
+            isSelected
+              ? "ring-2 ring-[var(--color-brand-primary)] ring-inset"
+              : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+          }`}
+        >
+          {isSelected && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm pointer-events-none"
+              style={{ transform: `scale(${invScale})` }}
+            >
+              <span className="text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap">
+                {sizeClasses.badgeLabel}
+              </span>
+            </div>
+          )}
+          {cardInner}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full">
+      <Link
+        href={targetHref}
+        data-layout-node={id}
+        className="group relative block h-full rounded-[var(--radius-storefront,24px)] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+      >
+        {cardInner}
+      </Link>
+    </div>
+  );
+}
+
+export function ItemsGroupSection({
+  sectionId,
+  settings,
+  canvas,
+  catalog,
+  storeSlug,
+  isPreview,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const editor = useOS2Editor();
+  const useLive = isDesignMode
+    ? editor.previewDataMode !== "sample" && Boolean(catalog?.products?.length)
+    : Boolean(catalog?.products?.length);
+
+  const liveProducts = useLive ? (catalog?.products ?? []).map(mapProduct) : [];
+  const liveFeatured = useLive
+    ? (catalog?.featuredProducts ?? []).map(mapProduct)
+    : [];
+  const liveRecent = useLive ? (catalog?.recentProducts ?? []).map(mapProduct) : [];
+
+  const allCardId = `${sectionId}-all`;
+  const featuredCardId = `${sectionId}-featured`;
+  const recentCardId = `${sectionId}-recent`;
+
+  const resolvedAll: CardItem = useLive
+    ? {
+        ...DEFAULT_ALL_ITEMS,
+        count: `${liveProducts.length} Items Available`,
+        image: liveProducts[0]?.image || DEFAULT_ALL_ITEMS.image,
+      }
+    : isPreview && !isDesignMode && catalog?.products?.length === 0
+      ? DEFAULT_ALL_ITEMS
+      : DEFAULT_ALL_ITEMS;
+
+  const resolvedFeatured: CardItem = useLive
+    ? {
+        ...DEFAULT_FEATURED,
+        count: `${(liveFeatured.length || Math.min(liveProducts.length, 12))} Items Available`,
+        image:
+          liveFeatured[0]?.image ||
+          liveProducts[1]?.image ||
+          liveProducts[0]?.image ||
+          DEFAULT_FEATURED.image,
+      }
+    : DEFAULT_FEATURED;
+
+  const resolvedRecent: CardItem = useLive
+    ? {
+        ...DEFAULT_RECENT,
+        count: `${(liveRecent.length || Math.min(liveProducts.length, 24))} Items Available`,
+        image:
+          liveRecent[0]?.image ||
+          liveProducts[2]?.image ||
+          liveProducts[0]?.image ||
+          DEFAULT_RECENT.image,
+      }
+    : DEFAULT_RECENT;
+
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const backgroundColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : undefined;
+
+  const layout = canvasToLayoutShape(canvas);
+
+  return (
+    <div
+      className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+      style={{
+        fontFamily: "var(--font-body, inherit)",
+        backgroundColor,
+      }}
+    >
+      <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
+        <BentoCard
+          id={allCardId}
+          item={resolvedAll}
+          canvas={canvas}
+          storeSlug={storeSlug}
+          isLarge
+        />
+        <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
+          <BentoCard
+            id={featuredCardId}
+            item={resolvedFeatured}
+            canvas={canvas}
+            storeSlug={storeSlug}
+            isMedium
+          />
+          <BentoCard
+            id={recentCardId}
+            item={resolvedRecent}
+            canvas={canvas}
+            storeSlug={storeSlug}
+            isMedium
+          />
+        </div>
+      </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={layout}
+          ids={[
+            allCardId,
+            featuredCardId,
+            recentCardId,
+            `${allCardId}-title`,
+            `${allCardId}-count`,
+            `${allCardId}-icon`,
+            `${featuredCardId}-title`,
+            `${featuredCardId}-count`,
+            `${featuredCardId}-icon`,
+            `${recentCardId}-title`,
+            `${recentCardId}-count`,
+            `${recentCardId}-icon`,
+          ]}
+        />
+      )}
+    </div>
+  );
+}

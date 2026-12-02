@@ -3,6 +3,8 @@
 import {
   CheckIcon,
   ChevronDownIcon,
+  EyeIcon,
+  EyeOffIcon,
   FileTextIcon,
   LayoutTemplateIcon,
   LinkIcon,
@@ -11,6 +13,7 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
+import type { OS2EditorPageState } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore, type NavItem } from "@/src/builder/store/use-builder-store";
 import { useToast } from "@/src/context/toast-context";
 import VersionHistory from "@/src/builder/utils/version-history";
@@ -20,12 +23,24 @@ interface PagesPanelProps {
   activePage: string;
   setActivePage: (pageId: string) => void;
   onAfterSelectPage?: () => void;
+  customPages?: OS2EditorPageState[];
+  onCreateCustomPage?: () => void;
+  onToggleCustomPagePublished?: (pageKey: string, nextPublished: boolean) => void;
+  onDeleteCustomPage?: (pageKey: string) => void;
+  storeThemeId?: string | null;
+  onOS2Rollback?: (versionId: string) => Promise<void>;
 }
 
 export default function PagesPanel({
   activePage,
   setActivePage,
   onAfterSelectPage,
+  customPages = [],
+  onCreateCustomPage,
+  onToggleCustomPagePublished,
+  onDeleteCustomPage,
+  storeThemeId,
+  onOS2Rollback,
 }: PagesPanelProps) {
   const { showToast } = useToast();
   const navigation = useBuilderStore((state) => state.navigation);
@@ -40,10 +55,12 @@ export default function PagesPanel({
       return;
     }
     setActivePage(pageId);
-    const page = PAGE_REGISTRY.find((p) => p.id === pageId);
+    const stdPage = PAGE_REGISTRY.find((p) => p.id === pageId);
+    const custom = customPages.find((p) => p.pageKey === pageId);
+    const label = stdPage?.name ?? custom?.title;
     showToast(
       "Page switched",
-      page ? `Now editing "${page.name}"` : undefined,
+      label ? `Now editing "${label}"` : undefined,
       "info",
     );
     onAfterSelectPage?.();
@@ -57,7 +74,7 @@ export default function PagesPanel({
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Pages List */}
+      {/* Standard Storefront Pages List */}
       <div className="space-y-2">
         <p className="dash-overline">Storefront pages</p>
         <div className="space-y-1.5">
@@ -108,6 +125,112 @@ export default function PagesPanel({
           })}
         </div>
       </div>
+
+      {/* Custom Pages (OS 2.0) */}
+      {(onCreateCustomPage || customPages.length > 0) && (
+        <div className="pt-4 border-t border-[var(--dash-border)] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="dash-overline">Custom pages</p>
+            {onCreateCustomPage && (
+              <button
+                type="button"
+                onClick={onCreateCustomPage}
+                className="text-[11.5px] font-medium text-[var(--dash-brand)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <PlusIcon className="w-3 h-3" strokeWidth={2} />
+                <span>New page</span>
+              </button>
+            )}
+          </div>
+
+          {customPages.length === 0 ? (
+            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+              Add standalone landing pages like Lookbooks, FAQ, or Sizing Guide.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {customPages.map((page) => {
+                const isActive = activePage === page.pageKey;
+                return (
+                  <div
+                    key={page.pageKey}
+                    className={`flex items-center gap-1.5 p-2 rounded-[10px] border transition-colors ${
+                      isActive
+                        ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]"
+                        : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPage(page.pageKey)}
+                      className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <div
+                        className={`w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 ${
+                          isActive
+                            ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)]"
+                            : "bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
+                        }`}
+                      >
+                        <FileTextIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                          {page.title}
+                        </p>
+                        <p className="text-[10.5px] font-mono text-[var(--dash-ink-muted)] truncate">
+                          {page.route}
+                        </p>
+                      </div>
+                    </button>
+
+                    {onToggleCustomPagePublished && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToggleCustomPagePublished(
+                            page.pageKey,
+                            !page.isPublished,
+                          )
+                        }
+                        title={
+                          page.isPublished
+                            ? "Published (click to hide)"
+                            : "Hidden draft (click to publish)"
+                        }
+                        aria-label={
+                          page.isPublished
+                            ? `Hide ${page.title}`
+                            : `Publish ${page.title}`
+                        }
+                        className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                      >
+                        {page.isPublished ? (
+                          <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        ) : (
+                          <EyeOffIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        )}
+                      </button>
+                    )}
+
+                    {onDeleteCustomPage && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCustomPage(page.pageKey)}
+                        title="Delete custom page"
+                        aria-label={`Delete ${page.title}`}
+                        className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+                      >
+                        <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Navigation Menu */}
       <div className="pt-4 border-t border-[var(--dash-border)] space-y-3">
@@ -202,7 +325,10 @@ export default function PagesPanel({
 
       {/* Version History */}
       <div className="pt-4 border-t border-[var(--dash-border)]">
-        <VersionHistory />
+        <VersionHistory
+          storeThemeId={storeThemeId}
+          onOS2Rollback={onOS2Rollback}
+        />
       </div>
     </div>
   );

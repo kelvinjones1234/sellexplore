@@ -7,6 +7,7 @@ import {
   AlignRightIcon,
   BoldIcon,
   ChevronDownIcon,
+  CopyIcon,
   EyeIcon,
   EyeOffIcon,
   ImageIcon,
@@ -25,6 +26,13 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
+import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+import { SettingFieldControl } from "@/src/builder/os2/os2-schema-inspector";
+import {
+  getOS2SectionDynamicSchema,
+  resolveOS2SubSectionSchema,
+  type OS2SelectedBlockTarget,
+} from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
   cssColorToHex,
@@ -32,8 +40,15 @@ import {
   subscribeNodeRuntime,
 } from "@/src/builder/store/node-runtime-registry";
 import type {
-  SectionControlDef,
-  SectionSubSectionDef,
+  OS2PageTemplateJson,
+  OS2Scope,
+  OS2SectionInstance,
+} from "@/src/templates/os2.types";
+import {
+  isOS2Manifest,
+  type SectionControlDef,
+  type SectionSchema,
+  type SectionSubSectionDef,
 } from "@/src/templates/template.types";
 import { getTemplateManifest } from "@/src/templates/manifests";
 import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlay-presets";
@@ -46,9 +61,13 @@ import { getIconComponent, getIconEntry } from "@/src/builder/icon-registry";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useToast } from "@/src/context/toast-context";
 
+const EMPTY_OS2_CONTAINER: OS2PageTemplateJson = { sections: {}, order: [] };
+
 interface InspectorPanelProps {
   activePage: string;
   onCollapse?: () => void;
+  catalog?: StoreCatalogData | null;
+  customPageRoutes?: { label: string; href: string }[];
 }
 
 const FONT_FAMILY_OPTIONS = [
@@ -1847,7 +1866,6 @@ function BackgroundMediaControl({
             key={`${img}-${i}`}
             className="group relative aspect-square rounded-lg overflow-hidden outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--dash-surface-subtle)]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={img}
               alt={`Section background ${i + 1}`}
@@ -1921,7 +1939,15 @@ function BackgroundMediaControl({
   );
 }
 
-function SectionInspector({ sectionId }: { sectionId: string }) {
+function SectionInspector({
+  sectionId,
+  catalog = null,
+  customPageRoutes = [],
+}: {
+  sectionId: string;
+  catalog?: StoreCatalogData | null;
+  customPageRoutes?: { label: string; href: string }[];
+}) {
   const { showToast } = useToast();
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
   const sectionProps =
@@ -1934,20 +1960,118 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
   const globalBrand = useBuilderStore((s) => s.globalBrand);
   const updateGlobalBrand = useBuilderStore((s) => s.updateGlobalBrand);
 
+  const os2Mode = useBuilderStore((s) => s.os2Mode);
+  const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
+  const os2FooterGroup = useBuilderStore((s) => s.os2FooterGroup);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
+  const activePageKey = useBuilderStore((s) => s.activePageKey);
+  const toggleOS2SectionDisabled = useBuilderStore(
+    (s) => s.toggleOS2SectionDisabled,
+  );
+  const duplicateOS2Section = useBuilderStore((s) => s.duplicateOS2Section);
+  const removeOS2Section = useBuilderStore((s) => s.removeOS2Section);
+  const addOS2Block = useBuilderStore((s) => s.addOS2Block);
+  const moveOS2Block = useBuilderStore((s) => s.moveOS2Block);
+  const toggleOS2BlockDisabled = useBuilderStore(
+    (s) => s.toggleOS2BlockDisabled,
+  );
+  const removeOS2Block = useBuilderStore((s) => s.removeOS2Block);
+  const setSelectedOS2Block = useBuilderStore((s) => s.setSelectedOS2Block);
+
   const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
   const manifest = getTemplateManifest(activeTemplateId);
+  const os2Manifest = os2Mode && isOS2Manifest(manifest) ? manifest : null;
+  const activePageTemplate =
+    os2PagesByKey[activePageKey]?.templateJson ?? EMPTY_OS2_CONTAINER;
 
   const [selectedSubSectionId, setSelectedSubSectionId] = useState<string>("");
 
-  const schema = manifest.sectionSchemas[sectionId];
-  const isHidden = Boolean(sectionProps.hidden);
+  const scope: OS2Scope | null = os2Manifest
+    ? os2HeaderGroup.sections[sectionId]
+      ? "header"
+      : os2FooterGroup.sections[sectionId]
+        ? "footer"
+        : activePageTemplate.sections[sectionId]
+          ? "page"
+          : null
+    : null;
+  const scopeContainer =
+    scope === "header"
+      ? os2HeaderGroup
+      : scope === "footer"
+        ? os2FooterGroup
+        : scope === "page"
+          ? activePageTemplate
+          : null;
+  const inst: OS2SectionInstance | undefined =
+    scopeContainer?.sections[sectionId];
+  const dyn =
+    os2Manifest && inst
+      ? getOS2SectionDynamicSchema(sectionId, inst, os2Manifest)
+      : null;
+  const subSchema =
+    os2Manifest && !dyn
+      ? resolveOS2SubSectionSchema(sectionId, os2Manifest, {
+          headerGroup: os2HeaderGroup,
+          pageTemplate: activePageTemplate,
+          footerGroup: os2FooterGroup,
+        })
+      : null;
+
+  const schema: SectionSchema | undefined = os2Manifest
+    ? ((dyn ?? subSchema ?? manifest.sectionSchemas[sectionId]) ?? undefined)
+    : manifest.sectionSchemas[sectionId];
+  const isHidden = Boolean(inst?.disabled ?? sectionProps.hidden);
   const subSections = schema?.subSections ?? [];
-  const parentCompositeSchema = Object.values(manifest.sectionSchemas).find(
-    (s) => s.subSections?.some((sub) => sub.id === sectionId),
-  );
+
+  let parentCompositeSchema: SectionSchema | undefined = undefined;
+  if (os2Manifest) {
+    for (const container of [
+      os2HeaderGroup,
+      activePageTemplate,
+      os2FooterGroup,
+    ]) {
+      for (const secId of container.order) {
+        const candidate = getOS2SectionDynamicSchema(
+          secId,
+          container.sections[secId],
+          os2Manifest,
+        );
+        if (candidate?.subSections?.some((sub) => sub.id === sectionId)) {
+          parentCompositeSchema = candidate;
+          break;
+        }
+      }
+      if (parentCompositeSchema) break;
+    }
+  } else {
+    parentCompositeSchema = Object.values(manifest.sectionSchemas).find((s) =>
+      s.subSections?.some((sub) => sub.id === sectionId),
+    );
+  }
+
   const activeSubId = subSections.some((s) => s.id === selectedSubSectionId)
     ? selectedSubSectionId
     : (subSections[0]?.id ?? "");
+
+  const isNavbar = sectionId === "navbar-1" || inst?.type === "header-navbar";
+  const coveredKeys = new Set<string>();
+  if (isNavbar) coveredKeys.add("navbarHeight");
+  for (const c of schema?.controls ?? []) {
+    if ("propKey" in c && c.propKey) {
+      coveredKeys.add(c.propKey);
+    }
+    if (c.type === "backgroundMedia") {
+      coveredKeys.add("backgroundImages");
+      coveredKeys.add("backgroundImage");
+      coveredKeys.add("backgroundAnimation");
+    } else if (c.type === "overlay") {
+      coveredKeys.add("overlayStyle");
+      coveredKeys.add("overlayOpacity");
+    }
+  }
+  const extraOS2Settings =
+    dyn?.os2Schema?.settings.filter((f) => !coveredKeys.has(f.id)) ?? [];
 
   const renderControl = (ctrl: SectionControlDef, idx: number) => {
     if (ctrl.type === "alignment") {
@@ -2187,10 +2311,16 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
             )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {sectionId !== "navbar-1" && (
+            {!isNavbar && (
               <button
                 type="button"
-                onClick={() => toggleSectionHidden(sectionId)}
+                onClick={() => {
+                  if (os2Manifest && scope && inst) {
+                    toggleOS2SectionDisabled(scope, sectionId);
+                  } else {
+                    toggleSectionHidden(sectionId);
+                  }
+                }}
                 title={isHidden ? "Show section" : "Hide section"}
                 aria-label={isHidden ? "Show section" : "Hide section"}
                 className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
@@ -2202,10 +2332,24 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
                 )}
               </button>
             )}
+            {os2Manifest && scope === "page" && dyn?.duplicatable && (
+              <button
+                type="button"
+                onClick={() => {
+                  duplicateOS2Section(scope, sectionId, os2Manifest);
+                  showToast("Section duplicated", undefined, "success");
+                }}
+                title="Duplicate section"
+                aria-label="Duplicate section"
+                className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              >
+                <CopyIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                if (sectionId === "navbar-1") {
+                if (isNavbar) {
                   updateGlobalBrand("navbarHeight", `${NAVBAR_HEIGHT_DEFAULT}px`);
                   showToast("Navbar reset", "Restored default navbar height.", "info");
                 } else {
@@ -2219,6 +2363,20 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
             >
               <RefreshCwIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
             </button>
+            {os2Manifest &&
+              scope === "page" &&
+              activePageTemplate.order.length > 1 &&
+              dyn?.removable !== false && (
+                <button
+                  type="button"
+                  onClick={() => removeOS2Section(scope, sectionId)}
+                  title="Remove section"
+                  aria-label="Remove section"
+                  className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                >
+                  <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                </button>
+              )}
             <button
               type="button"
               onClick={() => setSelectedSectionId(null)}
@@ -2290,17 +2448,139 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
             onSelect={setSelectedSectionId}
           />
         )}
-        {sectionId === "navbar-1" ? (
-          <NavbarHeightControl />
-        ) : schema?.controls.length ? (
-          schema.controls.map((ctrl, idx) => renderControl(ctrl, idx))
-        ) : (
-          <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
-            No extra layout settings for this section. Select any text or button
-            inside it to customize typography and coordinates.
-          </p>
-        )}
+        {isNavbar && <NavbarHeightControl />}
+        {schema?.controls.map((ctrl, idx) => renderControl(ctrl, idx))}
+        {extraOS2Settings.map((field) => (
+          <SettingFieldControl
+            key={field.id}
+            schema={field}
+            value={sectionProps[field.id]}
+            catalog={catalog}
+            customPageRoutes={customPageRoutes}
+            onChange={(val) => updateSectionProp(sectionId, field.id, val)}
+          />
+        ))}
+        {!isNavbar &&
+          !(schema?.controls.length) &&
+          extraOS2Settings.length === 0 && (
+            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+              No extra layout settings for this section. Select any text or button
+              inside it to customize typography and coordinates.
+            </p>
+          )}
       </div>
+
+      {/* OS 2.0 Section Blocks */}
+      {os2Manifest &&
+        scope &&
+        inst &&
+        dyn?.os2Schema?.blocks &&
+        dyn.os2Schema.blocks.length > 0 && (
+          <div className="p-3.5 space-y-2.5">
+            <SectionHeader title="Blocks in Section" />
+            <div className="space-y-1">
+              {(inst.blockOrder ?? []).map((bId, bIdx, allBlocks) => {
+                const block = inst.blocks?.[bId];
+                if (!block) return null;
+                const bSchema = dyn.os2Schema?.blocks?.find(
+                  (b) => b.type === block.type,
+                );
+                return (
+                  <div
+                    key={bId}
+                    className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                      block.disabled
+                        ? "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60 opacity-60"
+                        : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedOS2Block({
+                          scope,
+                          sectionId,
+                          blockId: bId,
+                        })
+                      }
+                      className="flex-1 min-w-0 text-left text-[12px] font-medium text-[var(--dash-ink)] truncate cursor-pointer"
+                    >
+                      {bSchema?.name || block.type}
+                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={bIdx === 0}
+                        onClick={() =>
+                          moveOS2Block(scope, sectionId, bIdx, bIdx - 1)
+                        }
+                        aria-label="Move block up"
+                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] disabled:opacity-30"
+                      >
+                        <ChevronDownIcon className="w-3 h-3 rotate-180" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bIdx >= allBlocks.length - 1}
+                        onClick={() =>
+                          moveOS2Block(scope, sectionId, bIdx, bIdx + 1)
+                        }
+                        aria-label="Move block down"
+                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] disabled:opacity-30"
+                      >
+                        <ChevronDownIcon className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleOS2BlockDisabled(scope, sectionId, bId)
+                        }
+                        aria-label={block.disabled ? "Show block" : "Hide block"}
+                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      >
+                        {block.disabled ? (
+                          <EyeOffIcon className="w-3 h-3" />
+                        ) : (
+                          <EyeIcon className="w-3 h-3" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeOS2Block(scope, sectionId, bId)}
+                        aria-label="Remove block"
+                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+                      >
+                        <Trash2Icon className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {dyn.os2Schema.blocks.map((bSchema) => {
+                const existingCount = (inst.blockOrder ?? []).filter(
+                  (bId) => inst.blocks?.[bId]?.type === bSchema.type,
+                ).length;
+                const atLimit =
+                  typeof bSchema.limit === "number" &&
+                  existingCount >= bSchema.limit;
+                return (
+                  <button
+                    key={bSchema.type}
+                    type="button"
+                    disabled={atLimit}
+                    onClick={() => addOS2Block(scope, sectionId, bSchema)}
+                    className="h-8 px-2.5 rounded-lg border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.96] transition-colors"
+                  >
+                    <PlusIcon className="w-3 h-3" />
+                    <span>{bSchema.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
       {/* Quick Element Jump List */}
       {schema?.editableNodes && schema.editableNodes.length > 0 && (
@@ -2330,6 +2610,525 @@ function SectionInspector({ sectionId }: { sectionId: string }) {
   );
 }
 
+function OS2BlockInspector({
+  target,
+  catalog = null,
+  customPageRoutes = [],
+}: {
+  target: OS2SelectedBlockTarget;
+  catalog?: StoreCatalogData | null;
+  customPageRoutes?: { label: string; href: string }[];
+}) {
+  const { showToast } = useToast();
+  const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
+  const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
+  const os2FooterGroup = useBuilderStore((s) => s.os2FooterGroup);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
+  const activePageKey = useBuilderStore((s) => s.activePageKey);
+  const globalBrand = useBuilderStore((s) => s.globalBrand);
+
+  const setSelectedSectionId = useBuilderStore((s) => s.setSelectedSectionId);
+  const setSelectedScope = useBuilderStore((s) => s.setSelectedScope);
+  const setSelectedOS2Block = useBuilderStore((s) => s.setSelectedOS2Block);
+  const toggleOS2BlockDisabled = useBuilderStore(
+    (s) => s.toggleOS2BlockDisabled,
+  );
+  const duplicateOS2Block = useBuilderStore((s) => s.duplicateOS2Block);
+  const removeOS2Block = useBuilderStore((s) => s.removeOS2Block);
+  const updateOS2BlockSetting = useBuilderStore((s) => s.updateOS2BlockSetting);
+  const updateOS2BlockStyle = useBuilderStore((s) => s.updateOS2BlockStyle);
+  const resetOS2BlockStyle = useBuilderStore((s) => s.resetOS2BlockStyle);
+
+  const manifest = getTemplateManifest(activeTemplateId);
+  if (!isOS2Manifest(manifest)) return null;
+
+  const container =
+    target.scope === "header"
+      ? os2HeaderGroup
+      : target.scope === "footer"
+        ? os2FooterGroup
+        : (os2PagesByKey[activePageKey]?.templateJson ?? EMPTY_OS2_CONTAINER);
+  const section = container.sections[target.sectionId];
+  const block = section?.blocks?.[target.blockId];
+  if (!section || !block) return null;
+
+  const sectionSchema = manifest.os2Sections[section.type];
+  const blockSchema = sectionSchema?.blocks?.find((b) => b.type === block.type);
+  const blockStyle = block.style ?? {};
+  const fontSizeVal =
+    typeof blockStyle.fontSize === "number" ? blockStyle.fontSize : 16;
+  const textColorHex = cssColorToHex(blockStyle.color, globalBrand.textColor);
+  const bgColorHex = cssColorToHex(
+    blockStyle.backgroundColor,
+    globalBrand.primaryColor,
+  );
+  const borderColorHex = cssColorToHex(
+    blockStyle.borderColor,
+    globalBrand.textColor,
+  );
+  const supportsIcon = Boolean(
+    block.type.includes("button") ||
+      block.type.includes("badge") ||
+      block.type.includes("feature") ||
+      typeof blockStyle.iconName === "string" ||
+      typeof block.settings?.icon === "string",
+  );
+
+  return (
+    <div className="divide-y divide-[var(--dash-border)]">
+      {/* Header */}
+      <div className="p-3.5 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSectionId(target.sectionId);
+                setSelectedScope(target.scope);
+              }}
+              className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline cursor-pointer truncate block max-w-full"
+            >
+              ← {sectionSchema?.name || target.sectionId}
+            </button>
+            <h3 className="mt-0.5 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+              {blockSchema?.name || block.type}
+            </h3>
+          </div>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                toggleOS2BlockDisabled(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                )
+              }
+              title={block.disabled ? "Show block" : "Hide block"}
+              aria-label={block.disabled ? "Show block" : "Hide block"}
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+            >
+              {block.disabled ? (
+                <EyeOffIcon className="w-3.5 h-3.5" />
+              ) : (
+                <EyeIcon className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                duplicateOS2Block(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                );
+                showToast("Block duplicated", undefined, "success");
+              }}
+              title="Duplicate block"
+              aria-label="Duplicate block"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+            >
+              <CopyIcon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                removeOS2Block(target.scope, target.sectionId, target.blockId)
+              }
+              title="Remove block"
+              aria-label="Remove block"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+            >
+              <Trash2Icon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedOS2Block(null)}
+              title="Close inspector"
+              aria-label="Close inspector"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+            >
+              <XIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Block Schema Settings */}
+      {blockSchema && blockSchema.settings.length > 0 && (
+        <div className="p-3.5 space-y-3.5">
+          <SectionHeader title="Block Content" />
+          {blockSchema.settings.map((field) => (
+            <SettingFieldControl
+              key={field.id}
+              schema={field}
+              value={block.settings?.[field.id]}
+              catalog={catalog}
+              customPageRoutes={customPageRoutes}
+              onChange={(val) =>
+                updateOS2BlockSetting(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  field.id,
+                  val,
+                )
+              }
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Appearance & Typography */}
+      <div className="p-3.5 space-y-3.5">
+        <SectionHeader
+          title="Typography & Style"
+          action={
+            block.style ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                  );
+                  showToast("Style reset", undefined, "info");
+                }}
+                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+              >
+                Reset style
+              </button>
+            ) : undefined
+          }
+        />
+
+        <FloatingLabelSelect
+          name={`os2-blk-font-${target.blockId}`}
+          placeholder="Font family"
+          value={blockStyle.fontFamily ?? ""}
+          onChange={(val) =>
+            updateOS2BlockStyle(
+              target.scope,
+              target.sectionId,
+              target.blockId,
+              { fontFamily: String(val) || undefined },
+            )
+          }
+          options={FONT_FAMILY_OPTIONS}
+        />
+
+        {/* Font Size */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            Font size
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { fontSize: Math.max(10, fontSizeVal - 1) },
+                )
+              }
+              aria-label="Decrease font size"
+              className="w-8 h-8 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
+            >
+              <MinusIcon className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="number"
+              min={10}
+              max={96}
+              value={fontSizeVal}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n) && n >= 8 && n <= 120) {
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    { fontSize: n },
+                  );
+                }
+              }}
+              className="w-14 h-8 text-center rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[12px] font-mono tabular-nums text-[var(--dash-ink)] outline-none"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { fontSize: Math.min(96, fontSizeVal + 1) },
+                )
+              }
+              aria-label="Increase font size"
+              className="w-8 h-8 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
+            >
+              <PlusIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Font Weight */}
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            Weight
+          </span>
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {(["400", "500", "600", "700"] as const).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    { fontWeight: w },
+                  )
+                }
+                className={`h-8 rounded-md text-[11px] font-medium tabular-nums transition-colors ${
+                  blockStyle.fontWeight === w
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Italic, Underline & Alignment */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              updateOS2BlockStyle(
+                target.scope,
+                target.sectionId,
+                target.blockId,
+                {
+                  fontStyle:
+                    blockStyle.fontStyle === "italic" ? "normal" : "italic",
+                },
+              )
+            }
+            aria-label="Italic"
+            className={`w-9 h-8 rounded-lg border inline-flex items-center justify-center ${
+              blockStyle.fontStyle === "italic"
+                ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
+            }`}
+          >
+            <ItalicIcon className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              updateOS2BlockStyle(
+                target.scope,
+                target.sectionId,
+                target.blockId,
+                {
+                  textDecoration:
+                    blockStyle.textDecoration === "underline"
+                      ? "none"
+                      : "underline",
+                },
+              )
+            }
+            aria-label="Underline"
+            className={`w-9 h-8 rounded-lg border inline-flex items-center justify-center ${
+              blockStyle.textDecoration === "underline"
+                ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
+            }`}
+          >
+            <UnderlineIcon className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {(["left", "center", "right"] as const).map((pos) => {
+              const Icon =
+                pos === "left"
+                  ? AlignLeftIcon
+                  : pos === "center"
+                    ? AlignCenterIcon
+                    : AlignRightIcon;
+              return (
+                <button
+                  key={pos}
+                  type="button"
+                  onClick={() =>
+                    updateOS2BlockStyle(
+                      target.scope,
+                      target.sectionId,
+                      target.blockId,
+                      { textAlign: pos },
+                    )
+                  }
+                  aria-label={`Align ${pos}`}
+                  className={`h-7 rounded-md inline-flex items-center justify-center ${
+                    blockStyle.textAlign === pos
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)]"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Colors */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              Text color
+            </span>
+            <ColorPickerPopover
+              label="Text color"
+              currentColor={textColorHex}
+              onChange={(color) =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { color },
+                )
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              Background fill
+            </span>
+            <ColorPickerPopover
+              label="Background fill"
+              currentColor={bgColorHex}
+              onChange={(backgroundColor) =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { backgroundColor },
+                )
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              Border color
+            </span>
+            <ColorPickerPopover
+              label="Border color"
+              currentColor={borderColorHex}
+              onChange={(borderColor) =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { borderColor },
+                )
+              }
+            />
+          </div>
+        </div>
+
+        {/* Corner Radius */}
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            Corner radius
+          </span>
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {[
+              { value: "0px", label: "0" },
+              { value: "4px", label: "4" },
+              { value: "8px", label: "8" },
+              { value: "12px", label: "12" },
+              { value: "9999px", label: "Pill" },
+            ].map((rad) => (
+              <button
+                key={rad.value}
+                type="button"
+                onClick={() =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    { borderRadius: rad.value },
+                  )
+                }
+                className={`h-7 rounded-md text-[11px] font-medium tabular-nums ${
+                  blockStyle.borderRadius === rad.value
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)]"
+                }`}
+              >
+                {rad.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Optional Icon & Position */}
+        {supportsIcon && (
+          <div className="space-y-2 pt-1">
+            <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+              Block Icon
+            </span>
+            <IconPickerPopover
+              label="Icon"
+              value={String(
+                blockStyle.iconName || block.settings?.icon || "sparkles",
+              )}
+              allowNone={true}
+              onChange={(iconName) =>
+                updateOS2BlockStyle(
+                  target.scope,
+                  target.sectionId,
+                  target.blockId,
+                  { iconName },
+                )
+              }
+            />
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+              {(["left", "right"] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() =>
+                    updateOS2BlockStyle(
+                      target.scope,
+                      target.sectionId,
+                      target.blockId,
+                      { iconPosition: side },
+                    )
+                  }
+                  className={`h-7 rounded-md text-[11px] font-medium capitalize ${
+                    (blockStyle.iconPosition ?? "left") === side
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      : "text-[var(--dash-ink-tertiary)]"
+                  }`}
+                >
+                  Icon {side}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function IdleInspector({ activePage }: { activePage: string }) {
   const showGrid = useBuilderStore((s) => s.showGrid);
   const setShowGrid = useBuilderStore((s) => s.setShowGrid);
@@ -2339,8 +3138,14 @@ function IdleInspector({ activePage }: { activePage: string }) {
   const setGridSize = useBuilderStore((s) => s.setGridSize);
   const isHidden = useBuilderStore((s) => s.isHidden);
   const restoreAllElements = useBuilderStore((s) => s.restoreAllElements);
+  const os2Mode = useBuilderStore((s) => s.os2Mode);
+  const os2PagesByKey = useBuilderStore((s) => s.os2PagesByKey);
 
   const pageMeta = PAGE_REGISTRY.find((p) => p.id === activePage);
+  const pageTitle =
+    (os2Mode ? os2PagesByKey[activePage]?.title : undefined) ??
+    pageMeta?.name ??
+    "Storefront Page";
   const hiddenCount = Object.values(isHidden).filter(Boolean).length;
 
   return (
@@ -2350,7 +3155,7 @@ function IdleInspector({ activePage }: { activePage: string }) {
           Canvas Inspector
         </span>
         <h3 className="text-[13px] font-semibold text-[var(--dash-ink)]">
-          {pageMeta?.name || "Storefront Page"}
+          {pageTitle}
         </h3>
         <p className="text-[12px] text-[var(--dash-ink-secondary)] leading-relaxed">
           Click any text, button, or section header on the canvas to inspect its
@@ -2473,19 +3278,34 @@ function IdleInspector({ activePage }: { activePage: string }) {
 export default function InspectorPanel({
   activePage,
   onCollapse,
+  catalog = null,
+  customPageRoutes = [],
 }: InspectorPanelProps) {
   void onCollapse;
   const selectedBlockId = useBuilderStore((s) => s.selectedBlockId);
+  const selectedOS2Block = useBuilderStore((s) => s.selectedOS2Block);
   const selectedSectionId = useBuilderStore((s) => s.selectedSectionId);
 
   if (selectedBlockId) {
     return <ElementInspector key={selectedBlockId} blockId={selectedBlockId} />;
+  }
+  if (selectedOS2Block) {
+    return (
+      <OS2BlockInspector
+        key={`${selectedOS2Block.scope}:${selectedOS2Block.sectionId}:${selectedOS2Block.blockId}`}
+        target={selectedOS2Block}
+        catalog={catalog}
+        customPageRoutes={customPageRoutes}
+      />
+    );
   }
   if (selectedSectionId) {
     return (
       <SectionInspector
         key={selectedSectionId}
         sectionId={selectedSectionId}
+        catalog={catalog}
+        customPageRoutes={customPageRoutes}
       />
     );
   }

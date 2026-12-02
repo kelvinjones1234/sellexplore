@@ -9,6 +9,8 @@
 import type {
   OS2BlockInstance,
   OS2BlockStyle,
+  OS2CanvasLayoutOverlay,
+  OS2IconNodeStyle,
   OS2PageTemplateJson,
   OS2SectionGroupJson,
   OS2SectionInstance,
@@ -245,6 +247,8 @@ export function sanitizeUrl(value: unknown): string {
   return "";
 }
 
+const VALID_ALIGNMENTS = new Set(["start", "left", "center", "right", "end"]);
+
 function sanitizeSettingValue(
   schema: OS2SettingSchema | undefined,
   raw: unknown,
@@ -265,6 +269,30 @@ function sanitizeSettingValue(
     case "url":
     case "image_picker":
       return sanitizeUrl(raw);
+    case "image_list": {
+      if (!Array.isArray(raw)) return Array.isArray(schema.default) ? schema.default : [];
+      return raw
+        .map((item) => sanitizeUrl(item))
+        .filter(Boolean)
+        .slice(0, 6);
+    }
+    case "alignment": {
+      if (typeof raw === "string") {
+        const clean = raw.trim().toLowerCase();
+        return VALID_ALIGNMENTS.has(clean) ? clean : (schema.default ?? "start");
+      }
+      if (isPlainObject(raw)) {
+        const out: { desktop?: string; mobile?: string } = {};
+        if (typeof raw.desktop === "string" && VALID_ALIGNMENTS.has(raw.desktop)) {
+          out.desktop = raw.desktop;
+        }
+        if (typeof raw.mobile === "string" && VALID_ALIGNMENTS.has(raw.mobile)) {
+          out.mobile = raw.mobile;
+        }
+        return Object.keys(out).length > 0 ? out : (schema.default ?? "start");
+      }
+      return schema.default ?? "start";
+    }
     case "checkbox":
       return Boolean(raw);
     case "range": {
@@ -314,6 +342,285 @@ function sanitizeSafeColor(raw: unknown): string | undefined {
     return cleaned;
   }
   return undefined;
+}
+
+function sanitizeSafeLength(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw.trim().slice(0, 24);
+  if (
+    /^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(cleaned) ||
+    cleaned === "0" ||
+    cleaned === "9999px"
+  ) {
+    return cleaned;
+  }
+  return undefined;
+}
+
+const MAX_OS2_NODES_PER_SECTION = 48;
+const VALID_TEXT_TRANSFORMS = new Set(["none", "uppercase", "lowercase", "capitalize"]);
+const VALID_CANVAS_ALIGNS = new Set(["left", "center", "right", "justify"]);
+const VALID_TEXT_FORMATS = new Set(["bold", "italic", "underline"]);
+const VALID_BG_ANIMATIONS = new Set(["none", "crossfade", "ken-burns"]);
+
+function sanitizeBreakpointMap<T>(
+  rawMap: unknown,
+  transform: (val: unknown) => T | undefined,
+): Record<string, { desktop?: T; mobile?: T }> | undefined {
+  if (!isPlainObject(rawMap)) return undefined;
+  const out: Record<string, { desktop?: T; mobile?: T }> = {};
+  let count = 0;
+  for (const [nodeId, bpObj] of Object.entries(rawMap)) {
+    if (count >= MAX_OS2_NODES_PER_SECTION) break;
+    if (!nodeId || typeof nodeId !== "string" || !isPlainObject(bpObj)) continue;
+    const entry: { desktop?: T; mobile?: T } = {};
+    if (bpObj.desktop !== undefined) {
+      const val = transform(bpObj.desktop);
+      if (val !== undefined) entry.desktop = val;
+    }
+    if (bpObj.mobile !== undefined) {
+      const val = transform(bpObj.mobile);
+      if (val !== undefined) entry.mobile = val;
+    }
+    if (entry.desktop !== undefined || entry.mobile !== undefined) {
+      out[nodeId.slice(0, 120)] = entry;
+      count += 1;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeFlatNodeMap<T>(
+  rawMap: unknown,
+  transform: (val: unknown) => T | undefined,
+): Record<string, T> | undefined {
+  if (!isPlainObject(rawMap)) return undefined;
+  const out: Record<string, T> = {};
+  let count = 0;
+  for (const [nodeId, val] of Object.entries(rawMap)) {
+    if (count >= MAX_OS2_NODES_PER_SECTION) break;
+    if (!nodeId || typeof nodeId !== "string") continue;
+    const clean = transform(val);
+    if (clean !== undefined) {
+      out[nodeId.slice(0, 120)] = clean;
+      count += 1;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function clampFinite(raw: unknown, min: number, max: number, round = false): number | undefined {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(num)) return undefined;
+  const clamped = Math.min(max, Math.max(min, num));
+  return round ? Math.round(clamped) : clamped;
+}
+
+function sanitizeIconStyleEntry(raw: unknown): OS2IconNodeStyle | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const out: OS2IconNodeStyle = {};
+  if (typeof raw.name === "string") {
+    const clean = raw.name.trim().toLowerCase().slice(0, 48);
+    if (clean && /^[a-z0-9-]+$/.test(clean)) out.name = clean;
+  }
+  const color = sanitizeSafeColor(raw.color);
+  if (color) out.color = color;
+  const bg = sanitizeSafeColor(raw.backgroundColor);
+  if (bg) out.backgroundColor = bg;
+  const borderColor = sanitizeSafeColor(raw.borderColor);
+  if (borderColor) out.borderColor = borderColor;
+  const borderWidth = sanitizeSafeLength(raw.borderWidth);
+  if (borderWidth) out.borderWidth = borderWidth;
+  const borderRadius = sanitizeSafeLength(raw.borderRadius);
+  if (borderRadius) out.borderRadius = borderRadius;
+  if (isPlainObject(raw.size)) {
+    const sizeOut: { desktop?: number; mobile?: number } = {};
+    const dSize = clampFinite(raw.size.desktop, 8, 256, true);
+    const mSize = clampFinite(raw.size.mobile, 8, 256, true);
+    if (dSize !== undefined) sizeOut.desktop = dSize;
+    if (mSize !== undefined) sizeOut.mobile = mSize;
+    if (sizeOut.desktop !== undefined || sizeOut.mobile !== undefined) {
+      out.size = sizeOut;
+    }
+  }
+  const padding = clampFinite(raw.padding, 0, 64, true);
+  if (padding !== undefined) out.padding = padding;
+  const rotation = clampFinite(raw.rotation, -360, 360, true);
+  if (rotation !== undefined) out.rotation = rotation;
+  const opacity = clampFinite(raw.opacity, 0, 1);
+  if (opacity !== undefined) out.opacity = opacity;
+  if (raw.position === "left" || raw.position === "right") {
+    out.position = raw.position;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+export function sanitizeOS2CanvasLayoutOverlay(
+  raw: unknown,
+): OS2CanvasLayoutOverlay | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const out: OS2CanvasLayoutOverlay = {};
+
+  const content = sanitizeFlatNodeMap(raw.content, (v) =>
+    typeof v === "string" ? v.slice(0, 4000) : undefined,
+  );
+  if (content) out.content = content;
+
+  const mobileContent = sanitizeFlatNodeMap(raw.mobileContent, (v) =>
+    typeof v === "string" ? v.slice(0, 4000) : undefined,
+  );
+  if (mobileContent) out.mobileContent = mobileContent;
+
+  const fontFamily = sanitizeFlatNodeMap(raw.fontFamily, (v) => {
+    if (typeof v !== "string") return undefined;
+    const clean = v.replace(/[;{}<>]/g, "").trim().slice(0, 120);
+    return clean || undefined;
+  });
+  if (fontFamily) out.fontFamily = fontFamily;
+
+  const fontSize = sanitizeBreakpointMap(raw.fontSize, (v) =>
+    clampFinite(v, 8, 160, true),
+  );
+  if (fontSize) out.fontSize = fontSize;
+
+  const textTransform = sanitizeBreakpointMap(raw.textTransform, (v) =>
+    typeof v === "string" && VALID_TEXT_TRANSFORMS.has(v)
+      ? (v as "none" | "uppercase" | "lowercase" | "capitalize")
+      : undefined,
+  );
+  if (textTransform) out.textTransform = textTransform;
+
+  const textAlign = sanitizeBreakpointMap(raw.textAlign, (v) =>
+    typeof v === "string" && VALID_CANVAS_ALIGNS.has(v)
+      ? (v as "left" | "center" | "right" | "justify")
+      : undefined,
+  );
+  if (textAlign) out.textAlign = textAlign;
+
+  const textFormats = sanitizeFlatNodeMap(raw.textFormats, (v) => {
+    if (!Array.isArray(v)) return undefined;
+    return v.filter(
+      (f): f is string => typeof f === "string" && VALID_TEXT_FORMATS.has(f),
+    );
+  });
+  if (textFormats) out.textFormats = textFormats;
+
+  const lineHeight = sanitizeBreakpointMap(raw.lineHeight, (v) =>
+    clampFinite(v, 0.6, 4),
+  );
+  if (lineHeight) out.lineHeight = lineHeight;
+
+  const letterSpacing = sanitizeBreakpointMap(raw.letterSpacing, (v) =>
+    clampFinite(v, -10, 40),
+  );
+  if (letterSpacing) out.letterSpacing = letterSpacing;
+
+  const textColor = sanitizeFlatNodeMap(raw.textColor, sanitizeSafeColor);
+  if (textColor) out.textColor = textColor;
+
+  const buttonBackgrounds = sanitizeFlatNodeMap(raw.buttonBackgrounds, sanitizeSafeColor);
+  if (buttonBackgrounds) out.buttonBackgrounds = buttonBackgrounds;
+
+  const buttonBorderWidths = sanitizeFlatNodeMap(raw.buttonBorderWidths, sanitizeSafeLength);
+  if (buttonBorderWidths) out.buttonBorderWidths = buttonBorderWidths;
+
+  const buttonBorderColors = sanitizeFlatNodeMap(raw.buttonBorderColors, sanitizeSafeColor);
+  if (buttonBorderColors) out.buttonBorderColors = buttonBorderColors;
+
+  const buttonRadii = sanitizeFlatNodeMap(raw.buttonRadii, sanitizeSafeLength);
+  if (buttonRadii) out.buttonRadii = buttonRadii;
+
+  const buttonLinks = sanitizeFlatNodeMap(raw.buttonLinks, (v) => {
+    const clean = sanitizeUrl(v);
+    return clean || undefined;
+  });
+  if (buttonLinks) out.buttonLinks = buttonLinks;
+
+  const iconProps = sanitizeFlatNodeMap(raw.iconProps, sanitizeIconStyleEntry);
+  if (iconProps) out.iconProps = iconProps;
+
+  const positions = sanitizeBreakpointMap(raw.positions, (v) => {
+    if (!isPlainObject(v)) return undefined;
+    const x = clampFinite(v.x, -4000, 4000, true);
+    const y = clampFinite(v.y, -4000, 4000, true);
+    if (x === undefined && y === undefined) return undefined;
+    return { x: x ?? 0, y: y ?? 0 };
+  });
+  if (positions) out.positions = positions;
+
+  const sizes = sanitizeBreakpointMap(raw.sizes, (v) => {
+    if (!isPlainObject(v)) return undefined;
+    const width = clampFinite(v.width, 12, 3000, true);
+    const height = clampFinite(v.height, 12, 3000, true);
+    const fontScale = clampFinite(v.fontScale, 0.25, 4) ?? 1;
+    return {
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {}),
+      fontScale,
+    };
+  });
+  if (sizes) out.sizes = sizes;
+
+  const zIndex = sanitizeFlatNodeMap(raw.zIndex, (v) =>
+    clampFinite(v, -10, 200, true),
+  );
+  if (zIndex) out.zIndex = zIndex;
+
+  const isHidden = sanitizeFlatNodeMap(raw.isHidden, (v) =>
+    typeof v === "boolean" ? v : undefined,
+  );
+  if (isHidden) out.isHidden = isHidden;
+
+  if (isPlainObject(raw.subSections)) {
+    const subOut: Record<string, Record<string, unknown>> = {};
+    let subCount = 0;
+    for (const [subId, subRaw] of Object.entries(raw.subSections)) {
+      if (subCount >= 12) break;
+      if (!subId || typeof subId !== "string" || !isPlainObject(subRaw)) continue;
+      const subClean: Record<string, unknown> = {};
+      if (Array.isArray(subRaw.backgroundImages)) {
+        const imgs = subRaw.backgroundImages
+          .map((u) => sanitizeUrl(u))
+          .filter(Boolean)
+          .slice(0, 5);
+        subClean.backgroundImages = imgs;
+      }
+      if (typeof subRaw.backgroundImage === "string") {
+        const bgImg = sanitizeUrl(subRaw.backgroundImage);
+        if (bgImg) subClean.backgroundImage = bgImg;
+      }
+      if (
+        typeof subRaw.backgroundAnimation === "string" &&
+        VALID_BG_ANIMATIONS.has(subRaw.backgroundAnimation)
+      ) {
+        subClean.backgroundAnimation = subRaw.backgroundAnimation;
+      }
+      if (typeof subRaw.overlayStyle === "string") {
+        const ov = subRaw.overlayStyle.trim().slice(0, 40);
+        if (ov) subClean.overlayStyle = ov;
+      }
+      if (subRaw.overlayOpacity !== undefined) {
+        const op = clampFinite(subRaw.overlayOpacity, 0, 100, true);
+        if (op !== undefined) subClean.overlayOpacity = op;
+      }
+      if (typeof subRaw.href === "string") {
+        const href = sanitizeUrl(subRaw.href);
+        if (href) subClean.href = href;
+      }
+      if (typeof subRaw.hidden === "boolean") {
+        subClean.hidden = subRaw.hidden;
+      }
+      if (Object.keys(subClean).length > 0) {
+        subOut[subId.slice(0, 120)] = subClean;
+        subCount += 1;
+      }
+    }
+    if (Object.keys(subOut).length > 0) {
+      out.subSections = subOut;
+    }
+  }
+
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function sanitizeSafeRadius(raw: unknown): string | undefined {
@@ -503,6 +810,8 @@ function validateOS2Container(
       }
     }
 
+    const cleanedCanvas = sanitizeOS2CanvasLayoutOverlay(rawSection.canvas);
+
     cleanedSections[rawId] = {
       type: sectionSchema.type,
       ...(typeof rawSection.disabled === "boolean"
@@ -511,6 +820,7 @@ function validateOS2Container(
       settings: cleanedSettings,
       ...(cleanedBlocks ? { blocks: cleanedBlocks } : {}),
       ...(cleanedBlockOrder ? { blockOrder: cleanedBlockOrder } : {}),
+      ...(cleanedCanvas ? { canvas: cleanedCanvas } : {}),
     };
     cleanedOrder.push(rawId);
     seenIds.add(rawId);

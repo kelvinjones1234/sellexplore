@@ -29,6 +29,7 @@ interface SectionFrameProps {
   removable?: boolean;
   duplicatable?: boolean;
   reorderable?: boolean;
+  floatingOverlay?: boolean;
   children: React.ReactNode;
 }
 
@@ -43,11 +44,13 @@ export function SectionFrame({
   removable = true,
   duplicatable = true,
   reorderable = true,
+  floatingOverlay = false,
   children,
 }: SectionFrameProps) {
   const {
     isDesignMode,
     elementSelectorMode,
+    canvasVisualScale = 1,
     selectedTarget,
     hoveredTarget,
     onSelectTarget,
@@ -62,11 +65,16 @@ export function SectionFrame({
     onDropMediaOnSection,
   } = useOS2Editor();
 
+  const invScale = 1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
+
   const [dropEdge, setDropEdge] = useState<"top" | "bottom" | "media" | null>(
     null,
   );
 
-  if (!isDesignMode) {
+  if (!isDesignMode || (floatingOverlay && !disabled)) {
+    if (floatingOverlay && isDesignMode) {
+      return <>{children}</>;
+    }
     return (
       <div
         data-section-id={sectionId}
@@ -165,6 +173,41 @@ export function SectionFrame({
     }
   };
 
+  if (disabled) {
+    return (
+      <div
+        data-os2-section={`${scope}:${sectionId}`}
+        data-section-id={sectionId}
+        data-section-type={sectionType}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectTarget?.({ scope, sectionId });
+        }}
+        className={`relative w-full py-3 px-4 border-y border-dashed flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+          isSelected
+            ? "border-[#BC5633] bg-[#faf0ec]"
+            : "border-[var(--dash-border-strong,#d6d3cd)] bg-[var(--dash-surface-subtle,#f6f4f0)]"
+        }`}
+      >
+        <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--dash-ink-tertiary,#6b6661)]">
+          <EyeOffIcon className="w-4 h-4" strokeWidth={1.6} />
+          <span>{label} (hidden)</span>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleSectionDisabled?.(scope, sectionId);
+          }}
+          className="px-3 py-1 rounded-full bg-[var(--dash-surface,#ffffff)] border border-[var(--dash-border-strong,#d6d3cd)] text-[12px] font-medium text-[var(--dash-ink,#0f0e0d)] hover:border-[#BC5633] hover:text-[#BC5633] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+          <span>Show section</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       data-os2-section={`${scope}:${sectionId}`}
@@ -179,9 +222,7 @@ export function SectionFrame({
         e.stopPropagation();
         onSelectTarget?.({ scope, sectionId });
       }}
-      className={`group/os2sec relative w-full @container transition-[opacity] duration-150 ${
-        disabled ? "opacity-45" : ""
-      }`}
+      className="group/os2sec group/section relative w-full @container"
     >
       {/* Drag-and-drop insertion indicators */}
       {dropEdge === "top" ? (
@@ -203,25 +244,31 @@ export function SectionFrame({
         />
       ) : null}
 
-      {/* Selection & Hover Chrome */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 z-20 transition-[box-shadow] duration-150 ${
-          isSelected
-            ? "ring-2 ring-inset ring-[var(--dash-brand,#BC5633)]"
-            : isChildSelected
-              ? "ring-1 ring-inset ring-[var(--dash-brand,#BC5633)]/60"
-              : isHovered
-                ? "ring-1 ring-inset ring-[var(--dash-brand,#BC5633)]/50"
-                : elementSelectorMode
-                  ? "outline outline-1 outline-dashed outline-[#BC5633]/35 -outline-offset-1"
-                  : ""
-        }`}
-      />
+      {/* Zoom-invariant selection & hover outline (matches 87c143b CanvasSectionWrapper) */}
+      {(isSelected || isHovered || isChildSelected || elementSelectorMode) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 transition-[box-shadow] duration-150"
+          style={{
+            boxShadow: isSelected
+              ? `inset 0 0 0 ${Math.max(1.5, 2 * invScale)}px #BC5633`
+              : isChildSelected
+                ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px rgba(188, 86, 51, 0.55)`
+                : isHovered
+                  ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px rgba(188, 86, 51, 0.45)`
+                  : `inset 0 0 0 ${Math.max(1, invScale)}px rgba(188, 86, 51, 0.3)`,
+          }}
+        />
+      )}
 
+      {/* Floating Section Pill (top-left, zoom-invariant) */}
       {(isSelected || isHovered || elementSelectorMode) && (
-        <div className="absolute top-2 left-2 right-2 z-30 flex items-center justify-between pointer-events-none">
-          <div
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{ transform: `scale(${invScale})` }}
+          className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm"
+        >
+          <span
             draggable={reorderable}
             onDragStart={(e) => {
               const activeEl = document.activeElement as HTMLElement | null;
@@ -241,48 +288,40 @@ export function SectionFrame({
                 JSON.stringify({ scope, sectionId, index }),
               );
             }}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium shadow-sm ${
-              isSelected || isHovered
-                ? "bg-[#0F0E0D] text-white"
-                : "bg-white/90 text-[#0F0E0D] border border-black/15"
-            } ${reorderable ? "cursor-grab active:cursor-grabbing" : ""}`}
+            className={`inline-flex items-center gap-1 text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap ${
+              reorderable ? "cursor-grab active:cursor-grabbing" : ""
+            }`}
             title={reorderable ? "Drag to reorder section" : label}
           >
-            {reorderable && (isSelected || isHovered) ? (
+            {reorderable ? (
               <MoveIcon className="w-3 h-3 opacity-75 shrink-0" />
             ) : null}
             <span>{label}</span>
-            {disabled ? (
-              <span className="opacity-65 font-normal">(Hidden)</span>
-            ) : null}
-          </div>
+          </span>
 
-          {isSelected && (
-            <div
-              className="pointer-events-auto inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white border border-black/15 shadow-sm text-[#0F0E0D]"
-              onClick={(e) => e.stopPropagation()}
-            >
+          {(isSelected || isHovered) && (
+            <div className="flex items-center gap-0.5 ml-1 pl-1 border-l border-white/20">
               {reorderable && (
                 <>
                   <button
                     type="button"
-                    disabled={index === 0}
+                    disabled={index <= 0}
                     onClick={() => onMoveSection?.(scope, sectionId, -1)}
-                    title="Move up"
+                    title="Move section up"
                     aria-label={`Move ${label} up`}
-                    className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/5 disabled:opacity-30 cursor-pointer"
+                    className="p-0.5 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
                   >
-                    <ChevronDownIcon className="w-3.5 h-3.5 rotate-180" />
+                    <ChevronDownIcon className="w-3 h-3 rotate-180" />
                   </button>
                   <button
                     type="button"
                     disabled={index >= totalCount - 1}
                     onClick={() => onMoveSection?.(scope, sectionId, 1)}
-                    title="Move down"
+                    title="Move section down"
                     aria-label={`Move ${label} down`}
-                    className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/5 disabled:opacity-30 cursor-pointer"
+                    className="p-0.5 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
                   >
-                    <ChevronDownIcon className="w-3.5 h-3.5" />
+                    <ChevronDownIcon className="w-3 h-3" />
                   </button>
                 </>
               )}
@@ -292,23 +331,19 @@ export function SectionFrame({
                   onClick={() => onDuplicateSection(scope, sectionId)}
                   title="Duplicate section"
                   aria-label={`Duplicate ${label}`}
-                  className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/5 cursor-pointer"
+                  className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
                 >
-                  <CopyIcon className="w-3.5 h-3.5" />
+                  <CopyIcon className="w-3 h-3" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => onToggleSectionDisabled?.(scope, sectionId)}
-                title={disabled ? "Show section" : "Hide section"}
-                aria-label={disabled ? `Show ${label}` : `Hide ${label}`}
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center hover:bg-black/5 cursor-pointer"
+                title="Hide section"
+                aria-label={`Hide ${label}`}
+                className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
               >
-                {disabled ? (
-                  <EyeOffIcon className="w-3.5 h-3.5" />
-                ) : (
-                  <EyeIcon className="w-3.5 h-3.5" />
-                )}
+                <EyeOffIcon className="w-3 h-3" />
               </button>
               {removable && totalCount > 1 && (
                 <button
@@ -316,9 +351,9 @@ export function SectionFrame({
                   onClick={() => onDeleteSection?.(scope, sectionId)}
                   title="Remove section"
                   aria-label={`Remove ${label}`}
-                  className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#B91C1C] hover:bg-[#FEE2E2] cursor-pointer"
+                  className="p-0.5 rounded text-red-300 hover:bg-red-500/25 cursor-pointer"
                 >
-                  <Trash2Icon className="w-3.5 h-3.5" />
+                  <Trash2Icon className="w-3 h-3" />
                 </button>
               )}
             </div>
@@ -330,7 +365,8 @@ export function SectionFrame({
 
       {isSelected && scope === "page" && onOpenInsertModal && (
         <div
-          className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-30"
+          className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-40 origin-center"
+          style={{ transform: `translateX(-50%) scale(${invScale})` }}
           onClick={(e) => e.stopPropagation()}
         >
           <button

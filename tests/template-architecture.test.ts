@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
+  collectOS2GoogleFonts,
   deriveGoogleFontsFromBrand,
   getAllTemplateManifests,
   getTemplateManifest,
@@ -17,7 +18,13 @@ import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   adaptLegacyV1FooterGroupToOS2,
   adaptLegacyV1PageToOS2,
+  isValidOS2Container,
 } from "@/src/lib/os2-legacy-adapter";
+import {
+  cloneOS2SectionWithNewId,
+  packFlatSlicesIntoOS2Containers,
+  projectOS2PageIntoFlatSlices,
+} from "@/src/builder/os2/os2-store-bridge";
 import { hasActiveProTemplatePlan } from "@/src/lib/template-access";
 import {
   buildDefaultSectionInstance,
@@ -177,7 +184,11 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
 
       const defaultHero = buildDefaultSectionInstance(manifest.os2Sections["hero-banner"]);
       assert.equal(defaultHero.type, "hero-banner");
-      assert.ok(Array.isArray(defaultHero.blockOrder) && defaultHero.blockOrder.length > 0);
+      if (slug === "atelier-dawn") {
+        assert.ok(Array.isArray(defaultHero.blockOrder) && defaultHero.blockOrder.length > 0);
+      } else {
+        assert.ok((manifest.os2Sections["hero-banner"].editableNodes?.length ?? 0) > 0);
+      }
 
       const pageValidation = validateOS2PageTemplate(
         {
@@ -271,9 +282,95 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
     }
   });
 
-  it("losslessly adapts legacy Classic v1 page & footer payloads onto Modern Marketplace OS 2.0 schemas", () => {
+  it("preserves and sanitizes canvas overlays, image_list/alignment settings, and section.canvas Google Fonts", () => {
     const manifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
     assert.ok(isOS2Manifest(manifest));
+
+    const homeChecked = validateOS2PageTemplate(
+      {
+        sections: {
+          "hero-1": {
+            type: "hero-banner",
+            settings: {
+              backgroundImages: [
+                "https://cdn.example.com/a.jpg",
+                "javascript:alert(1)",
+                "https://cdn.example.com/b.jpg",
+              ],
+              position: { desktop: "center", mobile: "left" },
+            },
+            canvas: {
+              content: { "hero-1-headline": "Crafted Essentials" },
+              fontFamily: { "hero-1-headline": "'Merriweather', serif" },
+              positions: { "hero-1-headline": { desktop: { x: 48, y: 96 } } },
+              sizes: { "hero-1-headline": { desktop: { width: 520, height: 110 } } },
+              buttonLinks: {
+                "hero-1-button-1": "/categories/featured",
+                "hero-1-button-bad": "javascript:alert(9)",
+              },
+              iconProps: {
+                "hero-1-badge-icon": { name: "sparkles", size: { desktop: 24 } },
+              },
+              subSections: {
+                "items-group-all": { backgroundImage: "https://cdn.example.com/sub.jpg" },
+              },
+            },
+          },
+        },
+        order: ["hero-1"],
+      },
+      manifest,
+    );
+
+    assert.equal(homeChecked.ok, true);
+    const hero = homeChecked.value?.sections["hero-1"];
+    assert.ok(hero);
+    assert.deepEqual(hero.settings.backgroundImages, [
+      "https://cdn.example.com/a.jpg",
+      "https://cdn.example.com/b.jpg",
+    ]);
+    assert.deepEqual(hero.settings.position, {
+      desktop: "center",
+      mobile: "left",
+    });
+    assert.equal(hero.canvas?.content?.["hero-1-headline"], "Crafted Essentials");
+    assert.equal(hero.canvas?.positions?.["hero-1-headline"]?.desktop?.x, 48);
+    assert.equal(hero.canvas?.sizes?.["hero-1-headline"]?.desktop?.width, 520);
+    assert.equal(hero.canvas?.buttonLinks?.["hero-1-button-1"], "/categories/featured");
+    assert.equal("hero-1-button-bad" in (hero.canvas?.buttonLinks ?? {}), false);
+    assert.equal(hero.canvas?.iconProps?.["hero-1-badge-icon"]?.name, "sparkles");
+    assert.equal(
+      hero.canvas?.subSections?.["items-group-all"]?.backgroundImage,
+      "https://cdn.example.com/sub.jpg",
+    );
+
+    const collectedFonts = collectOS2GoogleFonts(
+      { headingFont: "Inter, sans-serif", bodyFont: "Inter, sans-serif" },
+      [homeChecked.value],
+      manifest.googleFonts,
+    );
+    assert.ok(
+      collectedFonts.some((f) => f.includes("Merriweather")),
+      "Expected Merriweather from section.canvas.fontFamily in collected Google Fonts",
+    );
+  });
+
+  it("losslessly adapts legacy 87c143b Classic v1 payloads onto default-template OS 2.0 and atelier-dawn, and rejects stale intermediate shapes", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    const atelierManifest = getTemplateManifest("atelier-dawn");
+    assert.ok(isOS2Manifest(defaultManifest));
+    assert.ok(isOS2Manifest(atelierManifest));
+
+    // Stale intermediate default-template shapes are rejected so DB rows auto-adapt cleanly
+    const staleIntermediateHome = {
+      sections: {
+        "recent-1": { type: "recent-products", settings: {} },
+        "hot-deals-1": { type: "hot-deals", settings: {} },
+        "bento-1": { type: "editorial-bento", settings: {} },
+      },
+      order: ["recent-1", "hot-deals-1", "bento-1"],
+    };
+    assert.equal(isValidOS2Container(staleIntermediateHome, defaultManifest), false);
 
     const legacyHome = {
       content: {
@@ -285,12 +382,18 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       buttonLinks: {
         "hero-1-button-1": "/categories/home",
       },
+      positions: {
+        "hero-1-headline": { desktop: { x: 120, y: 180 } },
+      },
       sectionProps: {
         "hero-1": {
           backgroundImage: "https://example.com/hero.jpg",
           position: "center",
           overlayStyle: "classic-noir",
           overlayOpacity: 40,
+        },
+        "items-group-featured": {
+          backgroundImage: "https://example.com/featured-card.jpg",
         },
         "categories-1": { hidden: true },
         "featured-1": { columns: 3, showHotDeals: false },
@@ -301,33 +404,68 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       },
     };
 
-    const adaptedHome = adaptLegacyV1PageToOS2(legacyHome, "home", manifest);
-    const homeCheck = validateOS2PageTemplate(adaptedHome, manifest);
-    assert.equal(homeCheck.ok, true);
-    assert.equal(adaptedHome.sections["hero-1"].settings.backgroundImage, "https://example.com/hero.jpg");
-    assert.equal(adaptedHome.sections["hero-1"].settings.alignment, "center");
-    assert.equal(adaptedHome.sections["hero-1"].settings.overlayStyle, "dark-vignette");
-    assert.equal(adaptedHome.sections["hero-1"].blocks?.headline.settings.text, "Artisan Home Goods");
-    assert.equal(adaptedHome.sections["hero-1"].blocks?.cta1.settings.label, "Explore Now");
-    assert.equal(adaptedHome.sections["hero-1"].blocks?.cta1.settings.href, "/categories/home");
-    assert.equal(adaptedHome.sections["categories-1"].disabled, true);
-    assert.equal(adaptedHome.sections["featured-1"].settings.columns, 3);
-    assert.equal(adaptedHome.sections["hot-deals-1"].disabled, true);
-    assert.deepEqual(adaptedHome.order, [
-      "hero-1",
-      "categories-1",
-      "recent-1",
-      "featured-1",
-      "hot-deals-1",
-      "bento-1",
-    ]);
+    // 1. Default template (87c143b restored OS 2.0) preserves exact sections, nodes & subSections
+    const defaultHome = adaptLegacyV1PageToOS2(legacyHome, "home", defaultManifest);
+    const defaultHomeCheck = validateOS2PageTemplate(defaultHome, defaultManifest);
+    assert.equal(defaultHomeCheck.ok, true);
+    assert.deepEqual(defaultHome.order, ["hero-1", "categories-1", "featured-1", "items-group"]);
+    assert.equal(defaultHome.sections["hero-1"].canvas?.content?.["hero-1-headline"], "Artisan Home Goods");
+    assert.equal(defaultHome.sections["hero-1"].canvas?.buttonLinks?.["hero-1-button-1"], "/categories/home");
+    assert.equal(defaultHome.sections["hero-1"].canvas?.positions?.["hero-1-headline"]?.desktop?.x, 120);
+    assert.equal(defaultHome.sections["hero-1"].settings.backgroundImage, "https://example.com/hero.jpg");
+    assert.equal(defaultHome.sections["categories-1"].disabled, true);
+    assert.equal(
+      defaultHome.sections["items-group"].canvas?.subSections?.["items-group-featured"]?.backgroundImage,
+      "https://example.com/featured-card.jpg",
+    );
 
-    const adaptedFooter = adaptLegacyV1FooterGroupToOS2(null, legacyHome, manifest);
-    const footerCheck = validateOS2SectionGroup(adaptedFooter, manifest, "footer");
+    const defaultFooter = adaptLegacyV1FooterGroupToOS2(null, legacyHome, defaultManifest);
+    assert.equal(validateOS2SectionGroup(defaultFooter, defaultManifest, "footer").ok, true);
+    assert.equal(defaultFooter.sections["footer-1"].settings.copyrightText, "Studio Rights.");
+
+    const defaultAbout = adaptLegacyV1PageToOS2(
+      {
+        content: {
+          "about-1-title": "Our Heritage",
+          "about-1-offer-title": "Bespoke Curation",
+        },
+        sectionProps: {
+          "about-gallery-0": { backgroundImage: "https://example.com/g0.jpg" },
+        },
+      },
+      "about",
+      defaultManifest,
+    );
+    assert.equal(validateOS2PageTemplate(defaultAbout, defaultManifest).ok, true);
+    assert.equal(defaultAbout.sections["about-1"].canvas?.content?.["about-1-title"], "Our Heritage");
+    assert.equal(
+      defaultAbout.sections["about-offer"].canvas?.content?.["about-1-offer-title"],
+      "Bespoke Curation",
+    );
+    assert.equal(
+      defaultAbout.sections["about-gallery"].canvas?.subSections?.["about-gallery-0"]?.backgroundImage,
+      "https://example.com/g0.jpg",
+    );
+
+    // 2. Block-driven Modern Marketplace (atelier-dawn) carries over legacy Classic v1 layouts seamlessly
+    const atelierHome = adaptLegacyV1PageToOS2(legacyHome, "home", atelierManifest);
+    const atelierHomeCheck = validateOS2PageTemplate(atelierHome, atelierManifest);
+    assert.equal(atelierHomeCheck.ok, true);
+    assert.equal(atelierHome.sections["hero-main"].settings.backgroundImage, "https://example.com/hero.jpg");
+    assert.equal(atelierHome.sections["hero-main"].settings.alignment, "center");
+    assert.equal(atelierHome.sections["hero-main"].settings.overlayOpacity, 40);
+    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-heading"].settings.text, "Artisan Home Goods");
+    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-text"].settings.text, "Crafted in Lagos.");
+    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-buttons"].settings.primaryLabel, "Explore Now");
+    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-buttons"].settings.primaryHref, "/categories/home");
+    assert.equal(atelierHome.sections["featured-main"].settings.columns, "3");
+
+    const adaptedFooter = adaptLegacyV1FooterGroupToOS2(null, legacyHome, atelierManifest);
+    const footerCheck = validateOS2SectionGroup(adaptedFooter, atelierManifest, "footer");
     assert.equal(footerCheck.ok, true);
-    assert.equal(adaptedFooter.sections["ftr-main"].settings.description, "Lagos flagship retail studio.");
-    assert.equal(adaptedFooter.sections["ftr-main"].settings.showContact, false);
-    assert.equal(adaptedFooter.sections["ftr-main"].settings.copyrightText, "Studio Rights.");
+    assert.equal(adaptedFooter.sections["footer-1"].settings.description, "Lagos flagship retail studio.");
+    assert.equal(adaptedFooter.sections["footer-1"].settings.showContact, false);
+    assert.equal(adaptedFooter.sections["footer-1"].settings.copyrightText, "Studio Rights.");
 
     const adaptedAbout = adaptLegacyV1PageToOS2(
       {
@@ -335,16 +473,163 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
         sectionProps: { "about-gallery": { columns: 4 } },
       },
       "about",
-      manifest,
+      atelierManifest,
     );
-    const aboutCheck = validateOS2PageTemplate(adaptedAbout, manifest);
-    assert.equal(aboutCheck.ok, true);
-    assert.equal(adaptedAbout.sections["about-main"].settings.title, "Our Heritage");
-    assert.equal(adaptedAbout.sections["about-main"].settings.galleryColumns, 4);
+    const aboutPageCheck = validateOS2PageTemplate(adaptedAbout, atelierManifest);
+    assert.equal(aboutPageCheck.ok, true);
+    assert.equal(adaptedAbout.sections["about-core"].settings.heading, "Our Heritage");
 
     // Already-valid OS 2.0 containers pass through unchanged
-    const passthrough = adaptLegacyV1PageToOS2(manifest.defaultPageTemplates.home, "home", manifest);
-    assert.deepEqual(passthrough, manifest.defaultPageTemplates.home);
+    const passthrough = adaptLegacyV1PageToOS2(
+      defaultManifest.defaultPageTemplates.home,
+      "home",
+      defaultManifest,
+    );
+    assert.deepEqual(passthrough, defaultManifest.defaultPageTemplates.home);
+  });
+
+  it("round-trips projectOS2PageIntoFlatSlices <-> packFlatSlicesIntoOS2Containers across about-offer, items-group sub-sections, and cloned sections", () => {
+    const manifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.ok(isOS2Manifest(manifest));
+
+    // Seed About page with about-offer content & items-group + cloned hero on Home
+    const baseHero = manifest.defaultPageTemplates.home.sections["hero-1"];
+    const clonedHero = cloneOS2SectionWithNewId(
+      {
+        ...baseHero,
+        canvas: {
+          content: { "hero-1-headline": "Original Headline" },
+          positions: { "hero-1-headline": { desktop: { x: 40, y: 80 } } },
+        },
+      },
+      "hero-1",
+      "hero_2",
+    );
+    assert.equal(clonedHero.canvas?.content?.["hero_2-headline"], "Original Headline");
+    assert.equal(clonedHero.canvas?.positions?.["hero_2-headline"]?.desktop?.x, 40);
+
+    const seededAbout = JSON.parse(JSON.stringify(manifest.defaultPageTemplates.about));
+    seededAbout.sections["about-offer"].canvas = {
+      content: { "about-1-offer-title": "Custom Value Prop" },
+    };
+
+    const aboutSlices = projectOS2PageIntoFlatSlices(
+      manifest.defaultHeaderGroup,
+      seededAbout,
+      manifest.defaultFooterGroup,
+      "about",
+    );
+    assert.equal(aboutSlices.content["about-1-offer-title"], "Custom Value Prop");
+
+    const packedAbout = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: DEFAULT_TEMPLATE_ID,
+        activePageKey: "about",
+        globalBrand: manifest.brandDefaults,
+        navigation: [{ label: "Home", href: "/" }],
+        os2SettingsData: { ...manifest.brandDefaults },
+        os2HeaderGroup: manifest.defaultHeaderGroup,
+        os2FooterGroup: manifest.defaultFooterGroup,
+        os2PagesByKey: {
+          about: {
+            pageKey: "about",
+            route: "/about",
+            title: "About Us",
+            isCustom: false,
+            isPublished: true,
+            templateJson: seededAbout,
+          },
+        },
+        ...aboutSlices,
+        content: {
+          ...aboutSlices.content,
+          "about-1-offer-title": "Updated Value Prop",
+        },
+      },
+      manifest,
+    );
+    assert.equal(
+      packedAbout.activePageTemplate.sections["about-offer"]?.canvas?.content?.[
+        "about-1-offer-title"
+      ],
+      "Updated Value Prop",
+    );
+
+    // Home page round-trip with items-group sub-sections & cloned hero_2
+    const seededHome = JSON.parse(JSON.stringify(manifest.defaultPageTemplates.home));
+    seededHome.sections["hero_2"] = clonedHero;
+    seededHome.order.push("hero_2");
+    seededHome.sections["items-group"].canvas = {
+      subSections: {
+        "items-group-all": { backgroundImage: "https://example.com/all.jpg" },
+        "items-group-featured": { overlayStyle: "classic-noir" },
+        "items-group-recent": { backgroundImages: ["https://example.com/rec.jpg"] },
+      },
+    };
+
+    const homeSlices = projectOS2PageIntoFlatSlices(
+      manifest.defaultHeaderGroup,
+      seededHome,
+      manifest.defaultFooterGroup,
+      "home",
+    );
+    const packedHome = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: DEFAULT_TEMPLATE_ID,
+        activePageKey: "home",
+        globalBrand: manifest.brandDefaults,
+        navigation: [{ label: "Home", href: "/" }],
+        os2SettingsData: { ...manifest.brandDefaults },
+        os2HeaderGroup: manifest.defaultHeaderGroup,
+        os2FooterGroup: manifest.defaultFooterGroup,
+        os2PagesByKey: {
+          home: {
+            pageKey: "home",
+            route: "/",
+            title: "Home",
+            isCustom: false,
+            isPublished: true,
+            templateJson: seededHome,
+          },
+        },
+        ...homeSlices,
+        content: {
+          ...homeSlices.content,
+          "hero_2-headline": "Cloned Hero Updated",
+        },
+      },
+      manifest,
+    );
+    assert.equal(
+      packedHome.activePageTemplate.sections["hero_2"]?.canvas?.content?.[
+        "hero_2-headline"
+      ],
+      "Cloned Hero Updated",
+    );
+    assert.equal(
+      packedHome.activePageTemplate.sections["hero_2"]?.canvas?.positions?.[
+        "hero_2-headline"
+      ]?.desktop?.x,
+      40,
+    );
+    assert.equal(
+      packedHome.activePageTemplate.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-all"
+      ]?.backgroundImage,
+      "https://example.com/all.jpg",
+    );
+    assert.equal(
+      packedHome.activePageTemplate.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-featured"
+      ]?.overlayStyle,
+      "classic-noir",
+    );
+    assert.deepEqual(
+      packedHome.activePageTemplate.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-recent"
+      ]?.backgroundImages,
+      ["https://example.com/rec.jpg"],
+    );
   });
 
   it("resolves live catalog sources, preview fallbacks, detail conversions, and dynamic string tokens safely", () => {

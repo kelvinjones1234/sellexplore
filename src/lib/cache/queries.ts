@@ -10,15 +10,10 @@ import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { slugify } from "@/src/lib/slugify";
 import {
-  DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
-import type { GlobalBrandDefaults } from "@/src/templates/template.types";
-import {
-  normalizeBrandDefaults,
-  normalizeDefaultSections,
-} from "@/src/lib/templates/resolve-template";
+import { isOS2Manifest } from "@/src/templates/template.types";
 import type {
   AllStoresData,
   ExploreBannerItem,
@@ -47,17 +42,24 @@ export interface PublicStoreShell {
 }
 
 export interface PublicStorePageLayout {
+  pageKey?: string;
   route: string;
   name: string;
   layout: unknown;
+  isCustom?: boolean;
+  isPublished?: boolean;
   schemaVersion: number;
 }
 
 export interface PublicStoreDesign {
+  storeThemeId?: string | null;
   templateId: string | null;
+  engineVersion: 1 | 2;
   schemaVersion: number;
   globalTemplate: unknown;
   navigation: unknown;
+  headerGroup?: unknown;
+  footerGroup?: unknown;
   pages: PublicStorePageLayout[];
 }
 
@@ -104,14 +106,11 @@ export interface CachedPlatformTemplate {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
-  baseTemplateSlug: string;
   category: string;
   thumbnail: string;
   isPro: boolean;
   isNew: boolean;
-  brandDefaults: GlobalBrandDefaults | null;
-  defaultSections: Record<string, string[]> | null;
+  engineVersion: 1 | 2;
 }
 
 function resolveImageUrl(src: string | null | undefined): string | null {
@@ -187,6 +186,8 @@ export async function getCachedStoreShellBySlug(
 
 /**
  * Published theme, navigation, and page layouts for a store.
+ * Reads the active `PUBLISHED` StoreTheme first, gracefully falling back to
+ * legacy StoreConfiguration when a store has not yet been backfilled.
  * Excludes all `draft*` columns.
  */
 export async function getCachedStoreDesign(
@@ -195,6 +196,59 @@ export async function getCachedStoreDesign(
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.storeConfig(storeId), CACHE_TAGS.storePages(storeId));
+
+  const publishedTheme = await prisma.storeTheme.findFirst({
+    where: { storeId, status: "PUBLISHED" },
+    select: {
+      id: true,
+      templateSlug: true,
+      engineVersion: true,
+      schemaVersion: true,
+      settingsData: true,
+      navigation: true,
+      headerGroup: true,
+      footerGroup: true,
+      pages: {
+        where: { isPublished: true },
+        select: {
+          pageKey: true,
+          route: true,
+          title: true,
+          isCustom: true,
+          isPublished: true,
+          templateJson: true,
+          schemaVersion: true,
+        },
+      },
+    },
+  });
+
+  if (publishedTheme) {
+    const manifest = getTemplateManifest(publishedTheme.templateSlug);
+    return {
+      storeThemeId: publishedTheme.id,
+      templateId: publishedTheme.templateSlug,
+      engineVersion: isOS2Manifest(manifest)
+        ? 2
+        : publishedTheme.engineVersion === 2
+          ? 2
+          : 1,
+      schemaVersion: publishedTheme.schemaVersion,
+      globalTemplate: publishedTheme.settingsData ?? {},
+      navigation: publishedTheme.navigation ?? [],
+      headerGroup: publishedTheme.headerGroup ?? {},
+      footerGroup: publishedTheme.footerGroup ?? {},
+      pages: publishedTheme.pages.map((p) => ({
+        pageKey: p.pageKey,
+        route: p.route,
+        name: p.title,
+        layout: p.templateJson ?? {},
+        isCustom: p.isCustom,
+        isPublished: p.isPublished,
+        schemaVersion: p.schemaVersion,
+      })),
+    };
+  }
 
   const config = await prisma.storeConfiguration.findUnique({
     where: { storeId },
@@ -216,19 +270,27 @@ export async function getCachedStoreDesign(
 
   if (!config) {
     return {
+      storeThemeId: null,
       templateId: null,
+      engineVersion: 1,
       schemaVersion: 1,
       globalTemplate: {},
       navigation: [],
+      headerGroup: {},
+      footerGroup: {},
       pages: [],
     };
   }
 
   return {
+    storeThemeId: null,
     templateId: config.templateId ?? null,
+    engineVersion: 1,
     schemaVersion: config.schemaVersion,
     globalTemplate: config.globalTemplate ?? {},
     navigation: config.navigation ?? [],
+    headerGroup: {},
+    footerGroup: {},
     pages: config.pages.map((p) => ({
       route: p.route,
       name: p.name,
@@ -1057,7 +1119,7 @@ export async function getCachedExploreStoresByNiche(
 }
 
 /**
- * Active platform templates whose base layout engine is registered in code.
+ * Active platform templates registered in the template registry.
  */
 export async function getCachedPlatformTemplates(): Promise<
   CachedPlatformTemplate[]
@@ -1072,50 +1134,24 @@ export async function getCachedPlatformTemplates(): Promise<
       id: true,
       name: true,
       slug: true,
-      description: true,
-      baseTemplateSlug: true,
       thumbnail: true,
       isPro: true,
       isNew: true,
-      brandDefaults: true,
-      defaultSections: true,
       category: { select: { name: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
   return templates
-    .filter((template) =>
-      isRegisteredTemplate(template.baseTemplateSlug || DEFAULT_TEMPLATE_ID),
-    )
-    .map((template) => {
-      const baseSlug = template.baseTemplateSlug || DEFAULT_TEMPLATE_ID;
-      const baseManifest = getTemplateManifest(baseSlug);
-      const allowedHomeIds = baseManifest.homeSections.map((sec) => sec.id);
-
-      return {
-        id: template.id,
-        name: template.name,
-        slug: template.slug,
-        description: template.description ?? null,
-        baseTemplateSlug: baseSlug,
-        category: template.category?.name || "Uncategorized",
-        thumbnail: template.thumbnail || "",
-        isPro: template.isPro,
-        isNew: template.isNew,
-        brandDefaults: template.brandDefaults
-          ? normalizeBrandDefaults(
-              template.brandDefaults,
-              baseManifest.brandDefaults,
-            )
-          : null,
-        defaultSections: template.defaultSections
-          ? normalizeDefaultSections(
-              template.defaultSections,
-              baseManifest.defaultSections,
-              allowedHomeIds,
-            )
-          : null,
-      };
-    });
+    .filter((template) => isRegisteredTemplate(template.slug))
+    .map((template) => ({
+      id: template.id,
+      name: template.name,
+      slug: template.slug,
+      category: template.category?.name || "Uncategorized",
+      thumbnail: template.thumbnail || "",
+      isPro: template.isPro,
+      isNew: template.isNew,
+      engineVersion: isOS2Manifest(getTemplateManifest(template.slug)) ? 2 : 1,
+    }));
 }

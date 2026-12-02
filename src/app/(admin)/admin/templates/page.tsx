@@ -20,7 +20,7 @@ export default async function AdminTemplatesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [actor, params] = await Promise.all([
-    requireAdminPage(["SUPER_ADMIN", "MODERATOR"]),
+    requireAdminPage(["SUPER_ADMIN"]),
     searchParams,
   ]);
 

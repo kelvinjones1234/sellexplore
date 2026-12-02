@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { requireAuthStore } from "@/src/lib/auth";
 import { invalidateStoreDesign } from "@/src/lib/cache/invalidate";
@@ -12,15 +13,116 @@ import {
   validateGlobalTemplate,
 } from "@/src/lib/validate-payload";
 import { CURRENT_SCHEMA_VERSION, migrateLayout, migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
-import {
-  canStoreUseTemplate,
-  resolveTemplateRuntimeBySlug,
-} from "@/src/lib/template-access";
+import { canStoreUseTemplate } from "@/src/lib/template-access";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
+import { isOS2Manifest } from "@/src/templates/template.types";
+
+const LEGACY_ROUTE_TO_PAGE_KEY: Record<string, string> = {
+  "/": "home",
+  "/about": "about",
+  "/categories": "categories-index",
+  "/categories/[slug]": "category-detail",
+  "/product/[id]": "product-detail",
+};
+
+function resolveLegacyPageKey(route: string): string {
+  if (route in LEGACY_ROUTE_TO_PAGE_KEY) {
+    return LEGACY_ROUTE_TO_PAGE_KEY[route];
+  }
+  const clean = route.replace(/^\/+/, "").replace(/[^a-z0-9/_-]+/gi, "-");
+  return `page:${clean || "home"}`;
+}
+
+async function syncPublishedStoreTheme(
+  tx: Prisma.TransactionClient,
+  params: {
+    storeId: string;
+    templateSlug: string;
+    settingsData: unknown;
+    navigation: unknown;
+    publishedAt: Date;
+    pages: { route: string; name: string; layout: unknown }[];
+  },
+) {
+  const manifest = getTemplateManifest(params.templateSlug);
+  const existing = await tx.storeTheme.findFirst({
+    where: { storeId: params.storeId, status: "PUBLISHED" },
+    select: { id: true },
+  });
+
+  const themeId = existing
+    ? existing.id
+    : (
+        await tx.storeTheme.create({
+          data: {
+            storeId: params.storeId,
+            templateSlug: params.templateSlug,
+            name: manifest.name,
+            status: "PUBLISHED",
+            engineVersion: 1,
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+            settingsData: asJson(params.settingsData ?? {}),
+            navigation: asJson(Array.isArray(params.navigation) ? params.navigation : []),
+            headerGroup: asJson({}),
+            footerGroup: asJson({}),
+            publishedAt: params.publishedAt,
+          },
+          select: { id: true },
+        })
+      ).id;
+
+  if (existing) {
+    await tx.storeTheme.update({
+      where: { id: existing.id },
+      data: {
+        templateSlug: params.templateSlug,
+        name: manifest.name,
+        engineVersion: 1,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        settingsData: asJson(params.settingsData ?? {}),
+        navigation: asJson(Array.isArray(params.navigation) ? params.navigation : []),
+        headerGroup: asJson({}),
+        footerGroup: asJson({}),
+        publishedAt: params.publishedAt,
+      },
+    });
+  }
+
+  for (const page of params.pages) {
+    const pageKey = resolveLegacyPageKey(page.route);
+    await tx.storeThemePage.upsert({
+      where: {
+        storeThemeId_pageKey: {
+          storeThemeId: themeId,
+          pageKey,
+        },
+      },
+      update: {
+        route: page.route,
+        title: page.name,
+        isCustom: page.route.startsWith("/pages/"),
+        isPublished: true,
+        templateJson: asJson(page.layout ?? {}),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      },
+      create: {
+        storeThemeId: themeId,
+        pageKey,
+        route: page.route,
+        title: page.name,
+        isCustom: page.route.startsWith("/pages/"),
+        isPublished: true,
+        templateJson: asJson(page.layout ?? {}),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      },
+    });
+  }
+}
 
 // Prisma types JsonValue includes null, but the write-side InputJsonValue does
 // not, so values read back from Json columns need a cast when written again.
@@ -57,6 +159,9 @@ export async function saveTemplateDraftAction(
     if (!access.allowed) {
       return {
         success: false,
+        code: access.code,
+        requiresUpgrade: Boolean(access.requiresUpgrade),
+        upgradeUrl: access.upgradeUrl,
         message: access.reason || "Template is not available.",
       };
     }
@@ -184,6 +289,9 @@ export async function publishTemplateAction(templateSlug: string) {
     if (!access.allowed) {
       return {
         success: false,
+        code: access.code,
+        requiresUpgrade: Boolean(access.requiresUpgrade),
+        upgradeUrl: access.upgradeUrl,
         message: access.reason || "Cannot publish an unavailable template.",
       };
     }
@@ -251,6 +359,14 @@ export async function publishTemplateAction(templateSlug: string) {
         schemaVersion: CURRENT_SCHEMA_VERSION,
       }));
 
+    const allSyncedThemePages = storeConfig.pages.map((page) => ({
+      route: page.route,
+      name: page.name,
+      layout: validatedPageLayouts.has(page.route)
+        ? validatedPageLayouts.get(page.route)
+        : page.layout,
+    }));
+
     // Atomically promote draft template/theme/nav/pages and snapshot version.
     const now = new Date();
     await prisma.$transaction(async (tx) => {
@@ -279,6 +395,15 @@ export async function publishTemplateAction(templateSlug: string) {
           },
         });
       }
+
+      await syncPublishedStoreTheme(tx, {
+        storeId: auth.store.id,
+        templateSlug: targetTemplateSlug,
+        settingsData: globalTemplateToPublish,
+        navigation: navToPublish,
+        publishedAt: now,
+        pages: allSyncedThemePages,
+      });
 
       await tx.designVersion.create({
         data: {
@@ -420,6 +545,9 @@ export async function rollbackDesignAction(versionId: string) {
         schemaVersion?: number;
       }>) || [];
 
+    const restoredThemePages: { route: string; name: string; layout: unknown }[] =
+      [];
+
     await prisma.$transaction(async (tx) => {
       await tx.storeConfiguration.update({
         where: { id: storeConfig.id },
@@ -436,6 +564,11 @@ export async function rollbackDesignAction(versionId: string) {
           page.layout,
           page.schemaVersion ?? version.schemaVersion,
         );
+        restoredThemePages.push({
+          route: page.route,
+          name: page.name,
+          layout: restoredLayout,
+        });
         await tx.storePage.upsert({
           where: {
             storeConfigurationId_route: {
@@ -457,6 +590,15 @@ export async function rollbackDesignAction(versionId: string) {
           },
         });
       }
+
+      await syncPublishedStoreTheme(tx, {
+        storeId: auth.store.id,
+        templateSlug: restoredTemplateId || DEFAULT_TEMPLATE_ID,
+        settingsData: restoredGlobalTemplate,
+        navigation: restoredNav,
+        publishedAt: new Date(),
+        pages: restoredThemePages,
+      });
     });
 
     // The live storefront changed: purge cached store design + any cached path.
@@ -572,12 +714,20 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
     if (!access.allowed) {
       return {
         success: false,
+        code: access.code,
+        requiresUpgrade: Boolean(access.requiresUpgrade),
+        upgradeUrl: access.upgradeUrl,
         message: access.reason || "Template is not available.",
       };
     }
 
-    const { manifest: targetManifest } =
-      await resolveTemplateRuntimeBySlug(targetTemplateSlug);
+    const targetManifest = getTemplateManifest(targetTemplateSlug);
+    if (isOS2Manifest(targetManifest)) {
+      return {
+        success: false,
+        message: "OS 2.0 themes are installed and customized via the Theme Library.",
+      };
+    }
     const storeConfig = await prisma.storeConfiguration.findUnique({
       where: { storeId: auth.store.id },
       include: { pages: true },
@@ -585,14 +735,29 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
 
     if (!storeConfig) {
       const initialBrand = targetManifest.brandDefaults;
-      await prisma.storeConfiguration.create({
-        data: {
-          storeId: auth.store.id,
-          templateId: targetTemplateSlug,
-          draftTemplateId: targetTemplateSlug,
-          draftGlobalTemplate: asJson(initialBrand),
-          schemaVersion: CURRENT_SCHEMA_VERSION,
-        },
+      const initialHomeLayout = {
+        pageSections: { ...targetManifest.defaultSections },
+      };
+      await prisma.$transaction(async (tx) => {
+        const createdConfig = await tx.storeConfiguration.create({
+          data: {
+            storeId: auth.store.id,
+            templateId: targetTemplateSlug,
+            draftTemplateId: targetTemplateSlug,
+            draftGlobalTemplate: asJson(initialBrand),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+        await tx.storePage.create({
+          data: {
+            storeConfigurationId: createdConfig.id,
+            route: "/",
+            name: "Home",
+            layout: asJson(initialHomeLayout),
+            draftLayout: asJson(initialHomeLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
       });
       invalidateStoreDesign(auth.store.id, { source: "action" });
       return {
@@ -613,11 +778,12 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
       storeConfig.schemaVersion,
     );
 
+    // Carry over vendor brand identity (colors, fonts, radius, navbar height)
+    // onto the new template while cleanly initializing target defaultSections.
     const { portedBrand } = portLayoutToTargetTheme({
       currentLayout: null,
       currentBrand,
       targetTemplate: targetManifest,
-      adoptTargetBrand: true,
     });
 
     await prisma.$transaction(async (tx) => {
@@ -629,6 +795,23 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
           schemaVersion: CURRENT_SCHEMA_VERSION,
         },
       });
+
+      const hasHomePage = storeConfig.pages.some((p) => p.route === "/");
+      if (!hasHomePage) {
+        const initialHomeLayout = {
+          pageSections: { ...targetManifest.defaultSections },
+        };
+        await tx.storePage.create({
+          data: {
+            storeConfigurationId: storeConfig.id,
+            route: "/",
+            name: "Home",
+            layout: asJson({}),
+            draftLayout: asJson(initialHomeLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+      }
 
       for (const page of storeConfig.pages) {
         const hasDraftLayout =

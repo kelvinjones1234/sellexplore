@@ -10,23 +10,39 @@ import {
   logAdminAction,
 } from "@/src/lib/admin/audit";
 import {
+  getManifestMetaForSlug,
   isValidTemplateSlug,
   isValidTemplateThumbnailUrl,
   normalizeTemplateSlug,
-  parseTemplateBrandDefaultsPayload,
-  parseTemplateDefaultSectionsPayload,
 } from "@/src/lib/admin/templates-shared";
 import {
-  normalizeBrandDefaults,
-  normalizeDefaultSections,
-} from "@/src/lib/templates/resolve-template";
-import {
   DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
 
 export const dynamic = "force-dynamic";
+
+async function countDistinctStoresUsingSlug(slug: string): Promise<number> {
+  const [configs, themes] = await Promise.all([
+    prisma.storeConfiguration.findMany({
+      where: {
+        OR: [{ templateId: slug }, { draftTemplateId: slug }],
+      },
+      select: { storeId: true },
+    }),
+    prisma.storeTheme.findMany({
+      where: {
+        templateSlug: slug,
+        status: { in: ["PUBLISHED", "DRAFT"] },
+      },
+      select: { storeId: true },
+    }),
+  ]);
+  const storeIds = new Set<string>();
+  for (const cfg of configs) storeIds.add(cfg.storeId);
+  for (const theme of themes) storeIds.add(theme.storeId);
+  return storeIds.size;
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -101,35 +117,23 @@ export async function PATCH(
           { status: 400 },
         );
       }
-      const inUseCount = await prisma.storeConfiguration.count({
-        where: {
-          OR: [
-            { templateId: existing.slug },
-            { draftTemplateId: existing.slug },
-          ],
-        },
-      });
-      if (inUseCount > 0) {
+      if (!isRegisteredTemplate(nextSlug)) {
         return NextResponse.json(
           {
-            error: `Cannot rename slug while ${inUseCount} store${inUseCount === 1 ? "" : "s"} use this template. Edit the display name instead.`,
+            error: `Slug "${nextSlug}" is not registered in the code template registry.`,
           },
           { status: 400 },
         );
       }
-    }
-
-    const nextDescription =
-      body.description === undefined
-        ? existing.description
-        : typeof body.description === "string"
-          ? body.description.trim() || null
-          : null;
-    if (nextDescription && nextDescription.length > 280) {
-      return NextResponse.json(
-        { error: "Description must be 280 characters or fewer." },
-        { status: 400 },
-      );
+      const inUseCount = await countDistinctStoresUsingSlug(existing.slug);
+      if (inUseCount > 0) {
+        return NextResponse.json(
+          {
+            error: `Cannot change slug while ${inUseCount} store${inUseCount === 1 ? "" : "s"} use this template. Edit the display name instead.`,
+          },
+          { status: 400 },
+        );
+      }
     }
 
     const nextThumbnail =
@@ -140,18 +144,10 @@ export async function PATCH(
           : null;
     if (nextThumbnail && !isValidTemplateThumbnailUrl(nextThumbnail)) {
       return NextResponse.json(
-        { error: "Thumbnail must be a valid HTTP(S) URL or root-relative path." },
-        { status: 400 },
-      );
-    }
-
-    const nextBaseTemplateSlug =
-      typeof body.baseTemplateSlug === "string" && body.baseTemplateSlug.trim()
-        ? body.baseTemplateSlug.trim()
-        : existing.baseTemplateSlug;
-    if (!isRegisteredTemplate(nextBaseTemplateSlug)) {
-      return NextResponse.json(
-        { error: "Selected base layout engine is not registered." },
+        {
+          error:
+            "Thumbnail must be a valid HTTP(S) URL or root-relative path.",
+        },
         { status: 400 },
       );
     }
@@ -201,69 +197,23 @@ export async function PATCH(
       }
     }
 
-    const baseManifest = getTemplateManifest(nextBaseTemplateSlug);
-    const allowedHomeIds = baseManifest.homeSections.map((sec) => sec.id);
-
-    let nextBrandDefaults = normalizeBrandDefaults(
-      existing.brandDefaults,
-      baseManifest.brandDefaults,
-    );
-    if (body.brandDefaults !== undefined) {
-      const parsedBrand = parseTemplateBrandDefaultsPayload(
-        body.brandDefaults,
-        nextBaseTemplateSlug,
-      );
-      if (!parsedBrand.ok) {
-        return NextResponse.json({ error: parsedBrand.error }, { status: 400 });
-      }
-      nextBrandDefaults = parsedBrand.value;
-    }
-
-    let nextDefaultSections = normalizeDefaultSections(
-      existing.defaultSections,
-      baseManifest.defaultSections,
-      allowedHomeIds,
-    );
-    if (body.defaultSections !== undefined) {
-      const parsedSections = parseTemplateDefaultSectionsPayload(
-        body.defaultSections,
-        nextBaseTemplateSlug,
-      );
-      if (!parsedSections.ok) {
-        return NextResponse.json(
-          { error: parsedSections.error },
-          { status: 400 },
-        );
-      }
-      nextDefaultSections = parsedSections.value;
-    }
-
     const updated = await prisma.template.update({
       where: { id },
       data: {
         name: nextName,
         slug: nextSlug,
-        description: nextDescription,
-        baseTemplateSlug: nextBaseTemplateSlug,
         thumbnail: nextThumbnail,
         categoryId: nextCategoryId,
         isActive: nextIsActive,
         isPro: nextIsPro,
         isNew: nextIsNew,
-        brandDefaults: nextBrandDefaults as unknown as Prisma.InputJsonValue,
-        defaultSections:
-          nextDefaultSections as unknown as Prisma.InputJsonValue,
       },
       include: {
         category: { select: { id: true, name: true } },
       },
     });
 
-    const storesCount = await prisma.storeConfiguration.count({
-      where: {
-        OR: [{ templateId: updated.slug }, { draftTemplateId: updated.slug }],
-      },
-    });
+    const storesCount = await countDistinctStoresUsingSlug(updated.slug);
 
     invalidateTemplates({ source: "route" });
     revalidatePath("/admin/templates");
@@ -278,7 +228,6 @@ export async function PATCH(
         before: {
           name: existing.name,
           slug: existing.slug,
-          baseTemplateSlug: existing.baseTemplateSlug,
           categoryId: existing.categoryId,
           isActive: existing.isActive,
           isPro: existing.isPro,
@@ -287,7 +236,6 @@ export async function PATCH(
         after: {
           name: updated.name,
           slug: updated.slug,
-          baseTemplateSlug: updated.baseTemplateSlug,
           categoryId: updated.categoryId,
           isActive: updated.isActive,
           isPro: updated.isPro,
@@ -297,24 +245,22 @@ export async function PATCH(
       headers: req.headers,
     });
 
+    const manifestMeta = getManifestMetaForSlug(updated.slug);
+
     return NextResponse.json(
       {
         template: {
           id: updated.id,
           name: updated.name,
           slug: updated.slug,
-          description: updated.description ?? null,
-          baseTemplateSlug: updated.baseTemplateSlug,
-          baseTemplateName: baseManifest.name,
           thumbnail: updated.thumbnail ?? null,
           isActive: updated.isActive,
           isPro: updated.isPro,
           isNew: updated.isNew,
           categoryId: updated.category?.id ?? updated.categoryId ?? null,
           categoryName: updated.category?.name ?? null,
-          brandDefaults: nextBrandDefaults,
-          defaultSections: nextDefaultSections,
           storesCount,
+          ...manifestMeta,
           createdAt: updated.createdAt.toISOString(),
           updatedAt: updated.updatedAt.toISOString(),
         },
@@ -350,7 +296,6 @@ export async function DELETE(
         id: true,
         name: true,
         slug: true,
-        baseTemplateSlug: true,
       },
     });
 
@@ -363,16 +308,12 @@ export async function DELETE(
 
     if (existing.slug === DEFAULT_TEMPLATE_ID) {
       return NextResponse.json(
-        { error: "The core default template cannot be deleted." },
+        { error: "The core default template cannot be deleted. Deactivate it instead if another active template exists." },
         { status: 400 },
       );
     }
 
-    const activeStoreUsage = await prisma.storeConfiguration.count({
-      where: {
-        OR: [{ templateId: existing.slug }, { draftTemplateId: existing.slug }],
-      },
-    });
+    const activeStoreUsage = await countDistinctStoresUsingSlug(existing.slug);
 
     if (activeStoreUsage > 0) {
       return NextResponse.json(
@@ -397,7 +338,6 @@ export async function DELETE(
       metadata: {
         name: existing.name,
         slug: existing.slug,
-        baseTemplateSlug: existing.baseTemplateSlug,
       },
       headers: req.headers,
     });

@@ -1,0 +1,772 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  CheckIcon,
+  CopyIcon,
+  MinusIcon,
+  PlusIcon,
+  SearchIcon,
+} from "@/src/components/icons";
+import { useOptionalCart } from "@/src/context/cart-context";
+import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { useOptionalCartDrawer } from "@/src/storefront-core/cart-drawer-context";
+import {
+  catalogProductToDetailProduct,
+  resolveCollectionSource,
+  resolveDynamicString,
+  resolveStoreCategories,
+} from "@/src/storefront-core/dynamic-sources";
+import type { UIProduct } from "@/src/storefront-core/catalog";
+import { PREVIEW_SAMPLE_PRODUCTS } from "@/src/storefront-core/preview-sample-catalog";
+import { formatNaira, type Product } from "@/src/storefront-core/product";
+import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import { BlockFrame } from "@/src/storefront-core/os2/section-frame";
+import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+
+const SAMPLE_DETAIL_PRODUCT: Product = {
+  id: "sample-product",
+  slug: "sample-linen-shirt",
+  name: "Relaxed Linen Overshirt",
+  price: 45000,
+  discount_price: 38500,
+  quantity: 12,
+  category: { name: "Essentials" },
+  description:
+    "Breathable everyday silhouette tailored with reinforced seams and soft natural weave.",
+  images: [
+    {
+      image:
+        "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=900&q=80",
+      is_thumbnail: true,
+    },
+  ],
+  options: [
+    { id: "opt-s", name: "Small", price: 0 },
+    { id: "opt-m", name: "Medium", price: 0 },
+    { id: "opt-l", name: "Large", price: 2500 },
+  ],
+};
+
+function CoreProductCard({
+  product,
+  storeSlug,
+}: {
+  product: UIProduct;
+  storeSlug: string;
+}) {
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const effectivePrice = product.discount_price ?? product.price;
+
+  return (
+    <Link
+      href={resolveHref(`/p/${product.slug || product.id}`)}
+      onClick={(e) => {
+        if (isDesignMode) {
+          e.preventDefault();
+          onNavigateInEditor?.("/product/[id]");
+        }
+      }}
+      className="group block p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] active:scale-[0.98] transition-[box-shadow,transform] duration-150 text-[#0F0E0D]"
+      style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+    >
+      <div
+        className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10"
+        style={{
+          borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+        }}
+      >
+        {product.image ? (
+          <img
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : null}
+      </div>
+      <div className="px-1.5 pt-2.5 pb-1 space-y-1">
+        <p className="text-xs sm:text-sm font-medium line-clamp-1">
+          {product.name}
+        </p>
+        <p
+          className="text-xs sm:text-sm font-semibold tabular-nums"
+          style={{ color: "var(--brand-primary, #bc5633)" }}
+        >
+          {formatNaira(effectivePrice)}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+export function MainProductSection({
+  sectionId,
+  scope,
+  settings,
+  blocks,
+  blockOrder,
+  routeEntity,
+  catalog,
+  storeSlug,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const cart = useOptionalCart();
+  const cartDrawer = useOptionalCartDrawer();
+  const firstCatalogProduct = catalog?.products?.[0];
+
+  const product: Product = useMemo(() => {
+    if (routeEntity.kind === "product") return routeEntity.product;
+    if (firstCatalogProduct) {
+      return catalogProductToDetailProduct(firstCatalogProduct);
+    }
+    return SAMPLE_DETAIL_PRODUCT;
+  }, [routeEntity, firstCatalogProduct]);
+
+  const recommended =
+    routeEntity.kind === "product" ? routeEntity.recommended : [];
+
+  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [selectedOptionName, setSelectedOptionName] = useState(
+    product.options[0]?.name ?? "",
+  );
+  const [qty, setQty] = useState(1);
+  const [copied, setCopied] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+
+  const safeImgIndex =
+    selectedImageIdx < product.images.length ? selectedImageIdx : 0;
+  const activeImage = product.images[safeImgIndex]?.image ?? "";
+
+  const effectiveSelectedOption = product.options.some(
+    (opt) => opt.name === selectedOptionName,
+  )
+    ? selectedOptionName
+    : (product.options[0]?.name ?? "");
+  const activeOption = product.options.find(
+    (opt) => opt.name === effectiveSelectedOption,
+  );
+  const optionSurcharge = activeOption?.price ?? 0;
+  const baseEffective = (product.discount_price ?? product.price) + optionSurcharge;
+  const originalWithOption = product.price + optionSurcharge;
+  const hasDiscount =
+    product.discount_price !== null && product.discount_price < product.price;
+
+  const aspectClass =
+    settings.galleryAspect === "portrait" ? "aspect-[4/5]" : "aspect-square";
+  const showRecommended = settings.showRecommended !== false;
+
+  const handleAdd = () => {
+    if (isDesignMode || !cart) return;
+    cart.addToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price + optionSurcharge,
+      discount_price:
+        product.discount_price !== null
+          ? product.discount_price + optionSurcharge
+          : null,
+      quantity: qty,
+      selectedOption: effectiveSelectedOption,
+      image: activeImage,
+    });
+    setJustAdded(true);
+    cartDrawer?.openCart();
+    setTimeout(() => setJustAdded(false), 1800);
+  };
+
+  const handleCopyShare = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-12"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 items-start">
+          {/* Gallery */}
+          <div className="space-y-3">
+            <div
+              className={`${aspectClass} w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10`}
+              style={{ borderRadius: "var(--brand-radius, 1rem)" }}
+            >
+              {activeImage ? (
+                <img
+                  src={activeImage}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : null}
+            </div>
+
+            {product.images.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {product.images.map((img, idx) => (
+                  <button
+                    key={`${img.image}-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedImageIdx(idx)}
+                    className={`w-16 h-16 shrink-0 overflow-hidden border-2 transition-opacity cursor-pointer ${
+                      idx === safeImgIndex
+                        ? "border-[var(--brand-primary,#bc5633)] opacity-100"
+                        : "border-transparent opacity-65 hover:opacity-100"
+                    }`}
+                    style={{
+                      borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.7)",
+                    }}
+                  >
+                    <img
+                      src={img.image}
+                      alt={`${product.name} ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Composable Purchase Column */}
+          <div className="space-y-4">
+            {blockOrder.map((blockId) => {
+              const block = blocks[blockId];
+              if (!block || block.disabled) return null;
+
+              if (block.type === "title") {
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Product Title"
+                  >
+                    <div className="space-y-1">
+                      {product.category?.name ? (
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-55">
+                          {product.category.name}
+                        </p>
+                      ) : null}
+                      <h1
+                        className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]"
+                        style={{ fontFamily: "var(--font-heading, inherit)" }}
+                      >
+                        {product.name}
+                      </h1>
+                    </div>
+                  </BlockFrame>
+                );
+              }
+
+              if (block.type === "price") {
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Price"
+                  >
+                    <div className="flex items-center gap-2.5 tabular-nums">
+                      <span
+                        className="text-xl sm:text-2xl font-semibold"
+                        style={{ color: "var(--brand-primary, #bc5633)" }}
+                      >
+                        {formatNaira(baseEffective)}
+                      </span>
+                      {hasDiscount ? (
+                        <span className="text-sm opacity-45 line-through">
+                          {formatNaira(originalWithOption)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </BlockFrame>
+                );
+              }
+
+              if (block.type === "variant_picker") {
+                if (product.options.length === 0) return null;
+                const label =
+                  typeof block.settings.label === "string" &&
+                  block.settings.label
+                    ? block.settings.label
+                    : "Select option";
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Variant Selector"
+                    className="pt-1"
+                  >
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium opacity-75">{label}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {product.options.map((opt) => {
+                          const active = effectiveSelectedOption === opt.name;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setSelectedOptionName(opt.name)}
+                              className={`h-9 px-3.5 text-xs font-medium border transition-colors cursor-pointer ${
+                                active
+                                  ? "border-[var(--brand-primary,#bc5633)] text-white"
+                                  : "border-black/15 hover:border-black/35"
+                              }`}
+                              style={{
+                                borderRadius: "var(--brand-radius, 0.75rem)",
+                                ...(active
+                                  ? {
+                                      backgroundColor:
+                                        "var(--brand-primary, #bc5633)",
+                                    }
+                                  : {}),
+                              }}
+                            >
+                              {opt.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </BlockFrame>
+                );
+              }
+
+              if (block.type === "buy_buttons") {
+                const ctaLabel =
+                  typeof block.settings.ctaLabel === "string" &&
+                  block.settings.ctaLabel
+                    ? block.settings.ctaLabel
+                    : "Add to Cart";
+                const outOfStock = product.quantity <= 0;
+
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Buy Buttons"
+                    className="pt-2"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="inline-flex items-center border border-black/15 h-11 px-1"
+                        style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setQty((q) => Math.max(1, q - 1))}
+                          aria-label="Decrease quantity"
+                          className="w-8 h-8 inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          <MinusIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-8 text-center text-sm font-medium tabular-nums">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQty((q) => Math.min(Math.max(1, product.quantity), q + 1))
+                          }
+                          aria-label="Increase quantity"
+                          className="w-8 h-8 inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          <PlusIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={handleAdd}
+                        className="flex-1 h-11 px-5 text-sm font-semibold text-white inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--brand-primary, #bc5633)",
+                          borderRadius: "var(--brand-radius, 0.75rem)",
+                        }}
+                      >
+                        {outOfStock
+                          ? "Sold Out"
+                          : justAdded
+                            ? "Added to Cart"
+                            : ctaLabel}
+                      </button>
+                    </div>
+                  </BlockFrame>
+                );
+              }
+
+              if (block.type === "description") {
+                if (!product.description) return null;
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Description"
+                    className="pt-3 border-t border-black/10"
+                  >
+                    <p className="text-sm opacity-80 leading-relaxed whitespace-pre-line">
+                      {product.description}
+                    </p>
+                  </BlockFrame>
+                );
+              }
+
+              if (block.type === "share") {
+                return (
+                  <BlockFrame
+                    key={blockId}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    label="Share Link"
+                  >
+                    <button
+                      type="button"
+                      onClick={handleCopyShare}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer"
+                    >
+                      {copied ? (
+                        <>
+                          <CheckIcon className="w-3.5 h-3.5" />
+                          <span>Link copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <CopyIcon className="w-3.5 h-3.5" />
+                          <span>Share product link</span>
+                        </>
+                      )}
+                    </button>
+                  </BlockFrame>
+                );
+              }
+
+              return null;
+            })}
+          </div>
+        </div>
+
+        {showRecommended && recommended.length > 0 && (
+          <div className="space-y-4 pt-6 border-t border-black/10">
+            <h2
+              className="text-lg sm:text-xl font-semibold tracking-[-0.02em]"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            >
+              You may also like
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+              {recommended.slice(0, 4).map((rec) => {
+                const img =
+                  rec.images.find((i) => i.is_thumbnail)?.image ??
+                  rec.images[0]?.image ??
+                  null;
+                const uiProduct: UIProduct = {
+                  id: rec.id,
+                  slug: rec.slug ?? rec.id,
+                  name: rec.name,
+                  price: rec.price,
+                  discount_price: rec.discount_price,
+                  image: img,
+                  category: rec.category?.name ?? null,
+                  categoryId: "",
+                  quantity: rec.quantity,
+                  available: rec.quantity > 0,
+                  incoming: null,
+                };
+                return (
+                  <CoreProductCard
+                    key={rec.id}
+                    product={uiProduct}
+                    storeSlug={storeSlug}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MainCategorySection({
+  settings,
+  routeEntity,
+  storeSlug,
+}: OS2SectionRenderProps) {
+  const categoryName =
+    routeEntity.kind === "category"
+      ? routeEntity.category.name
+      : "Featured Category";
+  const categoryDescription =
+    routeEntity.kind === "category"
+      ? routeEntity.category.description
+      : "Explore curated items inside this category.";
+  const products =
+    routeEntity.kind === "category"
+      ? routeEntity.products
+      : PREVIEW_SAMPLE_PRODUCTS;
+
+  const cols =
+    settings.columns === "2"
+      ? "grid-cols-2"
+      : settings.columns === "3"
+        ? "grid-cols-2 md:grid-cols-3"
+        : "grid-cols-2 md:grid-cols-4";
+  const showItemCount = settings.showItemCount !== false;
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-6"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        <div className="pb-4 border-b border-black/10 space-y-1.5">
+          <div className="flex items-baseline justify-between gap-4">
+            <h1
+              className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            >
+              {categoryName}
+            </h1>
+            {showItemCount ? (
+              <span className="text-xs sm:text-sm opacity-60 tabular-nums shrink-0">
+                {products.length} {products.length === 1 ? "item" : "items"}
+              </span>
+            ) : null}
+          </div>
+          {categoryDescription ? (
+            <p className="text-sm opacity-75 max-w-2xl">{categoryDescription}</p>
+          ) : null}
+        </div>
+
+        {products.length === 0 ? (
+          <p className="py-12 text-center text-sm opacity-65">
+            No products in this category yet.
+          </p>
+        ) : (
+          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+            {products.map((product) => (
+              <CoreProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MainCategoriesIndexSection({
+  settings,
+  catalog,
+  storeSlug,
+  isPreview,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const [query, setQuery] = useState("");
+  const [activeCat, setActiveCat] = useState("all");
+
+  const heading =
+    typeof settings.heading === "string" && settings.heading
+      ? settings.heading
+      : "All Products";
+  const subtitle =
+    typeof settings.subtitle === "string" ? settings.subtitle : "";
+  const cols =
+    settings.columns === "2"
+      ? "grid-cols-2"
+      : settings.columns === "3"
+        ? "grid-cols-2 md:grid-cols-3"
+        : "grid-cols-2 md:grid-cols-4";
+
+  const categories = resolveStoreCategories(
+    catalog,
+    isPreview || isDesignMode,
+  );
+  const allProducts = resolveCollectionSource("all", catalog, {
+    usePreviewFallback: isPreview || isDesignMode,
+  });
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allProducts.filter((item) => {
+      if (activeCat !== "all" && item.categoryId !== activeCat) return false;
+      if (q && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allProducts, activeCat, query]);
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-6"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h1
+              className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            >
+              {heading}
+            </h1>
+            {subtitle ? (
+              <p className="text-sm opacity-70 mt-1">{subtitle}</p>
+            ) : null}
+          </div>
+
+          <div
+            className="relative w-full md:w-72 border border-black/15 flex items-center px-3 h-10 bg-white text-[#0F0E0D]"
+            style={{ borderRadius: "var(--brand-radius, 9999px)" }}
+          >
+            <SearchIcon className="w-4 h-4 opacity-50 shrink-0 mr-2" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search catalog..."
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </div>
+        </div>
+
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setActiveCat("all")}
+              className={`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer ${
+                activeCat === "all"
+                  ? "text-white border-transparent"
+                  : "border-black/15 hover:border-black/35"
+              }`}
+              style={
+                activeCat === "all"
+                  ? { backgroundColor: "var(--brand-primary, #bc5633)" }
+                  : undefined
+              }
+            >
+              All ({allProducts.length})
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCat(cat.id)}
+                className={`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer ${
+                  activeCat === cat.id
+                    ? "text-white border-transparent"
+                    : "border-black/15 hover:border-black/35"
+                }`}
+                style={
+                  activeCat === cat.id
+                    ? { backgroundColor: "var(--brand-primary, #bc5633)" }
+                    : undefined
+                }
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <p className="py-12 text-center text-sm opacity-65">
+            No matching products found.
+          </p>
+        ) : (
+          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+            {filtered.map((product) => (
+              <CoreProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MainAboutSection({
+  settings,
+  storeData,
+  routeEntity,
+}: OS2SectionRenderProps) {
+  const ctx = {
+    storeName: storeData.store_name,
+    storeDescription: storeData.description,
+    product: routeEntity.kind === "product" ? routeEntity.product : null,
+    categoryName:
+      routeEntity.kind === "category" ? routeEntity.category.name : null,
+  };
+
+  const heading = resolveDynamicString(
+    settings.heading || "About {{ store.name }}",
+    ctx,
+  );
+  const story =
+    (typeof settings.story === "string" && settings.story.trim()) ||
+    storeData.description ||
+    "We are dedicated to thoughtful products, transparent pricing, and fast local delivery.";
+  const coverImage =
+    typeof settings.coverImage === "string" ? settings.coverImage.trim() : "";
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-8"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        {coverImage ? (
+          <div
+            className="aspect-[21/9] w-full overflow-hidden bg-black/5 outline outline-1 outline-black/10"
+            style={{ borderRadius: "var(--brand-radius, 1rem)" }}
+          >
+            <img
+              src={coverImage}
+              alt={heading}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ) : null}
+
+        <div className="max-w-3xl space-y-4">
+          <h1
+            className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]"
+            style={{ fontFamily: "var(--font-heading, inherit)" }}
+          >
+            {heading}
+          </h1>
+          <p className="text-sm sm:text-base opacity-80 leading-relaxed whitespace-pre-line">
+            {story}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
+    await requireAdmin(["SUPER_ADMIN"]);
     const categories = await listAdminTemplateCategories();
     return NextResponse.json(
       { categories },

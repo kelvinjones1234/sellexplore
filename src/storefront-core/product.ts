@@ -2,7 +2,7 @@
 // Type definitions live in shared/types.ts; this module keeps the pure
 // formatting helpers that both the Canvas and Storefront rely on.
 
-import { ProductOption, RawOption } from "./storefront.types";
+import type { ProductOption, RawOption } from "./storefront.types";
 
 export type { Product, ProductOption, ProductImage, RawOption } from "./storefront.types";
 

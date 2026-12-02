@@ -39,6 +39,12 @@ enum AdPoolParticipantStatus {
   REMOVED
 }
 
+enum StoreThemeStatus {
+  PUBLISHED
+  DRAFT
+  ARCHIVED
+}
+
 model User {
   id       String @id @default(uuid())
   name     String
@@ -157,6 +163,7 @@ model Store {
   invoices      Invoice[]
 
   configuration StoreConfiguration?
+  themes        StoreTheme[]
 
   // ─── BACHS CONNECT (Zero Custody Direct Charges) ───
   bachsAccountId        String? @unique @map("bachs_account_id")
@@ -273,6 +280,78 @@ model DesignVersion {
   @@index([storeConfigurationId, createdAt])
 }
 
+// ─── SHOPIFY OS 2.0: Multi-Theme Library ───
+model StoreTheme {
+  id            String           @id @default(uuid())
+  storeId       String           @map("store_id")
+  store         Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  templateSlug  String           @map("template_slug")
+  name          String
+  status        StoreThemeStatus @default(DRAFT)
+  engineVersion Int              @default(1) @map("engine_version")
+  schemaVersion Int              @default(1) @map("schema_version")
+
+  settingsData  Json             @default("{}") @map("settings_data")
+  navigation    Json             @default("[]")
+  headerGroup   Json             @default("{}") @map("header_group")
+  footerGroup   Json             @default("{}") @map("footer_group")
+
+  publishedAt   DateTime?        @map("published_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  pages         StoreThemePage[]
+  versions      StoreThemeVersion[]
+
+  @@index([storeId, status])
+  @@index([storeId, updatedAt(sort: Desc)])
+  @@index([templateSlug])
+  @@map("store_themes")
+}
+
+model StoreThemePage {
+  id            String     @id @default(uuid())
+  storeThemeId  String     @map("store_theme_id")
+  storeTheme    StoreTheme @relation(fields: [storeThemeId], references: [id], onDelete: Cascade)
+
+  pageKey       String     @map("page_key")
+  route         String
+  title         String
+  isCustom      Boolean    @default(false) @map("is_custom")
+  isPublished   Boolean    @default(true) @map("is_published")
+
+  templateJson  Json       @default("{}") @map("template_json")
+  schemaVersion Int        @default(1) @map("schema_version")
+
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  @@unique([storeThemeId, pageKey])
+  @@unique([storeThemeId, route])
+  @@index([storeThemeId, isCustom])
+  @@map("store_theme_pages")
+}
+
+model StoreThemeVersion {
+  id            String     @id @default(uuid())
+  storeThemeId  String     @map("store_theme_id")
+  storeTheme    StoreTheme @relation(fields: [storeThemeId], references: [id], onDelete: Cascade)
+
+  label         String
+  schemaVersion Int        @default(1) @map("schema_version")
+  settingsData  Json       @map("settings_data")
+  navigation    Json       @default("[]")
+  headerGroup   Json       @default("{}") @map("header_group")
+  footerGroup   Json       @default("{}") @map("footer_group")
+  pages         Json
+
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  @@index([storeThemeId, createdAt(sort: Desc)])
+  @@map("store_theme_versions")
+}
+
 // ─── NEW: Template Category Model ───
 model TemplateCategory {
   id          String  @id @default(uuid())
@@ -287,26 +366,21 @@ model TemplateCategory {
 }
 
 model Template {
-  id               String  @id @default(uuid())
-  name             String
-  slug             String  @unique // Registry key or preset slug (e.g. "default-template", "luxe-boutique")
-  description      String?
-  baseTemplateSlug String  @default("default-template") @map("base_template_slug")
-  thumbnail        String?
-  isActive         Boolean @default(true)
-  isPro            Boolean @default(false)
-  isNew            Boolean @default(false)
-  brandDefaults    Json?   @map("brand_defaults")
-  defaultSections  Json?   @map("default_sections")
+  id        String  @id @default(uuid())
+  name      String
+  slug      String  @unique // Registry key used to look up the theme (e.g. "default-template")
+  thumbnail String?
+  isActive  Boolean @default(true)
+  isPro     Boolean @default(false)
+  isNew     Boolean @default(false)
 
   categoryId String?
-  category   TemplateCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category   TemplateCategory? @relation(fields: [categoryId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([categoryId])
-  @@index([baseTemplateSlug])
   @@index([isActive, createdAt(sort: Desc)])
 }
 

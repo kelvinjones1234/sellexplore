@@ -6,6 +6,7 @@ import { resolveStorefrontPath } from "@/src/lib/site";
 interface StorefrontRoutingValue {
   storeSlug: string;
   basePath: string;
+  previewQuery?: string | null;
 }
 
 const StorefrontRoutingContext = createContext<StorefrontRoutingValue | null>(
@@ -15,14 +16,16 @@ const StorefrontRoutingContext = createContext<StorefrontRoutingValue | null>(
 export function StorefrontRoutingProvider({
   storeSlug,
   basePath,
+  previewQuery = null,
   children,
 }: {
   storeSlug: string;
   basePath: string;
+  previewQuery?: string | null;
   children: React.ReactNode;
 }) {
   return (
-    <StorefrontRoutingContext.Provider value={{ storeSlug, basePath }}>
+    <StorefrontRoutingContext.Provider value={{ storeSlug, basePath, previewQuery }}>
       {children}
     </StorefrontRoutingContext.Provider>
   );
@@ -42,6 +45,7 @@ export function useStorefrontHref(fallbackStoreSlug?: string) {
       : fallbackStoreSlug
         ? `/${fallbackStoreSlug}`
         : "";
+  const previewQuery = ctx?.previewQuery ?? null;
 
   return useCallback(
     (rawHref: string | undefined, fallback = "/"): string => {
@@ -55,8 +59,20 @@ export function useStorefrontHref(fallbackStoreSlug?: string) {
       ) {
         return target;
       }
-      return resolveStorefrontPath(basePath, target);
+      const resolved = resolveStorefrontPath(basePath, target);
+      if (
+        !previewQuery ||
+        resolved.includes("preview=") ||
+        resolved.includes("previewThemeId=")
+      ) {
+        return resolved;
+      }
+      const hashIdx = resolved.indexOf("#");
+      const base = hashIdx === -1 ? resolved : resolved.slice(0, hashIdx);
+      const hash = hashIdx === -1 ? "" : resolved.slice(hashIdx);
+      const sep = base.includes("?") ? "&" : "?";
+      return `${base}${sep}${previewQuery}${hash}`;
     },
-    [basePath],
+    [basePath, previewQuery],
   );
 }

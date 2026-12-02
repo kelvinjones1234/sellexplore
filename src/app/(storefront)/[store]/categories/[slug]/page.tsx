@@ -8,20 +8,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   getCachedStoreCategories,
-  getCachedStoreDesign,
   getCachedStoreProducts,
   getCachedStoreShellBySlug,
-  getLiveDraftStoreDesign,
   getLiveDraftStoreProducts,
   isLiveDraftDesign,
+  resolveStorefrontDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
-import { UIProduct } from "@/src/storefront-core/catalog";
+import { buildCatalogFromStore, UIProduct } from "@/src/storefront-core/catalog";
 import {
   DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isOS2Manifest,
+  loadOS2ThemeBundle,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
+import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
+import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
+import { pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 import { getCategoryCanonicalUrl } from "@/src/lib/site";
 
@@ -88,15 +92,15 @@ export default async function StoreCategoryPage({
   if (storeShell.suspendedAt) return null;
 
   const resolvedSearchParams = await searchParams;
-  const isDraftPreview = await isPreviewRequest(
+  const { design, isDraftPreview } = await resolveStorefrontDesign(
     storeShell.id,
-    resolvedSearchParams?.preview,
+    {
+      previewParam: resolvedSearchParams?.preview,
+      previewThemeIdParam: resolvedSearchParams?.previewThemeId,
+    },
   );
 
-  const [design, categories, products] = await Promise.all([
-    isDraftPreview
-      ? getLiveDraftStoreDesign(storeShell.id)
-      : getCachedStoreDesign(storeShell.id),
+  const [categories, products] = await Promise.all([
     getCachedStoreCategories(storeShell.id),
     isDraftPreview
       ? getLiveDraftStoreProducts(storeShell.id)
@@ -133,6 +137,55 @@ export default async function StoreCategoryPage({
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
 
+  const safeStoreData = serializePublicStore(
+    { shell: storeShell, design, products, categories },
+    { isDraftPreview },
+  );
+
+  const manifest = getTemplateManifest(activeTemplateId);
+  if (isOS2Manifest(manifest)) {
+    const bundle = await loadOS2ThemeBundle(activeTemplateId);
+    if (!bundle) notFound();
+    const catalog = buildCatalogFromStore({
+      id: storeShell.id,
+      store_name: storeShell.store_name,
+      products,
+      categories,
+    });
+    const os2 = extractOS2ThemeProps(
+      design,
+      manifest,
+      "category-detail",
+      "/categories/[slug]",
+    );
+    return (
+      <OS2ThemeRenderer
+        bundle={bundle}
+        manifest={manifest}
+        storeData={safeStoreData}
+        catalog={catalog}
+        storeSlug={subdomain}
+        navigation={os2.navigation}
+        settingsData={os2.settingsData}
+        headerGroup={os2.headerGroup}
+        pageTemplate={os2.pageTemplate}
+        footerGroup={os2.footerGroup}
+        routeEntity={{
+          kind: "category",
+          category: {
+            id: category.id,
+            name: category.name,
+            slug: category.slug,
+            description: category.description,
+            image: category.image,
+          },
+          products: categoryProducts,
+        }}
+        isPreview={isDraftPreview}
+      />
+    );
+  }
+
   const categoryPageData = draftDesign
     ? draftDesign.pages.find((page) => page.route === "/categories/[slug]")
     : design.pages.find((page) => page.route === "/categories/[slug]");
@@ -145,16 +198,11 @@ export default async function StoreCategoryPage({
   );
 
   const Theme = await loadStorefrontTemplate(activeTemplateId);
-  const CategoryDetailComponent = Theme.pages["category-detail"];
+  const CategoryDetailComponent = Theme?.pages["category-detail"];
 
   if (!CategoryDetailComponent) {
     notFound();
   }
-
-  const safeStoreData = serializePublicStore(
-    { shell: storeShell, design, categories },
-    { isDraftPreview },
-  );
 
   return (
     <CategoryDetailComponent

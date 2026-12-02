@@ -1,0 +1,524 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import {
+  resolveCollectionSource,
+  resolveDynamicString,
+  resolveStoreCategories,
+} from "@/src/storefront-core/dynamic-sources";
+import type { UIProduct } from "@/src/storefront-core/catalog";
+import { formatNaira } from "@/src/storefront-core/product";
+import {
+  OS2EditableButton,
+  OS2EditableText,
+} from "@/src/storefront-core/os2/editable-primitives";
+import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import { BlockFrame } from "@/src/storefront-core/os2/section-frame";
+import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+
+function ProductCard({
+  product,
+  storeSlug,
+}: {
+  product: UIProduct;
+  storeSlug: string;
+}) {
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const effectivePrice = product.discount_price ?? product.price;
+  const hasDiscount =
+    product.discount_price !== null && product.discount_price < product.price;
+
+  return (
+    <Link
+      href={resolveHref(`/p/${product.slug || product.id}`)}
+      onClick={(e) => {
+        if (isDesignMode) {
+          e.preventDefault();
+          onNavigateInEditor?.("/product/[id]");
+        }
+      }}
+      className="group block p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] active:scale-[0.98] transition-[box-shadow,transform] duration-150"
+      style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+    >
+      <div
+        className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10"
+        style={{
+          borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+        }}
+      >
+        {product.image ? (
+          <img
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : null}
+      </div>
+      <div className="px-1.5 pt-2.5 pb-1 space-y-1 text-[#0F0E0D]">
+        <p className="text-xs sm:text-sm font-medium tracking-[-0.014em] line-clamp-1">
+          {product.name}
+        </p>
+        <div className="flex items-center gap-2 tabular-nums">
+          <span
+            className="text-xs sm:text-sm font-semibold"
+            style={{ color: "var(--brand-primary, #bc5633)" }}
+          >
+            {formatNaira(effectivePrice)}
+          </span>
+          {hasDiscount ? (
+            <span className="text-[11px] text-black/45 line-through">
+              {formatNaira(product.price)}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function HeroBannerSection({
+  sectionId,
+  scope,
+  settings,
+  blocks,
+  blockOrder,
+  storeData,
+  storeSlug,
+  colorSchemes,
+  routeEntity,
+}: OS2SectionRenderProps) {
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-2";
+  const scheme = colorSchemes?.[schemeKey];
+
+  const bgImage =
+    typeof settings.backgroundImage === "string"
+      ? settings.backgroundImage.trim()
+      : "";
+  const overlayOpacity =
+    typeof settings.overlayOpacity === "number" ? settings.overlayOpacity : 30;
+  const alignment = settings.alignment === "center" ? "center" : "left";
+  const height =
+    settings.height === "compact"
+      ? "py-10 sm:py-14"
+      : settings.height === "tall"
+        ? "py-20 sm:py-28"
+        : "py-14 sm:py-20";
+
+  const ctx = {
+    storeName: storeData.store_name,
+    storeDescription: storeData.description,
+    product: routeEntity.kind === "product" ? routeEntity.product : null,
+    categoryName:
+      routeEntity.kind === "category" ? routeEntity.category.name : null,
+  };
+
+  return (
+    <section
+      className="w-full px-3 sm:px-6 pt-5 sm:pt-7 pb-3 sm:pb-4"
+      style={{ fontFamily: "var(--font-body, inherit)" }}
+    >
+      <div
+        className={`relative mx-auto overflow-hidden border border-black/10 px-5 sm:px-12 ${height}`}
+        style={{
+          maxWidth: "var(--os2-container-max, 1200px)",
+          borderRadius: "var(--brand-radius, 1rem)",
+          backgroundColor: bgImage
+            ? "#0F0E0D"
+            : (scheme?.surface ?? "var(--brand-bg, #ffffff)"),
+          color: bgImage
+            ? "#FFFFFF"
+            : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
+        }}
+      >
+        {bgImage ? (
+          <>
+            <img
+              src={bgImage}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div
+              className="absolute inset-0 bg-black"
+              style={{ opacity: Math.min(85, Math.max(0, overlayOpacity)) / 100 }}
+            />
+          </>
+        ) : null}
+
+        <div
+          className={`relative z-10 flex flex-col gap-3 sm:gap-4 ${
+            alignment === "center"
+              ? "items-center text-center mx-auto max-w-2xl"
+              : "items-start text-left max-w-2xl"
+          }`}
+        >
+          {blockOrder.map((blockId, idx) => {
+            const block = blocks[blockId];
+            if (!block || block.disabled) return null;
+
+            if (block.type === "eyebrow") {
+              const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
+              return (
+                <BlockFrame
+                  key={blockId}
+                  scope={scope}
+                  sectionId={sectionId}
+                  blockId={blockId}
+                  blockType={block.type}
+                  label="Eyebrow"
+                  index={idx}
+                  totalCount={blockOrder.length}
+                  draggableBlock
+                >
+                  <OS2EditableText
+                    value={resolveDynamicString(rawText, ctx)}
+                    rawValue={rawText}
+                    as="p"
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    settingKey="text"
+                    blockStyle={block.style}
+                    className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em]"
+                    style={{
+                      color: bgImage
+                        ? "rgba(255,255,255,0.85)"
+                        : "var(--brand-secondary, #787574)",
+                    }}
+                  />
+                </BlockFrame>
+              );
+            }
+
+            if (block.type === "heading") {
+              const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
+              return (
+                <BlockFrame
+                  key={blockId}
+                  scope={scope}
+                  sectionId={sectionId}
+                  blockId={blockId}
+                  blockType={block.type}
+                  label="Heading"
+                  index={idx}
+                  totalCount={blockOrder.length}
+                  draggableBlock
+                >
+                  <OS2EditableText
+                    value={resolveDynamicString(rawText, ctx)}
+                    rawValue={rawText}
+                    as="h1"
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    settingKey="text"
+                    blockStyle={block.style}
+                    className="text-3xl sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08]"
+                    style={{ fontFamily: "var(--font-heading, inherit)" }}
+                  />
+                </BlockFrame>
+              );
+            }
+
+            if (block.type === "text") {
+              const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
+              return (
+                <BlockFrame
+                  key={blockId}
+                  scope={scope}
+                  sectionId={sectionId}
+                  blockId={blockId}
+                  blockType={block.type}
+                  label="Text"
+                  index={idx}
+                  totalCount={blockOrder.length}
+                  draggableBlock
+                >
+                  <OS2EditableText
+                    value={resolveDynamicString(rawText, ctx)}
+                    rawValue={rawText}
+                    as="p"
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={blockId}
+                    settingKey="text"
+                    multiline
+                    blockStyle={block.style}
+                    className="text-sm sm:text-base opacity-80 leading-relaxed max-w-xl"
+                  />
+                </BlockFrame>
+              );
+            }
+
+            if (block.type === "buttons") {
+              const rawPLabel =
+                typeof block.settings.primaryLabel === "string"
+                  ? block.settings.primaryLabel
+                  : "";
+              const pLabel = resolveDynamicString(rawPLabel, ctx);
+              const pHref =
+                typeof block.settings.primaryHref === "string"
+                  ? block.settings.primaryHref
+                  : "/categories";
+              const rawSLabel =
+                typeof block.settings.secondaryLabel === "string"
+                  ? block.settings.secondaryLabel
+                  : "";
+              const sLabel = resolveDynamicString(rawSLabel, ctx);
+              const sHref =
+                typeof block.settings.secondaryHref === "string"
+                  ? block.settings.secondaryHref
+                  : "/about";
+
+              return (
+                <BlockFrame
+                  key={blockId}
+                  scope={scope}
+                  sectionId={sectionId}
+                  blockId={blockId}
+                  blockType={block.type}
+                  label="Buttons"
+                  index={idx}
+                  totalCount={blockOrder.length}
+                  draggableBlock
+                  className="pt-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {pLabel ? (
+                      <OS2EditableButton
+                        label={pLabel}
+                        href={pHref}
+                        scope={scope}
+                        sectionId={sectionId}
+                        blockId={blockId}
+                        labelSettingKey="primaryLabel"
+                        blockStyle={block.style}
+                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                        style={{
+                          backgroundColor: "var(--brand-primary, #bc5633)",
+                          borderRadius: "var(--brand-radius, 0.75rem)",
+                        }}
+                      />
+                    ) : null}
+                    {sLabel ? (
+                      <OS2EditableButton
+                        label={sLabel}
+                        href={sHref}
+                        scope={scope}
+                        sectionId={sectionId}
+                        blockId={blockId}
+                        labelSettingKey="secondaryLabel"
+                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-medium border border-current/20 hover:bg-black/5 active:scale-[0.96] transition-transform duration-150"
+                        style={{
+                          borderRadius: "var(--brand-radius, 0.75rem)",
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                </BlockFrame>
+              );
+            }
+
+            return null;
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function FeaturedCollectionSection({
+  sectionId,
+  scope,
+  settings,
+  catalog,
+  storeSlug,
+  isPreview,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { onNavigateInEditor } = useOS2Editor();
+
+  const heading =
+    typeof settings.heading === "string" && settings.heading
+      ? settings.heading
+      : "Featured Collection";
+  const subtitle =
+    typeof settings.subtitle === "string" ? settings.subtitle : "";
+  const source =
+    typeof settings.collectionSource === "string"
+      ? settings.collectionSource
+      : "all";
+  const limit = typeof settings.limit === "number" ? settings.limit : 8;
+  const cols =
+    settings.columns === "2"
+      ? "grid-cols-2"
+      : settings.columns === "3"
+        ? "grid-cols-2 md:grid-cols-3"
+        : "grid-cols-2 md:grid-cols-4";
+  const showViewAll = settings.showViewAll !== false;
+  const viewAllHref =
+    typeof settings.viewAllHref === "string" && settings.viewAllHref
+      ? settings.viewAllHref
+      : "/categories";
+
+  const products = resolveCollectionSource(source, catalog, {
+    limit,
+    usePreviewFallback: isPreview || isDesignMode,
+  });
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-4 sm:space-y-6"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <OS2EditableText
+              value={heading}
+              rawValue={heading}
+              as="h2"
+              scope={scope}
+              sectionId={sectionId}
+              settingKey="heading"
+              className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            />
+            {subtitle ? (
+              <OS2EditableText
+                value={subtitle}
+                rawValue={subtitle}
+                as="p"
+                scope={scope}
+                sectionId={sectionId}
+                settingKey="subtitle"
+                className="text-xs sm:text-sm opacity-65 mt-0.5"
+              />
+            ) : null}
+          </div>
+          {showViewAll ? (
+            <Link
+              href={resolveHref(viewAllHref)}
+              onClick={(e) => {
+                if (isDesignMode) {
+                  e.preventDefault();
+                  onNavigateInEditor?.(viewAllHref);
+                }
+              }}
+              className="text-xs sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
+            >
+              View all
+            </Link>
+          ) : null}
+        </div>
+
+        {products.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-black/15 text-sm opacity-65"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            No products matched &ldquo;{source}&rdquo; yet.
+          </div>
+        ) : (
+          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function CategoryGridSection({
+  sectionId,
+  scope,
+  settings,
+  catalog,
+  storeSlug,
+  isPreview,
+  isDesignMode,
+}: OS2SectionRenderProps) {
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { onNavigateInEditor } = useOS2Editor();
+  const heading =
+    typeof settings.heading === "string" && settings.heading
+      ? settings.heading
+      : "Shop by Category";
+  const limit = typeof settings.limit === "number" ? settings.limit : 6;
+  const cols =
+    settings.columns === "2"
+      ? "grid-cols-2"
+      : settings.columns === "4"
+        ? "grid-cols-2 md:grid-cols-4"
+        : "grid-cols-2 md:grid-cols-3";
+
+  const categories = resolveStoreCategories(
+    catalog,
+    isPreview || isDesignMode,
+  ).slice(0, limit);
+
+  if (categories.length === 0) return null;
+
+  return (
+    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+      <div
+        className="mx-auto space-y-4 sm:space-y-6"
+        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+      >
+        <OS2EditableText
+          value={heading}
+          rawValue={heading}
+          as="h2"
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="heading"
+          className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+          style={{ fontFamily: "var(--font-heading, inherit)" }}
+        />
+        <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={resolveHref(`/categories/${cat.slug}`)}
+              onClick={(e) => {
+                if (isDesignMode) {
+                  e.preventDefault();
+                  onNavigateInEditor?.("/categories/[slug]");
+                }
+              }}
+              className="group relative aspect-[16/10] overflow-hidden border border-black/10 bg-black/5 active:scale-[0.98] transition-transform duration-150"
+              style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+            >
+              {cat.image ? (
+                <img
+                  src={cat.image}
+                  alt={cat.name}
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              ) : null}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
+                <span className="text-sm font-semibold tracking-[-0.01em] truncate">
+                  {cat.name}
+                </span>
+                <span className="text-xs opacity-80">→</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

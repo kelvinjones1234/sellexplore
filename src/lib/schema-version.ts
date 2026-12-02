@@ -7,6 +7,7 @@
 // upgraded on read instead of rendering broken sections.
 
 export const CURRENT_SCHEMA_VERSION = 1;
+export const OS2_SCHEMA_VERSION = 2;
 
 // Any store that predates schema versioning is treated as v1 (its shape is
 // what v1 was built to render).

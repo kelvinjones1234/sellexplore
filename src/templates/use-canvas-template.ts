@@ -26,7 +26,7 @@ export function useCanvasTemplate(templateId?: string | null): {
     }
 
     loadCanvasTemplate(targetId).then((loaded) => {
-      if (cancelled) return;
+      if (cancelled || !loaded) return;
       bundleCache.set(loaded.id, loaded);
       bundleCache.set(targetId, loaded);
       setBundle(loaded);

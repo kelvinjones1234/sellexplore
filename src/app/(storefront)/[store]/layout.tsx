@@ -12,20 +12,19 @@ import { headers } from "next/headers";
 import {
   buildGoogleFontsHref,
   DEFAULT_TEMPLATE_ID,
+  deriveGoogleFontsFromBrand,
+  getTemplateManifest,
+  isOS2Manifest,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { resolveTemplateRuntimeBySlug } from "@/src/lib/template-access";
-import { deriveGoogleFontsFromBrand } from "@/src/lib/templates/resolve-template";
 import {
-  getCachedStoreDesign,
   getCachedStoreShellBySlug,
-  getLiveDraftStoreDesign,
   isLiveDraftDesign,
+  resolveStorefrontDesign,
 } from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/storefront-core/quick-view-context";
 import { CartDrawerProvider } from "@/src/storefront-core/cart-drawer-context";
 import {
-  isPreviewRequest,
   isStoreOwner,
   pickDraftOrLive,
   pickDraftOrLiveArray,
@@ -112,14 +111,15 @@ export default async function PublicStoreLayout({
   const basePath =
     requestHeaders.get("x-storefront-base-path") ?? `/${resolvedParams.store}`;
 
-  const [isDraftPreview, isOwnerPreview] = await Promise.all([
-    isPreviewRequest(storeShell.id, requestHeaders.get("x-draft-preview") ?? undefined),
+  const [designResult, isOwnerPreview] = await Promise.all([
+    resolveStorefrontDesign(storeShell.id, {
+      previewParam: requestHeaders.get("x-draft-preview") ?? undefined,
+      previewThemeIdParam: requestHeaders.get("x-preview-theme-id"),
+    }),
     storeShell.maintenanceMode ? isStoreOwner(storeShell.id) : Promise.resolve(false),
   ]);
 
-  const design = isDraftPreview
-    ? await getLiveDraftStoreDesign(storeShell.id)
-    : await getCachedStoreDesign(storeShell.id);
+  const { design, isDraftPreview, previewThemeId } = designResult;
 
   const schemaVersion = design.schemaVersion;
   const draftDesign =
@@ -160,27 +160,40 @@ export default async function PublicStoreLayout({
           { label: "About", href: "/about" },
         ];
 
-  const { baseTemplateSlug, manifest } =
-    await resolveTemplateRuntimeBySlug(activeTemplateId);
+  const manifest = getTemplateManifest(activeTemplateId);
+  const resolvedBg =
+    globalTemplate.backgroundColor || manifest.brandDefaults.backgroundColor;
+  const resolvedText =
+    globalTemplate.textColor || manifest.brandDefaults.textColor;
+  const resolvedPrimary =
+    globalTemplate.primaryColor || manifest.brandDefaults.primaryColor;
+  const resolvedSecondary =
+    globalTemplate.secondaryColor || manifest.brandDefaults.secondaryColor;
+  const resolvedHeadingFont =
+    globalTemplate.headingFont || manifest.brandDefaults.headingFont;
+  const resolvedBodyFont =
+    globalTemplate.bodyFont || manifest.brandDefaults.bodyFont;
+  const resolvedRadius = resolveBorderRadius(
+    globalTemplate.borderRadius || manifest.brandDefaults.borderRadius,
+  );
+  const resolvedNavHeight = resolveNavbarHeight(
+    globalTemplate.navbarHeight || manifest.brandDefaults.navbarHeight,
+  );
 
   const themeStyles = {
-    "--color-bg-primary":
-      globalTemplate.backgroundColor || manifest.brandDefaults.backgroundColor,
-    "--color-text-primary":
-      globalTemplate.textColor || manifest.brandDefaults.textColor,
-    "--color-brand-primary":
-      globalTemplate.primaryColor || manifest.brandDefaults.primaryColor,
-    "--color-brand-secondary":
-      globalTemplate.secondaryColor || manifest.brandDefaults.secondaryColor,
-    "--font-heading":
-      globalTemplate.headingFont || manifest.brandDefaults.headingFont,
-    "--font-body": globalTemplate.bodyFont || manifest.brandDefaults.bodyFont,
-    "--radius-storefront": resolveBorderRadius(
-      globalTemplate.borderRadius || manifest.brandDefaults.borderRadius,
-    ),
-    "--navbar-height": resolveNavbarHeight(
-      globalTemplate.navbarHeight || manifest.brandDefaults.navbarHeight,
-    ),
+    "--brand-bg": resolvedBg,
+    "--brand-text": resolvedText,
+    "--brand-primary": resolvedPrimary,
+    "--brand-secondary": resolvedSecondary,
+    "--brand-radius": resolvedRadius,
+    "--color-bg-primary": resolvedBg,
+    "--color-text-primary": resolvedText,
+    "--color-brand-primary": resolvedPrimary,
+    "--color-brand-secondary": resolvedSecondary,
+    "--font-heading": resolvedHeadingFont,
+    "--font-body": resolvedBodyFont,
+    "--radius-storefront": resolvedRadius,
+    "--navbar-height": resolvedNavHeight,
   } as React.CSSProperties;
 
   if (storeShell.maintenanceMode && !isOwnerPreview) {
@@ -196,10 +209,15 @@ export default async function PublicStoreLayout({
   }
 
   const hasPreviewBanner = isOwnerPreview || isDraftPreview;
+  const previewQuery = previewThemeId
+    ? `previewThemeId=${encodeURIComponent(previewThemeId)}`
+    : isDraftPreview
+      ? "preview=1"
+      : null;
+  const isV2 = isOS2Manifest(manifest);
 
-  const Theme = await loadStorefrontTemplate(baseTemplateSlug);
-
-  const LayoutWrapper = Theme.layout;
+  const Theme = isV2 ? null : await loadStorefrontTemplate(activeTemplateId);
+  const LayoutWrapper = Theme?.layout;
   const fontsHref = buildGoogleFontsHref(
     deriveGoogleFontsFromBrand(globalTemplate, manifest.googleFonts),
   );
@@ -227,9 +245,13 @@ export default async function PublicStoreLayout({
             />
             {isDraftPreview ? (
               <>
-                <span className="truncate">Draft preview</span>
+                <span className="truncate">
+                  {previewThemeId ? "Theme preview" : "Draft preview"}
+                </span>
                 <span className="hidden sm:inline text-white/65 font-normal truncate">
-                  — viewing unpublished changes
+                  {previewThemeId
+                    ? "— viewing unpublished theme from your library"
+                    : "— viewing unpublished changes"}
                 </span>
               </>
             ) : (
@@ -253,7 +275,7 @@ export default async function PublicStoreLayout({
             )}
             {isDraftPreview && (
               <Link
-                href={`/${resolvedParams.store}`}
+                href={basePath || "/"}
                 className="inline-flex items-center h-6 px-2.5 rounded-full text-white text-[11px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                 style={{ backgroundColor: "var(--color-brand-primary)" }}
               >
@@ -266,16 +288,21 @@ export default async function PublicStoreLayout({
       <StorefrontRoutingProvider
         storeSlug={resolvedParams.store}
         basePath={basePath}
+        previewQuery={previewQuery}
       >
         <QuickViewProvider>
           <CartDrawerProvider storeSlug={resolvedParams.store}>
-            <LayoutWrapper
-              storeName={storeShell.store_name || "My Store"}
-              logoUrl={storeShell.logo || undefined}
-              navItems={navItems}
-            >
-              {children}
-            </LayoutWrapper>
+            {LayoutWrapper ? (
+              <LayoutWrapper
+                storeName={storeShell.store_name || "My Store"}
+                logoUrl={storeShell.logo || undefined}
+                navItems={navItems}
+              >
+                {children}
+              </LayoutWrapper>
+            ) : (
+              children
+            )}
           </CartDrawerProvider>
         </QuickViewProvider>
       </StorefrontRoutingProvider>

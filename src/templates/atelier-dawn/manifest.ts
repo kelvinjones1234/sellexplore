@@ -1,0 +1,1255 @@
+import type {
+  OS2PageTemplateJson,
+  OS2SectionGroupJson,
+  OS2SectionSchema,
+} from "@/src/templates/os2.types";
+import type { TemplateManifestV2 } from "@/src/templates/template.types";
+
+const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
+  "announcement-bar": {
+    type: "announcement-bar",
+    name: "Announcement Bar",
+    category: "Layout",
+    description: "Compact store-wide announcement strip above the header.",
+    limit: 2,
+    enabledOn: { groups: ["header"] },
+    settings: [
+      {
+        id: "text",
+        type: "text",
+        label: "Announcement copy",
+        default: "Complimentary delivery on curated orders this week",
+      },
+      {
+        id: "linkHref",
+        type: "url",
+        label: "Link destination",
+        placeholder: "/categories",
+        default: "/categories",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "#0F0E0D",
+      },
+      {
+        id: "textColor",
+        type: "color",
+        label: "Text color",
+        default: "#FFFFFF",
+      },
+    ],
+    presets: [{ name: "Announcement Bar" }],
+  },
+
+  "header-navbar": {
+    type: "header-navbar",
+    name: "Header Navigation",
+    category: "Layout",
+    description: "Sticky store header with logo, navigation links, and cart drawer.",
+    limit: 1,
+    enabledOn: { groups: ["header"] },
+    settings: [
+      {
+        id: "sticky",
+        type: "checkbox",
+        label: "Sticky header on scroll",
+        default: true,
+      },
+      {
+        id: "showLogo",
+        type: "checkbox",
+        label: "Show store logo image",
+        default: true,
+      },
+      {
+        id: "showCartButton",
+        type: "checkbox",
+        label: "Show cart button",
+        default: true,
+      },
+    ],
+    presets: [{ name: "Header Navigation" }],
+  },
+
+  "hero-banner": {
+    type: "hero-banner",
+    name: "Hero Banner",
+    category: "Hero",
+    description: "Editorial hero banner with composable blocks and media backdrop.",
+    maxBlocks: 6,
+    settings: [
+      {
+        id: "backgroundImage",
+        type: "image_picker",
+        label: "Background image",
+        placeholder: "https://images.unsplash.com/...",
+        default: "",
+      },
+      {
+        id: "overlayOpacity",
+        type: "range",
+        label: "Backdrop tint opacity",
+        min: 0,
+        max: 80,
+        step: 5,
+        unit: "%",
+        default: 35,
+      },
+      {
+        id: "alignment",
+        type: "select",
+        label: "Content alignment",
+        default: "left",
+        options: [
+          { value: "left", label: "Left aligned" },
+          { value: "center", label: "Centered" },
+        ],
+      },
+      {
+        id: "height",
+        type: "select",
+        label: "Banner height",
+        default: "medium",
+        options: [
+          { value: "compact", label: "Compact" },
+          { value: "medium", label: "Balanced" },
+          { value: "tall", label: "Editorial Tall" },
+        ],
+      },
+      {
+        id: "colorScheme",
+        type: "color_scheme",
+        label: "Color surface",
+        default: "scheme-1",
+        options: [
+          { value: "scheme-1", label: "Canvas Default" },
+          { value: "scheme-2", label: "Warm Stone" },
+          { value: "scheme-3", label: "Deep Ink" },
+        ],
+      },
+    ],
+    blocks: [
+      {
+        type: "eyebrow",
+        name: "Eyebrow Label",
+        limit: 1,
+        settings: [
+          {
+            id: "text",
+            type: "text",
+            label: "Label",
+            default: "New Collection",
+          },
+        ],
+      },
+      {
+        type: "heading",
+        name: "Display Heading",
+        limit: 1,
+        settings: [
+          {
+            id: "text",
+            type: "text",
+            label: "Heading",
+            default: "Designed for {{ store.name }}",
+          },
+        ],
+      },
+      {
+        type: "text",
+        name: "Supporting Copy",
+        limit: 1,
+        settings: [
+          {
+            id: "text",
+            type: "textarea",
+            label: "Description",
+            default:
+              "Explore curated products crafted with care and delivered directly to your door.",
+          },
+        ],
+      },
+      {
+        type: "buttons",
+        name: "Action Buttons",
+        limit: 1,
+        settings: [
+          {
+            id: "primaryLabel",
+            type: "text",
+            label: "Primary button label",
+            default: "Shop Collection",
+          },
+          {
+            id: "primaryHref",
+            type: "url",
+            label: "Primary button link",
+            default: "/categories",
+          },
+          {
+            id: "secondaryLabel",
+            type: "text",
+            label: "Secondary button label",
+            default: "Our Story",
+          },
+          {
+            id: "secondaryHref",
+            type: "url",
+            label: "Secondary button link",
+            default: "/about",
+          },
+        ],
+      },
+    ],
+    presets: [
+      {
+        name: "Hero Banner",
+        blocks: [
+          { type: "eyebrow", settings: { text: "Curated Storefront" } },
+          {
+            type: "heading",
+            settings: { text: "Elevated essentials from {{ store.name }}" },
+          },
+          {
+            type: "text",
+            settings: {
+              text: "Discover small-batch staples and everyday objects built to last.",
+            },
+          },
+          {
+            type: "buttons",
+            settings: {
+              primaryLabel: "Shop Catalog",
+              primaryHref: "/categories",
+              secondaryLabel: "About Us",
+              secondaryHref: "/about",
+            },
+          },
+        ],
+      },
+    ],
+  },
+
+  "featured-collection": {
+    type: "featured-collection",
+    name: "Featured Collection",
+    category: "Merchandising",
+    description: "Product grid bound to any store collection or category.",
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Section heading",
+        default: "Featured Collection",
+      },
+      {
+        id: "subtitle",
+        type: "text",
+        label: "Subtitle",
+        default: "Hand-picked favorites from our live catalog",
+      },
+      {
+        id: "collectionSource",
+        type: "collection_source",
+        label: "Product source",
+        default: "all",
+      },
+      {
+        id: "columns",
+        type: "select",
+        label: "Desktop columns",
+        default: "4",
+        options: [
+          { value: "2", label: "2 Columns" },
+          { value: "3", label: "3 Columns" },
+          { value: "4", label: "4 Columns" },
+        ],
+      },
+      {
+        id: "limit",
+        type: "range",
+        label: "Maximum products",
+        min: 2,
+        max: 12,
+        step: 2,
+        default: 8,
+      },
+      {
+        id: "showViewAll",
+        type: "checkbox",
+        label: "Show 'View all' link",
+        default: true,
+      },
+      {
+        id: "viewAllHref",
+        type: "url",
+        label: "View all destination",
+        default: "/categories",
+      },
+    ],
+    presets: [{ name: "Featured Collection" }],
+  },
+
+  "category-grid": {
+    type: "category-grid",
+    name: "Category Showcase",
+    category: "Merchandising",
+    description: "Visual grid of store product categories.",
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Section heading",
+        default: "Shop by Category",
+      },
+      {
+        id: "columns",
+        type: "select",
+        label: "Desktop columns",
+        default: "3",
+        options: [
+          { value: "2", label: "2 Columns" },
+          { value: "3", label: "3 Columns" },
+          { value: "4", label: "4 Columns" },
+        ],
+      },
+      {
+        id: "limit",
+        type: "range",
+        label: "Maximum categories",
+        min: 2,
+        max: 12,
+        step: 1,
+        default: 6,
+      },
+    ],
+    presets: [{ name: "Category Showcase" }],
+  },
+
+  "image-with-text": {
+    type: "image-with-text",
+    name: "Image with Text",
+    category: "Story",
+    description: "Asymmetric editorial media and narrative callout.",
+    settings: [
+      {
+        id: "imageUrl",
+        type: "image_picker",
+        label: "Feature image",
+        default:
+          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&q=80",
+      },
+      {
+        id: "imagePosition",
+        type: "select",
+        label: "Image placement",
+        default: "left",
+        options: [
+          { value: "left", label: "Image on left" },
+          { value: "right", label: "Image on right" },
+        ],
+      },
+      {
+        id: "eyebrow",
+        type: "text",
+        label: "Eyebrow",
+        default: "Craftsmanship",
+      },
+      {
+        id: "heading",
+        type: "text",
+        label: "Heading",
+        default: "Thoughtfully sourced for everyday rituals",
+      },
+      {
+        id: "body",
+        type: "textarea",
+        label: "Body copy",
+        default:
+          "Every piece in our collection is vetted for materials, comfort, and longevity.",
+      },
+      {
+        id: "ctaLabel",
+        type: "text",
+        label: "Button label",
+        default: "Read our story",
+      },
+      {
+        id: "ctaHref",
+        type: "url",
+        label: "Button link",
+        default: "/about",
+      },
+    ],
+    presets: [{ name: "Image with Text" }],
+  },
+
+  "rich-text": {
+    type: "rich-text",
+    name: "Editorial Statement",
+    category: "Story",
+    description: "Focused typography section for brand ethos or policies.",
+    settings: [
+      {
+        id: "alignment",
+        type: "select",
+        label: "Alignment",
+        default: "center",
+        options: [
+          { value: "left", label: "Left" },
+          { value: "center", label: "Centered" },
+        ],
+      },
+      {
+        id: "heading",
+        type: "text",
+        label: "Heading",
+        default: "Why shoppers trust {{ store.name }}",
+      },
+      {
+        id: "body",
+        type: "richtext",
+        label: "Statement copy",
+        default:
+          "Direct checkout, transparent pricing, and dedicated customer support on every order.",
+      },
+      {
+        id: "ctaLabel",
+        type: "text",
+        label: "Optional CTA label",
+        default: "",
+      },
+      {
+        id: "ctaHref",
+        type: "url",
+        label: "Optional CTA link",
+        default: "/categories",
+      },
+    ],
+    presets: [{ name: "Editorial Statement" }],
+  },
+
+  "faq-accordion": {
+    type: "faq-accordion",
+    name: "FAQ Accordion",
+    category: "Trust",
+    description: "Expandable frequently asked questions using stacked blocks.",
+    maxBlocks: 12,
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Heading",
+        default: "Frequently Asked Questions",
+      },
+      {
+        id: "subtitle",
+        type: "text",
+        label: "Subtitle",
+        default: "Quick answers on delivery, sizing, and returns",
+      },
+    ],
+    blocks: [
+      {
+        type: "question",
+        name: "Question Item",
+        settings: [
+          {
+            id: "question",
+            type: "text",
+            label: "Question",
+            default: "How quickly do you dispatch orders?",
+          },
+          {
+            id: "answer",
+            type: "textarea",
+            label: "Answer",
+            default:
+              "Orders confirmed before 2 PM are dispatched the same business day with live tracking updates.",
+          },
+        ],
+      },
+    ],
+    presets: [
+      {
+        name: "FAQ Accordion",
+        blocks: [
+          {
+            type: "question",
+            settings: {
+              question: "How fast is delivery?",
+              answer:
+                "Standard orders arrive within 1–3 business days depending on your selected delivery area at checkout.",
+            },
+          },
+          {
+            type: "question",
+            settings: {
+              question: "Can I choose variants or custom options?",
+              answer:
+                "Yes — select your preferred option on the product page before adding items to your cart.",
+            },
+          },
+        ],
+      },
+    ],
+  },
+
+  "trust-strip": {
+    type: "trust-strip",
+    name: "Value Pillars",
+    category: "Trust",
+    description: "Multi-column trust highlights above the footer.",
+    maxBlocks: 4,
+    enabledOn: { templates: ["*"], groups: ["footer"] },
+    settings: [],
+    blocks: [
+      {
+        type: "pillar",
+        name: "Value Pillar",
+        settings: [
+          {
+            id: "title",
+            type: "text",
+            label: "Title",
+            default: "Verified Checkout",
+          },
+          {
+            id: "caption",
+            type: "text",
+            label: "Caption",
+            default: "Fast, protected payments on every order",
+          },
+        ],
+      },
+    ],
+    presets: [
+      {
+        name: "Value Pillars",
+        blocks: [
+          {
+            type: "pillar",
+            settings: {
+              title: "Curated Quality",
+              caption: "Carefully inspected before dispatch",
+            },
+          },
+          {
+            type: "pillar",
+            settings: {
+              title: "Direct Delivery",
+              caption: "Transparent local & nationwide shipping rates",
+            },
+          },
+          {
+            type: "pillar",
+            settings: {
+              title: "Responsive Support",
+              caption: "Order updates and quick assistance",
+            },
+          },
+        ],
+      },
+    ],
+  },
+
+  "footer-columns": {
+    type: "footer-columns",
+    name: "Store Footer",
+    category: "Layout",
+    description: "Brand summary, navigation links, and store contact details.",
+    limit: 1,
+    enabledOn: { groups: ["footer"] },
+    settings: [
+      {
+        id: "tagline",
+        type: "textarea",
+        label: "Brand tagline override",
+        default: "",
+      },
+      {
+        id: "showContact",
+        type: "checkbox",
+        label: "Show email, phone & address",
+        default: true,
+      },
+    ],
+    presets: [{ name: "Store Footer" }],
+  },
+
+  "main-product": {
+    type: "main-product",
+    name: "Main Product",
+    category: "Page Core",
+    description: "Primary product gallery and composable purchase blocks.",
+    limit: 1,
+    enabledOn: { templates: ["product-detail"] },
+    maxBlocks: 8,
+    settings: [
+      {
+        id: "galleryAspect",
+        type: "select",
+        label: "Image aspect ratio",
+        default: "square",
+        options: [
+          { value: "square", label: "Square (1:1)" },
+          { value: "portrait", label: "Portrait (4:5)" },
+        ],
+      },
+      {
+        id: "showRecommended",
+        type: "checkbox",
+        label: "Show related products below",
+        default: true,
+      },
+    ],
+    blocks: [
+      {
+        type: "title",
+        name: "Product Title",
+        limit: 1,
+        settings: [],
+      },
+      {
+        type: "price",
+        name: "Price & Discount Badge",
+        limit: 1,
+        settings: [],
+      },
+      {
+        type: "variant_picker",
+        name: "Variant Selector",
+        limit: 1,
+        settings: [
+          {
+            id: "label",
+            type: "text",
+            label: "Selector label",
+            default: "Select option",
+          },
+        ],
+      },
+      {
+        type: "buy_buttons",
+        name: "Add to Cart & Quantity",
+        limit: 1,
+        settings: [
+          {
+            id: "ctaLabel",
+            type: "text",
+            label: "Button text",
+            default: "Add to Cart",
+          },
+        ],
+      },
+      {
+        type: "description",
+        name: "Product Description",
+        limit: 1,
+        settings: [],
+      },
+      {
+        type: "share",
+        name: "Share & WhatsApp Link",
+        limit: 1,
+        settings: [],
+      },
+    ],
+    presets: [
+      {
+        name: "Main Product",
+        blocks: [
+          { type: "title" },
+          { type: "price" },
+          { type: "variant_picker", settings: { label: "Select option" } },
+          { type: "buy_buttons", settings: { ctaLabel: "Add to Cart" } },
+          { type: "description" },
+          { type: "share" },
+        ],
+      },
+    ],
+  },
+
+  "main-category": {
+    type: "main-category",
+    name: "Category Header & Grid",
+    category: "Page Core",
+    description: "Category banner and filtered live collection grid.",
+    limit: 1,
+    enabledOn: { templates: ["category-detail"] },
+    settings: [
+      {
+        id: "columns",
+        type: "select",
+        label: "Desktop columns",
+        default: "4",
+        options: [
+          { value: "2", label: "2 Columns" },
+          { value: "3", label: "3 Columns" },
+          { value: "4", label: "4 Columns" },
+        ],
+      },
+      {
+        id: "showItemCount",
+        type: "checkbox",
+        label: "Show product count",
+        default: true,
+      },
+    ],
+    presets: [{ name: "Category Header & Grid" }],
+  },
+
+  "main-categories-index": {
+    type: "main-categories-index",
+    name: "Catalog Browser",
+    category: "Page Core",
+    description: "Searchable full catalog with category filter chips.",
+    limit: 1,
+    enabledOn: { templates: ["categories-index"] },
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Page heading",
+        default: "Browse Catalog",
+      },
+      {
+        id: "subtitle",
+        type: "text",
+        label: "Page subtitle",
+        default: "Filter by category or search products across our store",
+      },
+      {
+        id: "columns",
+        type: "select",
+        label: "Desktop columns",
+        default: "4",
+        options: [
+          { value: "2", label: "2 Columns" },
+          { value: "3", label: "3 Columns" },
+          { value: "4", label: "4 Columns" },
+        ],
+      },
+    ],
+    presets: [{ name: "Catalog Browser" }],
+  },
+
+  "main-about": {
+    type: "main-about",
+    name: "Brand Story",
+    category: "Page Core",
+    description: "Store narrative and contact card rendered on the About page.",
+    limit: 1,
+    enabledOn: { templates: ["about"] },
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Page heading",
+        default: "About {{ store.name }}",
+      },
+      {
+        id: "story",
+        type: "textarea",
+        label: "Brand story",
+        default: "",
+      },
+      {
+        id: "coverImage",
+        type: "image_picker",
+        label: "Editorial cover image",
+        default:
+          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1400&q=80",
+      },
+    ],
+    presets: [{ name: "Brand Story" }],
+  },
+};
+
+const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
+  sections: {
+    "announcement-1": {
+      type: "announcement-bar",
+      settings: {
+        text: "Complimentary delivery on curated orders this week",
+        linkHref: "/categories",
+        backgroundColor: "#0F0E0D",
+        textColor: "#FFFFFF",
+      },
+    },
+    "header-1": {
+      type: "header-navbar",
+      settings: {
+        sticky: true,
+        showLogo: true,
+        showCartButton: true,
+      },
+    },
+  },
+  order: ["announcement-1", "header-1"],
+};
+
+const DEFAULT_FOOTER_GROUP: OS2SectionGroupJson = {
+  sections: {
+    "trust-1": {
+      type: "trust-strip",
+      settings: {},
+      blocks: {
+        "pillar-1": {
+          type: "pillar",
+          settings: {
+            title: "Curated Quality",
+            caption: "Carefully inspected before dispatch",
+          },
+        },
+        "pillar-2": {
+          type: "pillar",
+          settings: {
+            title: "Direct Delivery",
+            caption: "Transparent rates at checkout",
+          },
+        },
+        "pillar-3": {
+          type: "pillar",
+          settings: {
+            title: "Dedicated Support",
+            caption: "Quick assistance on every order",
+          },
+        },
+      },
+      blockOrder: ["pillar-1", "pillar-2", "pillar-3"],
+    },
+    "footer-1": {
+      type: "footer-columns",
+      settings: {
+        tagline: "",
+        showContact: true,
+      },
+    },
+  },
+  order: ["trust-1", "footer-1"],
+};
+
+const DEFAULT_HOME_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "hero-main": {
+      type: "hero-banner",
+      settings: {
+        backgroundImage: "",
+        overlayOpacity: 30,
+        alignment: "left",
+        height: "medium",
+        colorScheme: "scheme-2",
+      },
+      blocks: {
+        "hero-eyebrow": {
+          type: "eyebrow",
+          settings: { text: "Editorial Storefront" },
+        },
+        "hero-heading": {
+          type: "heading",
+          settings: { text: "Curated essentials from {{ store.name }}" },
+        },
+        "hero-text": {
+          type: "text",
+          settings: {
+            text: "Discover thoughtful products crafted for daily living and delivered straight to your doorstep.",
+          },
+        },
+        "hero-buttons": {
+          type: "buttons",
+          settings: {
+            primaryLabel: "Shop Collection",
+            primaryHref: "/categories",
+            secondaryLabel: "Our Story",
+            secondaryHref: "/about",
+          },
+        },
+      },
+      blockOrder: ["hero-eyebrow", "hero-heading", "hero-text", "hero-buttons"],
+    },
+    "featured-main": {
+      type: "featured-collection",
+      settings: {
+        heading: "Featured Collection",
+        subtitle: "Popular items available right now",
+        collectionSource: "all",
+        columns: "4",
+        limit: 8,
+        showViewAll: true,
+        viewAllHref: "/categories",
+      },
+    },
+    "categories-main": {
+      type: "category-grid",
+      settings: {
+        heading: "Shop by Category",
+        columns: "3",
+        limit: 6,
+      },
+    },
+    "story-main": {
+      type: "image-with-text",
+      settings: {
+        imageUrl:
+          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&q=80",
+        imagePosition: "left",
+        eyebrow: "About Our Craft",
+        heading: "Made to elevate everyday moments",
+        body: "We focus on reliable craftsmanship, transparent pricing, and seamless fulfillment from cart to doorstep.",
+        ctaLabel: "Learn more",
+        ctaHref: "/about",
+      },
+    },
+  },
+  order: ["hero-main", "featured-main", "categories-main", "story-main"],
+};
+
+const DEFAULT_ABOUT_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "about-core": {
+      type: "main-about",
+      settings: {
+        heading: "About {{ store.name }}",
+        story: "",
+        coverImage:
+          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1400&q=80",
+      },
+    },
+    "about-faq": {
+      type: "faq-accordion",
+      settings: {
+        heading: "Common Questions",
+        subtitle: "Shipping, quality, and support policies",
+      },
+      blocks: {
+        "q-1": {
+          type: "question",
+          settings: {
+            question: "How long does delivery take?",
+            answer:
+              "Orders ship quickly once confirmed. You can review delivery options directly at checkout.",
+          },
+        },
+      },
+      blockOrder: ["q-1"],
+    },
+  },
+  order: ["about-core", "about-faq"],
+};
+
+const DEFAULT_CATEGORIES_INDEX_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "catalog-core": {
+      type: "main-categories-index",
+      settings: {
+        heading: "All Products",
+        subtitle: "Explore every category and collection in our catalog",
+        columns: "4",
+      },
+    },
+  },
+  order: ["catalog-core"],
+};
+
+const DEFAULT_CATEGORY_DETAIL_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "category-core": {
+      type: "main-category",
+      settings: {
+        columns: "4",
+        showItemCount: true,
+      },
+    },
+  },
+  order: ["category-core"],
+};
+
+const DEFAULT_PRODUCT_DETAIL_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "product-core": {
+      type: "main-product",
+      settings: {
+        galleryAspect: "square",
+        showRecommended: true,
+      },
+      blocks: {
+        "p-title": { type: "title", settings: {} },
+        "p-price": { type: "price", settings: {} },
+        "p-variants": {
+          type: "variant_picker",
+          settings: { label: "Select option" },
+        },
+        "p-buy": {
+          type: "buy_buttons",
+          settings: { ctaLabel: "Add to Cart" },
+        },
+        "p-desc": { type: "description", settings: {} },
+        "p-share": { type: "share", settings: {} },
+      },
+      blockOrder: [
+        "p-title",
+        "p-price",
+        "p-variants",
+        "p-buy",
+        "p-desc",
+        "p-share",
+      ],
+    },
+    "product-faq": {
+      type: "faq-accordion",
+      settings: {
+        heading: "Shipping & Care",
+        subtitle: "Everything you need to know before ordering",
+      },
+      blocks: {
+        "pq-1": {
+          type: "question",
+          settings: {
+            question: "What happens after I place an order?",
+            answer:
+              "You receive an instant order status link and invoice with live fulfillment progress.",
+          },
+        },
+      },
+      blockOrder: ["pq-1"],
+    },
+  },
+  order: ["product-core", "product-faq"],
+};
+
+const DEFAULT_CUSTOM_PAGE_TEMPLATE: OS2PageTemplateJson = {
+  sections: {
+    "custom-rich-text": {
+      type: "rich-text",
+      settings: {
+        alignment: "center",
+        heading: "Custom Page",
+        body: "Use the Sections panel to add Hero Banners, Featured Collections, Image with Text, or FAQs anywhere on this page.",
+        ctaLabel: "Browse Store",
+        ctaHref: "/categories",
+      },
+    },
+  },
+  order: ["custom-rich-text"],
+};
+
+export const ATELIER_DAWN_MANIFEST: TemplateManifestV2 = {
+  id: "atelier-dawn",
+  name: "Atelier Dawn",
+  description:
+    "Shopify OS 2.0 modular theme with composable sections everywhere, reorderable blocks, style presets, and unified storefront rendering.",
+  version: 1,
+  engineVersion: 2,
+  previewImage: "/templates/default-template.png",
+  accessTier: "free",
+  googleFonts: [
+    "Plus Jakarta Sans:wght@500;600;700",
+    "Inter:wght@400;500;600",
+  ],
+  brandDefaults: {
+    primaryColor: "#BC5633",
+    secondaryColor: "#787574",
+    backgroundColor: "#FFFFFF",
+    textColor: "#0F0E0D",
+    headingFont: "'Plus Jakarta Sans', Inter, sans-serif",
+    bodyFont: "Inter, sans-serif",
+    borderRadius: "soft",
+    navbarHeight: "64px",
+  },
+  colorSchemes: {
+    "scheme-1": {
+      id: "scheme-1",
+      label: "Canvas Default",
+      background: "#FFFFFF",
+      surface: "#F2F4F5",
+      text: "#0F0E0D",
+      accent: "#BC5633",
+    },
+    "scheme-2": {
+      id: "scheme-2",
+      label: "Warm Stone",
+      background: "#FAF8F5",
+      surface: "#F1ECE4",
+      text: "#1C1917",
+      accent: "#BC5633",
+    },
+    "scheme-3": {
+      id: "scheme-3",
+      label: "Deep Ink",
+      background: "#0F0E0D",
+      surface: "#1C1917",
+      text: "#FFFFFF",
+      accent: "#F59E0B",
+    },
+  },
+  presets: [
+    {
+      id: "editorial-light",
+      name: "Editorial Light",
+      description: "Crisp white marble canvas with SellExplore Orange",
+      settingsData: {
+        primaryColor: "#BC5633",
+        secondaryColor: "#787574",
+        backgroundColor: "#FFFFFF",
+        textColor: "#0F0E0D",
+        headingFont: "'Plus Jakarta Sans', Inter, sans-serif",
+        bodyFont: "Inter, sans-serif",
+        borderRadius: "soft",
+      },
+    },
+    {
+      id: "warm-stone",
+      name: "Warm Stone",
+      description: "Soft parchment surface paired with editorial serif titles",
+      settingsData: {
+        primaryColor: "#9A3412",
+        secondaryColor: "#78716C",
+        backgroundColor: "#FAF8F5",
+        textColor: "#1C1917",
+        headingFont: "'Playfair Display', serif",
+        bodyFont: "Inter, sans-serif",
+        borderRadius: "soft",
+      },
+    },
+    {
+      id: "obsidian-ink",
+      name: "Obsidian Ink",
+      description: "High-contrast dark studio palette with crisp sharp corners",
+      settingsData: {
+        primaryColor: "#D97706",
+        secondaryColor: "#9CA3AF",
+        backgroundColor: "#0F0E0D",
+        textColor: "#F9FAFB",
+        headingFont: "'Space Grotesk', sans-serif",
+        bodyFont: "'DM Sans', Inter, sans-serif",
+        borderRadius: "sharp",
+      },
+    },
+  ],
+  settingsSchema: [
+    {
+      name: "Brand Colors",
+      settings: [
+        {
+          id: "primaryColor",
+          type: "color",
+          label: "Primary Accent",
+          default: "#BC5633",
+        },
+        {
+          id: "secondaryColor",
+          type: "color",
+          label: "Secondary Accent",
+          default: "#787574",
+        },
+        {
+          id: "backgroundColor",
+          type: "color",
+          label: "Page Background",
+          default: "#FFFFFF",
+        },
+        {
+          id: "textColor",
+          type: "color",
+          label: "Body Text",
+          default: "#0F0E0D",
+        },
+      ],
+    },
+    {
+      name: "Typography & Shape",
+      settings: [
+        {
+          id: "headingFont",
+          type: "select",
+          label: "Heading font",
+          default: "'Plus Jakarta Sans', Inter, sans-serif",
+          options: [
+            { value: "'Plus Jakarta Sans', Inter, sans-serif", label: "Plus Jakarta Sans" },
+            { value: "Inter, sans-serif", label: "Inter" },
+            { value: "'Playfair Display', serif", label: "Playfair Display" },
+            { value: "'DM Sans', Inter, sans-serif", label: "DM Sans" },
+            { value: "'Space Grotesk', sans-serif", label: "Space Grotesk" },
+            { value: "'Merriweather', serif", label: "Merriweather" },
+          ],
+        },
+        {
+          id: "bodyFont",
+          type: "select",
+          label: "Body font",
+          default: "Inter, sans-serif",
+          options: [
+            { value: "Inter, sans-serif", label: "Inter" },
+            { value: "'Plus Jakarta Sans', Inter, sans-serif", label: "Plus Jakarta Sans" },
+            { value: "'DM Sans', Inter, sans-serif", label: "DM Sans" },
+            { value: "system-ui, -apple-system, sans-serif", label: "System UI" },
+          ],
+        },
+        {
+          id: "borderRadius",
+          type: "select",
+          label: "Corner style",
+          default: "soft",
+          options: [
+            { value: "sharp", label: "Sharp (4px)" },
+            { value: "soft", label: "Soft (12px)" },
+            { value: "pill", label: "Rounded (24px)" },
+          ],
+        },
+        {
+          id: "containerWidth",
+          type: "select",
+          label: "Content max width",
+          default: "1200px",
+          options: [
+            { value: "1080px", label: "Compact (1080px)" },
+            { value: "1200px", label: "Standard (1200px)" },
+            { value: "1320px", label: "Wide (1320px)" },
+          ],
+        },
+      ],
+    },
+  ],
+  os2Sections: OS2_SECTIONS,
+  defaultHeaderGroup: DEFAULT_HEADER_GROUP,
+  defaultFooterGroup: DEFAULT_FOOTER_GROUP,
+  defaultPageTemplates: {
+    home: DEFAULT_HOME_TEMPLATE,
+    about: DEFAULT_ABOUT_TEMPLATE,
+    "categories-index": DEFAULT_CATEGORIES_INDEX_TEMPLATE,
+    "category-detail": DEFAULT_CATEGORY_DETAIL_TEMPLATE,
+    "product-detail": DEFAULT_PRODUCT_DETAIL_TEMPLATE,
+  },
+  defaultCustomPageTemplate: DEFAULT_CUSTOM_PAGE_TEMPLATE,
+
+  // Lightweight v1 compatibility metadata fields
+  defaultSections: {
+    home: [...DEFAULT_HOME_TEMPLATE.order],
+  },
+  defaultLayout: {
+    content: {},
+    sectionProps: {},
+    pageSections: { home: [...DEFAULT_HOME_TEMPLATE.order] },
+  },
+  homeSections: DEFAULT_HOME_TEMPLATE.order.map((id) => {
+    const inst = DEFAULT_HOME_TEMPLATE.sections[id];
+    const schema = OS2_SECTIONS[inst.type];
+    return {
+      id,
+      label: schema?.name ?? id,
+      description: schema?.description ?? "",
+      isRemovable: true,
+    };
+  }),
+  sectionSchemas: {},
+  pageStaticSections: {},
+  getPageSectionIds(pageId, pageSections) {
+    return pageSections[pageId] ?? [];
+  },
+  getMediaSectionIds(pageId, pageSections) {
+    return pageSections[pageId] ?? [];
+  },
+};

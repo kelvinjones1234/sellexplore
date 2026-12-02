@@ -8,15 +8,18 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
-  getCachedStoreDesign,
+  getCachedStoreCategories,
   getCachedStoreProductBySlug,
   getCachedStoreProducts,
   getCachedStoreShellBySlug,
   getLiveDraftProductBySlug,
-  getLiveDraftStoreDesign,
+  getLiveDraftStoreProducts,
   isLiveDraftDesign,
+  resolveStorefrontDesign,
+  serializePublicStore,
   type PublicStoreProduct,
 } from "@/src/lib/data-fetchers";
+import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import {
   flattenOptions,
   formatNaira,
@@ -24,10 +27,14 @@ import {
 } from "@/src/storefront-core/product";
 import {
   DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isOS2Manifest,
+  loadOS2ThemeBundle,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
-import { resolveTemplateRuntimeBySlug } from "@/src/lib/template-access";
-import { isPreviewRequest } from "@/src/lib/preview";
+import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
+import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
+import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
 import {
   buildProductPath,
@@ -77,10 +84,11 @@ export async function generateMetadata({
     };
   }
 
-  const isDraftPreview = await isPreviewRequest(
-    store.id,
-    resolvedSearchParams?.preview,
-  );
+  const [legacyPreview, verifiedPreviewThemeId] = await Promise.all([
+    isPreviewRequest(store.id, resolvedSearchParams?.preview),
+    resolvePreviewThemeId(store.id, resolvedSearchParams?.previewThemeId),
+  ]);
+  const isDraftPreview = legacyPreview || Boolean(verifiedPreviewThemeId);
   const result = isDraftPreview
     ? await getLiveDraftProductBySlug(store.id, resolvedParams.productSlug)
     : await getCachedStoreProductBySlug(store.id, resolvedParams.productSlug);
@@ -168,10 +176,10 @@ export default async function StoreProductPage({
     return null;
   }
 
-  const isDraftPreview = await isPreviewRequest(
-    store.id,
-    resolvedSearchParams?.preview,
-  );
+  const { design, isDraftPreview } = await resolveStorefrontDesign(store.id, {
+    previewParam: resolvedSearchParams?.preview,
+    previewThemeIdParam: resolvedSearchParams?.previewThemeId,
+  });
 
   const result = isDraftPreview
     ? await getLiveDraftProductBySlug(store.id, currentProductSlug)
@@ -208,12 +216,9 @@ export default async function StoreProductPage({
     return notFound();
   }
 
-  const [design, allStoreProducts] = await Promise.all([
-    isDraftPreview
-      ? getLiveDraftStoreDesign(store.id)
-      : getCachedStoreDesign(store.id),
-    getCachedStoreProducts(store.id),
-  ]);
+  const allStoreProducts = isDraftPreview
+    ? await getLiveDraftStoreProducts(store.id)
+    : await getCachedStoreProducts(store.id);
 
   const recommendedData = allStoreProducts
     .filter((p) => p.id !== productData.id && p.availability)
@@ -221,31 +226,6 @@ export default async function StoreProductPage({
 
   const draftDesign =
     isDraftPreview && isLiveDraftDesign(design) ? design : null;
-  const detailPageLayout = draftDesign
-    ? draftDesign.pages.find(
-        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
-      )
-    : design.pages.find(
-        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
-      );
-
-  const draftLayout =
-    draftDesign && detailPageLayout && "draftLayout" in detailPageLayout
-      ? detailPageLayout.draftLayout
-      : undefined;
-  const hasDraft =
-    draftLayout &&
-    typeof draftLayout === "object" &&
-    Object.keys(draftLayout as object).length > 0;
-
-  const customLayout = migrateLayout(
-    isDraftPreview
-      ? hasDraft
-        ? draftLayout
-        : detailPageLayout?.layout || "{}"
-      : detailPageLayout?.layout || "{}",
-    design.schemaVersion,
-  );
 
   const formattedProductData = mapProductForUI(productData);
   const formattedRecommendedData = recommendedData.map(mapProductForUI);
@@ -254,14 +234,6 @@ export default async function StoreProductPage({
     (draftDesign
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
-  const { baseTemplateSlug } =
-    await resolveTemplateRuntimeBySlug(activeTemplateId);
-  const Theme = await loadStorefrontTemplate(baseTemplateSlug);
-  const DetailComponent = Theme.pages["product-detail"];
-
-  if (!DetailComponent) {
-    return notFound();
-  }
 
   const canonicalUrl = getProductCanonicalUrl(store.slug, productData.slug);
   const effectivePrice = productData.discountPrice ?? productData.price;
@@ -290,6 +262,95 @@ export default async function StoreProductPage({
       },
     },
   };
+
+  const manifest = getTemplateManifest(activeTemplateId);
+  if (isOS2Manifest(manifest)) {
+    const [categories, bundle] = await Promise.all([
+      getCachedStoreCategories(store.id),
+      loadOS2ThemeBundle(activeTemplateId),
+    ]);
+    if (!bundle) {
+      return notFound();
+    }
+    const catalog = buildCatalogFromStore({
+      id: store.id,
+      store_name: store.store_name,
+      products: allStoreProducts,
+      categories,
+    });
+    const safeStoreData = serializePublicStore(
+      { shell: store, design, products: allStoreProducts, categories },
+      { isDraftPreview },
+    );
+    const os2 = extractOS2ThemeProps(
+      design,
+      manifest,
+      "product-detail",
+      "/product/[id]",
+    );
+
+    return (
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+        <OS2ThemeRenderer
+          bundle={bundle}
+          manifest={manifest}
+          storeData={safeStoreData}
+          catalog={catalog}
+          storeSlug={storeSlug}
+          navigation={os2.navigation}
+          settingsData={os2.settingsData}
+          headerGroup={os2.headerGroup}
+          pageTemplate={os2.pageTemplate}
+          footerGroup={os2.footerGroup}
+          routeEntity={{
+            kind: "product",
+            product: formattedProductData,
+            recommended: formattedRecommendedData,
+          }}
+          isPreview={isDraftPreview}
+        />
+      </>
+    );
+  }
+
+  const detailPageLayout = draftDesign
+    ? draftDesign.pages.find(
+        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
+      )
+    : design.pages.find(
+        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
+      );
+
+  const draftLayout =
+    draftDesign && detailPageLayout && "draftLayout" in detailPageLayout
+      ? detailPageLayout.draftLayout
+      : undefined;
+  const hasDraft =
+    draftLayout &&
+    typeof draftLayout === "object" &&
+    Object.keys(draftLayout as object).length > 0;
+
+  const customLayout = migrateLayout(
+    isDraftPreview
+      ? hasDraft
+        ? draftLayout
+        : detailPageLayout?.layout || "{}"
+      : detailPageLayout?.layout || "{}",
+    design.schemaVersion,
+  );
+
+  const Theme = await loadStorefrontTemplate(activeTemplateId);
+  const DetailComponent = Theme?.pages["product-detail"];
+
+  if (!DetailComponent) {
+    return notFound();
+  }
 
   return (
     <>

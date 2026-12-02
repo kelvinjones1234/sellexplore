@@ -45,6 +45,21 @@ export async function isPreviewRequest(
   return isStoreOwner(storeOrId);
 }
 
+/**
+ * Verifies whether `?previewThemeId=<uuid>` (or `x-preview-theme-id` header)
+ * belongs to an authenticated owner session for `storeOrId`.
+ */
+export async function resolvePreviewThemeId(
+  storeOrId: StoreRef,
+  previewThemeIdParam: string | string[] | undefined | null,
+): Promise<string | null> {
+  const raw =
+    typeof previewThemeIdParam === "string" ? previewThemeIdParam.trim() : "";
+  if (!raw || !/^[a-z0-9-]{8,64}$/i.test(raw)) return null;
+  const owned = await isStoreOwner(storeOrId);
+  return owned ? raw : null;
+}
+
 /** Pick the draft (preview) or live value for a storefront field. */
 export function pickDraftOrLive<T>(draft: T | null | undefined, live: T): T {
   const isEmptyObject =

@@ -52,3 +52,6 @@ export const useCartDrawer = () => {
   }
   return context;
 };
+
+export const useOptionalCartDrawer = (): CartDrawerContextType | null =>
+  useContext(CartDrawerContext) ?? null;

@@ -47,19 +47,16 @@ import { useToast } from "@/src/context/toast-context";
 import {
   buildGoogleFontsHref,
   DEFAULT_TEMPLATE_ID,
+  deriveGoogleFontsFromBrand,
   getAllTemplateManifests,
   getTemplateManifest,
+  isOS2Manifest,
 } from "@/src/templates/registry";
 import { useCanvasTemplate } from "@/src/templates/use-canvas-template";
 import type {
   GlobalBrandDefaults,
   StandardPageKey,
 } from "@/src/templates/template.types";
-import {
-  deriveGoogleFontsFromBrand,
-  mergeTemplateManifest,
-  type BuilderTemplateOption,
-} from "@/src/lib/templates/resolve-template";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import {
   getStoreDesignAction,
@@ -161,10 +158,9 @@ const AUTOSAVE_DOT_COLOR: Record<AutosaveStatus, string> = {
 interface TemplatebuilderProps {
   storeId: string;
   templateId?: string;
-  canvasTemplateId?: string;
   templateName?: string;
   availableTemplateSlugs?: string[];
-  availableTemplates?: BuilderTemplateOption[];
+  lockedTemplateSlugs?: string[];
   activeBrandDefaults?: GlobalBrandDefaults;
   storeSlug?: string;
   storeInfo?: {
@@ -191,10 +187,9 @@ interface TemplatebuilderProps {
 export default function Templatebuilder({
   storeId,
   templateId,
-  canvasTemplateId,
   templateName,
   availableTemplateSlugs,
-  availableTemplates,
+  lockedTemplateSlugs,
   activeBrandDefaults,
   storeSlug,
   storeInfo,
@@ -438,31 +433,19 @@ export default function Templatebuilder({
     setCanvasVisualScale(totalVisualScale);
   }, [totalVisualScale, setCanvasVisualScale]);
 
-  const selectedTemplateOption =
-    availableTemplates?.find((t) => t.slug === activeTemplate) ?? null;
-  const activeCanvasEngine =
-    selectedTemplateOption?.baseTemplateSlug ??
-    canvasTemplateId ??
-    DEFAULT_TEMPLATE_ID;
-  const activeThemeName = selectedTemplateOption?.name ?? templateName;
+  const activeManifest = getTemplateManifest(activeTemplate);
+  const activeThemeName = templateName || activeManifest.name;
   const builderFontsHref = buildGoogleFontsHref(
-    deriveGoogleFontsFromBrand(
-      globalBrand,
-      selectedTemplateOption?.googleFonts ?? [],
-    ),
+    deriveGoogleFontsFromBrand(globalBrand, activeManifest.googleFonts ?? []),
   );
 
   useEffect(() => {
     setActiveTemplateId(activeTemplate);
     setActiveBrandDefaults(
-      selectedTemplateOption?.brandDefaults ??
-        activeBrandDefaults ??
-        getTemplateManifest(activeCanvasEngine).brandDefaults,
+      activeBrandDefaults ?? getTemplateManifest(activeTemplate).brandDefaults,
     );
   }, [
     activeTemplate,
-    activeCanvasEngine,
-    selectedTemplateOption,
     activeBrandDefaults,
     setActiveTemplateId,
     setActiveBrandDefaults,
@@ -560,8 +543,7 @@ export default function Templatebuilder({
 
   const handleSwitchTemplate = async (tplId: string) => {
     if (tplId === activeTemplate) return;
-    const tplOption = availableTemplates?.find((t) => t.slug === tplId);
-    if (tplOption?.locked) {
+    if (lockedTemplateSlugs?.includes(tplId)) {
       showToast(
         "Pro theme locked",
         "Upgrade to an active Grow or Pro plan to use this theme.",
@@ -570,9 +552,7 @@ export default function Templatebuilder({
       return;
     }
 
-    const targetTemplate = tplOption
-      ? mergeTemplateManifest(tplOption)
-      : getTemplateManifest(tplId);
+    const targetTemplate = getTemplateManifest(tplId);
     const state = useBuilderStore.getState();
 
     const currentLayout = {
@@ -603,60 +583,51 @@ export default function Templatebuilder({
       currentLayout,
       currentBrand: state.globalBrand,
       targetTemplate,
-      adoptTargetBrand: true,
     });
+
+    const switchResult = await switchStoreTemplateDraftAction(tplId);
+    if (!switchResult.success) {
+      showToast(
+        switchResult.requiresUpgrade ? "Pro theme locked" : "Switch incomplete",
+        switchResult.message || "Could not switch storefront theme.",
+        "error",
+      );
+      return;
+    }
 
     setActiveBrandDefaults(targetTemplate.brandDefaults);
     state.setActiveTemplateId(tplId);
     state.setInitialState(portedLayout, portedBrand, state.navigation);
     setActiveTemplate(tplId);
 
-    const switchResult = await switchStoreTemplateDraftAction(tplId);
-    if (!switchResult.success) {
-      showToast(
-        "Switch incomplete",
-        switchResult.message || "Theme applied locally, but failed to persist draft.",
-        "error",
-      );
-      return;
-    }
-
     showToast(
       "Theme applied",
-      `Switched to "${targetTemplate.name}".`,
+      `Switched to "${targetTemplate.name}". Brand identity and content preserved.`,
       "success",
     );
   };
 
   const { canvasBundle, loading: canvasLoading } =
-    useCanvasTemplate(activeCanvasEngine);
+    useCanvasTemplate(activeTemplate);
   const ActiveLayout = canvasBundle?.layout;
   const ActivePageContent =
     canvasBundle?.pages?.[activePage as StandardPageKey];
   const currentPageMeta = getPageById(activePage);
-  const themeChoices =
-    availableTemplates && availableTemplates.length > 0
-      ? availableTemplates.map((tpl) => ({
-          slug: tpl.slug,
-          name: tpl.name,
-          description: tpl.description,
-          brandDefaults: tpl.brandDefaults,
-          isPro: tpl.isPro,
-          locked: tpl.locked,
-        }))
-      : getAllTemplateManifests()
-          .filter(
-            (tpl) =>
-              !availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id),
-          )
-          .map((tpl) => ({
-            slug: tpl.id,
-            name: tpl.name,
-            description: tpl.description,
-            brandDefaults: tpl.brandDefaults,
-            isPro: tpl.accessTier === "pro",
-            locked: false,
-          }));
+  const themeChoices = getAllTemplateManifests()
+    .filter(
+      (tpl) =>
+        !isOS2Manifest(tpl) &&
+        (!availableTemplateSlugs || availableTemplateSlugs.includes(tpl.id)),
+    )
+    .map((tpl) => ({
+      slug: tpl.id,
+      name: tpl.name,
+      description: tpl.description,
+      brandDefaults: tpl.brandDefaults,
+      isPro:
+        tpl.accessTier === "pro" || Boolean(lockedTemplateSlugs?.includes(tpl.id)),
+      locked: Boolean(lockedTemplateSlugs?.includes(tpl.id)),
+    }));
 
   const previewHref = (() => {
     if (!storeSlug) return null;
@@ -1506,6 +1477,13 @@ export default function Templatebuilder({
                       minHeight: `${baseHeight}px`,
                       transform: `scale(${totalVisualScale})`,
                       "--canvas-scale": String(totalVisualScale),
+                      "--brand-primary": globalBrand.primaryColor,
+                      "--brand-secondary": globalBrand.secondaryColor,
+                      "--brand-bg": globalBrand.backgroundColor,
+                      "--brand-text": globalBrand.textColor,
+                      "--brand-radius": resolveBorderRadius(
+                        globalBrand.borderRadius,
+                      ),
                       "--color-brand-primary": globalBrand.primaryColor,
                       "--color-brand-secondary": globalBrand.secondaryColor,
                       "--color-bg-primary": globalBrand.backgroundColor,

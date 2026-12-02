@@ -1,17 +1,12 @@
-// Client-safe types, preset options, and validators for Admin Templates.
+// Client-safe types, manifest helpers, and validators for Admin Templates.
 // Must NEVER import Prisma or Next.js server-only modules.
 
 import {
-  DEFAULT_TEMPLATE_ID,
   getAllTemplateManifests,
   getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
-import type { GlobalBrandDefaults } from "@/src/templates/template.types";
-import {
-  normalizeBrandDefaults,
-  normalizeDefaultSections,
-} from "@/src/lib/templates/resolve-template";
+import { isOS2Manifest } from "@/src/templates/template.types";
 
 export interface AdminTemplateCategoryDTO {
   id: string;
@@ -27,20 +22,31 @@ export interface AdminTemplateDTO {
   id: string;
   name: string;
   slug: string;
-  description: string | null;
-  baseTemplateSlug: string;
-  baseTemplateName: string;
   thumbnail: string | null;
   isActive: boolean;
   isPro: boolean;
   isNew: boolean;
   categoryId: string | null;
   categoryName: string | null;
-  brandDefaults: GlobalBrandDefaults;
-  defaultSections: Record<string, string[]>;
   storesCount: number;
+  isRegisteredInCode: boolean;
+  engineVersion: 1 | 2;
+  manifestName: string;
+  manifestDescription: string;
+  manifestVersion: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UnlinkedCodeManifestDTO {
+  slug: string;
+  name: string;
+  description: string;
+  version: number;
+  engineVersion: 1 | 2;
+  previewImage: string | null;
+  accessTier: "free" | "pro" | "custom";
+  sectionsCount: number;
 }
 
 export interface AdminTemplatesSummary {
@@ -48,8 +54,9 @@ export interface AdminTemplatesSummary {
   active: number;
   inactive: number;
   pro: number;
-  storesUsingTemplates: number;
   categoriesCount: number;
+  storesUsingTemplates: number;
+  unlinkedCount: number;
 }
 
 export interface AdminTemplatesPagination {
@@ -62,81 +69,46 @@ export interface AdminTemplatesPagination {
 export interface AdminTemplatesResponse {
   items: AdminTemplateDTO[];
   categories: AdminTemplateCategoryDTO[];
+  unlinkedManifests: UnlinkedCodeManifestDTO[];
   summary: AdminTemplatesSummary;
   pagination: AdminTemplatesPagination;
 }
 
-export const ADMIN_TEMPLATE_FONT_OPTIONS = [
-  { label: "Inter (Clean Sans)", value: "Inter, sans-serif" },
-  {
-    label: "Plus Jakarta Sans",
-    value: "'Plus Jakarta Sans', Inter, sans-serif",
-  },
-  { label: "Playfair Display (Serif)", value: "'Playfair Display', serif" },
-  { label: "DM Sans (Geometric)", value: "'DM Sans', Inter, sans-serif" },
-  { label: "Space Grotesk", value: "'Space Grotesk', sans-serif" },
-  { label: "Merriweather (Editorial)", value: "'Merriweather', serif" },
-  { label: "System UI", value: "system-ui, -apple-system, sans-serif" },
-  { label: "Monospace", value: "ui-monospace, SFMono-Regular, monospace" },
-] as const;
+export function getRegisteredCodeManifests() {
+  return getAllTemplateManifests()
+    .filter((manifest) => isRegisteredTemplate(manifest.id))
+    .map((manifest) => ({
+      slug: manifest.id,
+      name: manifest.name,
+      description: manifest.description,
+      version: manifest.version,
+      engineVersion: (isOS2Manifest(manifest) ? 2 : 1) as 1 | 2,
+      previewImage: manifest.previewImage ?? null,
+      accessTier: (manifest.accessTier ?? "free") as "free" | "pro" | "custom",
+      sectionsCount: manifest.homeSections.length,
+      defaultSections: manifest.defaultSections.home ?? [],
+    }));
+}
 
-export const ADMIN_TEMPLATE_PRIMARY_SWATCHES = [
-  "#BC5633",
-  "#F97316",
-  "#0F0E0D",
-  "#3B82F6",
-  "#16794F",
-  "#8B5CF6",
-  "#EC4899",
-] as const;
-
-export const ADMIN_TEMPLATE_BG_SWATCHES = [
-  "#FFFFFF",
-  "#F8FAFC",
-  "#F2F4F5",
-  "#FAF8F5",
-  "#1E293B",
-  "#0F0E0D",
-] as const;
-
-export const ADMIN_TEMPLATE_TEXT_SWATCHES = [
-  "#0F0E0D",
-  "#1F2937",
-  "#332F2D",
-  "#4B5563",
-  "#F8FAFC",
-  "#E2E8F0",
-] as const;
-
-export const ADMIN_TEMPLATE_RADIUS_OPTIONS: ReadonlyArray<{
-  value: "sharp" | "soft" | "pill";
-  label: string;
-  preview: string;
-}> = [
-  { value: "sharp", label: "Sharp", preview: "4px" },
-  { value: "soft", label: "Soft", preview: "12px" },
-  { value: "pill", label: "Rounded", preview: "24px" },
-];
-
-export const ADMIN_TEMPLATE_NAVBAR_HEIGHT_OPTIONS: ReadonlyArray<{
-  value: string;
-  label: string;
-}> = [
-  { value: "56px", label: "Compact (56px)" },
-  { value: "64px", label: "Standard (64px)" },
-  { value: "72px", label: "Tall (72px)" },
-  { value: "80px", label: "Spacious (80px)" },
-];
-
-export function getRegisteredEngineOptions() {
-  return getAllTemplateManifests().map((manifest) => ({
-    slug: manifest.id,
-    name: manifest.name,
-    description: manifest.description,
-    homeSections: manifest.homeSections,
-    brandDefaults: manifest.brandDefaults,
-    defaultSections: manifest.defaultSections,
-  }));
+export function getManifestMetaForSlug(slug: string) {
+  const registered = isRegisteredTemplate(slug);
+  if (!registered) {
+    return {
+      isRegisteredInCode: false,
+      engineVersion: 1 as const,
+      manifestName: slug,
+      manifestDescription: "Template bundle missing from code registry.",
+      manifestVersion: 0,
+    };
+  }
+  const manifest = getTemplateManifest(slug);
+  return {
+    isRegisteredInCode: true,
+    engineVersion: (isOS2Manifest(manifest) ? 2 : 1) as 1 | 2,
+    manifestName: manifest.name,
+    manifestDescription: manifest.description,
+    manifestVersion: manifest.version,
+  };
 }
 
 export function normalizeTemplateSlug(raw: string): string {
@@ -157,12 +129,6 @@ export function isValidTemplateSlug(slug: string): boolean {
   );
 }
 
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-export function isValidHexColor(value: string): boolean {
-  return HEX_COLOR_RE.test(value.trim());
-}
-
 export function isValidTemplateThumbnailUrl(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) return true;
@@ -174,99 +140,6 @@ export function isValidTemplateThumbnailUrl(value: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function parseTemplateBrandDefaultsPayload(
-  raw: unknown,
-  baseTemplateSlug: string,
-): { ok: true; value: GlobalBrandDefaults } | { ok: false; error: string } {
-  const baseSlug = isRegisteredTemplate(baseTemplateSlug)
-    ? baseTemplateSlug
-    : DEFAULT_TEMPLATE_ID;
-  const fallback = getTemplateManifest(baseSlug).brandDefaults;
-
-  if (raw === undefined || raw === null) {
-    return { ok: true, value: { ...fallback } };
-  }
-
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "Theme palette preset must be a JSON object." };
-  }
-
-  const record = raw as Record<string, unknown>;
-  for (const field of [
-    "primaryColor",
-    "secondaryColor",
-    "backgroundColor",
-    "textColor",
-  ] as const) {
-    if (record[field] !== undefined) {
-      if (
-        typeof record[field] !== "string" ||
-        !isValidHexColor(record[field] as string)
-      ) {
-        return {
-          ok: false,
-          error: `${field} must be a valid 6-digit hex color (e.g. #BC5633).`,
-        };
-      }
-    }
-  }
-
-  if (
-    record.borderRadius !== undefined &&
-    record.borderRadius !== "sharp" &&
-    record.borderRadius !== "soft" &&
-    record.borderRadius !== "pill"
-  ) {
-    return {
-      ok: false,
-      error: "borderRadius must be one of sharp, soft, or pill.",
-    };
-  }
-
-  return {
-    ok: true,
-    value: normalizeBrandDefaults(record, fallback),
-  };
-}
-
-export function parseTemplateDefaultSectionsPayload(
-  raw: unknown,
-  baseTemplateSlug: string,
-):
-  | { ok: true; value: Record<string, string[]> }
-  | { ok: false; error: string } {
-  const baseSlug = isRegisteredTemplate(baseTemplateSlug)
-    ? baseTemplateSlug
-    : DEFAULT_TEMPLATE_ID;
-  const manifest = getTemplateManifest(baseSlug);
-  const allowedIds = manifest.homeSections.map((sec) => sec.id);
-
-  if (raw === undefined || raw === null) {
-    return { ok: true, value: { ...manifest.defaultSections } };
-  }
-
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "Default sections must be a JSON object." };
-  }
-
-  const record = raw as Record<string, unknown>;
-  if (record.home !== undefined && !Array.isArray(record.home)) {
-    return { ok: false, error: "Home sections must be an array of section IDs." };
-  }
-
-  const normalized = normalizeDefaultSections(
-    record,
-    manifest.defaultSections,
-    allowedIds,
-  );
-
-  if (!normalized.home || normalized.home.length === 0) {
-    return { ok: false, error: "Select at least one homepage section." };
-  }
-
-  return { ok: true, value: normalized };
 }
 
 export function formatAdminTemplateDate(iso: string): string {

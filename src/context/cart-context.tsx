@@ -185,3 +185,6 @@ export const useCart = () => {
   }
   return context;
 };
+
+export const useOptionalCart = (): CartContextType | null =>
+  useContext(CartContext) ?? null;

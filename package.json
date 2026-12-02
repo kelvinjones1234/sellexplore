@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "admin:promote": "node --experimental-strip-types scripts/promote-admin.ts"
+    "admin:promote": "node --experimental-strip-types scripts/promote-admin.ts",
+    "themes:backfill": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/backfill-store-themes.ts",
+    "new:template": "node scripts/new-template.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1095.0",

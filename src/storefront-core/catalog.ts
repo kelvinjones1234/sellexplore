@@ -12,7 +12,7 @@ import type {
   StoreCatalogProduct,
 } from "@/src/actions/store-catalog.actions";
 import { slugify } from "@/src/lib/slugify";
-import { UIProduct, UICategory, UIBanner } from "./storefront.types";
+import type { UIProduct, UICategory, UIBanner } from "./storefront.types";
 interface RawProductImage {
   url: string;
   isThumbnail: boolean | null;

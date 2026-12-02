@@ -10,24 +10,19 @@ import {
   logAdminAction,
 } from "@/src/lib/admin/audit";
 import {
+  getManifestMetaForSlug,
   isValidTemplateSlug,
   isValidTemplateThumbnailUrl,
   normalizeTemplateSlug,
-  parseTemplateBrandDefaultsPayload,
-  parseTemplateDefaultSectionsPayload,
 } from "@/src/lib/admin/templates-shared";
 import { queryAdminTemplates } from "@/src/lib/admin/templates";
-import {
-  DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
-  isRegisteredTemplate,
-} from "@/src/templates/manifests";
+import { isRegisteredTemplate } from "@/src/templates/manifests";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
+    await requireAdmin(["SUPER_ADMIN"]);
     const sp = req.nextUrl.searchParams;
     const pageRaw = Number(sp.get("page") || "1");
     const pageSizeRaw = Number(sp.get("pageSize") || "20");
@@ -79,16 +74,8 @@ export async function POST(req: NextRequest) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const rawSlug = typeof body.slug === "string" ? body.slug.trim() : "";
     const slug = normalizeTemplateSlug(rawSlug || name);
-    const description =
-      typeof body.description === "string"
-        ? body.description.trim() || null
-        : null;
     const thumbnail =
       typeof body.thumbnail === "string" ? body.thumbnail.trim() || null : null;
-    const baseTemplateSlug =
-      typeof body.baseTemplateSlug === "string" && body.baseTemplateSlug.trim()
-        ? body.baseTemplateSlug.trim()
-        : DEFAULT_TEMPLATE_ID;
     const rawCategoryId =
       typeof body.categoryId === "string" ? body.categoryId.trim() || null : null;
     const isActive =
@@ -113,23 +100,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (description && description.length > 280) {
+    if (!isRegisteredTemplate(slug)) {
       return NextResponse.json(
-        { error: "Description must be 280 characters or fewer." },
+        {
+          error: `Slug "${slug}" is not registered in the code template registry. Scaffold it first with npm run new:template ${slug}.`,
+        },
         { status: 400 },
       );
     }
 
     if (thumbnail && !isValidTemplateThumbnailUrl(thumbnail)) {
       return NextResponse.json(
-        { error: "Thumbnail must be a valid HTTP(S) URL or root-relative path." },
-        { status: 400 },
-      );
-    }
-
-    if (!isRegisteredTemplate(baseTemplateSlug)) {
-      return NextResponse.json(
-        { error: "Selected base layout engine is not registered." },
+        {
+          error:
+            "Thumbnail must be a valid HTTP(S) URL or root-relative path.",
+        },
         { status: 400 },
       );
     }
@@ -147,39 +132,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const parsedBrand = parseTemplateBrandDefaultsPayload(
-      body.brandDefaults,
-      baseTemplateSlug,
-    );
-    if (!parsedBrand.ok) {
-      return NextResponse.json({ error: parsedBrand.error }, { status: 400 });
-    }
-
-    const parsedSections = parseTemplateDefaultSectionsPayload(
-      body.defaultSections,
-      baseTemplateSlug,
-    );
-    if (!parsedSections.ok) {
-      return NextResponse.json(
-        { error: parsedSections.error },
-        { status: 400 },
-      );
-    }
-
     const created = await prisma.template.create({
       data: {
         name,
         slug,
-        description,
-        baseTemplateSlug,
         thumbnail,
         categoryId: rawCategoryId,
         isActive,
         isPro,
         isNew,
-        brandDefaults: parsedBrand.value as unknown as Prisma.InputJsonValue,
-        defaultSections:
-          parsedSections.value as unknown as Prisma.InputJsonValue,
       },
       include: {
         category: { select: { id: true, name: true } },
@@ -198,7 +159,6 @@ export async function POST(req: NextRequest) {
       metadata: {
         name: created.name,
         slug: created.slug,
-        baseTemplateSlug: created.baseTemplateSlug,
         categoryId: created.categoryId,
         isActive: created.isActive,
         isPro: created.isPro,
@@ -207,7 +167,7 @@ export async function POST(req: NextRequest) {
       headers: req.headers,
     });
 
-    const baseManifest = getTemplateManifest(created.baseTemplateSlug);
+    const manifestMeta = getManifestMetaForSlug(created.slug);
 
     return NextResponse.json(
       {
@@ -215,18 +175,14 @@ export async function POST(req: NextRequest) {
           id: created.id,
           name: created.name,
           slug: created.slug,
-          description: created.description ?? null,
-          baseTemplateSlug: created.baseTemplateSlug,
-          baseTemplateName: baseManifest.name,
           thumbnail: created.thumbnail ?? null,
           isActive: created.isActive,
           isPro: created.isPro,
           isNew: created.isNew,
           categoryId: created.category?.id ?? created.categoryId ?? null,
           categoryName: created.category?.name ?? null,
-          brandDefaults: parsedBrand.value,
-          defaultSections: parsedSections.value,
           storesCount: 0,
+          ...manifestMeta,
           createdAt: created.createdAt.toISOString(),
           updatedAt: created.updatedAt.toISOString(),
         },
@@ -240,7 +196,7 @@ export async function POST(req: NextRequest) {
       error.code === "P2002"
     ) {
       return NextResponse.json(
-        { error: "A template with this slug already exists." },
+        { error: "A template with this slug is already in the catalog." },
         { status: 409 },
       );
     }

@@ -39,6 +39,7 @@ export const ADMIN_PLATFORM_LINKS: AdminNavItem[] = [
     href: "/admin/templates",
     label: "Templates",
     icon: LayoutTemplateIcon,
+    superAdminOnly: true,
   },
   {
     href: "/admin/explore",

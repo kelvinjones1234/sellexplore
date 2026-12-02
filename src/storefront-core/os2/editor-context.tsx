@@ -1,0 +1,95 @@
+"use client";
+
+import React, { createContext, useContext } from "react";
+import type { OS2BlockStyle, OS2Scope } from "@/src/templates/os2.types";
+
+export interface OS2SelectionTarget {
+  scope: OS2Scope;
+  sectionId: string;
+  blockId?: string;
+}
+
+export interface OS2EditorContextValue {
+  isDesignMode: boolean;
+  elementSelectorMode?: boolean;
+  selectedTarget: OS2SelectionTarget | null;
+  hoveredTarget: OS2SelectionTarget | null;
+  onSelectTarget?: (target: OS2SelectionTarget | null) => void;
+  onHoverTarget?: (target: OS2SelectionTarget | null) => void;
+  onMoveSection?: (scope: OS2Scope, sectionId: string, direction: -1 | 1) => void;
+  onReorderSection?: (scope: OS2Scope, fromIndex: number, toIndex: number) => void;
+  onDuplicateSection?: (scope: OS2Scope, sectionId: string) => void;
+  onToggleSectionDisabled?: (scope: OS2Scope, sectionId: string) => void;
+  onDeleteSection?: (scope: OS2Scope, sectionId: string) => void;
+  onOpenInsertModal?: (scope: OS2Scope, insertAfterIndex: number) => void;
+  onDropNewSection?: (
+    scope: OS2Scope,
+    sectionType: string,
+    insertAfterIndex?: number,
+  ) => void;
+  onUpdateSectionSetting?: (
+    scope: OS2Scope,
+    sectionId: string,
+    key: string,
+    value: unknown,
+  ) => void;
+  onReorderBlock?: (
+    scope: OS2Scope,
+    sectionId: string,
+    fromIndex: number,
+    toIndex: number,
+  ) => void;
+  onDuplicateBlock?: (scope: OS2Scope, sectionId: string, blockId: string) => void;
+  onDeleteBlock?: (scope: OS2Scope, sectionId: string, blockId: string) => void;
+  onToggleBlockDisabled?: (
+    scope: OS2Scope,
+    sectionId: string,
+    blockId: string,
+  ) => void;
+  onUpdateBlockSetting?: (
+    scope: OS2Scope,
+    sectionId: string,
+    blockId: string,
+    key: string,
+    value: unknown,
+  ) => void;
+  onUpdateBlockStyle?: (
+    scope: OS2Scope,
+    sectionId: string,
+    blockId: string,
+    patch: Partial<OS2BlockStyle>,
+  ) => void;
+  onDropMediaOnSection?: (
+    scope: OS2Scope,
+    sectionId: string,
+    imageUrl: string,
+    blockId?: string,
+  ) => void;
+  onNavigateInEditor?: (href: string) => void;
+}
+
+const DEFAULT_CONTEXT: OS2EditorContextValue = {
+  isDesignMode: false,
+  selectedTarget: null,
+  hoveredTarget: null,
+};
+
+const OS2EditorContext = createContext<OS2EditorContextValue>(DEFAULT_CONTEXT);
+
+export function OS2EditorProvider({
+  value,
+  children,
+}: {
+  value: OS2EditorContextValue;
+  children: React.ReactNode;
+}) {
+  return (
+    <OS2EditorContext.Provider value={value}>
+      {children}
+    </OS2EditorContext.Provider>
+  );
+}
+
+export function useOS2Editor(): OS2EditorContextValue {
+  return useContext(OS2EditorContext);
+}

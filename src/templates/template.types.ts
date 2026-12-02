@@ -4,6 +4,14 @@ import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import type { LayoutShape } from "@/src/storefront-core/layout-utils";
 import type { Product } from "@/src/storefront-core/product";
 import type { UIProduct } from "@/src/storefront-core/storefront.types";
+import type {
+  OS2ColorScheme,
+  OS2PageTemplateJson,
+  OS2SectionGroupJson,
+  OS2SectionSchema,
+  OS2ThemePreset,
+  OS2ThemeSettingsGroup,
+} from "@/src/templates/os2.types";
 
 /**
  * The standard 5 page keys every template in SellExplore must support.
@@ -209,6 +217,7 @@ export interface TemplateManifest {
   name: string;
   description: string;
   version: number;
+  engineVersion?: 1 | 2;
   previewImage?: string;
   googleFonts?: string[];
   accessTier?: TemplateAccessTier;
@@ -226,6 +235,34 @@ export interface TemplateManifest {
     pageId: string,
     pageSections: Record<string, string[]>,
   ) => string[];
+}
+
+/**
+ * Shopify Online Store 2.0 manifest contract (engineVersion: 2).
+ * Extends TemplateManifest so registry, gallery, and portability helpers
+ * continue working uniformly across v1 and v2 themes.
+ */
+export interface TemplateManifestV2 extends TemplateManifest {
+  engineVersion: 2;
+  settingsSchema: OS2ThemeSettingsGroup[];
+  colorSchemes?: Record<string, OS2ColorScheme>;
+  presets?: OS2ThemePreset[];
+  os2Sections: Record<string, OS2SectionSchema>;
+  defaultHeaderGroup: OS2SectionGroupJson;
+  defaultFooterGroup: OS2SectionGroupJson;
+  defaultPageTemplates: Record<StandardPageKey, OS2PageTemplateJson>;
+  defaultCustomPageTemplate: OS2PageTemplateJson;
+}
+
+export function isOS2Manifest(
+  manifest: TemplateManifest | null | undefined,
+): manifest is TemplateManifestV2 {
+  return Boolean(
+    manifest &&
+      manifest.engineVersion === 2 &&
+      "os2Sections" in manifest &&
+      "defaultPageTemplates" in manifest,
+  );
 }
 
 export interface TemplateStorefrontBundle {

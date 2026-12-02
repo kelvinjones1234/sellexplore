@@ -19,15 +19,16 @@ import {
   EyeOffIcon,
   LayoutTemplateIcon,
   Loader2Icon,
-  LockIcon,
   PlusIcon,
   SearchIcon,
+  SparklesIcon,
   Trash2Icon,
   XIcon,
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
 import {
   formatAdminTemplateDate,
+  getRegisteredCodeManifests,
   type AdminTemplateCategoryDTO,
   type AdminTemplateDTO,
   type AdminTemplatesResponse,
@@ -97,7 +98,7 @@ export default function TemplatesManagerClient({
 }: TemplatesManagerClientProps) {
   const router = useRouter();
   const { showToast } = useToast();
-  const isSuperAdmin = actorRole === "SUPER_ADMIN";
+  void actorRole;
 
   const [data, setData] = useState<AdminTemplatesResponse>(initialData);
   const [query, setQuery] = useState<InitialTemplatesQuery>(initialQuery);
@@ -169,7 +170,6 @@ export default function TemplatesManagerClient({
     [activeTab, router],
   );
 
-  // Debounce search input
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
@@ -217,7 +217,7 @@ export default function TemplatesManagerClient({
   };
 
   const handleToggleActive = async (tpl: AdminTemplateDTO) => {
-    if (!isSuperAdmin || togglingId) return;
+    if (togglingId) return;
     setTogglingId(tpl.id);
     try {
       const res = await fetch(`/api/admin/templates/${tpl.id}`, {
@@ -251,7 +251,7 @@ export default function TemplatesManagerClient({
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteTarget || !isSuperAdmin) return;
+    if (!deleteTarget) return;
     setIsDeleting(true);
     setDeleteError(null);
 
@@ -272,7 +272,7 @@ export default function TemplatesManagerClient({
 
       showToast(
         deleteTarget.type === "template"
-          ? "Template deleted"
+          ? "Template removed"
           : "Category deleted",
         deleteTarget.type === "template"
           ? `"${deleteTarget.item.name}" was removed from the catalog.`
@@ -302,33 +302,42 @@ export default function TemplatesManagerClient({
       key: "all",
       label: "Total Templates",
       value: data.summary.total,
-      subtitle: `${data.summary.categoriesCount} categories · ${data.summary.storesUsingTemplates} stores live`,
-      active: query.status === "all" && query.tier === "all",
-      patch: { status: "all", tier: "all" },
+      subtitle: `${data.summary.storesUsingTemplates} stores using templates`,
+      active:
+        activeTab === "templates" &&
+        query.status === "all" &&
+        query.tier === "all",
+      action: { kind: "filter" as const, status: "all", tier: "all" },
     },
     {
       key: "active",
       label: "Active",
       value: data.summary.active,
-      subtitle: "Available in seller gallery",
-      active: query.status === "active" && query.tier === "all",
-      patch: { status: "active", tier: "all" },
-    },
-    {
-      key: "inactive",
-      label: "Inactive",
-      value: data.summary.inactive,
-      subtitle: "Hidden from new stores",
-      active: query.status === "inactive" && query.tier === "all",
-      patch: { status: "inactive", tier: "all" },
+      subtitle: `${data.summary.inactive} inactive`,
+      active:
+        activeTab === "templates" &&
+        query.status === "active" &&
+        query.tier === "all",
+      action: { kind: "filter" as const, status: "active", tier: "all" },
     },
     {
       key: "pro",
       label: "Pro Tier",
       value: data.summary.pro,
       subtitle: "Requires Grow or Pro plan",
-      active: query.tier === "pro" && query.status === "all",
-      patch: { status: "all", tier: "pro" },
+      active:
+        activeTab === "templates" &&
+        query.tier === "pro" &&
+        query.status === "all",
+      action: { kind: "filter" as const, status: "all", tier: "pro" },
+    },
+    {
+      key: "categories",
+      label: "Categories",
+      value: data.summary.categoriesCount,
+      subtitle: "Catalog collections",
+      active: activeTab === "categories",
+      action: { kind: "tab" as const, tab: "categories" as const },
     },
   ];
 
@@ -338,6 +347,13 @@ export default function TemplatesManagerClient({
     ...data.categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
 
+  const unlinkedSlugSet = new Set(
+    data.unlinkedManifests.map((manifest) => manifest.slug),
+  );
+  const catalogedSlugs = getRegisteredCodeManifests()
+    .map((manifest) => manifest.slug)
+    .filter((slug) => !unlinkedSlugSet.has(slug));
+
   return (
     <div className="space-y-4">
       {/* Page Header */}
@@ -345,41 +361,43 @@ export default function TemplatesManagerClient({
         <div>
           <h1 className="dash-page-title">Templates</h1>
           <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-0.5">
-            Create storefront themes, customize palette presets, and manage
-            template categories.
+            Curate code-driven storefront bundles, categories, thumbnails, and
+            Pro access tiers.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {isSuperAdmin ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setCategoryModalTarget({ mode: "create" })}
-                className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
-              >
-                <PlusIcon className="w-3.5 h-3.5" />
-                <span>New category</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTemplateModalTarget({ mode: "create" })}
-                className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
-              >
-                <PlusIcon className="w-3.5 h-3.5" />
-                <span>New template</span>
-              </button>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] text-[12px] font-medium">
-              <LockIcon className="w-3.5 h-3.5" />
-              <span>Read-only · Moderator</span>
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => setCategoryModalTarget({ mode: "create" })}
+            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+          >
+            <PlusIcon className="w-3.5 h-3.5" />
+            <span>New category</span>
+          </button>
+          <button
+            type="button"
+            disabled={data.unlinkedManifests.length === 0}
+            title={
+              data.unlinkedManifests.length === 0
+                ? "All registered code manifests are already in the catalog"
+                : "Register a code manifest in the catalog"
+            }
+            onClick={() =>
+              setTemplateModalTarget({
+                mode: "create",
+                prefill: data.unlinkedManifests[0],
+              })
+            }
+            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <PlusIcon className="w-3.5 h-3.5" />
+            <span>Add template</span>
+          </button>
         </div>
       </div>
 
-      {/* 4-Card Interactive KPI Summary Strip (solid dark active card) */}
+      {/* 4-Card Interactive KPI Summary Strip */}
       <section
         aria-label="Template catalog breakdown"
         className="grid grid-cols-2 lg:grid-cols-4 gap-3"
@@ -389,7 +407,16 @@ export default function TemplatesManagerClient({
             key={card.key}
             type="button"
             aria-pressed={card.active}
-            onClick={() => applyPatch(card.patch)}
+            onClick={() => {
+              if (card.action.kind === "tab") {
+                switchTab(card.action.tab);
+              } else {
+                applyPatch({
+                  status: card.action.status,
+                  tier: card.action.tier,
+                });
+              }
+            }}
             className={`dash-card p-3.5 sm:p-4 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
               card.active
                 ? "bg-[var(--dash-ink)] border-[var(--dash-ink)]"
@@ -422,6 +449,86 @@ export default function TemplatesManagerClient({
           </button>
         ))}
       </section>
+
+      {/* Auto-detected Unlinked Code Manifests Banner */}
+      {data.unlinkedManifests.length > 0 && (
+        <section
+          aria-label="Unlinked code manifests"
+          className="dash-card border-l-4 border-l-[var(--dash-brand)] p-4 space-y-3"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[var(--dash-brand)] text-white inline-flex items-center justify-center shrink-0">
+                <SparklesIcon className="w-3.5 h-3.5" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                    Unlinked Code Manifests
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--dash-brand)] text-white text-[11px] font-medium tabular-nums">
+                    {data.unlinkedManifests.length}
+                  </span>
+                </div>
+                <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+                  These code bundles are registered in{" "}
+                  <span className="font-mono">TEMPLATE_MANIFESTS</span> and ready
+                  to publish to sellers.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--dash-border)] rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+            {data.unlinkedManifests.map((manifest) => (
+              <div
+                key={manifest.slug}
+                className="p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[13px] font-medium text-[var(--dash-ink)]">
+                      {manifest.name}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-[5px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] font-mono text-[11px] text-[var(--dash-ink-secondary)]">
+                      {manifest.slug}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
+                        manifest.engineVersion === 2
+                          ? "bg-[var(--dash-brand)] text-white"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
+                      }`}
+                    >
+                      {manifest.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                    </span>
+                    <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
+                      v{manifest.version} · {manifest.sectionsCount} sections
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-[var(--dash-ink-secondary)] line-clamp-1">
+                    {manifest.description}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTemplateModalTarget({
+                      mode: "create",
+                      prefill: manifest,
+                    })
+                  }
+                  className="dash-btn-primary shadow-none h-8 px-3.5 text-[12px] inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  <span>Add to Catalog</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Main Workbench Card */}
       <section className="dash-card overflow-hidden">
@@ -557,7 +664,6 @@ export default function TemplatesManagerClient({
               )}
             </div>
 
-            {/* Error Banner (Left-accent solid white card) */}
             {error && (
               <div className="p-4 border-b border-[var(--dash-border)]">
                 <div
@@ -578,7 +684,6 @@ export default function TemplatesManagerClient({
               </div>
             )}
 
-            {/* Empty State */}
             {data.items.length === 0 ? (
               <div className="py-14 px-4 text-center flex flex-col items-center justify-center">
                 <div className="w-11 h-11 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-tertiary)] flex items-center justify-center mb-3">
@@ -588,9 +693,9 @@ export default function TemplatesManagerClient({
                 <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-1 max-w-sm">
                   {hasActiveFilters
                     ? "Try adjusting or clearing your filters to view other templates."
-                    : "Create your first theme preset so sellers can apply and customize it."}
+                    : "Scaffold a code template with npm run new:template <slug>, then add it to the catalog."}
                 </p>
-                {hasActiveFilters ? (
+                {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetFilters}
@@ -598,16 +703,7 @@ export default function TemplatesManagerClient({
                   >
                     Clear filters
                   </button>
-                ) : isSuperAdmin ? (
-                  <button
-                    type="button"
-                    onClick={() => setTemplateModalTarget({ mode: "create" })}
-                    className="dash-btn-primary shadow-none h-9 px-4 mt-4 inline-flex items-center gap-1.5"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                    <span>New template</span>
-                  </button>
-                ) : null}
+                )}
               </div>
             ) : (
               <>
@@ -621,13 +717,13 @@ export default function TemplatesManagerClient({
                     <thead>
                       <tr className="border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
                         <th className="py-2.5 px-4 dash-overline font-semibold">
-                          Template &amp; Palette
+                          Template
                         </th>
                         <th className="py-2.5 px-3 dash-overline font-semibold">
                           Category
                         </th>
                         <th className="py-2.5 px-3 dash-overline font-semibold">
-                          Base Engine
+                          Code Bundle
                         </th>
                         <th className="py-2.5 px-3 dash-overline font-semibold">
                           Tier
@@ -641,11 +737,9 @@ export default function TemplatesManagerClient({
                         <th className="py-2.5 px-3 dash-overline font-semibold">
                           Updated
                         </th>
-                        {isSuperAdmin && (
-                          <th className="py-2.5 px-4 dash-overline font-semibold text-right">
-                            Actions
-                          </th>
-                        )}
+                        <th className="py-2.5 px-4 dash-overline font-semibold text-right">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--dash-border)] text-[13px]">
@@ -661,9 +755,8 @@ export default function TemplatesManagerClient({
                           >
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-11 h-14 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
+                                <div className="w-11 aspect-[4/5] rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
                                   {tpl.thumbnail ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
                                     <img
                                       src={tpl.thumbnail}
                                       alt={tpl.name}
@@ -687,23 +780,6 @@ export default function TemplatesManagerClient({
                                   <p className="text-[11.5px] font-mono text-[var(--dash-ink-tertiary)] truncate">
                                     {tpl.slug}
                                   </p>
-                                  <div
-                                    className="flex items-center gap-1 mt-1"
-                                    title={`Palette: ${tpl.brandDefaults.primaryColor}, ${tpl.brandDefaults.secondaryColor}, ${tpl.brandDefaults.backgroundColor}, ${tpl.brandDefaults.textColor}`}
-                                  >
-                                    {[
-                                      tpl.brandDefaults.primaryColor,
-                                      tpl.brandDefaults.secondaryColor,
-                                      tpl.brandDefaults.backgroundColor,
-                                      tpl.brandDefaults.textColor,
-                                    ].map((hex, i) => (
-                                      <span
-                                        key={`${tpl.id}-c-${i}`}
-                                        className="w-3 h-3 rounded-full border border-[var(--dash-border-strong)]"
-                                        style={{ backgroundColor: hex }}
-                                      />
-                                    ))}
-                                  </div>
                                 </div>
                               </div>
                             </td>
@@ -712,13 +788,29 @@ export default function TemplatesManagerClient({
                               {tpl.categoryName || "Uncategorized"}
                             </td>
 
-                            <td className="py-3 px-3">
-                              <span className="block text-[12.5px] text-[var(--dash-ink)]">
-                                {tpl.baseTemplateName}
-                              </span>
-                              <span className="block text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
-                                {tpl.baseTemplateSlug}
-                              </span>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
+                                    tpl.engineVersion === 2
+                                      ? "bg-[var(--dash-brand)] text-white"
+                                      : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
+                                  }`}
+                                >
+                                  {tpl.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
+                                    tpl.isRegisteredInCode
+                                      ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)]"
+                                      : "bg-[var(--dash-danger)] text-white"
+                                  }`}
+                                >
+                                  {tpl.isRegisteredInCode
+                                    ? `v${tpl.manifestVersion}`
+                                    : "Missing bundle"}
+                                </span>
+                              </div>
                             </td>
 
                             <td className="py-3 px-3 whitespace-nowrap">
@@ -753,72 +845,70 @@ export default function TemplatesManagerClient({
                               {formatAdminTemplateDate(tpl.updatedAt)}
                             </td>
 
-                            {isSuperAdmin && (
-                              <td className="py-3 px-4">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setTemplateModalTarget({
-                                        mode: "edit",
-                                        template: tpl,
-                                      })
-                                    }
-                                    title="Edit template"
-                                    aria-label={`Edit ${tpl.name}`}
-                                    className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
-                                  >
-                                    <EditIcon className="w-3.5 h-3.5" />
-                                  </button>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTemplateModalTarget({
+                                      mode: "edit",
+                                      template: tpl,
+                                    })
+                                  }
+                                  title="Edit template"
+                                  aria-label={`Edit ${tpl.name}`}
+                                  className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+                                >
+                                  <EditIcon className="w-3.5 h-3.5" />
+                                </button>
 
-                                  <button
-                                    type="button"
-                                    disabled={isToggling}
-                                    onClick={() => void handleToggleActive(tpl)}
-                                    title={
-                                      tpl.isActive
-                                        ? "Hide from seller gallery"
-                                        : "Show in seller gallery"
-                                    }
-                                    aria-label={
-                                      tpl.isActive
-                                        ? `Deactivate ${tpl.name}`
-                                        : `Activate ${tpl.name}`
-                                    }
-                                    className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-50 active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
-                                  >
-                                    {tpl.isActive ? (
-                                      <EyeOffIcon className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <EyeIcon className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
+                                <button
+                                  type="button"
+                                  disabled={isToggling}
+                                  onClick={() => void handleToggleActive(tpl)}
+                                  title={
+                                    tpl.isActive
+                                      ? "Deactivate in seller gallery"
+                                      : "Activate in seller gallery"
+                                  }
+                                  aria-label={
+                                    tpl.isActive
+                                      ? `Deactivate ${tpl.name}`
+                                      : `Activate ${tpl.name}`
+                                  }
+                                  className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-50 active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+                                >
+                                  {tpl.isActive ? (
+                                    <EyeOffIcon className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <EyeIcon className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
 
-                                  <button
-                                    type="button"
-                                    disabled={deleteDisabled}
-                                    onClick={() => {
-                                      setDeleteError(null);
-                                      setDeleteTarget({
-                                        type: "template",
-                                        item: tpl,
-                                      });
-                                    }}
-                                    title={
-                                      isCore
-                                        ? "Default template cannot be deleted"
-                                        : tpl.storesCount > 0
-                                          ? "Used by stores — deactivate instead"
-                                          : "Delete template"
-                                    }
-                                    aria-label={`Delete ${tpl.name}`}
-                                    className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white inline-flex items-center justify-center text-[var(--dash-ink-secondary)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
-                                  >
-                                    <Trash2Icon className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                            )}
+                                <button
+                                  type="button"
+                                  disabled={deleteDisabled}
+                                  onClick={() => {
+                                    setDeleteError(null);
+                                    setDeleteTarget({
+                                      type: "template",
+                                      item: tpl,
+                                    });
+                                  }}
+                                  title={
+                                    isCore
+                                      ? "Default template cannot be deleted"
+                                      : tpl.storesCount > 0
+                                        ? "Used by stores — deactivate instead"
+                                        : "Delete template"
+                                  }
+                                  aria-label={`Delete ${tpl.name}`}
+                                  className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white inline-flex items-center justify-center text-[var(--dash-ink-secondary)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+                                >
+                                  <Trash2Icon className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -838,7 +928,6 @@ export default function TemplatesManagerClient({
                         <div className="flex items-start gap-3">
                           <div className="w-12 aspect-[4/5] rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
                             {tpl.thumbnail ? (
-                              // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={tpl.thumbnail}
                                 alt={tpl.name}
@@ -853,6 +942,15 @@ export default function TemplatesManagerClient({
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-[13.5px] font-medium text-[var(--dash-ink)]">
                                 {tpl.name}
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
+                                  tpl.engineVersion === 2
+                                    ? "bg-[var(--dash-brand)] text-white"
+                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
+                                }`}
+                              >
+                                {tpl.engineVersion === 2 ? "OS 2.0" : "Classic"}
                               </span>
                               {tpl.isNew && (
                                 <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold uppercase">
@@ -890,46 +988,44 @@ export default function TemplatesManagerClient({
                           </div>
                         </div>
 
-                        {isSuperAdmin && (
-                          <div className="flex items-center justify-end gap-2 pt-1">
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTemplateModalTarget({
+                                mode: "edit",
+                                template: tpl,
+                              })
+                            }
+                            className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
+                          >
+                            <EditIcon className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => void handleToggleActive(tpl)}
+                            className="dash-btn-secondary shadow-none h-8 px-3 text-[12px]"
+                          >
+                            {tpl.isActive ? "Deactivate" : "Activate"}
+                          </button>
+                          {!deleteDisabled && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setTemplateModalTarget({
-                                  mode: "edit",
-                                  template: tpl,
-                                })
-                              }
-                              className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeleteTarget({
+                                  type: "template",
+                                  item: tpl,
+                                });
+                              }}
+                              className="h-8 px-3 rounded-full bg-[var(--dash-danger)] text-white text-[12px] font-medium active:scale-[0.96] transition-transform"
                             >
-                              <EditIcon className="w-3.5 h-3.5" />
-                              <span>Edit</span>
+                              Delete
                             </button>
-                            <button
-                              type="button"
-                              disabled={isToggling}
-                              onClick={() => void handleToggleActive(tpl)}
-                              className="dash-btn-secondary shadow-none h-8 px-3 text-[12px]"
-                            >
-                              {tpl.isActive ? "Deactivate" : "Activate"}
-                            </button>
-                            {!deleteDisabled && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDeleteError(null);
-                                  setDeleteTarget({
-                                    type: "template",
-                                    item: tpl,
-                                  });
-                                }}
-                                className="h-8 px-3 rounded-full bg-[var(--dash-danger)] text-white text-[12px] font-medium active:scale-[0.96] transition-transform"
-                              >
-                                Delete
-                              </button>
-                            )}
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -983,16 +1079,14 @@ export default function TemplatesManagerClient({
                   Group your storefront templates by industry or style (e.g.
                   Fashion, Electronics, Beauty).
                 </p>
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setCategoryModalTarget({ mode: "create" })}
-                    className="dash-btn-primary shadow-none h-9 px-4 mt-4 inline-flex items-center gap-1.5"
-                  >
-                    <PlusIcon className="w-3.5 h-3.5" />
-                    <span>New category</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalTarget({ mode: "create" })}
+                  className="dash-btn-primary shadow-none h-9 px-4 mt-4 inline-flex items-center gap-1.5"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  <span>New category</span>
+                </button>
               </div>
             ) : (
               <div className="divide-y divide-[var(--dash-border)]">
@@ -1017,34 +1111,32 @@ export default function TemplatesManagerClient({
                       </p>
                     </div>
 
-                    {isSuperAdmin && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCategoryModalTarget({
-                              mode: "edit",
-                              category: cat,
-                            })
-                          }
-                          className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
-                        >
-                          <EditIcon className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeleteError(null);
-                            setDeleteTarget({ type: "category", item: cat });
-                          }}
-                          className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
-                          aria-label={`Delete ${cat.name} category`}
-                        >
-                          <Trash2Icon className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCategoryModalTarget({
+                            mode: "edit",
+                            category: cat,
+                          })
+                        }
+                        className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
+                      >
+                        <EditIcon className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({ type: "category", item: cat });
+                        }}
+                        className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+                        aria-label={`Delete ${cat.name} category`}
+                      >
+                        <Trash2Icon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1057,11 +1149,12 @@ export default function TemplatesManagerClient({
       <TemplateModal
         target={templateModalTarget}
         categories={data.categories}
+        catalogedSlugs={catalogedSlugs}
         onClose={() => setTemplateModalTarget(null)}
         onSaved={(mode, savedTemplate) => {
           setTemplateModalTarget(null);
           showToast(
-            mode === "create" ? "Template created" : "Template updated",
+            mode === "create" ? "Template added" : "Template updated",
             `"${savedTemplate.name}" has been saved to the catalog.`,
             "success",
           );

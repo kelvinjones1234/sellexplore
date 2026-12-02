@@ -6,8 +6,11 @@
 // - Seller dashboard builder uses `getStoreForBuilder` (uncached).
 
 import { prisma } from "@/src/lib/prisma";
+import { getCachedStoreDesign } from "@/src/lib/cache/queries";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
-import type { StorefrontStoreData } from "@/src/templates/template.types";
+import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
+import { getTemplateManifest } from "@/src/templates/manifests";
+import { isOS2Manifest, type StorefrontStoreData } from "@/src/templates/template.types";
 import type {
   CachedProductDetailResult,
   PublicStoreCategory,
@@ -79,10 +82,13 @@ export interface LiveDraftDesign extends PublicStoreDesign {
   draftGlobalTemplate: unknown;
   draftNavigation: unknown;
   pages: {
+    pageKey?: string;
     route: string;
     name: string;
     layout: unknown;
     draftLayout: unknown;
+    isCustom?: boolean;
+    isPublished?: boolean;
     schemaVersion: number;
   }[];
 }
@@ -91,6 +97,114 @@ export function isLiveDraftDesign(
   design: PublicStoreDesign | LiveDraftDesign,
 ): design is LiveDraftDesign {
   return "draftTemplateId" in design;
+}
+
+/**
+ * Uncached StoreTheme preview loader used when an authenticated store owner
+ * opens `/?previewThemeId=<uuid>` for any Draft or Published theme.
+ */
+export async function getLivePreviewStoreTheme(
+  storeId: string,
+  storeThemeId: string,
+): Promise<PublicStoreDesign | null> {
+  const theme = await prisma.storeTheme.findFirst({
+    where: { id: storeThemeId, storeId },
+    select: {
+      id: true,
+      templateSlug: true,
+      engineVersion: true,
+      schemaVersion: true,
+      settingsData: true,
+      navigation: true,
+      headerGroup: true,
+      footerGroup: true,
+      pages: {
+        select: {
+          pageKey: true,
+          route: true,
+          title: true,
+          isCustom: true,
+          isPublished: true,
+          templateJson: true,
+          schemaVersion: true,
+        },
+      },
+    },
+  });
+
+  if (!theme) return null;
+
+  const manifest = getTemplateManifest(theme.templateSlug);
+  return {
+    storeThemeId: theme.id,
+    templateId: theme.templateSlug,
+    engineVersion: isOS2Manifest(manifest)
+      ? 2
+      : theme.engineVersion === 2
+        ? 2
+        : 1,
+    schemaVersion: theme.schemaVersion,
+    globalTemplate: theme.settingsData ?? {},
+    navigation: theme.navigation ?? [],
+    headerGroup: theme.headerGroup ?? {},
+    footerGroup: theme.footerGroup ?? {},
+    pages: theme.pages.map((p) => ({
+      pageKey: p.pageKey,
+      route: p.route,
+      name: p.title,
+      layout: p.templateJson ?? {},
+      isCustom: p.isCustom,
+      isPublished: p.isPublished,
+      schemaVersion: p.schemaVersion,
+    })),
+  };
+}
+
+/**
+ * Unified storefront design loader resolving either:
+ * 1. An owner-verified `?previewThemeId=<uuid>` (specific Draft or Live StoreTheme)
+ * 2. Legacy owner-verified `?preview=1` draft (`getLiveDraftStoreDesign`)
+ * 3. Tagged Data Cache public design (`getCachedStoreDesign`)
+ */
+export async function resolveStorefrontDesign(
+  storeId: string,
+  options: {
+    previewParam?: string | string[] | undefined;
+    previewThemeIdParam?: string | string[] | null | undefined;
+  },
+): Promise<{
+  design: PublicStoreDesign | LiveDraftDesign;
+  isDraftPreview: boolean;
+  previewThemeId: string | null;
+}> {
+  const verifiedThemeId = await resolvePreviewThemeId(
+    storeId,
+    options.previewThemeIdParam,
+  );
+  if (verifiedThemeId) {
+    const themeDesign = await getLivePreviewStoreTheme(storeId, verifiedThemeId);
+    if (themeDesign) {
+      return {
+        design: themeDesign,
+        isDraftPreview: true,
+        previewThemeId: verifiedThemeId,
+      };
+    }
+  }
+
+  const isLegacyDraftPreview = await isPreviewRequest(
+    storeId,
+    options.previewParam,
+  );
+  const design = isLegacyDraftPreview
+    ? await getLiveDraftStoreDesign(storeId)
+    : await getCachedStoreDesign(storeId);
+
+  return {
+    design,
+    isDraftPreview: isLegacyDraftPreview,
+    previewThemeId: null,
+  };
 }
 
 /**
@@ -123,11 +237,15 @@ export async function getLiveDraftStoreDesign(
 
   if (!config) {
     return {
+      storeThemeId: null,
       templateId: null,
+      engineVersion: 1,
       draftTemplateId: null,
       schemaVersion: 1,
       globalTemplate: {},
       navigation: [],
+      headerGroup: {},
+      footerGroup: {},
       draftGlobalTemplate: {},
       draftNavigation: [],
       pages: [],
@@ -135,11 +253,15 @@ export async function getLiveDraftStoreDesign(
   }
 
   return {
+    storeThemeId: null,
     templateId: config.templateId ?? null,
+    engineVersion: 1,
     draftTemplateId: config.draftTemplateId ?? null,
     schemaVersion: config.schemaVersion,
     globalTemplate: config.globalTemplate ?? {},
     navigation: config.navigation ?? [],
+    headerGroup: {},
+    footerGroup: {},
     draftGlobalTemplate: config.draftGlobalTemplate ?? {},
     draftNavigation: config.draftNavigation ?? [],
     pages: config.pages.map((p) => ({

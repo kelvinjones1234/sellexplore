@@ -1,21 +1,27 @@
 import { notFound } from "next/navigation";
 import {
   getCachedStoreCategories,
-  getCachedStoreDesign,
   getCachedStoreProducts,
   getCachedStoreShellBySlug,
-  getLiveDraftStoreDesign,
   getLiveDraftStoreProducts,
   isLiveDraftDesign,
+  resolveStorefrontDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
+import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import {
   DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isOS2Manifest,
+  loadOS2ThemeBundle,
   loadStorefrontTemplate,
 } from "@/src/templates/registry";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
-import { isPreviewRequest, pickDraftOrLive } from "@/src/lib/preview";
+import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
+import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
+import { pickDraftOrLive } from "@/src/lib/preview";
 import { migrateLayout } from "@/src/lib/schema-version";
+import type { StandardPageKey } from "@/src/templates/template.types";
 
 interface StorePageProps {
   params: Promise<{
@@ -30,10 +36,8 @@ export default async function StorePage({
   searchParams,
 }: StorePageProps) {
   const { store, path } = await params;
-
   const route = "/" + path.join("/");
-  // Check registered storefront routes BEFORE hitting cache/DB so 404 probes
-  // exit immediately.
+
   const pageInfo = PAGE_REGISTRY.find((page) => page.path === route);
   if (!pageInfo) notFound();
 
@@ -42,16 +46,16 @@ export default async function StorePage({
   if (storeShell.suspendedAt) return null;
 
   const resolvedSearchParams = await searchParams;
-  const isDraftPreview = await isPreviewRequest(
+  const { design, isDraftPreview } = await resolveStorefrontDesign(
     storeShell.id,
-    resolvedSearchParams?.preview,
+    {
+      previewParam: resolvedSearchParams?.preview,
+      previewThemeIdParam: resolvedSearchParams?.previewThemeId,
+    },
   );
 
   const needsCatalog = pageInfo.id !== "about";
-  const [design, products, categories] = await Promise.all([
-    isDraftPreview
-      ? getLiveDraftStoreDesign(storeShell.id)
-      : getCachedStoreDesign(storeShell.id),
+  const [products, categories] = await Promise.all([
     needsCatalog
       ? isDraftPreview
         ? getLiveDraftStoreProducts(storeShell.id)
@@ -68,7 +72,52 @@ export default async function StorePage({
     (draftDesign
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
+
+  const safeStoreData = serializePublicStore(
+    { shell: storeShell, design, products, categories },
+    { isDraftPreview },
+  );
+
+  const manifest = getTemplateManifest(activeTemplateId);
+  if (isOS2Manifest(manifest)) {
+    const bundle = await loadOS2ThemeBundle(activeTemplateId);
+    if (!bundle) notFound();
+    const os2 = extractOS2ThemeProps(
+      design,
+      manifest,
+      pageInfo.id as StandardPageKey,
+      route,
+    );
+    const catalog =
+      products && categories
+        ? buildCatalogFromStore({
+            id: storeShell.id,
+            store_name: storeShell.store_name,
+            products,
+            categories,
+          })
+        : null;
+
+    return (
+      <OS2ThemeRenderer
+        bundle={bundle}
+        manifest={manifest}
+        storeData={safeStoreData}
+        catalog={catalog}
+        storeSlug={store}
+        navigation={os2.navigation}
+        settingsData={os2.settingsData}
+        headerGroup={os2.headerGroup}
+        pageTemplate={os2.pageTemplate}
+        footerGroup={os2.footerGroup}
+        routeEntity={{ kind: "none" }}
+        isPreview={isDraftPreview}
+      />
+    );
+  }
+
   const Theme = await loadStorefrontTemplate(activeTemplateId);
+  if (!Theme) notFound();
 
   const savedPage = draftDesign
     ? draftDesign.pages.find((page) => page.route === route)
@@ -79,11 +128,6 @@ export default async function StorePage({
       ? pickDraftOrLive(savedPage.draftLayout, liveLayout)
       : liveLayout,
     design.schemaVersion,
-  );
-
-  const safeStoreData = serializePublicStore(
-    { shell: storeShell, design, products, categories },
-    { isDraftPreview },
   );
 
   if (pageInfo.id === "home") {

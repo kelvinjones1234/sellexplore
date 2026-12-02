@@ -80,12 +80,16 @@ export default async function proxy(req: NextRequest) {
   // Strip untrusted client headers before setting trusted internal headers.
   const requestHeaders = new Headers(req.headers);
   requestHeaders.delete("x-draft-preview");
+  requestHeaders.delete("x-preview-theme-id");
   requestHeaders.delete("x-storefront-base-path");
 
-  // Surface ?preview=1 to server components (layouts don't receive
-  // searchParams) by injecting a request header the layout can read.
+  // Surface ?preview=1 and ?previewThemeId=<uuid> to server components cleanly.
   if (url.searchParams.get("preview") === "1") {
     requestHeaders.set("x-draft-preview", "1");
+  }
+  const previewThemeId = url.searchParams.get("previewThemeId")?.trim();
+  if (previewThemeId && /^[a-z0-9-]{8,64}$/i.test(previewThemeId)) {
+    requestHeaders.set("x-preview-theme-id", previewThemeId);
   }
   const withHeaders = () =>
     NextResponse.next({ request: { headers: requestHeaders } });
@@ -172,7 +176,8 @@ export default async function proxy(req: NextRequest) {
   // product URLs to the store's subdomain via 301 Permanent Redirect.
   if (
     process.env.NODE_ENV === "production" &&
-    url.searchParams.get("preview") !== "1"
+    url.searchParams.get("preview") !== "1" &&
+    !url.searchParams.get("previewThemeId")
   ) {
     const apexProductMatch = url.pathname.match(
       /^\/([^/]+)\/(p|product)\/([^/]+)$/,
@@ -251,6 +256,14 @@ export default async function proxy(req: NextRequest) {
     if (!isAdminRole(userRole)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    if (
+      (url.pathname === "/api/admin/templates" ||
+        url.pathname.startsWith("/api/admin/templates/") ||
+        url.pathname === "/api/admin/upload") &&
+      userRole !== "SUPER_ADMIN"
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     return withHeaders();
   }
 
@@ -261,7 +274,9 @@ export default async function proxy(req: NextRequest) {
     }
     if (
       (url.pathname === "/admin/settings" ||
-        url.pathname.startsWith("/admin/settings/")) &&
+        url.pathname.startsWith("/admin/settings/") ||
+        url.pathname === "/admin/templates" ||
+        url.pathname.startsWith("/admin/templates/")) &&
       userRole !== "SUPER_ADMIN"
     ) {
       return buildStealthNotFoundResponse();

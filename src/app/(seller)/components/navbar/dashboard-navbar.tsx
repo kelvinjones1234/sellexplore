@@ -27,6 +27,7 @@ const ROUTE_TITLES: Array<{ match: (pathname: string) => boolean; title: string 
   { match: (p) => p.startsWith("/dashboard/store-settings"), title: "Store Settings" },
   { match: (p) => p.startsWith("/dashboard/store-details"), title: "Store Details" },
   { match: (p) => p.startsWith("/dashboard/subscription"), title: "Subscription" },
+  { match: (p) => p.startsWith("/dashboard/themes"), title: "Theme Editor" },
   { match: (p) => p.startsWith("/dashboard/template"), title: "Storefront Builder" },
 ];
 

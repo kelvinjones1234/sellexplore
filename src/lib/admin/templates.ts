@@ -1,17 +1,16 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import {
-  DEFAULT_TEMPLATE_ID,
-  getTemplateManifest,
+  getAllTemplateManifests,
+  isRegisteredTemplate,
 } from "@/src/templates/manifests";
+import { isOS2Manifest } from "@/src/templates/template.types";
 import {
-  normalizeBrandDefaults,
-  normalizeDefaultSections,
-} from "@/src/lib/templates/resolve-template";
-import type {
-  AdminTemplateCategoryDTO,
-  AdminTemplateDTO,
-  AdminTemplatesResponse,
+  getManifestMetaForSlug,
+  type AdminTemplateCategoryDTO,
+  type AdminTemplateDTO,
+  type AdminTemplatesResponse,
+  type UnlinkedCodeManifestDTO,
 } from "./templates-shared";
 
 export interface QueryAdminTemplatesParams {
@@ -62,7 +61,6 @@ export async function queryAdminTemplates(
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },
       { slug: { contains: q, mode: "insensitive" } },
-      { description: { contains: q, mode: "insensitive" } },
       { category: { name: { contains: q, mode: "insensitive" } } },
     ];
   }
@@ -93,7 +91,9 @@ export async function queryAdminTemplates(
     activeCount,
     inactiveCount,
     proCount,
+    allDbSlugs,
     storeConfigs,
+    storeThemes,
   ] = await Promise.all([
     prisma.template.count({ where }),
     prisma.template.findMany({
@@ -112,58 +112,81 @@ export async function queryAdminTemplates(
     prisma.template.count({ where: { isActive: true } }),
     prisma.template.count({ where: { isActive: false } }),
     prisma.template.count({ where: { isPro: true } }),
+    prisma.template.findMany({
+      select: { slug: true },
+    }),
     prisma.storeConfiguration.findMany({
       select: {
+        storeId: true,
         templateId: true,
         draftTemplateId: true,
       },
     }),
+    prisma.storeTheme.findMany({
+      where: { status: { in: ["PUBLISHED", "DRAFT"] } },
+      select: {
+        storeId: true,
+        templateSlug: true,
+      },
+    }),
   ]);
 
-  // Count distinct stores referencing each template slug (live or draft).
-  const storesPerSlug = new Map<string, number>();
-  let storesUsingTemplates = 0;
+  const dbSlugSet = new Set(allDbSlugs.map((t) => t.slug));
+  const unlinkedManifests: UnlinkedCodeManifestDTO[] = getAllTemplateManifests()
+    .filter(
+      (manifest) =>
+        isRegisteredTemplate(manifest.id) && !dbSlugSet.has(manifest.id),
+    )
+    .map((manifest) => ({
+      slug: manifest.id,
+      name: manifest.name,
+      description: manifest.description,
+      version: manifest.version,
+      engineVersion: isOS2Manifest(manifest) ? 2 : 1,
+      previewImage: manifest.previewImage ?? null,
+      accessTier: (manifest.accessTier ?? "free") as "free" | "pro" | "custom",
+      sectionsCount: manifest.homeSections.length,
+    }));
+
+  const storeIdsPerSlug = new Map<string, Set<string>>();
+  const activeStoreIds = new Set<string>();
+
+  const recordUsage = (slug: string | null | undefined, storeId: string) => {
+    const clean = slug?.trim();
+    if (!clean) return;
+    activeStoreIds.add(storeId);
+    let set = storeIdsPerSlug.get(clean);
+    if (!set) {
+      set = new Set<string>();
+      storeIdsPerSlug.set(clean, set);
+    }
+    set.add(storeId);
+  };
 
   for (const cfg of storeConfigs) {
-    const live = cfg.templateId?.trim();
-    const draft = cfg.draftTemplateId?.trim();
-    const uniqueSlugs = new Set<string>();
-    if (live) uniqueSlugs.add(live);
-    if (draft) uniqueSlugs.add(draft);
-    if (uniqueSlugs.size > 0) storesUsingTemplates += 1;
-    for (const slug of uniqueSlugs) {
-      storesPerSlug.set(slug, (storesPerSlug.get(slug) ?? 0) + 1);
-    }
+    recordUsage(cfg.templateId, cfg.storeId);
+    recordUsage(cfg.draftTemplateId, cfg.storeId);
+  }
+  for (const theme of storeThemes) {
+    recordUsage(theme.templateSlug, theme.storeId);
   }
 
-  const items: AdminTemplateDTO[] = rows.map((row) => {
-    const baseSlug = row.baseTemplateSlug || DEFAULT_TEMPLATE_ID;
-    const baseManifest = getTemplateManifest(baseSlug);
-    const allowedHomeIds = baseManifest.homeSections.map((sec) => sec.id);
+  const storesUsingTemplates = activeStoreIds.size;
 
+  const items: AdminTemplateDTO[] = rows.map((row) => {
+    const meta = getManifestMetaForSlug(row.slug);
     return {
       id: row.id,
       name: row.name,
       slug: row.slug,
-      description: row.description ?? null,
-      baseTemplateSlug: baseSlug,
-      baseTemplateName: baseManifest.name,
       thumbnail: row.thumbnail ?? null,
       isActive: row.isActive,
       isPro: row.isPro,
       isNew: row.isNew,
       categoryId: row.category?.id ?? row.categoryId ?? null,
       categoryName: row.category?.name ?? null,
-      brandDefaults: normalizeBrandDefaults(
-        row.brandDefaults,
-        baseManifest.brandDefaults,
-      ),
-      defaultSections: normalizeDefaultSections(
-        row.defaultSections,
-        baseManifest.defaultSections,
-        allowedHomeIds,
-      ),
-      storesCount: storesPerSlug.get(row.slug) ?? 0,
+      storesCount: storeIdsPerSlug.get(row.slug)?.size ?? 0,
+      ...meta,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -174,13 +197,15 @@ export async function queryAdminTemplates(
   return {
     items,
     categories,
+    unlinkedManifests,
     summary: {
       total: totalAll,
       active: activeCount,
       inactive: inactiveCount,
       pro: proCount,
-      storesUsingTemplates,
       categoriesCount: categories.length,
+      storesUsingTemplates,
+      unlinkedCount: unlinkedManifests.length,
     },
     pagination: {
       page,

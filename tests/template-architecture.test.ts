@@ -31,6 +31,12 @@ import {
   isSectionAllowedInTarget,
 } from "@/src/templates/os2.types";
 import {
+  buildFactoryOS2ThemeDefaults,
+  DEFAULT_THEME_NAVIGATION,
+  STANDARD_OS2_PAGES,
+} from "@/src/lib/os2-theme-defaults";
+import {
+  sanitizeBlockStyle,
   validateOS2PageTemplate,
   validateOS2SectionGroup,
   validateOS2SettingsData,
@@ -744,5 +750,270 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       { storeName: "Loom House", product: detail },
     );
     assert.equal(rendered, "Welcome to Loom House — Woven Tote ({{ unknown.token }})");
+  });
+
+  it("builds deep-cloned OS 2.0 factory defaults for default-template and atelier-dawn while preserving custom page routes", () => {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn"] as const) {
+      const manifest = getTemplateManifest(slug);
+      assert.ok(isOS2Manifest(manifest));
+
+      const defaults = buildFactoryOS2ThemeDefaults(manifest, [
+        {
+          pageKey: "page:lookbook",
+          route: "/pages/lookbook",
+          title: "Lookbook",
+          isPublished: false,
+        },
+      ]);
+
+      const settingsCheck = validateOS2SettingsData(defaults.settingsData, manifest);
+      assert.equal(settingsCheck.ok, true, `${slug} settingsData failed validation`);
+      assert.equal(defaults.settingsData.primaryColor, manifest.brandDefaults.primaryColor);
+      assert.equal(defaults.settingsData.headingFont, manifest.brandDefaults.headingFont);
+
+      assert.deepEqual(
+        defaults.navigation,
+        DEFAULT_THEME_NAVIGATION.map((n) => ({ ...n })),
+      );
+
+      assert.equal(
+        validateOS2SectionGroup(defaults.headerGroup, manifest, "header").ok,
+        true,
+      );
+      assert.equal(
+        validateOS2SectionGroup(defaults.footerGroup, manifest, "footer").ok,
+        true,
+      );
+
+      assert.equal(defaults.pages.length, STANDARD_OS2_PAGES.length + 1);
+      for (const std of STANDARD_OS2_PAGES) {
+        const page = defaults.pages.find((p) => p.pageKey === std.pageKey);
+        assert.ok(page, `Missing standard page ${std.pageKey}`);
+        assert.equal(page.isCustom, false);
+        assert.equal(page.isPublished, true);
+        assert.equal(
+          validateOS2PageTemplate(page.templateJson, manifest).ok,
+          true,
+          `${slug} standard page ${std.pageKey} failed validation`,
+        );
+      }
+
+      const custom = defaults.pages.find((p) => p.pageKey === "page:lookbook");
+      assert.ok(custom);
+      assert.equal(custom.route, "/pages/lookbook");
+      assert.equal(custom.title, "Lookbook");
+      assert.equal(custom.isCustom, true);
+      assert.equal(custom.isPublished, false);
+      assert.deepEqual(custom.templateJson, manifest.defaultCustomPageTemplate);
+
+      // Mutating returned defaults must not mutate manifest source templates
+      const originalHeaderOrder = [...manifest.defaultHeaderGroup.order];
+      defaults.headerGroup.order.push("mutated-sec");
+      assert.deepEqual(manifest.defaultHeaderGroup.order, originalHeaderOrder);
+
+      const homePage = defaults.pages.find((p) => p.pageKey === "home")!;
+      const originalHomeOrder = [...manifest.defaultPageTemplates.home.order];
+      homePage.templateJson.order.push("mutated-home-sec");
+      assert.deepEqual(manifest.defaultPageTemplates.home.order, originalHomeOrder);
+    }
+  });
+
+  it("validates & round-trips editable navbar settings, navbar nodes, button borders/radii, and button icon styles", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    const atelierManifest = getTemplateManifest("atelier-dawn");
+    assert.ok(isOS2Manifest(defaultManifest));
+    assert.ok(isOS2Manifest(atelierManifest));
+
+    // 1. default-template header-navbar validation + invalid color rejection
+    const defaultHeader = validateOS2SectionGroup(
+      {
+        order: ["navbar-1"],
+        sections: {
+          "navbar-1": {
+            type: "header-navbar",
+            settings: {
+              barStyle: "full",
+              backgroundColor: "#0F0E0D",
+              textColor: "#FFFFFF",
+              borderColor: "javascript:alert(1)",
+              borderWidth: "2px",
+              borderRadius: "16px",
+              navAlignment: "right",
+              brandDisplay: "logo-and-text",
+              showSearch: false,
+              showCart: true,
+              showCta: true,
+            },
+            canvas: {
+              content: {
+                "navbar-1-brand": "Atelier Studio",
+                "navbar-1-cta": "Order Now",
+              },
+              buttonRadii: { "navbar-1-cta": "14px" },
+              buttonBorderWidths: { "navbar-1-cta": "2px" },
+              buttonBorderColors: { "navbar-1-cta": "#FFFFFF" },
+              iconProps: {
+                "navbar-1-search-icon": { name: "compass", color: "#FFFFFF" },
+                "navbar-1-cart-icon": { name: "shopping-bag", size: { desktop: 22 } },
+                "navbar-1-cta": {
+                  name: "sparkles",
+                  position: "left",
+                  size: { desktop: 16 },
+                  color: "#F59E0B",
+                  rotation: 45,
+                },
+              },
+            },
+          },
+        },
+      },
+      defaultManifest,
+      "header",
+    );
+    assert.equal(defaultHeader.ok, true);
+    const navSec = defaultHeader.value?.sections["navbar-1"];
+    assert.ok(navSec);
+    assert.equal(navSec.settings.barStyle, "full");
+    assert.equal(navSec.settings.backgroundColor, "#0F0E0D");
+    assert.equal(navSec.settings.textColor, "#FFFFFF");
+    assert.equal(navSec.settings.borderColor, "#e5e7eb");
+    assert.equal(navSec.settings.borderWidth, "2px");
+    assert.equal(navSec.settings.showCta, true);
+    assert.equal(navSec.canvas?.content?.["navbar-1-brand"], "Atelier Studio");
+    assert.equal(navSec.canvas?.buttonRadii?.["navbar-1-cta"], "14px");
+    assert.equal(navSec.canvas?.iconProps?.["navbar-1-cart-icon"]?.name, "shopping-bag");
+    assert.equal(navSec.canvas?.iconProps?.["navbar-1-cta"]?.rotation, 45);
+
+    // 2. Project -> Modify -> Pack round-trip on navbar + hero button border/radius/icon
+    const homePage = JSON.parse(
+      JSON.stringify(defaultManifest.defaultPageTemplates.home),
+    );
+    const slices = projectOS2PageIntoFlatSlices(
+      defaultHeader.value!,
+      homePage,
+      defaultManifest.defaultFooterGroup,
+      "home",
+    );
+    assert.equal(slices.content["navbar-1-brand"], "Atelier Studio");
+    assert.equal(slices.buttonRadii["navbar-1-cta"], "14px");
+    assert.equal(slices.iconProps["navbar-1-cta"]?.name, "sparkles");
+
+    const packed = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: DEFAULT_TEMPLATE_ID,
+        activePageKey: "home",
+        globalBrand: defaultManifest.brandDefaults,
+        navigation: [{ label: "Lookbook", href: "/pages/lookbook" }],
+        os2SettingsData: { ...defaultManifest.brandDefaults },
+        os2HeaderGroup: defaultHeader.value!,
+        os2FooterGroup: defaultManifest.defaultFooterGroup,
+        os2PagesByKey: {
+          home: {
+            pageKey: "home",
+            route: "/",
+            title: "Home",
+            isCustom: false,
+            isPublished: true,
+            templateJson: homePage,
+          },
+        },
+        ...slices,
+        buttonRadii: {
+          ...slices.buttonRadii,
+          "hero-1-button-1": "0px",
+          "navbar-1-cta": "9999px",
+        },
+        buttonBorderWidths: {
+          ...slices.buttonBorderWidths,
+          "hero-1-button-1": "3px",
+        },
+        buttonBorderColors: {
+          ...slices.buttonBorderColors,
+          "hero-1-button-1": "#0F0E0D",
+        },
+        iconProps: {
+          ...slices.iconProps,
+          "hero-1-button-2": { name: "none" },
+        },
+      },
+      defaultManifest,
+    );
+    assert.equal(
+      packed.headerGroup.sections["navbar-1"]?.canvas?.buttonRadii?.["navbar-1-cta"],
+      "9999px",
+    );
+    assert.equal(
+      packed.activePageTemplate.sections["hero-1"]?.canvas?.buttonRadii?.["hero-1-button-1"],
+      "0px",
+    );
+    assert.equal(
+      packed.activePageTemplate.sections["hero-1"]?.canvas?.buttonBorderWidths?.[
+        "hero-1-button-1"
+      ],
+      "3px",
+    );
+    assert.equal(
+      packed.activePageTemplate.sections["hero-1"]?.canvas?.iconProps?.["hero-1-button-2"]?.name,
+      "none",
+    );
+    assert.equal(validateOS2PageTemplate(packed.activePageTemplate, defaultManifest).ok, true);
+    assert.equal(validateOS2SectionGroup(packed.headerGroup, defaultManifest, "header").ok, true);
+
+    // 3. atelier-dawn header-navbar settings & OS2BlockStyle border/icon sanitization
+    const atelierHeader = validateOS2SectionGroup(
+      {
+        order: ["header-1"],
+        sections: {
+          "header-1": {
+            type: "header-navbar",
+            settings: {
+              sticky: false,
+              showLogo: true,
+              showBrandText: true,
+              brandText: "Casa Dawn",
+              navAlignment: "left",
+              backgroundColor: "#FAF8F5",
+              textColor: "#1C1917",
+              borderColor: "#E5E7EB",
+              showCartButton: true,
+              cartIcon: "shopping-bag",
+              cartButtonRadius: "9999px",
+              ctaLabel: "New Drop",
+              ctaHref: "/categories/featured",
+              ctaIcon: "sparkles",
+            },
+          },
+        },
+      },
+      atelierManifest,
+      "header",
+    );
+    assert.equal(atelierHeader.ok, true);
+    const aNav = atelierHeader.value?.sections["header-1"];
+    assert.equal(aNav?.settings.brandText, "Casa Dawn");
+    assert.equal(aNav?.settings.cartIcon, "shopping-bag");
+    assert.equal(aNav?.settings.cartButtonRadius, "9999px");
+    assert.equal(aNav?.settings.ctaIcon, "sparkles");
+
+    const sanitizedStyle = sanitizeBlockStyle({
+      borderWidth: "2px",
+      borderColor: "#BC5633",
+      borderRadius: "20px",
+      iconName: "arrow-up-right",
+      iconPosition: "right",
+      iconSize: 22,
+      iconColor: "#FFFFFF",
+      iconRotation: 90,
+    });
+    assert.deepEqual(sanitizedStyle, {
+      borderWidth: "2px",
+      borderColor: "#BC5633",
+      borderRadius: "20px",
+      iconName: "arrow-up-right",
+      iconPosition: "right",
+      iconSize: 22,
+      iconColor: "#FFFFFF",
+      iconRotation: 90,
+    });
   });
 });

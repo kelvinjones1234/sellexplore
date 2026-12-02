@@ -3,19 +3,26 @@
 import React from "react";
 import Link from "next/link";
 import {
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  CalendarIcon,
+  CheckCircle2Icon,
   CheckIcon,
-  ChevronDownIcon,
   CreditCardIcon,
-  RefreshCwIcon,
   RocketIcon,
   ShieldCheckIcon,
-  TrendingUpIcon,
   StoreIcon,
+  TrendingUpIcon,
 } from "@/src/components/icons";
+import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
 import { useToast } from "@/src/context/toast-context";
 
 type StorePlanValue = "FREE" | "GROW" | "PRO";
-type StorePlanStatusValue = "ACTIVE" | "PAST_DUE" | "CANCELED" | "MANUAL_OVERRIDE";
+type StorePlanStatusValue =
+  | "ACTIVE"
+  | "PAST_DUE"
+  | "CANCELED"
+  | "MANUAL_OVERRIDE";
 
 interface SubscriptionPageProps {
   currentPlan: StorePlanValue;
@@ -112,6 +119,47 @@ function formatPlanStatusLabel(
   }
 }
 
+function getPlanStatusBadge(
+  status: StorePlanStatusValue,
+  isExpired: boolean,
+): { label: string; classes: string; isActive: boolean } {
+  const label = formatPlanStatusLabel(status, isExpired);
+
+  if (isExpired || status === "PAST_DUE") {
+    return {
+      label,
+      classes:
+        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+      isActive: false,
+    };
+  }
+
+  if (status === "CANCELED") {
+    return {
+      label,
+      classes:
+        "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
+      isActive: false,
+    };
+  }
+
+  if (status === "MANUAL_OVERRIDE") {
+    return {
+      label,
+      classes:
+        "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]",
+      isActive: true,
+    };
+  }
+
+  return {
+    label,
+    classes:
+      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+    isActive: true,
+  };
+}
+
 function formatExpiryDate(iso: string | null): string {
   if (!iso) return "No expiry date";
   const d = new Date(iso);
@@ -140,156 +188,282 @@ export default function SubscriptionPage({
     );
   };
 
+  const activePlan = PLANS.find((p) => p.id === currentPlan) ?? PLANS[0];
+  const statusBadge = getPlanStatusBadge(planStatus, isExpired);
+  const focalPlanId: StorePlanValue | null =
+    currentPlan === "FREE" ? "GROW" : currentPlan === "GROW" ? "PRO" : null;
+  const formattedExpiry = formatExpiryDate(planExpiresAt);
+
   return (
-    <div className="min-h-screen bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)] flex flex-col">
-      <header className="sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-4 py-3 z-50">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-            <Link href="/dashboard">
-              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
-                Dashboard
-              </span>
-            </Link>
-            <span>›</span>
-            <span>Subscription</span>
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5">
+      <DashboardPageHeader
+        title="Subscription"
+        subtitle="Manage your store plan, included features, and billing status."
+      />
+
+      {/* Conditional Status Notice */}
+      {(isExpired || planStatus === "PAST_DUE") && (
+        <section
+          role="alert"
+          className="dash-card shadow-none p-4 bg-[var(--dash-danger-soft)] border-[var(--dash-danger-border)] flex items-start gap-3"
+        >
+          <AlertTriangleIcon className="w-5 h-5 text-[var(--dash-danger)] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h2 className="dash-item-title">
+              {isExpired
+                ? "Your plan has expired"
+                : "Your subscription needs attention"}
+            </h2>
+            <p className="dash-body-sm mt-0.5 tabular-nums">
+              {isExpired
+                ? `Your ${formatPlanLabel(currentPlan)} plan expired on ${formattedExpiry}. Choose a plan or contact support to restore full access.`
+                : `Your ${formatPlanLabel(currentPlan)} plan is past due${planExpiresAt ? ` as of ${formattedExpiry}` : ""}. Contact support to update your billing status.`}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <RefreshCwIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
-            <ChevronDownIcon className="w-4 h-4 text-[var(--color-text-muted)]" />
+        </section>
+      )}
+
+      {!isExpired && planStatus === "CANCELED" && (
+        <section
+          role="status"
+          className="dash-card shadow-none p-4 bg-[var(--dash-warning-soft)] border-transparent flex items-start gap-3"
+        >
+          <AlertTriangleIcon className="w-5 h-5 text-[var(--dash-warning)] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h2 className="dash-item-title">Your subscription is canceled</h2>
+            <p className="dash-body-sm mt-0.5 tabular-nums">
+              Your {formatPlanLabel(currentPlan)} plan is marked as canceled
+              {planExpiresAt
+                ? ` and remains active until ${formattedExpiry}`
+                : ""}
+              . Select a plan below whenever you&apos;re ready to reactivate.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* Current Plan Summary */}
+      <section className="dash-card shadow-none p-4 sm:p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="dash-overline">Current plan</span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium border ${statusBadge.classes}`}
+              >
+                {statusBadge.isActive && (
+                  <CheckCircle2Icon className="w-3 h-3" />
+                )}
+                <span>{statusBadge.label}</span>
+              </span>
+            </div>
+
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <h2 className="dash-metric">{formatPlanLabel(currentPlan)}</h2>
+              <span className="dash-caption tabular-nums">
+                {activePlan.price} / {activePlan.period}
+              </span>
+            </div>
+
+            <p className="dash-body-sm">{activePlan.description}</p>
           </div>
         </div>
-      </header>
 
-      <main className="flex-1 pb-16 bg-[var(--color-bg-primary)]">
-        <div className="max-w-6xl mx-auto py-6 px-4 sm:py-10">
-          <div className="text-center mb-10">
-            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-text-primary)]">
-              Choose your plan
-            </h1>
-            <p className="text-sm text-[var(--color-text-secondary)] mt-2 max-w-md mx-auto">
+        <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CreditCardIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0" />
+            <div className="min-w-0">
+              <p className="dash-caption">Billing</p>
+              <p className="text-[13px] font-medium text-[var(--dash-ink)] truncate">
+                {currentPlan === "FREE"
+                  ? "No billing method on file"
+                  : "Monthly plan"}
+              </p>
+            </div>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="hidden sm:block w-px h-7 bg-[var(--dash-border)] shrink-0"
+          />
+
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CalendarIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0" />
+            <div className="min-w-0">
+              <p className="dash-caption">
+                {currentPlan === "FREE"
+                  ? "Renewal"
+                  : isExpired
+                    ? "Expired"
+                    : "Renews / expires"}
+              </p>
+              <p className="text-[13px] font-medium text-[var(--dash-ink)] tabular-nums truncate">
+                {formattedExpiry}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Available Plans */}
+      <section className="space-y-3.5">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="dash-section-title">Available plans</h2>
+            <p className="dash-body-sm mt-0.5">
               Start free and upgrade when you&apos;re ready. No hidden fees,
               cancel anytime.
             </p>
           </div>
+          <span className="dash-caption hidden sm:inline shrink-0">
+            Billed in NGN
+          </span>
+        </div>
 
-          {/* Current plan summary */}
-          <div className="mb-10 p-5 rounded-2xl bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex flex-wrap items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-[var(--color-brand-primary)]/10 flex items-center justify-center flex-shrink-0">
-              <ShieldCheckIcon className="w-6 h-6 text-[var(--color-brand-primary)]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs uppercase tracking-wider text-[var(--color-text-muted)] font-semibold">
-                Current plan
-              </p>
-              <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                <p className="text-base font-semibold text-[var(--color-text-primary)]">
-                  {formatPlanLabel(currentPlan)}
-                </p>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--color-bg-primary)] text-[var(--color-text-secondary)] border border-[var(--color-border-default)]">
-                  {formatPlanStatusLabel(planStatus, isExpired)}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)] tabular-nums">
-              <CreditCardIcon className="w-4 h-4" />
-              {currentPlan === "FREE"
-                ? "No billing method on file"
-                : `${isExpired ? "Expired" : "Renews / expires"}: ${formatExpiryDate(planExpiresAt)}`}
-            </div>
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4 items-stretch">
+          {PLANS.map((plan) => {
+            const Icon = plan.icon;
+            const isCurrent = plan.id === currentPlan;
+            const isFocalUpgrade = focalPlanId === plan.id;
+            const ctaLabel = isCurrent
+              ? "Current plan"
+              : plan.id === "FREE"
+                ? "Downgrade to Free"
+                : plan.id === "GROW"
+                  ? "Upgrade to Grow"
+                  : "Upgrade to Pro";
 
-          {/* Plan cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {PLANS.map((plan) => {
-              const Icon = plan.icon;
-              const isCurrent = plan.id === currentPlan;
-              const ctaLabel = isCurrent
-                ? "Current plan"
-                : plan.id === "FREE"
-                  ? "Downgrade to Free"
-                  : plan.id === "GROW"
-                    ? "Upgrade to Grow"
-                    : "Upgrade to Pro";
+            return (
+              <article
+                key={plan.id}
+                className={`dash-card shadow-none p-4 sm:p-5 flex flex-col ${
+                  isFocalUpgrade
+                    ? "border-[var(--dash-brand-border)]"
+                    : isCurrent
+                      ? "border-[var(--dash-border-strong)]"
+                      : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 ${
+                        isFocalUpgrade
+                          ? "bg-[var(--dash-brand-soft)] border-[var(--dash-brand-border)] text-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
+                      }`}
+                    >
+                      <Icon className="w-[18px] h-[18px]" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="dash-section-title">{plan.name}</h3>
+                      <p className="dash-caption mt-0.5">{plan.description}</p>
+                    </div>
+                  </div>
 
-              return (
-                <div
-                  key={plan.id}
-                  className={`relative flex flex-col rounded-2xl p-6 border transition-shadow ${
-                    isCurrent || plan.highlighted
-                      ? "bg-[var(--color-bg-surface)] border-[var(--color-brand-primary)] shadow-lg"
-                      : "bg-[var(--color-bg-surface)] border-[var(--color-border-default)]"
-                  }`}
-                >
                   {isCurrent ? (
-                    <span className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-[10px] font-bold uppercase tracking-wider">
-                      Active
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium border shrink-0 ${
+                        statusBadge.isActive
+                          ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                          : statusBadge.classes
+                      }`}
+                    >
+                      {statusBadge.isActive ? "Current" : statusBadge.label}
                     </span>
                   ) : (
                     plan.highlighted && (
-                      <span className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-[10px] font-bold uppercase tracking-wider">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium border bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)] shrink-0">
                         Popular
                       </span>
                     )
                   )}
-                  <div className="w-10 h-10 rounded-xl bg-[var(--color-brand-primary)]/10 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5 text-[var(--color-brand-primary)]" />
-                  </div>
-                  <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
-                    {plan.name}
-                  </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-1 mb-4">
-                    {plan.description}
-                  </p>
-                  <div className="mb-4">
-                    <span className="text-2xl font-bold text-[var(--color-text-primary)] tabular-nums">
-                      {plan.price}
-                    </span>
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      {" "}
-                      / {plan.period}
-                    </span>
-                  </div>
-                  <ul className="flex-1 space-y-2.5 mb-6">
-                    {plan.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex items-start gap-2 text-xs text-[var(--color-text-secondary)]"
+                </div>
+
+                <div className="mt-4 flex items-baseline gap-1.5">
+                  <span className="dash-metric tabular-nums">{plan.price}</span>
+                  <span className="dash-caption">/ {plan.period}</span>
+                </div>
+
+                <ul className="flex-1 space-y-2.5 my-4 pt-4 border-t border-[var(--dash-border)]">
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex items-start gap-2.5 text-[13px] leading-[1.45] text-[var(--dash-ink-secondary)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`w-4 h-4 rounded-full flex items-center justify-center mt-[2px] shrink-0 ${
+                          isFocalUpgrade
+                            ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                            : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
+                        }`}
                       >
-                        <CheckIcon className="w-3.5 h-3.5 text-[var(--color-brand-primary)] mt-0.5 flex-shrink-0" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
+                        <CheckIcon className="w-2.5 h-2.5" />
+                      </span>
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {isCurrent ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[13px] font-medium text-[var(--dash-ink-tertiary)] inline-flex items-center justify-center gap-1.5 cursor-default"
+                  >
+                    <CheckIcon className="w-3.5 h-3.5" />
+                    <span>{ctaLabel}</span>
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => handleUpgrade(plan)}
-                    disabled={isCurrent}
-                    className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                      isCurrent
-                        ? "bg-[var(--color-bg-primary)] text-[var(--color-text-muted)] cursor-default"
-                        : plan.highlighted
-                          ? "bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)]"
-                          : "border border-[var(--color-border-strong)] text-[var(--color-text-primary)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)]"
-                    }`}
+                    className={`${
+                      isFocalUpgrade
+                        ? "dash-btn-primary shadow-none"
+                        : "dash-btn-secondary shadow-none"
+                    } w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 inline-flex items-center justify-center gap-1.5`}
                   >
-                    {ctaLabel}
+                    <span>{ctaLabel}</span>
+                    <ArrowRightIcon
+                      className={`w-3.5 h-3.5 ${
+                        isFocalUpgrade
+                          ? "text-[var(--dash-on-brand)]"
+                          : "text-[var(--dash-ink-tertiary)]"
+                      }`}
+                    />
                   </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <p className="text-center text-xs text-[var(--color-text-muted)] mt-8">
-            Need something custom?{" "}
-            <Link
-              href="/dashboard/payment"
-              className="text-[var(--color-brand-primary)] font-semibold hover:text-[var(--color-brand-hover)]"
-            >
-              Contact support
-            </Link>
-          </p>
+                )}
+              </article>
+            );
+          })}
         </div>
-      </main>
+      </section>
+
+      {/* Billing & Custom Inquiries */}
+      <section className="dash-card shadow-none p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] flex items-center justify-center shrink-0">
+            <CreditCardIcon className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="dash-item-title">Need something custom?</h2>
+            <p className="dash-body-sm mt-0.5">
+              Reach out for custom store limits, priority onboarding, or billing
+              assistance.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/dashboard/payment"
+          className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 shrink-0"
+        >
+          <span>Contact support</span>
+          <ArrowRightIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+        </Link>
+      </section>
     </div>
   );
 }

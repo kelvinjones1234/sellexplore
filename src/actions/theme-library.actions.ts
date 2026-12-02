@@ -32,10 +32,12 @@ import {
   adaptLegacyV1FooterGroupToOS2,
   adaptLegacyV1PageToOS2,
 } from "@/src/lib/os2-legacy-adapter";
+import { isOS2Manifest } from "@/src/templates/template.types";
 import {
-  isOS2Manifest,
-  type StandardPageKey,
-} from "@/src/templates/template.types";
+  buildFactoryOS2ThemeDefaults,
+  DEFAULT_THEME_NAVIGATION,
+  STANDARD_OS2_PAGES,
+} from "@/src/lib/os2-theme-defaults";
 
 const MAX_DRAFT_THEMES_PER_STORE = 10;
 const CUSTOM_PAGE_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -56,22 +58,6 @@ const RESERVED_CUSTOM_PAGE_SLUGS = new Set([
   "admin",
   "dashboard",
 ]);
-
-const STANDARD_PAGES: {
-  pageKey: StandardPageKey;
-  route: string;
-  title: string;
-}[] = [
-  { pageKey: "home", route: "/", title: "Home" },
-  { pageKey: "about", route: "/about", title: "About Us" },
-  { pageKey: "categories-index", route: "/categories", title: "Categories" },
-  {
-    pageKey: "category-detail",
-    route: "/categories/[slug]",
-    title: "Category Detail",
-  },
-  { pageKey: "product-detail", route: "/product/[id]", title: "Product Detail" },
-];
 
 const BRAND_KEYS = [
   "primaryColor",
@@ -95,7 +81,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 function resolvePageKeyFromRoute(route: string): string {
-  const match = STANDARD_PAGES.find((p) => p.route === route);
+  const match = STANDARD_OS2_PAGES.find((p) => p.route === route);
   if (match) return match.pageKey;
   const clean = route.replace(/^\/+/, "").replace(/[^a-z0-9/_-]+/gi, "-");
   return `page:${clean || "home"}`;
@@ -169,11 +155,7 @@ export async function ensureStoreHasPublishedTheme(storeId: string): Promise<str
         navigation: asJson(
           Array.isArray(config?.navigation) && config.navigation.length > 0
             ? config.navigation
-            : [
-                { label: "Home", href: "/" },
-                { label: "Categories", href: "/categories" },
-                { label: "About", href: "/about" },
-              ],
+            : DEFAULT_THEME_NAVIGATION,
         ),
         headerGroup: asJson(isV2 ? manifest.defaultHeaderGroup : {}),
         footerGroup: asJson(footerGroupPayload),
@@ -184,7 +166,7 @@ export async function ensureStoreHasPublishedTheme(storeId: string): Promise<str
 
     if (isV2) {
       const configPages = config?.pages ?? [];
-      const standardRows = STANDARD_PAGES.map((std) => {
+      const standardRows = STANDARD_OS2_PAGES.map((std) => {
         const matched = configPages.find((cp) => cp.route === std.route);
         return {
           storeThemeId: theme.id,
@@ -456,11 +438,7 @@ export async function installThemeAction(
     const initialNav =
       Array.isArray(liveTheme?.navigation) && liveTheme.navigation.length > 0
         ? liveTheme.navigation
-        : [
-            { label: "Home", href: "/" },
-            { label: "Categories", href: "/categories" },
-            { label: "About", href: "/about" },
-          ];
+        : DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item }));
 
     const customLabel = options?.name?.trim().slice(0, 80);
     const themeName = customLabel || manifest.name;
@@ -489,7 +467,7 @@ export async function installThemeAction(
 
       if (isV2) {
         await tx.storeThemePage.createMany({
-          data: STANDARD_PAGES.map((p) => ({
+          data: STANDARD_OS2_PAGES.map((p) => ({
             storeThemeId: theme.id,
             pageKey: p.pageKey,
             route: p.route,
@@ -1134,6 +1112,183 @@ export async function rollbackThemeVersionAction(
     return {
       success: false as const,
       message: "Failed to restore theme version.",
+    };
+  }
+}
+
+export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
+  try {
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      return { success: false as const, message: auth.error };
+    }
+    const storeId = auth.store.id;
+    await assertStoreNotSuspended(storeId);
+
+    const theme = await prisma.storeTheme.findFirst({
+      where: { id: storeThemeId, storeId },
+      include: { pages: true },
+    });
+    if (!theme) {
+      return { success: false as const, message: "Theme not found." };
+    }
+
+    if (theme.status === "PUBLISHED") {
+      const access = await canStorePublishTemplate(storeId, theme.templateSlug);
+      if (!access.allowed) {
+        return {
+          success: false as const,
+          code: access.code,
+          requiresUpgrade: Boolean(access.requiresUpgrade),
+          upgradeUrl: access.upgradeUrl,
+          message: access.reason || "Upgrade required to reset live Pro theme.",
+        };
+      }
+    }
+
+    const manifest = getTemplateManifest(theme.templateSlug);
+    const targetIsV2 = isOS2Manifest(manifest);
+    const targetSchemaVersion = targetIsV2
+      ? OS2_SCHEMA_VERSION
+      : CURRENT_SCHEMA_VERSION;
+
+    const factoryPayload = targetIsV2
+      ? buildFactoryOS2ThemeDefaults(
+          manifest,
+          theme.pages
+            .filter((p) => p.isCustom)
+            .map((p) => ({
+              pageKey: p.pageKey,
+              route: p.route,
+              title: p.title,
+              isPublished: p.isPublished,
+            })),
+        )
+      : {
+          settingsData: { ...manifest.brandDefaults } as Record<string, unknown>,
+          navigation: DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item })),
+          headerGroup: {},
+          footerGroup: {},
+          pages: [
+            {
+              pageKey: "home",
+              route: "/",
+              title: "Home",
+              isCustom: false,
+              isPublished: true,
+              templateJson: structuredClone(manifest.defaultLayout ?? {}),
+            },
+          ],
+        };
+
+    const backupLabel = `Before reset · ${new Date().toLocaleDateString(
+      "en-US",
+      {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      },
+    )}`;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.storeThemeVersion.create({
+        data: {
+          storeThemeId: theme.id,
+          label: backupLabel,
+          schemaVersion: theme.schemaVersion,
+          settingsData: asJson(theme.settingsData),
+          navigation: asJson(theme.navigation),
+          headerGroup: asJson(theme.headerGroup),
+          footerGroup: asJson(theme.footerGroup),
+          pages: asJson(
+            theme.pages.map((p) => ({
+              pageKey: p.pageKey,
+              route: p.route,
+              title: p.title,
+              isCustom: p.isCustom,
+              isPublished: p.isPublished,
+              templateJson: p.templateJson,
+            })),
+          ),
+        },
+      });
+
+      await tx.storeTheme.update({
+        where: { id: theme.id },
+        data: {
+          engineVersion: targetIsV2 ? 2 : 1,
+          schemaVersion: targetSchemaVersion,
+          settingsData: asJson(factoryPayload.settingsData),
+          navigation: asJson(factoryPayload.navigation),
+          headerGroup: asJson(factoryPayload.headerGroup),
+          footerGroup: asJson(factoryPayload.footerGroup),
+        },
+      });
+
+      for (const page of factoryPayload.pages) {
+        await tx.storeThemePage.upsert({
+          where: {
+            storeThemeId_pageKey: {
+              storeThemeId: theme.id,
+              pageKey: page.pageKey,
+            },
+          },
+          update: {
+            route: page.route,
+            title: page.title,
+            isCustom: page.isCustom,
+            isPublished: page.isPublished,
+            templateJson: asJson(page.templateJson),
+            schemaVersion: targetSchemaVersion,
+          },
+          create: {
+            storeThemeId: theme.id,
+            pageKey: page.pageKey,
+            route: page.route,
+            title: page.title,
+            isCustom: page.isCustom,
+            isPublished: page.isPublished,
+            templateJson: asJson(page.templateJson),
+            schemaVersion: targetSchemaVersion,
+          },
+        });
+      }
+    });
+
+    if (theme.status === "PUBLISHED") {
+      await prisma.storeConfiguration.upsert({
+        where: { storeId },
+        update: {
+          templateId: theme.templateSlug,
+          globalTemplate: asJson(factoryPayload.settingsData),
+          navigation: asJson(factoryPayload.navigation),
+          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+        },
+        create: {
+          storeId,
+          templateId: theme.templateSlug,
+          globalTemplate: asJson(factoryPayload.settingsData),
+          navigation: asJson(factoryPayload.navigation),
+          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+        },
+      });
+      invalidateStoreDesign(storeId, { source: "action" });
+      if (auth.store.slug) {
+        revalidatePath(`/${auth.store.slug}`, "layout");
+      }
+    }
+
+    revalidatePath("/dashboard/store-settings/store-appearance/templates");
+    return {
+      success: true as const,
+      message: "Template reset to default settings and sections.",
+      data: factoryPayload,
+    };
+  } catch (error) {
+    console.error("[resetStoreThemeToDefaultsAction] Error:", error);
+    return {
+      success: false as const,
+      message: "Failed to reset template to defaults.",
     };
   }
 }

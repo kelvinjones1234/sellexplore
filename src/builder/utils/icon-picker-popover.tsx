@@ -145,21 +145,25 @@ export default function IconPickerPopover({
           onClick={handleToggle}
           aria-label={label}
           title={label}
-          className={`h-9 sm:h-7 px-2 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+          className={`h-8 sm:h-7 px-2 rounded-lg inline-flex items-center gap-1.5 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
             isOpen
-              ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-              : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+              : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)]"
           }`}
         >
           {isNone || !hasGlyph ? (
-            <CircleOffIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[var(--dash-ink-tertiary)]" />
+            <CircleOffIcon
+              className={`w-3.5 h-3.5 ${isOpen ? "text-[var(--dash-brand)]" : "text-[var(--dash-ink-tertiary)]"}`}
+            />
           ) : (
-            <RegistryIcon name={value} className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <RegistryIcon name={value} className="w-3.5 h-3.5" />
           )}
           <span className="hidden md:inline max-w-[84px] truncate">
             {isNone ? "No icon" : activeEntry?.label || "Icon"}
           </span>
-          <ChevronDownIcon className="w-3 h-3 text-[var(--dash-ink-tertiary)]" />
+          <ChevronDownIcon
+            className={`w-3 h-3 ${isOpen ? "text-[var(--dash-brand)]" : "text-[var(--dash-ink-tertiary)]"}`}
+          />
         </button>
       ) : (
         <button
@@ -168,19 +172,23 @@ export default function IconPickerPopover({
           onClick={handleToggle}
           aria-label={label}
           title={label}
-          className={`h-10 lg:h-8 px-3 rounded-[10px] border inline-flex items-center gap-2 text-[12px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+          className={`h-9 lg:h-8 px-2.5 rounded-[9px] border inline-flex items-center gap-1.5 text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
             isOpen
-              ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-              : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)]"
+              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+              : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)]"
           }`}
         >
           {isNone || !hasGlyph ? (
-            <CircleOffIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
+            <CircleOffIcon
+              className={`w-3.5 h-3.5 ${isOpen ? "text-[var(--dash-brand)]" : "text-[var(--dash-ink-tertiary)]"}`}
+            />
           ) : (
-            <RegistryIcon name={value} className="w-4 h-4" />
+            <RegistryIcon name={value} className="w-3.5 h-3.5" />
           )}
           <span>Swap icon</span>
-          <ChevronDownIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+          <ChevronDownIcon
+            className={`w-3 h-3 ${isOpen ? "text-[var(--dash-brand)]" : "text-[var(--dash-ink-tertiary)]"}`}
+          />
         </button>
       )}
 
@@ -193,15 +201,15 @@ export default function IconPickerPopover({
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-            className="fixed z-[9999] w-[min(320px,calc(100vw-24px))] rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl p-3 space-y-2.5"
+            className="fixed z-[9999] w-[min(320px,calc(100vw-24px))] rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl p-2.5 space-y-2.5"
           >
             {/* Header */}
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--dash-ink-tertiary)]">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--dash-ink-tertiary)]">
                   {label}
                 </span>
-                <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
+                <p className="text-[11.5px] font-medium text-[var(--dash-ink)] truncate">
                   {isNone ? "No icon" : activeEntry?.label || "Select an icon"}
                 </p>
               </div>
@@ -210,7 +218,7 @@ export default function IconPickerPopover({
                 aria-label="Close icon picker"
                 title="Close icon picker"
                 onClick={() => setOpen(false)}
-                className="w-9 h-9 lg:w-7 lg:h-7 rounded-[10px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+                className="w-8 h-8 lg:w-7 lg:h-7 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
               >
                 <XIcon className="w-3.5 h-3.5" />
               </button>
@@ -226,7 +234,7 @@ export default function IconPickerPopover({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search icons (cart, star, arrow…)"
                 aria-label="Search icons"
-                className="w-full h-10 lg:h-8 pl-8 pr-8 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] focus:border-[var(--dash-brand)] focus:bg-[var(--dash-surface)] focus:outline-none text-[16px] lg:text-[12.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] transition-colors duration-150"
+                className="w-full h-9 sm:h-8 pl-8 pr-8 rounded-[9px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:bg-[var(--dash-surface)] focus:outline-none text-[16px] sm:text-[11.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] transition-colors duration-150"
               />
               {query && (
                 <button
@@ -234,7 +242,7 @@ export default function IconPickerPopover({
                   aria-label="Clear icon search"
                   title="Clear search"
                   onClick={() => setQuery("")}
-                  className="absolute right-1.5 w-7 h-7 lg:w-5 lg:h-5 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  className="absolute right-1.5 w-7 h-7 sm:w-5 sm:h-5 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 >
                   <XIcon className="w-3 h-3" />
                 </button>
@@ -250,10 +258,10 @@ export default function IconPickerPopover({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategory(cat.id)}
-                    className={`px-2.5 h-8 lg:h-6 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                    className={`px-2.5 h-7 sm:h-6 rounded-full text-[10.5px] font-medium whitespace-nowrap shrink-0 border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                       active
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                        : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                        ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                        : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-brand)]"
                     }`}
                   >
                     {cat.label}
@@ -267,24 +275,30 @@ export default function IconPickerPopover({
               <button
                 type="button"
                 onClick={() => handleSelect("none")}
-                className={`w-full h-9 lg:h-7 px-2.5 rounded-[10px] border flex items-center justify-between text-[11.5px] font-medium active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 ${
+                className={`w-full h-8 sm:h-7 px-2.5 rounded-[9px] border flex items-center justify-between text-[11px] active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 ${
                   isNone
-                    ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                    ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border-[var(--dash-brand)] font-semibold"
+                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] font-medium hover:border-[var(--dash-border-strong)]"
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <CircleOffIcon className="w-3.5 h-3.5" />
+                  <CircleOffIcon
+                    className={`w-3.5 h-3.5 ${isNone ? "text-[var(--dash-brand)]" : ""}`}
+                  />
                   <span>No icon (text only)</span>
                 </span>
-                {isNone && <span className="text-[10px]">Active</span>}
+                {isNone && (
+                  <span className="text-[10px] font-semibold text-[var(--dash-brand)]">
+                    Active
+                  </span>
+                )}
               </button>
             )}
 
             {/* Icon Grid */}
             {filteredIcons.length === 0 ? (
-              <div className="py-6 px-3 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-center space-y-2">
-                <p className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              <div className="py-5 px-3 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-center space-y-2">
+                <p className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
                   No matching icons found
                 </p>
                 <button
@@ -293,13 +307,13 @@ export default function IconPickerPopover({
                     setQuery("");
                     setCategory("all");
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] text-[11px] font-medium"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium transition-colors"
                 >
                   Clear filters
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-[220px] overflow-y-auto pr-0.5">
+              <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-[210px] overflow-y-auto pr-0.5">
                 {filteredIcons.map((entry) => {
                   const IconComp = entry.component;
                   const active = value === entry.name;
@@ -310,13 +324,13 @@ export default function IconPickerPopover({
                       onClick={() => handleSelect(entry.name)}
                       aria-label={entry.label}
                       title={entry.label}
-                      className={`min-h-[44px] lg:min-h-[38px] rounded-[10px] border flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                      className={`min-h-[42px] sm:min-h-[36px] rounded-[9px] border flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                         active
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                          : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-transparent hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                          ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)]"
                       }`}
                     >
-                      <IconComp className="w-[18px] h-[18px]" />
+                      <IconComp className="w-[17px] h-[17px]" />
                     </button>
                   );
                 })}

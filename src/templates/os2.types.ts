@@ -154,6 +154,7 @@ export interface OS2BlockStyle {
   color?: string;
   backgroundColor?: string;
   borderColor?: string;
+  borderWidth?: string;
   fontFamily?: string;
   fontSize?: number;
   fontWeight?: "400" | "500" | "600" | "700";
@@ -163,6 +164,9 @@ export interface OS2BlockStyle {
   borderRadius?: string;
   iconName?: string;
   iconPosition?: "left" | "right";
+  iconSize?: number;
+  iconColor?: string;
+  iconRotation?: number;
 }
 
 export interface OS2BlockInstance {

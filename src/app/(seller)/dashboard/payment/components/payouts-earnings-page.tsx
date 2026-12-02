@@ -451,7 +451,7 @@ export default function PayoutsEarningsPage() {
                 <span className="dash-overline">
                   Available Bachs NGN balance
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-success)] text-white border border-transparent">
                   <CheckCircle2Icon className="w-3 h-3" />
                   <span>Active</span>
                 </span>

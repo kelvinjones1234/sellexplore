@@ -1013,17 +1013,13 @@ export function CanvasNode({
       {/* Editor UI: Zoom-Invariant Bounding Box */}
       {showHighlight && (
         <span
-          className={`absolute z-10 pointer-events-none block ${isMoving ? "" : "transition-[border-color,box-shadow,opacity] duration-150"}`}
+          className={`absolute z-10 pointer-events-none block ${isMoving ? "" : "transition-[border-color] duration-150"}`}
           style={{
             top: -boxExtensionY,
             left: -boxExtensionX,
             right: -boxExtensionX,
             bottom: -boxExtensionY,
-            border: `${(isSelected ? 1.5 : 1) * invScale}px solid #BC5633`,
-            opacity: isSelected ? 1 : 0.55,
-            boxShadow: isMoving
-              ? `0 0 0 ${3 * invScale}px rgba(188, 86, 51, 0.18)`
-              : undefined,
+            border: `${(isSelected ? 1.5 : 1) * invScale}px solid ${isSelected ? "#BC5633" : "#6E6A68"}`,
           }}
         />
       )}
@@ -1031,7 +1027,7 @@ export function CanvasNode({
       {/* Editor UI: Zoom-Invariant Label */}
       {isSelected && (
         <span
-          className="absolute bottom-full left-0 z-40 origin-bottom-left whitespace-nowrap rounded-t-[4px] bg-[#BC5633] px-2 py-[2px] text-[11px] font-medium tracking-wide text-white pointer-events-none block"
+          className="absolute bottom-full left-0 z-40 origin-bottom-left whitespace-nowrap rounded-t-[4px] bg-[#BC5633] px-1.5 py-[1px] text-[10.5px] font-semibold tracking-wide text-white pointer-events-none block"
           style={{ transform: `scale(${invScale})` }}
         >
           {label}
@@ -1114,7 +1110,7 @@ export function CanvasNode({
           data-drag-handle="true"
           onPointerDown={startMove}
           style={{ transform: `translateX(-50%) scale(${invScale})` }}
-          className="absolute -bottom-9 sm:-bottom-8 left-1/2 origin-top z-50 flex items-center justify-center w-9 h-9 sm:w-7 sm:h-7 bg-white rounded-full shadow-md border border-[#e5e7eb] text-[#332f2d] hover:text-[#BC5633] cursor-move pointer-events-auto touch-none active:scale-[0.96] transition-[color,transform]"
+          className="absolute -bottom-9 sm:-bottom-8 left-1/2 origin-top z-50 flex items-center justify-center w-9 h-9 sm:w-7 sm:h-7 bg-white rounded-full shadow-md border border-[var(--dash-border-strong,#dddddd)] text-[#332f2d] hover:text-[#BC5633] cursor-move pointer-events-auto touch-none active:scale-[0.96] transition-[color,transform]"
         >
           <MoveIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
         </div>

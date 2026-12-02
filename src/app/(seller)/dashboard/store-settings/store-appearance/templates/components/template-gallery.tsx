@@ -534,10 +534,10 @@ export default function TemplateGallery({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 <Link
                   href={getThemeEditorHref(publishedTheme)}
-                  className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center justify-center gap-1.5 text-[12.5px] active:scale-[0.96] transition-transform duration-150"
+                  className="dash-btn-primary shadow-none col-span-2 sm:col-span-1 h-11 sm:h-9 px-4 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150"
                 >
                   <PaletteIcon className="w-3.5 h-3.5" strokeWidth={1.7} />
                   <span>Customize</span>
@@ -548,7 +548,7 @@ export default function TemplateGallery({
                     href={getStoreUrl(resolvedStoreSlug)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-[12.5px]"
+                    className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150"
                   >
                     <span>View store</span>
                     <ArrowUpRightIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
@@ -559,7 +559,7 @@ export default function TemplateGallery({
                   type="button"
                   disabled={Boolean(busyActionId)}
                   onClick={() => handleDuplicate(publishedTheme)}
-                  className="dash-btn-secondary shadow-none h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] disabled:opacity-50"
+                  className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150 disabled:opacity-50"
                 >
                   {busyActionId === `dup:${publishedTheme.id}` ? (
                     <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
@@ -576,7 +576,7 @@ export default function TemplateGallery({
                     setRenameTarget(publishedTheme);
                     setRenameValue(publishedTheme.name);
                   }}
-                  className="dash-btn-secondary shadow-none h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] disabled:opacity-50"
+                  className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150 disabled:opacity-50"
                 >
                   <EditIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
                   <span>Rename</span>
@@ -586,7 +586,7 @@ export default function TemplateGallery({
                   type="button"
                   disabled={Boolean(busyActionId)}
                   onClick={() => handleOpenVersions(publishedTheme)}
-                  className="dash-btn-secondary shadow-none h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] tabular-nums disabled:opacity-50"
+                  className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] tabular-nums active:scale-[0.96] transition-transform duration-150 disabled:opacity-50"
                 >
                   <RefreshCwIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
                   <span>
@@ -685,32 +685,20 @@ export default function TemplateGallery({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:shrink-0">
                     <Link
                       href={getThemeEditorHref(draft)}
-                      className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-[12.5px]"
+                      className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150"
                     >
                       <PaletteIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
                       <span>Customize</span>
                     </Link>
 
-                    {resolvedStoreSlug && (
-                      <Link
-                        href={`/${encodeURIComponent(resolvedStoreSlug)}?previewThemeId=${encodeURIComponent(draft.id)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="dash-btn-secondary shadow-none h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[12.5px]"
-                      >
-                        <EyeIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
-                        <span>Preview</span>
-                      </Link>
-                    )}
-
                     <button
                       type="button"
                       disabled={Boolean(busyActionId)}
                       onClick={() => handlePublishDraft(draft)}
-                      className={`h-9 px-3.5 rounded-full text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[opacity,transform] duration-150 cursor-pointer disabled:opacity-50 ${
+                      className={`h-11 sm:h-9 px-3.5 rounded-full text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[opacity,transform] duration-150 cursor-pointer disabled:opacity-50 ${
                         publishLocked
                           ? "bg-[var(--dash-ink)] text-white hover:opacity-90"
                           : "bg-[var(--dash-brand)] text-white hover:bg-[var(--dash-brand-hover)]"
@@ -730,45 +718,60 @@ export default function TemplateGallery({
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={Boolean(busyActionId)}
-                      onClick={() => handleDuplicate(draft)}
-                      aria-label={`Duplicate ${draft.name}`}
-                      title="Duplicate draft"
-                      className="w-9 h-9 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-40"
-                    >
-                      {isDuplicating ? (
-                        <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <CopyIcon className="w-3.5 h-3.5" />
+                    {/* Secondary row on mobile; inline on desktop */}
+                    <div className="col-span-2 flex items-center justify-end gap-2 sm:contents">
+                      {resolvedStoreSlug && (
+                        <Link
+                          href={`/${encodeURIComponent(resolvedStoreSlug)}?previewThemeId=${encodeURIComponent(draft.id)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150"
+                        >
+                          <EyeIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+                          <span>Preview</span>
+                        </Link>
                       )}
-                    </button>
 
-                    <button
-                      type="button"
-                      disabled={Boolean(busyActionId)}
-                      onClick={() => {
-                        setRenameTarget(draft);
-                        setRenameValue(draft.name);
-                      }}
-                      aria-label={`Rename ${draft.name}`}
-                      title="Rename draft"
-                      className="w-9 h-9 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-40"
-                    >
-                      <EditIcon className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(busyActionId)}
+                        onClick={() => handleDuplicate(draft)}
+                        aria-label={`Duplicate ${draft.name}`}
+                        title="Duplicate draft"
+                        className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-40"
+                      >
+                        {isDuplicating ? (
+                          <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <CopyIcon className="w-3.5 h-3.5" />
+                        )}
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={Boolean(busyActionId)}
-                      onClick={() => setDeleteTarget(draft)}
-                      aria-label={`Delete ${draft.name}`}
-                      title="Delete draft"
-                      className="w-9 h-9 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger-soft)] hover:text-[var(--dash-danger)] hover:border-[var(--dash-danger-border)] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer disabled:opacity-40"
-                    >
-                      <Trash2Icon className="w-3.5 h-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(busyActionId)}
+                        onClick={() => {
+                          setRenameTarget(draft);
+                          setRenameValue(draft.name);
+                        }}
+                        aria-label={`Rename ${draft.name}`}
+                        title="Rename draft"
+                        className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-40"
+                      >
+                        <EditIcon className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(busyActionId)}
+                        onClick={() => setDeleteTarget(draft)}
+                        aria-label={`Delete ${draft.name}`}
+                        title="Delete draft"
+                        className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger-soft)] hover:text-[var(--dash-danger)] hover:border-[var(--dash-danger-border)] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer disabled:opacity-40"
+                      >
+                        <Trash2Icon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -926,7 +929,7 @@ export default function TemplateGallery({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                     {filteredTemplates.map((template) => (
                       <TemplateCard
                         key={template.id}
@@ -961,7 +964,7 @@ export default function TemplateGallery({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                         {group.templates.map((template) => (
                           <TemplateCard
                             key={template.id}
@@ -984,7 +987,7 @@ export default function TemplateGallery({
                   animate={motionAnimate}
                   exit={motionExit}
                   transition={transitionSpec}
-                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"
+                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4"
                 >
                   {filteredTemplates.map((template) => (
                     <TemplateCard
@@ -1007,13 +1010,13 @@ export default function TemplateGallery({
       {/* Rename Modal */}
       {renameTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !renaming && setRenameTarget(null)}
         >
           <form
             onSubmit={handleSubmitRename}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-4 shadow-xl"
+            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-semibold text-[var(--dash-ink)]">
@@ -1024,7 +1027,7 @@ export default function TemplateGallery({
                 disabled={renaming}
                 onClick={() => setRenameTarget(null)}
                 aria-label="Close"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1040,22 +1043,22 @@ export default function TemplateGallery({
                 autoFocus
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[13px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                className="w-full h-11 sm:h-10 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-base sm:text-[13px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
               />
             </label>
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-1">
               <button
                 type="button"
                 disabled={renaming}
                 onClick={() => setRenameTarget(null)}
-                className="dash-btn-secondary shadow-none h-9 px-4 text-[12.5px]"
+                className="dash-btn-secondary shadow-none h-11 sm:h-9 px-4 text-[13px] sm:text-[12.5px]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={renaming || !renameValue.trim()}
-                className="dash-btn-primary shadow-none h-9 px-4 text-[12.5px] disabled:opacity-50"
+                className="dash-btn-primary shadow-none h-11 sm:h-9 px-4 text-[13px] sm:text-[12.5px] disabled:opacity-50"
               >
                 {renaming ? "Saving…" : "Save name"}
               </button>
@@ -1067,12 +1070,12 @@ export default function TemplateGallery({
       {/* Delete Draft Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-4 shadow-xl"
+            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-semibold text-[var(--dash-ink)]">
@@ -1083,7 +1086,7 @@ export default function TemplateGallery({
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
                 aria-label="Close"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1091,12 +1094,12 @@ export default function TemplateGallery({
             <p className="text-[13px] text-[var(--dash-ink-secondary)] leading-relaxed">
               Delete &ldquo;{deleteTarget.name}&rdquo; from your Theme Library? This removes all draft sections and custom pages on this copy and cannot be undone.
             </p>
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-1">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="dash-btn-secondary shadow-none h-9 px-4 text-[12.5px]"
+                className="dash-btn-secondary shadow-none h-11 sm:h-9 px-4 text-[13px] sm:text-[12.5px]"
               >
                 Cancel
               </button>
@@ -1104,7 +1107,7 @@ export default function TemplateGallery({
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="h-9 px-4 rounded-full bg-[var(--dash-danger)] text-white text-[12.5px] font-semibold inline-flex items-center justify-center active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="h-11 sm:h-9 px-4 rounded-full bg-[var(--dash-danger)] text-white text-[13px] sm:text-[12.5px] font-semibold inline-flex items-center justify-center active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 {deleting ? "Deleting…" : "Delete draft"}
               </button>
@@ -1116,12 +1119,12 @@ export default function TemplateGallery({
       {/* Version History Modal */}
       {versionsTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !restoringVersionId && setVersionsTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-4 shadow-xl"
+            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -1137,7 +1140,7 @@ export default function TemplateGallery({
                 disabled={Boolean(restoringVersionId)}
                 onClick={() => setVersionsTarget(null)}
                 aria-label="Close"
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1170,7 +1173,7 @@ export default function TemplateGallery({
                       type="button"
                       disabled={Boolean(restoringVersionId)}
                       onClick={() => handleRestoreVersion(version.id)}
-                      className="h-8 px-3 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0 disabled:opacity-50"
+                      className="h-10 sm:h-8 px-3 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0 disabled:opacity-50"
                     >
                       {restoringVersionId === version.id ? "Restoring…" : "Restore"}
                     </button>
@@ -1185,12 +1188,12 @@ export default function TemplateGallery({
       {/* Pro Upgrade Required Modal */}
       {upgradeThemeName && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setUpgradeThemeName(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-6 space-y-4 text-center shadow-xl"
+            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 text-center shadow-xl"
           >
             <div className="w-11 h-11 mx-auto rounded-full bg-[var(--dash-ink)] text-white flex items-center justify-center">
               <LockIcon className="w-5 h-5" />
@@ -1207,14 +1210,14 @@ export default function TemplateGallery({
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
               <Link
                 href="/dashboard/subscription"
-                className="dash-btn-primary shadow-none h-10 px-5 inline-flex items-center justify-center"
+                className="dash-btn-primary shadow-none h-11 sm:h-10 px-5 inline-flex items-center justify-center"
               >
                 View Plans &amp; Upgrade
               </Link>
               <button
                 type="button"
                 onClick={() => setUpgradeThemeName(null)}
-                className="dash-btn-secondary shadow-none h-10 px-5 inline-flex items-center justify-center"
+                className="dash-btn-secondary shadow-none h-11 sm:h-10 px-5 inline-flex items-center justify-center"
               >
                 Close
               </button>

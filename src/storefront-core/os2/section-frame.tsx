@@ -2,8 +2,6 @@
 
 import React, { useState } from "react";
 import {
-  ChevronDownIcon,
-  CopyIcon,
   EyeIcon,
   EyeOffIcon,
   MoveIcon,
@@ -42,7 +40,6 @@ export function SectionFrame({
   totalCount,
   disabled = false,
   removable = true,
-  duplicatable = true,
   reorderable = true,
   floatingOverlay = false,
   children,
@@ -55,9 +52,7 @@ export function SectionFrame({
     hoveredTarget,
     onSelectTarget,
     onHoverTarget,
-    onMoveSection,
     onReorderSection,
-    onDuplicateSection,
     onToggleSectionDisabled,
     onDeleteSection,
     onOpenInsertModal,
@@ -183,27 +178,43 @@ export function SectionFrame({
           e.stopPropagation();
           onSelectTarget?.({ scope, sectionId });
         }}
-        className={`relative w-full py-3 px-4 border-y border-dashed flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+        className={`relative w-full py-2.5 px-3 border-y border-dashed flex items-center justify-between gap-2 cursor-pointer transition-colors ${
           isSelected
-            ? "border-[#BC5633] bg-[#faf0ec]"
-            : "border-[var(--dash-border-strong,#d6d3cd)] bg-[var(--dash-surface-subtle,#f6f4f0)]"
+            ? "border-[#BC5633] bg-[#ECEFF1]"
+            : "border-[#DDDDDD] bg-[#F8F9FA]"
         }`}
       >
-        <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--dash-ink-tertiary,#6b6661)]">
-          <EyeOffIcon className="w-4 h-4" strokeWidth={1.6} />
-          <span>{label} (hidden)</span>
+        <div className="flex items-center gap-2 min-w-0 text-[12px] font-medium text-[#6E6A68]">
+          <EyeOffIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+          <span className="truncate">{label} (hidden)</span>
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleSectionDisabled?.(scope, sectionId);
-          }}
-          className="px-3 py-1 rounded-full bg-[var(--dash-surface,#ffffff)] border border-[var(--dash-border-strong,#d6d3cd)] text-[12px] font-medium text-[var(--dash-ink,#0f0e0d)] hover:border-[#BC5633] hover:text-[#BC5633] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-          <span>Show section</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSectionDisabled?.(scope, sectionId);
+            }}
+            className="h-7 px-2.5 rounded-full bg-white border border-[#DDDDDD] text-[11px] font-medium text-[#0F0E0D] hover:border-[#BC5633] hover:text-[#BC5633] inline-flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <EyeIcon className="w-3 h-3" strokeWidth={1.6} />
+            <span>Show</span>
+          </button>
+          {removable && totalCount > 1 && onDeleteSection && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteSection(scope, sectionId);
+              }}
+              title={`Delete ${label}`}
+              aria-label={`Delete ${label}`}
+              className="w-7 h-7 rounded-full bg-white border border-[#DDDDDD] text-[#6E6A68] hover:bg-[#C83232] hover:border-[#C83232] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Trash2Icon className="w-3 h-3" strokeWidth={1.6} />
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -240,11 +251,11 @@ export function SectionFrame({
       {dropEdge === "media" ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-30 ring-2 ring-inset ring-[var(--dash-brand,#BC5633)] bg-[var(--dash-brand,#BC5633)]/5"
+          className="pointer-events-none absolute inset-0 z-30 ring-2 ring-inset ring-[#BC5633]"
         />
       ) : null}
 
-      {/* Zoom-invariant selection & hover outline (matches 87c143b CanvasSectionWrapper) */}
+      {/* Zoom-invariant solid selection & hover outline */}
       {(isSelected || isHovered || isChildSelected || elementSelectorMode) && (
         <div
           aria-hidden="true"
@@ -253,20 +264,24 @@ export function SectionFrame({
             boxShadow: isSelected
               ? `inset 0 0 0 ${Math.max(1.5, 2 * invScale)}px #BC5633`
               : isChildSelected
-                ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px rgba(188, 86, 51, 0.55)`
+                ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px #0F0E0D`
                 : isHovered
-                  ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px rgba(188, 86, 51, 0.45)`
-                  : `inset 0 0 0 ${Math.max(1, invScale)}px rgba(188, 86, 51, 0.3)`,
+                  ? `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px #332F2D`
+                  : `inset 0 0 0 ${Math.max(1, invScale)}px #6E6A68`,
           }}
         />
       )}
 
-      {/* Floating Section Pill (top-left, zoom-invariant) */}
+      {/* Compact Solid Section Pill (top-left, zoom-invariant; structural actions live in FloatingQuickBar) */}
       {(isSelected || isHovered || elementSelectorMode) && (
         <div
           onClick={(e) => e.stopPropagation()}
           style={{ transform: `scale(${invScale})` }}
-          className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm"
+          className={`absolute top-2 left-2 max-w-[calc(100%-16px)] z-40 origin-top-left inline-flex items-center gap-1 rounded-full text-white px-2 py-0.5 shadow-sm border ${
+            isSelected
+              ? "bg-[#BC5633] border-[#A34828]"
+              : "bg-[#0F0E0D] border-[#332F2D]"
+          }`}
         >
           <span
             draggable={reorderable}
@@ -288,76 +303,16 @@ export function SectionFrame({
                 JSON.stringify({ scope, sectionId, index }),
               );
             }}
-            className={`inline-flex items-center gap-1 text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 min-w-0 text-[10.5px] font-semibold tracking-[-0.01em] whitespace-nowrap ${
               reorderable ? "cursor-grab active:cursor-grabbing" : ""
             }`}
             title={reorderable ? "Drag to reorder section" : label}
           >
             {reorderable ? (
-              <MoveIcon className="w-3 h-3 opacity-75 shrink-0" />
+              <MoveIcon className="w-3 h-3 shrink-0" />
             ) : null}
-            <span>{label}</span>
+            <span className="truncate">{label}</span>
           </span>
-
-          {(isSelected || isHovered) && (
-            <div className="flex items-center gap-0.5 ml-1 pl-1 border-l border-white/20">
-              {reorderable && (
-                <>
-                  <button
-                    type="button"
-                    disabled={index <= 0}
-                    onClick={() => onMoveSection?.(scope, sectionId, -1)}
-                    title="Move section up"
-                    aria-label={`Move ${label} up`}
-                    className="p-0.5 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
-                  >
-                    <ChevronDownIcon className="w-3 h-3 rotate-180" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index >= totalCount - 1}
-                    onClick={() => onMoveSection?.(scope, sectionId, 1)}
-                    title="Move section down"
-                    aria-label={`Move ${label} down`}
-                    className="p-0.5 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
-                  >
-                    <ChevronDownIcon className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-              {duplicatable && onDuplicateSection && (
-                <button
-                  type="button"
-                  onClick={() => onDuplicateSection(scope, sectionId)}
-                  title="Duplicate section"
-                  aria-label={`Duplicate ${label}`}
-                  className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
-                >
-                  <CopyIcon className="w-3 h-3" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onToggleSectionDisabled?.(scope, sectionId)}
-                title="Hide section"
-                aria-label={`Hide ${label}`}
-                className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
-              >
-                <EyeOffIcon className="w-3 h-3" />
-              </button>
-              {removable && totalCount > 1 && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteSection?.(scope, sectionId)}
-                  title="Remove section"
-                  aria-label={`Remove ${label}`}
-                  className="p-0.5 rounded text-red-300 hover:bg-red-500/25 cursor-pointer"
-                >
-                  <Trash2Icon className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          )}
         </div>
       )}
 
@@ -372,7 +327,7 @@ export function SectionFrame({
           <button
             type="button"
             onClick={() => onOpenInsertModal(scope, index)}
-            className="h-6 px-2.5 rounded-full bg-[var(--dash-brand,#BC5633)] text-white text-[11px] font-medium inline-flex items-center gap-1 shadow-sm hover:opacity-95 active:scale-[0.96] transition-transform cursor-pointer"
+            className="h-6 px-2.5 rounded-full bg-[#BC5633] hover:bg-[#A34828] border border-[#A34828] text-white text-[10.5px] font-semibold inline-flex items-center gap-1 shadow-sm active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <PlusIcon className="w-3 h-3" />
             <span>Add section</span>
@@ -512,16 +467,16 @@ export function BlockFrame({
         onSelectTarget?.({ scope, sectionId, blockId });
       }}
       style={style}
-      className={`group/os2blk relative rounded-lg transition-[box-shadow,background-color] duration-150 ${
+      className={`group/os2blk relative rounded-lg transition-[box-shadow,outline-color] duration-150 ${
         canDrag ? "cursor-pointer" : "cursor-pointer"
       } ${
         dragHighlight
-          ? "ring-2 ring-[var(--dash-brand,#BC5633)] bg-[var(--dash-brand,#BC5633)]/10"
+          ? "ring-2 ring-[#BC5633]"
           : isSelected
-            ? "ring-2 ring-[var(--dash-brand,#BC5633)] ring-offset-2"
+            ? "ring-2 ring-[#BC5633] ring-offset-2"
             : elementSelectorMode
-              ? "outline outline-1 outline-dashed outline-black/25 hover:ring-1 hover:ring-[var(--dash-brand,#BC5633)]/60"
-              : "hover:ring-1 hover:ring-[var(--dash-brand,#BC5633)]/50"
+              ? "outline outline-1 outline-dashed outline-[#6E6A68] hover:ring-1 hover:ring-[#0F0E0D]"
+              : "hover:ring-1 hover:ring-[#0F0E0D]"
       } ${className}`}
     >
       {elementSelectorMode && label && !isSelected ? (

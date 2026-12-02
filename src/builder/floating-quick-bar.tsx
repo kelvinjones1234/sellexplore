@@ -15,11 +15,11 @@ import {
   MinusIcon,
   PlusIcon,
   RefreshCwIcon,
+  SquareDashedIcon,
   Trash2Icon,
   UnderlineIcon,
   XIcon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/floating-label-input";
 import {
   getOS2SectionDynamicSchema,
   resolveOS2SubSectionSchema,
@@ -44,6 +44,36 @@ const QUICK_LINKS = [
   { label: "Featured", href: "/categories/featured" },
   { label: "About", href: "/about" },
 ];
+
+const RADIUS_PRESETS = [
+  { label: "0", val: "0px" },
+  { label: "4", val: "4px" },
+  { label: "10", val: "10px" },
+  { label: "16", val: "16px" },
+  { label: "Pill", val: "9999px" },
+] as const;
+
+const BORDER_WIDTH_PRESETS = ["0px", "1px", "2px", "3px"] as const;
+
+function parseRadiusPx(raw?: string): number {
+  if (!raw) return 40;
+  const trimmed = raw.trim();
+  if (trimmed === "9999px") return 40;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return 12;
+  const n = parseFloat(match[1]);
+  if (!Number.isFinite(n)) return 12;
+  return n >= 999 ? 40 : Math.min(48, Math.max(0, Math.round(n)));
+}
+
+function isPillRadius(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (trimmed === "9999px") return true;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return false;
+  return parseFloat(match[1]) >= 999;
+}
 
 interface FloatingQuickBarProps {
   onOpenInspector?: () => void;
@@ -71,19 +101,45 @@ export default function FloatingQuickBar({
   const textColor = useBuilderStore((s) =>
     selectedBlockId ? s.textColor[selectedBlockId] : undefined,
   );
+  const buttonBackground = useBuilderStore((s) =>
+    selectedBlockId ? s.buttonBackgrounds?.[selectedBlockId] : undefined,
+  );
+  const buttonBorderWidth = useBuilderStore((s) =>
+    selectedBlockId ? s.buttonBorderWidths?.[selectedBlockId] : undefined,
+  );
+  const buttonBorderColor = useBuilderStore((s) =>
+    selectedBlockId ? s.buttonBorderColors?.[selectedBlockId] : undefined,
+  );
+  const buttonRadius = useBuilderStore((s) =>
+    selectedBlockId ? s.buttonRadii?.[selectedBlockId] : undefined,
+  );
   const buttonLink = useBuilderStore((s) =>
     selectedBlockId ? s.buttonLinks?.[selectedBlockId] : undefined,
   );
   const iconConfig = useBuilderStore((s) =>
     selectedBlockId ? s.iconProps?.[selectedBlockId] : undefined,
   );
+  const pendingIconPickerId = useBuilderStore((s) => s.pendingIconPickerId);
 
   const setTextFormat = useBuilderStore((s) => s.setTextFormat);
   const updateFontSize = useBuilderStore((s) => s.updateFontSize);
   const updateTextColor = useBuilderStore((s) => s.updateTextColor);
+  const updateButtonBackground = useBuilderStore(
+    (s) => s.updateButtonBackground,
+  );
+  const updateButtonBorderWidth = useBuilderStore(
+    (s) => s.updateButtonBorderWidth,
+  );
+  const updateButtonBorderColor = useBuilderStore(
+    (s) => s.updateButtonBorderColor,
+  );
+  const updateButtonRadius = useBuilderStore((s) => s.updateButtonRadius);
   const updateButtonLink = useBuilderStore((s) => s.updateButtonLink);
   const updateIconProp = useBuilderStore((s) => s.updateIconProp);
   const updateIconSize = useBuilderStore((s) => s.updateIconSize);
+  const requestOpenIconPicker = useBuilderStore(
+    (s) => s.requestOpenIconPicker,
+  );
   const resetElementGeometry = useBuilderStore((s) => s.resetElementGeometry);
   const deleteElement = useBuilderStore((s) => s.deleteElement);
   const setSelectedBlockId = useBuilderStore((s) => s.setSelectedBlockId);
@@ -108,14 +164,21 @@ export default function FloatingQuickBar({
   const updateOS2BlockSetting = useBuilderStore((s) => s.updateOS2BlockSetting);
 
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
+  const [borderPopoverOpen, setBorderPopoverOpen] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [os2IconPickerKey, setOs2IconPickerKey] = useState<string | null>(null);
   const [popoverCoords, setPopoverCoords] = useState<{
     top: number;
     left: number;
   }>({ top: 0, left: 12 });
+  const [borderPopoverCoords, setBorderPopoverCoords] = useState<{
+    top: number;
+    left: number;
+  }>({ top: 0, left: 12 });
   const linkTriggerRef = useRef<HTMLButtonElement>(null);
   const linkPopoverRef = useRef<HTMLDivElement>(null);
+  const borderTriggerRef = useRef<HTMLButtonElement>(null);
+  const borderPopoverRef = useRef<HTMLDivElement>(null);
 
   const metrics = useSyncExternalStore(
     subscribeNodeRuntime,
@@ -128,8 +191,36 @@ export default function FloatingQuickBar({
   if (prevSelectedBlockId !== selectedBlockId) {
     setPrevSelectedBlockId(selectedBlockId);
     setLinkPopoverOpen(false);
+    setBorderPopoverOpen(false);
     setIconPickerOpen(false);
   }
+
+  const activeOS2Key = selectedOS2Block
+    ? `${selectedOS2Block.scope}:${selectedOS2Block.sectionId}:${selectedOS2Block.blockId}`
+    : null;
+  const [prevOS2Key, setPrevOS2Key] = useState(activeOS2Key);
+  if (prevOS2Key !== activeOS2Key) {
+    setPrevOS2Key(activeOS2Key);
+    setBorderPopoverOpen(false);
+  }
+
+  const effectiveIconPickerOpen =
+    iconPickerOpen ||
+    Boolean(selectedBlockId && pendingIconPickerId === selectedBlockId);
+  const effectiveOs2IconPickerOpen =
+    (activeOS2Key !== null && os2IconPickerKey === activeOS2Key) ||
+    Boolean(activeOS2Key && pendingIconPickerId === activeOS2Key);
+
+  const handleCanvasIconOpenChange = (open: boolean) => {
+    if (open) {
+      setLinkPopoverOpen(false);
+      setBorderPopoverOpen(false);
+    }
+    setIconPickerOpen(open);
+    if (pendingIconPickerId) {
+      requestOpenIconPicker(null);
+    }
+  };
 
   useEffect(() => {
     const handleOpenPicker = (e: Event) => {
@@ -165,6 +256,50 @@ export default function FloatingQuickBar({
       document.removeEventListener("keydown", handleEscape);
     };
   }, [linkPopoverOpen]);
+
+  useEffect(() => {
+    if (!borderPopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        borderTriggerRef.current?.contains(target) ||
+        borderPopoverRef.current?.contains(target) ||
+        (target instanceof Element &&
+          Boolean(target.closest("[data-color-picker-portal='true']")))
+      ) {
+        return;
+      }
+      setBorderPopoverOpen(false);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setBorderPopoverOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [borderPopoverOpen]);
+
+  const toggleBorderPopover = () => {
+    if (!borderPopoverOpen && borderTriggerRef.current) {
+      const rect = borderTriggerRef.current.getBoundingClientRect();
+      const popW = Math.min(280, window.innerWidth - 24);
+      const popH = 230;
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - popW - 12, rect.left),
+      );
+      const top =
+        rect.bottom + popH + 12 < window.innerHeight
+          ? rect.bottom + 8
+          : Math.max(12, rect.top - popH - 8);
+      setBorderPopoverCoords({ top, left });
+      setLinkPopoverOpen(false);
+    }
+    setBorderPopoverOpen((prev) => !prev);
+  };
 
   // ── SECTION CONTEXTUAL ACTION BAR (when a section is selected, no block active) ──
   const manifest = getTemplateManifest(activeTemplateId);
@@ -220,10 +355,10 @@ export default function FloatingQuickBar({
           data-builder-ui="true"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="sticky top-2.5 sm:top-3 z-[60] mx-auto w-fit max-w-[calc(100vw-24px)] pointer-events-auto"
+          className="sticky top-2 sm:top-2.5 z-[60] mx-auto w-fit max-w-[calc(100vw-16px)] pointer-events-auto"
         >
-          <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
-            <span className="px-1.5 text-[12px] font-semibold text-[var(--dash-ink)] max-w-[140px] truncate shrink-0">
+          <div className="flex flex-nowrap items-center gap-1 px-2 py-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
+            <span className="px-1.5 text-[11.5px] font-semibold text-[var(--dash-ink)] max-w-[130px] truncate shrink-0">
               {sectionLabel}
             </span>
 
@@ -236,9 +371,9 @@ export default function FloatingQuickBar({
                   onClick={() => moveOS2Section(scope, index, index - 1)}
                   title="Move section up"
                   aria-label="Move section up"
-                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                  className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                 >
-                  <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 rotate-180" />
+                  <ChevronDownIcon className="w-3.5 h-3.5 rotate-180" />
                 </button>
                 <button
                   type="button"
@@ -246,9 +381,9 @@ export default function FloatingQuickBar({
                   onClick={() => moveOS2Section(scope, index, index + 1)}
                   title="Move section down"
                   aria-label="Move section down"
-                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                  className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                 >
-                  <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <ChevronDownIcon className="w-3.5 h-3.5" />
                 </button>
               </>
             )}
@@ -265,9 +400,9 @@ export default function FloatingQuickBar({
                 }
                 title="Duplicate section"
                 aria-label="Duplicate section"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
-                <CopyIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <CopyIcon className="w-3.5 h-3.5" />
               </button>
             )}
 
@@ -283,25 +418,13 @@ export default function FloatingQuickBar({
                 }}
                 title={isHiddenSection ? "Show section" : "Hide section"}
                 aria-label="Toggle section visibility"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
                 {isHiddenSection ? (
-                  <EyeIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <EyeIcon className="w-3.5 h-3.5" />
                 ) : (
-                  <EyeOffIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <EyeOffIcon className="w-3.5 h-3.5" />
                 )}
-              </button>
-            )}
-
-            {canDelete && scope && (
-              <button
-                type="button"
-                onClick={() => removeOS2Section(scope, selectedSectionId)}
-                title="Remove section"
-                aria-label="Remove section"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-              >
-                <Trash2Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             )}
 
@@ -309,11 +432,25 @@ export default function FloatingQuickBar({
               <button
                 type="button"
                 onClick={onOpenInspector}
-                className="h-9 sm:h-7 px-3 rounded-xl bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform"
+                className="lg:hidden h-8 px-2.5 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
               >
                 <EditIcon className="w-3.5 h-3.5" />
-                <span>Edit Section</span>
+                <span>Edit</span>
               </button>
+            )}
+
+            {canDelete && scope && (
+              <span className="ml-0.5 pl-1 border-l border-[var(--dash-border)] inline-flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => removeOS2Section(scope, selectedSectionId)}
+                  title="Remove section"
+                  aria-label="Remove section"
+                  className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                >
+                  <Trash2Icon className="w-3.5 h-3.5" />
+                </button>
+              </span>
             )}
 
             <button
@@ -321,9 +458,9 @@ export default function FloatingQuickBar({
               title="Deselect section"
               aria-label="Deselect section"
               onClick={() => setSelectedSectionId(null)}
-              className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <XIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -341,10 +478,10 @@ export default function FloatingQuickBar({
         data-builder-ui="true"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="sticky top-2.5 sm:top-3 z-[60] mx-auto w-fit max-w-[calc(100vw-24px)] pointer-events-auto"
+        className="sticky top-2 sm:top-2.5 z-[60] mx-auto w-fit max-w-[calc(100vw-16px)] pointer-events-auto"
       >
-        <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
-          <span className="px-1.5 text-[12px] font-semibold text-[var(--dash-ink)] max-w-[140px] truncate shrink-0">
+        <div className="flex flex-nowrap items-center gap-1 px-2 py-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
+          <span className="px-1.5 text-[11.5px] font-semibold text-[var(--dash-ink)] max-w-[130px] truncate shrink-0">
             {sectionLabel}
           </span>
 
@@ -357,9 +494,9 @@ export default function FloatingQuickBar({
                 onClick={() => moveSection("home", index, index - 1)}
                 title="Move section up"
                 aria-label="Move section up"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
-                <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 rotate-180" />
+                <ChevronDownIcon className="w-3.5 h-3.5 rotate-180" />
               </button>
               <button
                 type="button"
@@ -367,9 +504,9 @@ export default function FloatingQuickBar({
                 onClick={() => moveSection("home", index, index + 1)}
                 title="Move section down"
                 aria-label="Move section down"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] disabled:opacity-35 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
-                <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <ChevronDownIcon className="w-3.5 h-3.5" />
               </button>
             </>
           )}
@@ -382,9 +519,9 @@ export default function FloatingQuickBar({
               onClick={() => toggleSectionHidden(selectedSectionId)}
               title="Hide or show section"
               aria-label="Toggle section visibility"
-              className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <EyeOffIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <EyeOffIcon className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -392,10 +529,10 @@ export default function FloatingQuickBar({
             <button
               type="button"
               onClick={onOpenInspector}
-              className="h-9 sm:h-7 px-3 rounded-xl bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform"
+              className="lg:hidden h-8 px-2.5 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
             >
               <EditIcon className="w-3.5 h-3.5" />
-              <span>Edit Section</span>
+              <span>Edit</span>
             </button>
           )}
 
@@ -404,9 +541,9 @@ export default function FloatingQuickBar({
             title="Deselect section"
             aria-label="Deselect section"
             onClick={() => setSelectedSectionId(null)}
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
           >
-            <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <XIcon className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -443,6 +580,7 @@ export default function FloatingQuickBar({
       blockStyle.color,
       globalBrand.textColor,
     );
+    const isOS2Button = block.type.includes("button");
     const hasIconSetting = Boolean(
       blockSchema?.settings.some(
         (s) => s.id === "icon" || s.type === "icon_picker",
@@ -451,22 +589,37 @@ export default function FloatingQuickBar({
     const supportsIcon =
       hasIconSetting ||
       typeof blockStyle.iconName === "string" ||
-      block.type.includes("button") ||
+      isOS2Button ||
       block.type.includes("badge") ||
       block.type.includes("feature");
     const activeIconName = String(
-      blockStyle.iconName || block.settings?.icon || "sparkles",
+      blockStyle.iconName ||
+        block.settings?.icon ||
+        (isOS2Button ? "none" : "sparkles"),
     );
+    const os2BgHex = cssColorToHex(
+      blockStyle.backgroundColor,
+      cssColorToHex(globalBrand.primaryColor, "#BC5633"),
+    );
+    const os2BorderColorHex = cssColorToHex(
+      blockStyle.borderColor,
+      cssColorToHex(globalBrand.primaryColor, "#BC5633"),
+    );
+    const os2RadiusRaw = blockStyle.borderRadius || "12px";
+    const os2RadiusPx = parseRadiusPx(os2RadiusRaw);
+    const os2IsPill = isPillRadius(os2RadiusRaw);
+    const os2BorderWidth =
+      blockStyle.borderWidth ?? (blockStyle.borderColor ? "1px" : "0px");
 
     return (
       <div
         data-builder-ui="true"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="sticky top-2.5 sm:top-3 z-[60] mx-auto w-fit max-w-[calc(100vw-24px)] pointer-events-auto"
+        className="sticky top-2 sm:top-2.5 z-[60] mx-auto w-fit max-w-[calc(100vw-16px)] pointer-events-auto"
       >
-        <div className="flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
-          <span className="px-1.5 text-[12px] font-semibold text-[var(--dash-ink)] max-w-[120px] truncate shrink-0">
+        <div className="flex flex-nowrap items-center gap-1 px-2 py-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
+          <span className="px-1.5 text-[11.5px] font-semibold text-[var(--dash-ink)] max-w-[110px] truncate shrink-0">
             {blockLabel}
           </span>
 
@@ -484,13 +637,13 @@ export default function FloatingQuickBar({
             }
             title="Bold"
             aria-label="Toggle bold"
-            className={`w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+            className={`w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
               isBold
-                ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                ? "bg-[var(--dash-brand)] text-white"
+                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
             }`}
           >
-            <BoldIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <BoldIcon className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -505,13 +658,13 @@ export default function FloatingQuickBar({
             }
             title="Italic"
             aria-label="Toggle italic"
-            className={`w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+            className={`w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
               isItalic
-                ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                ? "bg-[var(--dash-brand)] text-white"
+                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
             }`}
           >
-            <ItalicIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <ItalicIcon className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -526,13 +679,13 @@ export default function FloatingQuickBar({
             }
             title="Underline"
             aria-label="Toggle underline"
-            className={`w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+            className={`w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
               isUnderline
-                ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                ? "bg-[var(--dash-brand)] text-white"
+                : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
             }`}
           >
-            <UnderlineIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <UnderlineIcon className="w-3.5 h-3.5" />
           </button>
 
           <div className="h-4 w-px bg-[var(--dash-border)] mx-0.5 shrink-0" />
@@ -549,7 +702,7 @@ export default function FloatingQuickBar({
             }
             title="Decrease font size"
             aria-label="Decrease font size"
-            className="w-8 h-9 sm:w-6 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96]"
+            className="w-7 h-8 sm:w-6 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96]"
           >
             <MinusIcon className="w-3.5 h-3.5" />
           </button>
@@ -568,7 +721,7 @@ export default function FloatingQuickBar({
             }
             title="Increase font size"
             aria-label="Increase font size"
-            className="w-8 h-9 sm:w-6 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96]"
+            className="w-7 h-8 sm:w-6 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96]"
           >
             <PlusIcon className="w-3.5 h-3.5" />
           </button>
@@ -586,15 +739,52 @@ export default function FloatingQuickBar({
             }
           />
 
+          {isOS2Button && (
+            <>
+              <ColorPickerPopover
+                label="Button fill"
+                currentColor={os2BgHex}
+                onChange={(backgroundColor) =>
+                  updateOS2BlockStyle(
+                    selectedOS2Block.scope,
+                    selectedOS2Block.sectionId,
+                    selectedOS2Block.blockId,
+                    { backgroundColor },
+                  )
+                }
+              />
+              <button
+                ref={borderTriggerRef}
+                type="button"
+                title="Button border & corner roundness"
+                aria-label="Button border & corner roundness"
+                onClick={toggleBorderPopover}
+                className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                  borderPopoverOpen
+                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                    : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                <SquareDashedIcon className="w-3.5 h-3.5" />
+                <span className="tabular-nums">
+                  {os2IsPill ? "Pill" : `${os2RadiusPx}px`}
+                </span>
+              </button>
+            </>
+          )}
+
           {supportsIcon && (
             <IconPickerPopover
               variant="compact"
+              allowNone={true}
               label="Icon"
               value={activeIconName}
-              open={os2IconPickerKey === selectedOS2BlockKey}
-              onOpenChange={(open) =>
-                setOs2IconPickerKey(open ? selectedOS2BlockKey : null)
-              }
+              open={effectiveOs2IconPickerOpen}
+              onOpenChange={(open) => {
+                if (open) setBorderPopoverOpen(false);
+                setOs2IconPickerKey(open ? selectedOS2BlockKey : null);
+                if (pendingIconPickerId) requestOpenIconPicker(null);
+              }}
               onChange={(name) => {
                 if (hasIconSetting) {
                   updateOS2BlockSetting(
@@ -632,9 +822,9 @@ export default function FloatingQuickBar({
                 }
                 title="Move block up"
                 aria-label="Move block up"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-35 active:scale-[0.96]"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-35 active:scale-[0.96]"
               >
-                <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 rotate-180" />
+                <ChevronDownIcon className="w-3.5 h-3.5 rotate-180" />
               </button>
               <button
                 type="button"
@@ -649,9 +839,9 @@ export default function FloatingQuickBar({
                 }
                 title="Move block down"
                 aria-label="Move block down"
-                className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-35 active:scale-[0.96]"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-35 active:scale-[0.96]"
               >
-                <ChevronDownIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <ChevronDownIcon className="w-3.5 h-3.5" />
               </button>
             </>
           )}
@@ -667,9 +857,9 @@ export default function FloatingQuickBar({
             }
             title="Duplicate block"
             aria-label="Duplicate block"
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96]"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96]"
           >
-            <CopyIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <CopyIcon className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -683,52 +873,207 @@ export default function FloatingQuickBar({
             }
             title={block.disabled ? "Show block" : "Hide block"}
             aria-label="Toggle block visibility"
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96]"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96]"
           >
             {block.disabled ? (
-              <EyeIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <EyeIcon className="w-3.5 h-3.5" />
             ) : (
-              <EyeOffIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <EyeOffIcon className="w-3.5 h-3.5" />
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              removeOS2Block(
-                selectedOS2Block.scope,
-                selectedOS2Block.sectionId,
-                selectedOS2Block.blockId,
-              )
-            }
-            title="Delete block"
-            aria-label="Delete block"
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96]"
-          >
-            <Trash2Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
 
           {onOpenInspector && (
             <button
               type="button"
               onClick={onOpenInspector}
-              className="h-9 sm:h-7 px-3 rounded-xl bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform"
+              className="lg:hidden h-8 px-2.5 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[background-color,transform]"
             >
               <EditIcon className="w-3.5 h-3.5" />
               <span>Edit</span>
             </button>
           )}
 
+          <span className="ml-0.5 pl-1 border-l border-[var(--dash-border)] inline-flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                removeOS2Block(
+                  selectedOS2Block.scope,
+                  selectedOS2Block.sectionId,
+                  selectedOS2Block.blockId,
+                )
+              }
+              title="Delete block"
+              aria-label="Delete block"
+              className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <Trash2Icon className="w-3.5 h-3.5" />
+            </button>
+          </span>
+
           <button
             type="button"
             title="Deselect block"
             aria-label="Deselect block"
-            onClick={() => setSelectedOS2Block(null)}
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96]"
+            onClick={() => {
+              setSelectedOS2Block(null);
+              setBorderPopoverOpen(false);
+              setOs2IconPickerKey(null);
+              if (pendingIconPickerId) requestOpenIconPicker(null);
+            }}
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96]"
           >
-            <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <XIcon className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {/* Portaled OS 2.0 Button Border & Roundness Popover */}
+        {isOS2Button &&
+          borderPopoverOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              ref={borderPopoverRef}
+              data-builder-ui="true"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                top: `${borderPopoverCoords.top}px`,
+                left: `${borderPopoverCoords.left}px`,
+              }}
+              className="fixed w-[min(280px,calc(100vw-24px))] p-3 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-[var(--dash-ink)]">
+                  Button Border &amp; Shape
+                </span>
+                <button
+                  type="button"
+                  aria-label="Close border editor"
+                  onClick={() => setBorderPopoverOpen(false)}
+                  className="p-1 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                >
+                  <XIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                    Corner roundness
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-[var(--dash-ink)]">
+                    {os2IsPill ? "Pill" : `${os2RadiusPx}px`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                  {RADIUS_PRESETS.map((rad) => {
+                    const active =
+                      rad.val === "9999px"
+                        ? os2IsPill
+                        : !os2IsPill && os2RadiusPx === parseRadiusPx(rad.val);
+                    return (
+                      <button
+                        key={rad.val}
+                        type="button"
+                        onClick={() =>
+                          updateOS2BlockStyle(
+                            selectedOS2Block.scope,
+                            selectedOS2Block.sectionId,
+                            selectedOS2Block.blockId,
+                            { borderRadius: rad.val },
+                          )
+                        }
+                        className={`h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                          active
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                            : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                        }`}
+                      >
+                        {rad.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={40}
+                  step={1}
+                  aria-label="Button corner radius"
+                  value={os2IsPill ? 40 : Math.min(40, os2RadiusPx)}
+                  onChange={(e) => {
+                    const px = Number(e.target.value);
+                    updateOS2BlockStyle(
+                      selectedOS2Block.scope,
+                      selectedOS2Block.sectionId,
+                      selectedOS2Block.blockId,
+                      { borderRadius: px >= 40 ? "9999px" : `${px}px` },
+                    );
+                  }}
+                  className="w-full accent-[var(--dash-brand)] cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  Border width
+                </span>
+                <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                  {BORDER_WIDTH_PRESETS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() =>
+                        updateOS2BlockStyle(
+                          selectedOS2Block.scope,
+                          selectedOS2Block.sectionId,
+                          selectedOS2Block.blockId,
+                          {
+                            borderWidth: w,
+                            ...(w !== "0px" && !blockStyle.borderColor
+                              ? { borderColor: os2BorderColorHex }
+                              : {}),
+                          },
+                        )
+                      }
+                      className={`h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                        os2BorderWidth === w
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1 border-t border-[var(--dash-border)]">
+                <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+                  Border color
+                </span>
+                <ColorPickerPopover
+                  label="Border color"
+                  currentColor={os2BorderColorHex}
+                  onChange={(borderColor) =>
+                    updateOS2BlockStyle(
+                      selectedOS2Block.scope,
+                      selectedOS2Block.sectionId,
+                      selectedOS2Block.blockId,
+                      {
+                        borderColor,
+                        ...(os2BorderWidth === "0px"
+                          ? { borderWidth: "1px" }
+                          : {}),
+                      },
+                    )
+                  }
+                />
+              </div>
+            </div>,
+            document.body,
+          )}
       </div>
     );
   }
@@ -761,9 +1106,9 @@ export default function FloatingQuickBar({
         data-builder-ui="true"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="sticky top-2.5 sm:top-3 z-[60] mx-auto w-fit max-w-[calc(100vw-24px)] pointer-events-auto"
+        className="sticky top-2 sm:top-2.5 z-[60] mx-auto w-fit max-w-[calc(100vw-16px)] pointer-events-auto"
       >
-        <div className="relative flex flex-nowrap items-center gap-1 px-2 py-1.5 rounded-2xl bg-[var(--dash-surface)]/95 backdrop-blur-md border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
+        <div className="relative flex flex-nowrap items-center gap-1 px-2 py-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
           <span className="hidden sm:inline-block px-1.5 text-[11px] font-medium text-[var(--dash-ink-tertiary)] max-w-[110px] truncate shrink-0">
             {metrics?.label || selectedBlockId}
           </span>
@@ -774,15 +1119,15 @@ export default function FloatingQuickBar({
             variant="compact"
             label="Change Icon"
             value={activeIconName}
-            open={iconPickerOpen}
-            onOpenChange={setIconPickerOpen}
+            open={effectiveIconPickerOpen}
+            onOpenChange={handleCanvasIconOpenChange}
             onChange={(name) => updateIconProp(selectedBlockId, { name })}
           />
 
           <div className="h-4 w-px bg-[var(--dash-border)] mx-0.5 shrink-0" />
 
           {/* Icon Size Stepper */}
-          <div className="flex items-center gap-0.5 bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] rounded-lg px-1 h-9 sm:h-7 shrink-0">
+          <div className="flex items-center gap-0.5 bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] rounded-[7px] px-1 h-8 sm:h-7 shrink-0">
             <button
               type="button"
               title="Decrease icon size"
@@ -795,9 +1140,9 @@ export default function FloatingQuickBar({
                   Math.max(12, Math.round(currentIconSize) - 2),
                 );
               }}
-              className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
+              className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
             >
-              <MinusIcon className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+              <MinusIcon className="w-3 h-3" />
             </button>
             <span className="px-1 text-[11px] font-medium tabular-nums text-[var(--dash-ink)]">
               {Math.round(currentIconSize)}
@@ -814,9 +1159,9 @@ export default function FloatingQuickBar({
                   Math.min(128, Math.round(currentIconSize) + 2),
                 );
               }}
-              className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
+              className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
             >
-              <PlusIcon className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+              <PlusIcon className="w-3 h-3" />
             </button>
           </div>
 
@@ -843,7 +1188,7 @@ export default function FloatingQuickBar({
                 rotation: (currentRotation + 45) % 360,
               })
             }
-            className="h-9 sm:h-7 px-2 rounded-lg inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            className="h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
           >
             <RefreshCwIcon className="w-3.5 h-3.5" />
             <span className="hidden md:inline">{currentRotation}°</span>
@@ -854,7 +1199,7 @@ export default function FloatingQuickBar({
               type="button"
               onClick={onOpenInspector}
               title="Open icon inspector"
-              className="lg:hidden h-9 px-3 rounded-xl bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform"
+              className="lg:hidden h-8 px-2.5 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[background-color,transform]"
             >
               <EditIcon className="w-3.5 h-3.5" />
               <span>Edit</span>
@@ -870,20 +1215,22 @@ export default function FloatingQuickBar({
             onClick={() =>
               resetElementGeometry(selectedBlockId, activeBreakpoint)
             }
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
           >
-            <RefreshCwIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <RefreshCwIcon className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            title="Hide icon"
-            aria-label="Hide icon"
-            onClick={() => deleteElement(selectedBlockId)}
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-          >
-            <Trash2Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-          </button>
+          <span className="ml-0.5 pl-1 border-l border-[var(--dash-border)] inline-flex items-center shrink-0">
+            <button
+              type="button"
+              title="Hide icon"
+              aria-label="Hide icon"
+              onClick={() => deleteElement(selectedBlockId)}
+              className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <Trash2Icon className="w-3.5 h-3.5" />
+            </button>
+          </span>
 
           <button
             type="button"
@@ -892,10 +1239,11 @@ export default function FloatingQuickBar({
             onClick={() => {
               setSelectedBlockId(null);
               setIconPickerOpen(false);
+              if (pendingIconPickerId) requestOpenIconPicker(null);
             }}
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
           >
-            <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <XIcon className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -917,6 +1265,22 @@ export default function FloatingQuickBar({
     textColor || metrics?.color,
     cssColorToHex(globalBrand.textColor, "#0F0E0D"),
   );
+  const currentButtonBgHex = cssColorToHex(
+    buttonBackground || metrics?.backgroundColor,
+    cssColorToHex(globalBrand.primaryColor, "#BC5633"),
+  );
+  const effectiveBorderColorHex = cssColorToHex(
+    buttonBorderColor || metrics?.borderColor,
+    cssColorToHex(globalBrand.primaryColor, "#BC5633"),
+  );
+  const effectiveBorderWidth =
+    buttonBorderWidth || metrics?.borderWidth || "0px";
+  const effectiveButtonRadius =
+    buttonRadius || metrics?.borderRadius || "9999px";
+  const buttonRadiusPx = parseRadiusPx(effectiveButtonRadius);
+  const buttonIsPill = isPillRadius(effectiveButtonRadius);
+  const activeButtonIcon =
+    iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName ?? "none";
 
   const toggleLinkPopover = () => {
     if (!linkPopoverOpen && linkTriggerRef.current) {
@@ -932,6 +1296,7 @@ export default function FloatingQuickBar({
           ? rect.bottom + 8
           : Math.max(12, rect.top - popH - 8);
       setPopoverCoords({ top, left });
+      setBorderPopoverOpen(false);
     }
     setLinkPopoverOpen((prev) => !prev);
   };
@@ -941,9 +1306,9 @@ export default function FloatingQuickBar({
       data-builder-ui="true"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      className="sticky top-2.5 sm:top-3 z-[60] mx-auto w-fit max-w-[calc(100vw-24px)] pointer-events-auto"
+      className="sticky top-2 sm:top-2.5 z-[60] mx-auto w-fit max-w-[calc(100vw-16px)] pointer-events-auto"
     >
-      <div className="relative flex flex-nowrap items-center gap-1 px-2 py-1.5 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
+      <div className="relative flex flex-nowrap items-center gap-1 px-2 py-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-md overflow-x-auto no-scrollbar">
         <span className="hidden sm:inline-block px-1.5 text-[11px] font-medium text-[var(--dash-ink-tertiary)] max-w-[110px] truncate shrink-0">
           {metrics?.label || selectedBlockId}
         </span>
@@ -962,9 +1327,9 @@ export default function FloatingQuickBar({
               setIsEditingText(true);
             }
           }}
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-brand)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-brand)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
         >
-          <CaseSensitiveIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <CaseSensitiveIcon className="w-3.5 h-3.5" />
         </button>
 
         {/* B / I / U */}
@@ -986,13 +1351,13 @@ export default function FloatingQuickBar({
                 e.preventDefault();
                 setTextFormat(selectedBlockId, fmt, !active);
               }}
-              className={`w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+              className={`w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                 active
-                  ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                  : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-brand)] text-white"
+                  : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)]"
               }`}
             >
-              <Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <Icon className="w-3.5 h-3.5" />
             </button>
           );
         })}
@@ -1000,7 +1365,7 @@ export default function FloatingQuickBar({
         <div className="h-4 w-px bg-[var(--dash-border)] mx-0.5 shrink-0" />
 
         {/* Font size stepper */}
-        <div className="flex items-center gap-0.5 bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] rounded-lg px-1 h-9 sm:h-7 shrink-0">
+        <div className="flex items-center gap-0.5 bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] rounded-[7px] px-1 h-8 sm:h-7 shrink-0">
           <button
             type="button"
             title="Decrease font size"
@@ -1013,9 +1378,9 @@ export default function FloatingQuickBar({
                 Math.max(10, Math.round(currentFontSize) - 2),
               );
             }}
-            className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
+            className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
           >
-            <MinusIcon className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+            <MinusIcon className="w-3 h-3" />
           </button>
           <span className="px-1 text-[11px] font-medium tabular-nums text-[var(--dash-ink)]">
             {Math.round(currentFontSize)}
@@ -1032,9 +1397,9 @@ export default function FloatingQuickBar({
                 Math.min(120, Math.round(currentFontSize) + 2),
               );
             }}
-            className="w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
+            className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
           >
-            <PlusIcon className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+            <PlusIcon className="w-3 h-3" />
           </button>
         </div>
 
@@ -1045,24 +1410,64 @@ export default function FloatingQuickBar({
           onChange={(color) => updateTextColor(selectedBlockId, color)}
         />
 
-        {/* Button Link Popover Trigger */}
+        {/* Button Quick Controls: Fill Color, Border & Roundness, Icon, Link */}
         {isButton && (
-          <button
-            ref={linkTriggerRef}
-            type="button"
-            title="Edit button destination link"
-            onClick={toggleLinkPopover}
-            className={`h-9 sm:h-7 px-2.5 sm:px-2 rounded-lg inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
-              linkPopoverOpen || buttonLink
-                ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                : "border-transparent text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
-            }`}
-          >
-            <LinkIcon className="w-3.5 h-3.5" />
-            <span className="hidden md:inline max-w-[80px] truncate">
-              {buttonLink || "Link"}
-            </span>
-          </button>
+          <>
+            <ColorPickerPopover
+              label="Button fill"
+              currentColor={currentButtonBgHex}
+              onChange={(color) =>
+                updateButtonBackground(selectedBlockId, color)
+              }
+            />
+
+            <button
+              ref={borderTriggerRef}
+              type="button"
+              title="Button border & corner roundness"
+              aria-label="Button border & corner roundness"
+              onClick={toggleBorderPopover}
+              className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                borderPopoverOpen
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              <SquareDashedIcon className="w-3.5 h-3.5" />
+              <span className="tabular-nums">
+                {buttonIsPill ? "Pill" : `${buttonRadiusPx}px`}
+              </span>
+            </button>
+
+            <IconPickerPopover
+              variant="compact"
+              allowNone={true}
+              label="Button icon"
+              value={activeButtonIcon}
+              open={effectiveIconPickerOpen}
+              onOpenChange={handleCanvasIconOpenChange}
+              onChange={(name) => updateIconProp(selectedBlockId, { name })}
+            />
+
+            {metrics?.supportsLink !== false && (
+              <button
+                ref={linkTriggerRef}
+                type="button"
+                title="Edit button destination link"
+                onClick={toggleLinkPopover}
+                className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                  linkPopoverOpen || buttonLink
+                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                    : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                <LinkIcon className="w-3.5 h-3.5" />
+                <span className="hidden md:inline max-w-[80px] truncate">
+                  {buttonLink || "Link"}
+                </span>
+              </button>
+            )}
+          </>
         )}
 
         {/* Open Inspector Sheet */}
@@ -1071,7 +1476,7 @@ export default function FloatingQuickBar({
             type="button"
             onClick={onOpenInspector}
             title="Open element inspector"
-            className="lg:hidden h-9 px-3 rounded-xl bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform"
+            className="lg:hidden h-8 px-2.5 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[background-color,transform]"
           >
             <EditIcon className="w-3.5 h-3.5" />
             <span>Edit</span>
@@ -1087,20 +1492,22 @@ export default function FloatingQuickBar({
           onClick={() =>
             resetElementGeometry(selectedBlockId, activeBreakpoint)
           }
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
         >
-          <RefreshCwIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <RefreshCwIcon className="w-3.5 h-3.5" />
         </button>
 
-        <button
-          type="button"
-          title="Hide element"
-          aria-label="Hide element"
-          onClick={() => deleteElement(selectedBlockId)}
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-        >
-          <Trash2Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-        </button>
+        <span className="ml-0.5 pl-1 border-l border-[var(--dash-border)] inline-flex items-center shrink-0">
+          <button
+            type="button"
+            title="Hide element"
+            aria-label="Hide element"
+            onClick={() => deleteElement(selectedBlockId)}
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          >
+            <Trash2Icon className="w-3.5 h-3.5" />
+          </button>
+        </span>
 
         <button
           type="button"
@@ -1110,12 +1517,143 @@ export default function FloatingQuickBar({
             setIsEditingText(false);
             setSelectedBlockId(null);
             setLinkPopoverOpen(false);
+            setBorderPopoverOpen(false);
+            setIconPickerOpen(false);
+            if (pendingIconPickerId) requestOpenIconPicker(null);
           }}
-          className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          className="w-8 h-8 sm:w-7 sm:h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
         >
-          <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <XIcon className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {/* Portaled Button Border & Roundness Popover */}
+      {isButton &&
+        borderPopoverOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={borderPopoverRef}
+            data-builder-ui="true"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              top: `${borderPopoverCoords.top}px`,
+              left: `${borderPopoverCoords.left}px`,
+            }}
+            className="fixed w-[min(280px,calc(100vw-24px))] p-3 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[var(--dash-ink)]">
+                Button Border &amp; Shape
+              </span>
+              <button
+                type="button"
+                aria-label="Close border editor"
+                onClick={() => setBorderPopoverOpen(false)}
+                className="p-1 text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+              >
+                <XIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  Corner roundness
+                </span>
+                <span className="text-[10px] font-mono tabular-nums text-[var(--dash-ink)]">
+                  {buttonIsPill ? "Pill" : `${buttonRadiusPx}px`}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {RADIUS_PRESETS.map((r) => {
+                  const active =
+                    r.val === "9999px"
+                      ? buttonIsPill
+                      : !buttonIsPill && buttonRadiusPx === parseRadiusPx(r.val);
+                  return (
+                    <button
+                      key={r.val}
+                      type="button"
+                      onClick={() => updateButtonRadius(selectedBlockId, r.val)}
+                      className={`h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                        active
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                step={1}
+                aria-label="Button corner radius"
+                value={buttonIsPill ? 40 : Math.min(40, buttonRadiusPx)}
+                onChange={(e) => {
+                  const px = Number(e.target.value);
+                  updateButtonRadius(
+                    selectedBlockId,
+                    px >= 40 ? "9999px" : `${px}px`,
+                  );
+                }}
+                className="w-full accent-[var(--dash-brand)] cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Border width
+              </span>
+              <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {BORDER_WIDTH_PRESETS.map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => {
+                      updateButtonBorderWidth(selectedBlockId, w);
+                      if (w !== "0px" && !buttonBorderColor) {
+                        updateButtonBorderColor(
+                          selectedBlockId,
+                          effectiveBorderColorHex,
+                        );
+                      }
+                    }}
+                    className={`h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                      effectiveBorderWidth === w
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    }`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-[var(--dash-border)]">
+              <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+                Border color
+              </span>
+              <ColorPickerPopover
+                label="Border color"
+                currentColor={effectiveBorderColorHex}
+                onChange={(c) => {
+                  updateButtonBorderColor(selectedBlockId, c);
+                  if (effectiveBorderWidth === "0px") {
+                    updateButtonBorderWidth(selectedBlockId, "1px");
+                  }
+                }}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Portaled Button Link Popover (viewport-clamped, never clipped on mobile) */}
       {isButton &&
@@ -1131,7 +1669,7 @@ export default function FloatingQuickBar({
               top: `${popoverCoords.top}px`,
               left: `${popoverCoords.left}px`,
             }}
-            className="fixed w-[min(260px,calc(100vw-24px))] p-3 rounded-xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-2.5"
+            className="fixed w-[min(260px,calc(100vw-24px))] p-2.5 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-2"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-[var(--dash-ink)]">
@@ -1146,13 +1684,16 @@ export default function FloatingQuickBar({
                 <XIcon className="w-3.5 h-3.5" />
               </button>
             </div>
-            <FloatingLabelInput
+            <input
+              type="text"
               name="quick-bar-button-link"
-              placeholder="URL or /route"
+              aria-label="Button destination URL"
+              placeholder="https:// or /categories"
               value={buttonLink || ""}
               onChange={(e) =>
                 updateButtonLink(selectedBlockId, e.target.value)
               }
+              className="w-full h-9 sm:h-7 px-2.5 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] sm:text-[11.5px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
             />
             <div className="flex flex-wrap gap-1">
               {QUICK_LINKS.map((q) => (
@@ -1163,7 +1704,7 @@ export default function FloatingQuickBar({
                     updateButtonLink(selectedBlockId, q.href);
                     setLinkPopoverOpen(false);
                   }}
-                  className="px-2.5 py-1.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11px] font-medium text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] transition-colors duration-150"
+                  className="px-2 py-1 rounded-[6px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] text-[10.5px] font-medium text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] transition-colors duration-150"
                 >
                   {q.label}
                 </button>

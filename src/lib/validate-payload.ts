@@ -310,6 +310,15 @@ function sanitizeSettingValue(
       }
       return val.slice(0, 200);
     }
+    case "color": {
+      if (typeof raw !== "string") {
+        return typeof schema.default === "string" ? schema.default : "";
+      }
+      if (raw.trim() === "") return "";
+      const safe = sanitizeSafeColor(raw);
+      if (safe) return safe;
+      return typeof schema.default === "string" ? schema.default : "";
+    }
     case "icon_picker": {
       if (typeof raw !== "string") return schema.default ?? "";
       const clean = raw.trim().toLowerCase().slice(0, 48);
@@ -649,6 +658,9 @@ export function sanitizeBlockStyle(raw: unknown): OS2BlockStyle | undefined {
   const borderColor = sanitizeSafeColor(raw.borderColor);
   if (borderColor) out.borderColor = borderColor;
 
+  const borderWidth = sanitizeSafeLength(raw.borderWidth);
+  if (borderWidth) out.borderWidth = borderWidth;
+
   if (typeof raw.fontFamily === "string") {
     const cleanFont = raw.fontFamily.replace(/[;{}<>]/g, "").trim().slice(0, 120);
     if (cleanFont) out.fontFamily = cleanFont;
@@ -687,6 +699,19 @@ export function sanitizeBlockStyle(raw: unknown): OS2BlockStyle | undefined {
 
   if (raw.iconPosition === "left" || raw.iconPosition === "right") {
     out.iconPosition = raw.iconPosition;
+  }
+
+  if (raw.iconSize !== undefined) {
+    const iconSize = clampFinite(raw.iconSize, 10, 48, true);
+    if (iconSize !== undefined) out.iconSize = iconSize;
+  }
+
+  const iconColor = sanitizeSafeColor(raw.iconColor);
+  if (iconColor) out.iconColor = iconColor;
+
+  if (raw.iconRotation !== undefined) {
+    const iconRotation = clampFinite(raw.iconRotation, -360, 360, true);
+    if (iconRotation !== undefined) out.iconRotation = iconRotation;
   }
 
   return Object.keys(out).length > 0 ? out : undefined;

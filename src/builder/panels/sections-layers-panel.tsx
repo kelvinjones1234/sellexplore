@@ -5,7 +5,6 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
-  EditIcon,
   EyeIcon,
   EyeOffIcon,
   LayersIcon,
@@ -196,18 +195,18 @@ export default function SectionsLayersPanel({
                     // Ignore malformed DnD payload
                   }
                 }}
-                className={`rounded-[12px] border transition-colors ${
+                className={`rounded-[10px] border transition-colors ${
                   dragTargetKey === rowDragKey
-                    ? "border-[var(--dash-brand)] ring-2 ring-[var(--dash-brand)]/25 bg-[var(--dash-brand-soft)]/30"
+                    ? "border-[var(--dash-brand)] ring-2 ring-[var(--dash-brand)] bg-[var(--dash-surface-subtle)]"
                     : isSectionSelected
-                      ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]/50"
+                      ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                       : "border-[var(--dash-border)] bg-[var(--dash-surface)]"
                 }`}
               >
                 <div
                   onMouseEnter={() => setHoveredSectionId(sectionId)}
                   onMouseLeave={() => setHoveredSectionId(null)}
-                  className="min-h-[44px] flex items-center gap-1 px-2.5 py-2"
+                  className="min-h-[40px] lg:min-h-[36px] flex items-center gap-1 px-2 py-1.5"
                 >
                   {canReorder && (
                     <span
@@ -236,7 +235,7 @@ export default function SectionsLayersPanel({
                         }))
                       }
                       aria-label={isExpanded ? "Collapse layers" : "Expand layers"}
-                      className="w-8 h-8 lg:w-5 lg:h-5 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-ink)] shrink-0"
+                      className="w-7 h-7 lg:w-5 lg:h-5 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] shrink-0"
                     >
                       {isExpanded ? (
                         <ChevronDownIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -245,25 +244,27 @@ export default function SectionsLayersPanel({
                       )}
                     </button>
                   ) : (
-                    <span className="w-8 h-8 lg:w-5 lg:h-5 inline-flex items-center justify-center text-[var(--dash-ink-muted)] shrink-0">
-                      <LayersIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={1.6} />
+                    <span className="w-7 h-7 lg:w-5 lg:h-5 inline-flex items-center justify-center text-[var(--dash-ink-muted)] shrink-0">
+                      <LayersIcon className="w-3 h-3" strokeWidth={1.6} />
                     </span>
                   )}
 
                   <button
                     type="button"
                     onClick={() => {
+                      const alreadySelected = isSectionSelected;
                       setSelectedSectionId(sectionId);
                       setSelectedBlockId(null);
                       setSelectedOS2Block(null);
                       setIsEditingText(false);
                       scrollSectionIntoView(sectionId);
+                      if (alreadySelected) onInspectSelection?.();
                     }}
-                    className={`flex-1 min-w-0 py-1.5 lg:py-0.5 text-left text-[13px] lg:text-[12.5px] font-medium truncate cursor-pointer ${
+                    className={`flex-1 min-w-0 py-1 lg:py-0.5 text-left text-[12px] font-medium truncate cursor-pointer ${
                       isSectionHidden
                         ? "text-[var(--dash-ink-muted)] line-through"
                         : isSectionSelected
-                          ? "text-[var(--dash-brand)]"
+                          ? "text-[var(--dash-brand)] font-semibold"
                           : "text-[var(--dash-ink)]"
                     }`}
                   >
@@ -271,25 +272,6 @@ export default function SectionsLayersPanel({
                   </button>
 
                   <div className="flex items-center gap-0.5 shrink-0">
-                    {onInspectSelection && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSectionId(sectionId);
-                          setSelectedBlockId(null);
-                          setSelectedOS2Block(null);
-                          setIsEditingText(false);
-                          scrollSectionIntoView(sectionId);
-                          onInspectSelection();
-                        }}
-                        aria-label={`Inspect ${label}`}
-                        title="Edit section properties"
-                        className="lg:hidden w-9 h-9 rounded-[10px] inline-flex items-center justify-center text-[var(--dash-brand)] bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-transform"
-                      >
-                        <EditIcon className="w-4 h-4" />
-                      </button>
-                    )}
-
                     {canReorder && (
                       <>
                         <button
@@ -298,7 +280,7 @@ export default function SectionsLayersPanel({
                           onClick={() => moveOS2Section(scope, idx, idx - 1)}
                           aria-label={`Move ${label} up`}
                           title="Move up"
-                          className="w-9 h-9 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30"
+                          className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
                         >
                           <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3 rotate-180" strokeWidth={1.8} />
                         </button>
@@ -308,7 +290,7 @@ export default function SectionsLayersPanel({
                           onClick={() => moveOS2Section(scope, idx, idx + 1)}
                           aria-label={`Move ${label} down`}
                           title="Move down"
-                          className="w-9 h-9 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30"
+                          className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
                         >
                           <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={1.8} />
                         </button>
@@ -323,7 +305,7 @@ export default function SectionsLayersPanel({
                         }
                         aria-label={`Duplicate ${label}`}
                         title="Duplicate section"
-                        className="hidden lg:inline-flex w-6 h-6 rounded-full items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+                        className="hidden lg:inline-flex w-6 h-6 rounded-[6px] items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
                       >
                         <CopyIcon className="w-3 h-3" strokeWidth={1.7} />
                       </button>
@@ -334,32 +316,34 @@ export default function SectionsLayersPanel({
                       onClick={() => toggleOS2SectionDisabled(scope, sectionId)}
                       aria-label={isSectionHidden ? `Show ${label}` : `Hide ${label}`}
                       title={isSectionHidden ? "Show section" : "Hide section"}
-                      className="w-9 h-9 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+                      className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
                     >
                       {isSectionHidden ? (
-                        <EyeOffIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
+                        <EyeOffIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       ) : (
-                        <EyeIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
+                        <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       )}
                     </button>
 
                     {canRemove && (
-                      <button
-                        type="button"
-                        onClick={() => removeOS2Section(scope, sectionId)}
-                        aria-label={`Remove ${label}`}
-                        title="Remove from page"
-                        className="w-9 h-9 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
-                      >
-                        <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
-                      </button>
+                      <span className="ml-1 pl-1 border-l border-[var(--dash-border)] inline-flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => removeOS2Section(scope, sectionId)}
+                          aria-label={`Remove ${label}`}
+                          title="Remove from page"
+                          className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
+                        >
+                          <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        </button>
+                      </span>
                     )}
                   </div>
                 </div>
 
                 {/* Child Element Layers (canvas editable nodes + OS 2.0 blocks) */}
                 {isExpanded && (
-                  <div className="px-2 pb-2 pt-0.5 ml-4 pl-2 border-l border-[var(--dash-border)] space-y-0.5">
+                  <div className="px-2 pb-2 pt-0.5 ml-3.5 pl-2 border-l border-[var(--dash-border)] space-y-0.5">
                     {nodes.map((node) => {
                       const isNodeSelected = selectedBlockId === node.id;
                       const isNodeHidden = Boolean(isHidden[node.id]);
@@ -369,19 +353,21 @@ export default function SectionsLayersPanel({
                           key={node.id}
                           onMouseEnter={() => setHoveredBlockId(node.id)}
                           onMouseLeave={() => setHoveredBlockId(null)}
-                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 lg:py-1 rounded-[7px] text-[12px] transition-colors ${
+                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 lg:py-1 rounded-[7px] text-[11.5px] transition-colors ${
                             isNodeSelected
-                              ? "text-[var(--dash-brand)] font-medium"
-                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold border-l-2 border-l-[var(--dash-brand)]"
+                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
                           }`}
                         >
                           <button
                             type="button"
                             disabled={isNodeHidden}
                             onClick={() => {
+                              const already = isNodeSelected;
                               setSelectedBlockId(node.id);
                               setSelectedSectionId(null);
                               setIsEditingText(false);
+                              if (already) onInspectSelection?.();
                             }}
                             className={`flex-1 min-w-0 py-0.5 text-left truncate cursor-pointer ${
                               isNodeHidden
@@ -392,27 +378,11 @@ export default function SectionsLayersPanel({
                             {node.label}
                           </button>
 
-                          {!isNodeHidden && onInspectSelection && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBlockId(node.id);
-                                setSelectedSectionId(null);
-                                setIsEditingText(false);
-                                onInspectSelection();
-                              }}
-                              aria-label={`Edit ${node.label}`}
-                              className="lg:hidden w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] shrink-0"
-                            >
-                              <EditIcon className="w-3 h-3" />
-                            </button>
-                          )}
-
                           {isNodeHidden && (
                             <button
                               type="button"
                               onClick={() => restoreElement(node.id)}
-                              className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline shrink-0"
+                              className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline shrink-0"
                             >
                               Restore
                             </button>
@@ -434,10 +404,10 @@ export default function SectionsLayersPanel({
                       return (
                         <div
                           key={bId}
-                          className={`flex items-center justify-between gap-1 px-2 py-1 rounded-[7px] text-[12px] transition-colors ${
+                          className={`flex items-center justify-between gap-1 px-2 py-1 rounded-[7px] text-[11.5px] transition-colors ${
                             isBSelected
-                              ? "bg-[var(--dash-brand-soft)]/60 text-[var(--dash-brand)] font-medium"
-                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold border-l-2 border-l-[var(--dash-brand)]"
+                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
                           }`}
                         >
                           <button
@@ -451,7 +421,7 @@ export default function SectionsLayersPanel({
                               onInspectSelection?.();
                             }}
                             className={`flex-1 min-w-0 py-0.5 text-left truncate cursor-pointer ${
-                              block.disabled ? "line-through opacity-50" : ""
+                              block.disabled ? "line-through text-[var(--dash-ink-muted)]" : ""
                             }`}
                           >
                             {bLabel}
@@ -464,7 +434,7 @@ export default function SectionsLayersPanel({
                                 moveOS2Block(scope, sectionId, bIdx, bIdx - 1)
                               }
                               aria-label="Move block up"
-                              className="w-5 h-5 rounded inline-flex items-center justify-center hover:bg-black/5 disabled:opacity-30"
+                              className="w-6 h-6 lg:w-5 lg:h-5 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] disabled:opacity-30 transition-colors"
                             >
                               <ChevronDownIcon className="w-3 h-3 rotate-180" />
                             </button>
@@ -474,7 +444,7 @@ export default function SectionsLayersPanel({
                                 toggleOS2BlockDisabled(scope, sectionId, bId)
                               }
                               aria-label={block.disabled ? "Show block" : "Hide block"}
-                              className="w-5 h-5 rounded inline-flex items-center justify-center hover:bg-black/5"
+                              className="w-6 h-6 lg:w-5 lg:h-5 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] transition-colors"
                             >
                               {block.disabled ? (
                                 <EyeOffIcon className="w-3 h-3" />
@@ -488,7 +458,7 @@ export default function SectionsLayersPanel({
                                 removeOS2Block(scope, sectionId, bId)
                               }
                               aria-label="Remove block"
-                              className="w-5 h-5 rounded inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)]"
+                              className="w-6 h-6 lg:w-5 lg:h-5 rounded inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
                             >
                               <Trash2Icon className="w-3 h-3" />
                             </button>
@@ -504,7 +474,7 @@ export default function SectionsLayersPanel({
                             key={bs.type}
                             type="button"
                             onClick={() => addOS2Block(scope, sectionId, bs)}
-                            className="px-2 py-1 rounded-md border border-dashed border-[var(--dash-border-strong)] text-[11px] font-medium text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1"
+                            className="px-2 py-1 rounded-[6px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[10.5px] font-medium text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1 transition-colors"
                           >
                             <PlusIcon className="w-3 h-3" />
                             <span>{bs.name}</span>
@@ -522,7 +492,7 @@ export default function SectionsLayersPanel({
     );
 
     return (
-      <div className="space-y-5 pb-8">
+      <div className="space-y-4 pb-6">
         {os2HeaderGroup.order.length > 0 &&
           renderOS2ScopeGroup(
             "header",
@@ -538,48 +508,48 @@ export default function SectionsLayersPanel({
           pageContainer.sections,
         )}
 
-        {onOpenOS2InsertModal && (
+        {onOpenOS2InsertModal ? (
           <button
             type="button"
             onClick={() => onOpenOS2InsertModal("page")}
-            className="w-full h-10 lg:h-9 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/30 text-[12.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full h-9 rounded-[9px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Add section</span>
           </button>
-        )}
-
-        {missingDefaultHomeSchemas.length > 0 && (
-          <div className="pt-3 border-t border-[var(--dash-border)] space-y-2">
-            <p className="dash-overline">Quick add</p>
-            <div className="space-y-1.5">
-              {missingDefaultHomeSchemas.map(({ id, schema }) =>
-                schema ? (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => addOS2Section("page", schema)}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/30 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
-                        {schema.name}
-                      </p>
-                      {schema.description && (
-                        <p className="text-[11px] text-[var(--dash-ink-tertiary)] truncate">
-                          {schema.description}
+        ) : (
+          missingDefaultHomeSchemas.length > 0 && (
+            <div className="pt-3 border-t border-[var(--dash-border)] space-y-2">
+              <p className="dash-overline">Quick add</p>
+              <div className="space-y-1.5">
+                {missingDefaultHomeSchemas.map(({ id, schema }) =>
+                  schema ? (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => addOS2Section("page", schema)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[9px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-left transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
+                          {schema.name}
                         </p>
-                      )}
-                    </div>
-                    <PlusIcon
-                      className="w-4 h-4 text-[var(--dash-brand)] shrink-0"
-                      strokeWidth={1.75}
-                    />
-                  </button>
-                ) : null,
-              )}
+                        {schema.description && (
+                          <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] truncate">
+                            {schema.description}
+                          </p>
+                        )}
+                      </div>
+                      <PlusIcon
+                        className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
+                        strokeWidth={1.75}
+                      />
+                    </button>
+                  ) : null,
+                )}
+              </div>
             </div>
-          </div>
+          )
         )}
 
         {os2FooterGroup.order.length > 0 && (
@@ -648,7 +618,7 @@ export default function SectionsLayersPanel({
           </span>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-1.5">
           {sectionIds.map((sectionId, idx) => {
             const schema = manifest.sectionSchemas[sectionId];
             const label = schema?.label ?? sectionId;
@@ -660,16 +630,16 @@ export default function SectionsLayersPanel({
             return (
               <div
                 key={sectionId}
-                className={`rounded-[12px] border transition-colors ${
+                className={`rounded-[10px] border transition-colors ${
                   isSectionSelected
-                    ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]/50"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                     : "border-[var(--dash-border)] bg-[var(--dash-surface)]"
                 }`}
               >
                 <div
                   onMouseEnter={() => setHoveredSectionId(sectionId)}
                   onMouseLeave={() => setHoveredSectionId(null)}
-                  className="min-h-[44px] flex items-center gap-1 px-2.5 py-2"
+                  className="min-h-[40px] lg:min-h-[36px] flex items-center gap-1 px-2 py-1.5"
                 >
                   {nodes.length > 0 ? (
                     <button
@@ -681,7 +651,7 @@ export default function SectionsLayersPanel({
                         }))
                       }
                       aria-label={isExpanded ? "Collapse layers" : "Expand layers"}
-                      className="w-9 h-9 lg:w-5 lg:h-5 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-ink)] shrink-0"
+                      className="w-7 h-7 lg:w-5 lg:h-5 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] shrink-0"
                     >
                       {isExpanded ? (
                         <ChevronDownIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -690,24 +660,26 @@ export default function SectionsLayersPanel({
                       )}
                     </button>
                   ) : (
-                    <span className="w-9 h-9 lg:w-5 lg:h-5 inline-flex items-center justify-center text-[var(--dash-ink-muted)] shrink-0">
-                      <LayersIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={1.6} />
+                    <span className="w-7 h-7 lg:w-5 lg:h-5 inline-flex items-center justify-center text-[var(--dash-ink-muted)] shrink-0">
+                      <LayersIcon className="w-3 h-3" strokeWidth={1.6} />
                     </span>
                   )}
 
                   <button
                     type="button"
                     onClick={() => {
+                      const alreadySelected = isSectionSelected;
                       setSelectedSectionId(sectionId);
                       setSelectedBlockId(null);
                       setIsEditingText(false);
                       scrollSectionIntoView(sectionId);
+                      if (alreadySelected) onInspectSelection?.();
                     }}
-                    className={`flex-1 min-w-0 py-1.5 lg:py-0.5 text-left text-[13px] lg:text-[12.5px] font-medium truncate cursor-pointer ${
+                    className={`flex-1 min-w-0 py-1 lg:py-0.5 text-left text-[12px] font-medium truncate cursor-pointer ${
                       isSectionHidden
                         ? "text-[var(--dash-ink-muted)] line-through"
                         : isSectionSelected
-                          ? "text-[var(--dash-brand)]"
+                          ? "text-[var(--dash-brand)] font-semibold"
                           : "text-[var(--dash-ink)]"
                     }`}
                   >
@@ -715,24 +687,6 @@ export default function SectionsLayersPanel({
                   </button>
 
                   <div className="flex items-center gap-0.5 shrink-0">
-                    {onInspectSelection && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSectionId(sectionId);
-                          setSelectedBlockId(null);
-                          setIsEditingText(false);
-                          scrollSectionIntoView(sectionId);
-                          onInspectSelection();
-                        }}
-                        aria-label={`Inspect ${label}`}
-                        title="Edit section properties"
-                        className="lg:hidden w-10 h-10 rounded-[10px] inline-flex items-center justify-center text-[var(--dash-brand)] bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-transform"
-                      >
-                        <EditIcon className="w-4 h-4" />
-                      </button>
-                    )}
-
                     {activePage === "home" && schema?.reorderable && (
                       <>
                         <button
@@ -741,7 +695,7 @@ export default function SectionsLayersPanel({
                           onClick={() => moveSection("home", idx, idx - 1)}
                           aria-label={`Move ${label} up`}
                           title="Move up"
-                          className="w-10 h-10 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30"
+                          className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
                         >
                           <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3 rotate-180" strokeWidth={1.8} />
                         </button>
@@ -751,7 +705,7 @@ export default function SectionsLayersPanel({
                           onClick={() => moveSection("home", idx, idx + 1)}
                           aria-label={`Move ${label} down`}
                           title="Move down"
-                          className="w-10 h-10 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30"
+                          className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
                         >
                           <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={1.8} />
                         </button>
@@ -763,33 +717,35 @@ export default function SectionsLayersPanel({
                       onClick={() => toggleSectionHidden(sectionId)}
                       aria-label={isSectionHidden ? `Show ${label}` : `Hide ${label}`}
                       title={isSectionHidden ? "Show section" : "Hide section"}
-                      className="w-10 h-10 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+                      className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
                     >
                       {isSectionHidden ? (
-                        <EyeOffIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
+                        <EyeOffIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       ) : (
-                        <EyeIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
+                        <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       )}
                     </button>
 
                     {activePage === "home" &&
                       schema?.removable &&
                       sectionIds.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeSection("home", sectionId)}
-                          aria-label={`Remove ${label}`}
-                          title="Remove from page"
-                          className="w-10 h-10 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
-                        >
-                          <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" strokeWidth={1.6} />
-                        </button>
+                        <span className="ml-1 pl-1 border-l border-[var(--dash-border)] inline-flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => removeSection("home", sectionId)}
+                            aria-label={`Remove ${label}`}
+                            title="Remove from page"
+                            className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
+                          >
+                            <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                          </button>
+                        </span>
                       )}
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="px-2 pb-2 pt-0.5 ml-4 pl-2 border-l border-[var(--dash-border)] space-y-0.5">
+                  <div className="px-2 pb-2 pt-0.5 ml-3.5 pl-2 border-l border-[var(--dash-border)] space-y-0.5">
                     {nodes.map((node) => {
                       const isNodeSelected = selectedBlockId === node.id;
                       const isNodeHidden = Boolean(isHidden[node.id]);
@@ -799,19 +755,21 @@ export default function SectionsLayersPanel({
                           key={node.id}
                           onMouseEnter={() => setHoveredBlockId(node.id)}
                           onMouseLeave={() => setHoveredBlockId(null)}
-                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 lg:py-1 rounded-[7px] text-[12px] transition-colors ${
+                          className={`flex items-center justify-between gap-1.5 px-2 py-1.5 lg:py-1 rounded-[7px] text-[11.5px] transition-colors ${
                             isNodeSelected
-                              ? "text-[var(--dash-brand)] font-medium"
-                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold border-l-2 border-l-[var(--dash-brand)]"
+                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)]"
                           }`}
                         >
                           <button
                             type="button"
                             disabled={isNodeHidden}
                             onClick={() => {
+                              const already = isNodeSelected;
                               setSelectedBlockId(node.id);
                               setSelectedSectionId(null);
                               setIsEditingText(false);
+                              if (already) onInspectSelection?.();
                             }}
                             className={`flex-1 min-w-0 py-0.5 text-left truncate cursor-pointer ${
                               isNodeHidden
@@ -822,27 +780,11 @@ export default function SectionsLayersPanel({
                             {node.label}
                           </button>
 
-                          {!isNodeHidden && onInspectSelection && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBlockId(node.id);
-                                setSelectedSectionId(null);
-                                setIsEditingText(false);
-                                onInspectSelection();
-                              }}
-                              aria-label={`Edit ${node.label}`}
-                              className="lg:hidden w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] shrink-0"
-                            >
-                              <EditIcon className="w-3 h-3" />
-                            </button>
-                          )}
-
                           {isNodeHidden && (
                             <button
                               type="button"
                               onClick={() => restoreElement(node.id)}
-                              className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline shrink-0"
+                              className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline shrink-0"
                             >
                               Restore
                             </button>
@@ -867,18 +809,18 @@ export default function SectionsLayersPanel({
                 key={sec.id}
                 type="button"
                 onClick={() => addSection("home", sec.id)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/30 text-left transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[9px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-left transition-colors cursor-pointer"
               >
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                  <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
                     {sec.label}
                   </p>
-                  <p className="text-[11px] text-[var(--dash-ink-tertiary)] truncate">
+                  <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] truncate">
                     {sec.description}
                   </p>
                 </div>
                 <PlusIcon
-                  className="w-4 h-4 text-[var(--dash-brand)] shrink-0"
+                  className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
                   strokeWidth={1.75}
                 />
               </button>

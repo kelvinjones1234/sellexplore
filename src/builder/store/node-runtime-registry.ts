@@ -9,6 +9,7 @@ export interface EffectiveNodeMetrics {
   iconName?: string;
   defaultIconName?: string;
   iconSize?: number;
+  iconColor?: string;
   iconPadding?: number;
   iconRotation?: number;
   iconOpacity?: number;
@@ -49,6 +50,7 @@ function sameMetrics(
     a.iconName === b.iconName &&
     a.defaultIconName === b.defaultIconName &&
     a.iconSize === b.iconSize &&
+    a.iconColor === b.iconColor &&
     a.iconPadding === b.iconPadding &&
     a.iconRotation === b.iconRotation &&
     a.iconOpacity === b.iconOpacity &&

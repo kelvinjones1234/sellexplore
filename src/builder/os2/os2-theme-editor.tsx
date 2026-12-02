@@ -27,10 +27,12 @@ import {
   LockIcon,
   MinusIcon,
   MonitorIcon,
+  MoreHorizontalIcon,
   MoveIcon,
   PaletteIcon,
   PlusIcon,
   RedoIcon,
+  RefreshCwIcon,
   RocketIcon,
   SaveIcon,
   SettingsIcon,
@@ -46,6 +48,7 @@ import {
   createCustomThemePageAction,
   deleteCustomThemePageAction,
   publishThemeAction,
+  resetStoreThemeToDefaultsAction,
   rollbackThemeVersionAction,
   saveStoreThemeDraftAction,
   updateCustomThemePageAction,
@@ -246,9 +249,9 @@ function AutosaveIndicator({ status }: { status: AutosaveStatus }) {
   const pulse = status === "saving" || status === "unsaved";
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--dash-ink-secondary)]">
       <span
-        className={`w-1.5 h-1.5 rounded-full inline-block ${pulse ? "animate-pulse" : ""}`}
+        className={`w-2 h-2 rounded-full inline-block ${pulse ? "animate-pulse" : ""}`}
         style={{ backgroundColor: AUTOSAVE_DOT_COLOR[status] }}
       />
       <span>{AUTOSAVE_COPY[status]}</span>
@@ -287,10 +290,14 @@ export default function OS2ThemeEditor({
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
   const [isPageMenuOpen, setIsPageMenuOpen] = useState(false);
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
+  const [isOverflowMenuOpen, setIsOverflowMenuOpen] = useState(false);
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const [calculatedZoom, setCalculatedZoom] = useState<number>(100);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetTab | null>(null);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [mobileStructureTab, setMobileStructureTab] = useState<
+    "sections" | "elements" | "text"
+  >("sections");
 
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>("idle");
   const [hoveredTargetState, setHoveredTargetState] =
@@ -301,6 +308,8 @@ export default function OS2ThemeEditor({
   } | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [customPageModalOpen, setCustomPageModalOpen] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState("");
@@ -360,6 +369,8 @@ export default function OS2ThemeEditor({
   const updateOS2BlockSetting = useBuilderStore((s) => s.updateOS2BlockSetting);
   const updateOS2BlockStyle = useBuilderStore((s) => s.updateOS2BlockStyle);
   const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
+  const updateNavItem = useBuilderStore((s) => s.updateNavItem);
+  const requestOpenIconPicker = useBuilderStore((s) => s.requestOpenIconPicker);
   const addOS2CustomPage = useBuilderStore((s) => s.addOS2CustomPage);
   const updateOS2CustomPageMeta = useBuilderStore(
     (s) => s.updateOS2CustomPageMeta,
@@ -378,6 +389,7 @@ export default function OS2ThemeEditor({
   const canvasRef = useRef<HTMLDivElement>(null);
   const pageMenuRef = useRef<HTMLDivElement>(null);
   const zoomMenuRef = useRef<HTMLDivElement>(null);
+  const overflowMenuRef = useRef<HTMLDivElement>(null);
   const scrollXRatioRef = useRef(0.5);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -598,7 +610,7 @@ export default function OS2ThemeEditor({
 
   // Dismiss dropdown menus on outside click or Escape
   useEffect(() => {
-    if (!isPageMenuOpen && !isZoomMenuOpen) return;
+    if (!isPageMenuOpen && !isZoomMenuOpen && !isOverflowMenuOpen) return;
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -615,11 +627,19 @@ export default function OS2ThemeEditor({
       ) {
         setIsZoomMenuOpen(false);
       }
+      if (
+        isOverflowMenuOpen &&
+        overflowMenuRef.current &&
+        !overflowMenuRef.current.contains(target)
+      ) {
+        setIsOverflowMenuOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsPageMenuOpen(false);
         setIsZoomMenuOpen(false);
+        setIsOverflowMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handlePointerDown);
@@ -628,7 +648,7 @@ export default function OS2ThemeEditor({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isPageMenuOpen, isZoomMenuOpen]);
+  }, [isPageMenuOpen, isZoomMenuOpen, isOverflowMenuOpen]);
 
   // Canvas Scaling & ResizeObserver
   const visualBaseWidth =
@@ -856,6 +876,60 @@ export default function OS2ThemeEditor({
     }
   };
 
+  const handleConfirmReset = async () => {
+    setResetting(true);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    hasPendingChangeRef.current = false;
+    try {
+      const res = await resetStoreThemeToDefaultsAction(storeThemeId);
+      if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setResetConfirmOpen(false);
+          setUpgradeModalOpen(true);
+          return;
+        }
+        showToast("Reset failed", res.message, "error");
+        return;
+      }
+
+      suppressNextChangeRef.current = true;
+      try {
+        hydrateOS2Theme(
+          {
+            storeThemeId,
+            themeName,
+            themeStatus: currentStatus,
+            templateSlug,
+            settingsData: res.data.settingsData,
+            navigation: res.data.navigation,
+            headerGroup: res.data.headerGroup as OS2SectionGroupJson,
+            footerGroup: res.data.footerGroup as OS2SectionGroupJson,
+            pages: res.data.pages as OS2EditorPageState[],
+          },
+          manifest,
+        );
+      } finally {
+        suppressNextChangeRef.current = false;
+      }
+      clearHistory();
+      setContentHeight(device === "desktop" ? 1800 : 812);
+      setAutosaveStatus("saved");
+      setResetConfirmOpen(false);
+      setIsOverflowMenuOpen(false);
+      openMobileSheet(null);
+      showToast(
+        "Template reset",
+        "Restored default settings and sections. A backup snapshot was saved in Version History.",
+        "success",
+      );
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const handleCreateCustomPage = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreatingPage(true);
@@ -1052,19 +1126,59 @@ export default function OS2ThemeEditor({
     switch (tool) {
       case "sections":
         return (
-          <div className="p-4">
-            <SectionsLayersPanel
-              activePage={activePageKey}
-              onInspectSelection={openInspector}
-              onOpenOS2InsertModal={(scope, idx) =>
-                setInsertTarget({ scope, insertAfterIndex: idx })
-              }
-            />
+          <div className="p-3 space-y-3">
+            {isMobile && (
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[9px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {(
+                  [
+                    { id: "sections", label: "Sections" },
+                    { id: "elements", label: "Elements" },
+                    { id: "text", label: "Text" },
+                  ] as const
+                ).map((sub) => {
+                  const active = mobileStructureTab === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setMobileStructureTab(sub.id)}
+                      className={`h-8 rounded-[7px] text-[11px] font-medium transition-colors duration-150 ${
+                        active
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {isMobile && mobileStructureTab === "elements" ? (
+              <ElementsPanel
+                activePage={activePageKey}
+                onInspectSelection={openInspector}
+              />
+            ) : isMobile && mobileStructureTab === "text" ? (
+              <TextPanel
+                activePage={activePageKey}
+                onInspectSelection={openInspector}
+              />
+            ) : (
+              <SectionsLayersPanel
+                activePage={activePageKey}
+                onInspectSelection={openInspector}
+                onOpenOS2InsertModal={(scope, idx) =>
+                  setInsertTarget({ scope, insertAfterIndex: idx })
+                }
+              />
+            )}
           </div>
         );
       case "elements":
         return (
-          <div className="p-4">
+          <div className="p-3">
             <ElementsPanel
               activePage={activePageKey}
               onInspectSelection={openInspector}
@@ -1073,7 +1187,7 @@ export default function OS2ThemeEditor({
         );
       case "text":
         return (
-          <div className="p-4">
+          <div className="p-3">
             <TextPanel
               activePage={activePageKey}
               onInspectSelection={openInspector}
@@ -1082,17 +1196,17 @@ export default function OS2ThemeEditor({
         );
       case "media":
         return (
-          <div className="p-4">
+          <div className="p-3">
             <MediaPanel activePage={activePageKey} />
           </div>
         );
       case "theme":
         return (
-          <div className="p-4 space-y-6">
+          <div className="p-3 space-y-5">
             <BrandSettings />
             {(manifest.presets?.length ||
               manifest.settingsSchema.some((g) => g.settings.length > 0)) && (
-              <div className="pt-4 border-t border-[var(--dash-border)]">
+              <div className="pt-3.5 border-t border-[var(--dash-border)]">
                 <OS2ThemeSettingsPanel
                   manifest={manifest}
                   excludeBrandKeys={true}
@@ -1103,7 +1217,7 @@ export default function OS2ThemeEditor({
         );
       case "settings":
         return (
-          <div className="p-4 space-y-6">
+          <div className="p-3 space-y-4">
             <PagesPanel
               activePage={activePageKey}
               setActivePage={handleSelectPage}
@@ -1118,195 +1232,42 @@ export default function OS2ThemeEditor({
               onOS2Rollback={handleRollback}
             />
 
-            <div className="pt-4 border-t border-[var(--dash-border)] space-y-4">
-              <p className="dash-overline">Canvas &amp; Precision</p>
-
-              {/* Viewport Switcher */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
-                  Viewport Preview
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-                  <button
-                    type="button"
-                    onClick={() => handleDeviceChange("mobile")}
-                    className={`h-11 lg:h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
-                      device === "mobile"
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                        : "text-[var(--dash-ink-secondary)]"
-                    }`}
-                  >
-                    <SmartphoneIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-                    <span>Mobile (375px)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeviceChange("desktop")}
-                    className={`h-11 lg:h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
-                      device === "desktop"
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                        : "text-[var(--dash-ink-secondary)]"
-                    }`}
-                  >
-                    <MonitorIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-                    <span>Desktop</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Zoom Presets */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
-                    Zoom Level
-                  </span>
-                  <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
-                    {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {(["fit", 50, 75, 100, 125] as const).map((preset) => {
-                    const active = zoom === preset;
-                    return (
-                      <button
-                        key={String(preset)}
-                        type="button"
-                        onClick={() => setZoom(preset)}
-                        className={`h-11 lg:h-8 rounded-lg border text-[12px] lg:text-[11px] font-medium tabular-nums active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
-                          active
-                            ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                            : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
-                        }`}
-                      >
-                        {preset === "fit" ? "Fit" : `${preset}%`}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Catalog Data Mode */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
-                  Catalog Preview Data
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-                  {(
-                    [
-                      { id: "live", label: "Live Store" },
-                      { id: "sample", label: "Sample Data" },
-                    ] as const
-                  ).map((opt) => (
+            <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="dash-overline">Snap Grid Step</span>
+                <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                  {([4, 8, 16] as const).map((step) => (
                     <button
-                      key={opt.id}
+                      key={step}
                       type="button"
-                      onClick={() => setPreviewDataMode(opt.id)}
-                      className={`h-11 lg:h-8 rounded-lg text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
-                        previewDataMode === opt.id
-                          ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                          : "text-[var(--dash-ink-secondary)]"
+                      onClick={() => setGridSize(step)}
+                      className={`h-7 px-2.5 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
+                        gridSize === step
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
-                      {opt.label}
+                      {step}px
                     </button>
                   ))}
                 </div>
               </div>
+            </div>
 
-              {/* Column Grid, Snap & Step */}
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowGrid(!showGrid)}
-                  className="w-full h-11 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-transform"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <SquareDashedIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
-                    <span>Column Layout Grid</span>
-                  </span>
-                  <span
-                    className={
-                      showGrid
-                        ? "text-[var(--dash-brand)]"
-                        : "text-[var(--dash-ink-tertiary)]"
-                    }
-                  >
-                    {showGrid ? "Visible" : "Hidden"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSnapEnabled(!snapEnabled)}
-                  className="w-full h-11 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-transform"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <MoveIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
-                    <span>Magnetic Snapping</span>
-                  </span>
-                  <span
-                    className={
-                      snapEnabled
-                        ? "text-[var(--dash-brand)]"
-                        : "text-[var(--dash-ink-tertiary)]"
-                    }
-                  >
-                    {snapEnabled ? "On" : "Off"}
-                  </span>
-                </button>
-
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
-                    Snap Grid Step
-                  </span>
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-                    {([4, 8, 16] as const).map((step) => (
-                      <button
-                        key={step}
-                        type="button"
-                        onClick={() => setGridSize(step)}
-                        className={`h-8 lg:h-6 px-2.5 lg:px-2 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
-                          gridSize === step
-                            ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                            : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-                        }`}
-                      >
-                        {step}px
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Draft Status, Save & Storefront Preview */}
-              <div className="p-3.5 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <AutosaveIndicator status={autosaveStatus} />
-                  <button
-                    type="button"
-                    onClick={handleManualSave}
-                    className="h-10 lg:h-8 px-3 rounded-lg bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[12px] font-medium text-[var(--dash-ink)] inline-flex items-center gap-1.5 active:scale-[0.96] transition-transform"
-                  >
-                    <SaveIcon className="w-3.5 h-3.5" />
-                    <span>Save draft now</span>
-                  </button>
-                </div>
-
-                {previewHref && (
-                  <Link
-                    href={previewHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      void flushIfPending();
-                    }}
-                    className="w-full h-11 lg:h-9 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] hover:border-[var(--dash-border-strong)] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-[border-color,transform] duration-150"
-                  >
-                    <ExternalLinkIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
-                    <span>Open Storefront Preview</span>
-                  </Link>
-                )}
-              </div>
+            <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
+              <p className="dash-overline">Reset template</p>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug">
+                Restore factory colors, fonts, navigation, and default sections
+                across every page. A backup snapshot is saved automatically.
+              </p>
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(true)}
+                className="w-full h-9 lg:h-8 px-3 rounded-[9px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[11.5px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
+              >
+                <RefreshCwIcon className="w-3.5 h-3.5" />
+                <span>Reset to defaults</span>
+              </button>
             </div>
           </div>
         );
@@ -1328,8 +1289,14 @@ export default function OS2ThemeEditor({
   const mobileSheetTitle =
     mobileSheet === "inspector"
       ? inspectorHeaderTitle
-      : (TOOL_RAIL_ITEMS.find((item) => item.id === mobileSheet)?.title ??
-        "Studio Tools");
+      : mobileSheet === "sections"
+        ? mobileStructureTab === "elements"
+          ? "Page Elements"
+          : mobileStructureTab === "text"
+            ? "Typography & Copy"
+            : "Page Sections"
+        : (TOOL_RAIL_ITEMS.find((item) => item.id === mobileSheet)?.title ??
+          "Studio Tools");
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[var(--dash-canvas)] text-[var(--dash-ink)] font-sans">
@@ -1337,21 +1304,21 @@ export default function OS2ThemeEditor({
         <link rel="stylesheet" href={builderFontsHref} precedence="default" />
       )}
 
-      {/* ── COMPACT CANVA-INSPIRED TOP BAR ── */}
-      <header className="flex-none h-14 sm:h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] flex items-center justify-between gap-2 px-2.5 sm:px-3.5 z-40">
-        {/* Left: Exit + Page Selector + Theme Pill */}
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 md:flex-initial">
+      {/* ── STUDIO TOP BAR ── */}
+      <header className="flex-none h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border-strong)] flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3.5 z-40">
+        {/* Left: Exit + Page Context + Theme Status */}
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink">
           <Link
             href="/dashboard/store-settings/store-appearance/templates"
             title="Back to templates"
             aria-label="Back to templates"
-            className="relative after:content-[''] after:absolute after:-inset-0.5 w-10 h-10 -ml-1 sm:ml-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full inline-flex items-center justify-center sm:justify-start gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+            className="relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 sm:after:inset-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] sm:border-[var(--dash-surface)] bg-[var(--dash-surface-subtle)] sm:bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
-            <ArrowLeftIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <ArrowLeftIcon className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Exit</span>
           </Link>
 
-          <div className="hidden sm:block h-4 w-px bg-[var(--dash-border)] shrink-0" />
+          <div className="hidden sm:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
 
           {/* Page Dropdown */}
           <div ref={pageMenuRef} className="relative min-w-0 max-w-full">
@@ -1360,8 +1327,9 @@ export default function OS2ThemeEditor({
               onClick={() => {
                 setIsPageMenuOpen((p) => !p);
                 setIsZoomMenuOpen(false);
+                setIsOverflowMenuOpen(false);
               }}
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 h-10 sm:h-8 max-w-full px-2.5 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] inline-flex items-center gap-1.5 text-[12.5px] sm:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[border-color,transform] duration-150"
+              className="h-8 max-w-full px-2 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150"
             >
               <span
                 title={AUTOSAVE_COPY[autosaveStatus]}
@@ -1372,22 +1340,22 @@ export default function OS2ThemeEditor({
                 }`}
                 style={{ backgroundColor: AUTOSAVE_DOT_COLOR[autosaveStatus] }}
               />
-              <span className="truncate max-w-[92px] sm:max-w-[130px]">
+              <span className="truncate max-w-[54px] min-[400px]:max-w-[82px] sm:max-w-[140px]">
                 {activePageTitle ?? "Home"}
               </span>
-              <ChevronDownIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0" />
+              <ChevronDownIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--dash-ink-tertiary)] shrink-0" />
             </button>
 
             {isPageMenuOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 max-w-[calc(100vw-20px)] p-1.5 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
+              <div className="absolute left-0 top-full mt-1.5 w-64 max-w-[calc(100vw-20px)] p-1.5 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
                 {orderedPages.map((page) => {
                   const active = page.pageKey === activePageKey;
                   return (
                     <div
                       key={page.pageKey}
-                      className={`flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 sm:py-1.5 transition-colors duration-150 ${
+                      className={`flex items-center justify-between gap-1 rounded-[9px] px-2.5 py-2 sm:py-1.5 transition-colors duration-150 ${
                         active
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
+                          ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
                           : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
@@ -1396,10 +1364,10 @@ export default function OS2ThemeEditor({
                         onClick={() => handleSelectPage(page.pageKey)}
                         className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer"
                       >
-                        <span className="text-[12.5px] sm:text-[12px] truncate">
+                        <span className="text-[12px] truncate">
                           {page.title}
                         </span>
-                        <span className="text-[10px] font-mono text-[var(--dash-ink-tertiary)] shrink-0">
+                        <span className="text-[10px] font-mono shrink-0 text-[var(--dash-ink-tertiary)]">
                           {page.route}
                         </span>
                       </button>
@@ -1408,12 +1376,12 @@ export default function OS2ThemeEditor({
                           type="button"
                           onClick={() => void handleDeleteCustomPage(page.pageKey)}
                           aria-label={`Delete ${page.title}`}
-                          className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] shrink-0 cursor-pointer"
+                          className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white shrink-0 cursor-pointer transition-colors"
                         >
                           <Trash2Icon className="w-3 h-3" />
                         </button>
                       ) : active ? (
-                        <CheckIcon className="w-3.5 h-3.5 shrink-0" />
+                        <CheckIcon className="w-3.5 h-3.5 shrink-0 text-[var(--dash-brand)]" />
                       ) : null}
                     </div>
                   );
@@ -1425,7 +1393,7 @@ export default function OS2ThemeEditor({
                       setCustomPageModalOpen(true);
                       setIsPageMenuOpen(false);
                     }}
-                    className="w-full h-8 px-2.5 rounded-xl inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/50 cursor-pointer"
+                    className="w-full h-8 px-2.5 rounded-[9px] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
                   >
                     <PlusIcon className="w-3.5 h-3.5" />
                     <span>Create custom page</span>
@@ -1436,12 +1404,13 @@ export default function OS2ThemeEditor({
           </div>
 
           <div className="hidden xl:inline-flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11px] text-[var(--dash-ink-tertiary)] truncate max-w-[140px]">
+            <span className="h-4 w-px bg-[var(--dash-border-strong)] mr-0.5 shrink-0" />
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[11px] font-medium text-[var(--dash-ink-secondary)] truncate max-w-[140px]">
               {themeName || manifest.name}
             </span>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-semibold text-white shrink-0 ${
-                currentStatus === "PUBLISHED" ? "bg-[#15803D]" : "bg-[#0F0E0D]"
+                currentStatus === "PUBLISHED" ? "bg-[#15803D]" : "bg-[#332F2D]"
               }`}
             >
               {currentStatus === "PUBLISHED" ? "Live" : "Draft"}
@@ -1449,18 +1418,18 @@ export default function OS2ThemeEditor({
           </div>
         </div>
 
-        {/* Center: Breakpoint + Zoom + Precision Toggles */}
-        <div className="hidden md:flex items-center gap-1.5 shrink-0">
+        {/* Center: Viewport Switcher (md+) | Zoom (all viewports) | Undo/Redo | Grid & Snap */}
+        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
           {/* Breakpoint switcher */}
-          <div className="flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="hidden md:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             <button
               type="button"
               title="Desktop viewport (1920px)"
               onClick={() => handleDeviceChange("desktop")}
               className={`h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 device === "desktop"
-                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                  : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <MonitorIcon className="w-3.5 h-3.5" />
@@ -1472,8 +1441,8 @@ export default function OS2ThemeEditor({
               onClick={() => handleDeviceChange("mobile")}
               className={`h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 device === "mobile"
-                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                  : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <SmartphoneIcon className="w-3.5 h-3.5" />
@@ -1481,17 +1450,19 @@ export default function OS2ThemeEditor({
             </button>
           </div>
 
-          {/* Zoom Controls */}
+          <div className="hidden md:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
+
+          {/* Zoom Controls (Visible on mobile & desktop) */}
           <div
             ref={zoomMenuRef}
-            className="flex items-center h-8 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-1 relative"
+            className="flex items-center h-8 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] px-0.5 sm:px-1 relative"
           >
             <button
               type="button"
               onClick={handleZoomOut}
               title="Zoom out"
               aria-label="Zoom out"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
             >
               <MinusIcon className="w-3 h-3" />
             </button>
@@ -1500,32 +1471,39 @@ export default function OS2ThemeEditor({
               onClick={() => {
                 setIsZoomMenuOpen((z) => !z);
                 setIsPageMenuOpen(false);
+                setIsOverflowMenuOpen(false);
               }}
-              className="px-1.5 text-[11px] font-medium tabular-nums text-[var(--dash-ink)]"
+              aria-label="Choose zoom level"
+              className="px-1 sm:px-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums text-[var(--dash-ink)] whitespace-nowrap cursor-pointer"
             >
-              {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
+              <span className="sm:hidden">
+                {zoom === "fit" ? `Fit ${calculatedZoom}%` : `${zoom}%`}
+              </span>
+              <span className="hidden sm:inline">
+                {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
+              </span>
             </button>
             <button
               type="button"
               onClick={handleZoomIn}
               title="Zoom in"
               aria-label="Zoom in"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
             >
               <PlusIcon className="w-3 h-3" />
             </button>
 
             {isZoomMenuOpen && (
-              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-28 p-1 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-32 max-w-[calc(100vw-16px)] p-1 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setZoom("fit");
                     setIsZoomMenuOpen(false);
                   }}
-                  className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left ${
+                  className={`w-full px-2.5 py-1.5 rounded-[8px] text-[11px] text-left ${
                     zoom === "fit"
-                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
+                      ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
                       : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
                   }`}
                 >
@@ -1539,9 +1517,9 @@ export default function OS2ThemeEditor({
                       setZoom(preset);
                       setIsZoomMenuOpen(false);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left tabular-nums ${
+                    className={`w-full px-2.5 py-1.5 rounded-[8px] text-[11px] text-left tabular-nums ${
                       zoom === preset
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
+                        ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
                         : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
                     }`}
                   >
@@ -1552,16 +1530,46 @@ export default function OS2ThemeEditor({
             )}
           </div>
 
+          <div className="hidden md:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
+
+          {/* Desktop Undo / Redo Pill */}
+          <div className="hidden md:inline-flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+            <button
+              type="button"
+              disabled={!mounted || pastStates.length === 0}
+              onClick={() => undo()}
+              title="Undo (Cmd/Ctrl + Z)"
+              aria-label="Undo"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <UndoIcon className="w-3.5 h-3.5" />
+            </button>
+            <span
+              className="w-px h-3.5 bg-[var(--dash-border-strong)]"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              disabled={!mounted || futureStates.length === 0}
+              onClick={() => redo()}
+              title="Redo (Cmd/Ctrl + Shift + Z)"
+              aria-label="Redo"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <RedoIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           {/* Precision Grid & Snap */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1 pl-0.5">
             <button
               type="button"
               onClick={() => setShowGrid(!showGrid)}
               title="Toggle column grid (G)"
               className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 showGrid
-                  ? "text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                  : "text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <SquareDashedIcon className="w-3.5 h-3.5" />
@@ -1574,8 +1582,8 @@ export default function OS2ThemeEditor({
               title="Toggle magnetic snapping"
               className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 snapEnabled
-                  ? "text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                  : "text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <MoveIcon className="w-3.5 h-3.5" />
@@ -1585,7 +1593,7 @@ export default function OS2ThemeEditor({
 
           {/* Live / Sample Catalog Data */}
           <div
-            className="hidden xl:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+            className="hidden xl:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]"
             title="Switch between your live store products and sample preview items"
           >
             {(["live", "sample"] as const).map((mode) => (
@@ -1595,8 +1603,8 @@ export default function OS2ThemeEditor({
                 onClick={() => setPreviewDataMode(mode)}
                 className={`h-7 px-2.5 rounded-full text-[11px] font-medium capitalize transition-colors duration-150 ${
                   previewDataMode === mode
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                    : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
                 {mode}
@@ -1605,67 +1613,28 @@ export default function OS2ThemeEditor({
           </div>
         </div>
 
-        {/* Right: Autosave, Undo/Redo, Mobile Device Toggle, Preview, Inspect, Publish */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="hidden xl:block mr-0.5">
-            <AutosaveIndicator status={autosaveStatus} />
-          </div>
-
-          {/* Grouped Undo / Redo Pill */}
-          <div className="inline-flex items-center h-10 sm:h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            <button
-              type="button"
-              disabled={!mounted || pastStates.length === 0}
-              onClick={() => undo()}
-              title="Undo (Cmd/Ctrl + Z)"
-              aria-label="Undo"
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-            >
-              <UndoIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
-            <span
-              className="w-px h-4 sm:h-3.5 bg-[var(--dash-border)]"
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              disabled={!mounted || futureStates.length === 0}
-              onClick={() => redo()}
-              title="Redo (Cmd/Ctrl + Shift + Z)"
-              aria-label="Redo"
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-            >
-              <RedoIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
-          </div>
-
-          {/* 1-tap Mobile/Tablet Viewport Toggle */}
+        {/* Right: Save Status, Reset, Preview, Inspect, Publish & Mobile Overflow */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() =>
-              handleDeviceChange(device === "mobile" ? "desktop" : "mobile")
-            }
-            aria-label={
-              device === "mobile"
-                ? "Switch to desktop preview"
-                : "Switch to mobile preview"
-            }
-            title={
-              device === "mobile"
-                ? "Viewing Mobile (tap for Desktop)"
-                : "Viewing Desktop (tap for Mobile)"
-            }
-            className={`md:hidden relative after:content-[''] after:absolute after:-inset-0.5 w-10 h-10 sm:w-8 sm:h-8 rounded-full border inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
-              device === "mobile"
-                ? "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
-                : "bg-[var(--dash-brand-soft)] border-[var(--dash-brand-border)] text-[var(--dash-brand)]"
-            }`}
+            onClick={handleManualSave}
+            title="Click to save draft now (Cmd/Ctrl + S)"
+            className="hidden xl:inline-flex items-center h-8 px-2 rounded-full hover:bg-[var(--dash-surface-subtle)] transition-colors cursor-pointer"
           >
-            {device === "mobile" ? (
-              <SmartphoneIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            ) : (
-              <MonitorIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            )}
+            <AutosaveIndicator status={autosaveStatus} />
+          </button>
+
+          <div className="hidden xl:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
+
+          <button
+            type="button"
+            onClick={() => setResetConfirmOpen(true)}
+            title="Reset template to default settings and sections"
+            aria-label="Reset template to defaults"
+            className="hidden lg:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] hover:border-[var(--dash-danger)] hover:text-[var(--dash-danger)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
+          >
+            <RefreshCwIcon className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Reset</span>
           </button>
 
           {previewHref && (
@@ -1678,7 +1647,7 @@ export default function OS2ThemeEditor({
               }}
               aria-label="Preview live storefront draft"
               title="Preview live storefront draft in new tab"
-              className="hidden sm:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] items-center gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150"
+              className="hidden sm:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150"
             >
               <ExternalLinkIcon className="w-3.5 h-3.5" />
               <span>Preview</span>
@@ -1696,10 +1665,10 @@ export default function OS2ThemeEditor({
                 ? "Hide property inspector"
                 : "Show property inspector"
             }
-            className={`relative hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border text-[12px] font-medium active:scale-[0.96] transition-[color,border-color,transform] duration-150 ${
+            className={`relative hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
               isInspectorOpen
-                ? "text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                : "text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:text-[var(--dash-ink)]"
+                ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
             }`}
           >
             <EditIcon className="w-3.5 h-3.5" />
@@ -1714,7 +1683,7 @@ export default function OS2ThemeEditor({
             type="button"
             disabled={publishing}
             onClick={handlePublishClick}
-            className="dash-btn-primary shadow-none relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 h-10 sm:h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-55 disabled:cursor-not-allowed"
+            className="h-8 px-2.5 sm:px-3.5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
           >
             {publishing ? (
               <Loader2Icon
@@ -1729,7 +1698,7 @@ export default function OS2ThemeEditor({
                 strokeWidth={1.75}
               />
             )}
-            <span className="text-[12.5px] sm:text-[12px] font-medium">
+            <span className="text-[11px] sm:text-[11.5px] font-semibold">
               {publishing
                 ? "Publishing…"
                 : isProTemplate && !hasProAccess
@@ -1739,6 +1708,162 @@ export default function OS2ThemeEditor({
                     : "Publish"}
             </span>
           </button>
+
+          {/* Mobile Overflow Menu Trigger (Undo/Redo, Preview, Pages, Grid/Snap, Reset) */}
+          <div ref={overflowMenuRef} className="md:hidden relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOverflowMenuOpen((o) => !o);
+                setIsPageMenuOpen(false);
+                setIsZoomMenuOpen(false);
+              }}
+              aria-label="More studio actions"
+              aria-expanded={isOverflowMenuOpen}
+              className={`relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 rounded-full border inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                isOverflowMenuOpen
+                  ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border-[var(--dash-border-strong)]"
+              }`}
+            >
+              <MoreHorizontalIcon className="w-4 h-4" />
+            </button>
+
+            {isOverflowMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-64 max-w-[calc(100vw-16px)] p-2.5 rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--dash-border)]">
+                  <AutosaveIndicator status={autosaveStatus} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleManualSave();
+                      setIsOverflowMenuOpen(false);
+                    }}
+                    className="h-7 px-2.5 rounded-[7px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+                  >
+                    <SaveIcon className="w-3 h-3" />
+                    <span>Save draft</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!mounted || pastStates.length === 0}
+                    onClick={() => undo()}
+                    className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
+                  >
+                    <UndoIcon className="w-3.5 h-3.5" />
+                    <span>Undo</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!mounted || futureStates.length === 0}
+                    onClick={() => redo()}
+                    className="h-9 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
+                  >
+                    <RedoIcon className="w-3.5 h-3.5" />
+                    <span>Redo</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  {previewHref && (
+                    <Link
+                      href={previewHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        void flushIfPending();
+                        setIsOverflowMenuOpen(false);
+                      }}
+                      className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-between gap-2"
+                    >
+                      <span>Preview Storefront</span>
+                      <ExternalLinkIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openMobileSheet("settings");
+                      setIsOverflowMenuOpen(false);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-between gap-2"
+                  >
+                    <span>Pages &amp; History</span>
+                    <SettingsIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--dash-border)] space-y-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowGrid(!showGrid)}
+                      className={`h-8 px-2 rounded-[7px] border text-[11px] font-medium inline-flex items-center justify-center gap-1 ${
+                        showGrid
+                          ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
+                      }`}
+                    >
+                      <SquareDashedIcon className="w-3 h-3" />
+                      <span>Grid</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSnapEnabled(!snapEnabled)}
+                      className={`h-8 px-2 rounded-[7px] border text-[11px] font-medium inline-flex items-center justify-center gap-1 ${
+                        snapEnabled
+                          ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                          : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
+                      }`}
+                    >
+                      <MoveIcon className="w-3 h-3" />
+                      <span>Snap</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                    {(
+                      [
+                        { id: "live", label: "Live Store" },
+                        { id: "sample", label: "Sample" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPreviewDataMode(opt.id)}
+                        className={`h-7 rounded-[6px] text-[10.5px] font-medium capitalize transition-colors ${
+                          previewDataMode === opt.id
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                            : "text-[var(--dash-ink-secondary)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--dash-border)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOverflowMenuOpen(false);
+                      setResetConfirmOpen(true);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[12px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Reset to defaults</span>
+                    <RefreshCwIcon className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1748,7 +1873,7 @@ export default function OS2ThemeEditor({
         <div className="hidden lg:flex shrink-0 min-h-0">
           <nav
             aria-label="Desktop studio tools"
-            className="w-[68px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border)] py-2.5 px-1.5 flex flex-col items-center gap-1 overflow-y-auto"
+            className="w-[62px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border-strong)] py-2 px-1.5 flex flex-col items-center gap-1 overflow-y-auto"
           >
             {TOOL_RAIL_ITEMS.map(({ id, label, title, icon: Icon }) => {
               const active = activeTool === id;
@@ -1758,16 +1883,16 @@ export default function OS2ThemeEditor({
                   type="button"
                   title={title}
                   onClick={() => handleToggleDesktopTool(id)}
-                  className={`relative w-[54px] h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                  className={`relative w-[48px] h-[46px] rounded-[10px] flex flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                     active
-                      ? "text-[var(--dash-brand)]"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                   }`}
                 >
                   {active && (
-                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--dash-brand)]" />
+                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[var(--dash-brand)]" />
                   )}
-                  <Icon className="w-[18px] h-[18px]" />
+                  <Icon className="w-[17px] h-[17px]" />
                   <span>{label}</span>
                 </button>
               );
@@ -1778,14 +1903,14 @@ export default function OS2ThemeEditor({
             aria-hidden={!activeTool}
             className={`shrink-0 bg-[var(--dash-surface)] flex flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
               activeTool
-                ? "w-[304px] border-r border-[var(--dash-border)]"
+                ? "w-[300px] border-r border-[var(--dash-border-strong)]"
                 : "w-0 border-r-0 pointer-events-none"
             }`}
           >
             {activeToolMeta && (
-              <div className="w-[304px] h-full flex flex-col min-h-0">
-                <div className="h-11 px-4 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0">
-                  <span className="text-[12.5px] font-semibold text-[var(--dash-ink)] truncate">
+              <div className="w-[300px] h-full flex flex-col min-h-0">
+                <div className="h-10 px-3 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--dash-surface)]">
+                  <span className="text-[12px] font-semibold text-[var(--dash-ink)] truncate">
                     {activeToolMeta.title}
                   </span>
                   <button
@@ -1793,9 +1918,9 @@ export default function OS2ThemeEditor({
                     onClick={() => setActiveTool(null)}
                     aria-label="Collapse tool drawer"
                     title="Collapse tool drawer"
-                    className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                   >
-                    <ChevronLeftIcon className="w-4 h-4" />
+                    <ChevronLeftIcon className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto">
@@ -2087,6 +2212,12 @@ export default function OS2ThemeEditor({
                             );
                           },
                           onNavigateInEditor: handleNavigateInEditor,
+                          onUpdateNavItem: (idx, patch) => {
+                            updateNavItem(idx, patch);
+                          },
+                          onRequestOpenIconPicker: (targetKey) => {
+                            requestOpenIconPicker(targetKey);
+                          },
                         }}
                       />
                     </StorefrontRoutingProvider>
@@ -2102,13 +2233,13 @@ export default function OS2ThemeEditor({
           aria-hidden={!isInspectorOpen}
           className={`hidden lg:flex shrink-0 bg-[var(--dash-surface)] flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
             isInspectorOpen
-              ? "w-[304px] border-l border-[var(--dash-border)]"
+              ? "w-[300px] border-l border-[var(--dash-border-strong)]"
               : "w-0 border-l-0 pointer-events-none"
           }`}
         >
-          <div className="w-[304px] h-full flex flex-col min-h-0">
-            <div className="h-11 px-4 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[12.5px] font-semibold text-[var(--dash-ink)] truncate">
+          <div className="w-[300px] h-full flex flex-col min-h-0">
+            <div className="h-10 px-3 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--dash-surface)]">
+              <span className="text-[12px] font-semibold text-[var(--dash-ink)] truncate">
                 {inspectorHeaderTitle}
               </span>
               <button
@@ -2116,9 +2247,9 @@ export default function OS2ThemeEditor({
                 onClick={() => setIsInspectorOpen(false)}
                 aria-label="Collapse inspector panel"
                 title="Collapse inspector panel"
-                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
-                <ChevronRightIcon className="w-4 h-4" />
+                <ChevronRightIcon className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">
@@ -2132,16 +2263,16 @@ export default function OS2ThemeEditor({
           </div>
         </aside>
 
-        {/* Mobile Slide-Up Bottom Sheet / Tablet Side Drawer */}
+        {/* Solid Mobile Slide-Up Bottom Sheet / Tablet Side Drawer */}
         {mobileSheet && (
           <div className="lg:hidden fixed inset-0 z-[65] flex flex-col justify-end md:flex-row md:justify-end">
             <div
               onClick={() => openMobileSheet(null)}
-              className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
+              className="fixed inset-0"
             />
             <div
-              className={`relative z-10 w-full md:w-[360px] bg-[var(--dash-surface)] border-t md:border-t-0 md:border-l border-[var(--dash-border-strong)] shadow-2xl flex flex-col rounded-t-[20px] md:rounded-none pb-[env(safe-area-inset-bottom)] transition-[height] duration-200 ease-out ${
-                mobileSheetExpanded ? "h-[85dvh]" : "h-[52dvh]"
+              className={`relative z-10 w-full md:w-[360px] bg-[var(--dash-surface)] border-t border-[var(--dash-border-strong)] md:border-t-0 md:border-l md:border-[var(--dash-border-strong)] shadow-[0_-12px_32px_rgba(15,14,13,0.18)] flex flex-col rounded-t-[18px] md:rounded-none pb-[env(safe-area-inset-bottom)] transition-[height] duration-200 ease-out ${
+                mobileSheetExpanded ? "h-[85dvh]" : "h-[54dvh]"
               } md:h-full`}
             >
               <button
@@ -2150,20 +2281,20 @@ export default function OS2ThemeEditor({
                   mobileSheetExpanded ? "Collapse panel" : "Expand panel"
                 }
                 onClick={() => setMobileSheetExpanded((v) => !v)}
-                className="md:hidden flex justify-center pt-3 pb-1.5 w-full"
+                className="md:hidden flex justify-center pt-2.5 pb-1 w-full"
               >
                 <span className="w-10 h-1 rounded-full bg-[var(--dash-border-strong)]" />
               </button>
 
-              <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[var(--dash-border)] shrink-0">
-                <span className="text-[13.5px] font-semibold text-[var(--dash-ink)] truncate">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--dash-border)] shrink-0 bg-[var(--dash-surface)]">
+                <span className="text-[12.5px] font-semibold text-[var(--dash-ink)] truncate">
                   {mobileSheetTitle}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setMobileSheetExpanded((v) => !v)}
-                    className="md:hidden h-9 px-3 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-transform"
+                    className="md:hidden h-8 px-2.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)] text-[11px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
                   >
                     {mobileSheetExpanded ? "Compact" : "Expand"}
                   </button>
@@ -2171,7 +2302,7 @@ export default function OS2ThemeEditor({
                     type="button"
                     aria-label="Close panel"
                     onClick={() => openMobileSheet(null)}
-                    className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform]"
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform]"
                   >
                     <XIcon className="w-4 h-4" />
                   </button>
@@ -2195,30 +2326,93 @@ export default function OS2ThemeEditor({
         )}
       </div>
 
-      {/* ── NATIVE MOBILE & TABLET MODULAR 6-TOOL DOCK ── */}
+      {/* ── SOLID MOBILE & TABLET 5-TAB THUMB DOCK ── */}
       <nav
         aria-label="Builder tools"
-        className="lg:hidden flex-none shrink-0 bg-[var(--dash-surface)]/95 backdrop-blur-md border-t border-[var(--dash-border)] shadow-[0_-4px_16px_rgba(15,14,13,0.06)] pb-[env(safe-area-inset-bottom)] z-40"
+        className="lg:hidden flex-none shrink-0 bg-[var(--dash-surface)] border-t border-[var(--dash-border-strong)] pb-[env(safe-area-inset-bottom)] z-40"
       >
-        <div className="grid grid-cols-6">
-          {TOOL_RAIL_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = mobileSheet === id;
+        <div className="grid grid-cols-5">
+          {(
+            [
+              {
+                id: "sections",
+                label: "Sections",
+                icon: LayersIcon,
+                active:
+                  mobileSheet === "sections" ||
+                  mobileSheet === "elements" ||
+                  mobileSheet === "text",
+                onClick: () =>
+                  openMobileSheet(mobileSheet === "sections" ? null : "sections"),
+              },
+              {
+                id: "inspector",
+                label: "Edit",
+                icon: EditIcon,
+                active: mobileSheet === "inspector",
+                badge: hasSelection,
+                onClick: () =>
+                  openMobileSheet(
+                    mobileSheet === "inspector" ? null : "inspector",
+                  ),
+              },
+              {
+                id: "add",
+                label: "Add",
+                icon: PlusIcon,
+                active: insertTarget !== null,
+                accent: true,
+                onClick: () => {
+                  openMobileSheet(null);
+                  setInsertTarget({ scope: "page" });
+                },
+              },
+              {
+                id: "media",
+                label: "Media",
+                icon: ImageIcon,
+                active: mobileSheet === "media",
+                onClick: () =>
+                  openMobileSheet(mobileSheet === "media" ? null : "media"),
+              },
+              {
+                id: "theme",
+                label: "Theme",
+                icon: PaletteIcon,
+                active: mobileSheet === "theme",
+                onClick: () =>
+                  openMobileSheet(mobileSheet === "theme" ? null : "theme"),
+              },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
             return (
               <button
-                key={id}
+                key={item.id}
                 type="button"
-                onClick={() => openMobileSheet(active ? null : id)}
-                className={`relative min-h-[56px] py-1.5 flex flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-[0.96] transition-[color,transform] duration-150 ${
-                  active
-                    ? "text-[var(--dash-brand)]"
+                onClick={item.onClick}
+                className={`relative min-h-[54px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium active:scale-[0.96] transition-[color,transform] duration-150 ${
+                  item.active
+                    ? "text-[var(--dash-brand)] font-semibold"
                     : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
-                {active && (
-                  <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[var(--dash-brand)]" />
+                {item.active && (
+                  <span className="absolute top-0 w-7 h-[2.5px] rounded-b-full bg-[var(--dash-brand)]" />
                 )}
-                <Icon className="w-[18px] h-[18px]" />
-                <span>{label}</span>
+                <span
+                  className={`relative w-10 h-6 rounded-full inline-flex items-center justify-center transition-colors ${
+                    "accent" in item && item.accent
+                      ? "bg-[var(--dash-brand)] text-white"
+                      : "text-current"
+                  }`}
+                >
+                  <Icon className="w-[16px] h-[16px]" />
+                  {"badge" in item && item.badge && !item.active && (
+                    <span className="absolute top-0.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--dash-brand)]" />
+                  )}
+                </span>
+                <span>{item.label}</span>
               </button>
             );
           })}
@@ -2237,27 +2431,32 @@ export default function OS2ThemeEditor({
 
       {/* Create Custom Page Modal */}
       {customPageModalOpen && (
-        <div
-          className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setCustomPageModalOpen(false)}
-        >
+        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => setCustomPageModalOpen(false)}
+          />
           <form
             onSubmit={handleCreateCustomPage}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-4 shadow-xl"
+            className="relative z-10 w-full max-w-md rounded-t-[18px] sm:rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-3.5 shadow-xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[15px] font-semibold">Create Custom Page</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[14px] font-semibold text-[var(--dash-ink)]">
+                Create Custom Page
+              </h3>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setCustomPageModalOpen(false)}
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
               >
                 <XIcon className="w-4 h-4" />
               </button>
             </div>
             <label className="block space-y-1">
-              <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
                 Page Title
               </span>
               <input
@@ -2285,11 +2484,11 @@ export default function OS2ThemeEditor({
                   }
                 }}
                 placeholder="Lookbook"
-                className="w-full h-10 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[13px] outline-none focus:border-[var(--dash-brand)]"
+                className="w-full h-10 sm:h-9 px-3 rounded-[9px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] sm:text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+              <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
                 URL Slug (/pages/...)
               </span>
               <input
@@ -2303,21 +2502,21 @@ export default function OS2ThemeEditor({
                   )
                 }
                 placeholder="lookbook"
-                className="w-full h-10 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[13px] font-mono outline-none focus:border-[var(--dash-brand)]"
+                className="w-full h-10 sm:h-9 px-3 rounded-[9px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] sm:text-[12.5px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
               />
             </label>
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setCustomPageModalOpen(false)}
-                className="h-9 px-4 rounded-full border border-[var(--dash-border)] text-[12.5px] font-medium cursor-pointer"
+                className="h-9 px-4 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12px] font-medium text-[var(--dash-ink)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creatingPage}
-                className="h-9 px-4 rounded-full bg-[var(--dash-brand)] text-white text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                className="h-9 px-4 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 {creatingPage ? "Creating…" : "Create Page"}
               </button>
@@ -2342,25 +2541,45 @@ export default function OS2ThemeEditor({
         icon={<RocketIcon className="w-5 h-5" />}
       />
 
+      {/* Reset to Factory Defaults Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={resetConfirmOpen}
+        onClose={() => {
+          if (!resetting) setResetConfirmOpen(false);
+        }}
+        onConfirm={handleConfirmReset}
+        title="Reset template to defaults?"
+        description="This restores all theme settings, colors, fonts, navigation, and sections across every page back to the template's factory defaults. A backup snapshot is automatically saved in Version History so you can undo this later."
+        confirmText="Reset template"
+        cancelText="Cancel"
+        confirmVariant="danger"
+        isLoading={resetting}
+        icon={<RefreshCwIcon className="w-5 h-5" />}
+      />
+
       {/* Pro Upgrade Required Modal */}
       {upgradeModalOpen && (
-        <div
-          className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setUpgradeModalOpen(false)}
-        >
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => setUpgradeModalOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-6 space-y-4 text-center shadow-xl"
+            className="relative z-10 w-full max-w-md rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] p-5 sm:p-6 space-y-4 text-center shadow-xl"
           >
-            <div className="w-11 h-11 mx-auto rounded-full bg-[#0F0E0D] text-white flex items-center justify-center">
+            <div className="w-11 h-11 mx-auto rounded-full bg-[var(--dash-brand)] text-white flex items-center justify-center">
               <LockIcon className="w-5 h-5" />
             </div>
             <div className="space-y-1.5">
               <p className="dash-overline">Pro Theme</p>
-              <h3 className="text-[17px] font-semibold">
+              <h3 className="text-[16px] font-semibold text-[var(--dash-ink)]">
                 Upgrade to publish {themeName}
               </h3>
-              <p className="text-[13px] text-[var(--dash-ink-secondary)] leading-relaxed">
+              <p className="text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
                 Your draft customizations are safely saved and previewable.
                 Upgrade to a Grow or Pro plan to publish this Pro theme live.
               </p>
@@ -2368,14 +2587,14 @@ export default function OS2ThemeEditor({
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
               <Link
                 href="/dashboard/subscription"
-                className="h-10 px-5 rounded-full bg-[var(--dash-brand)] text-white text-[13px] font-semibold inline-flex items-center justify-center"
+                className="h-10 px-5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12.5px] font-semibold inline-flex items-center justify-center"
               >
                 View Plans &amp; Upgrade
               </Link>
               <button
                 type="button"
                 onClick={() => setUpgradeModalOpen(false)}
-                className="h-10 px-5 rounded-full border border-[var(--dash-border)] text-[13px] font-medium cursor-pointer"
+                className="h-10 px-5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12.5px] font-medium text-[var(--dash-ink)] cursor-pointer"
               >
                 Keep Editing Draft
               </button>

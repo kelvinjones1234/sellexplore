@@ -242,6 +242,8 @@ interface BuilderState {
   setGridSize: (size: 4 | 8 | 16) => void;
   canvasVisualScale: number;
   setCanvasVisualScale: (scale: number) => void;
+  pendingIconPickerId: string | null;
+  requestOpenIconPicker: (id: string | null) => void;
 
   // --- Section Sidebar Controls ---
   selectedSectionId: string | null;
@@ -680,6 +682,9 @@ export const useBuilderStore = create<BuilderState>()(
       canvasVisualScale: 1,
       setCanvasVisualScale: (scale) =>
         set({ canvasVisualScale: scale }, false, "setCanvasVisualScale"),
+      pendingIconPickerId: null,
+      requestOpenIconPicker: (id) =>
+        set({ pendingIconPickerId: id }, false, "requestOpenIconPicker"),
 
       // --- Section Initial State ---
       selectedSectionId: null,
@@ -2371,6 +2376,7 @@ export const useBuilderStore = create<BuilderState>()(
           themeStatus,
           selectedScope,
           selectedOS2Block,
+          pendingIconPickerId,
           ...rest
         } = state;
         return rest;

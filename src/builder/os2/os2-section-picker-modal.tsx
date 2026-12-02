@@ -76,55 +76,64 @@ export default function OS2SectionPickerModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div
-        className="w-full max-w-lg rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-xl overflow-hidden flex flex-col max-h-[82vh]"
+        aria-hidden="true"
+        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add section"
+        className="relative z-10 w-full max-w-lg rounded-t-[18px] sm:rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[80vh] pb-[env(safe-area-inset-bottom)] sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[var(--dash-border)] flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[15px] font-semibold text-[var(--dash-ink)]">
-              Add section to{" "}
-              {scope === "header"
-                ? "Header"
-                : scope === "footer"
-                  ? "Footer"
-                  : activePage?.title ?? "Template"}
-            </h2>
-            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
-              Repeatable OS 2.0 sections can be placed in any order.
-            </p>
+        {/* Sticky Header + Search */}
+        <div className="sticky top-0 z-10 bg-[var(--dash-surface)] border-b border-[var(--dash-border)]">
+          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-[var(--dash-border)]">
+            <div className="min-w-0">
+              <h2 className="text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+                Add section to{" "}
+                {scope === "header"
+                  ? "Header"
+                  : scope === "footer"
+                    ? "Footer"
+                    : activePage?.title ?? "Template"}
+              </h2>
+              <p className="text-[11px] text-[var(--dash-ink-tertiary)] truncate">
+                Tap a section to insert it in place.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-9 h-9 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+            >
+              <XIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
+
+          <div className="px-4 py-2.5 bg-[var(--dash-surface-subtle)]">
+            <div className="flex items-center gap-2 h-10 sm:h-8 px-2.5 rounded-[9px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] focus-within:border-[var(--dash-brand)]">
+              <SearchIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0" />
+              <input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search sections…"
+                aria-label="Search sections"
+                className="w-full bg-[var(--dash-surface)] text-[16px] sm:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] outline-none"
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="px-5 py-3 border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
-          <div className="flex items-center gap-2 h-9 px-3 rounded-xl bg-[var(--dash-surface)] border border-[var(--dash-border)]">
-            <SearchIcon className="w-4 h-4 text-[var(--dash-ink-muted)] shrink-0" />
-            <input
-              type="search"
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search sections..."
-              className="w-full bg-transparent text-[13px] text-[var(--dash-ink)] outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="p-4 overflow-y-auto space-y-2">
+        <div className="p-3 overflow-y-auto space-y-1.5">
           {eligibleSections.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[var(--dash-ink-tertiary)]">
+            <p className="py-8 text-center text-[12px] text-[var(--dash-ink-tertiary)]">
               No eligible sections match your search.
             </p>
           ) : (
@@ -133,24 +142,26 @@ export default function OS2SectionPickerModal({
                 key={schema.type}
                 type="button"
                 onClick={() => handleAdd(schema)}
-                className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/30 text-left active:scale-[0.99] transition-[border-color,background-color,transform] duration-150 cursor-pointer"
+                className="group w-full flex items-center justify-between gap-2.5 p-2.5 rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-left active:scale-[0.99] transition-[border-color,background-color,transform] duration-150 cursor-pointer"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-medium text-[var(--dash-ink)]">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[12px] font-medium text-[var(--dash-ink)]">
                       {schema.name}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-medium text-[var(--dash-ink-tertiary)]">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[9.5px] font-semibold uppercase tracking-[0.03em] text-[var(--dash-ink-secondary)] tabular-nums">
                       {schema.category}
                     </span>
                   </div>
                   {schema.description && (
-                    <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] mt-0.5 line-clamp-2">
+                    <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-0.5 line-clamp-2 leading-snug">
                       {schema.description}
                     </p>
                   )}
                 </div>
-                <PlusIcon className="w-4 h-4 text-[var(--dash-brand)] shrink-0" />
+                <span className="w-7 h-7 rounded-full bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] group-hover:bg-[var(--dash-brand)] group-hover:text-white inline-flex items-center justify-center shrink-0 transition-colors">
+                  <PlusIcon className="w-3.5 h-3.5" />
+                </span>
               </button>
             ))
           )}

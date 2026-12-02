@@ -69,15 +69,15 @@ export default function CanvasSectionWrapper({
       <div
         data-section-id={sectionId}
         onClick={handleSelect}
-        className={`relative w-full py-3 px-4 border-y border-dashed flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+        className={`relative w-full py-2.5 px-3 border-y border-dashed flex items-center justify-between gap-2 cursor-pointer transition-colors ${
           isSelected
-            ? "border-[#BC5633] bg-[#faf0ec]"
-            : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)]"
+            ? "border-[#BC5633] bg-[#ECEFF1]"
+            : "border-[#DDDDDD] bg-[#F8F9FA]"
         }`}
       >
-        <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--dash-ink-tertiary)]">
-          <EyeOffIcon className="w-4 h-4" strokeWidth={1.6} />
-          <span>{displayLabel} (hidden)</span>
+        <div className="flex items-center gap-2 min-w-0 text-[12px] font-medium text-[#6E6A68]">
+          <EyeOffIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+          <span className="truncate">{displayLabel} (hidden)</span>
         </div>
         <button
           type="button"
@@ -85,9 +85,9 @@ export default function CanvasSectionWrapper({
             e.stopPropagation();
             toggleSectionHidden(sectionId);
           }}
-          className="px-3 py-1 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[12px] font-medium text-[var(--dash-ink)] hover:border-[#BC5633] hover:text-[#BC5633] inline-flex items-center gap-1.5 transition-colors"
+          className="h-7 px-2.5 rounded-full bg-white border border-[#DDDDDD] text-[11px] font-medium text-[#0F0E0D] hover:border-[#BC5633] hover:text-[#BC5633] inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
         >
-          <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+          <EyeIcon className="w-3 h-3" strokeWidth={1.6} />
           <span>Show section</span>
         </button>
       </div>
@@ -114,7 +114,7 @@ export default function CanvasSectionWrapper({
           style={{
             boxShadow: isSelected
               ? `inset 0 0 0 ${Math.max(1.5, 2 * invScale)}px #BC5633`
-              : `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px rgba(188, 86, 51, 0.45)`,
+              : `inset 0 0 0 ${Math.max(1, 1.5 * invScale)}px #6E6A68`,
           }}
         />
       )}
@@ -123,7 +123,11 @@ export default function CanvasSectionWrapper({
       {showChrome && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm"
+          className={`absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full border px-2.5 py-1 shadow-md ${
+            isSelected
+              ? "bg-[#BC5633] border-[#9E4526] text-white"
+              : "bg-[#0F0E0D] border-[#332F2D] text-white"
+          }`}
           style={{ transform: `scale(${invScale})` }}
         >
           <span className="text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap">
@@ -131,14 +135,20 @@ export default function CanvasSectionWrapper({
           </span>
 
           {canReorder && (
-            <div className="flex items-center gap-0.5 ml-1 pl-1 border-l border-white/20">
+            <div
+              className={`flex items-center gap-0.5 ml-1 pl-1 border-l ${
+                isSelected ? "border-[#9E4526]" : "border-[#332F2D]"
+              }`}
+            >
               <button
                 type="button"
                 disabled={index <= 0}
                 onClick={() => moveSection(pageId, index, index - 1)}
                 aria-label={`Move ${displayLabel} up`}
                 title="Move section up"
-                className="p-1.5 sm:p-0.5 rounded hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-[0.96] transition-[background-color,transform]"
+                className={`p-1.5 sm:p-0.5 rounded disabled:opacity-35 cursor-pointer active:scale-[0.96] transition-[background-color,transform] ${
+                  isSelected ? "hover:bg-[#9E4526]" : "hover:bg-[#332F2D]"
+                }`}
               >
                 <ChevronDownIcon className="w-3 h-3 rotate-180" strokeWidth={2} />
               </button>
@@ -148,7 +158,9 @@ export default function CanvasSectionWrapper({
                 onClick={() => moveSection(pageId, index, index + 1)}
                 aria-label={`Move ${displayLabel} down`}
                 title="Move section down"
-                className="p-1.5 sm:p-0.5 rounded hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-[0.96] transition-[background-color,transform]"
+                className={`p-1.5 sm:p-0.5 rounded disabled:opacity-35 cursor-pointer active:scale-[0.96] transition-[background-color,transform] ${
+                  isSelected ? "hover:bg-[#9E4526]" : "hover:bg-[#332F2D]"
+                }`}
               >
                 <ChevronDownIcon className="w-3 h-3" strokeWidth={2} />
               </button>
@@ -160,7 +172,9 @@ export default function CanvasSectionWrapper({
             onClick={() => toggleSectionHidden(sectionId)}
             aria-label={`Hide ${displayLabel}`}
             title="Hide section"
-            className="p-1.5 sm:p-0.5 rounded hover:bg-white/15 ml-0.5 cursor-pointer active:scale-[0.96] transition-[background-color,transform]"
+            className={`p-1.5 sm:p-0.5 rounded ml-0.5 cursor-pointer active:scale-[0.96] transition-[background-color,transform] ${
+              isSelected ? "hover:bg-[#9E4526]" : "hover:bg-[#332F2D]"
+            }`}
           >
             <EyeOffIcon className="w-3 h-3" strokeWidth={1.8} />
           </button>

@@ -1,18 +1,24 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  MenuIcon,
-  SearchIcon,
-  ShoppingCartIcon,
-  XIcon,
-} from "@/src/components/icons";
+import { MenuIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import { useOptionalCart } from "@/src/context/cart-context";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import { useOptionalCartDrawer } from "@/src/storefront-core/cart-drawer-context";
+import {
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasIcon,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
-import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+import type {
+  OS2CanvasLayoutOverlay,
+  OS2Scope,
+  OS2SectionRenderProps,
+} from "@/src/templates/os2.types";
 
 interface NavItem {
   label: string;
@@ -20,26 +26,155 @@ interface NavItem {
   disabled?: boolean;
 }
 
+function EditableNavLink({
+  label,
+  index,
+  scope,
+  sectionId,
+  textColor,
+}: {
+  label: string;
+  index: number;
+  scope: OS2Scope;
+  sectionId: string;
+  textColor: string;
+}) {
+  const { onSelectTarget, onUpdateNavItem } = useOS2Editor();
+  const [isEditing, setIsEditing] = useState(false);
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!isEditing || !spanRef.current) return;
+    spanRef.current.textContent = label;
+    spanRef.current.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(spanRef.current);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }, [isEditing, label]);
+
+  const commit = (raw: string) => {
+    setIsEditing(false);
+    const trimmed = raw.replace(/\r?\n+/g, " ").trim();
+    if (!trimmed || trimmed === label) return;
+    onUpdateNavItem?.(index, { label: trimmed });
+  };
+
+  return (
+    <span
+      ref={spanRef}
+      contentEditable={isEditing}
+      suppressContentEditableWarning
+      data-os2-inline-editing={isEditing ? "true" : undefined}
+      title={
+        isEditing
+          ? undefined
+          : "Click to select navbar · Double-click to rename link"
+      }
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isEditing) {
+          onSelectTarget?.({ scope, sectionId });
+        }
+      }}
+      onDoubleClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onSelectTarget?.({ scope, sectionId });
+        setIsEditing(true);
+      }}
+      onBlur={(e) => {
+        if (isEditing) commit(e.currentTarget.textContent ?? "");
+      }}
+      onKeyDown={(e) => {
+        if (!isEditing) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (spanRef.current) spanRef.current.textContent = label;
+          setIsEditing(false);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.blur();
+        }
+      }}
+      style={{ color: textColor }}
+      className={`font-medium text-sm whitespace-nowrap select-none rounded-sm ${
+        isEditing
+          ? "outline-2 outline-dashed outline-[#BC5633] outline-offset-2 cursor-text select-text px-1"
+          : "cursor-pointer hover:text-[#BC5633]"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
 const Logo: React.FC<{
+  brandNodeId: string;
+  canvas?: OS2CanvasLayoutOverlay;
   storeName: string;
   logoUrl?: string;
+  brandDisplay: "auto" | "logo-and-text" | "text-only";
+  textColor: string;
   isBuilder?: boolean;
   storeSlug?: string;
-}> = ({ storeName, logoUrl, isBuilder = false, storeSlug }) => {
+}> = ({
+  brandNodeId,
+  canvas,
+  storeName,
+  logoUrl,
+  brandDisplay,
+  textColor,
+  isBuilder = false,
+  storeSlug,
+}) => {
   const resolveHref = useStorefrontHref(storeSlug);
-  const logoContent = logoUrl ? (
-    <img
-      src={logoUrl}
-      alt={`${storeName} Logo`}
-      className="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain"
-      onError={(e) => {
-        e.currentTarget.style.display = "none";
-      }}
-    />
-  ) : (
-    <span className="font-heading text-lg font-bold tracking-tight text-[var(--color-text-primary)]">
-      {storeName}
-    </span>
+  const showLogoImg = Boolean(logoUrl) && brandDisplay !== "text-only";
+  const showBrandText =
+    !logoUrl ||
+    brandDisplay === "logo-and-text" ||
+    brandDisplay === "text-only";
+
+  const logoContent = (
+    <>
+      {showLogoImg && logoUrl ? (
+        <img
+          src={logoUrl}
+          alt={`${storeName} Logo`}
+          className="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain shrink-0"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : null}
+      {showBrandText ? (
+        <OS2CanvasText
+          id={brandNodeId}
+          canvas={canvas}
+          as="span"
+          label="Brand Name"
+          defaultText={storeName}
+          display="inline-block"
+          resizable={false}
+          movable={false}
+          className="font-heading text-lg font-bold tracking-tight whitespace-nowrap"
+          style={{
+            display: "inline-block",
+            whiteSpace: "nowrap",
+            color: textColor,
+            fontFamily: "var(--font-heading, inherit)",
+            fontWeight: "700",
+          }}
+          defaults={{ fontWeight: "700" }}
+        />
+      ) : null}
+    </>
   );
 
   if (isBuilder) {
@@ -57,18 +192,32 @@ const Logo: React.FC<{
   );
 };
 
-const CartButton: React.FC<{ count?: number }> = ({ count = 0 }) => {
+const CartButton: React.FC<{
+  count?: number;
+  cartIconId: string;
+  canvas?: OS2CanvasLayoutOverlay;
+}> = ({ count = 0, cartIconId, canvas }) => {
   const cartDrawer = useOptionalCartDrawer();
   return (
     <button
       type="button"
       onClick={() => cartDrawer?.openCart()}
-      className="relative p-2 ml-1 rounded-lg hover:text-[var(--color-brand-primary)] text-[var(--color-text-secondary)] transition-colors cursor-pointer"
+      className="relative ml-1 rounded-lg inline-flex items-center justify-center hover:text-[var(--color-brand-primary)] transition-colors cursor-pointer"
       aria-label="Open cart"
     >
-      <ShoppingCartIcon className="w-5 h-5" />
+      <OS2CanvasIcon
+        id={cartIconId}
+        canvas={canvas}
+        defaultIcon="shopping-cart"
+        label="Cart Icon"
+        defaultSize={20}
+        defaultPadding={8}
+        defaultBorderRadius="8px"
+        movable={false}
+        resizable={false}
+      />
       {count > 0 && (
-        <span className="absolute -top-1 -right-1 w-4 h-4 bg-[var(--color-brand-secondary)] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[var(--color-brand-secondary)] text-white text-[10px] font-bold rounded-full flex items-center justify-center pointer-events-none">
           {count}
         </span>
       )}
@@ -80,8 +229,19 @@ const MobileNavbar: React.FC<{
   isOpen: boolean;
   toggleMenu: () => void;
   navItems: NavItem[];
+  backgroundColor: string;
+  textColor: string;
+  borderColor: string;
   storeSlug?: string;
-}> = ({ isOpen, toggleMenu, navItems, storeSlug }) => {
+}> = ({
+  isOpen,
+  toggleMenu,
+  navItems,
+  backgroundColor,
+  textColor,
+  borderColor,
+  storeSlug,
+}) => {
   const resolveHref = useStorefrontHref(storeSlug);
   return (
     <div
@@ -94,27 +254,35 @@ const MobileNavbar: React.FC<{
         onClick={toggleMenu}
       />
       <div
-        className={`absolute top-0 right-0 h-full w-80 max-w-[85vw] bg-[var(--color-bg-surface)] border-l border-[var(--color-border-default)] shadow-2xl transform transition-transform duration-300 ${
+        style={{
+          backgroundColor,
+          color: textColor,
+          borderColor,
+        }}
+        className={`absolute top-0 right-0 h-full w-80 max-w-[85vw] border-l shadow-2xl transform transition-transform duration-300 ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full">
-          <div className="flex items-center justify-between pt-[1.6rem] pb-3 px-5 border-b border-[var(--color-border-strong)]">
-            <h2 className="text-sm text-[var(--color-text-secondary)] font-semibold">
-              Navigation
-            </h2>
+          <div
+            style={{ borderColor }}
+            className="flex items-center justify-between pt-[1.6rem] pb-3 px-5 border-b"
+          >
+            <h2 className="text-sm font-semibold opacity-80">Navigation</h2>
             <button
               type="button"
               onClick={toggleMenu}
-              className="p-1.5 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
+              style={{ borderColor }}
+              className="p-1.5 rounded-full border transition"
+              aria-label="Close navigation menu"
             >
-              <XIcon className="text-[var(--color-text-secondary)] w-[18px] h-[18px]" />
+              <XIcon className="w-[18px] h-[18px]" />
             </button>
           </div>
           <nav className="flex-1 px-5 py-8 overflow-y-auto">
             <ul className="space-y-5">
-              {navItems.map(({ label, href, disabled }) => (
-                <li key={href}>
+              {navItems.map(({ label, href, disabled }, idx) => (
+                <li key={`${href}-${idx}`}>
                   <Link
                     href={resolveHref(href)}
                     aria-disabled={disabled ? "true" : "false"}
@@ -122,7 +290,7 @@ const MobileNavbar: React.FC<{
                       if (disabled) e.preventDefault();
                       else toggleMenu();
                     }}
-                    className={`block font-semibold text-sm text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors ${
+                    className={`block font-semibold text-sm hover:text-[var(--color-brand-primary)] transition-colors ${
                       disabled ? "opacity-40 cursor-not-allowed" : ""
                     }`}
                   >
@@ -139,6 +307,9 @@ const MobileNavbar: React.FC<{
 };
 
 const Nav: React.FC<{
+  sectionId: string;
+  scope: OS2Scope;
+  canvas?: OS2CanvasLayoutOverlay;
   storeName: string;
   logoUrl?: string;
   toggleMobileMenu: () => void;
@@ -146,9 +317,20 @@ const Nav: React.FC<{
   setIsSearchOpen: (val: boolean) => void;
   navItems: NavItem[];
   cartCount: number;
+  navAlignment: "left" | "center" | "right";
+  brandDisplay: "auto" | "logo-and-text" | "text-only";
+  showSearch: boolean;
+  showCart: boolean;
+  showCta: boolean;
+  backgroundColor: string;
+  textColor: string;
+  borderRadius: string;
   isBuilder?: boolean;
   storeSlug?: string;
 }> = ({
+  sectionId,
+  scope,
+  canvas,
   storeName,
   logoUrl,
   toggleMobileMenu,
@@ -156,16 +338,36 @@ const Nav: React.FC<{
   setIsSearchOpen,
   navItems,
   cartCount,
+  navAlignment,
+  brandDisplay,
+  showSearch,
+  showCart,
+  showCta,
+  backgroundColor,
+  textColor,
+  borderRadius,
   isBuilder = false,
   storeSlug,
 }) => {
   const searchRef = useRef<HTMLDivElement>(null);
   const resolveHref = useStorefrontHref(storeSlug);
 
+  const brandNodeId = `${sectionId}-brand`;
+  const searchIconId = `${sectionId}-search-icon`;
+  const cartIconId = `${sectionId}-cart-icon`;
+  const ctaId = `${sectionId}-cta`;
+
+  const justifyNavClass =
+    navAlignment === "left"
+      ? "justify-start @lg:pl-8"
+      : navAlignment === "right"
+        ? "justify-end @lg:pr-8"
+        : "justify-center";
+
   return (
     <div
-      className="relative flex items-center justify-between w-full px-4 @sm:px-6"
-      style={{ height: "var(--navbar-height, 64px)" }}
+      className="relative flex items-center justify-between w-full px-4 @sm:px-6 gap-3"
+      style={{ height: "var(--navbar-height, 64px)", color: textColor }}
     >
       <div
         aria-hidden={isSearchOpen || undefined}
@@ -174,8 +376,12 @@ const Nav: React.FC<{
         }`}
       >
         <Logo
+          brandNodeId={brandNodeId}
+          canvas={canvas}
           storeName={storeName}
           logoUrl={logoUrl}
+          brandDisplay={brandDisplay}
+          textColor={textColor}
           isBuilder={isBuilder}
           storeSlug={storeSlug}
         />
@@ -183,23 +389,26 @@ const Nav: React.FC<{
 
       <nav
         aria-hidden={isSearchOpen || undefined}
-        className={`hidden @md:flex flex-1 text-[var(--color-text-secondary)] justify-center space-x-8 transition-opacity duration-150 ${
+        className={`hidden @md:flex flex-1 ${justifyNavClass} items-center space-x-8 transition-opacity duration-150 ${
           isSearchOpen ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
         {navItems.map(({ label, href }, idx) =>
           isBuilder ? (
-            <span
+            <EditableNavLink
               key={`${href}-${idx}`}
-              className="font-medium text-sm cursor-default select-none"
-            >
-              {label}
-            </span>
+              label={label}
+              index={idx}
+              scope={scope}
+              sectionId={sectionId}
+              textColor={textColor}
+            />
           ) : (
             <Link
               key={`${href}-${idx}`}
               href={resolveHref(href)}
-              className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors"
+              style={{ color: textColor }}
+              className="hover:text-[var(--color-brand-primary)] font-medium text-sm transition-colors whitespace-nowrap"
             >
               {label}
             </Link>
@@ -216,45 +425,131 @@ const Nav: React.FC<{
       >
         {isBuilder ? (
           <>
-            <span
-              aria-hidden="true"
-              className="p-2 rounded-lg text-[var(--color-text-secondary)] cursor-default select-none"
-            >
-              <SearchIcon className="w-5 h-5" />
-            </span>
+            {showSearch && (
+              <div className="inline-flex items-center">
+                <OS2CanvasIcon
+                  id={searchIconId}
+                  canvas={canvas}
+                  defaultIcon="search"
+                  label="Search Icon"
+                  defaultSize={20}
+                  defaultPadding={8}
+                  defaultBorderRadius="8px"
+                  movable={false}
+                  resizable={false}
+                />
+              </div>
+            )}
+
+            {showCart && (
+              <div className="ml-1 inline-flex items-center">
+                <OS2CanvasIcon
+                  id={cartIconId}
+                  canvas={canvas}
+                  defaultIcon="shopping-cart"
+                  label="Cart Icon"
+                  defaultSize={20}
+                  defaultPadding={8}
+                  defaultBorderRadius="8px"
+                  movable={false}
+                  resizable={false}
+                />
+              </div>
+            )}
+
+            {showCta && (
+              <div className="hidden @sm:inline-flex items-center ml-2">
+                <OS2CanvasButton
+                  id={ctaId}
+                  canvas={canvas}
+                  defaultText="Shop Now"
+                  defaultHref="/categories"
+                  storeSlug={storeSlug}
+                  defaultIconName="arrow-right"
+                  defaultIconSize={15}
+                  iconPosition="right"
+                  movable={false}
+                  resizable={false}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white shrink-0"
+                  style={{
+                    backgroundColor: "var(--color-brand-primary, #f97316)",
+                    color: "#ffffff",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "600",
+                  }}
+                />
+              </div>
+            )}
 
             <span
               aria-hidden="true"
-              className="relative p-2 ml-1 rounded-lg text-[var(--color-text-secondary)] cursor-default select-none"
-            >
-              <ShoppingCartIcon className="w-5 h-5" />
-            </span>
-
-            <span
-              aria-hidden="true"
-              className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] rounded-lg cursor-default select-none"
+              className="@md:hidden ml-1 p-2 rounded-lg cursor-default select-none"
+              style={{ color: textColor }}
             >
               <MenuIcon className="w-5 h-5" />
             </span>
           </>
         ) : (
           <>
-            <button
-              type="button"
-              aria-label="Open search"
-              onClick={() => setIsSearchOpen(true)}
-              className="p-2 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] transition-colors"
-            >
-              <SearchIcon className="w-5 h-5" />
-            </button>
+            {showSearch && (
+              <button
+                type="button"
+                aria-label="Open search"
+                onClick={() => setIsSearchOpen(true)}
+                className="rounded-lg inline-flex items-center justify-center hover:text-[var(--color-brand-primary)] transition-colors cursor-pointer"
+              >
+                <OS2CanvasIcon
+                  id={searchIconId}
+                  canvas={canvas}
+                  defaultIcon="search"
+                  label="Search Icon"
+                  defaultSize={20}
+                  defaultPadding={8}
+                  defaultBorderRadius="8px"
+                  movable={false}
+                  resizable={false}
+                />
+              </button>
+            )}
 
-            <CartButton count={cartCount} />
+            {showCart && (
+              <CartButton
+                count={cartCount}
+                cartIconId={cartIconId}
+                canvas={canvas}
+              />
+            )}
+
+            {showCta && (
+              <div className="hidden @sm:inline-flex items-center ml-2">
+                <OS2CanvasButton
+                  id={ctaId}
+                  canvas={canvas}
+                  defaultText="Shop Now"
+                  defaultHref="/categories"
+                  storeSlug={storeSlug}
+                  defaultIconName="arrow-right"
+                  defaultIconSize={15}
+                  iconPosition="right"
+                  movable={false}
+                  resizable={false}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white shrink-0"
+                  style={{
+                    backgroundColor: "var(--color-brand-primary, #f97316)",
+                    color: "#ffffff",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "600",
+                  }}
+                />
+              </div>
+            )}
 
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={toggleMobileMenu}
-              className="@md:hidden ml-1 p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
+              style={{ color: textColor }}
+              className="@md:hidden ml-1 p-2 hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
@@ -262,13 +557,14 @@ const Nav: React.FC<{
         )}
       </div>
 
-      {!isBuilder && isSearchOpen && (
+      {!isBuilder && showSearch && isSearchOpen && (
         <div
           ref={searchRef}
-          className="absolute inset-0 z-50 flex items-center bg-white rounded-full px-4 @sm:px-6"
+          style={{ backgroundColor, color: textColor, borderRadius }}
+          className="absolute inset-0 z-50 flex items-center px-4 @sm:px-6"
         >
           <div className="flex items-center w-full gap-2">
-            <SearchIcon className="text-[var(--color-text-muted)] shrink-0 w-[18px] h-[18px]" />
+            <SearchIcon className="opacity-60 shrink-0 w-[18px] h-[18px]" />
             <input
               type="text"
               placeholder="Search products..."
@@ -280,14 +576,15 @@ const Nav: React.FC<{
                 }
               }}
               onBlur={() => setTimeout(() => setIsSearchOpen(false), 150)}
-              className="w-full bg-transparent border-none outline-none text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] py-2"
+              style={{ color: textColor }}
+              className="w-full bg-transparent border-none outline-none text-sm placeholder:opacity-55 py-2"
             />
             <button
               type="button"
               aria-label="Close search"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setIsSearchOpen(false)}
-              className="p-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+              className="p-1.5 rounded-full opacity-75 hover:opacity-100 transition-opacity"
             >
               <XIcon className="w-[18px] h-[18px]" />
             </button>
@@ -301,6 +598,8 @@ const Nav: React.FC<{
 export function HeaderNavbarSection({
   sectionId,
   scope,
+  settings,
+  canvas,
   storeData,
   storeSlug,
   navigation,
@@ -309,8 +608,49 @@ export function HeaderNavbarSection({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const cartCtx = useOptionalCart();
-  const { selectedTarget, hoveredTarget, onSelectTarget, onHoverTarget } =
-    useOS2Editor();
+  const {
+    selectedTarget,
+    hoveredTarget,
+    canvasVisualScale = 1,
+    onSelectTarget,
+    onHoverTarget,
+  } = useOS2Editor();
+
+  const barStyle = settings.barStyle === "full" ? "full" : "floating";
+  const backgroundColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "#ffffff";
+  const textColor =
+    typeof settings.textColor === "string" && settings.textColor
+      ? settings.textColor
+      : "#1f2937";
+  const borderColor =
+    typeof settings.borderColor === "string" && settings.borderColor
+      ? settings.borderColor
+      : "#e5e7eb";
+  const borderWidth =
+    typeof settings.borderWidth === "string" && settings.borderWidth
+      ? settings.borderWidth
+      : "1px";
+  const borderRadius =
+    barStyle === "full"
+      ? "0px"
+      : typeof settings.borderRadius === "string" && settings.borderRadius
+        ? settings.borderRadius
+        : "9999px";
+  const navAlignment =
+    settings.navAlignment === "left" || settings.navAlignment === "right"
+      ? settings.navAlignment
+      : "center";
+  const brandDisplay =
+    settings.brandDisplay === "logo-and-text" ||
+    settings.brandDisplay === "text-only"
+      ? settings.brandDisplay
+      : "auto";
+  const showSearch = settings.showSearch !== false;
+  const showCart = settings.showCart !== false;
+  const showCta = settings.showCta === true;
 
   const cartCount = isDesignMode ? 0 : (cartCtx?.getCartItemCount() ?? 0);
   const storeName = storeData.store_name || "My Store";
@@ -332,17 +672,23 @@ export function HeaderNavbarSection({
     isDesignMode &&
     hoveredTarget?.scope === scope &&
     hoveredTarget?.sectionId === sectionId;
+  const invScale =
+    1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
 
   const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev);
+  const layout = canvasToLayoutShape(canvas);
 
   return (
     <>
       <div
-        className="fixed left-0 w-full z-50 flex justify-center px-4 @md:px-8 pointer-events-none @container"
+        className={`fixed left-0 w-full z-50 flex justify-center pointer-events-none @container ${
+          barStyle === "floating" ? "px-4 @md:px-8" : "px-0"
+        }`}
         style={{ top: "var(--preview-banner-height, 0px)" }}
       >
         <header
           data-section-id={sectionId}
+          data-os2-section={`${scope}:${sectionId}`}
           onMouseEnter={
             isDesignMode ? () => onHoverTarget?.({ scope, sectionId }) : undefined
           }
@@ -357,17 +703,60 @@ export function HeaderNavbarSection({
                 }
               : undefined
           }
-          className={`w-full mt-4 @md:mt-6 bg-white backdrop-blur-md border border-[#e5e7eb] rounded-full overflow-hidden max-w-[var(--layout-frame-width)] transition-[box-shadow] shadow-sm pointer-events-auto ${
+          style={{
+            backgroundColor,
+            color: textColor,
+            borderRadius,
+            ...(barStyle === "full"
+              ? {
+                  borderTop: "none",
+                  borderLeft: "none",
+                  borderRight: "none",
+                  borderBottom:
+                    borderWidth !== "0px"
+                      ? `${borderWidth} solid ${borderColor}`
+                      : "none",
+                }
+              : borderWidth !== "0px"
+                ? { border: `${borderWidth} solid ${borderColor}` }
+                : { border: "none" }),
+          }}
+          className={`relative w-full ${
+            barStyle === "floating"
+              ? "mt-4 @md:mt-6 max-w-[var(--layout-frame-width)] shadow-sm"
+              : "mt-0 max-w-none shadow-xs"
+          } ${isDesignMode ? "overflow-visible" : "overflow-hidden"} transition-[box-shadow] pointer-events-auto ${
             isDesignMode
               ? isSelected
                 ? "ring-2 ring-[#BC5633] ring-inset cursor-pointer"
                 : isHovered
-                  ? "ring-1 ring-[#BC5633]/60 ring-inset cursor-pointer"
-                  : "hover:ring-1 hover:ring-[#BC5633]/60 cursor-pointer"
+                  ? "ring-1 ring-[#332F2D] ring-inset cursor-pointer"
+                  : "hover:ring-1 hover:ring-[#332F2D] cursor-pointer"
               : ""
           }`}
         >
+          {isDesignMode && (isSelected || isHovered) && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{ transform: `scale(${invScale})` }}
+              className={`absolute ${
+                barStyle === "floating" ? "-top-3 left-5" : "top-2 left-2"
+              } z-40 origin-top-left inline-flex items-center gap-1 rounded-full text-white px-2 py-0.5 shadow-sm border pointer-events-none ${
+                isSelected
+                  ? "bg-[#BC5633] border-[#A34828]"
+                  : "bg-[#0F0E0D] border-[#332F2D]"
+              }`}
+            >
+              <span className="text-[10.5px] font-semibold tracking-[-0.01em] whitespace-nowrap">
+                Navigation Bar
+              </span>
+            </div>
+          )}
+
           <Nav
+            sectionId={sectionId}
+            scope={scope}
+            canvas={canvas}
             storeName={storeName}
             logoUrl={logoUrl}
             toggleMobileMenu={toggleMobileMenu}
@@ -375,18 +764,40 @@ export function HeaderNavbarSection({
             setIsSearchOpen={setIsSearchOpen}
             navItems={navItems}
             cartCount={cartCount}
+            navAlignment={navAlignment}
+            brandDisplay={brandDisplay}
+            showSearch={showSearch}
+            showCart={showCart}
+            showCta={showCta}
+            backgroundColor={backgroundColor}
+            textColor={textColor}
+            borderRadius={borderRadius}
             isBuilder={isDesignMode}
             storeSlug={storeSlug}
           />
         </header>
       </div>
       {!isDesignMode && (
-        <MobileNavbar
-          isOpen={isMobileMenuOpen}
-          toggleMenu={toggleMobileMenu}
-          navItems={navItems}
-          storeSlug={storeSlug}
-        />
+        <>
+          <MobileNavbar
+            isOpen={isMobileMenuOpen}
+            toggleMenu={toggleMobileMenu}
+            navItems={navItems}
+            backgroundColor={backgroundColor}
+            textColor={textColor}
+            borderColor={borderColor}
+            storeSlug={storeSlug}
+          />
+          <MobileLayoutStyles
+            layout={layout}
+            ids={[
+              `${sectionId}-brand`,
+              `${sectionId}-search-icon`,
+              `${sectionId}-cart-icon`,
+              `${sectionId}-cta`,
+            ]}
+          />
+        </>
       )}
     </>
   );

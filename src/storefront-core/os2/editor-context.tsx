@@ -31,6 +31,7 @@ export interface OS2CanvasButtonDesignProps {
   defaultText: string;
   supportsLink?: boolean;
   defaultIconName?: string;
+  defaultIconSize?: number;
   icon?: React.ReactNode;
   iconPosition?: "left" | "right";
   label?: string;
@@ -130,6 +131,11 @@ export interface OS2EditorContextValue {
     blockId?: string,
   ) => void;
   onNavigateInEditor?: (href: string) => void;
+  onUpdateNavItem?: (
+    index: number,
+    patch: { label?: string; href?: string },
+  ) => void;
+  onRequestOpenIconPicker?: (targetKey: string) => void;
 }
 
 const DEFAULT_CONTEXT: OS2EditorContextValue = {

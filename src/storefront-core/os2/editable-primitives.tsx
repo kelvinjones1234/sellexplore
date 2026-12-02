@@ -21,6 +21,13 @@ export function resolveBlockStyleCss(
     css.backgroundColor = blockStyle.backgroundColor;
   }
   if (blockStyle.borderColor) css.borderColor = blockStyle.borderColor;
+  if (blockStyle.borderWidth) {
+    css.borderWidth = blockStyle.borderWidth;
+    css.borderStyle = blockStyle.borderWidth !== "0px" ? "solid" : "none";
+  } else if (blockStyle.borderColor) {
+    css.borderWidth = "1px";
+    css.borderStyle = "solid";
+  }
   if (blockStyle.fontFamily) css.fontFamily = blockStyle.fontFamily;
   if (typeof blockStyle.fontSize === "number" && blockStyle.fontSize > 0) {
     css.fontSize = `${blockStyle.fontSize}px`;
@@ -204,6 +211,8 @@ interface OS2EditableButtonProps {
   sectionId: string;
   blockId?: string;
   labelSettingKey?: string;
+  defaultIconName?: string;
+  defaultIconSize?: number;
   blockStyle?: OS2BlockStyle;
   className?: string;
   style?: React.CSSProperties;
@@ -216,6 +225,8 @@ export function OS2EditableButton({
   sectionId,
   blockId,
   labelSettingKey = "label",
+  defaultIconName,
+  defaultIconSize = 16,
   blockStyle,
   className = "",
   style,
@@ -226,6 +237,7 @@ export function OS2EditableButton({
     onSelectTarget,
     onUpdateBlockSetting,
     onUpdateSectionSetting,
+    onRequestOpenIconPicker,
   } = useOS2Editor();
   const [isEditing, setIsEditing] = useState(false);
   const labelRef = useRef<HTMLSpanElement | null>(null);
@@ -241,12 +253,52 @@ export function OS2EditableButton({
     ...resolveBlockStyleCss(blockStyle),
   };
 
-  const iconName = blockStyle?.iconName;
+  const effectiveIconName = blockStyle?.iconName ?? defaultIconName;
   const iconPos = blockStyle?.iconPosition === "right" ? "right" : "left";
+  const iconSize = blockStyle?.iconSize ?? defaultIconSize;
+  const iconColor = blockStyle?.iconColor;
+  const iconRotation = blockStyle?.iconRotation ?? 0;
 
-  const iconNode = iconName ? (
-    <RegistryIcon name={iconName} className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-  ) : null;
+  const iconGlyph =
+    effectiveIconName && effectiveIconName !== "none" ? (
+      <RegistryIcon
+        name={effectiveIconName}
+        fallback={defaultIconName || "none"}
+        className="shrink-0"
+        strokeWidth={1.8}
+        style={{
+          width: `${iconSize}px`,
+          height: `${iconSize}px`,
+          ...(iconColor ? { color: iconColor } : {}),
+          ...(iconRotation ? { transform: `rotate(${iconRotation}deg)` } : {}),
+        }}
+      />
+    ) : null;
+
+  const iconNode =
+    isDesignMode && iconGlyph ? (
+      <span
+        data-os2-button-icon="true"
+        title="Click to edit button icon"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onSelectTarget?.({
+            scope,
+            sectionId,
+            ...(blockId ? { blockId } : {}),
+          });
+          if (blockId) {
+            onRequestOpenIconPicker?.(`${scope}:${sectionId}:${blockId}`);
+          }
+        }}
+        className="inline-flex items-center justify-center rounded-[4px] p-0.5 -m-0.5 cursor-pointer hover:outline hover:outline-1 hover:outline-dashed hover:outline-current transition-[outline-color] duration-150"
+      >
+        {iconGlyph}
+      </span>
+    ) : (
+      iconGlyph
+    );
 
   if (!isDesignMode) {
     return (

@@ -31,9 +31,9 @@ export default function OS2ThemeSettingsPanel({
     .filter((group) => group.settings.length > 0);
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 pb-6">
       {presets.length > 0 && (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
             <p className="dash-overline">Style presets</p>
             <button
@@ -54,7 +54,7 @@ export default function OS2ThemeSettingsPanel({
               <span>Reset</span>
             </button>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {presets.map((preset) => {
               const pBg =
                 typeof preset.settingsData.backgroundColor === "string"
@@ -80,23 +80,29 @@ export default function OS2ThemeSettingsPanel({
                   key={preset.id}
                   type="button"
                   onClick={() => applyOS2ThemePreset(preset)}
-                  className={`w-full p-2.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-3 active:scale-[0.99] cursor-pointer ${
+                  className={`w-full p-2.5 rounded-[10px] border text-left transition-colors flex items-center justify-between gap-2.5 active:scale-[0.99] cursor-pointer ${
                     isCurrent
-                      ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)]/35"
-                      : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
+                      ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)]"
+                      : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)]"
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[12.5px] font-medium text-[var(--dash-ink)]">
+                      <span
+                        className={`text-[12px] truncate ${
+                          isCurrent
+                            ? "text-[var(--dash-ink)] font-semibold"
+                            : "text-[var(--dash-ink)] font-medium"
+                        }`}
+                      >
                         {preset.name}
                       </span>
                       {isCurrent && (
-                        <CheckIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" />
+                        <CheckIcon className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0" />
                       )}
                     </div>
                     {preset.description ? (
-                      <p className="text-[11px] text-[var(--dash-ink-tertiary)] truncate">
+                      <p className="text-[10.5px] truncate text-[var(--dash-ink-tertiary)]">
                         {preset.description}
                       </p>
                     ) : null}
@@ -105,7 +111,7 @@ export default function OS2ThemeSettingsPanel({
                     {[pBg, pText, pPrimary].map((hex, i) => (
                       <span
                         key={`${preset.id}-${i}`}
-                        className="w-4 h-4 rounded-full border border-black/15"
+                        className="w-4 h-4 rounded-full border border-[var(--dash-border-strong)]"
                         style={{ backgroundColor: hex }}
                       />
                     ))}
@@ -120,10 +126,10 @@ export default function OS2ThemeSettingsPanel({
       {filteredGroups.map((group) => (
         <div
           key={group.name}
-          className="pt-4 border-t border-[var(--dash-border)] space-y-3"
+          className="pt-3.5 border-t border-[var(--dash-border)] space-y-2.5"
         >
           <p className="dash-overline">{group.name}</p>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {group.settings.map((field) => {
               const current = settingsData[field.id] ?? field.default ?? "";
 
@@ -132,11 +138,11 @@ export default function OS2ThemeSettingsPanel({
                 return (
                   <label
                     key={field.id}
-                    className="flex items-center justify-between gap-2 text-[12px] text-[var(--dash-ink-secondary)]"
+                    className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--dash-ink-secondary)]"
                   >
-                    <span className="font-medium">{field.label}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono uppercase text-[var(--dash-ink-muted)]">
+                    <span className="font-medium truncate">{field.label}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10.5px] font-mono tabular-nums uppercase text-[var(--dash-ink-tertiary)]">
                         {hex}
                       </span>
                       <input
@@ -145,9 +151,34 @@ export default function OS2ThemeSettingsPanel({
                         onChange={(e) =>
                           updateOS2ThemeSetting(field.id, e.target.value)
                         }
-                        className="w-7 h-7 rounded-md border border-[var(--dash-border-strong)] bg-transparent cursor-pointer p-0"
+                        className="w-7 h-7 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] cursor-pointer p-0.5"
                       />
                     </div>
+                  </label>
+                );
+              }
+
+              if (field.type === "checkbox") {
+                return (
+                  <label
+                    key={field.id}
+                    className="flex items-center justify-between gap-3 py-1 cursor-pointer select-none"
+                  >
+                    <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                      {field.label}
+                    </span>
+                    <span className="relative inline-flex shrink-0 items-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(current)}
+                        onChange={(e) =>
+                          updateOS2ThemeSetting(field.id, e.target.checked)
+                        }
+                        className="peer sr-only"
+                      />
+                      <span className="w-9 h-5 rounded-full border border-[#C5CBD0] bg-[#D5D9DD] peer-checked:bg-[var(--dash-brand)] peer-checked:border-[var(--dash-brand)] transition-colors duration-150 block" />
+                      <span className="absolute left-0.5 w-4 h-4 rounded-full bg-white border border-[var(--dash-border-strong)] shadow-xs transition-transform duration-150 peer-checked:translate-x-4 peer-checked:border-white" />
+                    </span>
                   </label>
                 );
               }
@@ -155,7 +186,7 @@ export default function OS2ThemeSettingsPanel({
               if (field.type === "select" && field.options) {
                 return (
                   <label key={field.id} className="block space-y-1">
-                    <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                    <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
                       {field.label}
                     </span>
                     <select
@@ -163,7 +194,7 @@ export default function OS2ThemeSettingsPanel({
                       onChange={(e) =>
                         updateOS2ThemeSetting(field.id, e.target.value)
                       }
-                      className="w-full h-9 px-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                      className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
                     >
                       {field.options.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -177,7 +208,7 @@ export default function OS2ThemeSettingsPanel({
 
               return (
                 <label key={field.id} className="block space-y-1">
-                  <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
                     {field.label}
                   </span>
                   <input
@@ -186,7 +217,7 @@ export default function OS2ThemeSettingsPanel({
                     onChange={(e) =>
                       updateOS2ThemeSetting(field.id, e.target.value)
                     }
-                    className="w-full h-9 px-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                    className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
                   />
                 </label>
               );

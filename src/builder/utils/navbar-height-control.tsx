@@ -30,23 +30,23 @@ export default function NavbarHeightControl() {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Label + Touch-Friendly Stepper Pill */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+        <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
           Navbar height
         </span>
-        <div className="inline-flex items-center h-9 lg:h-7 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+        <div className="inline-flex items-center h-8 lg:h-7 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] overflow-hidden">
           <button
             type="button"
             onClick={() => setHeight(heightPx - STEP_PX)}
             disabled={heightPx <= NAVBAR_HEIGHT_MIN}
             aria-label="Decrease navbar height"
-            className="w-9 lg:w-7 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[color,transform] duration-150"
+            className="w-8 lg:w-7 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[color,transform] duration-150"
           >
-            <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+            <MinusIcon className="w-3 h-3" />
           </button>
-          <span className="px-2 min-w-[44px] text-center text-[11.5px] font-mono font-medium tabular-nums text-[var(--dash-ink)]">
+          <span className="px-2 min-w-[44px] text-center text-[11px] font-mono font-medium tabular-nums text-[var(--dash-ink)]">
             {heightPx}px
           </span>
           <button
@@ -54,16 +54,16 @@ export default function NavbarHeightControl() {
             onClick={() => setHeight(heightPx + STEP_PX)}
             disabled={heightPx >= NAVBAR_HEIGHT_MAX}
             aria-label="Increase navbar height"
-            className="w-9 lg:w-7 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[color,transform] duration-150"
+            className="w-8 lg:w-7 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[color,transform] duration-150"
           >
-            <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+            <PlusIcon className="w-3 h-3" />
           </button>
         </div>
       </div>
 
       {/* Range Slider + Bounds */}
       <div className="space-y-1">
-        <div className="min-h-[32px] flex items-center">
+        <div className="min-h-[28px] flex items-center">
           <input
             type="range"
             min={NAVBAR_HEIGHT_MIN}
@@ -72,7 +72,7 @@ export default function NavbarHeightControl() {
             value={heightPx}
             aria-label="Navbar height"
             onChange={(e) => setHeight(Number(e.target.value))}
-            className="w-full h-2 accent-[var(--dash-brand)] cursor-pointer"
+            className="w-full h-1.5 accent-[var(--dash-brand)] cursor-pointer"
           />
         </div>
         <div className="flex items-center justify-between text-[10px] tabular-nums text-[var(--dash-ink-muted)]">
@@ -82,7 +82,7 @@ export default function NavbarHeightControl() {
       </div>
 
       {/* Stacked 2-Line Preset Tiles */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         {HEIGHT_PRESETS.map((preset) => {
           const active = heightPx === preset.value;
           return (
@@ -91,19 +91,23 @@ export default function NavbarHeightControl() {
               type="button"
               aria-pressed={active}
               onClick={() => setHeight(preset.value)}
-              className={`min-h-[48px] lg:min-h-[44px] px-1.5 py-2 lg:py-1.5 rounded-[10px] border flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-1 ${
+              className={`min-h-[40px] lg:min-h-[34px] px-1.5 py-1.5 rounded-[8px] border flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-1 ${
                 active
-                  ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                  ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                   : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >
-              <span className="text-[12px] font-medium leading-tight tracking-[-0.01em] max-w-full truncate">
+              <span
+                className={`text-[11px] leading-tight tracking-[-0.01em] max-w-full truncate ${
+                  active ? "font-semibold" : "font-medium"
+                }`}
+              >
                 {preset.label}
               </span>
               <span
-                className={`text-[10.5px] font-normal tabular-nums leading-tight ${
+                className={`text-[10px] font-normal tabular-nums leading-tight ${
                   active
-                    ? "text-[var(--dash-brand)] opacity-85"
+                    ? "text-[var(--dash-ink-secondary)]"
                     : "text-[var(--dash-ink-tertiary)]"
                 }`}
               >

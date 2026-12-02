@@ -315,7 +315,21 @@ export function HeroBannerSection({
                         labelSettingKey="secondaryLabel"
                         className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-medium border border-current/20 hover:bg-black/5 active:scale-[0.96] transition-transform duration-150"
                         style={{
-                          borderRadius: "var(--brand-radius, 0.75rem)",
+                          borderRadius:
+                            block.style?.borderRadius ??
+                            "var(--brand-radius, 0.75rem)",
+                          ...(block.style?.borderWidth
+                            ? {
+                                borderWidth: block.style.borderWidth,
+                                borderStyle:
+                                  block.style.borderWidth !== "0px"
+                                    ? "solid"
+                                    : "none",
+                              }
+                            : {}),
+                          ...(block.style?.borderColor
+                            ? { borderColor: block.style.borderColor }
+                            : {}),
                         }}
                       />
                     ) : null}

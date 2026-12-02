@@ -21,6 +21,7 @@ import {
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
 import { isOS2Manifest } from "@/src/templates/template.types";
+import { DEFAULT_THEME_NAVIGATION } from "@/src/lib/os2-theme-defaults";
 
 const LEGACY_ROUTE_TO_PAGE_KEY: Record<string, string> = {
   "/": "home",
@@ -845,5 +846,109 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
   } catch (error) {
     console.error("[switchStoreTemplateDraftAction] Failed to switch template:", error);
     return { success: false, message: "Failed to switch template." };
+  }
+}
+
+export async function resetLegacyTemplateDraftAction(templateSlug: string) {
+  try {
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      return {
+        success: false,
+        message:
+          auth.code === "NO_STORE"
+            ? "You must create a store before resetting a template!"
+            : auth.error,
+      };
+    }
+
+    const realStoreId = auth.store.id;
+    await assertStoreNotSuspended(realStoreId);
+
+    const resolvedSlug =
+      templateSlug && isRegisteredTemplate(templateSlug)
+        ? templateSlug
+        : DEFAULT_TEMPLATE_ID;
+
+    const access = await canStoreUseTemplate(realStoreId, resolvedSlug);
+    if (!access.allowed) {
+      return {
+        success: false,
+        code: access.code,
+        requiresUpgrade: Boolean(access.requiresUpgrade),
+        upgradeUrl: access.upgradeUrl,
+        message: access.reason || "Template is not available.",
+      };
+    }
+
+    const manifest = getTemplateManifest(resolvedSlug);
+    const defaultBrand = { ...manifest.brandDefaults };
+    const defaultNav = DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item }));
+    const defaultLayout = {
+      pageSections: structuredClone(manifest.defaultSections),
+    };
+
+    await prisma.$transaction(async (tx) => {
+      const storeConfig = await tx.storeConfiguration.upsert({
+        where: { storeId: realStoreId },
+        update: {
+          draftTemplateId: resolvedSlug,
+          draftGlobalTemplate: asJson(defaultBrand),
+          draftNavigation: asJson(defaultNav),
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        },
+        create: {
+          storeId: realStoreId,
+          templateId: resolvedSlug,
+          draftTemplateId: resolvedSlug,
+          globalTemplate: asJson(defaultBrand),
+          draftGlobalTemplate: asJson(defaultBrand),
+          navigation: asJson(defaultNav),
+          draftNavigation: asJson(defaultNav),
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        },
+        select: { id: true },
+      });
+
+      const existingPages = await tx.storePage.findMany({
+        where: { storeConfigurationId: storeConfig.id },
+        select: { id: true, route: true },
+      });
+
+      const hasHome = existingPages.some((p) => p.route === "/");
+      if (!hasHome) {
+        await tx.storePage.create({
+          data: {
+            storeConfigurationId: storeConfig.id,
+            route: "/",
+            name: "Home",
+            layout: asJson({}),
+            draftLayout: asJson(defaultLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+      }
+
+      for (const page of existingPages) {
+        await tx.storePage.update({
+          where: { id: page.id },
+          data: {
+            draftLayout: asJson(defaultLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+      }
+    });
+
+    return {
+      success: true,
+      message: "Template draft reset to defaults.",
+    };
+  } catch (error) {
+    console.error("[resetLegacyTemplateDraftAction] Failed to reset template:", error);
+    return {
+      success: false,
+      message: "Failed to reset template draft.",
+    };
   }
 }

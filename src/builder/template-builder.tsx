@@ -33,6 +33,7 @@ import {
   PaletteIcon,
   PlusIcon,
   RedoIcon,
+  RefreshCwIcon,
   SaveIcon,
   SettingsIcon,
   SmartphoneIcon,
@@ -60,8 +61,11 @@ import type {
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import {
   getStoreDesignAction,
+  resetLegacyTemplateDraftAction,
   switchStoreTemplateDraftAction,
 } from "@/src/actions/template.actions";
+import { DEFAULT_THEME_NAVIGATION } from "@/src/lib/os2-theme-defaults";
+import ConfirmationModal from "@/src/components/confirmation-modal";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   BUILDER_CANVAS_SCALE,
@@ -216,6 +220,8 @@ export default function Templatebuilder({
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetTab | null>(null);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [prevMobileSheet, setPrevMobileSheet] = useState<MobileSheetTab | null>(
     null,
   );
@@ -528,6 +534,37 @@ export default function Templatebuilder({
       });
   }, [flushAutosave, showToast]);
 
+  const handleConfirmReset = async () => {
+    setResetting(true);
+    try {
+      const res = await resetLegacyTemplateDraftAction(activeTemplate);
+      if (!res.success) {
+        showToast("Reset failed", res.message, "error");
+        return;
+      }
+
+      const targetManifest = getTemplateManifest(activeTemplate);
+      const defaultNav = DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item }));
+      setInitialState(
+        { pageSections: structuredClone(targetManifest.defaultSections) },
+        { ...targetManifest.brandDefaults },
+        defaultNav,
+      );
+      setActiveBrandDefaults(targetManifest.brandDefaults);
+      setActivePage("home");
+      clearHistory();
+      setResetConfirmOpen(false);
+      setMobileSheet(null);
+      showToast(
+        "Template reset",
+        "Draft restored to default settings and sections.",
+        "success",
+      );
+    } finally {
+      setResetting(false);
+    }
+  };
+
   useBuilderShortcuts({
     onUndo: () => {
       if (pastStates.length > 0) undo();
@@ -665,19 +702,25 @@ export default function Templatebuilder({
               key={tpl.slug}
               type="button"
               onClick={() => handleSwitchTemplate(tpl.slug)}
-              className={`w-full text-left p-3 rounded-xl border active:scale-[0.98] transition-[border-color,background-color,transform] duration-150 ${
+              className={`w-full text-left p-3 rounded-xl border active:scale-[0.98] transition-[border-color,background-color,color,transform] duration-150 ${
                 isActive
-                  ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)]"
-                  : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)]"
+                  ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                  : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)]"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                <span
+                  className={`text-[12px] truncate ${
+                    isActive
+                      ? "text-[var(--dash-ink)] font-semibold"
+                      : "text-[var(--dash-ink)] font-medium"
+                  }`}
+                >
                   {tpl.name}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {tpl.locked ? (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-ink)] text-white text-[10px] font-semibold uppercase tracking-wide">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-[#332F2D] text-white text-[10px] font-semibold uppercase tracking-wide">
                       <LockIcon className="w-2.5 h-2.5" />
                       <span>Pro</span>
                     </span>
@@ -770,34 +813,34 @@ export default function Templatebuilder({
             <div className="pt-4 border-t border-[var(--dash-border)] space-y-4">
               <p className="dash-overline">Canvas &amp; Precision</p>
 
-              {/* Viewport Switcher */}
-              <div className="space-y-1.5">
+              {/* Viewport Switcher (Tablet & Desktop only) */}
+              <div className="hidden md:block space-y-1.5">
                 <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
                   Viewport Preview
                 </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]">
                   <button
                     type="button"
                     onClick={() => setDevice("mobile")}
-                    className={`h-11 lg:h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                    className={`h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                       device === "mobile"
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                        : "text-[var(--dash-ink-secondary)]"
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
-                    <SmartphoneIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                    <SmartphoneIcon className="w-3.5 h-3.5" />
                     <span>Mobile (375px)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDevice("desktop")}
-                    className={`h-11 lg:h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                    className={`h-8 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                       device === "desktop"
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                        : "text-[var(--dash-ink-secondary)]"
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
-                    <MonitorIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                    <MonitorIcon className="w-3.5 h-3.5" />
                     <span>Desktop</span>
                   </button>
                 </div>
@@ -821,10 +864,10 @@ export default function Templatebuilder({
                         key={String(preset)}
                         type="button"
                         onClick={() => setZoom(preset)}
-                        className={`h-11 lg:h-8 rounded-lg border text-[12px] lg:text-[11px] font-medium tabular-nums active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                        className={`h-10 lg:h-8 rounded-lg border text-[11.5px] lg:text-[11px] font-medium tabular-nums active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                           active
-                            ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                            : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
+                            ? "border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white"
+                            : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
                         }`}
                       >
                         {preset === "fit" ? "Fit" : `${preset}%`}
@@ -839,7 +882,7 @@ export default function Templatebuilder({
                 <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
                   Catalog Preview Data
                 </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]">
                   {(
                     [
                       { id: "live", label: "Live Store" },
@@ -850,10 +893,10 @@ export default function Templatebuilder({
                       key={opt.id}
                       type="button"
                       onClick={() => setPreviewDataMode(opt.id)}
-                      className={`h-11 lg:h-8 rounded-lg text-[12.5px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                      className={`h-10 lg:h-8 rounded-lg text-[12px] lg:text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                         previewDataMode === opt.id
-                          ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                          : "text-[var(--dash-ink-secondary)]"
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
                       {opt.label}
@@ -867,18 +910,18 @@ export default function Templatebuilder({
                 <button
                   type="button"
                   onClick={() => setShowGrid(!showGrid)}
-                  className="w-full h-11 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-transform"
+                  className="w-full h-10 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[border-color,transform] duration-150"
                 >
                   <span className="inline-flex items-center gap-2">
                     <SquareDashedIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
                     <span>Column Layout Grid</span>
                   </span>
                   <span
-                    className={
+                    className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
                       showGrid
-                        ? "text-[var(--dash-brand)]"
-                        : "text-[var(--dash-ink-tertiary)]"
-                    }
+                        ? "bg-[var(--dash-brand)] text-white"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)]"
+                    }`}
                   >
                     {showGrid ? "Visible" : "Hidden"}
                   </span>
@@ -887,18 +930,18 @@ export default function Templatebuilder({
                 <button
                   type="button"
                   onClick={() => setSnapEnabled(!snapEnabled)}
-                  className="w-full h-11 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-transform"
+                  className="w-full h-10 lg:h-9 flex items-center justify-between px-3 rounded-xl border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[border-color,transform] duration-150"
                 >
                   <span className="inline-flex items-center gap-2">
                     <MoveIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
                     <span>Magnetic Snapping</span>
                   </span>
                   <span
-                    className={
+                    className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
                       snapEnabled
-                        ? "text-[var(--dash-brand)]"
-                        : "text-[var(--dash-ink-tertiary)]"
-                    }
+                        ? "bg-[var(--dash-brand)] text-white"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)]"
+                    }`}
                   >
                     {snapEnabled ? "On" : "Off"}
                   </span>
@@ -908,7 +951,7 @@ export default function Templatebuilder({
                   <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)]">
                     Snap Grid Step
                   </span>
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]">
                     {([4, 8, 16] as const).map((step) => (
                       <button
                         key={step}
@@ -916,7 +959,7 @@ export default function Templatebuilder({
                         onClick={() => setGridSize(step)}
                         className={`h-8 lg:h-6 px-2.5 lg:px-2 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
                           gridSize === step
-                            ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                             : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                         }`}
                       >
@@ -956,6 +999,22 @@ export default function Templatebuilder({
                   </Link>
                 )}
               </div>
+
+              <div className="pt-3 border-t border-[var(--dash-border)] space-y-2">
+                <p className="dash-overline">Reset template</p>
+                <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug">
+                  Restore factory colors, fonts, navigation, and default sections
+                  for this draft template.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setResetConfirmOpen(true)}
+                  className="w-full h-10 lg:h-8 px-3 rounded-xl border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[12px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
+                >
+                  <RefreshCwIcon className="w-3.5 h-3.5" />
+                  <span>Reset to defaults</span>
+                </button>
+              </div>
             </div>
           </div>
         );
@@ -983,20 +1042,20 @@ export default function Templatebuilder({
         <link rel="stylesheet" href={builderFontsHref} precedence="default" />
       )}
       {/* ── COMPACT CANVA-INSPIRED TOP BAR ── */}
-      <header className="flex-none h-14 sm:h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] flex items-center justify-between gap-2 px-2.5 sm:px-3.5 z-40">
+      <header className="flex-none h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border-strong)] flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3.5 z-40">
         {/* Left: Exit + Page Selector */}
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 md:flex-initial">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink">
           <Link
             href="/dashboard/store-settings/store-appearance/templates"
             title="Back to templates"
             aria-label="Back to templates"
-            className="relative after:content-[''] after:absolute after:-inset-0.5 w-10 h-10 -ml-1 sm:ml-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full inline-flex items-center justify-center sm:justify-start gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+            className="relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 sm:after:inset-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full inline-flex items-center justify-center sm:justify-start gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
-            <ArrowLeftIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            <ArrowLeftIcon className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Exit</span>
           </Link>
 
-          <div className="hidden sm:block h-4 w-px bg-[var(--dash-border)] shrink-0" />
+          <div className="hidden sm:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
 
           {/* Page dropdown */}
           <div ref={pageMenuRef} className="relative min-w-0 max-w-full">
@@ -1006,7 +1065,7 @@ export default function Templatebuilder({
                 setIsPageMenuOpen((p) => !p);
                 setIsZoomMenuOpen(false);
               }}
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 h-10 sm:h-8 max-w-full px-2.5 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] inline-flex items-center gap-1.5 text-[12.5px] sm:text-[12px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[border-color,transform] duration-150"
+              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 h-8 max-w-full px-2 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-ink)] inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[border-color,transform] duration-150"
             >
               <span
                 title={AUTOSAVE_COPY[autosaveStatus]}
@@ -1017,10 +1076,10 @@ export default function Templatebuilder({
                 }`}
                 style={{ backgroundColor: AUTOSAVE_DOT_COLOR[autosaveStatus] }}
               />
-              <span className="truncate max-w-[92px] sm:max-w-[130px]">
+              <span className="truncate max-w-[54px] min-[400px]:max-w-[82px] sm:max-w-[130px]">
                 {currentPageMeta.name}
               </span>
-              <ChevronDownIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0" />
+              <ChevronDownIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[var(--dash-ink-tertiary)] shrink-0" />
             </button>
 
             {isPageMenuOpen && (
@@ -1035,9 +1094,9 @@ export default function Templatebuilder({
                         setActivePage(page.id);
                         setIsPageMenuOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 rounded-xl text-[12.5px] sm:text-[12px] text-left transition-colors duration-150 ${
+                      className={`w-full flex items-center justify-between px-3 py-2 sm:py-1.5 rounded-xl text-[12px] text-left transition-colors duration-150 ${
                         active
-                          ? "text-[var(--dash-brand)] font-medium"
+                          ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
                           : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
@@ -1053,24 +1112,24 @@ export default function Templatebuilder({
           </div>
 
           {activeThemeName && (
-            <span className="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11px] text-[var(--dash-ink-tertiary)] truncate max-w-[160px]">
+            <span className="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] text-[10.5px] font-medium text-[var(--dash-ink-secondary)] truncate max-w-[160px]">
               {activeThemeName}
             </span>
           )}
         </div>
 
-        {/* Center: Breakpoint + Zoom + Precision Toggles (Tablet & Desktop) */}
-        <div className="hidden md:flex items-center gap-1.5 shrink-0">
+        {/* Center: Breakpoint (md+) + Zoom (all viewports) + Precision Toggles */}
+        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
           {/* Breakpoint switcher */}
-          <div className="flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="hidden md:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]">
             <button
               type="button"
               title="Desktop viewport (1920px)"
               onClick={() => setDevice("desktop")}
               className={`h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 device === "desktop"
-                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                  : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <MonitorIcon className="w-3.5 h-3.5" />
@@ -1082,8 +1141,8 @@ export default function Templatebuilder({
               onClick={() => setDevice("mobile")}
               className={`h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
                 device === "mobile"
-                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                  : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
               }`}
             >
               <SmartphoneIcon className="w-3.5 h-3.5" />
@@ -1091,17 +1150,22 @@ export default function Templatebuilder({
             </button>
           </div>
 
-          {/* Zoom Controls */}
+          <div
+            className="hidden md:block w-px h-4 bg-[var(--dash-border-strong)] shrink-0"
+            aria-hidden="true"
+          />
+
+          {/* Zoom Controls (Visible on mobile & desktop) */}
           <div
             ref={zoomMenuRef}
-            className="flex items-center h-8 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-1 relative"
+            className="flex items-center h-8 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)] px-0.5 sm:px-1 relative"
           >
             <button
               type="button"
               onClick={handleZoomOut}
               title="Zoom out"
               aria-label="Zoom out"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] transition-colors cursor-pointer"
             >
               <MinusIcon className="w-3 h-3" />
             </button>
@@ -1111,32 +1175,38 @@ export default function Templatebuilder({
                 setIsZoomMenuOpen((z) => !z);
                 setIsPageMenuOpen(false);
               }}
-              className="px-1.5 text-[11px] font-medium tabular-nums text-[var(--dash-ink)]"
+              aria-label="Choose zoom level"
+              className="px-1 sm:px-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums text-[var(--dash-ink)] whitespace-nowrap cursor-pointer"
             >
-              {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
+              <span className="sm:hidden">
+                {zoom === "fit" ? `Fit ${calculatedZoom}%` : `${zoom}%`}
+              </span>
+              <span className="hidden sm:inline">
+                {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
+              </span>
             </button>
             <button
               type="button"
               onClick={handleZoomIn}
               title="Zoom in"
               aria-label="Zoom in"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] transition-colors cursor-pointer"
             >
               <PlusIcon className="w-3 h-3" />
             </button>
 
             {isZoomMenuOpen && (
-              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-28 p-1 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-32 max-w-[calc(100vw-16px)] p-1 rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setZoom("fit");
                     setIsZoomMenuOpen(false);
                   }}
-                  className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left ${
+                  className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left transition-colors ${
                     zoom === "fit"
-                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
-                      : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                      ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
+                      : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
                   Fit to screen
@@ -1149,10 +1219,10 @@ export default function Templatebuilder({
                       setZoom(preset);
                       setIsZoomMenuOpen(false);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left tabular-nums ${
+                    className={`w-full px-2.5 py-1.5 rounded-xl text-[11.5px] text-left tabular-nums transition-colors ${
                       zoom === preset
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
-                        : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                        ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
+                        : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
                     {preset}%
@@ -1162,16 +1232,21 @@ export default function Templatebuilder({
             )}
           </div>
 
+          <div
+            className="hidden lg:block w-px h-4 bg-[var(--dash-border-strong)] shrink-0"
+            aria-hidden="true"
+          />
+
           {/* Precision Grid & Snap */}
           <div className="hidden lg:flex items-center gap-1">
             <button
               type="button"
               onClick={() => setShowGrid(!showGrid)}
               title="Toggle column grid (G)"
-              className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
+              className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                 showGrid
-                  ? "text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                  : "text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >
               <SquareDashedIcon className="w-3.5 h-3.5" />
@@ -1182,10 +1257,10 @@ export default function Templatebuilder({
               type="button"
               onClick={() => setSnapEnabled(!snapEnabled)}
               title="Toggle magnetic snapping"
-              className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium transition-colors duration-150 ${
+              className={`h-8 px-2.5 rounded-full border inline-flex items-center gap-1 text-[11px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                 snapEnabled
-                  ? "text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                  : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >
               <MoveIcon className="w-3.5 h-3.5" />
@@ -1193,9 +1268,14 @@ export default function Templatebuilder({
             </button>
           </div>
 
+          <div
+            className="hidden xl:block w-px h-4 bg-[var(--dash-border-strong)] shrink-0"
+            aria-hidden="true"
+          />
+
           {/* Live / Sample Catalog Data */}
           <div
-            className="hidden xl:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+            className="hidden xl:flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]"
             title="Switch between your live store products and sample preview items"
           >
             {(["live", "sample"] as const).map((mode) => (
@@ -1205,8 +1285,8 @@ export default function Templatebuilder({
                 onClick={() => setPreviewDataMode(mode)}
                 className={`h-7 px-2.5 rounded-full text-[11px] font-medium capitalize transition-colors duration-150 ${
                   previewDataMode === mode
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                    : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
                 {mode}
@@ -1215,26 +1295,26 @@ export default function Templatebuilder({
           </div>
         </div>
 
-        {/* Right: Undo/Redo Pill, Mobile Device Toggle, Preview, Inspector Toggle, Publish */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Undo/Redo Pill, Reset, Preview, Inspector Toggle, Publish */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <div className="hidden xl:block mr-0.5">
             <AutosaveIndicator status={autosaveStatus} />
           </div>
 
           {/* Grouped Undo / Redo Pill */}
-          <div className="inline-flex items-center h-10 sm:h-8 p-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="hidden sm:inline-flex items-center h-8 p-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)]">
             <button
               type="button"
               disabled={!mounted || pastStates.length === 0}
               onClick={() => undo()}
               title="Undo (Cmd/Ctrl + Z)"
               aria-label="Undo"
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-7 h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <UndoIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <UndoIcon className="w-3.5 h-3.5" />
             </button>
             <span
-              className="w-px h-4 sm:h-3.5 bg-[var(--dash-border)]"
+              className="w-px h-3.5 bg-[var(--dash-border-strong)]"
               aria-hidden="true"
             />
             <button
@@ -1243,39 +1323,26 @@ export default function Templatebuilder({
               onClick={() => redo()}
               title="Redo (Cmd/Ctrl + Shift + Z)"
               aria-label="Redo"
-              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="relative after:content-[''] after:absolute after:-inset-y-0.5 after:inset-x-0 w-7 h-7 rounded-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <RedoIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              <RedoIcon className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* 1-tap Mobile/Tablet Viewport Toggle */}
+          <div
+            className="hidden sm:block w-px h-4 bg-[var(--dash-border-strong)] shrink-0"
+            aria-hidden="true"
+          />
+
           <button
             type="button"
-            onClick={() =>
-              setDevice((d) => (d === "mobile" ? "desktop" : "mobile"))
-            }
-            aria-label={
-              device === "mobile"
-                ? "Switch to desktop preview"
-                : "Switch to mobile preview"
-            }
-            title={
-              device === "mobile"
-                ? "Viewing Mobile (tap for Desktop)"
-                : "Viewing Desktop (tap for Mobile)"
-            }
-            className={`md:hidden relative after:content-[''] after:absolute after:-inset-0.5 w-10 h-10 sm:w-8 sm:h-8 rounded-full border inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
-              device === "mobile"
-                ? "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
-                : "bg-[var(--dash-brand-soft)] border-[var(--dash-brand-border)] text-[var(--dash-brand)]"
-            }`}
+            onClick={() => setResetConfirmOpen(true)}
+            title="Reset template to default settings and sections"
+            aria-label="Reset template to defaults"
+            className="hidden lg:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-danger)] hover:text-[var(--dash-danger)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
           >
-            {device === "mobile" ? (
-              <SmartphoneIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            ) : (
-              <MonitorIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            )}
+            <RefreshCwIcon className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Reset</span>
           </button>
 
           {previewHref && (
@@ -1288,7 +1355,7 @@ export default function Templatebuilder({
               }}
               aria-label="Preview live storefront draft"
               title="Preview live storefront draft in new tab"
-              className="hidden sm:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] items-center gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150"
+              className="hidden sm:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-ink)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150"
             >
               <ExternalLinkIcon className="w-3.5 h-3.5" />
               <span>Preview</span>
@@ -1302,10 +1369,10 @@ export default function Templatebuilder({
             aria-label="Toggle inspector"
             aria-expanded={isInspectorOpen}
             title={isInspectorOpen ? "Hide property inspector" : "Show property inspector"}
-            className={`relative hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border text-[12px] font-medium active:scale-[0.96]  duration-150 ${
+            className={`relative hidden lg:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
               isInspectorOpen
-                ? "text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
             }`}
           >
             <EditIcon className="w-3.5 h-3.5" />
@@ -1330,7 +1397,7 @@ export default function Templatebuilder({
         <div className="hidden lg:flex shrink-0 min-h-0">
           <nav
             aria-label="Desktop studio tools"
-            className="w-[68px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border)] py-2.5 px-1.5 flex flex-col items-center gap-1 overflow-y-auto"
+            className="w-[68px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border-strong)] py-2.5 px-1.5 flex flex-col items-center gap-1 overflow-y-auto"
           >
             {TOOL_RAIL_ITEMS.map(({ id, label, title, icon: Icon }) => {
               const active = activeTool === id;
@@ -1342,12 +1409,12 @@ export default function Templatebuilder({
                   onClick={() => handleToggleDesktopTool(id)}
                   className={`relative w-[54px] h-[52px] rounded-xl flex flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                     active
-                      ? "text-[var(--dash-brand)]"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                   }`}
                 >
                   {active && (
-                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--dash-brand)]" />
+                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[var(--dash-brand)]" />
                   )}
                   <Icon className="w-[18px] h-[18px]" />
                   <span>{label}</span>
@@ -1360,7 +1427,7 @@ export default function Templatebuilder({
             aria-hidden={!activeTool}
             className={`shrink-0 bg-[var(--dash-surface)] flex flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
               activeTool
-                ? "w-[304px] border-r border-[var(--dash-border)]"
+                ? "w-[304px] border-r border-[var(--dash-border-strong)]"
                 : "w-0 border-r-0 pointer-events-none"
             }`}
           >
@@ -1525,7 +1592,7 @@ export default function Templatebuilder({
           aria-hidden={!isInspectorOpen}
           className={`hidden lg:flex shrink-0 bg-[var(--dash-surface)] flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
             isInspectorOpen
-              ? "w-[304px] border-l border-[var(--dash-border)]"
+              ? "w-[304px] border-l border-[var(--dash-border-strong)]"
               : "w-0 border-l-0 pointer-events-none"
           }`}
         >
@@ -1539,7 +1606,7 @@ export default function Templatebuilder({
                 onClick={() => setIsInspectorOpen(false)}
                 aria-label="Collapse inspector panel"
                 title="Collapse inspector panel"
-                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
                 <ChevronRightIcon className="w-4 h-4" />
               </button>
@@ -1557,11 +1624,12 @@ export default function Templatebuilder({
         {mobileSheet && (
           <div className="lg:hidden fixed inset-0 z-[65] flex flex-col justify-end md:flex-row md:justify-end">
             <div
+              aria-hidden="true"
               onClick={() => setMobileSheet(null)}
-              className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
+              className="fixed inset-0 bg-[#0F0E0D] opacity-55"
             />
             <div
-              className={`relative z-10 w-full md:w-[360px] bg-[var(--dash-surface)] border-t md:border-t-0 md:border-l border-[var(--dash-border-strong)] shadow-2xl flex flex-col rounded-t-[20px] md:rounded-none pb-[env(safe-area-inset-bottom)] transition-[height] duration-200 ease-out ${
+              className={`relative z-10 w-full md:w-[360px] bg-[var(--dash-surface)] border-t border-[var(--dash-border-strong)] md:border-t-0 md:border-l md:border-[var(--dash-border-strong)] shadow-[0_-12px_32px_rgba(15,14,13,0.18)] flex flex-col rounded-t-[18px] md:rounded-none pb-[env(safe-area-inset-bottom)] transition-[height] duration-200 ease-out ${
                 mobileSheetExpanded ? "h-[85dvh]" : "h-[52dvh]"
               } md:h-full`}
             >
@@ -1577,14 +1645,14 @@ export default function Templatebuilder({
               </button>
 
               <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[var(--dash-border)] shrink-0">
-                <span className="text-[13.5px] font-semibold text-[var(--dash-ink)] truncate">
+                <span className="text-[13px] font-semibold text-[var(--dash-ink)] truncate">
                   {mobileSheetTitle}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setMobileSheetExpanded((v) => !v)}
-                    className="md:hidden h-9 px-3 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-transform"
+                    className="md:hidden h-8 px-3 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-transform"
                   >
                     {mobileSheetExpanded ? "Compact" : "Expand"}
                   </button>
@@ -1592,7 +1660,7 @@ export default function Templatebuilder({
                     type="button"
                     aria-label="Close panel"
                     onClick={() => setMobileSheet(null)}
-                    className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform]"
+                    className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform]"
                   >
                     <XIcon className="w-4 h-4" />
                   </button>
@@ -1617,9 +1685,9 @@ export default function Templatebuilder({
       {/* ── NATIVE MOBILE & TABLET MODULAR 6-TOOL DOCK ── */}
       <nav
         aria-label="Builder tools"
-        className="lg:hidden flex-none shrink-0 bg-[var(--dash-surface)]/95 backdrop-blur-md border-t border-[var(--dash-border)] shadow-[0_-4px_16px_rgba(15,14,13,0.06)] pb-[env(safe-area-inset-bottom)] z-40"
+        className="lg:hidden flex-none shrink-0 bg-[var(--dash-surface)] border-t border-[var(--dash-border-strong)] shadow-[0_-4px_16px_rgba(15,14,13,0.06)] pb-[env(safe-area-inset-bottom)] z-40"
       >
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-6 gap-1 px-1.5 py-1.5">
           {TOOL_RAIL_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = mobileSheet === id;
             return (
@@ -1629,14 +1697,14 @@ export default function Templatebuilder({
                 onClick={() =>
                   setMobileSheet((prev) => (prev === id ? null : id))
                 }
-                className={`relative min-h-[56px] py-1.5 flex flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-[0.96] transition-[color,transform] duration-150 ${
+                className={`relative min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                   active
-                    ? "text-[var(--dash-brand)]"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] font-semibold"
+                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-tertiary)] font-medium hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 w-6 h-0.5 rounded-full bg-[var(--dash-brand)]" />
+                  <span className="absolute top-0 w-6 h-[2.5px] rounded-b-full bg-[var(--dash-brand)]" />
                 )}
                 <Icon className="w-[18px] h-[18px]" />
                 <span>{label}</span>
@@ -1645,6 +1713,21 @@ export default function Templatebuilder({
           })}
         </div>
       </nav>
+
+      <ConfirmationModal
+        isOpen={resetConfirmOpen}
+        onClose={() => {
+          if (!resetting) setResetConfirmOpen(false);
+        }}
+        onConfirm={handleConfirmReset}
+        title="Reset template to defaults?"
+        description="This restores this draft's theme colors, fonts, navigation, and page sections back to the template's factory defaults."
+        confirmText="Reset template"
+        cancelText="Cancel"
+        confirmVariant="danger"
+        isLoading={resetting}
+        icon={<RefreshCwIcon className="w-5 h-5" />}
+      />
     </div>
   );
 }

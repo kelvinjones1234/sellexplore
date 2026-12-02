@@ -131,7 +131,7 @@ export function StorefrontIcon({
 export function renderButtonIcon(
   layout: LayoutShape | null | undefined,
   id: string,
-  defaultIconName: string,
+  defaultIconName?: string,
   defaultPosition: "left" | "right" = "left",
   defaultSize = 20,
   breakpoint: LayoutBreakpoint = "desktop",
@@ -140,13 +140,18 @@ export function renderButtonIcon(
     layout,
     id,
     {
-      name: defaultIconName,
+      name: defaultIconName ?? "",
       size: defaultSize,
       position: defaultPosition,
     },
     breakpoint,
   );
-  const hasIcon = Boolean(getIconComponent(cfg.name, defaultIconName));
+  if (!cfg.name || cfg.name === "none") {
+    return { node: null, position: cfg.position };
+  }
+  const hasIcon = Boolean(
+    getIconComponent(cfg.name, defaultIconName || "none"),
+  );
   if (!hasIcon) {
     return { node: null, position: cfg.position };
   }
@@ -156,7 +161,7 @@ export function renderButtonIcon(
     node: (
       <RegistryIcon
         name={cfg.name}
-        fallback={defaultIconName}
+        fallback={defaultIconName || "none"}
         className="shrink-0"
         style={{
           width: `${cfg.size}px`,

@@ -123,7 +123,7 @@ export default function ColorPickerPopover({
         onClick={handleToggle}
         aria-label={`Choose ${label}`}
         title={label}
-        className="w-8 h-8 lg:w-6 lg:h-6 rounded-full border border-[var(--dash-border-strong)] shadow-xs hover:scale-105 active:scale-[0.96] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+        className="w-7 h-7 lg:w-6 lg:h-6 rounded-full border border-[var(--dash-border-strong)] shadow-xs hover:scale-105 active:scale-[0.96] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
         style={{
           backgroundColor:
             currentColor === "transparent" ? "#ffffff" : currentColor,
@@ -140,22 +140,25 @@ export default function ColorPickerPopover({
         createPortal(
           <div
             ref={popoverRef}
+            data-builder-ui="true"
+            data-color-picker-portal="true"
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-            className="fixed z-[9999] w-[min(264px,calc(100vw-24px))] rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl p-3 space-y-3"
+            className="fixed z-[9999] w-[min(256px,calc(100vw-24px))] rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl p-2.5 space-y-2.5"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--dash-ink-tertiary)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--dash-ink-tertiary)] truncate">
                 {label}
               </span>
-              <span className="text-[11px] font-mono tabular-nums text-[var(--dash-ink-muted)]">
+              <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-secondary)] shrink-0">
                 {normalizedCurrent}
               </span>
             </div>
 
             {/* Brand Palette */}
             <div className="space-y-1.5">
-              <span className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)]">
+              <span className="text-[10px] font-medium text-[var(--dash-ink-tertiary)]">
                 Brand palette
               </span>
               <div className="flex items-center gap-2 sm:gap-1.5">
@@ -180,7 +183,7 @@ export default function ColorPickerPopover({
             </div>
 
             {/* Presets */}
-            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 sm:gap-1.5">
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
               {PRESET_COLORS.map((color) => (
                 <button
                   key={color}
@@ -190,7 +193,7 @@ export default function ColorPickerPopover({
                   className={`w-7 h-7 sm:w-5 sm:h-5 rounded-[6px] border transition-transform hover:scale-110 ${
                     normalizedCurrent === color
                       ? "ring-2 ring-[var(--dash-brand)] border-white z-10"
-                      : "border-[var(--dash-border)]"
+                      : "border-[var(--dash-border-strong)]"
                   }`}
                   style={{ backgroundColor: color }}
                 />
@@ -204,7 +207,7 @@ export default function ColorPickerPopover({
                 aria-label="Custom color wheel"
                 value={normalizedCurrent}
                 onChange={(e) => onChange(e.target.value.toUpperCase())}
-                className="w-9 h-9 sm:w-7 sm:h-7 p-0 border border-[var(--dash-border-strong)] rounded-[6px] cursor-pointer shrink-0 bg-transparent"
+                className="w-8 h-8 sm:w-7 sm:h-7 p-0.5 border border-[var(--dash-border-strong)] rounded-[6px] cursor-pointer shrink-0 bg-[var(--dash-surface)]"
               />
               <input
                 type="text"
@@ -212,7 +215,7 @@ export default function ColorPickerPopover({
                 value={hexDraft}
                 onChange={(e) => handleHexChange(e.target.value)}
                 maxLength={7}
-                className="flex-1 min-w-0 h-9 sm:h-7 px-2 rounded-[7px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:outline-none text-[16px] sm:text-[12px] font-mono uppercase text-[var(--dash-ink)]"
+                className="flex-1 min-w-0 h-8 sm:h-7 px-2 rounded-[7px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:bg-[var(--dash-surface)] focus:outline-none text-[16px] sm:text-[11px] font-mono uppercase tabular-nums text-[var(--dash-ink)]"
               />
             </div>
           </div>,

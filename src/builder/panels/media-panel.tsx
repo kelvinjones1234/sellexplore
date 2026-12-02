@@ -3,13 +3,12 @@
 import React, { useState } from "react";
 import {
   ImageIcon,
+  LinkIcon,
   Loader2Icon,
-  PlusIcon,
   Trash2Icon,
   UploadIcon,
+  XIcon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/floating-label-input";
-import FloatingLabelSelect from "@/src/components/floating-label-select";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
   getOS2ActiveMediaSectionIds,
@@ -17,8 +16,20 @@ import {
   resolveOS2SubSectionSchema,
 } from "@/src/builder/os2/os2-store-bridge";
 import { getTemplateManifest } from "@/src/templates/manifests";
-import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlay-presets";
+import {
+  OVERLAY_OPTIONS,
+  type OverlayType,
+} from "@/src/storefront-core/overlay-presets";
 import { useToast } from "@/src/context/toast-context";
+
+const OVERLAY_SWATCH_COLOR: Record<OverlayType, string> = {
+  "frosted-glass": "#E5E7EB",
+  "classic-noir": "#0F0E0D",
+  "warm-cinematic": "#665A54",
+  "accent-glow": "#BC5633",
+  subtle: "#B8B5B0",
+  none: "#FFFFFF",
+};
 import type {
   OS2PageTemplateJson,
   OS2SectionInstance,
@@ -113,14 +124,14 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
 
   if (mediaSectionIds.length === 0) {
     return (
-      <div className="p-4 rounded-[14px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] space-y-2">
-        <div className="w-10 h-10 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-brand)]">
-          <ImageIcon className="w-5 h-5" />
+      <div className="p-3.5 rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] space-y-2">
+        <div className="w-8 h-8 rounded-[6px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border-strong)] text-[var(--dash-brand)] flex items-center justify-center">
+          <ImageIcon className="w-4 h-4" />
         </div>
-        <h3 className="text-[13px] font-semibold text-[var(--dash-ink)]">
+        <h3 className="text-[12px] font-semibold text-[var(--dash-ink)]">
           Catalog-driven imagery
         </h3>
-        <p className="text-[12px] text-[var(--dash-ink-secondary)] leading-relaxed">
+        <p className="text-[11px] text-[var(--dash-ink-secondary)] leading-relaxed">
           Product gallery photos are pulled directly from each item in your
           store catalog. Manage product images anytime under{" "}
           <span className="font-medium text-[var(--dash-ink)]">
@@ -260,12 +271,21 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
     }
   };
 
+  const selectedOverlayMeta =
+    OVERLAY_OPTIONS.find((o) => o.value === overlayStyle) ?? OVERLAY_OPTIONS[0];
+
   return (
-    <div className="space-y-5 pb-8">
+    <div className="space-y-4 pb-6">
       {/* Media Slot Switcher */}
       <div className="space-y-2">
-        <p className="dash-overline">Media slot</p>
-        <div className="flex flex-wrap gap-1.5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+          Media slot
+        </p>
+        <div
+          className={`grid gap-1.5 ${
+            mediaSectionIds.length === 1 ? "grid-cols-1" : "grid-cols-2"
+          }`}
+        >
           {mediaSectionIds.map((secId) => {
             const active = secId === activeId;
             const secSchema = resolveMediaSchema(secId);
@@ -273,18 +293,19 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
               <button
                 key={secId}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setTargetSectionId(secId);
                   setTargetImageSettingId("");
                   setSelectedSectionId(secId);
                 }}
-                className={`min-h-[38px] lg:min-h-[32px] px-3 rounded-full text-[12px] font-medium border transition-colors duration-150 active:scale-[0.96] ${
+                className={`h-8 lg:h-7 px-2.5 rounded-lg text-[11px] font-medium border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                   active
-                    ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
                 }`}
               >
-                {secSchema?.label || secId}
+                <span className="truncate">{secSchema?.label || secId}</span>
               </button>
             );
           })}
@@ -292,23 +313,26 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       </div>
 
       {os2ImageSettings.length > 1 && (
-        <div className="space-y-2 pt-3 border-t border-[var(--dash-border)]">
-          <p className="dash-overline">Image field</p>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="space-y-2 pt-3.5 border-t border-[var(--dash-border)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+            Image field
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
             {os2ImageSettings.map((setting) => {
               const active = setting.id === activeImageSetting?.id;
               return (
                 <button
                   key={setting.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setTargetImageSettingId(setting.id)}
-                  className={`min-h-[34px] lg:min-h-[28px] px-2.5 rounded-lg text-[11.5px] font-medium border transition-colors duration-150 ${
+                  className={`h-8 lg:h-7 px-2.5 rounded-lg text-[11px] font-medium border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                     active
-                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                      ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                      : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
-                  {setting.label}
+                  <span className="truncate">{setting.label}</span>
                 </button>
               );
             })}
@@ -317,115 +341,147 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       )}
 
       {/* Upload & URL Actions */}
-      <div className="space-y-3 pt-3 border-t border-[var(--dash-border)]">
-        <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-            Background images ({images.length}/{maxImages})
+      <div className="space-y-2.5 pt-3.5 border-t border-[var(--dash-border)]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+            Background images
           </span>
-          {images.length < maxImages && (
-            <button
-              type="button"
-              onClick={() => setIsAddingUrl((prev) => !prev)}
-              className="min-h-[36px] px-2.5 rounded-lg text-[11.5px] font-medium text-[var(--dash-brand)] bg-[var(--dash-brand-soft)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1 active:scale-[0.96] transition-transform"
-            >
-              <PlusIcon className="w-3.5 h-3.5" />
-              <span>Paste URL</span>
-            </button>
-          )}
+          <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface-inset)] text-[10px] font-mono font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+            {images.length}/{maxImages}
+          </span>
         </div>
 
         {images.length < maxImages && (
-          <label className="flex items-center justify-center gap-2 w-full min-h-[44px] rounded-[12px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] text-[12.5px] font-medium text-[var(--dash-ink)] cursor-pointer transition-colors duration-150">
-            <UploadIcon className="w-4 h-4 text-[var(--dash-brand)]" />
-            <span>Upload image from device</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
-        )}
-
-        {isAddingUrl && images.length < maxImages && (
-          <div className="flex gap-2 items-center">
-            <div className="flex-1 min-w-0">
-              <FloatingLabelInput
-                name={`media-url-${activeId}`}
-                placeholder="https://..."
-                value={newImageUrl}
-                onChange={(e) => setNewImageUrl(e.target.value)}
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="h-9 lg:h-8 px-2.5 rounded-lg bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)] text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,transform] duration-150">
+              <UploadIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>Upload</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
               />
-            </div>
+            </label>
+
             <button
               type="button"
-              onClick={() => handleAddImage(newImageUrl, "url")}
-              className="h-12 px-4 rounded-[10px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12.5px] font-medium shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
+              aria-expanded={isAddingUrl}
+              onClick={() => setIsAddingUrl((prev) => !prev)}
+              className={`h-9 lg:h-8 px-2.5 rounded-lg text-[11px] font-medium border inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                isAddingUrl
+                  ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
+              }`}
             >
-              Apply
+              <LinkIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>Paste URL</span>
             </button>
           </div>
         )}
 
+        {isAddingUrl && images.length < maxImages && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddImage(newImageUrl, "url");
+            }}
+            className="flex items-center gap-1.5 p-1.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)]"
+          >
+            <input
+              type="url"
+              name={`media-url-${activeId}`}
+              aria-label="Image URL"
+              placeholder="https://image-url..."
+              value={newImageUrl}
+              onChange={(e) => setNewImageUrl(e.target.value)}
+              className="flex-1 min-w-0 h-8 lg:h-7 px-2 rounded-[6px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] text-[11.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] outline-none transition-colors duration-150"
+            />
+            <button
+              type="submit"
+              className="h-8 lg:h-7 px-2.5 rounded-[6px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium shrink-0 cursor-pointer active:scale-[0.96] transition-[background-color,transform] duration-150"
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsAddingUrl(false);
+                setNewImageUrl("");
+              }}
+              aria-label="Cancel URL input"
+              title="Cancel"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-[6px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-[0.96] transition-[background-color,transform] duration-150"
+            >
+              <XIcon className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        )}
+
         {isUploading && (
-          <div className="h-14 rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-2 text-[12px] text-[var(--dash-ink-secondary)]">
-            <Loader2Icon className="w-4 h-4 animate-spin text-[var(--dash-brand)]" />
+          <div className="h-10 px-3 rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-2 text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            <Loader2Icon className="w-3.5 h-3.5 animate-spin text-[var(--dash-brand)]" />
             <span>Uploading image…</span>
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {images.map((img, i) => (
-            <div
-              key={`${img}-${i}`}
-              className="group relative aspect-square rounded-[12px] overflow-hidden border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]"
-            >
-              <img
-                src={img}
-                alt={`Section media ${i + 1}`}
-                className="w-full h-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const nextImages = images.filter((_, idx2) => idx2 !== i);
-                  if (isSinglePickerMode) {
-                    updateSectionProp(activeId, activePropKey, "");
-                  } else if (isImageListMode) {
-                    updateSectionProp(activeId, activePropKey, nextImages);
-                  } else {
-                    updateSectionProp(activeId, "backgroundImages", nextImages);
-                    if (nextImages.length === 0) {
-                      updateSectionProp(
-                        activeId,
-                        "backgroundImage",
-                        undefined,
-                      );
-                    }
-                  }
-                }}
-                aria-label={`Remove image ${i + 1}`}
-                title="Remove image"
-                className="absolute top-1.5 right-1.5 w-8 h-8 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center bg-black/75 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 active:scale-[0.96] transition-[opacity,transform] duration-150"
+        {images.length > 0 ? (
+          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            {images.map((img, i) => (
+              <div
+                key={`${img}-${i}`}
+                className="group relative aspect-square rounded-[6px] overflow-hidden bg-[var(--dash-surface)] border border-[var(--dash-border-strong)]"
               >
-                <Trash2Icon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
-              </button>
-            </div>
-          ))}
-          {images.length === 0 && !isUploading && (
-            <div className="col-span-full h-16 rounded-[12px] border border-dashed border-[var(--dash-border)] flex items-center justify-center gap-2 text-[12px] text-[var(--dash-ink-tertiary)]">
-              <ImageIcon className="w-4 h-4" />
+                <img
+                  src={img}
+                  alt={`Section media ${i + 1}`}
+                  className="w-full h-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextImages = images.filter((_, idx2) => idx2 !== i);
+                    if (isSinglePickerMode) {
+                      updateSectionProp(activeId, activePropKey, "");
+                    } else if (isImageListMode) {
+                      updateSectionProp(activeId, activePropKey, nextImages);
+                    } else {
+                      updateSectionProp(activeId, "backgroundImages", nextImages);
+                      if (nextImages.length === 0) {
+                        updateSectionProp(
+                          activeId,
+                          "backgroundImage",
+                          undefined,
+                        );
+                      }
+                    }
+                  }}
+                  aria-label={`Remove image ${i + 1}`}
+                  title="Remove image"
+                  className="absolute top-1 right-1 w-6 h-6 lg:w-5 lg:h-5 rounded-[5px] inline-flex items-center justify-center bg-[var(--dash-ink)] hover:bg-[var(--dash-danger)] text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer active:scale-[0.96] transition-[opacity,background-color,transform] duration-150"
+                >
+                  <Trash2Icon className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          !isUploading && (
+            <div className="h-10 px-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center gap-1.5 text-[11px] text-[var(--dash-ink-tertiary)]">
+              <ImageIcon className="w-3.5 h-3.5 shrink-0" />
               <span>Using default template photo</span>
             </div>
-          )}
-        </div>
+          )
+        )}
       </div>
 
       {/* Motion Effect */}
       {allowAnimation && images.length > 0 && (
-        <div className="space-y-2 pt-3 border-t border-[var(--dash-border)]">
-          <p className="dash-overline">Motion effect</p>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+        <div className="space-y-2 pt-3.5 border-t border-[var(--dash-border)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+            Motion effect
+          </p>
+          <div className="grid grid-cols-3 gap-1 p-[3px] rounded-[9px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             {(
               [
                 { value: "none", label: "None" },
@@ -436,13 +492,14 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={animVal === opt.value}
                 onClick={() =>
                   updateSectionProp(activeId, "backgroundAnimation", opt.value)
                 }
-                className={`h-10 lg:h-7 rounded-md text-[12px] lg:text-[11.5px] font-medium transition-colors duration-150 ${
+                className={`h-8 lg:h-7 rounded-[6px] text-[11px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
                   animVal === opt.value
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                    : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
                 {opt.label}
@@ -454,27 +511,50 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
 
       {/* Atmospheric Overlay */}
       {overlayControl && (
-        <div className="space-y-3 pt-3 border-t border-[var(--dash-border)]">
-          <p className="dash-overline">Overlay &amp; contrast</p>
-          <FloatingLabelSelect
-            name={`media-overlay-${activeId}`}
-            placeholder="Overlay style"
-            value={overlayStyle}
-            onChange={(val) =>
-              updateSectionProp(activeId, "overlayStyle", String(val))
-            }
-            options={OVERLAY_OPTIONS.map((o) => ({
-              value: o.value,
-              label: `${o.label} — ${o.desc}`,
-            }))}
-          />
+        <div className="space-y-2.5 pt-3.5 border-t border-[var(--dash-border)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+            Overlay &amp; contrast
+          </p>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {OVERLAY_OPTIONS.map((opt) => {
+              const active = overlayStyle === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    updateSectionProp(activeId, "overlayStyle", opt.value)
+                  }
+                  className={`h-8 lg:h-7 px-2 rounded-lg border text-[11px] flex items-center gap-1.5 text-left cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                    active
+                      ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold"
+                      : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)] font-medium"
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-[var(--dash-border-strong)]"
+                    style={{ backgroundColor: OVERLAY_SWATCH_COLOR[opt.value] }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+            {selectedOverlayMeta.desc}
+          </p>
+
           {allowOpacity && overlayStyle !== "none" && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[12px]">
+            <div className="p-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
                 <span className="text-[var(--dash-ink-secondary)] font-medium">
                   Overlay strength
                 </span>
-                <span className="font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
+                <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[10.5px] font-mono font-medium tabular-nums text-[var(--dash-ink)]">
                   {overlayOpacity}%
                 </span>
               </div>
@@ -491,7 +571,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
                     Number(e.target.value),
                   )
                 }
-                className="w-full h-6 accent-[var(--dash-brand)] cursor-pointer"
+                className="w-full h-5 accent-[var(--dash-brand)] cursor-pointer"
               />
             </div>
           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -11,13 +12,11 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/floating-label-input";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
 import type { OS2EditorPageState } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore, type NavItem } from "@/src/builder/store/use-builder-store";
 import { useToast } from "@/src/context/toast-context";
 import VersionHistory from "@/src/builder/utils/version-history";
-import NavbarHeightControl from "@/src/builder/utils/navbar-height-control";
 
 interface PagesPanelProps {
   activePage: string;
@@ -48,6 +47,8 @@ export default function PagesPanel({
   const addNavItem = useBuilderStore((state) => state.addNavItem);
   const removeNavItem = useBuilderStore((state) => state.removeNavItem);
   const moveNavItem = useBuilderStore((state) => state.moveNavItem);
+  const [navOpen, setNavOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const handleSelectPage = (pageId: string) => {
     if (activePage === pageId) {
@@ -73,7 +74,7 @@ export default function PagesPanel({
   };
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 pb-6">
       {/* Standard Storefront Pages List */}
       <div className="space-y-2">
         <p className="dash-overline">Storefront pages</p>
@@ -85,17 +86,17 @@ export default function PagesPanel({
                 key={page.id}
                 type="button"
                 onClick={() => handleSelectPage(page.id)}
-                className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-[10px] border text-left transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2 p-2 rounded-[9px] border text-left transition-colors cursor-pointer ${
                   isActive
-                    ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]"
+                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
                     : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 ${
+                    className={`w-6 h-6 rounded-[7px] flex items-center justify-center shrink-0 ${
                       isActive
-                        ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)]"
+                        ? "bg-[var(--dash-brand)] text-white"
                         : "bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
                     }`}
                   >
@@ -106,10 +107,16 @@ export default function PagesPanel({
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                    <p
+                      className={`text-[12px] truncate ${
+                        isActive
+                          ? "text-[var(--dash-ink)] font-semibold"
+                          : "text-[var(--dash-ink)] font-medium"
+                      }`}
+                    >
                       {page.name}
                     </p>
-                    <p className="text-[11px] font-mono text-[var(--dash-ink-muted)] truncate">
+                    <p className="text-[10.5px] font-mono truncate text-[var(--dash-ink-tertiary)]">
                       {page.path}
                     </p>
                   </div>
@@ -128,14 +135,14 @@ export default function PagesPanel({
 
       {/* Custom Pages (OS 2.0) */}
       {(onCreateCustomPage || customPages.length > 0) && (
-        <div className="pt-4 border-t border-[var(--dash-border)] space-y-2">
+        <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="dash-overline">Custom pages</p>
             {onCreateCustomPage && (
               <button
                 type="button"
                 onClick={onCreateCustomPage}
-                className="text-[11.5px] font-medium text-[var(--dash-brand)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <PlusIcon className="w-3 h-3" strokeWidth={2} />
                 <span>New page</span>
@@ -144,7 +151,7 @@ export default function PagesPanel({
           </div>
 
           {customPages.length === 0 ? (
-            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+            <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
               Add standalone landing pages like Lookbooks, FAQ, or Sizing Guide.
             </p>
           ) : (
@@ -154,9 +161,9 @@ export default function PagesPanel({
                 return (
                   <div
                     key={page.pageKey}
-                    className={`flex items-center gap-1.5 p-2 rounded-[10px] border transition-colors ${
+                    className={`flex items-center gap-1.5 p-2 rounded-[9px] border transition-colors ${
                       isActive
-                        ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]"
+                        ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
                         : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
                     }`}
                   >
@@ -166,19 +173,25 @@ export default function PagesPanel({
                       className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
                     >
                       <div
-                        className={`w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 ${
+                        className={`w-6 h-6 rounded-[7px] flex items-center justify-center shrink-0 ${
                           isActive
-                            ? "bg-[var(--dash-brand)] text-[var(--dash-on-brand)]"
+                            ? "bg-[var(--dash-brand)] text-white"
                             : "bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
                         }`}
                       >
                         <FileTextIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+                        <p
+                          className={`text-[12px] truncate ${
+                            isActive
+                              ? "text-[var(--dash-ink)] font-semibold"
+                              : "text-[var(--dash-ink)] font-medium"
+                          }`}
+                        >
                           {page.title}
                         </p>
-                        <p className="text-[10.5px] font-mono text-[var(--dash-ink-muted)] truncate">
+                        <p className="text-[10.5px] font-mono truncate text-[var(--dash-ink-muted)]">
                           {page.route}
                         </p>
                       </div>
@@ -203,7 +216,7 @@ export default function PagesPanel({
                             ? `Hide ${page.title}`
                             : `Publish ${page.title}`
                         }
-                        className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                        className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors"
                       >
                         {page.isPublished ? (
                           <EyeIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
@@ -219,7 +232,7 @@ export default function PagesPanel({
                         onClick={() => onDeleteCustomPage(page.pageKey)}
                         title="Delete custom page"
                         aria-label={`Delete ${page.title}`}
-                        className="w-7 h-7 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+                        className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
                       >
                         <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
                       </button>
@@ -232,103 +245,140 @@ export default function PagesPanel({
         </div>
       )}
 
-      {/* Navigation Menu */}
-      <div className="pt-4 border-t border-[var(--dash-border)] space-y-3">
-        <div>
-          <p className="dash-overline">Navigation menu</p>
-          <p className="dash-caption mt-0.5">
-            Shown in your storefront header &amp; footer.
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          {navigation.map((item: NavItem, index: number) => (
-            <div
-              key={item.id ?? index}
-              className="p-2.5 rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/50 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
-                  Link {index + 1}
-                </span>
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => handleMove(index, -1)}
-                    disabled={index === 0}
-                    aria-label="Move link up"
-                    className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] disabled:opacity-30"
-                  >
-                    <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3 rotate-180" strokeWidth={1.8} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMove(index, 1)}
-                    disabled={index === navigation.length - 1}
-                    aria-label="Move link down"
-                    className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] disabled:opacity-30"
-                  >
-                    <ChevronDownIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={1.8} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeNavItem(index)}
-                    aria-label={`Remove ${item.label || "link"}`}
-                    className="w-8 h-8 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
-                  >
-                    <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                  </button>
-                </div>
-              </div>
-
-              <FloatingLabelInput
-                id={`nav-label-${item.id ?? index}`}
-                name={`nav-label-${index}`}
-                type="text"
-                value={item.label}
-                onChange={(e) => updateNavItem(index, { label: e.target.value })}
-                placeholder="Label"
-              />
-              <FloatingLabelInput
-                id={`nav-href-${item.id ?? index}`}
-                name={`nav-href-${index}`}
-                type="text"
-                value={item.href}
-                onChange={(e) => updateNavItem(index, { href: e.target.value })}
-                placeholder="Path (e.g. /about)"
-                icon={<LinkIcon className="w-3.5 h-3.5" strokeWidth={1.6} />}
-              />
-            </div>
-          ))}
-        </div>
-
+      {/* Navigation Menu Accordion */}
+      <div className="pt-3.5 border-t border-[var(--dash-border)]">
         <button
           type="button"
-          onClick={() => {
-            addNavItem();
-            showToast(
-              "Link added",
-              "Edit its label and path to update your header.",
-              "success",
-            );
-          }}
-          className="w-full h-10 lg:h-9 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/30 text-[12.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          onClick={() => setNavOpen((v) => !v)}
+          aria-expanded={navOpen}
+          className="w-full flex items-center justify-between gap-2 py-1 text-left cursor-pointer"
         >
-          <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          <span>Add link</span>
+          <span className="dash-overline">Navigation menu</span>
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-tertiary)]">
+            <span>{navigation.length} links</span>
+            <ChevronDownIcon
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                navOpen ? "rotate-180" : ""
+              }`}
+            />
+          </span>
         </button>
 
-        <div className="pt-3 border-t border-[var(--dash-border)]">
-          <NavbarHeightControl />
-        </div>
+        {navOpen && (
+          <div className="pt-2.5 space-y-2">
+            <div className="space-y-1.5">
+              {navigation.map((item: NavItem, index: number) => (
+                <div
+                  key={item.id ?? index}
+                  className="p-2 rounded-[9px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-tertiary)]">
+                      Link {index + 1}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleMove(index, -1)}
+                        disabled={index === 0}
+                        aria-label="Move link up"
+                        className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
+                      >
+                        <ChevronDownIcon className="w-3 h-3 rotate-180" strokeWidth={1.8} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMove(index, 1)}
+                        disabled={index === navigation.length - 1}
+                        aria-label="Move link down"
+                        className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30"
+                      >
+                        <ChevronDownIcon className="w-3 h-3" strokeWidth={1.8} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeNavItem(index)}
+                        aria-label={`Remove ${item.label || "link"}`}
+                        className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
+                      >
+                        <Trash2Icon className="w-3 h-3" strokeWidth={1.6} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    id={`nav-label-${item.id ?? index}`}
+                    name={`nav-label-${index}`}
+                    type="text"
+                    value={item.label}
+                    onChange={(e) => updateNavItem(index, { label: e.target.value })}
+                    placeholder="Label"
+                    aria-label={`Link ${index + 1} label`}
+                    className="w-full h-9 lg:h-7 px-2 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                  />
+                  <div className="relative flex items-center">
+                    <LinkIcon
+                      className="w-3 h-3 text-[var(--dash-ink-tertiary)] absolute left-2 pointer-events-none"
+                      strokeWidth={1.6}
+                    />
+                    <input
+                      id={`nav-href-${item.id ?? index}`}
+                      name={`nav-href-${index}`}
+                      type="text"
+                      value={item.href}
+                      onChange={(e) => updateNavItem(index, { href: e.target.value })}
+                      placeholder="Path (e.g. /about)"
+                      aria-label={`Link ${index + 1} path`}
+                      className="w-full h-9 lg:h-7 pl-7 pr-2 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                addNavItem();
+                showToast(
+                  "Link added",
+                  "Edit its label and path to update your header.",
+                  "success",
+                );
+              }}
+              className="w-full h-9 lg:h-8 rounded-[8px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <PlusIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Add link</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Version History */}
-      <div className="pt-4 border-t border-[var(--dash-border)]">
-        <VersionHistory
-          storeThemeId={storeThemeId}
-          onOS2Rollback={onOS2Rollback}
-        />
+      {/* Version History Accordion */}
+      <div className="pt-3.5 border-t border-[var(--dash-border)]">
+        <button
+          type="button"
+          onClick={() => setHistoryOpen((v) => !v)}
+          aria-expanded={historyOpen}
+          className="w-full flex items-center justify-between gap-2 py-1 text-left cursor-pointer"
+        >
+          <span className="dash-overline">Version history</span>
+          <ChevronDownIcon
+            className={`w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+              historyOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {historyOpen && (
+          <div className="pt-2.5">
+            <VersionHistory
+              storeThemeId={storeThemeId}
+              onOS2Rollback={onOS2Rollback}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

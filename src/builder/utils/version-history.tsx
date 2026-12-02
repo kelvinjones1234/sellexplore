@@ -146,7 +146,7 @@ export default function VersionHistory({
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 text-[12px] text-[var(--dash-ink-tertiary)]">
+          <div className="flex items-center gap-2 text-[11.5px] text-[var(--dash-ink-tertiary)]">
             <span className="w-3.5 h-3.5 border-2 border-[var(--dash-border-strong)] border-t-[var(--dash-brand)] rounded-full animate-spin" />
             Loading versions…
           </div>
@@ -155,16 +155,16 @@ export default function VersionHistory({
             {versions.map((version, index) => (
               <div
                 key={version.id}
-                className="flex items-center gap-2 p-2 rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60"
+                className="flex items-center gap-2 p-2 rounded-[9px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]"
               >
-                <span className="w-5 h-5 shrink-0 rounded-[6px] bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[var(--dash-ink-tertiary)] text-[10.5px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="w-5 h-5 shrink-0 rounded-[6px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {versions.length - index}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
+                  <p className="text-[11.5px] font-medium text-[var(--dash-ink)] truncate">
                     {version.name}
                   </p>
-                  <p className="text-[10.5px] text-[var(--dash-ink-muted)] truncate">
+                  <p className="text-[10px] text-[var(--dash-ink-muted)] truncate tabular-nums">
                     {new Date(version.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -173,16 +173,17 @@ export default function VersionHistory({
                   onClick={() => setPendingVersion(version)}
                   disabled={restoringId === version.id}
                   aria-label={`Restore ${version.name}`}
-                  className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] transition-colors shrink-0 disabled:opacity-50"
+                  className="h-7 px-2 rounded-[7px] inline-flex items-center justify-center gap-1 border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[10.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-white hover:bg-[var(--dash-brand)] hover:border-[var(--dash-brand)] transition-colors shrink-0 disabled:opacity-50"
                   title="Restore this version"
                 >
-                  <ClockIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
+                  <ClockIcon className="w-3 h-3" strokeWidth={1.6} />
+                  <span>Restore</span>
                 </button>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+          <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
             No published versions yet. Publish once to create your first
             snapshot.
           </p>

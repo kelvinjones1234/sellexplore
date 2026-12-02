@@ -2,7 +2,6 @@
 
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import { CheckIcon, RefreshCwIcon } from "@/src/components/icons";
-import FloatingLabelSelect from "@/src/components/floating-label-select";
 import ColorPickerPopover from "./color-picker-popover";
 import NavbarHeightControl from "./navbar-height-control";
 
@@ -19,11 +18,6 @@ const FONT_OPTIONS = [
   { label: "System UI", value: "system-ui, -apple-system, sans-serif" },
   { label: "Monospace", value: "ui-monospace, SFMono-Regular, monospace" },
 ];
-
-const FONT_SELECT_OPTIONS = FONT_OPTIONS.map((font) => ({
-  ...font,
-  style: { fontFamily: font.value },
-}));
 
 const PRIMARY_SWATCHES = [
   "#BC5633",
@@ -75,18 +69,23 @@ const BrandSettings = () => {
   ) => {
     const current = globalBrand[key];
     return (
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
             {title}
           </span>
-          <ColorPickerPopover
-            label={title}
-            currentColor={current}
-            onChange={(color) => updateGlobalBrand(key, color)}
-          />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10.5px] font-mono tabular-nums uppercase text-[var(--dash-ink-tertiary)]">
+              {current}
+            </span>
+            <ColorPickerPopover
+              label={title}
+              currentColor={current}
+              onChange={(color) => updateGlobalBrand(key, color)}
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {swatches.map((color) => {
             const isActive = current.toUpperCase() === color.toUpperCase();
             return (
@@ -95,7 +94,7 @@ const BrandSettings = () => {
                 type="button"
                 onClick={() => updateGlobalBrand(key, color)}
                 aria-label={`${title} ${color}`}
-                className={`relative w-8 h-8 lg:w-7 lg:h-7 rounded-full border transition-transform hover:scale-110 cursor-pointer ${
+                className={`relative w-7 h-7 lg:w-6 lg:h-6 rounded-full border transition-transform hover:scale-110 cursor-pointer ${
                   isActive
                     ? "ring-2 ring-[var(--dash-brand)] border-white scale-105"
                     : "border-[var(--dash-border-strong)]"
@@ -119,9 +118,9 @@ const BrandSettings = () => {
   const activeRadius = globalBrand.borderRadius || "soft";
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 pb-6">
       {/* Colors */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <p className="dash-overline">Palette</p>
         {renderColorSection("Primary accent", "primaryColor", PRIMARY_SWATCHES)}
         {renderColorSection(
@@ -134,26 +133,56 @@ const BrandSettings = () => {
       </div>
 
       {/* Typography */}
-      <div className="pt-4 border-t border-[var(--dash-border)] space-y-3">
+      <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2.5">
         <p className="dash-overline">Typography</p>
-        <FloatingLabelSelect
-          name="headingFont"
-          placeholder="Heading font"
-          value={globalBrand.headingFont}
-          onChange={(val) => updateGlobalBrand("headingFont", String(val))}
-          options={FONT_SELECT_OPTIONS}
-        />
-        <FloatingLabelSelect
-          name="bodyFont"
-          placeholder="Body font"
-          value={globalBrand.bodyFont}
-          onChange={(val) => updateGlobalBrand("bodyFont", String(val))}
-          options={FONT_SELECT_OPTIONS}
-        />
+        <label className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            Heading font
+          </span>
+          <select
+            name="headingFont"
+            aria-label="Heading font"
+            value={globalBrand.headingFont}
+            onChange={(e) => updateGlobalBrand("headingFont", e.target.value)}
+            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
+          >
+            {FONT_OPTIONS.map((font) => (
+              <option
+                key={font.value}
+                value={font.value}
+                style={{ fontFamily: font.value }}
+              >
+                {font.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            Body font
+          </span>
+          <select
+            name="bodyFont"
+            aria-label="Body font"
+            value={globalBrand.bodyFont}
+            onChange={(e) => updateGlobalBrand("bodyFont", e.target.value)}
+            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
+          >
+            {FONT_OPTIONS.map((font) => (
+              <option
+                key={font.value}
+                value={font.value}
+                style={{ fontFamily: font.value }}
+              >
+                {font.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {/* Corner Radius */}
-      <div className="pt-4 border-t border-[var(--dash-border)] space-y-2.5">
+      <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
         <p className="dash-overline">Corner Style</p>
         <div className="grid grid-cols-3 gap-1.5">
           {RADIUS_PRESETS.map((preset) => {
@@ -163,16 +192,26 @@ const BrandSettings = () => {
                 key={preset.value}
                 type="button"
                 onClick={() => updateGlobalBrand("borderRadius", preset.value)}
-                className={`px-2 py-2.5 lg:py-2 rounded-[10px] border text-center transition-colors cursor-pointer ${
+                className={`px-2 py-2 lg:py-1.5 rounded-[8px] border text-center transition-colors cursor-pointer active:scale-[0.96] ${
                   active
-                    ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                     : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
-                <span className="block text-[12px] font-medium">
+                <span
+                  className={`block text-[11.5px] ${
+                    active ? "font-semibold" : "font-medium"
+                  }`}
+                >
                   {preset.label}
                 </span>
-                <span className="block text-[10.5px] tabular-nums opacity-75">
+                <span
+                  className={`block text-[10px] tabular-nums ${
+                    active
+                      ? "text-[var(--dash-ink-secondary)]"
+                      : "text-[var(--dash-ink-tertiary)]"
+                  }`}
+                >
                   {preset.preview}
                 </span>
               </button>
@@ -182,17 +221,17 @@ const BrandSettings = () => {
       </div>
 
       {/* Header */}
-      <div className="pt-4 border-t border-[var(--dash-border)] space-y-2.5">
+      <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
         <p className="dash-overline">Header</p>
         <NavbarHeightControl />
       </div>
 
       {/* Reset */}
-      <div className="pt-4 border-t border-[var(--dash-border)]">
+      <div className="pt-3.5 border-t border-[var(--dash-border)]">
         <button
           type="button"
           onClick={resetGlobalBrand}
-          className="dash-btn-secondary shadow-none w-full h-10 lg:h-9 px-3 inline-flex items-center justify-center gap-1.5"
+          className="dash-btn-secondary shadow-none w-full h-9 lg:h-8 px-3 text-[12px] inline-flex items-center justify-center gap-1.5"
         >
           <RefreshCwIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
           <span>Reset brand defaults</span>

@@ -60,7 +60,7 @@ export default function OS2SectionsTree({
       <div className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <p className="dash-overline">{groupTitle}</p>
-          <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
+          <span className="text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
             {container.order.length}
           </span>
         </div>
@@ -99,16 +99,22 @@ export default function OS2SectionsTree({
             return (
               <div
                 key={sectionId}
-                className={`rounded-[12px] border transition-colors ${
+                className={`rounded-[10px] border transition-colors ${
                   isSelected
-                    ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]/45"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                     : "border-[var(--dash-border)] bg-[var(--dash-surface)]"
                 }`}
               >
                 <div
                   onMouseEnter={() => setHoveredTarget({ scope, sectionId })}
                   onMouseLeave={() => setHoveredTarget(null)}
-                  className="min-h-[40px] flex items-center gap-1 px-2 py-1.5"
+                  className={`min-h-[38px] lg:min-h-[34px] flex items-center gap-1 px-2 py-1 ${
+                    !hasBlockDefs || !isExpanded ? "rounded-[9px]" : "rounded-t-[9px]"
+                  } ${
+                    isSelected
+                      ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)]"
+                      : "bg-[var(--dash-surface)] text-[var(--dash-ink)]"
+                  }`}
                 >
                   {hasBlockDefs ? (
                     <button
@@ -120,7 +126,11 @@ export default function OS2SectionsTree({
                         }))
                       }
                       aria-label={isExpanded ? "Collapse blocks" : "Expand blocks"}
-                      className="w-6 h-6 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-ink)] shrink-0 cursor-pointer"
+                      className={`w-6 h-6 rounded-md inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                        isSelected
+                          ? "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                          : "text-[var(--dash-ink-muted)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
+                      }`}
                     >
                       {isExpanded ? (
                         <ChevronDownIcon className="w-3.5 h-3.5" />
@@ -129,7 +139,13 @@ export default function OS2SectionsTree({
                       )}
                     </button>
                   ) : (
-                    <span className="w-6 h-6 inline-flex items-center justify-center text-[var(--dash-ink-muted)] shrink-0">
+                    <span
+                      className={`w-6 h-6 inline-flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? "text-[var(--dash-brand)]"
+                          : "text-[var(--dash-ink-muted)]"
+                      }`}
+                    >
                       <LayersIcon className="w-3.5 h-3.5" />
                     </span>
                   )}
@@ -140,12 +156,12 @@ export default function OS2SectionsTree({
                       setSelectedTarget({ scope, sectionId });
                       onInspectMobile?.();
                     }}
-                    className={`flex-1 min-w-0 text-left text-[12.5px] font-medium truncate cursor-pointer ${
+                    className={`flex-1 min-w-0 text-left text-[12px] truncate cursor-pointer ${
                       inst.disabled
-                        ? "text-[var(--dash-ink-muted)] line-through"
+                        ? "line-through text-[var(--dash-ink-muted)] font-medium"
                         : isSelected
-                          ? "text-[var(--dash-brand)]"
-                          : "text-[var(--dash-ink)]"
+                          ? "text-[var(--dash-ink)] font-semibold"
+                          : "text-[var(--dash-ink)] font-medium"
                     }`}
                   >
                     {label}
@@ -158,7 +174,11 @@ export default function OS2SectionsTree({
                       onClick={() => moveSection(scope, idx, idx - 1)}
                       title="Move up"
                       aria-label={`Move ${label} up`}
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30 cursor-pointer"
+                      className={`w-7 h-7 lg:w-6 lg:h-6 rounded-md inline-flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors ${
+                        isSelected
+                          ? "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
+                      }`}
                     >
                       <ChevronDownIcon className="w-3 h-3 rotate-180" />
                     </button>
@@ -168,7 +188,11 @@ export default function OS2SectionsTree({
                       onClick={() => moveSection(scope, idx, idx + 1)}
                       title="Move down"
                       aria-label={`Move ${label} down`}
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] disabled:opacity-30 cursor-pointer"
+                      className={`w-7 h-7 lg:w-6 lg:h-6 rounded-md inline-flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors ${
+                        isSelected
+                          ? "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
+                      }`}
                     >
                       <ChevronDownIcon className="w-3 h-3" />
                     </button>
@@ -177,7 +201,11 @@ export default function OS2SectionsTree({
                       onClick={() => toggleSectionDisabled(scope, sectionId)}
                       title={inst.disabled ? "Show section" : "Hide section"}
                       aria-label={inst.disabled ? `Show ${label}` : `Hide ${label}`}
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                      className={`w-7 h-7 lg:w-6 lg:h-6 rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
+                        isSelected
+                          ? "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
+                      }`}
                     >
                       {inst.disabled ? (
                         <EyeOffIcon className="w-3.5 h-3.5" />
@@ -186,22 +214,28 @@ export default function OS2SectionsTree({
                       )}
                     </button>
                     {canRemove && (
-                      <button
-                        type="button"
-                        onClick={() => removeSection(scope, sectionId)}
-                        title="Remove section"
-                        aria-label={`Remove ${label}`}
-                        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] cursor-pointer"
-                      >
-                        <Trash2Icon className="w-3.5 h-3.5" />
-                      </button>
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="w-px h-3.5 mx-0.5 bg-[var(--dash-border-strong)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeSection(scope, sectionId)}
+                          title="Remove section"
+                          aria-label={`Remove ${label}`}
+                          className="w-7 h-7 lg:w-6 lg:h-6 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          <Trash2Icon className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
 
                 {/* Nested Blocks */}
                 {hasBlockDefs && isExpanded && (
-                  <div className="px-2 pb-2 pt-0.5 ml-4 pl-2 border-l border-[var(--dash-border)] space-y-1">
+                  <div className="px-2 pb-2 pt-1 ml-4 pl-2 border-l border-[var(--dash-border)] space-y-1">
                     {blockOrder.map((blockId, bIdx) => {
                       const block = inst.blocks?.[blockId];
                       if (!block) return null;
@@ -217,10 +251,10 @@ export default function OS2SectionsTree({
                       return (
                         <div
                           key={blockId}
-                          className={`flex items-center justify-between gap-1 px-2 py-1 rounded-[8px] text-[12px] transition-colors ${
+                          className={`flex items-center justify-between gap-1 px-2 py-1 rounded-[8px] text-[11.5px] transition-colors ${
                             isBSelected
-                              ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-medium"
-                              : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                              ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold border-l-2 border-l-[var(--dash-brand)]"
+                              : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
                           }`}
                         >
                           <button
@@ -230,7 +264,9 @@ export default function OS2SectionsTree({
                               onInspectMobile?.();
                             }}
                             className={`flex-1 min-w-0 text-left truncate cursor-pointer ${
-                              block.disabled ? "line-through opacity-50" : ""
+                              block.disabled
+                                ? "line-through text-[var(--dash-ink-muted)]"
+                                : ""
                             }`}
                           >
                             {bLabel}
@@ -243,7 +279,11 @@ export default function OS2SectionsTree({
                                 moveBlock(scope, sectionId, bIdx, bIdx - 1)
                               }
                               aria-label={`Move ${bLabel} up`}
-                              className="w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-black/5 disabled:opacity-30 cursor-pointer"
+                              className={`w-6 h-6 lg:w-5 lg:h-5 rounded-md inline-flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors ${
+                                isBSelected
+                                  ? "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)]"
+                                  : "text-[var(--dash-ink-tertiary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)]"
+                              }`}
                             >
                               <ChevronDownIcon className="w-3 h-3 rotate-180" />
                             </button>
@@ -254,7 +294,11 @@ export default function OS2SectionsTree({
                                 moveBlock(scope, sectionId, bIdx, bIdx + 1)
                               }
                               aria-label={`Move ${bLabel} down`}
-                              className="w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-black/5 disabled:opacity-30 cursor-pointer"
+                              className={`w-6 h-6 lg:w-5 lg:h-5 rounded-md inline-flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors ${
+                                isBSelected
+                                  ? "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)]"
+                                  : "text-[var(--dash-ink-tertiary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)]"
+                              }`}
                             >
                               <ChevronDownIcon className="w-3 h-3" />
                             </button>
@@ -264,7 +308,11 @@ export default function OS2SectionsTree({
                                 toggleBlockDisabled(scope, sectionId, blockId)
                               }
                               aria-label={block.disabled ? "Show block" : "Hide block"}
-                              className="w-5 h-5 rounded-full inline-flex items-center justify-center hover:bg-black/5 cursor-pointer"
+                              className={`w-6 h-6 lg:w-5 lg:h-5 rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
+                                isBSelected
+                                  ? "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)]"
+                                  : "text-[var(--dash-ink-tertiary)] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)]"
+                              }`}
                             >
                               {block.disabled ? (
                                 <EyeOffIcon className="w-3 h-3" />
@@ -278,7 +326,7 @@ export default function OS2SectionsTree({
                                 removeBlock(scope, sectionId, blockId)
                               }
                               aria-label={`Remove ${bLabel}`}
-                              className="w-5 h-5 rounded-full inline-flex items-center justify-center hover:text-[var(--dash-danger)] cursor-pointer"
+                              className="w-6 h-6 lg:w-5 lg:h-5 rounded-md inline-flex items-center justify-center text-[var(--dash-ink-muted)] hover:bg-[var(--dash-danger)] hover:text-white cursor-pointer transition-colors"
                             >
                               <Trash2Icon className="w-3 h-3" />
                             </button>
@@ -295,7 +343,7 @@ export default function OS2SectionsTree({
                             onClick={() =>
                               addBlock(scope, sectionId, availableBlocksToAdd[0])
                             }
-                            className="w-full h-7 px-2 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/60 cursor-pointer"
+                            className="w-full h-7 px-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink)] transition-colors cursor-pointer"
                           >
                             <PlusIcon className="w-3 h-3" />
                             <span>Add {availableBlocksToAdd[0].name}</span>
@@ -309,7 +357,7 @@ export default function OS2SectionsTree({
                                   curr === sectionId ? null : sectionId,
                                 )
                               }
-                              className="w-full h-7 px-2 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)]/60 cursor-pointer"
+                              className="w-full h-7 px-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink)] transition-colors cursor-pointer"
                             >
                               <PlusIcon className="w-3 h-3" />
                               <span>Add block</span>
@@ -324,7 +372,7 @@ export default function OS2SectionsTree({
                                       addBlock(scope, sectionId, bDef);
                                       setBlockPickerFor(null);
                                     }}
-                                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[11.5px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-[11.5px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] cursor-pointer transition-colors"
                                   >
                                     {bDef.name}
                                   </button>
@@ -345,7 +393,7 @@ export default function OS2SectionsTree({
         <button
           type="button"
           onClick={() => onOpenAddSection(scope)}
-          className="w-full h-9 px-3 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] text-[12px] font-medium text-[var(--dash-brand)] inline-flex items-center justify-center gap-1.5 hover:bg-[var(--dash-brand-soft)]/35 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer"
+          className="w-full h-9 lg:h-8 px-3 rounded-[9px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
         >
           <PlusIcon className="w-3.5 h-3.5" />
           <span>Add section</span>

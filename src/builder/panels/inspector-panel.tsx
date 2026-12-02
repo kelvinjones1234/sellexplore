@@ -15,17 +15,13 @@ import {
   LinkIcon,
   Loader2Icon,
   MinusIcon,
-  MoveIcon,
   PlusIcon,
   RefreshCwIcon,
-  SquareDashedIcon,
   Trash2Icon,
   UnderlineIcon,
   UploadIcon,
   XIcon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/floating-label-input";
-import FloatingLabelSelect from "@/src/components/floating-label-select";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import { SettingFieldControl } from "@/src/builder/os2/os2-schema-inspector";
 import {
@@ -93,6 +89,36 @@ const QUICK_ROUTES = [
   { label: "About", href: "/about" },
 ];
 
+const RADIUS_PRESETS = [
+  { label: "0", val: "0px" },
+  { label: "4", val: "4px" },
+  { label: "10", val: "10px" },
+  { label: "16", val: "16px" },
+  { label: "Pill", val: "9999px" },
+] as const;
+
+const BORDER_WIDTH_PRESETS = ["0px", "1px", "2px", "3px"] as const;
+
+function parseRadiusPx(raw?: string): number {
+  if (!raw) return 40;
+  const trimmed = raw.trim();
+  if (trimmed === "9999px") return 40;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return 12;
+  const n = parseFloat(match[1]);
+  if (!Number.isFinite(n)) return 12;
+  return n >= 999 ? 40 : Math.min(48, Math.max(0, Math.round(n)));
+}
+
+function isPillRadius(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (trimmed === "9999px") return true;
+  const match = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return false;
+  return parseFloat(match[1]) >= 999;
+}
+
 const NOOP_METRICS = undefined;
 const EMPTY_SECTION_PROPS = {} as NonNullable<
   ReturnType<typeof useBuilderStore.getState>["sectionProps"][string]
@@ -109,7 +135,7 @@ function SubSectionTabs({
 }) {
   return (
     <div
-      className="grid gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+      className="grid gap-1 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]"
       style={{
         gridTemplateColumns: `repeat(${Math.min(Math.max(subSections.length, 1), 4)}, minmax(0, 1fr))`,
       }}
@@ -121,9 +147,9 @@ function SubSectionTabs({
             key={card.id}
             type="button"
             onClick={() => onSelect(card.id)}
-            className={`h-9 lg:h-7 rounded-md text-[11.5px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+            className={`h-8 lg:h-7 rounded-[6px] text-[11px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
               active
-                ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                 : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
             }`}
           >
@@ -143,8 +169,8 @@ function SectionHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 pb-1.5">
-      <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+    <div className="flex items-center justify-between gap-2 pb-1">
+      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
         {title}
       </span>
       {action}
@@ -172,8 +198,8 @@ function NumericField({
   onChange: (val: number) => void;
 }) {
   return (
-    <label className="flex items-center gap-1.5 h-11 lg:h-8 px-3 lg:px-2 rounded-[10px] lg:rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] focus-within:border-[var(--dash-brand)] focus-within:bg-[var(--dash-surface)] transition-colors duration-150">
-      <span className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] select-none shrink-0">
+    <label className="flex items-center gap-1.5 h-9 lg:h-8 px-2.5 lg:px-2 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] focus-within:border-[var(--dash-brand)] transition-colors duration-150">
+      <span className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)] select-none shrink-0">
         {label}
       </span>
       <input
@@ -189,7 +215,7 @@ function NumericField({
             onChange(parsed);
           }
         }}
-        className="w-full min-w-0 bg-transparent text-right text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none placeholder:text-[var(--dash-ink-tertiary)]"
+        className="w-full min-w-0 bg-[var(--dash-surface)] text-right text-[16px] lg:text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)] outline-none placeholder:text-[var(--dash-ink-tertiary)]"
       />
       {suffix && (
         <span className="text-[10px] text-[var(--dash-ink-tertiary)] shrink-0">
@@ -324,6 +350,11 @@ function ElementInspector({ blockId }: { blockId: string }) {
     brandPrimaryHex,
   );
   const effectiveBorderWidth = buttonBorderWidth || metrics?.borderWidth || "0px";
+  const effectiveButtonRadius = buttonRadius || metrics?.borderRadius || "9999px";
+  const buttonRadiusPx = parseRadiusPx(effectiveButtonRadius);
+  const buttonIsPill = isPillRadius(effectiveButtonRadius);
+  const activeButtonIcon =
+    iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName ?? "none";
   const currentZ = zIndex ?? 20;
 
   const applyButtonPreset = (
@@ -357,7 +388,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
   };
 
   const buttonSection = isButton ? (
-    <div className="p-4 space-y-4">
+    <div className="p-3 space-y-3">
       <SectionHeader
         title={supportsLink ? "Button Style & Link" : "Button Style"}
         action={
@@ -374,16 +405,25 @@ function ElementInspector({ blockId }: { blockId: string }) {
       />
 
       {supportsLink && (
-        <div className="space-y-2">
-          <FloatingLabelInput
-            name={`button-link-${blockId}`}
-            placeholder="Destination URL (e.g. /categories)"
-            icon={<LinkIcon className="w-4 h-4" />}
-            value={buttonLink || ""}
-            onChange={(e) => updateButtonLink(blockId, e.target.value)}
-          />
+        <div className="space-y-1.5">
+          <label className="block space-y-1">
+            <span className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)]">
+              Destination URL
+            </span>
+            <div className="relative flex items-center">
+              <LinkIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] absolute left-2.5 pointer-events-none" />
+              <input
+                type="text"
+                name={`button-link-${blockId}`}
+                placeholder="/categories or https://…"
+                value={buttonLink || ""}
+                onChange={(e) => updateButtonLink(blockId, e.target.value)}
+                className="w-full h-9 lg:h-8 pl-8 pr-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+              />
+            </div>
+          </label>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {QUICK_ROUTES.map((route) => {
               const active = buttonLink === route.href;
               return (
@@ -391,10 +431,10 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   key={route.href}
                   type="button"
                   onClick={() => updateButtonLink(blockId, route.href)}
-                  className={`px-2.5 py-1.5 lg:py-1 rounded-lg text-[11.5px] lg:text-[11px] font-medium border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                  className={`px-2 py-1 lg:py-0.5 rounded-[6px] text-[10.5px] font-medium border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                     active
-                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                      ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)]"
                   }`}
                 >
                   {route.label}
@@ -406,11 +446,11 @@ function ElementInspector({ blockId }: { blockId: string }) {
       )}
 
       {/* 1-Tap Style Presets */}
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)]">
           Quick Style Preset
         </span>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-1">
           {(
             [
               { id: "solid", label: "Solid" },
@@ -423,7 +463,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
               key={preset.id}
               type="button"
               onClick={() => applyButtonPreset(preset.id)}
-              className="h-10 lg:h-7 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)] text-[11.5px] lg:text-[11px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
+              className="h-8 lg:h-7 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-[11px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
             >
               {preset.label}
             </button>
@@ -432,14 +472,14 @@ function ElementInspector({ blockId }: { blockId: string }) {
       </div>
 
       {/* Button Colors */}
-      <div className="space-y-2.5 pt-0.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
             Fill color
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {buttonBackground === "transparent" ? (
-              <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
+              <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
                 Transparent
               </span>
             ) : (
@@ -452,7 +492,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     updateButtonBorderColor(blockId, brandInkHex);
                   }
                 }}
-                className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
               >
                 Make outline
               </button>
@@ -466,11 +506,11 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
             Label color
           </span>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
               {currentColorHex}
             </span>
             <ColorPickerPopover
@@ -482,11 +522,11 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
             Border color
           </span>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
               {effectiveBorderColorHex}
             </span>
             <ColorPickerPopover
@@ -503,200 +543,272 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
       </div>
 
-      {/* Border width & Corner radius */}
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
-            Border Width
+      {/* Border width */}
+      <div className="space-y-1">
+        <span className="block text-[10.5px] font-medium text-[var(--dash-ink-tertiary)]">
+          Border Width
+        </span>
+        <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+          {BORDER_WIDTH_PRESETS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              onClick={() => {
+                updateButtonBorderWidth(blockId, w);
+                if (w !== "0px" && !buttonBorderColor) {
+                  updateButtonBorderColor(blockId, effectiveBorderColorHex);
+                }
+              }}
+              className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
+                effectiveBorderWidth === w
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Corner Roundness (presets + continuous slider) */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)]">
+            Corner Roundness
           </span>
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {["0px", "1px", "2px"].map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => updateButtonBorderWidth(blockId, w)}
-                className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
-                  effectiveBorderWidth === w
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-                }`}
-              >
-                {w}
-              </button>
-            ))}
-          </div>
+          <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] font-mono tabular-nums text-[10px] font-medium text-[var(--dash-ink)]">
+            {buttonIsPill ? "Pill" : `${buttonRadiusPx}px`}
+          </span>
         </div>
 
-        <div>
-          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
-            Radius
-          </span>
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {[
-              { label: "Sharp", val: "4px" },
-              { label: "Soft", val: "10px" },
-              { label: "Pill", val: "9999px" },
-            ].map((r) => (
+        <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+          {RADIUS_PRESETS.map((r) => {
+            const active =
+              r.val === "9999px"
+                ? buttonIsPill
+                : !buttonIsPill && buttonRadiusPx === parseRadiusPx(r.val);
+            return (
               <button
                 key={r.val}
                 type="button"
                 onClick={() => updateButtonRadius(blockId, r.val)}
-                className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
-                  buttonRadius === r.val
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
+                  active
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                     : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
                 {r.label}
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Decrease corner radius"
+            onClick={() => {
+              const base = buttonIsPill ? 40 : buttonRadiusPx;
+              updateButtonRadius(blockId, `${Math.max(0, base - 2)}px`);
+            }}
+            className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] shrink-0"
+          >
+            <MinusIcon className="w-3 h-3" />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={40}
+            step={1}
+            aria-label="Button corner radius"
+            value={buttonIsPill ? 40 : Math.min(40, buttonRadiusPx)}
+            onChange={(e) => {
+              const px = Number(e.target.value);
+              updateButtonRadius(blockId, px >= 40 ? "9999px" : `${px}px`);
+            }}
+            className="flex-1 min-w-0 accent-[var(--dash-brand)] cursor-pointer"
+          />
+          <button
+            type="button"
+            aria-label="Increase corner radius"
+            onClick={() => {
+              const base = buttonIsPill ? 40 : buttonRadiusPx;
+              const next = Math.min(48, base + 2);
+              updateButtonRadius(blockId, next >= 40 ? "9999px" : `${next}px`);
+            }}
+            className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] shrink-0"
+          >
+            <PlusIcon className="w-3 h-3" />
+          </button>
         </div>
       </div>
 
-      {/* Button Icon Controls */}
-      {(metrics?.defaultIconName || iconConfig?.name) && (
-        <div className="pt-3 border-t border-[var(--dash-border)] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--dash-ink-tertiary)]">
-              Button Icon
-            </span>
-            <IconPickerPopover
-              variant="compact"
-              allowNone={true}
-              label="Button Icon"
-              value={iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName}
-              onChange={(name) => updateIconProp(blockId, { name })}
-            />
-          </div>
-
-          {(iconConfig?.name ?? metrics?.iconName ?? metrics?.defaultIconName) !==
-            "none" && (
-            <>
-              <div className="grid grid-cols-2 gap-2 items-center">
-                <div>
-                  <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
-                    Placement
-                  </span>
-                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-                    {(["left", "right"] as const).map((posOpt) => {
-                      const activePos =
-                        iconConfig?.position ?? metrics?.iconPosition ?? "left";
-                      return (
-                        <button
-                          key={posOpt}
-                          type="button"
-                          onClick={() =>
-                            updateIconProp(blockId, { position: posOpt })
-                          }
-                          className={`h-9 lg:h-7 rounded-md text-[11px] font-medium capitalize transition-colors duration-150 ${
-                            activePos === posOpt
-                              ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                              : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-                          }`}
-                        >
-                          {posOpt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
-                    Icon Size (px)
-                  </span>
-                  <div className="flex items-center h-9 lg:h-7 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
-                    <button
-                      type="button"
-                      aria-label="Decrease button icon size"
-                      onClick={() =>
-                        updateIconSize(
-                          blockId,
-                          activeBreakpoint,
-                          Math.max(
-                            12,
-                            Math.round(
-                              (iconConfig?.size?.[activeBreakpoint] ??
-                                iconConfig?.size?.desktop ??
-                                metrics?.iconSize ??
-                                20) - 1,
-                            ),
-                          ),
-                        )
-                      }
-                      className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
-                    >
-                      <MinusIcon className="w-3 h-3" />
-                    </button>
-                    <span className="flex-1 text-center text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)]">
-                      {Math.round(
-                        iconConfig?.size?.[activeBreakpoint] ??
-                          iconConfig?.size?.desktop ??
-                          metrics?.iconSize ??
-                          20,
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Increase button icon size"
-                      onClick={() =>
-                        updateIconSize(
-                          blockId,
-                          activeBreakpoint,
-                          Math.min(
-                            32,
-                            Math.round(
-                              (iconConfig?.size?.[activeBreakpoint] ??
-                                iconConfig?.size?.desktop ??
-                                metrics?.iconSize ??
-                                20) + 1,
-                            ),
-                          ),
-                        )
-                      }
-                      className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
-                    >
-                      <PlusIcon className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-                  Icon tint
-                </span>
-                <div className="flex items-center gap-2">
-                  {iconConfig?.color ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateIconProp(blockId, { color: undefined })
-                      }
-                      className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
-                    >
-                      Match label
-                    </button>
-                  ) : (
-                    <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
-                      Matches label
-                    </span>
-                  )}
-                  <ColorPickerPopover
-                    label="Button icon color"
-                    currentColor={cssColorToHex(
-                      iconConfig?.color || currentColorHex,
-                      currentColorHex,
-                    )}
-                    onChange={(color) => updateIconProp(blockId, { color })}
-                  />
-                </div>
-              </div>
-            </>
-          )}
+      {/* Button Icon Controls (always available for every button) */}
+      <div className="pt-2.5 border-t border-[var(--dash-border)] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--dash-ink-tertiary)]">
+            Button Icon
+          </span>
+          <IconPickerPopover
+            variant="compact"
+            allowNone={true}
+            label="Button Icon"
+            value={activeButtonIcon}
+            onChange={(name) => updateIconProp(blockId, { name })}
+          />
         </div>
-      )}
+
+        {activeButtonIcon !== "none" && (
+          <>
+            <div className="grid grid-cols-2 gap-2 items-center">
+              <div>
+                <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                  Placement
+                </span>
+                <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                  {(["left", "right"] as const).map((posOpt) => {
+                    const activePos =
+                      iconConfig?.position ?? metrics?.iconPosition ?? "left";
+                    return (
+                      <button
+                        key={posOpt}
+                        type="button"
+                        onClick={() =>
+                          updateIconProp(blockId, { position: posOpt })
+                        }
+                        className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium capitalize transition-colors duration-150 ${
+                          activePos === posOpt
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                            : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                        }`}
+                      >
+                        {posOpt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                  Icon Size (px)
+                </span>
+                <div className="flex items-center h-9 lg:h-7 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
+                  <button
+                    type="button"
+                    aria-label="Decrease button icon size"
+                    onClick={() =>
+                      updateIconSize(
+                        blockId,
+                        activeBreakpoint,
+                        Math.max(
+                          10,
+                          Math.round(
+                            (iconConfig?.size?.[activeBreakpoint] ??
+                              iconConfig?.size?.desktop ??
+                              metrics?.iconSize ??
+                              20) - 1,
+                          ),
+                        ),
+                      )
+                    }
+                    className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                  >
+                    <MinusIcon className="w-3 h-3" />
+                  </button>
+                  <span className="flex-1 text-center text-[11px] font-medium tabular-nums text-[var(--dash-ink)]">
+                    {Math.round(
+                      iconConfig?.size?.[activeBreakpoint] ??
+                        iconConfig?.size?.desktop ??
+                        metrics?.iconSize ??
+                        20,
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase button icon size"
+                    onClick={() =>
+                      updateIconSize(
+                        blockId,
+                        activeBreakpoint,
+                        Math.min(
+                          36,
+                          Math.round(
+                            (iconConfig?.size?.[activeBreakpoint] ??
+                              iconConfig?.size?.desktop ??
+                              metrics?.iconSize ??
+                              20) + 1,
+                          ),
+                        ),
+                      )
+                    }
+                    className="w-8 lg:w-6 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                  >
+                    <PlusIcon className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                Icon Rotation
+              </span>
+              <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {[0, 45, 90, 180, 270].map((deg) => {
+                  const activeRot =
+                    iconConfig?.rotation ?? metrics?.iconRotation ?? 0;
+                  return (
+                    <button
+                      key={deg}
+                      type="button"
+                      onClick={() => updateIconProp(blockId, { rotation: deg })}
+                      className={`h-7 lg:h-6 rounded-[6px] text-[10px] font-medium tabular-nums transition-colors duration-150 ${
+                        activeRot === deg
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {deg}°
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Icon tint
+              </span>
+              <div className="flex items-center gap-1.5">
+                {iconConfig?.color ? (
+                  <button
+                    type="button"
+                    onClick={() => updateIconProp(blockId, { color: undefined })}
+                    className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
+                  >
+                    Match label
+                  </button>
+                ) : (
+                  <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+                    Matches label
+                  </span>
+                )}
+                <ColorPickerPopover
+                  label="Button icon color"
+                  currentColor={cssColorToHex(
+                    iconConfig?.color || currentColorHex,
+                    currentColorHex,
+                  )}
+                  onChange={(color) => updateIconProp(blockId, { color })}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   ) : null;
 
@@ -790,7 +902,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
   const iconInspectorSections = isIcon ? (
     <>
       {/* Icon Picker Card */}
-      <div className="p-4 space-y-4">
+      <div className="p-3 space-y-3">
         <SectionHeader
           title="Icon & Style"
           action={
@@ -806,10 +918,10 @@ function ElementInspector({ blockId }: { blockId: string }) {
           }
         />
 
-        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-[11px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="w-12 h-12 rounded-xl border border-[var(--dash-border)] flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-[9px] border border-[var(--dash-border-strong)] flex items-center justify-center shrink-0"
               style={{
                 backgroundColor:
                   currentIconBg === "transparent" ? "#ffffff" : currentIconBgHex,
@@ -830,14 +942,14 @@ function ElementInspector({ blockId }: { blockId: string }) {
                         ? "transparent"
                         : currentIconBgHex,
                     borderRadius: currentIconRadius,
-                    padding: "6px",
+                    padding: "5px",
                     opacity: currentIconOpacity,
                   }}
                 >
                   <RegistryIcon
                     name={currentIconName}
                     fallback={metrics?.defaultIconName}
-                    className="w-5 h-5"
+                    className="w-4 h-4"
                     style={{
                       transform: currentIconRotation
                         ? `rotate(${currentIconRotation}deg)`
@@ -848,10 +960,10 @@ function ElementInspector({ blockId }: { blockId: string }) {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
+              <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
                 {currentIconEntry?.label || currentIconName}
               </p>
-              <p className="text-[11px] text-[var(--dash-ink-tertiary)] capitalize">
+              <p className="text-[10.5px] tabular-nums text-[var(--dash-ink-tertiary)] capitalize">
                 {currentIconEntry?.category || "icon"} · {Math.round(currentIconSize)}px
               </p>
             </div>
@@ -865,8 +977,8 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         {/* 1-Tap Style Presets */}
-        <div className="space-y-1.5">
-          <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)]">
+        <div className="space-y-1">
+          <span className="block text-[10px] text-[var(--dash-ink-tertiary)]">
             Quick Style Preset
           </span>
           <div className="grid grid-cols-5 gap-1">
@@ -883,7 +995,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                 key={preset.id}
                 type="button"
                 onClick={() => applyIconPreset(preset.id)}
-                className="h-9 lg:h-7 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:text-[var(--dash-brand)] text-[11px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
+                className="h-8 lg:h-7 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] text-[10.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
               >
                 {preset.label}
               </button>
@@ -893,7 +1005,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
       </div>
 
       {/* Appearance: Size, Colors, Opacity, Rotation */}
-      <div className="p-4 space-y-4">
+      <div className="p-3 space-y-3">
         <SectionHeader title="Appearance" />
 
         <div className="grid grid-cols-2 gap-2 items-center">
@@ -901,7 +1013,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Glyph Size (px)
             </span>
-            <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+            <div className="flex items-center h-9 lg:h-8 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
               <button
                 type="button"
                 aria-label="Decrease icon size"
@@ -912,9 +1024,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     Math.max(12, Math.round(currentIconSize) - 2),
                   )
                 }
-                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] transition-colors duration-150"
+                className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
               >
-                <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                <MinusIcon className="w-3 h-3" />
               </button>
               <input
                 type="number"
@@ -931,7 +1043,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     );
                   }
                 }}
-                className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+                className="w-full min-w-0 bg-[var(--dash-surface)] text-center text-[16px] lg:text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
               />
               <button
                 type="button"
@@ -943,9 +1055,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     Math.min(128, Math.round(currentIconSize) + 2),
                   )
                 }
-                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] transition-colors duration-150"
+                className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
               >
-                <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                <PlusIcon className="w-3 h-3" />
               </button>
             </div>
           </div>
@@ -970,15 +1082,15 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         {/* Quick Angles */}
-        <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+        <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
           {[0, 45, 90, 180].map((deg) => (
             <button
               key={deg}
               type="button"
               onClick={() => updateIconProp(blockId, { rotation: deg })}
-              className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+              className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
                 currentIconRotation === deg
-                  ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                   : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
               }`}
             >
@@ -988,13 +1100,13 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         {/* Colors */}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
               Icon color
             </span>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
                 {currentIconColorHex}
               </span>
               <ColorPickerPopover
@@ -1006,12 +1118,12 @@ function ElementInspector({ blockId }: { blockId: string }) {
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
               Badge fill
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {currentIconBg === "transparent" ? (
-                <span className="text-[11px] text-[var(--dash-ink-tertiary)]">
+                <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
                   None
                 </span>
               ) : (
@@ -1020,7 +1132,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   onClick={() =>
                     updateIconProp(blockId, { backgroundColor: "transparent" })
                   }
-                  className="text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                  className="text-[10.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 >
                   Clear fill
                 </button>
@@ -1037,24 +1149,24 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         {/* Opacity */}
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+            <span className="text-[10px] text-[var(--dash-ink-tertiary)]">
               Opacity
             </span>
-            <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
+            <span className="text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
               {Math.round(currentIconOpacity * 100)}%
             </span>
           </div>
-          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             {[0.25, 0.5, 0.75, 1].map((op) => (
               <button
                 key={op}
                 type="button"
                 onClick={() => updateIconProp(blockId, { opacity: op })}
-                className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
                   Math.abs(currentIconOpacity - op) < 0.05
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                     : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
@@ -1066,7 +1178,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
       </div>
 
       {/* Container & Border */}
-      <div className="p-4 space-y-4">
+      <div className="p-3 space-y-3">
         <SectionHeader title="Container & Border" />
 
         <div className="grid grid-cols-2 gap-2">
@@ -1074,15 +1186,15 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Padding (px)
             </span>
-            <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {[0, 6, 12, 16].map((pad) => (
                 <button
                   key={pad}
                   type="button"
                   onClick={() => updateIconProp(blockId, { padding: pad })}
-                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
+                  className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors duration-150 ${
                     currentIconPadding === pad
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
@@ -1096,7 +1208,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Corner Radius
             </span>
-            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {[
                 { label: "Sharp", val: "4px" },
                 { label: "Soft", val: "12px" },
@@ -1108,9 +1220,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   onClick={() =>
                     updateIconProp(blockId, { borderRadius: r.val })
                   }
-                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                  className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium transition-colors duration-150 ${
                     currentIconRadius === r.val
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
@@ -1126,15 +1238,15 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Border Width
             </span>
-            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {["0px", "1px", "2px"].map((w) => (
                 <button
                   key={w}
                   type="button"
                   onClick={() => updateIconProp(blockId, { borderWidth: w })}
-                  className={`h-9 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                  className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium transition-colors duration-150 ${
                     currentIconBorderWidth === w
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
@@ -1144,8 +1256,8 @@ function ElementInspector({ blockId }: { blockId: string }) {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-4">
-            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+          <div className="flex items-center justify-end gap-1.5 pt-4">
+            <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
               {currentIconBorderColorHex}
             </span>
             <ColorPickerPopover
@@ -1169,23 +1281,20 @@ function ElementInspector({ blockId }: { blockId: string }) {
   return (
     <div className="divide-y divide-[var(--dash-border)]">
       {/* Header + Inline Copy / Label Editor */}
-      <div className="p-4 space-y-3">
+      <div className="p-3 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="px-1.5 py-0.5 text-[var(--dash-brand)] text-[10px] font-medium uppercase tracking-wider">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[var(--dash-ink)] text-[9.5px] font-semibold uppercase tracking-wider">
                 {metrics?.kind ?? (isButton ? "button" : "text")}
               </span>
-              <span className="px-1.5 py-0.5 text-[10px] font-medium text-[var(--dash-ink-tertiary)] capitalize">
+              <span className="text-[10px] font-medium text-[var(--dash-ink-tertiary)] capitalize">
                 {activeBreakpoint}
               </span>
             </div>
-            <h3 className="mt-1.5 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+            <h3 className="mt-1 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
               {metrics?.label || blockId}
             </h3>
-            <p className="text-[11px] font-mono text-[var(--dash-ink-tertiary)] truncate">
-              #{blockId}
-            </p>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -1200,24 +1309,24 @@ function ElementInspector({ blockId }: { blockId: string }) {
               }}
               title="Hide element"
               aria-label="Hide element"
-              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-9 h-9 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+              <Trash2Icon className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setSelectedBlockId(null)}
               title="Deselect"
               aria-label="Deselect element"
-              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-9 h-9 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[8px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <XIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+              <XIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
         {!isIcon && (
-          <div className="space-y-1.5 pt-1">
+          <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor={`inspector-copy-${blockId}`}
@@ -1230,7 +1339,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                 <button
                   type="button"
                   onClick={() => clearMobileContent(blockId)}
-                  className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                  className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
                 >
                   Use desktop copy
                 </button>
@@ -1241,12 +1350,12 @@ function ElementInspector({ blockId }: { blockId: string }) {
               rows={isButton ? 1 : 2}
               value={blockContent}
               placeholder={
-                isButton ? "Enter button label..." : "Edit text directly..."
+                isButton ? "Enter button label…" : "Edit text directly…"
               }
               onChange={(e) =>
                 updateContent(blockId, e.target.value, activeBreakpoint)
               }
-              className="w-full rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] focus:bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:outline-none px-3 py-2 text-[16px] lg:text-[13px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] resize-y transition-colors duration-150"
+              className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:outline-none px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] resize-y transition-colors duration-150"
             />
           </div>
         )}
@@ -1260,7 +1369,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
 
       {/* Typography (only for text & button nodes) */}
       {!isIcon && (
-        <div className="p-4 space-y-4">
+        <div className="p-3 space-y-3">
         <SectionHeader
           title="Typography"
           action={
@@ -1276,20 +1385,31 @@ function ElementInspector({ blockId }: { blockId: string }) {
           }
         />
 
-        <FloatingLabelSelect
-          name={`font-family-${blockId}`}
-          placeholder="Typeface"
-          value={fontFamily || ""}
-          onChange={(val) => updateFontFamily(blockId, String(val))}
-          options={FONT_FAMILY_OPTIONS}
-        />
+        <label className="block space-y-1">
+          <span className="text-[10px] text-[var(--dash-ink-tertiary)]">
+            Typeface
+          </span>
+          <select
+            name={`font-family-${blockId}`}
+            aria-label="Typeface"
+            value={fontFamily || ""}
+            onChange={(e) => updateFontFamily(blockId, e.target.value)}
+            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
+          >
+            {FONT_FAMILY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="grid grid-cols-2 gap-2 items-center">
           <div>
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Size (px)
             </span>
-            <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+            <div className="flex items-center h-9 lg:h-7 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
               <button
                 type="button"
                 aria-label="Decrease font size"
@@ -1300,9 +1420,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     Math.max(10, Math.round(currentSize) - 1),
                   )
                 }
-                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
               >
-                <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                <MinusIcon className="w-3 h-3" />
               </button>
               <input
                 type="number"
@@ -1319,7 +1439,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     );
                   }
                 }}
-                className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+                className="w-full min-w-0 bg-[var(--dash-surface)] text-center text-[16px] lg:text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
               />
               <button
                 type="button"
@@ -1331,9 +1451,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     Math.min(120, Math.round(currentSize) + 1),
                   )
                 }
-                className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
               >
-                <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                <PlusIcon className="w-3 h-3" />
               </button>
             </div>
           </div>
@@ -1342,7 +1462,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Weight &amp; Style
             </span>
-            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {(
                 [
                   { id: "bold", icon: BoldIcon, label: "Bold" },
@@ -1357,9 +1477,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     type="button"
                     title={label}
                     onClick={() => setTextFormat(blockId, fmt, !active)}
-                    className={`h-10 lg:h-7 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                    className={`h-8 lg:h-6 flex items-center justify-center rounded-[6px] transition-colors duration-150 ${
                       active
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                        ? "bg-[var(--dash-brand)] text-white"
                         : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
@@ -1377,7 +1497,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               {isButton ? "Button Align" : "Text Align"}
             </span>
-            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {(["left", "center", "right"] as const).map((a) => {
                 const Icon =
                   a === "left"
@@ -1392,9 +1512,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     type="button"
                     onClick={() => updateTextAlign(blockId, activeBreakpoint, a)}
                     title={`Align ${a}`}
-                    className={`h-10 lg:h-7 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                    className={`h-8 lg:h-6 flex items-center justify-center rounded-[6px] transition-colors duration-150 ${
                       active
-                        ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                         : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                     }`}
                   >
@@ -1406,8 +1526,8 @@ function ElementInspector({ blockId }: { blockId: string }) {
           </div>
 
           {!isButton && (
-            <div className="flex items-center justify-end gap-2 h-11 lg:h-8">
-              <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)] truncate">
+            <div className="flex items-center justify-end gap-1.5 h-9 lg:h-7">
+              <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)] truncate">
                 {currentColorHex}
               </span>
               <ColorPickerPopover
@@ -1435,12 +1555,12 @@ function ElementInspector({ blockId }: { blockId: string }) {
           </button>
 
           {showAdvancedType && (
-            <div className="space-y-3 pt-2">
+            <div className="space-y-2.5 pt-2">
               <div>
                 <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
                   Letter Case
                 </span>
-                <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+                <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
                   {(
                     [
                       { value: "none", label: "Auto" },
@@ -1455,9 +1575,9 @@ function ElementInspector({ blockId }: { blockId: string }) {
                       onClick={() =>
                         updateTextTransform(blockId, activeBreakpoint, opt.value)
                       }
-                      className={`h-10 lg:h-7 rounded-md text-[11px] font-medium transition-colors duration-150 ${
+                      className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium transition-colors duration-150 ${
                         currentTransform === opt.value
-                          ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                           : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
@@ -1505,12 +1625,12 @@ function ElementInspector({ blockId }: { blockId: string }) {
       )}
 
       {/* Collapsible Layout & Geometry */}
-      <div className="p-4 space-y-3">
+      <div className="p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setShowLayoutControls((v) => !v)}
-            className="flex-1 flex items-center justify-between text-left text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+            className="flex-1 flex items-center justify-between text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
           >
             <span>Layout &amp; Position</span>
             <ChevronDownIcon
@@ -1524,7 +1644,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
               type="button"
               onClick={() => resetElementGeometry(blockId, activeBreakpoint)}
               title="Reset position and size for this breakpoint"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150 shrink-0"
+              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] transition-colors duration-150 shrink-0"
             >
               <RefreshCwIcon className="w-3 h-3" />
               <span>Reset</span>
@@ -1533,7 +1653,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
         </div>
 
         {showLayoutControls && (
-          <div className="space-y-3 pt-1">
+          <div className="space-y-2.5 pt-1">
             <div className="grid grid-cols-2 gap-1.5">
               <NumericField
                 label="X"
@@ -1593,15 +1713,15 @@ function ElementInspector({ blockId }: { blockId: string }) {
               <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
                 Layer (Z)
               </span>
-              <div className="flex items-center h-11 lg:h-8 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] overflow-hidden">
+              <div className="flex items-center h-9 lg:h-7 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => updateZIndex(blockId, -1)}
                   title="Send backward"
                   aria-label="Send backward"
-                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                  className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
                 >
-                  <MinusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                  <MinusIcon className="w-3 h-3" />
                 </button>
                 <input
                   type="number"
@@ -1610,16 +1730,16 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     const n = parseInt(e.target.value, 10);
                     if (Number.isFinite(n)) setZIndex(blockId, n);
                   }}
-                  className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+                  className="w-full min-w-0 bg-[var(--dash-surface)] text-center text-[16px] lg:text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => updateZIndex(blockId, 1)}
                   title="Bring forward"
                   aria-label="Bring forward"
-                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                  className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
                 >
-                  <PlusIcon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+                  <PlusIcon className="w-3 h-3" />
                 </button>
               </div>
             </div>
@@ -1651,26 +1771,34 @@ function OverlayControl({
       : 100;
 
   return (
-    <div className="space-y-2.5">
-      <FloatingLabelSelect
-        name={`sec-overlay-${targetSectionId}`}
-        placeholder={label}
-        value={overlayStyle}
-        onChange={(val) =>
-          updateSectionProp(targetSectionId, "overlayStyle", String(val))
-        }
-        options={OVERLAY_OPTIONS.map((o) => ({
-          value: o.value,
-          label: `${o.label} — ${o.desc}`,
-        }))}
-      />
+    <div className="space-y-2">
+      <label className="block space-y-1">
+        <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+          {label}
+        </span>
+        <select
+          name={`sec-overlay-${targetSectionId}`}
+          aria-label={label}
+          value={overlayStyle}
+          onChange={(e) =>
+            updateSectionProp(targetSectionId, "overlayStyle", e.target.value)
+          }
+          className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+        >
+          {OVERLAY_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label} — {o.desc}
+            </option>
+          ))}
+        </select>
+      </label>
       {allowOpacity && overlayStyle !== "none" && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between text-[10.5px]">
             <span className="text-[var(--dash-ink-secondary)] font-medium">
               Overlay strength
             </span>
-            <span className="font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
+            <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] font-mono tabular-nums text-[10px] text-[var(--dash-ink)]">
               {overlayOpacity}%
             </span>
           </div>
@@ -1799,54 +1927,58 @@ function BackgroundMediaControl({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+        <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-secondary)]">
           {label} ({images.length}/{maxImages})
         </span>
         {images.length < maxImages && (
-          <button
-            type="button"
-            onClick={() => setIsAddingUrl((prev) => !prev)}
-            className="min-h-[36px] lg:min-h-[28px] px-2.5 lg:px-2 rounded-md text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] inline-flex items-center gap-1 hover:opacity-90 active:scale-[0.96] transition-[opacity,transform] duration-150"
-          >
-            <PlusIcon className="w-3 h-3" />
-            <span>Paste URL</span>
-          </button>
+          <div className="grid grid-cols-2 gap-1.5 shrink-0">
+            <label className="h-8 lg:h-7 px-2.5 rounded-[7px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[10.5px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer active:scale-[0.96] transition-[background-color,transform]">
+              <UploadIcon className="w-3 h-3" />
+              <span>Upload</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsAddingUrl((prev) => !prev)}
+              className={`h-8 lg:h-7 px-2 rounded-[7px] border text-[10.5px] font-medium inline-flex items-center justify-center gap-1 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                isAddingUrl
+                  ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                  : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)]"
+              }`}
+            >
+              <PlusIcon className="w-3 h-3" />
+              <span>URL</span>
+            </button>
+          </div>
         )}
       </div>
 
-      {images.length < maxImages && (
-        <label className="flex items-center justify-center gap-1.5 w-full min-h-[44px] lg:min-h-[36px] px-3 rounded-lg border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] text-[12px] font-medium text-[var(--dash-ink)] cursor-pointer transition-colors duration-150">
-          <UploadIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" />
-          <span>Upload image from device</span>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
-        </label>
-      )}
-
       {isAddingUrl && images.length < maxImages && (
         <div className="flex gap-1.5 items-center">
-          <div className="flex-1 min-w-0">
-            <FloatingLabelInput
-              name={`sec-img-url-${targetSectionId}`}
-              placeholder="Or paste image URL"
-              value={newImageUrl}
-              onChange={(e) => setNewImageUrl(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddImage(newImageUrl, "url");
-                }
-              }}
-            />
-          </div>
+          <input
+            type="url"
+            name={`sec-img-url-${targetSectionId}`}
+            aria-label="Image URL"
+            placeholder="https://… image URL"
+            value={newImageUrl}
+            onChange={(e) => setNewImageUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddImage(newImageUrl, "url");
+              }
+            }}
+            className="flex-1 min-w-0 h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+          />
           <button
             type="button"
             onClick={() => handleAddImage(newImageUrl, "url")}
-            className="h-12 px-3 rounded-lg bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-medium shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
+            className="h-9 lg:h-8 px-3 rounded-[8px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
           >
             Apply
           </button>
@@ -1854,9 +1986,9 @@ function BackgroundMediaControl({
       )}
 
       {isUploading && (
-        <div className="h-16 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-2 text-[12px] text-[var(--dash-ink-secondary)]">
-          <Loader2Icon className="w-4 h-4 animate-spin text-[var(--dash-brand)]" />
-          <span>Uploading image...</span>
+        <div className="h-14 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-2 text-[11px] text-[var(--dash-ink-secondary)]">
+          <Loader2Icon className="w-3.5 h-3.5 animate-spin text-[var(--dash-brand)]" />
+          <span>Uploading image…</span>
         </div>
       )}
 
@@ -1864,7 +1996,7 @@ function BackgroundMediaControl({
         {images.map((img, i) => (
           <div
             key={`${img}-${i}`}
-            className="group relative aspect-square rounded-lg overflow-hidden outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--dash-surface-subtle)]"
+            className="group relative aspect-square rounded-[8px] overflow-hidden border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)]"
           >
             <img
               src={img}
@@ -1876,26 +2008,26 @@ function BackgroundMediaControl({
               onClick={() => handleRemoveImage(i)}
               aria-label={`Remove image ${i + 1}`}
               title="Remove image"
-              className="absolute top-1.5 right-1.5 w-8 h-8 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center bg-black/75 text-white opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 active:scale-[0.96] transition-[opacity,transform] duration-150"
+              className="absolute top-1 right-1 w-7 h-7 lg:w-6 lg:h-6 rounded-full inline-flex items-center justify-center bg-[#0F0E0D] hover:bg-[#C83232] text-white active:scale-[0.96] transition-[background-color,transform] duration-150"
             >
-              <Trash2Icon className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
+              <Trash2Icon className="w-3 h-3" />
             </button>
           </div>
         ))}
         {images.length === 0 && !isUploading && (
-          <div className="col-span-3 h-16 px-3 rounded-lg border border-dashed border-[var(--dash-border)] flex items-center justify-center gap-1.5 text-center text-[11px] text-[var(--dash-ink-tertiary)]">
+          <div className="col-span-3 h-14 px-3 rounded-[8px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center gap-1.5 text-center text-[10.5px] text-[var(--dash-ink-tertiary)]">
             <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>Default photo active — upload or paste a URL above</span>
+            <span>Default photo active</span>
           </div>
         )}
       </div>
 
       {allowAnimation && images.length > 0 && (
-        <div className="space-y-1.5">
-          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+        <div className="space-y-1">
+          <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
             Motion effect
           </span>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             {(
               [
                 { value: "none", label: "None" },
@@ -1913,9 +2045,9 @@ function BackgroundMediaControl({
                     opt.value,
                   )
                 }
-                className={`h-9 lg:h-7 rounded-md text-[11.5px] font-medium transition-colors duration-150 ${
+                className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium transition-colors duration-150 ${
                   animVal === opt.value
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                     : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
@@ -1959,6 +2091,11 @@ function SectionInspector({
   const setSelectedBlockId = useBuilderStore((s) => s.setSelectedBlockId);
   const globalBrand = useBuilderStore((s) => s.globalBrand);
   const updateGlobalBrand = useBuilderStore((s) => s.updateGlobalBrand);
+  const navigation = useBuilderStore((s) => s.navigation);
+  const addNavItem = useBuilderStore((s) => s.addNavItem);
+  const updateNavItem = useBuilderStore((s) => s.updateNavItem);
+  const removeNavItem = useBuilderStore((s) => s.removeNavItem);
+  const moveNavItem = useBuilderStore((s) => s.moveNavItem);
 
   const os2Mode = useBuilderStore((s) => s.os2Mode);
   const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
@@ -1985,6 +2122,9 @@ function SectionInspector({
     os2PagesByKey[activePageKey]?.templateJson ?? EMPTY_OS2_CONTAINER;
 
   const [selectedSubSectionId, setSelectedSubSectionId] = useState<string>("");
+  const [elementsListOverride, setElementsListOverride] = useState<boolean | null>(
+    null,
+  );
 
   const scope: OS2Scope | null = os2Manifest
     ? os2HeaderGroup.sections[sectionId]
@@ -2055,6 +2195,7 @@ function SectionInspector({
     : (subSections[0]?.id ?? "");
 
   const isNavbar = sectionId === "navbar-1" || inst?.type === "header-navbar";
+  const showElementsList = elementsListOverride ?? isNavbar;
   const coveredKeys = new Set<string>();
   if (isNavbar) coveredKeys.add("navbarHeight");
   for (const c of schema?.controls ?? []) {
@@ -2079,16 +2220,16 @@ function SectionInspector({
       const cfg = typeof raw === "string" ? { desktop: raw } : raw;
       const cur = cfg[activeBreakpoint] || cfg.desktop || "left";
       return (
-        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1.5">
+        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+            <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
               {ctrl.label}
             </span>
             <span className="text-[10px] text-[var(--dash-ink-tertiary)] capitalize">
               {activeBreakpoint}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             {(["left", "center", "right"] as const).map((pos) => {
               const Icon =
                 pos === "left"
@@ -2107,13 +2248,13 @@ function SectionInspector({
                       [activeBreakpoint]: pos,
                     })
                   }
-                  className={`h-9 lg:h-8 flex items-center justify-center gap-1.5 rounded-md text-[11px] font-medium capitalize transition-colors duration-150 ${
+                  className={`h-8 lg:h-7 flex items-center justify-center gap-1 rounded-[6px] text-[10.5px] font-medium capitalize transition-colors duration-150 ${
                     active
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                      ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                       : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3 h-3" />
                   <span>{pos}</span>
                 </button>
               );
@@ -2126,26 +2267,37 @@ function SectionInspector({
     if (ctrl.type === "select") {
       const val = String(sectionProps[ctrl.propKey] ?? ctrl.defaultValue);
       return (
-        <FloatingLabelSelect
-          key={`${ctrl.propKey}-${idx}`}
-          name={`sec-${sectionId}-${ctrl.propKey}`}
-          placeholder={ctrl.label}
-          value={val}
-          onChange={(v) => updateSectionProp(sectionId, ctrl.propKey, String(v))}
-          options={ctrl.options}
-        />
+        <label key={`${ctrl.propKey}-${idx}`} className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            {ctrl.label}
+          </span>
+          <select
+            name={`sec-${sectionId}-${ctrl.propKey}`}
+            value={val}
+            onChange={(e) =>
+              updateSectionProp(sectionId, ctrl.propKey, e.target.value)
+            }
+            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+          >
+            {ctrl.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
       );
     }
 
     if (ctrl.type === "columns") {
       const val = Number(sectionProps[ctrl.propKey] ?? ctrl.defaultValue);
       return (
-        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1.5">
-          <span className="block text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+        <div key={`${ctrl.propKey}-${idx}`} className="space-y-1">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
             {ctrl.label}
           </span>
           <div
-            className="grid gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]"
+            className="grid gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]"
             style={{
               gridTemplateColumns: `repeat(${ctrl.options.length}, minmax(0, 1fr))`,
             }}
@@ -2156,9 +2308,9 @@ function SectionInspector({
                 type="button"
                 aria-label={`${col} columns`}
                 onClick={() => updateSectionProp(sectionId, ctrl.propKey, col)}
-                className={`h-9 lg:h-8 rounded-md text-[12px] font-medium tabular-nums transition-colors duration-150 ${
+                className={`h-8 lg:h-7 rounded-[6px] text-[11.5px] font-medium tabular-nums transition-colors duration-150 ${
                   val === col
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                     : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                 }`}
               >
@@ -2182,28 +2334,28 @@ function SectionInspector({
           onClick={() =>
             updateSectionProp(sectionId, ctrl.propKey, !checked)
           }
-          className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] text-left transition-colors duration-150"
+          className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-border-strong)] text-left transition-colors duration-150"
         >
           <div className="min-w-0">
-            <span className="block text-[12px] font-medium text-[var(--dash-ink)]">
+            <span className="block text-[11.5px] font-medium text-[var(--dash-ink)]">
               {ctrl.label}
             </span>
             {ctrl.description && (
-              <span className="block text-[11px] text-[var(--dash-ink-tertiary)] mt-0.5">
+              <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)] mt-0.5">
                 {ctrl.description}
               </span>
             )}
           </div>
           <span
-            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 ${
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 border transition-colors duration-150 ${
               checked
-                ? "bg-[var(--dash-brand)]"
-                : "bg-[var(--dash-border-strong)]"
+                ? "bg-[var(--dash-brand)] border-[var(--dash-brand)]"
+                : "bg-[#D5D9DD] border-[#C5CBD0]"
             }`}
           >
             <span
-              className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                checked ? "translate-x-4" : "translate-x-0"
+              className={`h-4 w-4 rounded-full bg-white border border-[var(--dash-border-strong)] shadow-xs transition-transform duration-150 ${
+                checked ? "translate-x-4 border-white" : "translate-x-0"
               }`}
             />
           </span>
@@ -2222,11 +2374,11 @@ function SectionInspector({
           key={`${ctrl.propKey}-${idx}`}
           className="flex items-center justify-between gap-2"
         >
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
+          <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
             {ctrl.label}
           </span>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[var(--dash-ink-tertiary)]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
               {hex}
             </span>
             <ColorPickerPopover
@@ -2244,18 +2396,26 @@ function SectionInspector({
         sectionProps[ctrl.propKey] ?? ctrl.defaultValue ?? "",
       );
       return (
-        <FloatingLabelInput
-          key={`${ctrl.propKey}-${idx}`}
-          name={`sec-${sectionId}-${ctrl.propKey}`}
-          placeholder={ctrl.label}
-          icon={
-            ctrl.type === "link" ? <LinkIcon className="w-4 h-4" /> : undefined
-          }
-          value={val}
-          onChange={(e) =>
-            updateSectionProp(sectionId, ctrl.propKey, e.target.value)
-          }
-        />
+        <label key={`${ctrl.propKey}-${idx}`} className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            {ctrl.label}
+          </span>
+          <div className="relative flex items-center">
+            {ctrl.type === "link" && (
+              <LinkIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] absolute left-2.5 pointer-events-none" />
+            )}
+            <input
+              type="text"
+              name={`sec-${sectionId}-${ctrl.propKey}`}
+              value={val}
+              placeholder={ctrl.label}
+              onChange={(e) =>
+                updateSectionProp(sectionId, ctrl.propKey, e.target.value)
+              }
+              className={`w-full h-9 lg:h-8 ${ctrl.type === "link" ? "pl-8 font-mono" : "pl-2.5"} pr-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]`}
+            />
+          </div>
+        </label>
       );
     }
 
@@ -2288,29 +2448,29 @@ function SectionInspector({
   return (
     <div className="divide-y divide-[var(--dash-border)]">
       {/* Section Header */}
-      <div className="p-3.5 space-y-2">
+      <div className="p-3 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-medium uppercase tracking-wider text-[var(--dash-ink-secondary)]">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[9.5px] font-semibold uppercase tracking-wider text-[var(--dash-ink)]">
                 Section
               </span>
               {isHidden && (
-                <span className="px-1.5 py-0.5 rounded bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[var(--dash-danger)] text-[10px] font-medium">
+                <span className="px-1.5 py-0.5 rounded bg-[var(--dash-danger)] text-white text-[9.5px] font-semibold">
                   Hidden
                 </span>
               )}
             </div>
-            <h3 className="mt-1.5 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+            <h3 className="mt-1 text-[13px] font-semibold text-[var(--dash-ink)] truncate">
               {schema?.label || sectionId}
             </h3>
             {schema?.description && (
-              <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug mt-0.5">
+              <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] leading-snug mt-0.5">
                 {schema.description}
               </p>
             )}
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             {!isNavbar && (
               <button
                 type="button"
@@ -2323,12 +2483,12 @@ function SectionInspector({
                 }}
                 title={isHidden ? "Show section" : "Hide section"}
                 aria-label={isHidden ? "Show section" : "Hide section"}
-                className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[7px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
                 {isHidden ? (
-                  <EyeOffIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                  <EyeOffIcon className="w-3.5 h-3.5" />
                 ) : (
-                  <EyeIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                  <EyeIcon className="w-3.5 h-3.5" />
                 )}
               </button>
             )}
@@ -2341,9 +2501,9 @@ function SectionInspector({
                 }}
                 title="Duplicate section"
                 aria-label="Duplicate section"
-                className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="w-8 h-8 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[7px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
-                <CopyIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                <CopyIcon className="w-3.5 h-3.5" />
               </button>
             )}
             <button
@@ -2351,7 +2511,12 @@ function SectionInspector({
               onClick={() => {
                 if (isNavbar) {
                   updateGlobalBrand("navbarHeight", `${NAVBAR_HEIGHT_DEFAULT}px`);
-                  showToast("Navbar reset", "Restored default navbar height.", "info");
+                  resetSectionProps(sectionId);
+                  showToast(
+                    "Navbar reset",
+                    "Restored default navbar height and styling.",
+                    "info",
+                  );
                 } else {
                   resetSectionProps(sectionId);
                   showToast("Section reset", "Restored default settings.", "info");
@@ -2359,9 +2524,9 @@ function SectionInspector({
               }}
               title="Reset section settings"
               aria-label="Reset section settings"
-              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-brand)] hover:bg-[var(--dash-brand-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-8 h-8 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[7px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <RefreshCwIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+              <RefreshCwIcon className="w-3.5 h-3.5" />
             </button>
             {os2Manifest &&
               scope === "page" &&
@@ -2372,9 +2537,9 @@ function SectionInspector({
                   onClick={() => removeOS2Section(scope, sectionId)}
                   title="Remove section"
                   aria-label="Remove section"
-                  className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                  className="w-8 h-8 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[7px] text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                 >
-                  <Trash2Icon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                  <Trash2Icon className="w-3.5 h-3.5" />
                 </button>
               )}
             <button
@@ -2382,9 +2547,9 @@ function SectionInspector({
               onClick={() => setSelectedSectionId(null)}
               title="Close inspector"
               aria-label="Close inspector"
-              className="w-11 h-11 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[10px] lg:rounded-lg text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+              className="w-8 h-8 lg:w-7 lg:h-7 inline-flex items-center justify-center rounded-[7px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
             >
-              <XIcon className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+              <XIcon className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -2392,16 +2557,16 @@ function SectionInspector({
 
       {/* Sub-section media switcher for composite sections */}
       {subSections.length > 0 && activeSubId && (
-        <div className="p-3.5 space-y-3">
+        <div className="p-3 space-y-2.5">
           <SectionHeader
             title="Card Images"
             action={
               <button
                 type="button"
                 onClick={() => setSelectedSectionId(activeSubId)}
-                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
               >
-                Open card link &amp; elements →
+                Open card elements →
               </button>
             }
           />
@@ -2426,7 +2591,7 @@ function SectionInspector({
       )}
 
       {/* Schema Controls */}
-      <div className="p-3.5 space-y-3.5">
+      <div className="p-3 space-y-3">
         <SectionHeader
           title="Section Controls"
           action={
@@ -2434,7 +2599,7 @@ function SectionInspector({
               <button
                 type="button"
                 onClick={() => setSelectedSectionId(parentCompositeSchema.id)}
-                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
               >
                 ← Section
               </button>
@@ -2463,12 +2628,117 @@ function SectionInspector({
         {!isNavbar &&
           !(schema?.controls.length) &&
           extraOS2Settings.length === 0 && (
-            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+            <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
               No extra layout settings for this section. Select any text or button
-              inside it to customize typography and coordinates.
+              inside it to customize styling.
             </p>
           )}
       </div>
+
+      {/* Navbar Menu Links Editor (both default-template and legacy navbars) */}
+      {isNavbar && (
+        <div className="p-3 space-y-2.5">
+          <SectionHeader
+            title="Navigation Links"
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  addNavItem();
+                  showToast(
+                    "Link added",
+                    "Edit the label and destination path.",
+                    "success",
+                  );
+                }}
+                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <PlusIcon className="w-3 h-3" />
+                <span>Add link</span>
+              </button>
+            }
+          />
+          <div className="space-y-1.5">
+            {navigation.map((item, idx) => {
+              const allRouteChips = [...QUICK_ROUTES, ...customPageRoutes];
+              return (
+                <div
+                  key={item.id ?? `nav-${idx}`}
+                  className="p-2 rounded-[9px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] space-y-1.5"
+                >
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={item.label}
+                      onChange={(e) =>
+                        updateNavItem(idx, { label: e.target.value })
+                      }
+                      placeholder="Link label"
+                      aria-label={`Navbar link ${idx + 1} label`}
+                      className="flex-1 min-w-0 h-8 lg:h-7 px-2 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                    />
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveNavItem(idx, idx - 1)}
+                      aria-label="Move link up"
+                      className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30 cursor-pointer shrink-0"
+                    >
+                      <ChevronDownIcon className="w-3.5 h-3.5 rotate-180" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === navigation.length - 1}
+                      onClick={() => moveNavItem(idx, idx + 1)}
+                      aria-label="Move link down"
+                      className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-inset)] disabled:opacity-30 cursor-pointer shrink-0"
+                    >
+                      <ChevronDownIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeNavItem(idx)}
+                      aria-label={`Remove ${item.label || "link"}`}
+                      className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Trash2Icon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="relative flex items-center">
+                    <LinkIcon className="w-3 h-3 text-[var(--dash-ink-tertiary)] absolute left-2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={item.href}
+                      onChange={(e) =>
+                        updateNavItem(idx, { href: e.target.value })
+                      }
+                      placeholder="/categories"
+                      aria-label={`Navbar link ${idx + 1} path`}
+                      className="w-full h-8 lg:h-7 pl-6 pr-2 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11px] font-mono text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {allRouteChips.map((r) => (
+                      <button
+                        key={`${r.label}-${r.href}`}
+                        type="button"
+                        onClick={() => updateNavItem(idx, { href: r.href })}
+                        className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-medium border cursor-pointer transition-colors ${
+                          item.href === r.href
+                            ? "border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white"
+                            : "border-[var(--dash-border)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)]"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* OS 2.0 Section Blocks */}
       {os2Manifest &&
@@ -2476,7 +2746,7 @@ function SectionInspector({
         inst &&
         dyn?.os2Schema?.blocks &&
         dyn.os2Schema.blocks.length > 0 && (
-          <div className="p-3.5 space-y-2.5">
+          <div className="p-3 space-y-2">
             <SectionHeader title="Blocks in Section" />
             <div className="space-y-1">
               {(inst.blockOrder ?? []).map((bId, bIdx, allBlocks) => {
@@ -2488,10 +2758,10 @@ function SectionInspector({
                 return (
                   <div
                     key={bId}
-                    className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                    className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-[8px] border transition-colors ${
                       block.disabled
-                        ? "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60 opacity-60"
-                        : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)]"
+                        ? "border-[var(--dash-border)] bg-[var(--dash-surface-inset)] text-[var(--dash-ink-muted)]"
+                        : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)]"
                     }`}
                   >
                     <button
@@ -2503,7 +2773,9 @@ function SectionInspector({
                           blockId: bId,
                         })
                       }
-                      className="flex-1 min-w-0 text-left text-[12px] font-medium text-[var(--dash-ink)] truncate cursor-pointer"
+                      className={`flex-1 min-w-0 text-left text-[11.5px] font-medium truncate cursor-pointer ${
+                        block.disabled ? "line-through text-[var(--dash-ink-muted)]" : "text-[var(--dash-ink)]"
+                      }`}
                     >
                       {bSchema?.name || block.type}
                     </button>
@@ -2515,7 +2787,7 @@ function SectionInspector({
                           moveOS2Block(scope, sectionId, bIdx, bIdx - 1)
                         }
                         aria-label="Move block up"
-                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] disabled:opacity-30"
+                        className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] disabled:opacity-30"
                       >
                         <ChevronDownIcon className="w-3 h-3 rotate-180" />
                       </button>
@@ -2526,7 +2798,7 @@ function SectionInspector({
                           moveOS2Block(scope, sectionId, bIdx, bIdx + 1)
                         }
                         aria-label="Move block down"
-                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] disabled:opacity-30"
+                        className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)] disabled:opacity-30"
                       >
                         <ChevronDownIcon className="w-3 h-3" />
                       </button>
@@ -2536,7 +2808,7 @@ function SectionInspector({
                           toggleOS2BlockDisabled(scope, sectionId, bId)
                         }
                         aria-label={block.disabled ? "Show block" : "Hide block"}
-                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                        className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface)]"
                       >
                         {block.disabled ? (
                           <EyeOffIcon className="w-3 h-3" />
@@ -2548,7 +2820,7 @@ function SectionInspector({
                         type="button"
                         onClick={() => removeOS2Block(scope, sectionId, bId)}
                         aria-label="Remove block"
-                        className="w-6 h-6 rounded inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+                        className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
                       >
                         <Trash2Icon className="w-3 h-3" />
                       </button>
@@ -2557,7 +2829,7 @@ function SectionInspector({
                 );
               })}
             </div>
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1 pt-0.5">
               {dyn.os2Schema.blocks.map((bSchema) => {
                 const existingCount = (inst.blockOrder ?? []).filter(
                   (bId) => inst.blocks?.[bId]?.type === bSchema.type,
@@ -2571,7 +2843,7 @@ function SectionInspector({
                     type="button"
                     disabled={atLimit}
                     onClick={() => addOS2Block(scope, sectionId, bSchema)}
-                    className="h-8 px-2.5 rounded-lg border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.96] transition-colors"
+                    className="h-7 px-2 rounded-[7px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] text-[11px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-brand)] inline-flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none active:scale-[0.96] transition-colors"
                   >
                     <PlusIcon className="w-3 h-3" />
                     <span>{bSchema.name}</span>
@@ -2582,28 +2854,45 @@ function SectionInspector({
           </div>
         )}
 
-      {/* Quick Element Jump List */}
+      {/* Collapsible Element Jump List */}
       {schema?.editableNodes && schema.editableNodes.length > 0 && (
-        <div className="p-3.5 space-y-2">
-          <SectionHeader title="Elements in Section" />
-          <div className="space-y-1">
-            {schema.editableNodes.map((node) => (
-              <button
-                key={node.id}
-                type="button"
-                onClick={() => setSelectedBlockId(node.id)}
-                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand-border)] hover:bg-[var(--dash-brand-soft)]/40 text-left transition-colors duration-150"
-              >
-                <span className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
-                  {node.label}
-                </span>
-                <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[var(--dash-ink-tertiary)] shrink-0">
-                  <span>{node.kind}</span>
-                  <ChevronDownIcon className="w-3 h-3 -rotate-90" />
-                </span>
-              </button>
-            ))}
-          </div>
+        <div className="p-3 space-y-2">
+          <button
+            type="button"
+            onClick={() => setElementsListOverride((v) => !(v ?? isNavbar))}
+            aria-expanded={showElementsList}
+            className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+              Elements in Section ({schema.editableNodes.length})
+            </span>
+            <ChevronDownIcon
+              className={`w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] transition-transform duration-150 ${
+                showElementsList ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showElementsList && (
+            <div className="space-y-1 pt-1">
+              {schema.editableNodes.map((node) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => setSelectedBlockId(node.id)}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-inset)] text-left transition-colors duration-150"
+                >
+                  <span className="text-[11.5px] font-medium text-[var(--dash-ink)] truncate">
+                    {node.label}
+                  </span>
+                  <span className="flex items-center gap-1 text-[9.5px] uppercase tracking-wider text-[var(--dash-ink-tertiary)] shrink-0">
+                    <span>{node.kind}</span>
+                    <ChevronDownIcon className="w-3 h-3 -rotate-90" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -2638,6 +2927,9 @@ function OS2BlockInspector({
   const updateOS2BlockSetting = useBuilderStore((s) => s.updateOS2BlockSetting);
   const updateOS2BlockStyle = useBuilderStore((s) => s.updateOS2BlockStyle);
   const resetOS2BlockStyle = useBuilderStore((s) => s.resetOS2BlockStyle);
+  const [typographyExpanded, setTypographyExpanded] = useState<boolean | null>(
+    null,
+  );
 
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) return null;
@@ -2654,6 +2946,8 @@ function OS2BlockInspector({
 
   const sectionSchema = manifest.os2Sections[section.type];
   const blockSchema = sectionSchema?.blocks?.find((b) => b.type === block.type);
+  const isTypographyOpen =
+    typographyExpanded ?? ((blockSchema?.settings.length ?? 0) === 0);
   const blockStyle = block.style ?? {};
   const fontSizeVal =
     typeof blockStyle.fontSize === "number" ? blockStyle.fontSize : 16;
@@ -2677,7 +2971,7 @@ function OS2BlockInspector({
   return (
     <div className="divide-y divide-[var(--dash-border)]">
       {/* Header */}
-      <div className="p-3.5 space-y-2">
+      <div className="p-3 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <button
@@ -2706,7 +3000,7 @@ function OS2BlockInspector({
               }
               title={block.disabled ? "Show block" : "Hide block"}
               aria-label={block.disabled ? "Show block" : "Hide block"}
-              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
             >
               {block.disabled ? (
                 <EyeOffIcon className="w-3.5 h-3.5" />
@@ -2726,7 +3020,7 @@ function OS2BlockInspector({
               }}
               title="Duplicate block"
               aria-label="Duplicate block"
-              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
             >
               <CopyIcon className="w-3.5 h-3.5" />
             </button>
@@ -2737,7 +3031,7 @@ function OS2BlockInspector({
               }
               title="Remove block"
               aria-label="Remove block"
-              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)]"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-danger)] hover:bg-[var(--dash-danger)] hover:text-white transition-colors"
             >
               <Trash2Icon className="w-3.5 h-3.5" />
             </button>
@@ -2746,7 +3040,7 @@ function OS2BlockInspector({
               onClick={() => setSelectedOS2Block(null)}
               title="Close inspector"
               aria-label="Close inspector"
-              className="w-8 h-8 lg:w-7 lg:h-7 rounded-lg inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+              className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)]"
             >
               <XIcon className="w-3.5 h-3.5" />
             </button>
@@ -2756,7 +3050,7 @@ function OS2BlockInspector({
 
       {/* Block Schema Settings */}
       {blockSchema && blockSchema.settings.length > 0 && (
-        <div className="p-3.5 space-y-3.5">
+        <div className="p-3 space-y-3">
           <SectionHeader title="Block Content" />
           {blockSchema.settings.map((field) => (
             <SettingFieldControl
@@ -2779,349 +3073,608 @@ function OS2BlockInspector({
         </div>
       )}
 
-      {/* Appearance & Typography */}
-      <div className="p-3.5 space-y-3.5">
-        <SectionHeader
-          title="Typography & Style"
-          action={
-            block.style ? (
-              <button
-                type="button"
-                onClick={() => {
-                  resetOS2BlockStyle(
-                    target.scope,
-                    target.sectionId,
-                    target.blockId,
-                  );
-                  showToast("Style reset", undefined, "info");
-                }}
-                className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
-              >
-                Reset style
-              </button>
-            ) : undefined
-          }
-        />
-
-        <FloatingLabelSelect
-          name={`os2-blk-font-${target.blockId}`}
-          placeholder="Font family"
-          value={blockStyle.fontFamily ?? ""}
-          onChange={(val) =>
-            updateOS2BlockStyle(
-              target.scope,
-              target.sectionId,
-              target.blockId,
-              { fontFamily: String(val) || undefined },
-            )
-          }
-          options={FONT_FAMILY_OPTIONS}
-        />
-
-        {/* Font Size */}
+      {/* Collapsible Appearance & Typography */}
+      <div className="p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-            Font size
-          </span>
-          <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setTypographyExpanded((v) => !(v ?? isTypographyOpen))}
+            aria-expanded={isTypographyOpen}
+            className="flex-1 flex items-center justify-between text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+          >
+            <span>Typography &amp; Style</span>
+            <ChevronDownIcon
+              className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                isTypographyOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {isTypographyOpen && block.style && (
             <button
               type="button"
-              onClick={() =>
-                updateOS2BlockStyle(
+              onClick={() => {
+                resetOS2BlockStyle(
                   target.scope,
                   target.sectionId,
                   target.blockId,
-                  { fontSize: Math.max(10, fontSizeVal - 1) },
-                )
-              }
-              aria-label="Decrease font size"
-              className="w-8 h-8 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
-            >
-              <MinusIcon className="w-3.5 h-3.5" />
-            </button>
-            <input
-              type="number"
-              min={10}
-              max={96}
-              value={fontSizeVal}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                if (Number.isFinite(n) && n >= 8 && n <= 120) {
-                  updateOS2BlockStyle(
-                    target.scope,
-                    target.sectionId,
-                    target.blockId,
-                    { fontSize: n },
-                  );
-                }
+                );
+                showToast("Style reset", undefined, "info");
               }}
-              className="w-14 h-8 text-center rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[12px] font-mono tabular-nums text-[var(--dash-ink)] outline-none"
-            />
-            <button
-              type="button"
-              onClick={() =>
-                updateOS2BlockStyle(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  { fontSize: Math.min(96, fontSizeVal + 1) },
-                )
-              }
-              aria-label="Increase font size"
-              className="w-8 h-8 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
+              className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline shrink-0"
             >
-              <PlusIcon className="w-3.5 h-3.5" />
+              Reset
             </button>
-          </div>
+          )}
         </div>
 
-        {/* Font Weight */}
-        <div className="space-y-1.5">
-          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
-            Weight
-          </span>
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {(["400", "500", "600", "700"] as const).map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() =>
+        {isTypographyOpen && (
+          <div className="space-y-3 pt-1">
+            <label className="block space-y-1">
+              <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Font family
+              </span>
+              <select
+                name={`os2-blk-font-${target.blockId}`}
+                value={blockStyle.fontFamily ?? ""}
+                onChange={(e) =>
                   updateOS2BlockStyle(
                     target.scope,
                     target.sectionId,
                     target.blockId,
-                    { fontWeight: w },
+                    { fontFamily: e.target.value || undefined },
                   )
                 }
-                className={`h-8 rounded-md text-[11px] font-medium tabular-nums transition-colors ${
-                  blockStyle.fontWeight === w
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-                }`}
+                className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
               >
-                {w}
-              </button>
-            ))}
-          </div>
-        </div>
+                {FONT_FAMILY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        {/* Italic, Underline & Alignment */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              updateOS2BlockStyle(
-                target.scope,
-                target.sectionId,
-                target.blockId,
-                {
-                  fontStyle:
-                    blockStyle.fontStyle === "italic" ? "normal" : "italic",
-                },
-              )
-            }
-            aria-label="Italic"
-            className={`w-9 h-8 rounded-lg border inline-flex items-center justify-center ${
-              blockStyle.fontStyle === "italic"
-                ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
-            }`}
-          >
-            <ItalicIcon className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              updateOS2BlockStyle(
-                target.scope,
-                target.sectionId,
-                target.blockId,
-                {
-                  textDecoration:
-                    blockStyle.textDecoration === "underline"
-                      ? "none"
-                      : "underline",
-                },
-              )
-            }
-            aria-label="Underline"
-            className={`w-9 h-8 rounded-lg border inline-flex items-center justify-center ${
-              blockStyle.textDecoration === "underline"
-                ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                : "border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)]"
-            }`}
-          >
-            <UnderlineIcon className="w-3.5 h-3.5" />
-          </button>
-          <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {(["left", "center", "right"] as const).map((pos) => {
-              const Icon =
-                pos === "left"
-                  ? AlignLeftIcon
-                  : pos === "center"
-                    ? AlignCenterIcon
-                    : AlignRightIcon;
-              return (
+            {/* Font Size */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Font size
+              </span>
+              <div className="flex items-center gap-1">
                 <button
-                  key={pos}
                   type="button"
                   onClick={() =>
                     updateOS2BlockStyle(
                       target.scope,
                       target.sectionId,
                       target.blockId,
-                      { textAlign: pos },
+                      { fontSize: Math.max(10, fontSizeVal - 1) },
                     )
                   }
-                  aria-label={`Align ${pos}`}
-                  className={`h-7 rounded-md inline-flex items-center justify-center ${
-                    blockStyle.textAlign === pos
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                      : "text-[var(--dash-ink-tertiary)]"
-                  }`}
+                  aria-label="Decrease font size"
+                  className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <MinusIcon className="w-3 h-3" />
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Colors */}
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-              Text color
-            </span>
-            <ColorPickerPopover
-              label="Text color"
-              currentColor={textColorHex}
-              onChange={(color) =>
-                updateOS2BlockStyle(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  { color },
-                )
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-              Background fill
-            </span>
-            <ColorPickerPopover
-              label="Background fill"
-              currentColor={bgColorHex}
-              onChange={(backgroundColor) =>
-                updateOS2BlockStyle(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  { backgroundColor },
-                )
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
-              Border color
-            </span>
-            <ColorPickerPopover
-              label="Border color"
-              currentColor={borderColorHex}
-              onChange={(borderColor) =>
-                updateOS2BlockStyle(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  { borderColor },
-                )
-              }
-            />
-          </div>
-        </div>
-
-        {/* Corner Radius */}
-        <div className="space-y-1.5">
-          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
-            Corner radius
-          </span>
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {[
-              { value: "0px", label: "0" },
-              { value: "4px", label: "4" },
-              { value: "8px", label: "8" },
-              { value: "12px", label: "12" },
-              { value: "9999px", label: "Pill" },
-            ].map((rad) => (
-              <button
-                key={rad.value}
-                type="button"
-                onClick={() =>
-                  updateOS2BlockStyle(
-                    target.scope,
-                    target.sectionId,
-                    target.blockId,
-                    { borderRadius: rad.value },
-                  )
-                }
-                className={`h-7 rounded-md text-[11px] font-medium tabular-nums ${
-                  blockStyle.borderRadius === rad.value
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)]"
-                }`}
-              >
-                {rad.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Optional Icon & Position */}
-        {supportsIcon && (
-          <div className="space-y-2 pt-1">
-            <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
-              Block Icon
-            </span>
-            <IconPickerPopover
-              label="Icon"
-              value={String(
-                blockStyle.iconName || block.settings?.icon || "sparkles",
-              )}
-              allowNone={true}
-              onChange={(iconName) =>
-                updateOS2BlockStyle(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  { iconName },
-                )
-              }
-            />
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-              {(["left", "right"] as const).map((side) => (
+                <input
+                  type="number"
+                  min={10}
+                  max={96}
+                  value={fontSizeVal}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n) && n >= 8 && n <= 120) {
+                      updateOS2BlockStyle(
+                        target.scope,
+                        target.sectionId,
+                        target.blockId,
+                        { fontSize: n },
+                      );
+                    }
+                  }}
+                  className="w-14 h-8 lg:h-7 text-center rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] font-mono tabular-nums text-[var(--dash-ink)] outline-none"
+                />
                 <button
-                  key={side}
                   type="button"
                   onClick={() =>
                     updateOS2BlockStyle(
                       target.scope,
                       target.sectionId,
                       target.blockId,
-                      { iconPosition: side },
+                      { fontSize: Math.min(96, fontSizeVal + 1) },
                     )
                   }
-                  className={`h-7 rounded-md text-[11px] font-medium capitalize ${
-                    (blockStyle.iconPosition ?? "left") === side
-                      ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                      : "text-[var(--dash-ink-tertiary)]"
-                  }`}
+                  aria-label="Increase font size"
+                  className="w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)]"
                 >
-                  Icon {side}
+                  <PlusIcon className="w-3 h-3" />
                 </button>
-              ))}
+              </div>
             </div>
+
+            {/* Font Weight */}
+            <div className="space-y-1">
+              <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Weight
+              </span>
+              <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {(["400", "500", "600", "700"] as const).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() =>
+                      updateOS2BlockStyle(
+                        target.scope,
+                        target.sectionId,
+                        target.blockId,
+                        { fontWeight: w },
+                      )
+                    }
+                    className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                      blockStyle.fontWeight === w
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    }`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Italic, Underline & Alignment */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    {
+                      fontStyle:
+                        blockStyle.fontStyle === "italic" ? "normal" : "italic",
+                    },
+                  )
+                }
+                aria-label="Italic"
+                className={`w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] border inline-flex items-center justify-center transition-colors ${
+                  blockStyle.fontStyle === "italic"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white"
+                    : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)]"
+                }`}
+              >
+                <ItalicIcon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    {
+                      textDecoration:
+                        blockStyle.textDecoration === "underline"
+                          ? "none"
+                          : "underline",
+                    },
+                  )
+                }
+                aria-label="Underline"
+                className={`w-8 h-8 lg:w-7 lg:h-7 rounded-[7px] border inline-flex items-center justify-center transition-colors ${
+                  blockStyle.textDecoration === "underline"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white"
+                    : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:border-[var(--dash-brand)]"
+                }`}
+              >
+                <UnderlineIcon className="w-3.5 h-3.5" />
+              </button>
+              <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {(["left", "center", "right"] as const).map((pos) => {
+                  const Icon =
+                    pos === "left"
+                      ? AlignLeftIcon
+                      : pos === "center"
+                        ? AlignCenterIcon
+                        : AlignRightIcon;
+                  return (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() =>
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          { textAlign: pos },
+                        )
+                      }
+                      aria-label={`Align ${pos}`}
+                      className={`h-7 lg:h-6 rounded-[6px] inline-flex items-center justify-center transition-colors ${
+                        blockStyle.textAlign === pos
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Colors */}
+            <div className="space-y-2 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  Text color
+                </span>
+                <ColorPickerPopover
+                  label="Text color"
+                  currentColor={textColorHex}
+                  onChange={(color) =>
+                    updateOS2BlockStyle(
+                      target.scope,
+                      target.sectionId,
+                      target.blockId,
+                      { color },
+                    )
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  Background fill
+                </span>
+                <ColorPickerPopover
+                  label="Background fill"
+                  currentColor={bgColorHex}
+                  onChange={(backgroundColor) =>
+                    updateOS2BlockStyle(
+                      target.scope,
+                      target.sectionId,
+                      target.blockId,
+                      { backgroundColor },
+                    )
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-medium text-[var(--dash-ink-secondary)]">
+                  Border color
+                </span>
+                <ColorPickerPopover
+                  label="Border color"
+                  currentColor={borderColorHex}
+                  onChange={(borderColor) =>
+                    updateOS2BlockStyle(
+                      target.scope,
+                      target.sectionId,
+                      target.blockId,
+                      { borderColor },
+                    )
+                  }
+                />
+              </div>
+            </div>
+
+            {/* Border width */}
+            <div className="space-y-1">
+              <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Border width
+              </span>
+              <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {BORDER_WIDTH_PRESETS.map((w) => {
+                  const activeWidth =
+                    blockStyle.borderWidth ??
+                    (blockStyle.borderColor ? "1px" : "0px");
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() =>
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          {
+                            borderWidth: w,
+                            ...(w !== "0px" && !blockStyle.borderColor
+                              ? { borderColor: borderColorHex }
+                              : {}),
+                          },
+                        )
+                      }
+                      className={`h-7 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                        activeWidth === w
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                          : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Corner Roundness */}
+            {(() => {
+              const os2RadiusRaw = blockStyle.borderRadius || "12px";
+              const os2RadiusPx = parseRadiusPx(os2RadiusRaw);
+              const os2IsPill = isPillRadius(os2RadiusRaw);
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                      Corner roundness
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] font-mono tabular-nums text-[10px] font-medium text-[var(--dash-ink)]">
+                      {os2IsPill ? "Pill" : `${os2RadiusPx}px`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                    {RADIUS_PRESETS.map((rad) => {
+                      const active =
+                        rad.val === "9999px"
+                          ? os2IsPill
+                          : !os2IsPill &&
+                            os2RadiusPx === parseRadiusPx(rad.val);
+                      return (
+                        <button
+                          key={rad.val}
+                          type="button"
+                          onClick={() =>
+                            updateOS2BlockStyle(
+                              target.scope,
+                              target.sectionId,
+                              target.blockId,
+                              { borderRadius: rad.val },
+                            )
+                          }
+                          className={`h-7 lg:h-6 rounded-[6px] text-[10.5px] font-medium tabular-nums transition-colors ${
+                            active
+                              ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                              : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                          }`}
+                        >
+                          {rad.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Decrease block corner radius"
+                      onClick={() => {
+                        const base = os2IsPill ? 40 : os2RadiusPx;
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          { borderRadius: `${Math.max(0, base - 2)}px` },
+                        );
+                      }}
+                      className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] shrink-0"
+                    >
+                      <MinusIcon className="w-3 h-3" />
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={40}
+                      step={1}
+                      aria-label="Block corner radius"
+                      value={os2IsPill ? 40 : Math.min(40, os2RadiusPx)}
+                      onChange={(e) => {
+                        const px = Number(e.target.value);
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          { borderRadius: px >= 40 ? "9999px" : `${px}px` },
+                        );
+                      }}
+                      className="flex-1 min-w-0 accent-[var(--dash-brand)] cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase block corner radius"
+                      onClick={() => {
+                        const base = os2IsPill ? 40 : os2RadiusPx;
+                        const next = Math.min(48, base + 2);
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          { borderRadius: next >= 40 ? "9999px" : `${next}px` },
+                        );
+                      }}
+                      className="w-7 h-7 lg:w-6 lg:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] shrink-0"
+                    >
+                      <PlusIcon className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Optional Icon & Styling */}
+            {supportsIcon && (() => {
+              const activeBlkIcon = String(
+                blockStyle.iconName ||
+                  block.settings?.icon ||
+                  (block.type.includes("button") ? "none" : "sparkles"),
+              );
+              const activeIconSize = blockStyle.iconSize ?? 16;
+              return (
+                <div className="space-y-2.5 pt-2 border-t border-[var(--dash-border)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                      Block Icon
+                    </span>
+                    <IconPickerPopover
+                      variant="compact"
+                      label="Icon"
+                      value={activeBlkIcon}
+                      allowNone={true}
+                      onChange={(iconName) =>
+                        updateOS2BlockStyle(
+                          target.scope,
+                          target.sectionId,
+                          target.blockId,
+                          { iconName },
+                        )
+                      }
+                    />
+                  </div>
+                  {activeBlkIcon !== "none" && (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 items-center">
+                        <div>
+                          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                            Placement
+                          </span>
+                          <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                            {(["left", "right"] as const).map((side) => (
+                              <button
+                                key={side}
+                                type="button"
+                                onClick={() =>
+                                  updateOS2BlockStyle(
+                                    target.scope,
+                                    target.sectionId,
+                                    target.blockId,
+                                    { iconPosition: side },
+                                  )
+                                }
+                                className={`h-7 lg:h-6 rounded-[6px] text-[10.5px] font-medium capitalize transition-colors ${
+                                  (blockStyle.iconPosition ?? "left") === side
+                                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                                }`}
+                              >
+                                {side}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                            Icon Size (px)
+                          </span>
+                          <div className="flex items-center h-8 lg:h-6 rounded-[7px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
+                            <button
+                              type="button"
+                              aria-label="Decrease block icon size"
+                              onClick={() =>
+                                updateOS2BlockStyle(
+                                  target.scope,
+                                  target.sectionId,
+                                  target.blockId,
+                                  { iconSize: Math.max(10, activeIconSize - 1) },
+                                )
+                              }
+                              className="w-7 lg:w-6 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                            >
+                              <MinusIcon className="w-3 h-3" />
+                            </button>
+                            <span className="flex-1 text-center text-[11px] font-medium tabular-nums text-[var(--dash-ink)]">
+                              {activeIconSize}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase block icon size"
+                              onClick={() =>
+                                updateOS2BlockStyle(
+                                  target.scope,
+                                  target.sectionId,
+                                  target.blockId,
+                                  { iconSize: Math.min(36, activeIconSize + 1) },
+                                )
+                              }
+                              className="w-7 lg:w-6 h-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                            >
+                              <PlusIcon className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
+                          Icon Rotation
+                        </span>
+                        <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                          {[0, 45, 90, 180, 270].map((deg) => (
+                            <button
+                              key={deg}
+                              type="button"
+                              onClick={() =>
+                                updateOS2BlockStyle(
+                                  target.scope,
+                                  target.sectionId,
+                                  target.blockId,
+                                  { iconRotation: deg },
+                                )
+                              }
+                              className={`h-7 lg:h-6 rounded-[6px] text-[10px] font-medium tabular-nums transition-colors ${
+                                (blockStyle.iconRotation ?? 0) === deg
+                                  ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                                  : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                              }`}
+                            >
+                              {deg}°
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+                          Icon tint
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {blockStyle.iconColor ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOS2BlockStyle(
+                                  target.scope,
+                                  target.sectionId,
+                                  target.blockId,
+                                  { iconColor: undefined },
+                                )
+                              }
+                              className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
+                            >
+                              Match text
+                            </button>
+                          ) : null}
+                          <ColorPickerPopover
+                            label="Block icon color"
+                            currentColor={cssColorToHex(
+                              blockStyle.iconColor || textColorHex,
+                              textColorHex,
+                            )}
+                            onChange={(iconColor) =>
+                              updateOS2BlockStyle(
+                                target.scope,
+                                target.sectionId,
+                                target.blockId,
+                                { iconColor },
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -3130,12 +3683,6 @@ function OS2BlockInspector({
 }
 
 function IdleInspector({ activePage }: { activePage: string }) {
-  const showGrid = useBuilderStore((s) => s.showGrid);
-  const setShowGrid = useBuilderStore((s) => s.setShowGrid);
-  const snapEnabled = useBuilderStore((s) => s.snapEnabled);
-  const setSnapEnabled = useBuilderStore((s) => s.setSnapEnabled);
-  const gridSize = useBuilderStore((s) => s.gridSize);
-  const setGridSize = useBuilderStore((s) => s.setGridSize);
   const isHidden = useBuilderStore((s) => s.isHidden);
   const restoreAllElements = useBuilderStore((s) => s.restoreAllElements);
   const os2Mode = useBuilderStore((s) => s.os2Mode);
@@ -3150,96 +3697,30 @@ function IdleInspector({ activePage }: { activePage: string }) {
 
   return (
     <div className="divide-y divide-[var(--dash-border)]">
-      <div className="p-3.5 space-y-1.5">
-        <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
+      <div className="p-3 space-y-1">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
           Canvas Inspector
         </span>
         <h3 className="text-[13px] font-semibold text-[var(--dash-ink)]">
           {pageTitle}
         </h3>
-        <p className="text-[12px] text-[var(--dash-ink-secondary)] leading-relaxed">
-          Click any text, button, or section header on the canvas to inspect its
-          coordinates, styling, links, and media.
+        <p className="text-[11.5px] text-[var(--dash-ink-secondary)] leading-snug">
+          Tap any section, text block, button, or icon on the canvas or in the
+          Sections tree to edit its properties.
         </p>
       </div>
 
-      {/* Precision Aids */}
-      <div className="p-3.5 space-y-2.5">
-        <SectionHeader title="Precision Controls" />
-        <button
-          type="button"
-          onClick={() => setShowGrid(!showGrid)}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <SquareDashedIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
-            <span>Column Layout Grid</span>
-          </span>
-          <span
-            className={
-              showGrid
-                ? "text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-tertiary)]"
-            }
-          >
-            {showGrid ? "Visible" : "Hidden"}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSnapEnabled(!snapEnabled)}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <MoveIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
-            <span>Magnetic Snapping</span>
-          </span>
-          <span
-            className={
-              snapEnabled
-                ? "text-[var(--dash-brand)]"
-                : "text-[var(--dash-ink-tertiary)]"
-            }
-          >
-            {snapEnabled ? "On" : "Off"}
-          </span>
-        </button>
-
-        <div className="space-y-1">
-          <span className="block text-[10px] text-[var(--dash-ink-tertiary)]">
-            Nudge / Snap Step
-          </span>
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
-            {([4, 8, 16] as const).map((sz) => (
-              <button
-                key={sz}
-                type="button"
-                onClick={() => setGridSize(sz)}
-                className={`h-9 lg:h-7 rounded-md text-[11px] font-medium tabular-nums transition-colors duration-150 ${
-                  gridSize === sz
-                    ? "bg-[var(--dash-surface)] text-[var(--dash-brand)] shadow-xs"
-                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
-                }`}
-              >
-                {sz}px
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {hiddenCount > 0 && (
-        <div className="p-3.5 space-y-2">
+        <div className="p-3 space-y-2">
           <SectionHeader title="Hidden Elements" />
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
-            <span className="text-[12px] text-[var(--dash-ink-secondary)]">
+          <div className="flex items-center justify-between gap-2 p-2 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+            <span className="text-[11.5px] tabular-nums text-[var(--dash-ink-secondary)]">
               {hiddenCount} hidden element{hiddenCount > 1 ? "s" : ""}
             </span>
             <button
               type="button"
               onClick={restoreAllElements}
-              className="px-2.5 py-1.5 rounded-md text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)]"
+              className="px-2.5 py-1 rounded-[6px] text-[10.5px] font-medium bg-[var(--dash-brand)] text-white hover:bg-[var(--dash-brand-hover)] transition-colors"
             >
               Restore all
             </button>
@@ -3248,7 +3729,7 @@ function IdleInspector({ activePage }: { activePage: string }) {
       )}
 
       {/* Keyboard Shortcuts (Desktop only) */}
-      <div className="hidden lg:block p-3.5 space-y-2">
+      <div className="hidden lg:block p-3 space-y-2">
         <SectionHeader title="Studio Shortcuts" />
         <div className="space-y-1.5 text-[11px]">
           {[
@@ -3264,7 +3745,7 @@ function IdleInspector({ activePage }: { activePage: string }) {
               className="flex items-center justify-between text-[var(--dash-ink-secondary)]"
             >
               <span>{action}</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[10px] font-mono text-[var(--dash-ink-tertiary)]">
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[10px] font-mono text-[var(--dash-ink-tertiary)]">
                 {keys}
               </kbd>
             </div>

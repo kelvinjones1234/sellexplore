@@ -14,8 +14,6 @@ import {
   PlusIcon,
   UnderlineIcon,
 } from "@/src/components/icons";
-import FloatingLabelInput from "@/src/components/floating-label-input";
-import FloatingLabelSelect from "@/src/components/floating-label-select";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
 import { getOS2SectionDynamicSchema } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
@@ -162,16 +160,16 @@ export default function TextPanel({
   };
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 pb-6">
       {/* Active Text Editor */}
       {selectedBlockId ? (
-        <div className="p-3.5 rounded-[14px] border border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]/35 space-y-4">
+        <div className="p-3 rounded-[11px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--dash-brand)]">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-brand)]">
                 Editing {activeBreakpoint}
               </span>
-              <h3 className="text-[13px] font-semibold text-[var(--dash-ink)] truncate">
+              <h3 className="text-[12.5px] font-semibold text-[var(--dash-ink)] truncate">
                 {activeNodeMeta?.label || metrics?.label || selectedBlockId}
               </h3>
             </div>
@@ -179,15 +177,15 @@ export default function TextPanel({
               <button
                 type="button"
                 onClick={onInspectSelection}
-                className="min-h-[36px] px-2.5 rounded-lg bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[11.5px] font-medium text-[var(--dash-ink)] inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-transform"
+                className="h-8 lg:h-7 px-2.5 rounded-[7px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] text-[11px] font-medium text-[var(--dash-ink)] inline-flex items-center gap-1 shrink-0 active:scale-[0.96] transition-transform"
               >
-                <EditIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" />
+                <EditIcon className="w-3 h-3 text-[var(--dash-brand)]" />
                 <span>More</span>
               </button>
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor={`text-panel-copy-${selectedBlockId}`}
@@ -200,7 +198,7 @@ export default function TextPanel({
                 <button
                   type="button"
                   onClick={() => clearMobileContent(selectedBlockId)}
-                  className="text-[11px] font-medium text-[var(--dash-brand)] hover:underline"
+                  className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
                 >
                   Use desktop copy
                 </button>
@@ -212,42 +210,64 @@ export default function TextPanel({
               value={activeValue}
               placeholder={
                 isSelectedButton
-                  ? "Enter button label..."
-                  : "Enter text for this block..."
+                  ? "Enter button label…"
+                  : "Enter text for this block…"
               }
               onChange={(e) =>
                 updateContent(selectedBlockId, e.target.value, activeBreakpoint)
               }
-              className="w-full rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-3 py-2 text-[16px] lg:text-[13px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:border-[var(--dash-brand)] resize-y"
+              className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:border-[var(--dash-brand)] resize-y"
             />
           </div>
 
           {supportsLink && (
-            <FloatingLabelInput
-              name={`text-panel-link-${selectedBlockId}`}
-              placeholder="Button destination link"
-              icon={<LinkIcon className="w-4 h-4" />}
-              value={buttonLinks?.[selectedBlockId] || ""}
-              onChange={(e) =>
-                updateButtonLink(selectedBlockId, e.target.value)
-              }
-            />
+            <label className="block space-y-1">
+              <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+                Destination link
+              </span>
+              <div className="relative flex items-center">
+                <LinkIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] absolute left-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  name={`text-panel-link-${selectedBlockId}`}
+                  placeholder="https:// or /categories"
+                  value={buttonLinks?.[selectedBlockId] || ""}
+                  onChange={(e) =>
+                    updateButtonLink(selectedBlockId, e.target.value)
+                  }
+                  className="w-full h-9 lg:h-8 pl-8 pr-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] font-mono text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
+                />
+              </div>
+            </label>
           )}
 
-          <FloatingLabelSelect
-            name={`text-panel-font-${selectedBlockId}`}
-            placeholder="Typeface"
-            value={fontFamily[selectedBlockId] || ""}
-            onChange={(val) => updateFontFamily(selectedBlockId, String(val))}
-            options={FONT_FAMILY_OPTIONS}
-          />
+          <label className="block space-y-1">
+            <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+              Typeface
+            </span>
+            <select
+              name={`text-panel-font-${selectedBlockId}`}
+              aria-label="Typeface"
+              value={fontFamily[selectedBlockId] || ""}
+              onChange={(e) =>
+                updateFontFamily(selectedBlockId, e.target.value)
+              }
+              className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
+            >
+              {FONT_FAMILY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
               <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)] mb-1">
                 Size (px)
               </span>
-              <div className="flex items-center h-11 lg:h-8 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] overflow-hidden">
+              <div className="flex items-center h-9 lg:h-7 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] overflow-hidden">
                 <button
                   type="button"
                   aria-label="Decrease font size"
@@ -258,9 +278,9 @@ export default function TextPanel({
                       Math.max(10, Math.round(currentSize) - 1),
                     )
                   }
-                  className="w-10 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"
+                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"
                 >
-                  <MinusIcon className="w-3.5 h-3.5" />
+                  <MinusIcon className="w-3 h-3" />
                 </button>
                 <input
                   type="number"
@@ -277,7 +297,7 @@ export default function TextPanel({
                       );
                     }
                   }}
-                  className="w-full min-w-0 bg-transparent text-center text-[16px] lg:text-[12px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
+                  className="w-full min-w-0 bg-[var(--dash-surface)] text-center text-[16px] lg:text-[11.5px] font-medium tabular-nums text-[var(--dash-ink)] outline-none"
                 />
                 <button
                   type="button"
@@ -289,9 +309,9 @@ export default function TextPanel({
                       Math.min(120, Math.round(currentSize) + 1),
                     )
                   }
-                  className="w-10 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"
+                  className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"
                 >
-                  <PlusIcon className="w-3.5 h-3.5" />
+                  <PlusIcon className="w-3 h-3" />
                 </button>
               </div>
             </div>
@@ -300,7 +320,7 @@ export default function TextPanel({
               <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)] mb-1">
                 Style
               </span>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)]">
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
                 {(
                   [
                     { id: "bold", icon: BoldIcon, label: "Bold" },
@@ -322,9 +342,9 @@ export default function TextPanel({
                       onClick={() =>
                         setTextFormat(selectedBlockId, fmt, !active)
                       }
-                      className={`h-9 lg:h-6 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                      className={`h-8 lg:h-6 flex items-center justify-center rounded-[6px] transition-colors duration-150 ${
                         active
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                          ? "bg-[var(--dash-brand)] text-white"
                           : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
@@ -341,7 +361,7 @@ export default function TextPanel({
               <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)] mb-1">
                 Alignment
               </span>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)]">
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
                 {(["left", "center", "right"] as const).map((a) => {
                   const Icon =
                     a === "left"
@@ -358,9 +378,9 @@ export default function TextPanel({
                       onClick={() =>
                         updateTextAlign(selectedBlockId, activeBreakpoint, a)
                       }
-                      className={`h-9 lg:h-6 flex items-center justify-center rounded-md transition-colors duration-150 ${
+                      className={`h-8 lg:h-6 flex items-center justify-center rounded-[6px] transition-colors duration-150 ${
                         active
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
+                          ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
                           : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                       }`}
                     >
@@ -375,7 +395,7 @@ export default function TextPanel({
               <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)] mb-1 text-right">
                 Color
               </span>
-              <div className="h-11 lg:h-8 flex items-center justify-end">
+              <div className="h-9 lg:h-7 flex items-center justify-end">
                 <ColorPickerPopover
                   label="Text color"
                   currentColor={currentHex}
@@ -386,32 +406,31 @@ export default function TextPanel({
           </div>
         </div>
       ) : (
-        <div className="p-4 rounded-[14px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-start gap-3">
-          <span className="w-9 h-9 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-brand)] shrink-0">
+        <div className="p-3 rounded-[10px] border border-dashed border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-[8px] bg-[var(--dash-surface)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-brand)] shrink-0">
             <CaseSensitiveIcon className="w-4 h-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-[12.5px] font-medium text-[var(--dash-ink)]">
-              Tap a text block below
+            <p className="text-[12px] font-medium text-[var(--dash-ink)]">
+              Select any heading or copy block
             </p>
-            <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] mt-0.5 leading-snug">
-              Or tap any text directly on the canvas to edit copy, font, size,
-              and color.
+            <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] truncate">
+              Tap below or double-tap directly on canvas.
             </p>
           </div>
         </div>
       )}
 
       {/* Text blocks on this page */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="dash-overline">Text on this page</p>
-          <span className="text-[11px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
+          <span className="text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-muted)]">
             {textNodes.length}
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {textNodes.map((node) => {
             const active = selectedBlockId === node.id;
             const hidden = Boolean(isHidden[node.id]);
@@ -430,34 +449,40 @@ export default function TextPanel({
                 type="button"
                 disabled={hidden}
                 onClick={() => selectTextNode(node.id)}
-                className={`w-full min-h-[52px] text-left px-3.5 py-2.5 rounded-[12px] border transition-colors duration-150 cursor-pointer disabled:opacity-50 ${
+                className={`w-full min-h-[44px] text-left px-2.5 py-2 rounded-[9px] border transition-colors duration-150 cursor-pointer disabled:opacity-50 ${
                   active
-                    ? "border-[var(--dash-brand-border)] bg-[var(--dash-brand-soft)]"
-                    : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)]"
+                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                    : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className={`text-[12.5px] font-medium truncate ${
+                      className={`text-[11.5px] truncate ${
                         active
-                          ? "text-[var(--dash-brand)]"
-                          : "text-[var(--dash-ink)]"
+                          ? "text-[var(--dash-ink)] font-semibold"
+                          : "text-[var(--dash-ink)] font-medium"
                       }`}
                     >
                       {node.label}
                     </span>
                     {node.kind === "button" && (
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[9.5px] font-medium text-[var(--dash-ink-tertiary)] shrink-0">
+                      <span
+                        className={`px-1.5 py-0.5 rounded border text-[9.5px] font-medium shrink-0 ${
+                          active
+                            ? "bg-[var(--dash-surface-inset)] border-[var(--dash-border)] text-[var(--dash-brand)]"
+                            : "bg-[var(--dash-surface-inset)] border-[var(--dash-border)] text-[var(--dash-ink-tertiary)]"
+                        }`}
+                      >
                         Button
                       </span>
                     )}
                   </div>
-                  <span className="text-[10.5px] text-[var(--dash-ink-tertiary)] truncate shrink-0">
+                  <span className="text-[10px] truncate shrink-0 text-[var(--dash-ink-tertiary)]">
                     {node.sectionLabel}
                   </span>
                 </div>
-                <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] truncate mt-0.5">
+                <p className="text-[10.5px] truncate mt-0.5 text-[var(--dash-ink-tertiary)]">
                   {hidden
                     ? "Hidden"
                     : preview || "Default template copy"}

@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import { getSellerSubscriptionStatus } from "@/src/lib/admin/subscriptions";
 import SubscriptionPage from "./components/subscription-page";
+
+export const metadata: Metadata = {
+  title: "Subscription",
+};
 
 export const dynamic = "force-dynamic";
 

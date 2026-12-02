@@ -187,7 +187,7 @@ function LiveCanvasButton({
   defaultHref = "/",
   storeSlug,
   supportsLink = true,
-  defaultIconName = "arrow-right",
+  defaultIconName,
   defaultIconSize = 20,
   iconPosition = "left",
   gradientClassName = "",
@@ -218,6 +218,9 @@ function LiveCanvasButton({
       ? {
           borderWidth: customBorderWidth,
           borderStyle: customBorderWidth !== "0px" ? "solid" : "none",
+          ...(!customBorderColor && customBorderWidth !== "0px"
+            ? { borderColor: (style?.borderColor as string) || "currentColor" }
+            : {}),
         }
       : {}),
     ...(customBorderColor ? { borderColor: customBorderColor } : {}),
@@ -326,6 +329,7 @@ export function OS2CanvasButton(props: OS2CanvasButtonProps) {
         defaultText={props.defaultText}
         supportsLink={props.supportsLink}
         defaultIconName={props.defaultIconName}
+        defaultIconSize={props.defaultIconSize}
         icon={props.icon}
         iconPosition={props.iconPosition}
         label={props.label}
@@ -358,6 +362,8 @@ export interface OS2CanvasIconProps {
   className?: string;
   wrapperClassName?: string;
   style?: React.CSSProperties;
+  resizable?: boolean;
+  movable?: boolean;
   minWidth?: number;
   maxWidth?: number;
 }
@@ -380,6 +386,8 @@ export function OS2CanvasIcon(props: OS2CanvasIconProps) {
         defaultBorderColor={props.defaultBorderColor}
         defaultRotation={props.defaultRotation}
         defaultOpacity={props.defaultOpacity}
+        resizable={props.resizable}
+        movable={props.movable}
         minWidth={props.minWidth}
         maxWidth={props.maxWidth}
         className={props.className}

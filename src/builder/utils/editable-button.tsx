@@ -23,6 +23,24 @@ import {
   placeCaretAtEnd,
 } from "../editable-text";
 
+function normalizeComputedRadius(raw?: string, fallback = "9999px"): string {
+  if (!raw) return fallback;
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return fallback;
+  const n = parseFloat(match[1]);
+  if (!Number.isFinite(n)) return fallback;
+  return n >= 999 ? "9999px" : `${Math.round(n)}px`;
+}
+
+function normalizeComputedBorderWidth(raw?: string, fallback = "0px"): string {
+  if (!raw) return fallback;
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)/);
+  if (!match) return fallback;
+  const n = parseFloat(match[1]);
+  if (!Number.isFinite(n)) return fallback;
+  return `${Math.round(n)}px`;
+}
+
 export interface EditableButtonProps extends Omit<
   CanvasNodeProps,
   "children" | "cornerMode"
@@ -30,6 +48,7 @@ export interface EditableButtonProps extends Omit<
   defaultText: string;
   supportsLink?: boolean;
   defaultIconName?: string;
+  defaultIconSize?: number;
   icon?: React.ReactNode;
   iconPosition?: "left" | "right";
 }
@@ -39,6 +58,7 @@ export default function EditableButton({
   defaultText,
   supportsLink = true,
   defaultIconName,
+  defaultIconSize = 20,
   icon,
   iconPosition = "left",
   className = "",
@@ -101,13 +121,14 @@ export default function EditableButton({
   const effectiveIconSize =
     activeIconConfig?.size?.[activeBreakpoint] ??
     activeIconConfig?.size?.desktop ??
-    20;
+    defaultIconSize;
   const effectiveIconColor = activeIconConfig?.color;
   const effectiveIconRotation = activeIconConfig?.rotation ?? 0;
 
   const hasDynamicIcon = Boolean(
     effectiveIconName &&
-      getIconComponent(effectiveIconName, defaultIconName),
+      effectiveIconName !== "none" &&
+      getIconComponent(effectiveIconName, defaultIconName || "none"),
   );
 
   const resolvedIconNode =
@@ -117,7 +138,7 @@ export default function EditableButton({
         ? (
             <RegistryIcon
               name={effectiveIconName}
-              fallback={defaultIconName}
+              fallback={defaultIconName || "none"}
               className="shrink-0"
               style={{
                 width: `${effectiveIconSize}px`,
@@ -135,6 +156,9 @@ export default function EditableButton({
     (state) => state.setSelectedBlockId,
   );
   const setIsEditingText = useBuilderStore((state) => state.setIsEditingText);
+  const requestOpenIconPicker = useBuilderStore(
+    (state) => state.requestOpenIconPicker,
+  );
   const isSelected = useBuilderStore((state) => state.selectedBlockId === id);
   const isEditingText = useBuilderStore((state) => state.isEditingText);
 
@@ -174,6 +198,7 @@ export default function EditableButton({
       iconName: effectiveIconName,
       defaultIconName,
       iconSize: effectiveIconSize,
+      iconColor: effectiveIconColor,
       iconPosition: effectiveIconPos,
       iconRotation: effectiveIconRotation,
       formats: effectiveFormats,
@@ -192,8 +217,18 @@ export default function EditableButton({
         (style?.backgroundColor as string) ||
         (cs ? cssColorToHex(cs.backgroundColor, "#BC5633") : "#BC5633"),
       borderColor: activeBorderColor || (style?.borderColor as string),
-      borderWidth: activeBorderWidth || (style?.borderWidth as string) || "0px",
-      borderRadius: activeRadius || "9999px",
+      borderWidth:
+        activeBorderWidth ||
+        normalizeComputedBorderWidth(
+          (style?.borderWidth as string) || cs?.borderTopWidth,
+          "0px",
+        ),
+      borderRadius:
+        activeRadius ||
+        normalizeComputedRadius(
+          (style?.borderRadius as string) || cs?.borderTopLeftRadius,
+          "9999px",
+        ),
       rect,
     });
   }, [
@@ -213,6 +248,7 @@ export default function EditableButton({
     effectiveIconName,
     defaultIconName,
     effectiveIconSize,
+    effectiveIconColor,
     effectiveIconPos,
     effectiveIconRotation,
     style,
@@ -263,23 +299,48 @@ export default function EditableButton({
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      const clickedIcon = Boolean(
+        (e.target as HTMLElement | null)?.closest('[data-button-icon="true"]'),
+      );
+      if (clickedIcon) {
+        setSelectedBlockId(id);
+        setIsEditingText(false);
+        requestOpenIconPicker(id);
+        return;
+      }
       if (isSelected && !isEditingThis) {
         setIsEditingText(true);
         return;
       }
       setSelectedBlockId(id);
     },
-    [id, isSelected, isEditingThis, setSelectedBlockId, setIsEditingText],
+    [
+      id,
+      isSelected,
+      isEditingThis,
+      requestOpenIconPicker,
+      setSelectedBlockId,
+      setIsEditingText,
+    ],
   );
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      const clickedIcon = Boolean(
+        (e.target as HTMLElement | null)?.closest('[data-button-icon="true"]'),
+      );
+      if (clickedIcon) {
+        setSelectedBlockId(id);
+        setIsEditingText(false);
+        requestOpenIconPicker(id);
+        return;
+      }
       setSelectedBlockId(id);
       setIsEditingText(true);
     },
-    [id, setSelectedBlockId, setIsEditingText],
+    [id, requestOpenIconPicker, setSelectedBlockId, setIsEditingText],
   );
 
   const handleInput = useCallback(
@@ -337,6 +398,20 @@ export default function EditableButton({
   };
   const isFullWidth = style?.display === "block" || style?.width === "100%";
 
+  const interactiveIconNode = resolvedIconNode ? (
+    <span
+      data-button-icon="true"
+      title="Click to edit button icon"
+      className={`inline-flex items-center justify-center rounded-[4px] p-0.5 -m-0.5 cursor-pointer transition-[outline-color] duration-150 ${
+        isSelected
+          ? "outline outline-1 outline-dashed outline-current hover:outline-solid"
+          : "hover:outline hover:outline-1 hover:outline-dashed hover:outline-current"
+      }`}
+    >
+      {resolvedIconNode}
+    </span>
+  ) : null;
+
   const slotContent = (
     <div
       className={`${className} w-full`}
@@ -360,6 +435,9 @@ export default function EditableButton({
         ...(activeBorderWidth && {
           borderWidth: activeBorderWidth,
           borderStyle: activeBorderWidth !== "0px" ? "solid" : "none",
+          ...(!activeBorderColor && activeBorderWidth !== "0px"
+            ? { borderColor: (style?.borderColor as string) || "currentColor" }
+            : {}),
         }),
         ...(activeRadius && { borderRadius: activeRadius }),
         ...(activeLetterSpacing != null && {
@@ -442,6 +520,9 @@ export default function EditableButton({
           ...(activeBorderWidth && {
             borderWidth: activeBorderWidth,
             borderStyle: activeBorderWidth !== "0px" ? "solid" : "none",
+            ...(!activeBorderColor && activeBorderWidth !== "0px"
+              ? { borderColor: (style?.borderColor as string) || "currentColor" }
+              : {}),
           }),
           ...(activeBorderColor && { borderColor: activeBorderColor }),
 
@@ -489,7 +570,7 @@ export default function EditableButton({
               }}
               className={`${className} relative w-full h-full select-none focus:outline-none focus:ring-0 transition-[font-size] duration-150 ease-out`}
             >
-              {effectiveIconPos === "left" && resolvedIconNode}
+              {effectiveIconPos === "left" && interactiveIconNode}
               <span
                 ref={visibleRef}
                 contentEditable={isEditingThis}
@@ -508,11 +589,11 @@ export default function EditableButton({
               >
                 {isEditingThis ? editingState.seed : textValue}
               </span>
-              {effectiveIconPos === "right" && resolvedIconNode}
+              {effectiveIconPos === "right" && interactiveIconNode}
               {isSelected && supportsLink && activeButtonLink && (
                 <span
                   title={`Linked to ${activeButtonLink}`}
-                  className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-black/25 text-white shrink-0"
+                  className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#0F0E0D] text-white shrink-0"
                 >
                   <LinkIcon className="w-2.5 h-2.5" strokeWidth={2} />
                 </span>

@@ -54,14 +54,14 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     confirmVariant === "brand"
       ? {
           confirmBtnClass: "dash-btn-primary shadow-none h-9 px-4",
-          iconBg: "bg-[var(--dash-brand-soft)]",
-          iconColor: "text-[var(--dash-brand)]",
+          iconBg: "bg-[var(--dash-brand)]",
+          iconColor: "text-white",
         }
       : {
           confirmBtnClass:
             "rounded-full h-9 px-4 bg-[var(--dash-danger)] text-white text-[13px] font-medium hover:opacity-90 active:scale-[0.96] transition-[opacity,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] focus-visible:ring-offset-2",
-          iconBg: "bg-[var(--dash-danger-soft)]",
-          iconColor: "text-[var(--dash-danger)]",
+          iconBg: "bg-[var(--dash-danger)]",
+          iconColor: "text-white",
         };
 
   useEffect(() => {
@@ -152,13 +152,17 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: MODAL_EASE }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isLoading) {
-              onClose();
-            }
-          }}
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
         >
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onMouseDown={() => {
+              if (!isLoading) {
+                onClose();
+              }
+            }}
+          />
           <motion.div
             key="confirmation-modal-panel"
             ref={modalRef}
@@ -173,7 +177,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             initial={panelInitial}
             animate={panelAnimate}
             exit={panelExit}
-            className="w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6"
+            className="relative z-10 w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3 mb-3.5">
@@ -215,7 +219,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             )}
 
             {error && (
-              <div className="mb-4 p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger)]/20">
+              <div className="mb-4 p-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-danger)]">
                 <p className="text-[12.5px] text-[var(--dash-danger)]">
                   {error}
                 </p>

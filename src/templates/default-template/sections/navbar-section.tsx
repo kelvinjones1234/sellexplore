@@ -245,7 +245,7 @@ const MobileNavbar: React.FC<{
   const resolveHref = useStorefrontHref(storeSlug);
   return (
     <div
-      className={`fixed z-[999] inset-0 transition-all duration-300 ${
+      className={`fixed z-[999] inset-0 transition-[opacity,visibility] duration-300 ${
         isOpen ? "visible opacity-100" : "invisible opacity-0"
       }`}
     >
@@ -620,11 +620,11 @@ export function HeaderNavbarSection({
   const backgroundColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : "#ffffff";
+      : "var(--brand-bg, #ffffff)";
   const textColor =
     typeof settings.textColor === "string" && settings.textColor
       ? settings.textColor
-      : "#1f2937";
+      : "var(--brand-text, #1f2937)";
   const borderColor =
     typeof settings.borderColor === "string" && settings.borderColor
       ? settings.borderColor

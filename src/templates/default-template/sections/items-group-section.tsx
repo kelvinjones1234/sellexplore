@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { mapProduct } from "@/src/storefront-core/catalog";
+import { resolveCollectionSource } from "@/src/storefront-core/dynamic-sources";
 import {
   MobileLayoutStyles,
   normalizeBackgroundAnimation,
@@ -308,115 +309,120 @@ export function ItemsGroupSection({
   isDesignMode,
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
-  const useLive = isDesignMode
-    ? editor.previewDataMode !== "sample" && Boolean(catalog?.products?.length)
-    : Boolean(catalog?.products?.length);
-
-  const liveProducts = useLive ? (catalog?.products ?? []).map(mapProduct) : [];
-  const liveFeatured = useLive
-    ? (catalog?.featuredProducts ?? []).map(mapProduct)
-    : [];
-  const liveRecent = useLive ? (catalog?.recentProducts ?? []).map(mapProduct) : [];
+  const hasProducts = (catalog?.products?.length ?? 0) > 0;
+  const useSampleData = isDesignMode
+    ? editor.previewDataMode === "sample" || !hasProducts
+    : Boolean(isPreview && !hasProducts);
 
   const allCardId = `${sectionId}-all`;
   const featuredCardId = `${sectionId}-featured`;
   const recentCardId = `${sectionId}-recent`;
 
-  const resolvedAll: CardItem = useLive
-    ? {
-        ...DEFAULT_ALL_ITEMS,
-        count: `${liveProducts.length} Items Available`,
-        image: liveProducts[0]?.image || DEFAULT_ALL_ITEMS.image,
-      }
-    : isPreview && !isDesignMode && catalog?.products?.length === 0
-      ? DEFAULT_ALL_ITEMS
-      : DEFAULT_ALL_ITEMS;
+  const formatCountLabel = (count: number) =>
+    `${count} ${count === 1 ? "Item" : "Items"} Available`;
 
-  const resolvedFeatured: CardItem = useLive
-    ? {
-        ...DEFAULT_FEATURED,
-        count: `${(liveFeatured.length || Math.min(liveProducts.length, 12))} Items Available`,
-        image:
-          liveFeatured[0]?.image ||
-          liveProducts[1]?.image ||
-          liveProducts[0]?.image ||
-          DEFAULT_FEATURED.image,
-      }
-    : DEFAULT_FEATURED;
+  let resolvedAll: CardItem = DEFAULT_ALL_ITEMS;
+  let resolvedFeatured: CardItem = DEFAULT_FEATURED;
+  let resolvedRecent: CardItem = DEFAULT_RECENT;
 
-  const resolvedRecent: CardItem = useLive
-    ? {
-        ...DEFAULT_RECENT,
-        count: `${(liveRecent.length || Math.min(liveProducts.length, 24))} Items Available`,
-        image:
-          liveRecent[0]?.image ||
-          liveProducts[2]?.image ||
-          liveProducts[0]?.image ||
-          DEFAULT_RECENT.image,
-      }
-    : DEFAULT_RECENT;
+  if (!useSampleData) {
+    const allProducts = resolveCollectionSource("all", catalog, {
+      usePreviewFallback: false,
+    });
+    const liveFeatured = (catalog?.featuredProducts ?? []).map(mapProduct);
+    const liveRecent = (catalog?.recentProducts ?? []).map(mapProduct);
+
+    const allCount = allProducts.length;
+    const featuredCount = liveFeatured.length || Math.min(allCount, 12);
+    const recentCount = liveRecent.length || Math.min(allCount, 24);
+
+    resolvedAll = {
+      ...DEFAULT_ALL_ITEMS,
+      count: formatCountLabel(allCount),
+      image: allProducts[0]?.image || DEFAULT_ALL_ITEMS.image,
+    };
+    resolvedFeatured = {
+      ...DEFAULT_FEATURED,
+      count: formatCountLabel(featuredCount),
+      image:
+        liveFeatured[0]?.image ||
+        allProducts[1]?.image ||
+        allProducts[0]?.image ||
+        DEFAULT_FEATURED.image,
+    };
+    resolvedRecent = {
+      ...DEFAULT_RECENT,
+      count: formatCountLabel(recentCount),
+      image:
+        liveRecent[0]?.image ||
+        allProducts[2]?.image ||
+        allProducts[0]?.image ||
+        DEFAULT_RECENT.image,
+    };
+  }
 
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
   const backgroundColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : undefined;
+      : "var(--brand-bg, #ffffff)";
 
   const layout = canvasToLayoutShape(canvas);
 
   return (
-    <div
-      className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
-      style={{
-        fontFamily: "var(--font-body, inherit)",
-        backgroundColor,
-      }}
-    >
-      <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
-        <BentoCard
-          id={allCardId}
-          item={resolvedAll}
-          canvas={canvas}
-          storeSlug={storeSlug}
-          isLarge
-        />
-        <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
+    <div className="w-full" style={{ backgroundColor }}>
+      <div
+        className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+        style={{
+          fontFamily: "var(--font-body, inherit)",
+        }}
+      >
+        <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
           <BentoCard
-            id={featuredCardId}
-            item={resolvedFeatured}
+            id={allCardId}
+            item={resolvedAll}
             canvas={canvas}
             storeSlug={storeSlug}
-            isMedium
+            isLarge
           />
-          <BentoCard
-            id={recentCardId}
-            item={resolvedRecent}
-            canvas={canvas}
-            storeSlug={storeSlug}
-            isMedium
-          />
+          <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
+            <BentoCard
+              id={featuredCardId}
+              item={resolvedFeatured}
+              canvas={canvas}
+              storeSlug={storeSlug}
+              isMedium
+            />
+            <BentoCard
+              id={recentCardId}
+              item={resolvedRecent}
+              canvas={canvas}
+              storeSlug={storeSlug}
+              isMedium
+            />
+          </div>
         </div>
+        {!isDesignMode && (
+          <MobileLayoutStyles
+            layout={layout}
+            ids={[
+              allCardId,
+              featuredCardId,
+              recentCardId,
+              `${allCardId}-title`,
+              `${allCardId}-count`,
+              `${allCardId}-icon`,
+              `${featuredCardId}-title`,
+              `${featuredCardId}-count`,
+              `${featuredCardId}-icon`,
+              `${recentCardId}-title`,
+              `${recentCardId}-count`,
+              `${recentCardId}-icon`,
+            ]}
+          />
+        )}
       </div>
-      {!isDesignMode && (
-        <MobileLayoutStyles
-          layout={layout}
-          ids={[
-            allCardId,
-            featuredCardId,
-            recentCardId,
-            `${allCardId}-title`,
-            `${allCardId}-count`,
-            `${allCardId}-icon`,
-            `${featuredCardId}-title`,
-            `${featuredCardId}-count`,
-            `${featuredCardId}-icon`,
-            `${recentCardId}-title`,
-            `${recentCardId}-count`,
-            `${recentCardId}-icon`,
-          ]}
-        />
-      )}
     </div>
   );
 }

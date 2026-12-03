@@ -156,7 +156,8 @@ const ProductCard = memo(function ProductCard({
     }
   }, [isDesignMode, cartCtx, hasOptions, cartLines, handleOpenOptions, handleAdd]);
 
-  const accent = accentColor || "var(--color-brand-primary, #f97316)";
+  const accent =
+    accentColor || "var(--brand-primary, var(--color-brand-primary, #f97316))";
 
   return (
     <div className="group bg-[var(--color-bg-primary,#ffffff)] rounded-[var(--radius-storefront,24px)] border border-[var(--color-border-default,#e5e7eb)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
@@ -221,7 +222,7 @@ const ProductCard = memo(function ProductCard({
       <div className="py-3 @sm:py-5 px-2 @sm:px-4">
         {isDesignMode ? (
           <h3
-            className="block w-full text-left font-bold text-[#1f2937] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-default transition-colors group-hover:text-[var(--color-brand-primary)]"
+            className="block w-full text-left font-bold text-[var(--color-text-primary,#1f2937)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-default transition-colors group-hover:text-[var(--color-brand-primary)]"
             title={norm.name}
           >
             {norm.name}
@@ -274,8 +275,10 @@ const ProductCard = memo(function ProductCard({
 
           {isDesignMode ? (
             <div className="flex items-center gap-1 bg-[var(--color-brand-primary)] rounded-full px-2 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1">
-              <span className="text-white font-medium text-[10px]">Add</span>
-              <ShoppingCartIcon className="text-white w-3 h-3" />
+              <span className="text-[var(--color-on-brand,#ffffff)] font-medium text-[10px]">
+                Add
+              </span>
+              <ShoppingCartIcon className="text-[var(--color-on-brand,#ffffff)] w-3 h-3" />
             </div>
           ) : totalQuantity === 0 ? (
             hasOptions ? (

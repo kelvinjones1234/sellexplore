@@ -21,12 +21,9 @@ import {
   getTemplateManifest,
   isOS2Manifest,
   loadOS2ThemeBundle,
-  loadStorefrontTemplate,
 } from "@/src/templates/registry";
 import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
-import { pickDraftOrLive } from "@/src/lib/preview";
-import { migrateLayout } from "@/src/lib/schema-version";
 import { getCategoryCanonicalUrl } from "@/src/lib/site";
 
 interface CategoryPageProps {
@@ -143,76 +140,46 @@ export default async function StoreCategoryPage({
   );
 
   const manifest = getTemplateManifest(activeTemplateId);
-  if (isOS2Manifest(manifest)) {
-    const bundle = await loadOS2ThemeBundle(activeTemplateId);
-    if (!bundle) notFound();
-    const catalog = buildCatalogFromStore({
-      id: storeShell.id,
-      store_name: storeShell.store_name,
-      products,
-      categories,
-    });
-    const os2 = extractOS2ThemeProps(
-      design,
-      manifest,
-      "category-detail",
-      "/categories/[slug]",
-    );
-    return (
-      <OS2ThemeRenderer
-        bundle={bundle}
-        templateId={activeTemplateId}
-        storeData={safeStoreData}
-        catalog={catalog}
-        storeSlug={subdomain}
-        navigation={os2.navigation}
-        settingsData={os2.settingsData}
-        headerGroup={os2.headerGroup}
-        pageTemplate={os2.pageTemplate}
-        footerGroup={os2.footerGroup}
-        routeEntity={{
-          kind: "category",
-          category: {
-            id: category.id,
-            name: category.name,
-            slug: category.slug,
-            description: category.description,
-            image: category.image,
-          },
-          products: categoryProducts,
-        }}
-        isPreview={isDraftPreview}
-      />
-    );
-  }
+  if (!isOS2Manifest(manifest)) notFound();
 
-  const categoryPageData = draftDesign
-    ? draftDesign.pages.find((page) => page.route === "/categories/[slug]")
-    : design.pages.find((page) => page.route === "/categories/[slug]");
-  const liveLayout = categoryPageData?.layout || null;
-  const customLayout = migrateLayout(
-    draftDesign && categoryPageData && "draftLayout" in categoryPageData
-      ? pickDraftOrLive(categoryPageData.draftLayout, liveLayout)
-      : liveLayout,
-    design.schemaVersion,
+  const bundle = await loadOS2ThemeBundle(activeTemplateId);
+  if (!bundle) notFound();
+  const catalog = buildCatalogFromStore({
+    id: storeShell.id,
+    store_name: storeShell.store_name,
+    products,
+    categories,
+  });
+  const os2 = extractOS2ThemeProps(
+    design,
+    manifest,
+    "category-detail",
+    "/categories/[slug]",
   );
-
-  const Theme = await loadStorefrontTemplate(activeTemplateId);
-  const CategoryDetailComponent = Theme?.pages["category-detail"];
-
-  if (!CategoryDetailComponent) {
-    notFound();
-  }
-
   return (
-    <CategoryDetailComponent
+    <OS2ThemeRenderer
+      bundle={bundle}
+      templateId={activeTemplateId}
       storeData={safeStoreData}
-      customLayout={customLayout}
+      catalog={catalog}
       storeSlug={subdomain}
-      categoryName={category.name}
-      categoryDescription={category.description}
-      categoryImage={category.image}
-      products={categoryProducts}
+      navigation={os2.navigation}
+      settingsData={os2.settingsData}
+      headerGroup={os2.headerGroup}
+      pageTemplate={os2.pageTemplate}
+      footerGroup={os2.footerGroup}
+      routeEntity={{
+        kind: "category",
+        category: {
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+          description: category.description,
+          image: category.image,
+        },
+        products: categoryProducts,
+      }}
+      isPreview={isDraftPreview}
     />
   );
 }

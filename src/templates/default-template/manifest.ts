@@ -82,7 +82,7 @@ const ITEMS_GROUP_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Section Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
 ];
 
@@ -117,7 +117,7 @@ const FEATURED_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Section Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
 ];
 
@@ -146,7 +146,7 @@ const CATEGORIES_RAIL_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Section Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
   {
     type: "overlay",
@@ -164,7 +164,7 @@ const FOOTER_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Footer Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
   {
     type: "color",
@@ -364,7 +364,7 @@ const MAIN_PRODUCT_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Page Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
 ];
 
@@ -386,7 +386,7 @@ const RICH_TEXT_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "backgroundColor",
     label: "Section Background",
-    defaultValue: "#ffffff",
+    defaultValue: "",
   },
 ];
 
@@ -415,13 +415,13 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Navbar Background",
-        default: "#ffffff",
+        default: "",
       },
       {
         id: "textColor",
         type: "color",
         label: "Text & Icons Color",
-        default: "#1f2937",
+        default: "",
       },
       {
         id: "borderColor",
@@ -516,8 +516,8 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         name: "Navigation Bar",
         settings: {
           barStyle: "floating",
-          backgroundColor: "#ffffff",
-          textColor: "#1f2937",
+          backgroundColor: "",
+          textColor: "",
           borderColor: "#e5e7eb",
           borderWidth: "1px",
           borderRadius: "9999px",
@@ -626,7 +626,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Section Background",
-        default: "#ffffff",
+        default: "",
       },
     ],
     editableNodes: [
@@ -675,7 +675,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
     presets: [
       {
         name: "Item Groups Bento",
-        settings: { paddingY: "normal", backgroundColor: "#ffffff" },
+        settings: { paddingY: "normal", backgroundColor: "" },
       },
     ],
   },
@@ -718,7 +718,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Section Background",
-        default: "#ffffff",
+        default: "",
       },
     ],
     editableNodes: [
@@ -738,7 +738,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
           paddingY: "normal",
           showCategoryFilter: true,
           showHotDeals: true,
-          backgroundColor: "#ffffff",
+          backgroundColor: "",
         },
       },
     ],
@@ -776,7 +776,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Section Background",
-        default: "#ffffff",
+        default: "",
       },
       ...buildOverlayOS2Settings({
         defaultStyle: "none",
@@ -805,7 +805,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
           columns: 5,
           paddingY: "normal",
           showRecentlyAdded: true,
-          backgroundColor: "#ffffff",
+          backgroundColor: "",
         },
       },
     ],
@@ -823,7 +823,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Footer Background",
-        default: "#ffffff",
+        default: "",
       },
       {
         id: "borderColor",
@@ -883,7 +883,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
       {
         name: "Store Footer",
         settings: {
-          backgroundColor: "#ffffff",
+          backgroundColor: "",
           borderColor: "#e5e7eb",
           showContact: true,
           showSocials: true,
@@ -1202,7 +1202,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Page Background",
-        default: "#ffffff",
+        default: "",
       },
     ],
     editableNodes: [
@@ -1254,7 +1254,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Section Background",
-        default: "#ffffff",
+        default: "",
       },
     ],
     editableNodes: [
@@ -1274,8 +1274,8 @@ const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
       type: "header-navbar",
       settings: {
         barStyle: "floating",
-        backgroundColor: "#ffffff",
-        textColor: "#1f2937",
+        backgroundColor: "",
+        textColor: "",
         borderColor: "#e5e7eb",
         borderWidth: "1px",
         borderRadius: "9999px",
@@ -1295,7 +1295,7 @@ const DEFAULT_FOOTER_GROUP: OS2SectionGroupJson = {
     "footer-1": {
       type: "footer",
       settings: {
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
         borderColor: "#e5e7eb",
         showContact: true,
         showSocials: true,
@@ -1322,7 +1322,7 @@ const DEFAULT_HOME_TEMPLATE: OS2PageTemplateJson = {
       type: "items-group",
       settings: {
         paddingY: "normal",
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
       },
     },
     "featured-1": {
@@ -1332,7 +1332,7 @@ const DEFAULT_HOME_TEMPLATE: OS2PageTemplateJson = {
         paddingY: "normal",
         showCategoryFilter: true,
         showHotDeals: true,
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
       },
     },
     "categories-1": {
@@ -1341,7 +1341,7 @@ const DEFAULT_HOME_TEMPLATE: OS2PageTemplateJson = {
         columns: 5,
         paddingY: "normal",
         showRecentlyAdded: true,
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
       },
     },
   },
@@ -1381,7 +1381,8 @@ const DEFAULT_CATEGORIES_INDEX_TEMPLATE: OS2PageTemplateJson = {
       settings: {
         columns: 5,
         showSearchBar: true,
-        overlayStyle: "classic-noir",
+        overlayStyle: "scrim",
+        overlayOpacity: 75,
       },
     },
   },
@@ -1396,7 +1397,8 @@ const DEFAULT_CATEGORY_DETAIL_TEMPLATE: OS2PageTemplateJson = {
         columns: 5,
         showBreadcrumb: true,
         showItemCount: true,
-        overlayStyle: "classic-noir",
+        overlayStyle: "scrim",
+        overlayOpacity: 75,
       },
     },
   },
@@ -1415,7 +1417,7 @@ const DEFAULT_PRODUCT_DETAIL_TEMPLATE: OS2PageTemplateJson = {
         showCategoryBadge: true,
         showDescription: true,
         showRecommended: true,
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
       },
     },
   },
@@ -1441,7 +1443,7 @@ const DEFAULT_CUSTOM_PAGE_TEMPLATE: OS2PageTemplateJson = {
       settings: {
         paddingY: "normal",
         showCta: true,
-        backgroundColor: "#ffffff",
+        backgroundColor: "",
       },
     },
   },

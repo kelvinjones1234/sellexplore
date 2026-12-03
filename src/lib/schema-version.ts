@@ -13,7 +13,6 @@ export const OS2_SCHEMA_VERSION = 2;
 // what v1 was built to render).
 export const LEGACY_SCHEMA_VERSION = 1;
 
-type Layout = Record<string, unknown>;
 type GlobalTemplate = Record<string, unknown>;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -24,25 +23,6 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 function withVersion<T>(value: T, _version: number): T {
   return value;
-}
-
-// ─── Layout migrations ───────────────────────────────────────────────────────
-// Each step upgrades one version to the next (e.g. v1 → v2). Steps are
-// applied in order until the layout reaches CURRENT_SCHEMA_VERSION. Keep every
-// step idempotent so it is safe even if a layout is already newer.
-
-function migrateLayoutFrom1(_layout: Layout): Layout {
-  // v2+ would land here. There is nothing to migrate yet.
-  return _layout;
-}
-
-function applyLayoutMigrationStep(layout: Layout, from: number): Layout {
-  switch (from) {
-    case 1:
-      return migrateLayoutFrom1(layout);
-    default:
-      return layout;
-  }
 }
 
 // ─── Global template migrations ─────────────────────────────────────────────
@@ -65,25 +45,6 @@ function applyGlobalTemplateMigrationStep(
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
-/**
- * Upgrade a stored layout from its recorded schema version to the current
- * version. Unknown/older versions are migrated step-by-step; null/undefined
- * layouts are returned untouched.
- */
-export function migrateLayout(
-  layout: unknown,
-  storedVersion: number | null | undefined,
-): unknown {
-  if (!isPlainObject(layout)) return layout;
-  const from = storedVersion ?? LEGACY_SCHEMA_VERSION;
-
-  let current = withVersion(layout, from);
-  for (let version = from; version < CURRENT_SCHEMA_VERSION; version++) {
-    current = applyLayoutMigrationStep(current, version);
-  }
-  return current;
-}
-
 /**
  * Upgrade a stored global template from its recorded schema version to the
  * current version. Global template values that are not plain objects pass

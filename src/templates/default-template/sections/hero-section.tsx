@@ -256,10 +256,12 @@ export function HeroBannerSection({
                   defaultIconName="shopping-bag"
                   icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="left"
-                  gradientClassName="bg-gradient-to-r from-[#f97316] to-[#ea580c]"
                   className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
                   style={{
                     color: "#ffffff",
+                    backgroundColor: "var(--brand-primary, #f97316)",
+                    backgroundImage:
+                      "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
                     fontFamily: "var(--font-body, inherit)",
                     fontWeight: "bold",
                   }}
@@ -276,10 +278,12 @@ export function HeroBannerSection({
                   defaultIconName="arrow-right"
                   icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="right"
-                  gradientClassName="bg-gradient-to-r from-[#f97316] to-[#ea580c]"
                   className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
                   style={{
                     color: "#ffffff",
+                    backgroundColor: "var(--brand-primary, #f97316)",
+                    backgroundImage:
+                      "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
                     fontFamily: "var(--font-body, inherit)",
                     fontWeight: "bold",
                   }}

@@ -101,7 +101,14 @@ function remapNodeId(
   newSectionId: string,
   sectionType: string,
 ): string {
-  if (!oldPrefix || sectionType === "about-offer" || newSectionId === oldPrefix) {
+  if (sectionType === "about-offer") {
+    if (newSectionId === "about-offer") return nodeId;
+    if (nodeId.startsWith("about-1-")) {
+      return `${newSectionId}-${nodeId.slice("about-1-".length)}`;
+    }
+    return nodeId;
+  }
+  if (!oldPrefix || newSectionId === oldPrefix) {
     return nodeId;
   }
   if (nodeId === oldPrefix) return newSectionId;
@@ -634,11 +641,13 @@ export function cloneOS2SectionWithNewId(
 
   if (cloned.canvas) {
     const oldPrefix =
-      DEFAULT_PREFIX_BY_SECTION_TYPE[source.type] === oldId
-        ? oldId
-        : source.type in DEFAULT_PREFIX_BY_SECTION_TYPE
-          ? DEFAULT_PREFIX_BY_SECTION_TYPE[source.type]
-          : oldId;
+      source.type === "about-offer" && oldId === "about-offer"
+        ? "about-1"
+        : DEFAULT_PREFIX_BY_SECTION_TYPE[source.type] === oldId
+          ? oldId
+          : source.type in DEFAULT_PREFIX_BY_SECTION_TYPE
+            ? DEFAULT_PREFIX_BY_SECTION_TYPE[source.type]
+            : oldId;
 
     const remapKey = (k: string) => {
       if (k.startsWith(`${oldId}-`)) return `${newId}-${k.slice(oldId.length + 1)}`;

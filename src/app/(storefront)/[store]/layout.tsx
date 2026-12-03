@@ -14,8 +14,6 @@ import {
   DEFAULT_TEMPLATE_ID,
   deriveGoogleFontsFromBrand,
   getTemplateManifest,
-  isOS2Manifest,
-  loadStorefrontTemplate,
 } from "@/src/templates/registry";
 import {
   getCachedStoreShellBySlug,
@@ -24,12 +22,8 @@ import {
 } from "@/src/lib/data-fetchers";
 import { QuickViewProvider } from "@/src/storefront-core/quick-view-context";
 import { CartDrawerProvider } from "@/src/storefront-core/cart-drawer-context";
-import {
-  isStoreOwner,
-  pickDraftOrLive,
-  pickDraftOrLiveArray,
-} from "@/src/lib/preview";
-import { migrateNavigation, migrateGlobalTemplate } from "@/src/lib/schema-version";
+import { isStoreOwner, pickDraftOrLive } from "@/src/lib/preview";
+import { migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
 import MaintenancePage from "./maintenance";
@@ -49,11 +43,6 @@ interface GlobalTemplate {
   bodyFont?: string;
   borderRadius?: string;
   navbarHeight?: string;
-}
-
-interface NavItem {
-  label: string;
-  href: string;
 }
 
 export async function generateMetadata({
@@ -137,29 +126,6 @@ export default async function PublicStoreLayout({
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
 
-  const storedNav = migrateNavigation(
-    (draftDesign
-      ? pickDraftOrLiveArray(
-          draftDesign.draftNavigation as { label: string; href: string }[] | undefined,
-          Array.isArray(draftDesign.navigation)
-            ? (draftDesign.navigation as { label: string; href: string }[])
-            : [],
-        )
-      : Array.isArray(design.navigation)
-        ? (design.navigation as { label: string; href: string }[])
-        : []) as NavItem[],
-    schemaVersion,
-  );
-
-  const navItems =
-    storedNav.length > 0
-      ? storedNav
-      : [
-          { label: "Home", href: "/" },
-          { label: "Categories", href: "/categories" },
-          { label: "About", href: "/about" },
-        ];
-
   const manifest = getTemplateManifest(activeTemplateId);
   const resolvedBg =
     globalTemplate.backgroundColor || manifest.brandDefaults.backgroundColor;
@@ -214,10 +180,6 @@ export default async function PublicStoreLayout({
     : isDraftPreview
       ? "preview=1"
       : null;
-  const isV2 = isOS2Manifest(manifest);
-
-  const Theme = isV2 ? null : await loadStorefrontTemplate(activeTemplateId);
-  const LayoutWrapper = Theme?.layout;
   const fontsHref = buildGoogleFontsHref(
     deriveGoogleFontsFromBrand(globalTemplate, manifest.googleFonts),
   );
@@ -292,17 +254,7 @@ export default async function PublicStoreLayout({
       >
         <QuickViewProvider>
           <CartDrawerProvider storeSlug={resolvedParams.store}>
-            {LayoutWrapper ? (
-              <LayoutWrapper
-                storeName={storeShell.store_name || "My Store"}
-                logoUrl={storeShell.logo || undefined}
-                navItems={navItems}
-              >
-                {children}
-              </LayoutWrapper>
-            ) : (
-              children
-            )}
+            {children}
           </CartDrawerProvider>
         </QuickViewProvider>
       </StorefrontRoutingProvider>

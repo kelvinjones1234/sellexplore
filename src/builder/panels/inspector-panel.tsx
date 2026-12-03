@@ -2312,11 +2312,19 @@ function SectionInspector({
     }
 
     if (ctrl.type === "color") {
-      const rawColor = sectionProps[ctrl.propKey] || ctrl.defaultValue;
-      const hex = cssColorToHex(
-        rawColor,
-        cssColorToHex(globalBrand.backgroundColor, "#FFFFFF"),
-      );
+      const explicitColor =
+        typeof sectionProps[ctrl.propKey] === "string"
+          ? sectionProps[ctrl.propKey]
+          : "";
+      const isOptionalOverride = ctrl.defaultValue === "";
+      const brandFallback =
+        ctrl.propKey === "textColor"
+          ? cssColorToHex(globalBrand.textColor, "#1F2937")
+          : ctrl.propKey === "borderColor"
+            ? "#E5E7EB"
+            : cssColorToHex(globalBrand.backgroundColor, "#FFFFFF");
+      const rawColor = explicitColor || ctrl.defaultValue;
+      const hex = cssColorToHex(rawColor, brandFallback);
       return (
         <div
           key={`${ctrl.propKey}-${idx}`}
@@ -2326,8 +2334,17 @@ function SectionInspector({
             {ctrl.label}
           </span>
           <div className="flex items-center gap-1.5">
+            {isOptionalOverride && explicitColor ? (
+              <button
+                type="button"
+                onClick={() => updateSectionProp(sectionId, ctrl.propKey, "")}
+                className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline cursor-pointer"
+              >
+                Default
+              </button>
+            ) : null}
             <span className="text-[10.5px] font-mono tabular-nums text-[var(--dash-ink-tertiary)]">
-              {hex}
+              {explicitColor || !isOptionalOverride ? hex : "Auto"}
             </span>
             <ColorPickerPopover
               label={ctrl.label}

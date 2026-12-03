@@ -30,12 +30,10 @@ import {
   getTemplateManifest,
   isOS2Manifest,
   loadOS2ThemeBundle,
-  loadStorefrontTemplate,
 } from "@/src/templates/registry";
 import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
 import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
-import { migrateLayout } from "@/src/lib/schema-version";
 import {
   buildProductPath,
   getPreviewProductPath,
@@ -264,93 +262,33 @@ export default async function StoreProductPage({
   };
 
   const manifest = getTemplateManifest(activeTemplateId);
-  if (isOS2Manifest(manifest)) {
-    const [categories, bundle] = await Promise.all([
-      getCachedStoreCategories(store.id),
-      loadOS2ThemeBundle(activeTemplateId),
-    ]);
-    if (!bundle) {
-      return notFound();
-    }
-    const catalog = buildCatalogFromStore({
-      id: store.id,
-      store_name: store.store_name,
-      products: allStoreProducts,
-      categories,
-    });
-    const safeStoreData = serializePublicStore(
-      { shell: store, design, products: allStoreProducts, categories },
-      { isDraftPreview },
-    );
-    const os2 = extractOS2ThemeProps(
-      design,
-      manifest,
-      "product-detail",
-      "/product/[id]",
-    );
-
-    return (
-      <>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
-        <OS2ThemeRenderer
-          bundle={bundle}
-          templateId={activeTemplateId}
-          storeData={safeStoreData}
-          catalog={catalog}
-          storeSlug={storeSlug}
-          navigation={os2.navigation}
-          settingsData={os2.settingsData}
-          headerGroup={os2.headerGroup}
-          pageTemplate={os2.pageTemplate}
-          footerGroup={os2.footerGroup}
-          routeEntity={{
-            kind: "product",
-            product: formattedProductData,
-            recommended: formattedRecommendedData,
-          }}
-          isPreview={isDraftPreview}
-        />
-      </>
-    );
-  }
-
-  const detailPageLayout = draftDesign
-    ? draftDesign.pages.find(
-        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
-      )
-    : design.pages.find(
-        (page) => page.route === "/product/[id]" || page.name === "Detail Page",
-      );
-
-  const draftLayout =
-    draftDesign && detailPageLayout && "draftLayout" in detailPageLayout
-      ? detailPageLayout.draftLayout
-      : undefined;
-  const hasDraft =
-    draftLayout &&
-    typeof draftLayout === "object" &&
-    Object.keys(draftLayout as object).length > 0;
-
-  const customLayout = migrateLayout(
-    isDraftPreview
-      ? hasDraft
-        ? draftLayout
-        : detailPageLayout?.layout || "{}"
-      : detailPageLayout?.layout || "{}",
-    design.schemaVersion,
-  );
-
-  const Theme = await loadStorefrontTemplate(activeTemplateId);
-  const DetailComponent = Theme?.pages["product-detail"];
-
-  if (!DetailComponent) {
+  if (!isOS2Manifest(manifest)) {
     return notFound();
   }
+
+  const [categories, bundle] = await Promise.all([
+    getCachedStoreCategories(store.id),
+    loadOS2ThemeBundle(activeTemplateId),
+  ]);
+  if (!bundle) {
+    return notFound();
+  }
+  const catalog = buildCatalogFromStore({
+    id: store.id,
+    store_name: store.store_name,
+    products: allStoreProducts,
+    categories,
+  });
+  const safeStoreData = serializePublicStore(
+    { shell: store, design, products: allStoreProducts, categories },
+    { isDraftPreview },
+  );
+  const os2 = extractOS2ThemeProps(
+    design,
+    manifest,
+    "product-detail",
+    "/product/[id]",
+  );
 
   return (
     <>
@@ -360,12 +298,23 @@ export default async function StoreProductPage({
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <DetailComponent
-        storeData={{ slug: store.slug, store_name: store.store_name }}
-        customLayout={customLayout}
+      <OS2ThemeRenderer
+        bundle={bundle}
+        templateId={activeTemplateId}
+        storeData={safeStoreData}
+        catalog={catalog}
         storeSlug={storeSlug}
-        productData={formattedProductData}
-        recommendedData={formattedRecommendedData}
+        navigation={os2.navigation}
+        settingsData={os2.settingsData}
+        headerGroup={os2.headerGroup}
+        pageTemplate={os2.pageTemplate}
+        footerGroup={os2.footerGroup}
+        routeEntity={{
+          kind: "product",
+          product: formattedProductData,
+          recommended: formattedRecommendedData,
+        }}
+        isPreview={isDraftPreview}
       />
     </>
   );

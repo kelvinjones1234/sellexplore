@@ -101,7 +101,6 @@ import PagesPanel from "@/src/builder/panels/pages-panel";
 import InspectorPanel from "@/src/builder/panels/inspector-panel";
 import FloatingQuickBar from "@/src/builder/floating-quick-bar";
 import { useBuilderShortcuts } from "@/src/builder/use-builder-shortcuts";
-import type { AutosaveStatus } from "@/src/builder/use-autosave";
 import {
   CANVAS_OVERLAY_KEYS,
   packFlatSlicesIntoOS2Containers,
@@ -110,6 +109,8 @@ import {
 } from "./os2-store-bridge";
 import OS2SectionPickerModal from "./os2-section-picker-modal";
 import OS2ThemeSettingsPanel from "./os2-theme-settings-panel";
+
+type AutosaveStatus = "idle" | "saving" | "saved" | "unsaved" | "error";
 
 const emptySubscribe = () => () => {};
 const ZOOM_PRESETS = [25, 50, 75, 100, 125, 150];

@@ -8,13 +8,10 @@ import {
   deriveGoogleFontsFromBrand,
   getAllTemplateManifests,
   getTemplateManifest,
-  isCanvasBundleRegistered,
   isOS2BundleRegistered,
   isRegisteredTemplate,
-  isStorefrontBundleRegistered,
 } from "@/src/templates/registry";
 import { isOS2Manifest, type StandardPageKey } from "@/src/templates/template.types";
-import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
   adaptLegacyV1FooterGroupToOS2,
   adaptLegacyV1PageToOS2,
@@ -22,6 +19,7 @@ import {
 } from "@/src/lib/os2-legacy-adapter";
 import {
   cloneOS2SectionWithNewId,
+  getOS2SectionDynamicSchema,
   packFlatSlicesIntoOS2Containers,
   projectOS2PageIntoFlatSlices,
 } from "@/src/builder/os2/os2-store-bridge";
@@ -62,18 +60,13 @@ import {
 } from "@/src/storefront-core/overlay-config";
 
 describe("Code-driven template registry & manifests", () => {
-  it("registers default-template and atelier-dawn on unified OS 2.0 loaders without legacy split dependencies", () => {
+  it("registers default-template and atelier-dawn on unified OS 2.0 loaders", () => {
     assert.equal(isRegisteredTemplate(DEFAULT_TEMPLATE_ID), true);
     assert.equal(isRegisteredTemplate("atelier-dawn"), true);
     assert.equal(isRegisteredTemplate("nonexistent-theme"), false);
 
     assert.equal(isOS2BundleRegistered(DEFAULT_TEMPLATE_ID), true);
-    assert.equal(isStorefrontBundleRegistered(DEFAULT_TEMPLATE_ID), false);
-    assert.equal(isCanvasBundleRegistered(DEFAULT_TEMPLATE_ID), false);
-
     assert.equal(isOS2BundleRegistered("atelier-dawn"), true);
-    assert.equal(isStorefrontBundleRegistered("atelier-dawn"), false);
-    assert.equal(isCanvasBundleRegistered("atelier-dawn"), false);
 
     const manifests = getAllTemplateManifests();
     assert.ok(manifests.length >= 2);
@@ -96,47 +89,6 @@ describe("Code-driven template registry & manifests", () => {
     assert.ok(merged.some((f) => f.includes("DM+Sans")));
     const href = buildGoogleFontsHref(merged);
     assert.ok(href && href.startsWith("https://fonts.googleapis.com/css2?"));
-  });
-});
-
-describe("Brand identity carry-over on template switch", () => {
-  it("preserves brand colors, fonts, radius, and authored content while resetting spatial layout", () => {
-    const target = getTemplateManifest("atelier-dawn");
-    const { portedLayout, portedBrand } = portLayoutToTargetTheme({
-      currentLayout: {
-        content: { "hero-1-title": "Custom Headline" },
-        positions: { "hero-1-title": { x: 120, y: 80 } },
-        sizes: { "hero-1-title": { width: 320, height: 60 } },
-        elementBounds: { "hero-1-title": { x: 10, y: 10, width: 200, height: 40 } },
-        pageSections: { home: ["legacy-only"] },
-      },
-      currentBrand: {
-        primaryColor: "#1D4ED8",
-        secondaryColor: "#64748B",
-        backgroundColor: "#F8FAFC",
-        textColor: "#0F172A",
-        headingFont: "'Playfair Display', serif",
-        bodyFont: "'DM Sans', sans-serif",
-        borderRadius: "pill",
-        navbarHeight: "72px",
-      },
-      targetTemplate: target,
-    });
-
-    assert.equal(portedBrand.primaryColor, "#1D4ED8");
-    assert.equal(portedBrand.secondaryColor, "#64748B");
-    assert.equal(portedBrand.backgroundColor, "#F8FAFC");
-    assert.equal(portedBrand.textColor, "#0F172A");
-    assert.equal(portedBrand.headingFont, "'Playfair Display', serif");
-    assert.equal(portedBrand.bodyFont, "'DM Sans', sans-serif");
-    assert.equal(portedBrand.borderRadius, "pill");
-    assert.equal(portedBrand.navbarHeight, "72px");
-
-    assert.deepEqual(portedLayout.content, { "hero-1-title": "Custom Headline" });
-    assert.deepEqual(portedLayout.positions, {});
-    assert.deepEqual(portedLayout.sizes, {});
-    assert.deepEqual(portedLayout.elementBounds, {});
-    assert.deepEqual(portedLayout.pageSections, target.defaultSections);
   });
 });
 
@@ -1552,5 +1504,147 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       "Preserved",
     );
     assert.deepEqual(projected.pageSections.about, resetAbout.order);
+  });
+
+  it("enforces default-template v1 parity, brand-inheriting color defaults, about-offer duplication scoping, and empty-store source rules", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.equal(isOS2Manifest(defaultManifest), true);
+    if (!isOS2Manifest(defaultManifest)) {
+      throw new Error("Expected OS 2.0 manifest");
+    }
+
+    // 1. categories-index and category-detail default templates use scrim/75 (never classic-noir)
+    const catsIdxSettings =
+      defaultManifest.defaultPageTemplates["categories-index"].sections["categories-page-1"]
+        ?.settings;
+    assert.equal(catsIdxSettings?.overlayStyle, "scrim");
+    assert.equal(catsIdxSettings?.overlayOpacity, 75);
+
+    const catDetailSettings =
+      defaultManifest.defaultPageTemplates["category-detail"].sections["category-detail-1"]
+        ?.settings;
+    assert.equal(catDetailSettings?.overlayStyle, "scrim");
+    assert.equal(catDetailSettings?.overlayOpacity, 75);
+
+    // 2. Default header, footer, and page sections inherit brand colors via "" and validate cleanly
+    const navbarSettings = defaultManifest.defaultHeaderGroup.sections["navbar-1"]?.settings;
+    assert.equal(navbarSettings?.backgroundColor, "");
+    assert.equal(navbarSettings?.textColor, "");
+    assert.equal(navbarSettings?.borderColor, "#e5e7eb");
+
+    const footerSettings = defaultManifest.defaultFooterGroup.sections["footer-1"]?.settings;
+    assert.equal(footerSettings?.backgroundColor, "");
+    assert.equal(footerSettings?.borderColor, "#e5e7eb");
+
+    const homeSections = defaultManifest.defaultPageTemplates.home.sections;
+    assert.equal(homeSections["items-group"]?.settings.backgroundColor, "");
+    assert.equal(homeSections["featured-1"]?.settings.backgroundColor, "");
+    assert.equal(homeSections["categories-1"]?.settings.backgroundColor, "");
+    assert.equal(
+      defaultManifest.defaultPageTemplates["product-detail"].sections["product-detail-1"]
+        ?.settings.backgroundColor,
+      "",
+    );
+    assert.equal(
+      defaultManifest.defaultCustomPageTemplate.sections["custom-richtext"]?.settings
+        .backgroundColor,
+      "",
+    );
+
+    assert.equal(
+      validateOS2SectionGroup(defaultManifest.defaultHeaderGroup, defaultManifest, "header")
+        .ok,
+      true,
+    );
+    assert.equal(
+      validateOS2SectionGroup(defaultManifest.defaultFooterGroup, defaultManifest, "footer")
+        .ok,
+      true,
+    );
+    for (const std of STANDARD_OS2_PAGES) {
+      assert.equal(
+        validateOS2PageTemplate(
+          defaultManifest.defaultPageTemplates[std.pageKey as StandardPageKey],
+          defaultManifest,
+        ).ok,
+        true,
+        `${std.pageKey} factory template should pass validation`,
+      );
+    }
+
+    // 3. about-offer retains about-1-* node IDs on default instance and scopes clones cleanly
+    const aboutOfferSource =
+      structuredClone(defaultManifest.defaultPageTemplates.about.sections["about-offer"]);
+    assert.ok(aboutOfferSource);
+    aboutOfferSource.canvas = {
+      content: {
+        "about-1-offer-title": "Curated Pieces",
+        "about-1-offer-desc": "Designed for daily wear",
+      },
+    };
+
+    const defaultSchema = getOS2SectionDynamicSchema(
+      "about-offer",
+      aboutOfferSource,
+      defaultManifest,
+    );
+    assert.ok(defaultSchema);
+    assert.deepEqual(
+      defaultSchema.editableNodes.map((n) => n.id),
+      [
+        "about-1-challenge-label",
+        "about-1-offer-title",
+        "about-1-offer-desc",
+        "about-1-offer-story",
+      ],
+    );
+
+    const clonedAboutOffer = cloneOS2SectionWithNewId(
+      aboutOfferSource,
+      "about-offer",
+      "about-offer-2",
+    );
+    const clonedSchema = getOS2SectionDynamicSchema(
+      "about-offer-2",
+      clonedAboutOffer,
+      defaultManifest,
+    );
+    assert.ok(clonedSchema);
+    assert.deepEqual(
+      clonedSchema.editableNodes.map((n) => n.id),
+      [
+        "about-offer-2-challenge-label",
+        "about-offer-2-offer-title",
+        "about-offer-2-offer-desc",
+        "about-offer-2-offer-story",
+      ],
+    );
+    assert.equal(
+      clonedAboutOffer.canvas?.content?.["about-offer-2-offer-title"],
+      "Curated Pieces",
+    );
+    assert.equal(clonedAboutOffer.canvas?.content?.["about-1-offer-title"], undefined);
+
+    // 4. Empty store resolution stays empty in live mode and falls back in editor/preview
+    const emptyCatalog: StoreCatalogData = {
+      success: true,
+      storeId: "empty-store",
+      storeName: "Empty Store",
+      products: [],
+      categories: [],
+      featuredProducts: [],
+      hotDeals: [],
+      recentProducts: [],
+      counts: { products: 0, categories: 0, featured: 0, hotDeals: 0, recent: 0 },
+    };
+    assert.deepEqual(
+      resolveCollectionSource("all", emptyCatalog, { usePreviewFallback: false }),
+      [],
+    );
+    assert.ok(
+      resolveCollectionSource("all", emptyCatalog, { usePreviewFallback: true }).length > 0,
+    );
+    assert.deepEqual(resolveStoreCategories(emptyCatalog, false), []);
+    assert.ok(resolveStoreCategories(emptyCatalog, true).length > 0);
   });
 });

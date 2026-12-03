@@ -4,10 +4,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ClockIcon, RefreshCwIcon } from "@/src/components/icons";
 import ConfirmationModal from "@/src/components/confirmation-modal";
 import { useToast } from "@/src/context/toast-context";
-import {
-  getDesignVersionsAction,
-  rollbackDesignAction,
-} from "@/src/actions/template.actions";
 import { listThemeVersionsAction } from "@/src/actions/theme-library.actions";
 
 const emptySubscribe = () => () => {};
@@ -40,26 +36,20 @@ export default function VersionHistory({
 
   const loadVersions = async () => {
     setLoading(true);
-    if (storeThemeId) {
-      const result = await listThemeVersionsAction(storeThemeId);
-      if (result.success) {
-        setVersions(
-          result.versions.map((v) => ({
-            id: v.id,
-            name: v.label,
-            createdAt: v.createdAt,
-          })),
-        );
-      } else {
-        showToast("Couldn't load versions", result.message, "error");
-      }
+    if (!storeThemeId) {
+      setVersions([]);
       setLoading(false);
       return;
     }
-
-    const result = await getDesignVersionsAction();
+    const result = await listThemeVersionsAction(storeThemeId);
     if (result.success) {
-      setVersions(result.versions as Version[]);
+      setVersions(
+        result.versions.map((v) => ({
+          id: v.id,
+          name: v.label,
+          createdAt: v.createdAt,
+        })),
+      );
     } else {
       showToast("Couldn't load versions", result.message, "error");
     }
@@ -69,28 +59,23 @@ export default function VersionHistory({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (storeThemeId) {
-        const result = await listThemeVersionsAction(storeThemeId);
-        if (cancelled) return;
-        if (result.success) {
-          setVersions(
-            result.versions.map((v) => ({
-              id: v.id,
-              name: v.label,
-              createdAt: v.createdAt,
-            })),
-          );
-        } else {
-          showToast("Couldn't load versions", result.message, "error");
+      if (!storeThemeId) {
+        if (!cancelled) {
+          setVersions([]);
+          setLoading(false);
         }
-        setLoading(false);
         return;
       }
-
-      const result = await getDesignVersionsAction();
+      const result = await listThemeVersionsAction(storeThemeId);
       if (cancelled) return;
       if (result.success) {
-        setVersions(result.versions as Version[]);
+        setVersions(
+          result.versions.map((v) => ({
+            id: v.id,
+            name: v.label,
+            createdAt: v.createdAt,
+          })),
+        );
       } else {
         showToast("Couldn't load versions", result.message, "error");
       }
@@ -104,19 +89,10 @@ export default function VersionHistory({
   }, [storeThemeId]);
 
   const handleRollback = async () => {
-    if (!pendingVersion) return;
+    if (!pendingVersion || !storeThemeId || !onOS2Rollback) return;
     setRestoringId(pendingVersion.id);
     try {
-      if (storeThemeId && onOS2Rollback) {
-        await onOS2Rollback(pendingVersion.id);
-      } else {
-        const result = await rollbackDesignAction(pendingVersion.id);
-        if (result.success) {
-          showToast("Version restored", result.message, "success");
-        } else {
-          showToast("Restore failed", result.message, "error");
-        }
-      }
+      await onOS2Rollback(pendingVersion.id);
     } finally {
       setRestoringId(null);
       setPendingVersion(null);

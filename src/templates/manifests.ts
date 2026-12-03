@@ -8,8 +8,6 @@ import { ATELIER_DAWN_MANIFEST } from "./atelier-dawn/manifest";
 // __TEMPLATE_MANIFEST_IMPORTS__
 import { DEFAULT_TEMPLATE_ID } from "./constants";
 import { isOS2BundleRegistered } from "./os2-registry";
-import { isStorefrontBundleRegistered } from "./storefront-registry";
-import { isCanvasBundleRegistered } from "./canvas-registry";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
@@ -25,24 +23,15 @@ export const TEMPLATE_MANIFESTS: Record<string, TemplateManifest> = {
 };
 
 /**
- * Returns true if a template slug has both a code manifest and its matching
- * runtime loader(s):
- * - OS 2.0 (`engineVersion === 2`): validates `TEMPLATE_MANIFESTS` + `OS2_THEME_LOADERS`
- *   with zero dependency on v1 `STOREFRONT_LOADERS` / `CANVAS_LOADERS`.
- * - Classic v1: validates `TEMPLATE_MANIFESTS` + `STOREFRONT_LOADERS` + `CANVAS_LOADERS`.
+ * Returns true if a template slug has both a code OS 2.0 manifest and a
+ * registered `OS2_THEME_LOADERS` entry.
  */
 export function isRegisteredTemplate(templateId?: string | null): boolean {
   if (!templateId || !(templateId in TEMPLATE_MANIFESTS)) {
     return false;
   }
   const manifest = TEMPLATE_MANIFESTS[templateId];
-  if (isOS2Manifest(manifest)) {
-    return isOS2BundleRegistered(templateId);
-  }
-  return (
-    isStorefrontBundleRegistered(templateId) &&
-    isCanvasBundleRegistered(templateId)
-  );
+  return isOS2Manifest(manifest) && isOS2BundleRegistered(templateId);
 }
 
 /** Resolves a template manifest with fallback to DEFAULT_TEMPLATE_ID. */

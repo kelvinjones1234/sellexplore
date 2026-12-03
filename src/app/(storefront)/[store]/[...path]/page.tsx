@@ -14,13 +14,10 @@ import {
   getTemplateManifest,
   isOS2Manifest,
   loadOS2ThemeBundle,
-  loadStorefrontTemplate,
 } from "@/src/templates/registry";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
 import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
-import { pickDraftOrLive } from "@/src/lib/preview";
-import { migrateLayout } from "@/src/lib/schema-version";
 import type { StandardPageKey } from "@/src/templates/template.types";
 
 interface StorePageProps {
@@ -79,82 +76,40 @@ export default async function StorePage({
   );
 
   const manifest = getTemplateManifest(activeTemplateId);
-  if (isOS2Manifest(manifest)) {
-    const bundle = await loadOS2ThemeBundle(activeTemplateId);
-    if (!bundle) notFound();
-    const os2 = extractOS2ThemeProps(
-      design,
-      manifest,
-      pageInfo.id as StandardPageKey,
-      route,
-    );
-    const catalog =
-      products && categories
-        ? buildCatalogFromStore({
-            id: storeShell.id,
-            store_name: storeShell.store_name,
-            products,
-            categories,
-          })
-        : null;
+  if (!isOS2Manifest(manifest)) notFound();
 
-    return (
-      <OS2ThemeRenderer
-        bundle={bundle}
-        templateId={activeTemplateId}
-        storeData={safeStoreData}
-        catalog={catalog}
-        storeSlug={store}
-        navigation={os2.navigation}
-        settingsData={os2.settingsData}
-        headerGroup={os2.headerGroup}
-        pageTemplate={os2.pageTemplate}
-        footerGroup={os2.footerGroup}
-        routeEntity={{ kind: "none" }}
-        isPreview={isDraftPreview}
-      />
-    );
-  }
-
-  const Theme = await loadStorefrontTemplate(activeTemplateId);
-  if (!Theme) notFound();
-
-  const savedPage = draftDesign
-    ? draftDesign.pages.find((page) => page.route === route)
-    : design.pages.find((page) => page.route === route);
-  const liveLayout = savedPage?.layout || null;
-  const customLayout = migrateLayout(
-    draftDesign && savedPage && "draftLayout" in savedPage
-      ? pickDraftOrLive(savedPage.draftLayout, liveLayout)
-      : liveLayout,
-    design.schemaVersion,
+  const bundle = await loadOS2ThemeBundle(activeTemplateId);
+  if (!bundle) notFound();
+  const os2 = extractOS2ThemeProps(
+    design,
+    manifest,
+    pageInfo.id as StandardPageKey,
+    route,
   );
+  const catalog =
+    products && categories
+      ? buildCatalogFromStore({
+          id: storeShell.id,
+          store_name: storeShell.store_name,
+          products,
+          categories,
+        })
+      : null;
 
-  if (pageInfo.id === "home") {
-    const HomePageComponent = Theme.pages.home;
-    return (
-      <HomePageComponent
-        storeData={safeStoreData}
-        customLayout={customLayout}
-        storeSlug={store}
-        isPreview={isDraftPreview}
-      />
-    );
-  }
-  if (pageInfo.id === "about") {
-    const AboutPageComponent = Theme.pages.about;
-    return <AboutPageComponent storeData={safeStoreData} customLayout={customLayout} />;
-  }
-  if (pageInfo.id === "categories-index") {
-    const CategoriesPageComponent = Theme.pages["categories-index"];
-    return (
-      <CategoriesPageComponent
-        storeData={safeStoreData}
-        customLayout={customLayout}
-        storeSlug={store}
-        isPreview={isDraftPreview}
-      />
-    );
-  }
-  notFound();
+  return (
+    <OS2ThemeRenderer
+      bundle={bundle}
+      templateId={activeTemplateId}
+      storeData={safeStoreData}
+      catalog={catalog}
+      storeSlug={store}
+      navigation={os2.navigation}
+      settingsData={os2.settingsData}
+      headerGroup={os2.headerGroup}
+      pageTemplate={os2.pageTemplate}
+      footerGroup={os2.footerGroup}
+      routeEntity={{ kind: "none" }}
+      isPreview={isDraftPreview}
+    />
+  );
 }

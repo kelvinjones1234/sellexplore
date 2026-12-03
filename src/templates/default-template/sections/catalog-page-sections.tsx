@@ -22,8 +22,13 @@ import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { getProductUrl } from "@/src/lib/site";
 import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import { formatNaira } from "@/src/storefront-core/product";
-import { mapCategory, mapProduct, type UIProduct } from "@/src/storefront-core/catalog";
+import { mapProduct, type UIProduct } from "@/src/storefront-core/catalog";
 import { BUILDER_CANVAS_WIDTH, DESIGN_WIDTH } from "@/src/storefront-core/design-constants";
+import {
+  catalogProductToDetailProduct,
+  resolveCollectionSource,
+  resolveStoreCategories,
+} from "@/src/storefront-core/dynamic-sources";
 import {
   gridColsClass,
   MobileLayoutStyles,
@@ -41,10 +46,6 @@ import {
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
-import {
-  PREVIEW_SAMPLE_CATEGORIES,
-  PREVIEW_SAMPLE_PRODUCTS,
-} from "@/src/storefront-core/preview-sample-catalog";
 import type { Product } from "@/src/storefront-core/product";
 import { useMediaQuery } from "@/src/storefront-core/use-scaled-text-style";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
@@ -72,113 +73,6 @@ const BANNER_ALIGN_MAP = {
   },
 } as const;
 
-const MOCK_CATEGORIES_INDEX = [
-  { id: "1", name: "Electronics", slug: "electronics" },
-  { id: "2", name: "Apparel & Fashion", slug: "apparel" },
-  { id: "3", name: "Home & Living", slug: "home-living" },
-  { id: "4", name: "Sports & Outdoors", slug: "sports" },
-  { id: "5", name: "Beauty & Health", slug: "beauty" },
-];
-
-const MOCK_CATEGORIES_PRODUCTS: UIProduct[] = [
-  {
-    id: "r1",
-    name: "Premium Wireless Headphones",
-    price: 299.99,
-    discount_price: 249.99,
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80",
-    category: "Electronics",
-    categoryId: "1",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r2",
-    name: "Minimalist Watch",
-    price: 145,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80",
-    category: "Apparel & Fashion",
-    categoryId: "2",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r3",
-    name: "Smart Fitness Tracker",
-    price: 89.99,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b0?w=800&q=80",
-    category: "Electronics",
-    categoryId: "1",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r4",
-    name: "Leather Crossbody Bag",
-    price: 195,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80",
-    category: "Apparel & Fashion",
-    categoryId: "2",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r5",
-    name: "Polarized Sunglasses",
-    price: 120,
-    discount_price: 96,
-    image: "https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=800&q=80",
-    category: "Apparel & Fashion",
-    categoryId: "2",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r6",
-    name: "Ceramic Table Lamp",
-    price: 68,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=800&q=80",
-    category: "Home & Living",
-    categoryId: "3",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r7",
-    name: "Yoga Mat",
-    price: 45,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=800&q=80",
-    category: "Sports & Outdoors",
-    categoryId: "4",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-  {
-    id: "r8",
-    name: "Vitamin C Serum",
-    price: 32,
-    discount_price: null,
-    image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800&q=80",
-    category: "Beauty & Health",
-    categoryId: "5",
-    quantity: 10,
-    available: true,
-    incoming: null,
-  },
-];
-
 export function CategoriesPageSection({
   sectionId,
   settings,
@@ -194,29 +88,22 @@ export function CategoriesPageSection({
   const [selectedCategory, setSelectedCategory] = useState<string | number>("all");
   const [heroIndex, setHeroIndex] = useState(0);
 
-  const catalogProductsList = catalog?.products;
-  const catalogCategoriesList = catalog?.categories;
-  const editorPreviewDataMode = editor.previewDataMode;
+  const isSampleForced = isDesignMode && editor.previewDataMode === "sample";
+  const effectiveCatalog = isSampleForced ? null : catalog;
+  const useSampleFallback = isDesignMode ? true : Boolean(isPreview);
 
-  const resolvedCategories = useMemo(() => {
-    const raw = (catalogCategoriesList ?? []).map(mapCategory);
-    if (isDesignMode) {
-      return editorPreviewDataMode !== "sample" && raw.length > 0
-        ? raw
-        : MOCK_CATEGORIES_INDEX;
-    }
-    return isPreview && raw.length === 0 ? PREVIEW_SAMPLE_CATEGORIES : raw;
-  }, [catalogCategoriesList, editorPreviewDataMode, isDesignMode, isPreview]);
+  const resolvedCategories = useMemo(
+    () => resolveStoreCategories(effectiveCatalog, useSampleFallback),
+    [effectiveCatalog, useSampleFallback],
+  );
 
-  const resolvedProducts: UIProduct[] = useMemo(() => {
-    const raw = (catalogProductsList ?? []).map(mapProduct);
-    if (isDesignMode) {
-      return editorPreviewDataMode !== "sample" && raw.length > 0
-        ? raw
-        : MOCK_CATEGORIES_PRODUCTS;
-    }
-    return isPreview && raw.length === 0 ? PREVIEW_SAMPLE_PRODUCTS : raw;
-  }, [catalogProductsList, editorPreviewDataMode, isDesignMode, isPreview]);
+  const resolvedProducts: UIProduct[] = useMemo(
+    () =>
+      resolveCollectionSource("all", effectiveCatalog, {
+        usePreviewFallback: useSampleFallback,
+      }),
+    [effectiveCatalog, useSampleFallback],
+  );
 
   const heroImages =
     Array.isArray(settings.backgroundImages) &&
@@ -537,12 +424,12 @@ export function MainCategorySection({
     );
   }
 
-  const activeImage =
+  const fallbackBanner =
     (Array.isArray(settings.backgroundImages) &&
       (settings.backgroundImages[0] as string)) ||
     (typeof settings.backgroundImage === "string" && settings.backgroundImage) ||
-    catImage ||
     null;
+  const activeImage = catImage || fallbackBanner || DEFAULT_CATEGORY.image;
 
   const layout = canvasToLayoutShape(canvas);
   const titleId = `${sectionId}-title`;
@@ -812,29 +699,6 @@ const MOCK_RECOMMENDED: Product[] = [
   },
 ];
 
-function catalogToDetail(p: {
-  id: string;
-  name: string;
-  price: string;
-  discountPrice: string | null;
-  quantity: number;
-  description?: string | null;
-  categoryName?: string | null;
-  image?: string | null;
-}): Product {
-  return {
-    id: p.id,
-    name: p.name,
-    price: Number(p.price) || 0,
-    discount_price: p.discountPrice != null ? Number(p.discountPrice) : null,
-    quantity: p.quantity,
-    description: p.description ?? undefined,
-    category: p.categoryName ? { name: p.categoryName } : null,
-    images: p.image ? [{ image: p.image, is_thumbnail: true }] : [],
-    options: [],
-  };
-}
-
 export function MainProductSection({
   sectionId,
   settings,
@@ -871,8 +735,10 @@ export function MainProductSection({
     }
     if (isDesignMode && !isSampleMode && catalogProducts && catalogProducts.length > 0) {
       return {
-        activeProduct: catalogToDetail(catalogProducts[0]),
-        activeRecommended: catalogProducts.slice(1, 5).map(catalogToDetail),
+        activeProduct: catalogProductToDetailProduct(catalogProducts[0]),
+        activeRecommended: catalogProducts
+          .slice(1, 5)
+          .map(catalogProductToDetailProduct),
       };
     }
     return {
@@ -988,7 +854,7 @@ export function MainProductSection({
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : "#ffffff";
+      : "var(--brand-bg, #ffffff)";
 
   const leftColClass =
     galleryLayout === "wide-60" ? "flex-1 @lg:w-[60%]" : "flex-1 @lg:w-1/2";
@@ -1084,9 +950,9 @@ export function MainProductSection({
 
           {/* RIGHT – DETAILS */}
           <div className={`py-2 @lg:py-6 space-y-6 ${rightColClass} flex flex-col`}>
-            <div className="space-y-1 @lg:space-y-2 text-[#1f2937]">
+            <div className="space-y-1 @lg:space-y-2 text-[var(--brand-text,#1f2937)]">
               <h1
-                className="text-2xl @lg:text-3xl font-bold capitalize text-[#1f2937] tracking-tight"
+                className="text-2xl @lg:text-3xl font-bold capitalize text-[var(--brand-text,#1f2937)] tracking-tight"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               >
                 {activeProduct.name}
@@ -1097,7 +963,7 @@ export function MainProductSection({
                 </span>
                 {discountPrice !== null && (
                   <>
-                    <span className="text-sm text-[#9ca3af] line-through tabular-nums">
+                    <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
                       ₦ {price.toLocaleString()}
                     </span>
                     <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider tabular-nums">
@@ -1111,17 +977,19 @@ export function MainProductSection({
             {(activeProduct.colors?.length || activeProduct.length) && (
               <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
                 {activeProduct.colors && activeProduct.colors.length > 0 && (
-                  <div className="text-sm font-medium text-[#1f2937]">
+                  <div className="text-sm font-medium text-[var(--brand-text,#1f2937)]">
                     Color —{" "}
-                    <span className="text-[#4b5563]">
+                    <span className="text-[var(--color-text-secondary,#4b5563)]">
                       {activeProduct.colors.join(", ")}
                     </span>
                   </div>
                 )}
                 {activeProduct.length && (
-                  <div className="text-sm font-medium text-[#1f2937]">
+                  <div className="text-sm font-medium text-[var(--brand-text,#1f2937)]">
                     Length —{" "}
-                    <span className="text-[#4b5563]">{activeProduct.length}</span>
+                    <span className="text-[var(--color-text-secondary,#4b5563)]">
+                      {activeProduct.length}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1149,13 +1017,13 @@ export function MainProductSection({
                   canvas={canvas}
                   as="h3"
                   defaultText="Description"
-                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider block"
+                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider block"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                   resizable={true}
                   minWidth={100}
                   maxWidth={400}
                 />
-                <p className="text-sm text-[#4b5563] leading-relaxed">
+                <p className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed">
                   {activeProduct.description}
                 </p>
               </div>
@@ -1168,7 +1036,7 @@ export function MainProductSection({
                   canvas={canvas}
                   as="h3"
                   defaultText="Options"
-                  className="text-sm font-bold text-[#1f2937] uppercase tracking-wider block"
+                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider block"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                   resizable={true}
                   minWidth={80}
@@ -1309,7 +1177,7 @@ export function MainProductSection({
             as="h2"
             defaultText="Recommended Items"
             wrapperClassName="mb-6"
-            className="text-lg font-bold text-[#1f2937] block"
+            className="text-lg font-bold text-[var(--brand-text,#1f2937)] block"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
             resizable={true}
             minWidth={150}
@@ -1370,7 +1238,7 @@ export function RichTextSection({
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : "#ffffff";
+      : "var(--brand-bg, #ffffff)";
   const showCta = settings.showCta !== false;
 
   const headingDefault =
@@ -1398,7 +1266,7 @@ export function RichTextSection({
           canvas={canvas}
           as="h2"
           defaultText={headingDefault}
-          className="text-2xl @md:text-3xl font-bold text-[#1f2937] tracking-tight block"
+          className="text-2xl @md:text-3xl font-bold text-[var(--brand-text,#1f2937)] tracking-tight block"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
           resizable={true}
           minWidth={160}
@@ -1409,7 +1277,7 @@ export function RichTextSection({
           canvas={canvas}
           as="p"
           defaultText={bodyDefault}
-          className="text-sm @md:text-base text-[#4b5563] leading-relaxed block"
+          className="text-sm @md:text-base text-[var(--color-text-secondary,#4b5563)] leading-relaxed block"
           style={{ fontFamily: "var(--font-body, inherit)" }}
           resizable={true}
           minWidth={200}
@@ -1425,10 +1293,12 @@ export function RichTextSection({
               storeSlug={storeSlug}
               defaultIconName="arrow-right"
               iconPosition="right"
-              gradientClassName="bg-gradient-to-r from-[#f97316] to-[#ea580c]"
               className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-full text-white shadow-sm"
               style={{
                 color: "#ffffff",
+                backgroundColor: "var(--brand-primary, #f97316)",
+                backgroundImage:
+                  "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
                 fontFamily: "var(--font-body, inherit)",
                 fontWeight: "600",
               }}

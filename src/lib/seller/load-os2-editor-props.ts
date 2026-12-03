@@ -2,7 +2,7 @@ import type { OS2ThemeEditorProps } from "@/src/builder/os2/os2-theme-editor";
 import type {
   OS2EditorPageState,
   OS2NavItem,
-} from "@/src/builder/os2/use-os2-editor-store";
+} from "@/src/builder/os2/os2-store-bridge";
 import type { getStoreForBuilder } from "@/src/lib/data-fetchers";
 import {
   adaptLegacyV1FooterGroupToOS2,

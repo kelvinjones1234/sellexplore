@@ -37,7 +37,7 @@ export function FooterSection({
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : "#ffffff";
+      : "var(--brand-bg, #ffffff)";
   const borderColor =
     typeof settings.borderColor === "string" && settings.borderColor
       ? settings.borderColor
@@ -132,9 +132,9 @@ export function FooterSection({
               canvas={canvas}
               as="h3"
               defaultText={brandName}
-              className="text-xl font-bold text-[#1f2937] block"
+              className="text-xl font-bold text-[var(--brand-text,#1f2937)] block"
               style={{
-                color: "#1f2937",
+                color: "var(--brand-text, #1f2937)",
                 fontFamily: "var(--font-heading, inherit)",
               }}
               defaults={{ fontWeight: "700" }}
@@ -147,9 +147,9 @@ export function FooterSection({
               canvas={canvas}
               as="p"
               defaultText={description}
-              className="text-sm text-[#4b5563] leading-relaxed block"
+              className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed block"
               style={{
-                color: "#4b5563",
+                color: "var(--color-text-secondary, #4b5563)",
                 fontFamily: "var(--font-body, inherit)",
               }}
               defaults={{ fontWeight: "normal" }}
@@ -166,9 +166,9 @@ export function FooterSection({
               canvas={canvas}
               as="h4"
               defaultText="Navigation"
-              className="font-semibold text-[#1f2937] block"
+              className="font-semibold text-[var(--brand-text,#1f2937)] block"
               style={{
-                color: "#1f2937",
+                color: "var(--brand-text, #1f2937)",
                 fontFamily: "var(--font-heading, inherit)",
               }}
               defaults={{ fontWeight: "600" }}
@@ -176,7 +176,7 @@ export function FooterSection({
               minWidth={80}
               maxWidth={260}
             />
-            <ul className="flex flex-col gap-2 text-sm text-[#4b5563]">
+            <ul className="flex flex-col gap-2 text-sm text-[var(--color-text-secondary,#4b5563)]">
               {navItems.map((item, idx) =>
                 isDesignMode ? (
                   <li key={`${item.href}-${idx}`} className="cursor-default select-none">
@@ -204,9 +204,9 @@ export function FooterSection({
                 canvas={canvas}
                 as="h4"
                 defaultText="Contact"
-                className="font-semibold text-[#1f2937] block"
+                className="font-semibold text-[var(--brand-text,#1f2937)] block"
                 style={{
-                  color: "#1f2937",
+                  color: "var(--brand-text, #1f2937)",
                   fontFamily: "var(--font-heading, inherit)",
                 }}
                 defaults={{ fontWeight: "600" }}
@@ -214,7 +214,7 @@ export function FooterSection({
                 minWidth={80}
                 maxWidth={260}
               />
-              <ul className="flex flex-col gap-3 text-sm text-[#4b5563]">
+              <ul className="flex flex-col gap-3 text-sm text-[var(--color-text-secondary,#4b5563)]">
                 {contactItems.map((item) => {
                   const isHidden = Boolean(layout?.isHidden?.[item.textId]);
                   if (!isDesignMode && (!item.value.trim() || isHidden)) {
@@ -239,9 +239,9 @@ export function FooterSection({
                         defaultText={item.defaultText}
                         display="block"
                         wrapperClassName="min-w-0 flex-1"
-                        className="text-sm text-[#4b5563] block min-w-0 flex-1"
+                        className="text-sm text-[var(--color-text-secondary,#4b5563)] block min-w-0 flex-1"
                         style={{
-                          color: "#4b5563",
+                          color: "var(--color-text-secondary, #4b5563)",
                           fontFamily: "var(--font-body, inherit)",
                         }}
                         defaults={{ fontWeight: "normal" }}
@@ -268,9 +268,9 @@ export function FooterSection({
             as="p"
             defaultText={defaultCopyright}
             display="inline-block"
-            className="text-xs text-[#9ca3af] block"
+            className="text-xs text-[var(--color-text-muted,#9ca3af)] block"
             style={{
-              color: "#9ca3af",
+              color: "var(--color-text-muted, #9ca3af)",
               fontFamily: "var(--font-body, inherit)",
             }}
             defaults={{ fontWeight: "normal" }}
@@ -280,7 +280,7 @@ export function FooterSection({
           />
 
           {showSocials && (
-            <div className="flex items-center gap-4 text-[#4b5563]">
+            <div className="flex items-center gap-4 text-[var(--color-text-secondary,#4b5563)]">
               {isDesignMode ? (
                 <>
                   <InstagramIcon className="cursor-default w-[18px] h-[18px]" />

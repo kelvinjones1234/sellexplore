@@ -189,6 +189,12 @@ export default function EditableButton({
       };
     }
 
+    const literalStyleBg =
+      typeof style?.backgroundColor === "string" &&
+      !style.backgroundColor.includes("var(")
+        ? style.backgroundColor
+        : undefined;
+
     setNodeRuntimeMetrics(id, {
       id,
       label: "Button",
@@ -214,7 +220,7 @@ export default function EditableButton({
       fontFamily: activeFontFamily || (style?.fontFamily as string) || "Inter, sans-serif",
       backgroundColor:
         activeBgColor ||
-        (style?.backgroundColor as string) ||
+        literalStyleBg ||
         (cs ? cssColorToHex(cs.backgroundColor, "#BC5633") : "#BC5633"),
       borderColor: activeBorderColor || (style?.borderColor as string),
       borderWidth:

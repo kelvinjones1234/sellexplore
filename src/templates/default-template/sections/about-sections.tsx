@@ -236,6 +236,7 @@ export function AboutHeroSection({
 }
 
 export function AboutGallerySection({
+  sectionId,
   settings,
   canvas,
   isDesignMode,
@@ -249,7 +250,7 @@ export function AboutGallerySection({
         className={`${masonryColsClass(galleryCols)} gap-4 @lg:gap-6 space-y-4 @lg:space-y-6`}
       >
         {ABOUT_MASONRY_IMAGES.map((img, idx) => {
-          const cardId = `about-gallery-${idx}`;
+          const cardId = `${sectionId}-${idx}`;
           const cardProps =
             (isDesignMode
               ? editor.activeSectionProps?.[cardId]
@@ -270,6 +271,7 @@ export function AboutGallerySection({
 }
 
 export function AboutOfferSection({
+  sectionId,
   settings,
   canvas,
   storeData,
@@ -279,10 +281,11 @@ export function AboutOfferSection({
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
 
-  const challengeLabelId = "about-1-challenge-label";
-  const offerTitleId = "about-1-offer-title";
-  const offerDescId = "about-1-offer-desc";
-  const offerStoryId = "about-1-offer-story";
+  const nodePrefix = sectionId === "about-offer" ? "about-1" : sectionId;
+  const challengeLabelId = `${nodePrefix}-challenge-label`;
+  const offerTitleId = `${nodePrefix}-offer-title`;
+  const offerDescId = `${nodePrefix}-offer-desc`;
+  const offerStoryId = `${nodePrefix}-offer-story`;
   const layout = canvasToLayoutShape(canvas);
 
   return (

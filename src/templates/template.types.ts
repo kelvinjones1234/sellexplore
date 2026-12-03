@@ -1,13 +1,9 @@
-// src/templates/types.ts
-import type React from "react";
-import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+// src/templates/template.types.ts
 import type { LayoutShape } from "@/src/storefront-core/layout-utils";
 import type {
   OverlayHoverEffect,
   OverlayType,
 } from "@/src/storefront-core/overlay-config";
-import type { Product } from "@/src/storefront-core/product";
-import type { UIProduct } from "@/src/storefront-core/storefront.types";
 import type {
   OS2ColorScheme,
   OS2PageTemplateJson,
@@ -153,58 +149,6 @@ export interface StorefrontStoreData {
   [key: string]: unknown;
 }
 
-export interface HomePageProps {
-  storeData: StorefrontStoreData;
-  customLayout?: unknown;
-  catalog?: StoreCatalogData | null;
-  storeSlug?: string;
-  isPreview?: boolean;
-}
-
-export interface AboutPageProps {
-  storeData?: StorefrontStoreData;
-  customLayout?: unknown;
-}
-
-export interface CategoriesIndexPageProps {
-  storeData?: StorefrontStoreData;
-  customLayout?: unknown;
-  storeSlug?: string;
-  isPreview?: boolean;
-}
-
-export interface CategoryDetailPageProps {
-  storeData: StorefrontStoreData;
-  customLayout?: unknown;
-  storeSlug?: string;
-  categoryName?: string;
-  categoryDescription?: string | null;
-  categoryImage?: string | null;
-  products?: UIProduct[];
-}
-
-export interface ProductDetailPageProps {
-  storeData?: StorefrontStoreData;
-  customLayout?: unknown;
-  storeSlug?: string;
-  productData?: Product;
-  recommendedData?: Product[];
-}
-
-export interface StorefrontLayoutProps {
-  children: React.ReactNode;
-  storeName?: string;
-  logoUrl?: string;
-  navItems?: { label: string; href: string }[];
-  storeData?: StorefrontStoreData;
-  themeStyles?: React.CSSProperties;
-  previewNotice?: React.ReactNode;
-}
-
-export interface CanvasLayoutProps {
-  children: React.ReactNode;
-}
-
 export interface TemplateConfigShape {
   id: string;
   name: string;
@@ -271,24 +215,4 @@ export function isOS2Manifest(
       "os2Sections" in manifest &&
       "defaultPageTemplates" in manifest,
   );
-}
-
-export interface TemplateStorefrontBundle {
-  id: string;
-  layout: React.ComponentType<StorefrontLayoutProps>;
-  pages: {
-    home: React.ComponentType<HomePageProps>;
-    about: React.ComponentType<AboutPageProps>;
-    "categories-index": React.ComponentType<CategoriesIndexPageProps>;
-    "category-detail": React.ComponentType<CategoryDetailPageProps>;
-    "product-detail": React.ComponentType<ProductDetailPageProps>;
-  };
-  sections: Record<string, React.ComponentType<never>>;
-}
-
-export interface TemplateCanvasBundle {
-  id: string;
-  layout: React.ComponentType<CanvasLayoutProps>;
-  pages: Record<StandardPageKey, React.ComponentType>;
-  sections: Record<string, React.ComponentType<never>>;
 }

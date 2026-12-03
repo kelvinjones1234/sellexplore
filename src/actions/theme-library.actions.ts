@@ -16,12 +16,10 @@ import {
   OS2_SCHEMA_VERSION,
 } from "@/src/lib/schema-version";
 import {
-  validateLayout,
   validateNavigation,
   validateOS2PageTemplate,
   validateOS2SectionGroup,
   validateOS2SettingsData,
-  validateGlobalTemplate,
 } from "@/src/lib/validate-payload";
 import {
   DEFAULT_TEMPLATE_ID,
@@ -717,9 +715,42 @@ export async function saveStoreThemeDraftAction(
       return { success: false as const, message: navValidation.error };
     }
 
-    let validatedSettings: Record<string, unknown>;
-    let validatedHeader: unknown = {};
-    let validatedFooter: unknown = {};
+    if (!isOS2Manifest(manifest)) {
+      return {
+        success: false as const,
+        message: "Only OS 2.0 themes are supported.",
+      };
+    }
+
+    const settingsRes = validateOS2SettingsData(
+      payload.settingsData,
+      manifest,
+    );
+    if (!settingsRes.ok) {
+      return { success: false as const, message: settingsRes.error };
+    }
+    const validatedSettings = settingsRes.value!;
+
+    const headerRes = validateOS2SectionGroup(
+      payload.headerGroup ?? manifest.defaultHeaderGroup,
+      manifest,
+      "header",
+    );
+    if (!headerRes.ok) {
+      return { success: false as const, message: headerRes.error };
+    }
+    const validatedHeader = headerRes.value;
+
+    const footerRes = validateOS2SectionGroup(
+      payload.footerGroup ?? manifest.defaultFooterGroup,
+      manifest,
+      "footer",
+    );
+    if (!footerRes.ok) {
+      return { success: false as const, message: footerRes.error };
+    }
+    const validatedFooter = footerRes.value;
+
     const validatedPages: {
       pageKey: string;
       route: string;
@@ -729,89 +760,31 @@ export async function saveStoreThemeDraftAction(
       templateJson: unknown;
     }[] = [];
 
-    if (isOS2Manifest(manifest)) {
-      const settingsRes = validateOS2SettingsData(
-        payload.settingsData,
-        manifest,
-      );
-      if (!settingsRes.ok) {
-        return { success: false as const, message: settingsRes.error };
+    for (const page of payload.pages) {
+      const pageRes = validateOS2PageTemplate(page.templateJson, manifest);
+      if (!pageRes.ok) {
+        return {
+          success: false as const,
+          message: `Invalid sections on "${page.title}": ${pageRes.error}`,
+        };
       }
-      validatedSettings = settingsRes.value!;
-
-      const headerRes = validateOS2SectionGroup(
-        payload.headerGroup ?? manifest.defaultHeaderGroup,
-        manifest,
-        "header",
-      );
-      if (!headerRes.ok) {
-        return { success: false as const, message: headerRes.error };
-      }
-      validatedHeader = headerRes.value;
-
-      const footerRes = validateOS2SectionGroup(
-        payload.footerGroup ?? manifest.defaultFooterGroup,
-        manifest,
-        "footer",
-      );
-      if (!footerRes.ok) {
-        return { success: false as const, message: footerRes.error };
-      }
-      validatedFooter = footerRes.value;
-
-      for (const page of payload.pages) {
-        const pageRes = validateOS2PageTemplate(page.templateJson, manifest);
-        if (!pageRes.ok) {
-          return {
-            success: false as const,
-            message: `Invalid sections on "${page.title}": ${pageRes.error}`,
-          };
-        }
-        validatedPages.push({
-          pageKey: page.pageKey,
-          route: page.route,
-          title: page.title.slice(0, 80) || "Page",
-          isCustom: Boolean(page.isCustom),
-          isPublished: page.isPublished !== false,
-          templateJson: pageRes.value,
-        });
-      }
-    } else {
-      const settingsRes = validateGlobalTemplate(payload.settingsData);
-      if (!settingsRes.ok) {
-        return { success: false as const, message: settingsRes.error };
-      }
-      validatedSettings = settingsRes.value!;
-
-      for (const page of payload.pages) {
-        const layoutRes = validateLayout(page.templateJson);
-        if (!layoutRes.ok) {
-          return {
-            success: false as const,
-            message: `Invalid layout on "${page.title}": ${layoutRes.error}`,
-          };
-        }
-        validatedPages.push({
-          pageKey: page.pageKey,
-          route: page.route,
-          title: page.title.slice(0, 80) || "Page",
-          isCustom: Boolean(page.isCustom),
-          isPublished: page.isPublished !== false,
-          templateJson: layoutRes.value,
-        });
-      }
+      validatedPages.push({
+        pageKey: page.pageKey,
+        route: page.route,
+        title: page.title.slice(0, 80) || "Page",
+        isCustom: Boolean(page.isCustom),
+        isPublished: page.isPublished !== false,
+        templateJson: pageRes.value,
+      });
     }
 
-    const targetIsV2 = isOS2Manifest(manifest);
-    const schemaVersion = targetIsV2
-      ? OS2_SCHEMA_VERSION
-      : CURRENT_SCHEMA_VERSION;
+    const schemaVersion = OS2_SCHEMA_VERSION;
 
     await prisma.$transaction(async (tx) => {
       await tx.storeTheme.update({
         where: { id: theme.id },
         data: {
-          engineVersion: targetIsV2 ? 2 : 1,
+          engineVersion: 2,
           schemaVersion,
           settingsData: asJson(validatedSettings),
           navigation: asJson(navValidation.value),

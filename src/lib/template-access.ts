@@ -117,16 +117,6 @@ export async function canStorePublishTemplate(
 }
 
 /**
- * Backwards-compatible strict guard (checks registered + active + Pro publish eligibility).
- */
-export async function canStoreUseTemplate(
-  storeId: string,
-  templateSlug: string,
-): Promise<TemplateAccessResult> {
-  return canStorePublishTemplate(storeId, templateSlug);
-}
-
-/**
  * Pure check determining whether a store subscription entitles it to Pro
  * templates. Only active, expiring-soon, or manually-overridden GROW/PRO
  * subscriptions qualify (expired, canceled, past-due, and FREE do not).

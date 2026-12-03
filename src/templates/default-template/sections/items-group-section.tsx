@@ -9,7 +9,10 @@ import {
   normalizeBackgroundAnimation,
   paddingYClass,
 } from "@/src/storefront-core/layout-utils";
-import { renderOverlay } from "@/src/storefront-core/overlay-presets";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
 import {
   canvasToLayoutShape,
   OS2CanvasIcon,
@@ -131,11 +134,12 @@ function BentoCard({
     cardProps.backgroundAnimation,
     "crossfade",
   );
-  const activeOverlayStyle = cardProps.overlayStyle as string | undefined;
-  const activeOverlayOpacity =
-    typeof cardProps.overlayOpacity === "number"
-      ? cardProps.overlayOpacity
-      : undefined;
+  const cardOverlay = extractOverlayProps(cardProps, {
+    defaultStyle: "scrim",
+    defaultOpacity: 85,
+    defaultDirection: "to-t",
+    defaultHoverEffect: "lighten",
+  });
   const targetHref = resolveStoreHref(
     (typeof cardProps.href === "string" && cardProps.href) ||
       item.href ||
@@ -191,15 +195,9 @@ function BentoCard({
           })}
         </div>
 
-        {activeOverlayStyle ? (
-          renderOverlay(activeOverlayStyle, {
-            accentGradient:
-              "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-            opacity: activeOverlayOpacity,
-          })
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent transition-opacity duration-500 group-hover:opacity-80 z-10 pointer-events-none" />
-        )}
+        {renderOverlay(cardOverlay, {
+          brandColor: "var(--color-brand-primary, #BC5633)",
+        })}
       </div>
 
       <div className={`absolute z-20 ${sizeClasses.iconPos}`}>

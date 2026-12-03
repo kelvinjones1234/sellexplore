@@ -9,8 +9,8 @@ import {
   paddingYClass,
 } from "@/src/storefront-core/layout-utils";
 import {
+  extractOverlayProps,
   renderOverlay,
-  type OverlayType,
 } from "@/src/storefront-core/overlay-presets";
 import {
   canvasToLayoutShape,
@@ -130,12 +130,11 @@ export function HeroBannerSection({
     settings.backgroundAnimation,
     "crossfade",
   );
-  const activeOverlayStyle =
-    (settings.overlayStyle as OverlayType | undefined) || "frosted-glass";
-  const overlayOpacity =
-    typeof settings.overlayOpacity === "number"
-      ? settings.overlayOpacity
-      : undefined;
+  const heroOverlay = extractOverlayProps(settings, {
+    defaultStyle: "frosted-glass",
+    defaultOpacity: 55,
+    defaultBlur: 8,
+  });
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
@@ -189,9 +188,8 @@ export function HeroBannerSection({
             })}
           </div>
         )}
-        {renderOverlay(activeOverlayStyle, {
-          accentGradient: "from-[#f97316] to-[#ea580c]",
-          opacity: overlayOpacity,
+        {renderOverlay(heroOverlay, {
+          brandColor: "var(--color-brand-primary, #BC5633)",
         })}
       </div>
 

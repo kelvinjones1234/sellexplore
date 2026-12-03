@@ -1,113 +1,94 @@
 import React from "react";
+import {
+  OVERLAY_TYPE_OPTIONS,
+  buildOverlayLayerStyles,
+  resolveOverlayConfig,
+  type OverlayBlendMode,
+  type OverlayConfig,
+  type OverlayDirection,
+  type OverlayHoverEffect,
+  type OverlayType,
+  type ResolvedOverlayConfig,
+} from "./overlay-config";
 
-export type OverlayType =
-  | "frosted-glass"
-  | "classic-noir"
-  | "warm-cinematic"
-  | "accent-glow"
-  | "subtle"
-  | "none";
+export * from "./overlay-config";
 
-export const OVERLAY_OPTIONS: {
-  value: OverlayType;
-  label: string;
-  desc: string;
-}[] = [
-  {
-    value: "frosted-glass",
-    label: "Frosted Glass",
-    desc: "Clean blur & slight fade",
-  },
-  {
-    value: "classic-noir",
-    label: "Classic Noir",
-    desc: "High contrast dark vignette",
-  },
-  {
-    value: "warm-cinematic",
-    label: "Warm Cinematic",
-    desc: "Curated lifestyle fade",
-  },
-  {
-    value: "accent-glow",
-    label: "Accent Glow",
-    desc: "Brand color overlay",
-  },
-  {
-    value: "subtle",
-    label: "Subtle",
-    desc: "Barely there gradient",
-  },
-  {
-    value: "none",
-    label: "None",
-    desc: "Clear image with no overlay",
-  },
-];
+/** Compatibility alias for legacy callers referencing OVERLAY_OPTIONS. */
+export const OVERLAY_OPTIONS = OVERLAY_TYPE_OPTIONS;
 
-export const OVERLAY_PRESETS: Record<
-  Exclude<OverlayType, "none" | "accent-glow">,
-  React.ReactNode
-> & {
-  "accent-glow": (accentGradient: string) => React.ReactNode;
-} = {
-  "frosted-glass": (
-    <>
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[8px]" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10" />
-    </>
-  ),
-  "classic-noir": (
-    <>
-      <div className="absolute inset-0 bg-black/40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-    </>
-  ),
-  "warm-cinematic": (
-    <>
-      <div className="absolute inset-0 bg-amber-950/30 mix-blend-multiply" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
-    </>
-  ),
-  "accent-glow": (accentGradient: string) => (
-    <>
-      <div className="absolute inset-0 bg-black/40" />
-      <div
-        className={`absolute inset-0 bg-gradient-to-t ${accentGradient} opacity-20 mix-blend-overlay`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
-    </>
-  ),
-  subtle: (
-    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-  ),
-};
+export interface RenderOverlayLegacyOptions {
+  accentGradient?: string;
+  opacity?: number;
+  color?: string;
+  secondaryColor?: string;
+  direction?: OverlayDirection | string;
+  blur?: number;
+  blendMode?: OverlayBlendMode | string;
+  hoverEffect?: OverlayHoverEffect | string;
+  brandColor?: string;
+}
 
+function isResolvedOverlayObject(
+  input: unknown,
+): input is OverlayConfig | ResolvedOverlayConfig {
+  return Boolean(input && typeof input === "object" && "style" in input);
+}
+
+/**
+ * Renders a GPU-composited media overlay layer over hero banners, bento cards,
+ * gallery items, and category cards. Accepts either a full `OverlayConfig` /
+ * `ResolvedOverlayConfig` object or legacy `(style, options)` arguments.
+ */
 export function renderOverlay(
-  style: OverlayType | string | undefined,
-  options?: { accentGradient?: string; opacity?: number },
+  styleOrConfig:
+    | OverlayType
+    | OverlayConfig
+    | ResolvedOverlayConfig
+    | string
+    | undefined,
+  options?: RenderOverlayLegacyOptions,
 ): React.ReactNode {
-  if (style === "none") return null;
-  const resolved = (style as OverlayType) || "frosted-glass";
-  const accentGradient =
-    options?.accentGradient || "from-[#f97316] to-[#ea580c]";
-  const opacity =
-    options?.opacity != null
-      ? Math.max(0, Math.min(1, options.opacity / 100))
-      : 1;
+  const config: ResolvedOverlayConfig = isResolvedOverlayObject(styleOrConfig)
+    ? resolveOverlayConfig(styleOrConfig, {
+        brandColor: options?.brandColor,
+      })
+    : resolveOverlayConfig(
+        {
+          style: styleOrConfig,
+          opacity: options?.opacity,
+          color: options?.color,
+          secondaryColor: options?.secondaryColor,
+          direction: options?.direction,
+          blur: options?.blur,
+          blendMode: options?.blendMode,
+          hoverEffect: options?.hoverEffect,
+        },
+        {
+          brandColor: options?.brandColor,
+        },
+      );
 
-  const content =
-    resolved === "accent-glow"
-      ? OVERLAY_PRESETS["accent-glow"](accentGradient)
-      : OVERLAY_PRESETS[resolved as keyof typeof OVERLAY_PRESETS] ??
-        OVERLAY_PRESETS["frosted-glass"];
+  const layer = buildOverlayLayerStyles(config);
+  if (!layer) return null;
 
   return (
     <div
-      className="absolute inset-0 z-10 pointer-events-none"
-      style={{ opacity }}
+      aria-hidden="true"
+      className={`absolute inset-0 z-10 pointer-events-none ${layer.hoverClass}`}
     >
-      {content as React.ReactNode}
+      <div
+        className="absolute inset-0"
+        style={{
+          ...(layer.background ? { background: layer.background } : {}),
+          ...(layer.backdropFilter
+            ? {
+                backdropFilter: layer.backdropFilter,
+                WebkitBackdropFilter: layer.WebkitBackdropFilter,
+              }
+            : {}),
+          ...(layer.mixBlendMode ? { mixBlendMode: layer.mixBlendMode } : {}),
+        }}
+      />
     </div>
   );
 }

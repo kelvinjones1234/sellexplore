@@ -484,6 +484,7 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({
               getThumbnail={getThumbnail}
               storeSlug={storeSlug}
               searchQuery={searchQuery}
+              onClearSearch={() => handleSearchChange("")}
             />
           )}
 
@@ -510,6 +511,7 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({
               }}
               storeSlug={storeSlug}
               searchQuery={searchQuery}
+              onClearSearch={() => handleSearchChange("")}
             />
           )}
 
@@ -518,6 +520,7 @@ const ProductsPage: React.FC<{ storeSlug?: string | null }> = ({
               itemsPerPage={itemsPerPage}
               setItemsPerPage={setItemsPerPage}
               searchQuery={searchQuery}
+              onClearSearch={() => handleSearchChange("")}
               refreshSignal={couponRefreshSignal}
               onTotalChange={setCouponTotal}
               onEditCoupon={(coupon) => {

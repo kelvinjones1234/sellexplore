@@ -7,7 +7,10 @@ import {
   normalizeBackgroundAnimation,
   paddingYClass,
 } from "@/src/storefront-core/layout-utils";
-import { renderOverlay } from "@/src/storefront-core/overlay-presets";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
 import {
   canvasToLayoutShape,
   OS2CanvasText,
@@ -47,11 +50,11 @@ function GalleryCard({
     cardProps.backgroundAnimation,
     "crossfade",
   );
-  const activeOverlayStyle = cardProps.overlayStyle as string | undefined;
-  const activeOverlayOpacity =
-    typeof cardProps.overlayOpacity === "number"
-      ? cardProps.overlayOpacity
-      : undefined;
+  const cardOverlay = extractOverlayProps(cardProps, {
+    defaultStyle: "none",
+    defaultOpacity: 50,
+    defaultDirection: "to-t",
+  });
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
@@ -117,12 +120,9 @@ function GalleryCard({
         })}
       </div>
 
-      {activeOverlayStyle &&
-        renderOverlay(activeOverlayStyle, {
-          accentGradient:
-            "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-          opacity: activeOverlayOpacity,
-        })}
+      {renderOverlay(cardOverlay, {
+        brandColor: "var(--color-brand-primary, #BC5633)",
+      })}
     </div>
   );
 }
@@ -146,12 +146,11 @@ export function AboutHeroSection({
     settings.backgroundAnimation,
     "crossfade",
   );
-  const activeOverlayStyle =
-    (settings.overlayStyle as string | undefined) || "frosted-glass";
-  const activeOverlayOpacity =
-    typeof settings.overlayOpacity === "number"
-      ? settings.overlayOpacity
-      : undefined;
+  const heroOverlay = extractOverlayProps(settings, {
+    defaultStyle: "frosted-glass",
+    defaultOpacity: 55,
+    defaultBlur: 8,
+  });
   const heroHeight =
     (settings.height as string | undefined) ||
     "h-[35vh] min-h-[300px] @lg:h-[45vh]";
@@ -198,10 +197,8 @@ export function AboutHeroSection({
           );
         })}
 
-        {renderOverlay(activeOverlayStyle, {
-          accentGradient:
-            "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-          opacity: activeOverlayOpacity,
+        {renderOverlay(heroOverlay, {
+          brandColor: "var(--color-brand-primary, #BC5633)",
         })}
 
         <div className="relative z-20 w-full px-4 mt-12 @md:mt-16 flex justify-center">

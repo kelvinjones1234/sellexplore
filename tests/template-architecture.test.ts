@@ -31,12 +31,14 @@ import {
   isSectionAllowedInTarget,
 } from "@/src/templates/os2.types";
 import {
+  buildFactoryOS2PageTemplate,
   buildFactoryOS2ThemeDefaults,
   DEFAULT_THEME_NAVIGATION,
   STANDARD_OS2_PAGES,
 } from "@/src/lib/os2-theme-defaults";
 import {
   sanitizeBlockStyle,
+  validateNavigation,
   validateOS2PageTemplate,
   validateOS2SectionGroup,
   validateOS2SettingsData,
@@ -50,6 +52,14 @@ import {
   resolveStoreCategories,
 } from "@/src/storefront-core/dynamic-sources";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+import {
+  OVERLAY_SETTING_KEYS,
+  OVERLAY_TYPE_OPTIONS,
+  applyColorAlpha,
+  buildOverlayLayerStyles,
+  extractOverlayProps,
+  resolveOverlayConfig,
+} from "@/src/storefront-core/overlay-config";
 
 describe("Code-driven template registry & manifests", () => {
   it("registers default-template and atelier-dawn on unified OS 2.0 loaders without legacy split dependencies", () => {
@@ -1015,5 +1025,532 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       iconColor: "#FFFFFF",
       iconRotation: 90,
     });
+  });
+
+  it("resolves canonical & legacy overlay presets, validates all 8 overlay fields, and round-trips section + card overlays", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    const atelierManifest = getTemplateManifest("atelier-dawn");
+    assert.ok(isOS2Manifest(defaultManifest));
+    assert.ok(isOS2Manifest(atelierManifest));
+
+    // 1. applyColorAlpha + all 8 canonical overlay styles
+    assert.equal(applyColorAlpha("#FF0000", 0.5), "rgba(255, 0, 0, 0.5)");
+    assert.equal(
+      applyColorAlpha("var(--brand-primary)", 0.4),
+      "color-mix(in srgb, var(--brand-primary) 40%, transparent)",
+    );
+
+    assert.equal(OVERLAY_TYPE_OPTIONS.length, 8);
+    for (const opt of OVERLAY_TYPE_OPTIONS) {
+      const resolved = resolveOverlayConfig({ style: opt.value, hoverEffect: "reveal" });
+      const layer = buildOverlayLayerStyles(resolved);
+      if (opt.value === "none") {
+        assert.equal(layer, null);
+      } else {
+        assert.ok(layer, `${opt.value} should produce layer styles`);
+        assert.ok(Boolean(layer?.background), `${opt.value} should define background`);
+        assert.ok(layer?.hoverClass.includes("group-hover:opacity-100"));
+        if (opt.value === "frosted-glass") {
+          assert.equal(resolved.blur, 8);
+          assert.equal(layer?.backdropFilter, "blur(8px)");
+        }
+      }
+    }
+
+    // 2. Legacy aliases + blur precedence when switching away from frosted-glass
+    const noir = resolveOverlayConfig(
+      { style: "classic-noir" },
+      { defaultStyle: "frosted-glass", defaultOpacity: 55, defaultBlur: 8 },
+    );
+    assert.equal(noir.style, "scrim");
+    assert.equal(noir.opacity, 75);
+    assert.equal(noir.blur, 0);
+
+    const warm = resolveOverlayConfig({ style: "warm-cinematic" });
+    assert.equal(warm.style, "duotone");
+    assert.equal(warm.blendMode, "multiply");
+    assert.equal(warm.opacity, 70);
+
+    const glow = resolveOverlayConfig(
+      { style: "accent-glow" },
+      { brandColor: "#16794F" },
+    );
+    assert.equal(glow.style, "spotlight");
+    assert.equal(glow.secondaryColor, "#16794F");
+
+    const subtle = resolveOverlayConfig({ style: "subtle" });
+    assert.equal(subtle.style, "gradient");
+    assert.equal(subtle.opacity, 40);
+
+    const switchedCrisp = resolveOverlayConfig(
+      { style: "scrim" },
+      { defaultStyle: "frosted-glass", defaultOpacity: 55, defaultBlur: 8 },
+    );
+    assert.equal(switchedCrisp.blur, 0);
+
+    const extracted = extractOverlayProps(
+      {
+        overlayStyle: "duotone",
+        overlayOpacity: 75,
+        overlayColor: "#1E293B",
+        overlaySecondaryColor: "#BC5633",
+        overlayDirection: "to-br",
+        overlayBlur: 6,
+        overlayBlendMode: "overlay",
+        overlayHoverEffect: "darken",
+      },
+      { defaultStyle: "scrim" },
+    );
+    assert.deepEqual(extracted, {
+      style: "duotone",
+      opacity: 75,
+      color: "#1E293B",
+      secondaryColor: "#BC5633",
+      direction: "to-br",
+      blur: 6,
+      blendMode: "overlay",
+      hoverEffect: "darken",
+    });
+
+    // 3. validateOS2PageTemplate preserves all 8 overlay fields & rejects invalid values
+    const heroDefault = buildDefaultSectionInstance(
+      defaultManifest.os2Sections["hero-banner"],
+    );
+    const itemsDefault = buildDefaultSectionInstance(
+      defaultManifest.os2Sections["items-group"],
+    );
+    const catRailDefault = buildDefaultSectionInstance(
+      defaultManifest.os2Sections["categories-rail"],
+    );
+    const aboutGalleryDefault = buildDefaultSectionInstance(
+      defaultManifest.os2Sections["about-gallery"],
+    );
+
+    const pageValidation = validateOS2PageTemplate(
+      {
+        order: ["hero-1", "items-group", "categories-1", "about-gallery"],
+        sections: {
+          "hero-1": {
+            ...heroDefault,
+            settings: {
+              ...heroDefault.settings,
+              overlayStyle: "vignette",
+              overlayOpacity: 250,
+              overlayColor: "#0F0E0D",
+              overlaySecondaryColor: "javascript:alert(1)",
+              overlayDirection: "to-tr",
+              overlayBlur: 48,
+              overlayBlendMode: "soft-light",
+              overlayHoverEffect: "lighten",
+            },
+          },
+          "items-group": {
+            ...itemsDefault,
+            canvas: {
+              subSections: {
+                "items-group-all": {
+                  overlayStyle: "spotlight",
+                  overlayOpacity: 70,
+                  overlayColor: "#0F0E0D",
+                  overlaySecondaryColor: "#BC5633",
+                  overlayDirection: "to-tr",
+                  overlayBlur: 12,
+                  overlayBlendMode: "multiply",
+                  overlayHoverEffect: "reveal",
+                },
+                "items-group-featured": {
+                  overlayStyle: "invalid-style",
+                  overlayOpacity: -20,
+                  overlayColor: "javascript:alert(1)",
+                  overlaySecondaryColor: "#FFFFFF",
+                  overlayDirection: "diagonal-nope",
+                  overlayBlur: 99,
+                  overlayBlendMode: "bad-blend",
+                  overlayHoverEffect: "spin-around",
+                },
+              },
+            },
+          },
+          "categories-1": {
+            ...catRailDefault,
+            settings: {
+              ...catRailDefault.settings,
+              overlayStyle: "gradient",
+              overlayOpacity: 60,
+              overlayColor: "#000000",
+              overlaySecondaryColor: "#BC5633",
+              overlayDirection: "to-t",
+              overlayBlur: 2,
+              overlayBlendMode: "normal",
+              overlayHoverEffect: "reveal",
+            },
+          },
+          "about-gallery": {
+            ...aboutGalleryDefault,
+            canvas: {
+              subSections: {
+                "about-gallery-0": {
+                  overlayStyle: "frosted-glass",
+                  overlayOpacity: 50,
+                  overlayColor: "#FFFFFF",
+                  overlaySecondaryColor: "#E5E7EB",
+                  overlayDirection: "to-b",
+                  overlayBlur: 10,
+                  overlayBlendMode: "normal",
+                  overlayHoverEffect: "darken",
+                },
+              },
+            },
+          },
+        },
+      },
+      defaultManifest,
+    );
+
+    assert.equal(pageValidation.ok, true);
+    const cleanHeroSettings = pageValidation.value?.sections["hero-1"]?.settings;
+    assert.equal(cleanHeroSettings?.overlayStyle, "vignette");
+    assert.equal(cleanHeroSettings?.overlayOpacity, 100);
+    assert.equal(cleanHeroSettings?.overlayColor, "#0F0E0D");
+    assert.equal(
+      cleanHeroSettings?.overlaySecondaryColor,
+      "var(--color-brand-primary, #BC5633)",
+    );
+    assert.equal(cleanHeroSettings?.overlayDirection, "to-tr");
+    assert.equal(cleanHeroSettings?.overlayBlur, 24);
+    assert.equal(cleanHeroSettings?.overlayBlendMode, "soft-light");
+    assert.equal(cleanHeroSettings?.overlayHoverEffect, "lighten");
+
+    const cleanAllCard =
+      pageValidation.value?.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-all"
+      ];
+    for (const k of OVERLAY_SETTING_KEYS) {
+      assert.ok(cleanAllCard && k in cleanAllCard, `${k} preserved on bento card`);
+    }
+    assert.equal(cleanAllCard?.overlayStyle, "spotlight");
+    assert.equal(cleanAllCard?.overlayHoverEffect, "reveal");
+
+    const cleanFeaturedCard =
+      pageValidation.value?.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-featured"
+      ];
+    assert.equal(cleanFeaturedCard?.overlayStyle, undefined);
+    assert.equal(cleanFeaturedCard?.overlayOpacity, 0);
+    assert.equal(cleanFeaturedCard?.overlayColor, undefined);
+    assert.equal(cleanFeaturedCard?.overlaySecondaryColor, "#FFFFFF");
+    assert.equal(cleanFeaturedCard?.overlayDirection, undefined);
+    assert.equal(cleanFeaturedCard?.overlayBlur, 24);
+    assert.equal(cleanFeaturedCard?.overlayBlendMode, undefined);
+    assert.equal(cleanFeaturedCard?.overlayHoverEffect, undefined);
+
+    const cleanGalleryCard =
+      pageValidation.value?.sections["about-gallery"]?.canvas?.subSections?.[
+        "about-gallery-0"
+      ];
+    assert.equal(cleanGalleryCard?.overlayStyle, "frosted-glass");
+    assert.equal(cleanGalleryCard?.overlayBlur, 10);
+
+    // 4. atelier-dawn hero-banner + category-grid preserve all 8 overlay fields
+    const aHero = buildDefaultSectionInstance(
+      atelierManifest.os2Sections["hero-banner"],
+    );
+    const aCat = buildDefaultSectionInstance(
+      atelierManifest.os2Sections["category-grid"],
+    );
+    const atelierValidation = validateOS2PageTemplate(
+      {
+        order: ["hero-main", "cats-main"],
+        sections: {
+          "hero-main": {
+            ...aHero,
+            settings: {
+              ...aHero.settings,
+              overlayStyle: "duotone",
+              overlayOpacity: 60,
+              overlayColor: "#0F0E0D",
+              overlaySecondaryColor: "#BC5633",
+              overlayDirection: "to-br",
+              overlayBlur: 4,
+              overlayBlendMode: "multiply",
+              overlayHoverEffect: "none",
+            },
+          },
+          "cats-main": {
+            ...aCat,
+            settings: {
+              ...aCat.settings,
+              overlayStyle: "scrim",
+              overlayOpacity: 75,
+              overlayColor: "#000000",
+              overlaySecondaryColor: "#BC5633",
+              overlayDirection: "to-t",
+              overlayBlur: 0,
+              overlayBlendMode: "normal",
+              overlayHoverEffect: "lighten",
+            },
+          },
+        },
+      },
+      atelierManifest,
+    );
+    assert.equal(atelierValidation.ok, true);
+    assert.equal(
+      atelierValidation.value?.sections["hero-main"]?.settings.overlayStyle,
+      "duotone",
+    );
+    assert.equal(
+      atelierValidation.value?.sections["cats-main"]?.settings.overlayHoverEffect,
+      "lighten",
+    );
+
+    // 5. projectOS2PageIntoFlatSlices <-> packFlatSlicesIntoOS2Containers round-trip
+    const validatedPage = pageValidation.value!;
+    const flat = projectOS2PageIntoFlatSlices(
+      defaultManifest.defaultHeaderGroup,
+      validatedPage,
+      defaultManifest.defaultFooterGroup,
+      "home",
+    );
+    assert.equal(flat.sectionProps["hero-1"]?.overlayStyle, "vignette");
+    assert.equal(flat.sectionProps["items-group-all"]?.overlayStyle, "spotlight");
+    assert.equal(flat.sectionProps["items-group-all"]?.overlayHoverEffect, "reveal");
+
+    const repacked = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: DEFAULT_TEMPLATE_ID,
+        activePageKey: "home",
+        globalBrand: defaultManifest.brandDefaults,
+        navigation: [...DEFAULT_THEME_NAVIGATION],
+        os2SettingsData: { ...defaultManifest.brandDefaults },
+        os2HeaderGroup: defaultManifest.defaultHeaderGroup,
+        os2FooterGroup: defaultManifest.defaultFooterGroup,
+        os2PagesByKey: {
+          home: {
+            pageKey: "home",
+            route: "/",
+            title: "Home",
+            isCustom: false,
+            isPublished: true,
+            templateJson: validatedPage,
+          },
+        },
+        ...flat,
+      },
+      defaultManifest,
+    );
+    assert.equal(
+      repacked.activePageTemplate.sections["hero-1"]?.settings.overlayStyle,
+      "vignette",
+    );
+    assert.equal(
+      repacked.activePageTemplate.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-all"
+      ]?.overlayStyle,
+      "spotlight",
+    );
+    assert.equal(
+      repacked.activePageTemplate.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-all"
+      ]?.overlayBlur,
+      12,
+    );
+  });
+
+  it("round-trips hero copy, brand colors, section settings, sub-section settings, and navigation through OS 2.0 packing and server validation", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.equal(isOS2Manifest(defaultManifest), true);
+    if (!isOS2Manifest(defaultManifest)) {
+      throw new Error("Expected OS 2.0 manifest");
+    }
+
+    const homeTemplate = structuredClone(
+      defaultManifest.defaultPageTemplates.home,
+    );
+    const flat = projectOS2PageIntoFlatSlices(
+      defaultManifest.defaultHeaderGroup,
+      homeTemplate,
+      defaultManifest.defaultFooterGroup,
+      "home",
+    );
+
+    const packed = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: DEFAULT_TEMPLATE_ID,
+        activePageKey: "home",
+        globalBrand: {
+          ...defaultManifest.brandDefaults,
+          primaryColor: "#115E59",
+          backgroundColor: "#F9FAFB",
+          borderRadius: "pill",
+        },
+        navigation: [
+          { label: "Home", href: "/" },
+          { label: "Collections", href: "/categories" },
+        ],
+        os2SettingsData: {
+          ...defaultManifest.brandDefaults,
+          primaryColor: "#115E59",
+          backgroundColor: "#F9FAFB",
+          borderRadius: "pill",
+        },
+        os2HeaderGroup: defaultManifest.defaultHeaderGroup,
+        os2FooterGroup: defaultManifest.defaultFooterGroup,
+        os2PagesByKey: {
+          home: {
+            pageKey: "home",
+            route: "/",
+            title: "Home",
+            isCustom: false,
+            isPublished: true,
+            templateJson: homeTemplate,
+          },
+        },
+        ...flat,
+        content: {
+          ...flat.content,
+          "hero-1-headline": "Fresh Harvest Drops",
+          "hero-1-button-1": "Browse Goods",
+        },
+        buttonLinks: {
+          ...flat.buttonLinks,
+          "hero-1-button-1": "/categories/featured",
+        },
+        sectionProps: {
+          ...flat.sectionProps,
+          "hero-1": {
+            ...(flat.sectionProps["hero-1"] ?? {}),
+            position: "center",
+          },
+          "items-group-all": {
+            ...(flat.sectionProps["items-group-all"] ?? {}),
+            href: "/categories",
+            overlayStyle: "vignette",
+          },
+          "footer-1": {
+            ...(flat.sectionProps["footer-1"] ?? {}),
+            copyrightText: "Custom Store Copyright",
+          },
+        },
+      },
+      defaultManifest,
+    );
+
+    const settingsRes = validateOS2SettingsData(
+      packed.settingsData,
+      defaultManifest,
+    );
+    const navRes = validateNavigation(packed.navigation);
+    const headerRes = validateOS2SectionGroup(
+      packed.headerGroup,
+      defaultManifest,
+      "header",
+    );
+    const footerRes = validateOS2SectionGroup(
+      packed.footerGroup,
+      defaultManifest,
+      "footer",
+    );
+    const pageRes = validateOS2PageTemplate(
+      packed.activePageTemplate,
+      defaultManifest,
+    );
+
+    assert.equal(settingsRes.ok, true);
+    assert.equal(settingsRes.value?.primaryColor, "#115E59");
+    assert.equal(settingsRes.value?.borderRadius, "pill");
+
+    assert.equal(navRes.ok, true);
+    assert.deepEqual(navRes.value, [
+      { label: "Home", href: "/" },
+      { label: "Collections", href: "/categories" },
+    ]);
+
+    assert.equal(headerRes.ok, true);
+    assert.equal(footerRes.ok, true);
+    assert.equal(
+      footerRes.value?.sections["footer-1"]?.settings.copyrightText,
+      "Custom Store Copyright",
+    );
+
+    assert.equal(pageRes.ok, true);
+    assert.equal(
+      pageRes.value?.sections["hero-1"]?.settings.position,
+      "center",
+    );
+    assert.equal(
+      pageRes.value?.sections["hero-1"]?.canvas?.content?.["hero-1-headline"],
+      "Fresh Harvest Drops",
+    );
+    assert.equal(
+      pageRes.value?.sections["hero-1"]?.canvas?.buttonLinks?.["hero-1-button-1"],
+      "/categories/featured",
+    );
+    assert.equal(
+      pageRes.value?.sections["items-group"]?.canvas?.subSections?.[
+        "items-group-all"
+      ]?.overlayStyle,
+      "vignette",
+    );
+  });
+
+  it("builds factory defaults for a single active page while preserving header and footer customizations", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    const atelierManifest = getTemplateManifest("atelier-dawn");
+    if (!isOS2Manifest(defaultManifest) || !isOS2Manifest(atelierManifest)) {
+      throw new Error("Expected OS 2.0 manifests");
+    }
+
+    for (const std of STANDARD_OS2_PAGES) {
+      const defCopy = buildFactoryOS2PageTemplate(defaultManifest, std.pageKey);
+      const atlCopy = buildFactoryOS2PageTemplate(atelierManifest, std.pageKey);
+      assert.deepEqual(
+        defCopy,
+        defaultManifest.defaultPageTemplates[std.pageKey as StandardPageKey],
+      );
+      assert.deepEqual(
+        atlCopy,
+        atelierManifest.defaultPageTemplates[std.pageKey as StandardPageKey],
+      );
+      assert.notEqual(
+        defCopy,
+        defaultManifest.defaultPageTemplates[std.pageKey as StandardPageKey],
+      );
+    }
+
+    const customDefault = buildFactoryOS2PageTemplate(
+      defaultManifest,
+      "page:lookbook",
+    );
+    const customAtelier = buildFactoryOS2PageTemplate(
+      atelierManifest,
+      "page:lookbook",
+    );
+    assert.deepEqual(customDefault, defaultManifest.defaultCustomPageTemplate);
+    assert.deepEqual(customAtelier, atelierManifest.defaultCustomPageTemplate);
+
+    const customHeader = structuredClone(defaultManifest.defaultHeaderGroup);
+    customHeader.sections["navbar-1"].settings.backgroundColor = "#111827";
+    const customFooter = structuredClone(defaultManifest.defaultFooterGroup);
+    customFooter.sections["footer-1"].settings.copyrightText = "Preserved";
+
+    const resetAbout = buildFactoryOS2PageTemplate(defaultManifest, "about");
+    const projected = projectOS2PageIntoFlatSlices(
+      customHeader,
+      resetAbout,
+      customFooter,
+      "about",
+    );
+
+    assert.deepEqual(projected.content, {});
+    assert.equal(
+      projected.sectionProps["navbar-1"]?.backgroundColor,
+      "#111827",
+    );
+    assert.equal(
+      projected.sectionProps["footer-1"]?.copyrightText,
+      "Preserved",
+    );
+    assert.deepEqual(projected.pageSections.about, resetAbout.order);
   });
 });

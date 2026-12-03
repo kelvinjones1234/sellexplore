@@ -252,6 +252,13 @@ interface BuilderState {
   setSelectedSectionId: (id: string | null) => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   updateSectionProp: (sectionId: string, propKey: string, value: any) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  updateSectionProps: (sectionId: string, patch: Record<string, any>) => void;
+  applySectionPropsToTargets: (
+    sectionIds: string[],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    patch: Record<string, any>,
+  ) => void;
   toggleSectionHidden: (sectionId: string) => void;
   resetSectionProps: (sectionId: string) => void;
   setInitialState: (layout: unknown, theme: unknown, navigation?: unknown) => void;
@@ -411,6 +418,11 @@ interface BuilderState {
     patch: Partial<Pick<OS2EditorPageState, "title" | "isPublished">>,
   ) => void;
   removeOS2CustomPage: (pageKey: string, manifest?: TemplateManifestV2) => void;
+  resetOS2ActivePage: (
+    pageKey: string,
+    templateJson: OS2PageTemplateJson,
+    manifest?: TemplateManifestV2,
+  ) => void;
 }
 
 const EMPTY_OS2_CONTAINER: OS2SectionGroupJson = { sections: {}, order: [] };
@@ -455,6 +467,78 @@ function resolveScopeOfSection(
     return "page";
   }
   return null;
+}
+
+function applyPatchToRecord(
+  current: Record<string, unknown> | undefined,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const next = { ...(current || {}) };
+  for (const [key, val] of Object.entries(patch)) {
+    if (val === undefined) {
+      delete next[key];
+    } else {
+      next[key] = val;
+    }
+  }
+  return next;
+}
+
+function applySectionPropsBatch(
+  state: BuilderState,
+  sectionIds: string[],
+  patch: Record<string, unknown>,
+): Partial<BuilderState> {
+  if (sectionIds.length === 0) return {};
+
+  const nextSectionProps = { ...state.sectionProps };
+  for (const secId of sectionIds) {
+    nextSectionProps[secId] = applyPatchToRecord(nextSectionProps[secId], patch);
+  }
+
+  if (!state.os2Mode) {
+    return { sectionProps: nextSectionProps };
+  }
+
+  const byScope = new Map<OS2Scope, string[]>();
+  for (const secId of sectionIds) {
+    const scope = resolveScopeOfSection(state, secId);
+    if (!scope) continue;
+    const list = byScope.get(scope);
+    if (list) list.push(secId);
+    else byScope.set(scope, [secId]);
+  }
+
+  let nextState: Partial<BuilderState> = { sectionProps: nextSectionProps };
+  const hasHiddenKey = Object.prototype.hasOwnProperty.call(patch, "hidden");
+  const { hidden: hiddenVal, ...settingsPatch } = patch;
+  const hasSettingsPatch = Object.keys(settingsPatch).length > 0;
+
+  for (const [scope, scopedIds] of byScope.entries()) {
+    const mergedState = { ...state, ...nextState };
+    const scopeUpdate = updateContainerForScope(
+      mergedState,
+      scope,
+      (container) => {
+        const nextSections = { ...container.sections };
+        for (const secId of scopedIds) {
+          const inst = nextSections[secId];
+          if (!inst) continue;
+          nextSections[secId] = {
+            ...inst,
+            ...(hasHiddenKey ? { disabled: Boolean(hiddenVal) } : {}),
+            ...(hasSettingsPatch
+              ? { settings: applyPatchToRecord(inst.settings, settingsPatch) }
+              : {}),
+          };
+        }
+        return { ...container, sections: nextSections };
+      },
+    );
+    nextState = { ...nextState, ...scopeUpdate };
+  }
+
+  return nextState;
 }
 
 function createUniqueOS2SectionId(
@@ -1162,56 +1246,21 @@ export const useBuilderStore = create<BuilderState>()(
 
   updateSectionProp: (sectionId, propKey, value) =>
     set(
-      (state) => {
-        const nextSectionProps = {
-          ...state.sectionProps,
-          [sectionId]: {
-            ...(state.sectionProps[sectionId] || {}),
-            [propKey]: value,
-          },
-        };
-        if (!state.os2Mode) {
-          return { sectionProps: nextSectionProps };
-        }
-        const scope = resolveScopeOfSection(state, sectionId);
-        if (!scope) {
-          return { sectionProps: nextSectionProps };
-        }
-        return {
-          sectionProps: nextSectionProps,
-          ...updateContainerForScope(state, scope, (container) => {
-            const inst = container.sections[sectionId];
-            if (!inst) return container;
-            if (propKey === "hidden") {
-              return {
-                ...container,
-                sections: {
-                  ...container.sections,
-                  [sectionId]: {
-                    ...inst,
-                    disabled: Boolean(value),
-                  },
-                },
-              };
-            }
-            return {
-              ...container,
-              sections: {
-                ...container.sections,
-                [sectionId]: {
-                  ...inst,
-                  settings: {
-                    ...inst.settings,
-                    [propKey]: value,
-                  },
-                },
-              },
-            };
-          }),
-        };
-      },
+      (state) => applySectionPropsBatch(state, [sectionId], { [propKey]: value }),
       false,
       "updateSectionProp",
+    ),
+  updateSectionProps: (sectionId, patch) =>
+    set(
+      (state) => applySectionPropsBatch(state, [sectionId], patch),
+      false,
+      "updateSectionProps",
+    ),
+  applySectionPropsToTargets: (sectionIds, patch) =>
+    set(
+      (state) => applySectionPropsBatch(state, sectionIds, patch),
+      false,
+      "applySectionPropsToTargets",
     ),
   toggleSectionHidden: (sectionId) =>
     set(
@@ -2347,6 +2396,54 @@ export const useBuilderStore = create<BuilderState>()(
           },
           false,
           "removeOS2CustomPage",
+        ),
+
+      resetOS2ActivePage: (pageKey, templateJson, manifestOverride) =>
+        set(
+          (state) => {
+            const targetPage = state.os2PagesByKey[pageKey];
+            if (!targetPage) return {};
+
+            const packed = packFlatSlicesIntoOS2Containers(
+              state,
+              manifestOverride,
+            );
+            const nextPages = {
+              ...state.os2PagesByKey,
+              [pageKey]: { ...targetPage, templateJson },
+            };
+
+            if (pageKey !== state.activePageKey) {
+              return {
+                os2HeaderGroup: packed.headerGroup,
+                os2FooterGroup: packed.footerGroup,
+                os2PagesByKey: nextPages,
+              };
+            }
+
+            const projected = projectOS2PageIntoFlatSlices(
+              packed.headerGroup,
+              templateJson,
+              packed.footerGroup,
+              pageKey,
+            );
+
+            return {
+              os2HeaderGroup: packed.headerGroup,
+              os2FooterGroup: packed.footerGroup,
+              os2PagesByKey: nextPages,
+              selectedBlockId: null,
+              selectedSectionId: null,
+              selectedScope: null,
+              selectedOS2Block: null,
+              hoveredBlockId: null,
+              hoveredSectionId: null,
+              isEditingText: false,
+              ...projected,
+            };
+          },
+          false,
+          "resetOS2ActivePage",
         ),
     })),
     {

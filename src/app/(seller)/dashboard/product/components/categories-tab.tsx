@@ -43,6 +43,7 @@ interface CategoriesTabProps {
   onCreateCategory?: () => void;
   storeSlug?: string | null;
   searchQuery?: string;
+  onClearSearch?: () => void;
 }
 
 const CategoriesTab: React.FC<CategoriesTabProps> = ({
@@ -59,6 +60,7 @@ const CategoriesTab: React.FC<CategoriesTabProps> = ({
   onCreateCategory,
   storeSlug,
   searchQuery,
+  onClearSearch,
 }) => {
   const { showToast } = useToast();
   const totalPages = Math.ceil(categoryTotal / itemsPerPage);
@@ -215,33 +217,36 @@ const CategoriesTab: React.FC<CategoriesTabProps> = ({
       icon={<LayersIcon className="w-5 h-5" strokeWidth={1.6} />}
       title="No matching categories"
       description={`No categories matched "${searchQuery}".`}
+      action={
+        onClearSearch && (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="dash-btn-secondary shadow-none h-9 px-4"
+          >
+            Clear search
+          </button>
+        )
+      }
     />
   ) : (
-    <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/illustrations/add-product.svg"
-        alt=""
-        aria-hidden="true"
-        width={800}
-        height={739}
-        className="w-full max-w-[200px] sm:max-w-[240px] h-auto"
-      />
-      <h3 className="dash-section-title mt-5">No categories yet</h3>
-      <p className="dash-body-sm mt-1 max-w-sm">
-        Group your products into categories to make browsing effortless.
-      </p>
-      {onCreateCategory && (
-        <button
-          type="button"
-          onClick={onCreateCategory}
-          className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 mt-4"
-        >
-          <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-          <span>New category</span>
-        </button>
-      )}
-    </div>
+    <CatalogEmptyState
+      icon={<LayersIcon className="w-5 h-5" strokeWidth={1.6} />}
+      title="No categories yet"
+      description="Group your products into categories to make browsing effortless."
+      action={
+        onCreateCategory && (
+          <button
+            type="button"
+            onClick={onCreateCategory}
+            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
+          >
+            <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+            <span>New category</span>
+          </button>
+        )
+      }
+    />
   );
 
   const iconBtnClass =

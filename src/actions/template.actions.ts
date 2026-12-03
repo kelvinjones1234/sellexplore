@@ -849,7 +849,11 @@ export async function switchStoreTemplateDraftAction(targetTemplateSlug: string)
   }
 }
 
-export async function resetLegacyTemplateDraftAction(templateSlug: string) {
+export async function resetLegacyTemplateDraftAction(
+  templateSlug: string,
+  route?: string,
+  pageName?: string,
+) {
   try {
     const auth = await requireAuthStore();
     if (!auth.success) {
@@ -887,6 +891,52 @@ export async function resetLegacyTemplateDraftAction(templateSlug: string) {
     const defaultLayout = {
       pageSections: structuredClone(manifest.defaultSections),
     };
+
+    if (route) {
+      await prisma.$transaction(async (tx) => {
+        const storeConfig = await tx.storeConfiguration.upsert({
+          where: { storeId: realStoreId },
+          update: {},
+          create: {
+            storeId: realStoreId,
+            templateId: resolvedSlug,
+            draftTemplateId: resolvedSlug,
+            globalTemplate: asJson(defaultBrand),
+            draftGlobalTemplate: asJson(defaultBrand),
+            navigation: asJson(defaultNav),
+            draftNavigation: asJson(defaultNav),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+          select: { id: true },
+        });
+
+        await tx.storePage.upsert({
+          where: {
+            storeConfigurationId_route: {
+              storeConfigurationId: storeConfig.id,
+              route,
+            },
+          },
+          update: {
+            draftLayout: asJson(defaultLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+          create: {
+            storeConfigurationId: storeConfig.id,
+            route,
+            name: pageName || "Page",
+            layout: asJson({}),
+            draftLayout: asJson(defaultLayout),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+      });
+
+      return {
+        success: true,
+        message: `${pageName || "Page"} draft reset to defaults.`,
+      };
+    }
 
     await prisma.$transaction(async (tx) => {
       const storeConfig = await tx.storeConfiguration.upsert({

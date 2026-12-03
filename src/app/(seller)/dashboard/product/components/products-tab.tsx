@@ -48,6 +48,7 @@ interface ProductsTabProps {
   getThumbnail: (images: ProductImage[]) => string | null;
   storeSlug?: string | null;
   searchQuery?: string;
+  onClearSearch?: () => void;
 }
 
 function getStockStatus(product: Product) {
@@ -111,6 +112,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
   getThumbnail,
   storeSlug,
   searchQuery,
+  onClearSearch,
 }) => {
   const { showToast } = useToast();
   const router = useRouter();
@@ -255,30 +257,33 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
       icon={<PackageIcon className="w-5 h-5" strokeWidth={1.6} />}
       title="No matching products"
       description={`No products matched "${searchQuery}". Try another keyword.`}
+      action={
+        onClearSearch && (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="dash-btn-secondary shadow-none h-9 px-4"
+          >
+            Clear search
+          </button>
+        )
+      }
     />
   ) : (
-    <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/illustrations/add-product.svg"
-        alt=""
-        aria-hidden="true"
-        width={800}
-        height={739}
-        className="w-full max-w-[200px] sm:max-w-[240px] h-auto"
-      />
-      <h3 className="dash-section-title mt-5">No products yet</h3>
-      <p className="dash-body-sm mt-1 max-w-sm">
-        Add your first product to start showcasing items on your storefront.
-      </p>
-      <Link
-        href="/dashboard/product/add-product"
-        className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 mt-4"
-      >
-        <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-        <span>Add product</span>
-      </Link>
-    </div>
+    <CatalogEmptyState
+      icon={<PackageIcon className="w-5 h-5" strokeWidth={1.6} />}
+      title="No products yet"
+      description="Add your first product to start showcasing items on your storefront."
+      action={
+        <Link
+          href="/dashboard/product/add-product"
+          className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
+        >
+          <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+          <span>Add product</span>
+        </Link>
+      }
+    />
   );
 
   return (

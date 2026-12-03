@@ -46,6 +46,7 @@ export function useAutosave({
   const scheduledPageNameRef = useRef<string | null>(null);
   // Tracks whether any unsaved change is currently pending (timer armed).
   const hasPendingChangeRef = useRef(false);
+  const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     storeIdRef.current = storeId;
@@ -89,50 +90,88 @@ export function useAutosave({
     };
   };
 
-  const saveNow = useCallback(async () => {
-    if (!enabledRef.current || !storeIdRef.current) return;
-    const payload = buildPayload();
-    setStatus("saving");
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    if (!enabledRef.current || !storeIdRef.current) return false;
+    while (inFlightSaveRef.current) {
+      await inFlightSaveRef.current;
+    }
 
-    // The builder store is one global snapshot that holds every page's content
-    // (home, categories, about, product detail). Each page is persisted under
-    // its OWN route so edits made on one page never overwrite the saved layout
-    // of another (e.g. editing Categories must not clobber Home's draft). The
-    // storefront then resolves the correct per-page layout by route. We save
-    // only the currently-active page to keep page customizations independent.
-    const activePageInfo = getPageById(activePageRef.current);
-    const route = scheduledPagePathRef.current ?? activePageInfo.path;
-    const pageName = scheduledPageNameRef.current ?? activePageInfo.name;
-    // Only one page's content is in the store at a time; once the pending
-    // change for that page is persisted, drop the captured target so a later
-    // flush() (e.g. publish) always targets the currently-active page.
-    scheduledPagePathRef.current = null;
-    scheduledPageNameRef.current = null;
-    hasPendingChangeRef.current = false;
+    const runSaveLoop = async (): Promise<boolean> => {
+      let allSaved = true;
+      do {
+        const payload = buildPayload();
+        setStatus("saving");
 
-    const result = await saveTemplateDraftAction(
-      templateIdRef.current || DEFAULT_TEMPLATE_ID,
-      route,
-      pageName,
-      payload.layout,
-      payload.theme,
-      payload.navigation,
-    );
+        // The builder store is one global snapshot that holds every page's content
+        // (home, categories, about, product detail). Each page is persisted under
+        // its OWN route so edits made on one page never overwrite the saved layout
+        // of another (e.g. editing Categories must not clobber Home's draft). The
+        // storefront then resolves the correct per-page layout by route. We save
+        // only the currently-active page to keep page customizations independent.
+        const activePageInfo = getPageById(activePageRef.current);
+        const route = scheduledPagePathRef.current ?? activePageInfo.path;
+        const pageName = scheduledPageNameRef.current ?? activePageInfo.name;
+        // Only one page's content is in the store at a time; once the pending
+        // change for that page is persisted, drop the captured target so a later
+        // flush() (e.g. publish) always targets the currently-active page.
+        scheduledPagePathRef.current = null;
+        scheduledPageNameRef.current = null;
+        hasPendingChangeRef.current = false;
 
-    if (!result.success) {
-      setStatus("error");
-    } else {
-      setStatus("saved");
-      setLastSavedAt(Date.now());
+        try {
+          const result = await saveTemplateDraftAction(
+            templateIdRef.current || DEFAULT_TEMPLATE_ID,
+            route,
+            pageName,
+            payload.layout,
+            payload.theme,
+            payload.navigation,
+          );
+
+          if (!result.success) {
+            scheduledPagePathRef.current = scheduledPagePathRef.current ?? route;
+            scheduledPageNameRef.current =
+              scheduledPageNameRef.current ?? pageName;
+            hasPendingChangeRef.current = true;
+            setStatus("error");
+            allSaved = false;
+            break;
+          }
+        } catch {
+          scheduledPagePathRef.current = scheduledPagePathRef.current ?? route;
+          scheduledPageNameRef.current =
+            scheduledPageNameRef.current ?? pageName;
+          hasPendingChangeRef.current = true;
+          setStatus("error");
+          allSaved = false;
+          break;
+        }
+      } while (hasPendingChangeRef.current);
+
+      if (allSaved && !hasPendingChangeRef.current) {
+        setStatus("saved");
+        setLastSavedAt(Date.now());
+      }
+      return allSaved;
+    };
+
+    const promise = runSaveLoop();
+    inFlightSaveRef.current = promise;
+    try {
+      return await promise;
+    } finally {
+      if (inFlightSaveRef.current === promise) {
+        inFlightSaveRef.current = null;
+      }
     }
   }, []);
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (): Promise<boolean> => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    await saveNow();
+    return saveNow();
   }, [saveNow]);
 
   // Flush only when there is an actual pending change. Used when switching
@@ -140,13 +179,25 @@ export function useAutosave({
   // is reset with page B's content (avoids a stray save of A's content to B's
   // route, and avoids needless writes when the page was never edited).
   const flushIfPending = useCallback(async () => {
-    if (!hasPendingChangeRef.current) return;
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    await saveNow();
+    while (inFlightSaveRef.current) {
+      await inFlightSaveRef.current;
+    }
+    if (hasPendingChangeRef.current) {
+      await saveNow();
+    }
   }, [saveNow]);
+
+  const hasPendingChanges = useCallback(
+    () =>
+      hasPendingChangeRef.current ||
+      Boolean(inFlightSaveRef.current) ||
+      Boolean(timerRef.current),
+    [],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -213,5 +264,5 @@ export function useAutosave({
     };
   }, [enabled, saveNow]);
 
-  return { status, lastSavedAt, flush, flushIfPending };
+  return { status, lastSavedAt, flush, flushIfPending, hasPendingChanges };
 }

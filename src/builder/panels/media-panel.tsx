@@ -16,20 +16,8 @@ import {
   resolveOS2SubSectionSchema,
 } from "@/src/builder/os2/os2-store-bridge";
 import { getTemplateManifest } from "@/src/templates/manifests";
-import {
-  OVERLAY_OPTIONS,
-  type OverlayType,
-} from "@/src/storefront-core/overlay-presets";
+import OverlaySettingsControl from "@/src/builder/utils/overlay-settings-control";
 import { useToast } from "@/src/context/toast-context";
-
-const OVERLAY_SWATCH_COLOR: Record<OverlayType, string> = {
-  "frosted-glass": "#E5E7EB",
-  "classic-noir": "#0F0E0D",
-  "warm-cinematic": "#665A54",
-  "accent-glow": "#BC5633",
-  subtle: "#B8B5B0",
-  none: "#FFFFFF",
-};
 import type {
   OS2PageTemplateJson,
   OS2SectionInstance,
@@ -186,10 +174,27 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
     mediaControl && mediaControl.type === "backgroundMedia"
       ? Boolean(mediaControl.allowAnimation)
       : false;
-  const allowOpacity =
-    overlayControl && overlayControl.type === "overlay"
-      ? Boolean(overlayControl.allowOpacity)
-      : true;
+  const siblingTargetIds = (() => {
+    if (os2Manifest) {
+      for (const container of [os2HeaderGroup, pageTemplate, os2FooterGroup]) {
+        for (const secId of container.order) {
+          const inst = container.sections[secId];
+          if (!inst) continue;
+          const dyn = getOS2SectionDynamicSchema(secId, inst, os2Manifest);
+          if (dyn?.subSections?.some((sub) => sub.id === activeId)) {
+            return dyn.subSections.map((sub) => sub.id);
+          }
+        }
+      }
+      return undefined;
+    }
+    for (const sch of Object.values(manifest.sectionSchemas)) {
+      if (sch.subSections?.some((sub) => sub.id === activeId)) {
+        return sch.subSections.map((sub) => sub.id);
+      }
+    }
+    return undefined;
+  })();
 
   const rawSettingValue = activeImageSetting
     ? sectionProps[activePropKey]
@@ -214,12 +219,6 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       : sectionProps.backgroundAnimation === true
         ? "ken-burns"
         : String(sectionProps.backgroundAnimation || "crossfade");
-
-  const overlayStyle = String(sectionProps.overlayStyle || "frosted-glass");
-  const overlayOpacity =
-    typeof sectionProps.overlayOpacity === "number"
-      ? sectionProps.overlayOpacity
-      : 100;
 
   const handleAddImage = (url: string, source: "url" | "upload") => {
     if (images.length >= maxImages) {
@@ -270,9 +269,6 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       e.target.value = "";
     }
   };
-
-  const selectedOverlayMeta =
-    OVERLAY_OPTIONS.find((o) => o.value === overlayStyle) ?? OVERLAY_OPTIONS[0];
 
   return (
     <div className="space-y-4 pb-6">
@@ -509,72 +505,19 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
         </div>
       )}
 
-      {/* Atmospheric Overlay */}
-      {overlayControl && (
-        <div className="space-y-2.5 pt-3.5 border-t border-[var(--dash-border)]">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
-            Overlay &amp; contrast
-          </p>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {OVERLAY_OPTIONS.map((opt) => {
-              const active = overlayStyle === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    updateSectionProp(activeId, "overlayStyle", opt.value)
-                  }
-                  className={`h-8 lg:h-7 px-2 rounded-lg border text-[11px] flex items-center gap-1.5 text-left cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
-                    active
-                      ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold"
-                      : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)] font-medium"
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-[var(--dash-border-strong)]"
-                    style={{ backgroundColor: OVERLAY_SWATCH_COLOR[opt.value] }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <p className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
-            {selectedOverlayMeta.desc}
-          </p>
-
-          {allowOpacity && overlayStyle !== "none" && (
-            <div className="p-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-[var(--dash-ink-secondary)] font-medium">
-                  Overlay strength
-                </span>
-                <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[10.5px] font-mono font-medium tabular-nums text-[var(--dash-ink)]">
-                  {overlayOpacity}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                step={5}
-                value={overlayOpacity}
-                onChange={(e) =>
-                  updateSectionProp(
-                    activeId,
-                    "overlayOpacity",
-                    Number(e.target.value),
-                  )
-                }
-                className="w-full h-5 accent-[var(--dash-brand)] cursor-pointer"
-              />
-            </div>
-          )}
+      {/* Atmospheric / Card Overlay */}
+      {overlayControl && overlayControl.type === "overlay" && (
+        <div className="pt-3.5 border-t border-[var(--dash-border)]">
+          <OverlaySettingsControl
+            targetSectionId={activeId}
+            label={overlayControl.label || "Overlay & contrast"}
+            allowOpacity={overlayControl.allowOpacity !== false}
+            defaultStyle={overlayControl.defaultStyle}
+            defaultOpacity={overlayControl.defaultOpacity}
+            defaultHoverEffect={overlayControl.defaultHoverEffect}
+            showHoverEffect={overlayControl.showHoverEffect !== false}
+            siblingTargetIds={siblingTargetIds}
+          />
         </div>
       )}
     </div>

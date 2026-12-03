@@ -2,6 +2,10 @@
 import type React from "react";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import type { LayoutShape } from "@/src/storefront-core/layout-utils";
+import type {
+  OverlayHoverEffect,
+  OverlayType,
+} from "@/src/storefront-core/overlay-config";
 import type { Product } from "@/src/storefront-core/product";
 import type { UIProduct } from "@/src/storefront-core/storefront.types";
 import type {
@@ -97,6 +101,10 @@ export type SectionControlDef =
       type: "overlay";
       label: string;
       allowOpacity?: boolean;
+      defaultStyle?: OverlayType;
+      defaultOpacity?: number;
+      defaultHoverEffect?: OverlayHoverEffect;
+      showHoverEffect?: boolean;
     };
 
 export interface SectionNodeDef {

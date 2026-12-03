@@ -64,7 +64,6 @@ import {
   resetLegacyTemplateDraftAction,
   switchStoreTemplateDraftAction,
 } from "@/src/actions/template.actions";
-import { DEFAULT_THEME_NAVIGATION } from "@/src/lib/os2-theme-defaults";
 import ConfirmationModal from "@/src/components/confirmation-modal";
 import { portLayoutToTargetTheme } from "@/src/lib/ast-portability";
 import {
@@ -347,6 +346,7 @@ export default function Templatebuilder({
     status: autosaveStatus,
     flush: flushAutosave,
     flushIfPending,
+    hasPendingChanges,
   } = useAutosave({
     storeId,
     templateId: activeTemplate,
@@ -459,14 +459,15 @@ export default function Templatebuilder({
 
   const didHydrateRef = useRef(false);
   useEffect(() => {
-    if (didHydrateRef.current) return;
-    didHydrateRef.current = true;
-    setActiveTemplateId(activeTemplate);
-    const layoutToLoad = initialData?.layout || {};
-    const themeToLoad = initialData?.theme || null;
-    const navigationToLoad = initialData?.navigation || null;
-    setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
-    clearHistory();
+    if (!didHydrateRef.current) {
+      didHydrateRef.current = true;
+      setActiveTemplateId(activeTemplate);
+      const layoutToLoad = initialData?.layout || {};
+      const themeToLoad = initialData?.theme || null;
+      const navigationToLoad = initialData?.navigation || null;
+      setInitialState(layoutToLoad, themeToLoad, navigationToLoad);
+      clearHistory();
+    }
     const raf = requestAnimationFrame(() => setIsHydrated(true));
     return () => cancelAnimationFrame(raf);
   }, [
@@ -526,8 +527,12 @@ export default function Templatebuilder({
 
   const handleManualSave = useCallback(() => {
     flushAutosave()
-      .then(() => {
-        showToast("Draft saved", "All latest changes were saved.", "success");
+      .then((ok) => {
+        if (ok) {
+          showToast("Draft saved", "All latest changes were saved.", "success");
+        } else {
+          showToast("Save failed", "Could not save draft right now.", "error");
+        }
       })
       .catch(() => {
         showToast("Save failed", "Could not save draft right now.", "error");
@@ -537,27 +542,29 @@ export default function Templatebuilder({
   const handleConfirmReset = async () => {
     setResetting(true);
     try {
-      const res = await resetLegacyTemplateDraftAction(activeTemplate);
+      const page = getPageById(activePage);
+      const res = await resetLegacyTemplateDraftAction(
+        activeTemplate,
+        page.path,
+        page.name,
+      );
       if (!res.success) {
         showToast("Reset failed", res.message, "error");
         return;
       }
 
       const targetManifest = getTemplateManifest(activeTemplate);
-      const defaultNav = DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item }));
       setInitialState(
         { pageSections: structuredClone(targetManifest.defaultSections) },
-        { ...targetManifest.brandDefaults },
-        defaultNav,
+        null,
+        null,
       );
-      setActiveBrandDefaults(targetManifest.brandDefaults);
-      setActivePage("home");
       clearHistory();
       setResetConfirmOpen(false);
       setMobileSheet(null);
       showToast(
-        "Template reset",
-        "Draft restored to default settings and sections.",
+        "Page reset",
+        `Restored ${page.name} to default sections and styles.`,
         "success",
       );
     } finally {
@@ -685,6 +692,47 @@ export default function Templatebuilder({
     }
     return `/${storeSlug}?preview=1`;
   })();
+
+  const handleOpenPreview = useCallback(
+    async (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0 ||
+        !previewHref
+      ) {
+        return;
+      }
+      const needsFlush =
+        hasPendingChanges() ||
+        autosaveStatus === "unsaved" ||
+        autosaveStatus === "saving";
+      if (!needsFlush) return;
+
+      e.preventDefault();
+      const previewWindow = window.open("about:blank", "_blank");
+      const saved = await flushAutosave();
+      if (!saved) {
+        if (previewWindow && !previewWindow.closed) {
+          previewWindow.close();
+        }
+        showToast(
+          "Preview unavailable",
+          "Could not save your latest changes before opening preview.",
+          "error",
+        );
+        return;
+      }
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.location.href = previewHref;
+      } else {
+        window.open(previewHref, "_blank", "noopener,noreferrer");
+      }
+    },
+    [autosaveStatus, flushAutosave, hasPendingChanges, previewHref, showToast],
+  );
 
   const renderThemeCards = () => (
     <div className="space-y-3">
@@ -989,8 +1037,8 @@ export default function Templatebuilder({
                     href={previewHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => {
-                      void flushIfPending();
+                    onClick={(e) => {
+                      void handleOpenPreview(e);
                     }}
                     className="w-full h-11 lg:h-9 px-3 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-surface)] text-[12.5px] lg:text-[12px] font-medium text-[var(--dash-ink)] hover:border-[var(--dash-border-strong)] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-[border-color,transform] duration-150"
                   >
@@ -1001,10 +1049,13 @@ export default function Templatebuilder({
               </div>
 
               <div className="pt-3 border-t border-[var(--dash-border)] space-y-2">
-                <p className="dash-overline">Reset template</p>
+                <p className="dash-overline">Reset active page</p>
                 <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug">
-                  Restore factory colors, fonts, navigation, and default sections
-                  for this draft template.
+                  Restore default sections, copy, and styles for{" "}
+                  <span className="font-medium text-[var(--dash-ink-secondary)]">
+                    {currentPageMeta.name}
+                  </span>{" "}
+                  while keeping other pages and theme settings intact.
                 </p>
                 <button
                   type="button"
@@ -1012,7 +1063,7 @@ export default function Templatebuilder({
                   className="w-full h-10 lg:h-8 px-3 rounded-xl border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[12px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
                 >
                   <RefreshCwIcon className="w-3.5 h-3.5" />
-                  <span>Reset to defaults</span>
+                  <span>Reset page to defaults</span>
                 </button>
               </div>
             </div>
@@ -1337,8 +1388,8 @@ export default function Templatebuilder({
           <button
             type="button"
             onClick={() => setResetConfirmOpen(true)}
-            title="Reset template to default settings and sections"
-            aria-label="Reset template to defaults"
+            title={`Reset ${currentPageMeta.name} to default sections and styles`}
+            aria-label={`Reset ${currentPageMeta.name} to defaults`}
             className="hidden lg:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] hover:border-[var(--dash-danger)] hover:text-[var(--dash-danger)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
           >
             <RefreshCwIcon className="w-3.5 h-3.5" />
@@ -1350,8 +1401,8 @@ export default function Templatebuilder({
               href={previewHref}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                void flushIfPending();
+              onClick={(e) => {
+                void handleOpenPreview(e);
               }}
               aria-label="Preview live storefront draft"
               title="Preview live storefront draft in new tab"
@@ -1720,9 +1771,9 @@ export default function Templatebuilder({
           if (!resetting) setResetConfirmOpen(false);
         }}
         onConfirm={handleConfirmReset}
-        title="Reset template to defaults?"
-        description="This restores this draft's theme colors, fonts, navigation, and page sections back to the template's factory defaults."
-        confirmText="Reset template"
+        title={`Reset ${currentPageMeta.name} to defaults?`}
+        description={`This restores ${currentPageMeta.name}'s layout, copy, and section settings back to the template's factory defaults while leaving other pages, navigation, and brand settings untouched.`}
+        confirmText="Reset page"
         cancelText="Cancel"
         confirmVariant="danger"
         isLoading={resetting}

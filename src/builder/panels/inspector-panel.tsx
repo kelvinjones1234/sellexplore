@@ -47,7 +47,12 @@ import {
   type SectionSubSectionDef,
 } from "@/src/templates/template.types";
 import { getTemplateManifest } from "@/src/templates/manifests";
-import { OVERLAY_OPTIONS } from "@/src/storefront-core/overlay-presets";
+import {
+  OVERLAY_SETTING_KEYS,
+  type OverlayHoverEffect,
+  type OverlayType,
+} from "@/src/storefront-core/overlay-config";
+import OverlaySettingsControl from "@/src/builder/utils/overlay-settings-control";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
 import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
@@ -1750,79 +1755,6 @@ function ElementInspector({ blockId }: { blockId: string }) {
   );
 }
 
-function OverlayControl({
-  targetSectionId,
-  label,
-  allowOpacity = true,
-}: {
-  targetSectionId: string;
-  label: string;
-  allowOpacity?: boolean;
-}) {
-  const sectionProps =
-    useBuilderStore((s) => s.sectionProps[targetSectionId]) ??
-    EMPTY_SECTION_PROPS;
-  const updateSectionProp = useBuilderStore((s) => s.updateSectionProp);
-
-  const overlayStyle = String(sectionProps.overlayStyle || "frosted-glass");
-  const overlayOpacity =
-    typeof sectionProps.overlayOpacity === "number"
-      ? sectionProps.overlayOpacity
-      : 100;
-
-  return (
-    <div className="space-y-2">
-      <label className="block space-y-1">
-        <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
-          {label}
-        </span>
-        <select
-          name={`sec-overlay-${targetSectionId}`}
-          aria-label={label}
-          value={overlayStyle}
-          onChange={(e) =>
-            updateSectionProp(targetSectionId, "overlayStyle", e.target.value)
-          }
-          className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[11.5px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
-        >
-          {OVERLAY_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label} — {o.desc}
-            </option>
-          ))}
-        </select>
-      </label>
-      {allowOpacity && overlayStyle !== "none" && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10.5px]">
-            <span className="text-[var(--dash-ink-secondary)] font-medium">
-              Overlay strength
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] font-mono tabular-nums text-[10px] text-[var(--dash-ink)]">
-              {overlayOpacity}%
-            </span>
-          </div>
-          <input
-            type="range"
-            min={10}
-            max={100}
-            step={5}
-            value={overlayOpacity}
-            onChange={(e) =>
-              updateSectionProp(
-                targetSectionId,
-                "overlayOpacity",
-                Number(e.target.value),
-              )
-            }
-            className="w-full accent-[var(--dash-brand)] cursor-pointer"
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Shared section/card media uploader, URL input, gallery, animation, and optional overlay control. */
 function BackgroundMediaControl({
   targetSectionId,
@@ -1832,6 +1764,11 @@ function BackgroundMediaControl({
   showOverlay = false,
   overlayLabel = "Card Overlay",
   allowOpacity = true,
+  defaultOverlayStyle,
+  defaultOverlayOpacity,
+  defaultOverlayHoverEffect,
+  showHoverEffect = true,
+  siblingTargetIds,
 }: {
   targetSectionId: string;
   label: string;
@@ -1840,6 +1777,11 @@ function BackgroundMediaControl({
   showOverlay?: boolean;
   overlayLabel?: string;
   allowOpacity?: boolean;
+  defaultOverlayStyle?: OverlayType;
+  defaultOverlayOpacity?: number;
+  defaultOverlayHoverEffect?: OverlayHoverEffect;
+  showHoverEffect?: boolean;
+  siblingTargetIds?: string[];
 }) {
   const { showToast } = useToast();
   const sectionProps =
@@ -2059,11 +2001,16 @@ function BackgroundMediaControl({
       )}
 
       {showOverlay && (
-        <div className="pt-1">
-          <OverlayControl
+        <div className="pt-2 border-t border-[var(--dash-border)]">
+          <OverlaySettingsControl
             targetSectionId={targetSectionId}
             label={overlayLabel}
             allowOpacity={allowOpacity}
+            defaultStyle={defaultOverlayStyle}
+            defaultOpacity={defaultOverlayOpacity}
+            defaultHoverEffect={defaultOverlayHoverEffect}
+            showHoverEffect={showHoverEffect}
+            siblingTargetIds={siblingTargetIds}
           />
         </div>
       )}
@@ -2207,8 +2154,9 @@ function SectionInspector({
       coveredKeys.add("backgroundImage");
       coveredKeys.add("backgroundAnimation");
     } else if (c.type === "overlay") {
-      coveredKeys.add("overlayStyle");
-      coveredKeys.add("overlayOpacity");
+      for (const k of OVERLAY_SETTING_KEYS) {
+        coveredKeys.add(k);
+      }
     }
   }
   const extraOS2Settings =
@@ -2433,11 +2381,16 @@ function SectionInspector({
 
     if (ctrl.type === "overlay") {
       return (
-        <OverlayControl
+        <OverlaySettingsControl
           key={`overlay-${sectionId}-${idx}`}
           targetSectionId={sectionId}
           label={ctrl.label}
           allowOpacity={ctrl.allowOpacity}
+          defaultStyle={ctrl.defaultStyle}
+          defaultOpacity={ctrl.defaultOpacity}
+          defaultHoverEffect={ctrl.defaultHoverEffect}
+          showHoverEffect={ctrl.showHoverEffect !== false}
+          siblingTargetIds={parentCompositeSchema?.subSections?.map((s) => s.id)}
         />
       );
     }
@@ -2556,39 +2509,65 @@ function SectionInspector({
       </div>
 
       {/* Sub-section media switcher for composite sections */}
-      {subSections.length > 0 && activeSubId && (
-        <div className="p-3 space-y-2.5">
-          <SectionHeader
-            title="Card Images"
-            action={
-              <button
-                type="button"
-                onClick={() => setSelectedSectionId(activeSubId)}
-                className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
-              >
-                Open card elements →
-              </button>
-            }
-          />
+      {subSections.length > 0 && activeSubId && (() => {
+        const subSch = os2Manifest
+          ? resolveOS2SubSectionSchema(activeSubId, os2Manifest, {
+              headerGroup: os2HeaderGroup,
+              pageTemplate: activePageTemplate,
+              footerGroup: os2FooterGroup,
+            })
+          : manifest.sectionSchemas[activeSubId];
+        const subOverlayCtrl = subSch?.controls.find((c) => c.type === "overlay");
+        const subOverlayProps =
+          subOverlayCtrl && subOverlayCtrl.type === "overlay"
+            ? {
+                overlayLabel: subOverlayCtrl.label,
+                allowOpacity: subOverlayCtrl.allowOpacity !== false,
+                defaultOverlayStyle: subOverlayCtrl.defaultStyle,
+                defaultOverlayOpacity: subOverlayCtrl.defaultOpacity,
+                defaultOverlayHoverEffect: subOverlayCtrl.defaultHoverEffect,
+                showHoverEffect: subOverlayCtrl.showHoverEffect !== false,
+              }
+            : {
+                overlayLabel: "Card Overlay",
+                allowOpacity: true,
+                showHoverEffect: true,
+              };
 
-          <SubSectionTabs
-            subSections={subSections}
-            activeCardId={activeSubId}
-            onSelect={setSelectedSubSectionId}
-          />
+        return (
+          <div className="p-3 space-y-2.5">
+            <SectionHeader
+              title="Card Images"
+              action={
+                <button
+                  type="button"
+                  onClick={() => setSelectedSectionId(activeSubId)}
+                  className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
+                >
+                  Open card elements →
+                </button>
+              }
+            />
 
-          <BackgroundMediaControl
-            key={activeSubId}
-            targetSectionId={activeSubId}
-            label="Card Media"
-            maxImages={3}
-            allowAnimation={true}
-            showOverlay={true}
-            overlayLabel="Card Overlay"
-            allowOpacity={true}
-          />
-        </div>
-      )}
+            <SubSectionTabs
+              subSections={subSections}
+              activeCardId={activeSubId}
+              onSelect={setSelectedSubSectionId}
+            />
+
+            <BackgroundMediaControl
+              key={activeSubId}
+              targetSectionId={activeSubId}
+              label="Card Media"
+              maxImages={3}
+              allowAnimation={true}
+              showOverlay={true}
+              siblingTargetIds={subSections.map((s) => s.id)}
+              {...subOverlayProps}
+            />
+          </div>
+        );
+      })()}
 
       {/* Schema Controls */}
       <div className="p-3 space-y-3">

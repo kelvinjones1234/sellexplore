@@ -353,14 +353,15 @@ export default function StoreSettingsPage() {
         <div className="px-4 sm:px-5 pb-4 pt-3 flex flex-row sm:items-center justify-between gap-4">
           <div className="flex items-end sm:items-center gap-3.5 min-w-0">
             <div className="-mt-11 sm:-mt-12 relative shrink-0">
-              <div className="w-20 h-20 rounded-full bg-[var(--dash-surface)] overflow-hidden flex items-center justify-center">
+              <div className="relative w-20 h-20 rounded-full bg-[var(--dash-surface)] ring-1 ring-black/10 overflow-hidden flex items-center justify-center">
                 {profileImage ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={profileImage}
-                    alt="Store logo"
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="w-full h-full p-3 flex items-center justify-center">
+                    <img
+                      src={profileImage}
+                      alt="Store logo"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
                 ) : (
                   <div className="w-full h-full bg-[var(--dash-surface-subtle)] flex items-center justify-center">
                     <StoreIcon
@@ -371,7 +372,7 @@ export default function StoreSettingsPage() {
                 )}
 
                 {isUploadingLogo && (
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center rounded-[12px]">
+                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center rounded-full">
                     <Loader2Icon className="w-5 h-5 text-white animate-spin" />
                   </div>
                 )}

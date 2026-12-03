@@ -17,6 +17,10 @@ import {
   resolveTextStyles,
 } from "@/src/storefront-core/layout-utils";
 import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
+import {
   canvasToLayoutShape,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
@@ -184,6 +188,11 @@ export function CategoriesRailSection({
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
   const showRecentlyAdded = settings.showRecentlyAdded !== false;
+  const catOverlay = extractOverlayProps(settings, {
+    defaultStyle: "none",
+    defaultOpacity: 40,
+    defaultHoverEffect: "reveal",
+  });
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
@@ -273,7 +282,13 @@ export function CategoriesRailSection({
                         <LayersIcon className="w-12 h-12" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    {catOverlay.style !== "none" ? (
+                      renderOverlay(catOverlay, {
+                        brandColor: "var(--color-brand-primary, #BC5633)",
+                      })
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    )}
                   </div>
 
                   <div className="p-4 @sm:p-5 flex flex-col flex-1 justify-between">

@@ -7,8 +7,11 @@ import {
   resolveNavbarHeight,
 } from "@/src/storefront-core/layout-utils";
 import {
+  DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
   collectOS2GoogleFonts,
+  getTemplateManifest,
+  isOS2Manifest,
 } from "@/src/templates/registry";
 import type {
   OS2PageTemplateJson,
@@ -55,7 +58,8 @@ class SectionErrorBoundary extends React.Component<
 
 export interface OS2ThemeRendererProps {
   bundle: TemplateOS2Bundle;
-  manifest: TemplateManifestV2;
+  manifest?: TemplateManifestV2;
+  templateId?: string;
   storeData: StorefrontStoreData;
   catalog?: StoreCatalogData | null;
   storeSlug: string;
@@ -67,6 +71,16 @@ export interface OS2ThemeRendererProps {
   routeEntity: OS2RouteEntity;
   isPreview?: boolean;
   editorContext?: OS2EditorContextValue;
+}
+
+function resolveOS2Manifest(
+  templateId?: string,
+  manifest?: TemplateManifestV2,
+): TemplateManifestV2 {
+  if (manifest) return manifest;
+  const candidate = getTemplateManifest(templateId);
+  if (isOS2Manifest(candidate)) return candidate;
+  return getTemplateManifest(DEFAULT_TEMPLATE_ID) as TemplateManifestV2;
 }
 
 function asSectionRecord(
@@ -87,6 +101,7 @@ function asSectionRecord(
 export function OS2ThemeRenderer({
   bundle,
   manifest,
+  templateId,
   storeData,
   catalog,
   storeSlug,
@@ -100,9 +115,10 @@ export function OS2ThemeRenderer({
   editorContext,
 }: OS2ThemeRendererProps) {
   const isDesignMode = Boolean(editorContext?.isDesignMode);
+  const resolvedManifest = resolveOS2Manifest(templateId ?? bundle.id, manifest);
 
   const mergedSettings: Record<string, unknown> = {
-    ...manifest.brandDefaults,
+    ...resolvedManifest.brandDefaults,
     ...settingsData,
   };
 
@@ -110,38 +126,38 @@ export function OS2ThemeRenderer({
     typeof mergedSettings.backgroundColor === "string" &&
     mergedSettings.backgroundColor
       ? mergedSettings.backgroundColor
-      : manifest.brandDefaults.backgroundColor;
+      : resolvedManifest.brandDefaults.backgroundColor;
   const resolvedText =
     typeof mergedSettings.textColor === "string" && mergedSettings.textColor
       ? mergedSettings.textColor
-      : manifest.brandDefaults.textColor;
+      : resolvedManifest.brandDefaults.textColor;
   const resolvedPrimary =
     typeof mergedSettings.primaryColor === "string" &&
     mergedSettings.primaryColor
       ? mergedSettings.primaryColor
-      : manifest.brandDefaults.primaryColor;
+      : resolvedManifest.brandDefaults.primaryColor;
   const resolvedSecondary =
     typeof mergedSettings.secondaryColor === "string" &&
     mergedSettings.secondaryColor
       ? mergedSettings.secondaryColor
-      : manifest.brandDefaults.secondaryColor;
+      : resolvedManifest.brandDefaults.secondaryColor;
   const resolvedHeadingFont =
     typeof mergedSettings.headingFont === "string" && mergedSettings.headingFont
       ? mergedSettings.headingFont
-      : manifest.brandDefaults.headingFont;
+      : resolvedManifest.brandDefaults.headingFont;
   const resolvedBodyFont =
     typeof mergedSettings.bodyFont === "string" && mergedSettings.bodyFont
       ? mergedSettings.bodyFont
-      : manifest.brandDefaults.bodyFont;
+      : resolvedManifest.brandDefaults.bodyFont;
   const resolvedRadius = resolveBorderRadius(
     typeof mergedSettings.borderRadius === "string"
       ? mergedSettings.borderRadius
-      : manifest.brandDefaults.borderRadius,
+      : resolvedManifest.brandDefaults.borderRadius,
   );
   const resolvedNavHeight = resolveNavbarHeight(
     typeof mergedSettings.navbarHeight === "string"
       ? mergedSettings.navbarHeight
-      : manifest.brandDefaults.navbarHeight,
+      : resolvedManifest.brandDefaults.navbarHeight,
   );
 
   const themeVars = {
@@ -175,7 +191,7 @@ export function OS2ThemeRenderer({
       const SectionComponent = bundle.sections[instance.type];
       if (!SectionComponent) return null;
 
-      const schema = manifest.os2Sections[instance.type];
+      const schema = resolvedManifest.os2Sections[instance.type];
       const label = schema?.name ?? instance.type;
       const removable =
         scope === "page" ? (schema?.limit ?? 99) > 1 || schema?.limit === undefined : scope === "header" || scope === "footer" ? true : false;
@@ -212,7 +228,7 @@ export function OS2ThemeRenderer({
               storeSlug={storeSlug}
               navigation={navigation}
               settingsData={mergedSettings}
-              colorSchemes={manifest.colorSchemes}
+              colorSchemes={resolvedManifest.colorSchemes}
               routeEntity={routeEntity}
               isPreview={isPreview}
               isDesignMode={isDesignMode}
@@ -233,7 +249,7 @@ export function OS2ThemeRenderer({
     collectOS2GoogleFonts(
       mergedSettings,
       [headerGroup, pageTemplate, footerGroup],
-      manifest.googleFonts,
+      resolvedManifest.googleFonts,
     ),
   );
 

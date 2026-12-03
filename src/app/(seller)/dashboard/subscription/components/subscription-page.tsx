@@ -128,8 +128,7 @@ function getPlanStatusBadge(
   if (isExpired || status === "PAST_DUE") {
     return {
       label,
-      classes:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+      classes: "text-[var(--dash-danger)]",
       isActive: false,
     };
   }
@@ -137,8 +136,7 @@ function getPlanStatusBadge(
   if (status === "CANCELED") {
     return {
       label,
-      classes:
-        "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
+      classes: "ext-[var(--dash-warning)] border-transparent",
       isActive: false,
     };
   }
@@ -146,16 +144,14 @@ function getPlanStatusBadge(
   if (status === "MANUAL_OVERRIDE") {
     return {
       label,
-      classes:
-        "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]",
+      classes: "text-[var(--dash-brand)]",
       isActive: true,
     };
   }
 
   return {
     label,
-    classes:
-      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
+    classes: " text-[var(--dash-success)]",
     isActive: true,
   };
 }
@@ -269,12 +265,11 @@ export default function SubscriptionPage({
           </div>
         </div>
 
-        <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-5 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <CreditCardIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0" />
-            <div className="min-w-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--dash-border)] rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden shrink-0">
+          <div className="flex items-start gap-3 p-3.5 min-w-0">
+            <div className="min-w-0 pt-0.5">
               <p className="dash-caption">Billing</p>
-              <p className="text-[13px] font-medium text-[var(--dash-ink)] truncate">
+              <p className="mt-0.5 text-sm font-medium text-[var(--dash-ink)] break-words">
                 {currentPlan === "FREE"
                   ? "No billing method on file"
                   : "Monthly plan"}
@@ -282,14 +277,8 @@ export default function SubscriptionPage({
             </div>
           </div>
 
-          <div
-            aria-hidden="true"
-            className="hidden sm:block w-px h-7 bg-[var(--dash-border)] shrink-0"
-          />
-
-          <div className="flex items-center gap-2.5 min-w-0">
-            <CalendarIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0" />
-            <div className="min-w-0">
+          <div className="flex items-start gap-3 p-3.5 min-w-0">
+            <div className="min-w-0 pt-0.5">
               <p className="dash-caption">
                 {currentPlan === "FREE"
                   ? "Renewal"
@@ -297,7 +286,7 @@ export default function SubscriptionPage({
                     ? "Expired"
                     : "Renews / expires"}
               </p>
-              <p className="text-[13px] font-medium text-[var(--dash-ink)] tabular-nums truncate">
+              <p className="mt-0.5 text-sm font-medium text-[var(--dash-ink)] tabular-nums break-words">
                 {formattedExpiry}
               </p>
             </div>
@@ -346,15 +335,6 @@ export default function SubscriptionPage({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 ${
-                        isFocalUpgrade
-                          ? "bg-[var(--dash-brand-soft)] border-[var(--dash-brand-border)] text-[var(--dash-brand)]"
-                          : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
-                      }`}
-                    >
-                      <Icon className="w-[18px] h-[18px]" />
-                    </div>
                     <div className="min-w-0">
                       <h3 className="dash-section-title">{plan.name}</h3>
                       <p className="dash-caption mt-0.5">{plan.description}</p>

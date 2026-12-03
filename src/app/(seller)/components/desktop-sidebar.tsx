@@ -120,11 +120,13 @@ export function SellerStoreHeader({
   return (
     <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] min-w-0 flex-1">
       {storeLogo ? (
-        <img
-          src={storeLogo}
-          alt={storeName ?? "Store logo"}
-          className="h-9 w-9 rounded-full object-cover shrink-0"
-        />
+        <div className="h-9 w-9 rounded-full bg-[var(--dash-surface)] ring-1 ring-black/10 overflow-hidden flex items-center justify-center p-1.5 shrink-0">
+          <img
+            src={storeLogo}
+            alt={storeName ?? "Store logo"}
+            className="w-full h-full object-contain"
+          />
+        </div>
       ) : (
         <div className="h-9 w-9 bg-[var(--dash-brand)] rounded-full flex items-center justify-center shrink-0">
           <StoreIcon

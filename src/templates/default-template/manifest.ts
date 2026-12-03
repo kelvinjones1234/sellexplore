@@ -1,4 +1,5 @@
 import { DEFAULT_BRAND } from "@/src/storefront-core/design-constants";
+import { buildOverlayOS2Settings } from "@/src/storefront-core/overlay-config";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
@@ -27,15 +28,6 @@ const PADDING_Y_OPTIONS = [
   { value: "compact", label: "Compact" },
   { value: "normal", label: "Standard" },
   { value: "spacious", label: "Spacious" },
-];
-
-const OVERLAY_STYLE_OPTIONS = [
-  { value: "frosted-glass", label: "Frosted Glass" },
-  { value: "classic-noir", label: "Classic Noir" },
-  { value: "warm-cinematic", label: "Warm Cinematic" },
-  { value: "accent-glow", label: "Accent Glow" },
-  { value: "subtle", label: "Subtle" },
-  { value: "none", label: "None" },
 ];
 
 const ANIMATION_OPTIONS = [
@@ -69,7 +61,13 @@ const HERO_LEGACY_CONTROLS: SectionControlDef[] = [
     maxImages: 3,
     allowAnimation: true,
   },
-  { type: "overlay", label: "Atmospheric Overlay", allowOpacity: true },
+  {
+    type: "overlay",
+    label: "Atmospheric Overlay",
+    allowOpacity: true,
+    defaultStyle: "frosted-glass",
+    defaultOpacity: 55,
+  },
 ];
 
 const ITEMS_GROUP_LEGACY_CONTROLS: SectionControlDef[] = [
@@ -150,6 +148,15 @@ const CATEGORIES_RAIL_LEGACY_CONTROLS: SectionControlDef[] = [
     label: "Section Background",
     defaultValue: "#ffffff",
   },
+  {
+    type: "overlay",
+    label: "Category Card Overlay",
+    allowOpacity: true,
+    defaultStyle: "none",
+    defaultOpacity: 40,
+    defaultHoverEffect: "reveal",
+    showHoverEffect: true,
+  },
 ];
 
 const FOOTER_LEGACY_CONTROLS: SectionControlDef[] = [
@@ -203,7 +210,13 @@ const ABOUT_HERO_LEGACY_CONTROLS: SectionControlDef[] = [
     maxImages: 3,
     allowAnimation: true,
   },
-  { type: "overlay", label: "Hero Overlay", allowOpacity: true },
+  {
+    type: "overlay",
+    label: "Hero Overlay",
+    allowOpacity: true,
+    defaultStyle: "frosted-glass",
+    defaultOpacity: 55,
+  },
 ];
 
 const ABOUT_GALLERY_LEGACY_CONTROLS: SectionControlDef[] = [
@@ -254,7 +267,13 @@ const CATEGORIES_PAGE_LEGACY_CONTROLS: SectionControlDef[] = [
     maxImages: 3,
     allowAnimation: true,
   },
-  { type: "overlay", label: "Banner Overlay", allowOpacity: true },
+  {
+    type: "overlay",
+    label: "Banner Overlay",
+    allowOpacity: true,
+    defaultStyle: "scrim",
+    defaultOpacity: 75,
+  },
 ];
 
 const MAIN_CATEGORY_LEGACY_CONTROLS: SectionControlDef[] = [
@@ -283,7 +302,13 @@ const MAIN_CATEGORY_LEGACY_CONTROLS: SectionControlDef[] = [
     maxImages: 1,
     allowAnimation: false,
   },
-  { type: "overlay", label: "Banner Overlay", allowOpacity: true },
+  {
+    type: "overlay",
+    label: "Banner Overlay",
+    allowOpacity: true,
+    defaultStyle: "scrim",
+    defaultOpacity: 75,
+  },
 ];
 
 const MAIN_PRODUCT_LEGACY_CONTROLS: SectionControlDef[] = [
@@ -551,23 +576,12 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         default: "crossfade",
         options: ANIMATION_OPTIONS,
       },
-      {
-        id: "overlayStyle",
-        type: "select",
+      ...buildOverlayOS2Settings({
+        defaultStyle: "frosted-glass",
+        defaultOpacity: 55,
+        defaultBlur: 8,
         label: "Atmospheric Overlay",
-        default: "frosted-glass",
-        options: OVERLAY_STYLE_OPTIONS,
-      },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Overlay Strength",
-        default: 55,
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: "%",
-      },
+      }),
     ],
     editableNodes: [
       { id: "hero-1-headline", label: "Headline", kind: "heading" },
@@ -764,6 +778,12 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         label: "Section Background",
         default: "#ffffff",
       },
+      ...buildOverlayOS2Settings({
+        defaultStyle: "none",
+        defaultOpacity: 40,
+        defaultHoverEffect: "reveal",
+        label: "Category Card Overlay",
+      }),
     ],
     editableNodes: [
       {
@@ -911,23 +931,12 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         default: "crossfade",
         options: ANIMATION_OPTIONS,
       },
-      {
-        id: "overlayStyle",
-        type: "select",
+      ...buildOverlayOS2Settings({
+        defaultStyle: "frosted-glass",
+        defaultOpacity: 55,
+        defaultBlur: 8,
         label: "Hero Overlay",
-        default: "frosted-glass",
-        options: OVERLAY_STYLE_OPTIONS,
-      },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Overlay Strength",
-        default: 55,
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: "%",
-      },
+      }),
     ],
     editableNodes: [
       { id: "about-1-title", label: "Hero Title", kind: "heading" },
@@ -1049,23 +1058,11 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         default: "crossfade",
         options: ANIMATION_OPTIONS,
       },
-      {
-        id: "overlayStyle",
-        type: "select",
+      ...buildOverlayOS2Settings({
+        defaultStyle: "scrim",
+        defaultOpacity: 75,
         label: "Banner Overlay",
-        default: "classic-noir",
-        options: OVERLAY_STYLE_OPTIONS,
-      },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Overlay Strength",
-        default: 55,
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: "%",
-      },
+      }),
     ],
     editableNodes: [
       { id: "categories-page-1-title", label: "Banner Title", kind: "heading" },
@@ -1125,23 +1122,11 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         label: "Fallback Banner URL",
         default: "",
       },
-      {
-        id: "overlayStyle",
-        type: "select",
+      ...buildOverlayOS2Settings({
+        defaultStyle: "scrim",
+        defaultOpacity: 75,
         label: "Banner Overlay",
-        default: "classic-noir",
-        options: OVERLAY_STYLE_OPTIONS,
-      },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Overlay Strength",
-        default: 55,
-        min: 0,
-        max: 100,
-        step: 5,
-        unit: "%",
-      },
+      }),
     ],
     editableNodes: [
       { id: "category-detail-1-title", label: "Fallback Title", kind: "heading" },
@@ -1517,7 +1502,15 @@ const LEGACY_SECTION_SCHEMAS: Record<string, SectionSchema> = {
         maxImages: 3,
         allowAnimation: true,
       },
-      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "overlay",
+        label: "Card Overlay",
+        allowOpacity: true,
+        defaultStyle: "scrim",
+        defaultOpacity: 85,
+        defaultHoverEffect: "lighten",
+        showHoverEffect: true,
+      },
       {
         type: "link",
         propKey: "href",
@@ -1549,7 +1542,15 @@ const LEGACY_SECTION_SCHEMAS: Record<string, SectionSchema> = {
         maxImages: 3,
         allowAnimation: true,
       },
-      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "overlay",
+        label: "Card Overlay",
+        allowOpacity: true,
+        defaultStyle: "scrim",
+        defaultOpacity: 85,
+        defaultHoverEffect: "lighten",
+        showHoverEffect: true,
+      },
       {
         type: "link",
         propKey: "href",
@@ -1581,7 +1582,15 @@ const LEGACY_SECTION_SCHEMAS: Record<string, SectionSchema> = {
         maxImages: 3,
         allowAnimation: true,
       },
-      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "overlay",
+        label: "Card Overlay",
+        allowOpacity: true,
+        defaultStyle: "scrim",
+        defaultOpacity: 85,
+        defaultHoverEffect: "lighten",
+        showHoverEffect: true,
+      },
       {
         type: "link",
         propKey: "href",
@@ -1686,7 +1695,14 @@ for (let i = 0; i < 6; i++) {
         maxImages: 3,
         allowAnimation: true,
       },
-      { type: "overlay", label: "Card Overlay", allowOpacity: true },
+      {
+        type: "overlay",
+        label: "Card Overlay",
+        allowOpacity: true,
+        defaultStyle: "none",
+        defaultOpacity: 50,
+        showHoverEffect: true,
+      },
     ],
   };
 }

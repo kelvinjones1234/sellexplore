@@ -31,7 +31,10 @@ import {
   paddingYClass,
 } from "@/src/storefront-core/layout-utils";
 import OptionModal from "@/src/storefront-core/option-modal";
-import { renderOverlay } from "@/src/storefront-core/overlay-presets";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
 import {
   canvasToLayoutShape,
   OS2CanvasButton,
@@ -227,12 +230,10 @@ export function CategoriesPageSection({
     settings.backgroundAnimation,
     "crossfade",
   );
-  const activeOverlay =
-    (settings.overlayStyle as string | undefined) || "classic-noir";
-  const activeOverlayOpacity =
-    typeof settings.overlayOpacity === "number"
-      ? settings.overlayOpacity
-      : undefined;
+  const bannerOverlay = extractOverlayProps(settings, {
+    defaultStyle: "scrim",
+    defaultOpacity: 75,
+  });
   const bannerHeight =
     (settings.height as string | undefined) ||
     "min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh]";
@@ -334,10 +335,8 @@ export function CategoriesPageSection({
               />
             );
           })}
-          {renderOverlay(activeOverlay, {
-            accentGradient:
-              "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-            opacity: activeOverlayOpacity,
+          {renderOverlay(bannerOverlay, {
+            brandColor: "var(--color-brand-primary, #BC5633)",
           })}
         </div>
 
@@ -509,12 +508,10 @@ export function MainCategorySection({
   const columns = Number(settings.columns ?? 5);
   const showBreadcrumb = settings.showBreadcrumb !== false;
   const showItemCount = settings.showItemCount !== false;
-  const activeOverlayStyle =
-    (settings.overlayStyle as string | undefined) || "classic-noir";
-  const activeOverlayOpacity =
-    typeof settings.overlayOpacity === "number"
-      ? settings.overlayOpacity
-      : undefined;
+  const categoryOverlay = extractOverlayProps(settings, {
+    defaultStyle: "scrim",
+    defaultOpacity: 75,
+  });
 
   let catName = DEFAULT_CATEGORY.name;
   let catDescription: string | null = DEFAULT_CATEGORY.description;
@@ -595,10 +592,8 @@ export function MainCategorySection({
               alt={catName}
               className="w-full h-full object-cover pointer-events-none"
             />
-            {renderOverlay(activeOverlayStyle, {
-              accentGradient:
-                "from-[var(--color-brand-primary)] to-[var(--color-brand-dark)]",
-              opacity: activeOverlayOpacity,
+            {renderOverlay(categoryOverlay, {
+              brandColor: "var(--color-brand-primary, #BC5633)",
             })}
           </div>
         )}

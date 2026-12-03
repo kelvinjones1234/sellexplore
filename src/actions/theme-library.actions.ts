@@ -34,6 +34,7 @@ import {
 } from "@/src/lib/os2-legacy-adapter";
 import { isOS2Manifest } from "@/src/templates/template.types";
 import {
+  buildFactoryOS2PageTemplate,
   buildFactoryOS2ThemeDefaults,
   DEFAULT_THEME_NAVIGATION,
   STANDARD_OS2_PAGES,
@@ -72,6 +73,18 @@ const BRAND_KEYS = [
 
 function asJson(value: unknown): Prisma.InputJsonValue {
   return (value ?? {}) as Prisma.InputJsonValue;
+}
+
+async function resolveStoreSlug(
+  storeId: string,
+  authSlug?: string | null,
+): Promise<string | null> {
+  if (authSlug) return authSlug;
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: { slug: true },
+  });
+  return store?.slug ?? null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -853,8 +866,9 @@ export async function saveStoreThemeDraftAction(
         },
       });
       invalidateStoreDesign(storeId, { source: "action" });
-      if (auth.store.slug) {
-        revalidatePath(`/${auth.store.slug}`, "layout");
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
       }
     }
 
@@ -999,8 +1013,11 @@ export async function publishThemeAction(storeThemeId: string) {
 
     invalidateStoreDesign(storeId, { source: "action" });
     revalidatePath("/dashboard/store-settings/store-appearance/templates");
-    if (auth.store.slug) {
-      revalidatePath(`/${auth.store.slug}`, "layout");
+    revalidatePath(`/dashboard/themes/${storeThemeId}`);
+    revalidatePath(`/dashboard/template/${target.templateSlug}`);
+    const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+    if (storeSlug) {
+      revalidatePath(`/${storeSlug}`, "layout");
     }
 
     return { success: true as const, message: "Theme published live." };
@@ -1102,8 +1119,32 @@ export async function rollbackThemeVersionAction(
     });
 
     if (theme.status === "PUBLISHED") {
+      const targetManifest = getTemplateManifest(theme.templateSlug);
+      const targetIsV2 = isOS2Manifest(targetManifest);
+      await prisma.storeConfiguration.upsert({
+        where: { storeId },
+        update: {
+          templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
+          globalTemplate: asJson(version.settingsData),
+          navigation: asJson(version.navigation),
+          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+        },
+        create: {
+          storeId,
+          templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
+          globalTemplate: asJson(version.settingsData),
+          navigation: asJson(version.navigation),
+          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+        },
+      });
       invalidateStoreDesign(storeId, { source: "action" });
-      if (auth.store.slug) revalidatePath(`/${auth.store.slug}`);
+      revalidatePath(`/dashboard/themes/${theme.id}`);
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
+      }
     }
 
     return { success: true as const, message: "Restored theme version." };
@@ -1273,12 +1314,14 @@ export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
         },
       });
       invalidateStoreDesign(storeId, { source: "action" });
-      if (auth.store.slug) {
-        revalidatePath(`/${auth.store.slug}`, "layout");
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
       }
     }
 
     revalidatePath("/dashboard/store-settings/store-appearance/templates");
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return {
       success: true as const,
       message: "Template reset to default settings and sections.",
@@ -1289,6 +1332,143 @@ export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
     return {
       success: false as const,
       message: "Failed to reset template to defaults.",
+    };
+  }
+}
+
+export async function resetStoreThemePageToDefaultsAction(
+  storeThemeId: string,
+  pageKey: string,
+) {
+  try {
+    const auth = await requireAuthStore();
+    if (!auth.success) {
+      return { success: false as const, message: auth.error };
+    }
+    const storeId = auth.store.id;
+    await assertStoreNotSuspended(storeId);
+
+    const theme = await prisma.storeTheme.findFirst({
+      where: { id: storeThemeId, storeId },
+      include: { pages: true },
+    });
+    if (!theme) {
+      return { success: false as const, message: "Theme not found." };
+    }
+
+    if (theme.status === "PUBLISHED") {
+      const access = await canStorePublishTemplate(storeId, theme.templateSlug);
+      if (!access.allowed) {
+        return {
+          success: false as const,
+          code: access.code,
+          requiresUpgrade: Boolean(access.requiresUpgrade),
+          upgradeUrl: access.upgradeUrl,
+          message:
+            access.reason || "Upgrade required to modify live Pro theme.",
+        };
+      }
+    }
+
+    const existingPage = theme.pages.find((p) => p.pageKey === pageKey);
+    const stdMeta = STANDARD_OS2_PAGES.find((p) => p.pageKey === pageKey);
+    if (!existingPage && !stdMeta) {
+      return { success: false as const, message: "Page not found." };
+    }
+
+    const pageRoute = existingPage?.route ?? stdMeta!.route;
+    const pageTitle = existingPage?.title ?? stdMeta!.title;
+    const isCustom = existingPage?.isCustom ?? false;
+    const isPublished = existingPage?.isPublished ?? true;
+
+    const manifest = getTemplateManifest(theme.templateSlug);
+    const targetIsV2 = isOS2Manifest(manifest);
+    const targetSchemaVersion = targetIsV2
+      ? OS2_SCHEMA_VERSION
+      : CURRENT_SCHEMA_VERSION;
+    const defaultTemplateJson = targetIsV2
+      ? buildFactoryOS2PageTemplate(manifest, pageKey)
+      : structuredClone(manifest.defaultLayout ?? {});
+
+    const backupLabel = `Before resetting ${pageTitle} · ${new Date().toLocaleDateString(
+      "en-US",
+      {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      },
+    )}`;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.storeThemeVersion.create({
+        data: {
+          storeThemeId: theme.id,
+          label: backupLabel,
+          schemaVersion: theme.schemaVersion,
+          settingsData: asJson(theme.settingsData),
+          navigation: asJson(theme.navigation),
+          headerGroup: asJson(theme.headerGroup),
+          footerGroup: asJson(theme.footerGroup),
+          pages: asJson(
+            theme.pages.map((p) => ({
+              pageKey: p.pageKey,
+              route: p.route,
+              title: p.title,
+              isCustom: p.isCustom,
+              isPublished: p.isPublished,
+              templateJson: p.templateJson,
+            })),
+          ),
+        },
+      });
+
+      await tx.storeThemePage.upsert({
+        where: {
+          storeThemeId_pageKey: {
+            storeThemeId: theme.id,
+            pageKey,
+          },
+        },
+        update: {
+          templateJson: asJson(defaultTemplateJson),
+          schemaVersion: targetSchemaVersion,
+        },
+        create: {
+          storeThemeId: theme.id,
+          pageKey,
+          route: pageRoute,
+          title: pageTitle,
+          isCustom,
+          isPublished,
+          templateJson: asJson(defaultTemplateJson),
+          schemaVersion: targetSchemaVersion,
+        },
+      });
+    });
+
+    if (theme.status === "PUBLISHED") {
+      invalidateStoreDesign(storeId, { source: "action" });
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
+      }
+    }
+
+    revalidatePath(`/dashboard/themes/${theme.id}`);
+    return {
+      success: true as const,
+      message: `Restored "${pageTitle}" to default sections and styles.`,
+      data: {
+        pageKey,
+        title: pageTitle,
+        templateJson: defaultTemplateJson,
+      },
+    };
+  } catch (error) {
+    console.error("[resetStoreThemePageToDefaultsAction] Error:", error);
+    return {
+      success: false as const,
+      message: "Failed to reset active page to defaults.",
     };
   }
 }
@@ -1376,6 +1556,10 @@ export async function createCustomThemePageAction(
 
     if (theme.status === "PUBLISHED") {
       invalidateStoreDesign(storeId, { source: "action" });
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
+      }
     }
 
     return { success: true as const, page: created };
@@ -1442,6 +1626,10 @@ export async function updateCustomThemePageAction(
 
     if (theme.status === "PUBLISHED") {
       invalidateStoreDesign(storeId, { source: "action" });
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
+      }
     }
 
     return { success: true as const, page: updated };
@@ -1488,6 +1676,10 @@ export async function deleteCustomThemePageAction(
     await prisma.storeThemePage.delete({ where: { id: page.id } });
     if (theme.status === "PUBLISHED") {
       invalidateStoreDesign(storeId, { source: "action" });
+      const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
+      if (storeSlug) {
+        revalidatePath(`/${storeSlug}`, "layout");
+      }
     }
 
     return { success: true as const };

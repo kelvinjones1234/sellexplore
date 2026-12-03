@@ -1,5 +1,8 @@
 import type { OS2EditorPageState } from "@/src/builder/os2/os2-store-bridge";
-import type { OS2SectionGroupJson } from "@/src/templates/os2.types";
+import type {
+  OS2PageTemplateJson,
+  OS2SectionGroupJson,
+} from "@/src/templates/os2.types";
 import type {
   StandardPageKey,
   TemplateManifestV2,
@@ -89,4 +92,20 @@ export function buildFactoryOS2ThemeDefaults(
     footerGroup,
     pages,
   };
+}
+
+/**
+ * Builds a deep-cloned factory-default template container for a single OS 2.0
+ * standard or custom page without resetting other pages or theme settings.
+ */
+export function buildFactoryOS2PageTemplate(
+  manifest: TemplateManifestV2,
+  pageKey: string,
+): OS2PageTemplateJson {
+  if (pageKey in manifest.defaultPageTemplates) {
+    return structuredClone(
+      manifest.defaultPageTemplates[pageKey as StandardPageKey],
+    );
+  }
+  return structuredClone(manifest.defaultCustomPageTemplate);
 }

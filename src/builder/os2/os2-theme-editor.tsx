@@ -48,7 +48,7 @@ import {
   createCustomThemePageAction,
   deleteCustomThemePageAction,
   publishThemeAction,
-  resetStoreThemeToDefaultsAction,
+  resetStoreThemePageToDefaultsAction,
   rollbackThemeVersionAction,
   saveStoreThemeDraftAction,
   updateCustomThemePageAction,
@@ -376,6 +376,7 @@ export default function OS2ThemeEditor({
     (s) => s.updateOS2CustomPageMeta,
   );
   const removeOS2CustomPage = useBuilderStore((s) => s.removeOS2CustomPage);
+  const resetOS2ActivePage = useBuilderStore((s) => s.resetOS2ActivePage);
 
   const {
     undo,
@@ -396,6 +397,8 @@ export default function OS2ThemeEditor({
   const hasPendingChangeRef = useRef(false);
   const suppressNextChangeRef = useRef(false);
   const hydratedKeyRef = useRef<string | null>(null);
+  const isHydratedRef = useRef(false);
+  const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
 
   const baseHeight = device === "desktop" ? 1800 : 812;
   const [contentHeight, setContentHeight] = useState(baseHeight);
@@ -403,26 +406,33 @@ export default function OS2ThemeEditor({
   // Hydrate unified Zustand store from server OS 2.0 props
   useEffect(() => {
     const hydrateKey = `${storeThemeId}:${templateSlug}`;
-    if (hydratedKeyRef.current === hydrateKey) return;
-    hydratedKeyRef.current = hydrateKey;
+    if (hydratedKeyRef.current !== hydrateKey) {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      hasPendingChangeRef.current = false;
+      hydratedKeyRef.current = hydrateKey;
+      isHydratedRef.current = true;
 
-    hydrateOS2Theme(
-      {
-        storeThemeId,
-        themeName,
-        themeStatus,
-        templateSlug,
-        settingsData: initialSettingsData,
-        navigation: initialNavigation,
-        headerGroup: initialHeaderGroup,
-        footerGroup: initialFooterGroup,
-        pages: initialPages,
-      },
-      manifest,
-    );
-    setStoreInfo(toBuilderStoreInfo(storeData));
-    setStoreCatalog(catalog ?? null);
-    clearHistory();
+      hydrateOS2Theme(
+        {
+          storeThemeId,
+          themeName,
+          themeStatus,
+          templateSlug,
+          settingsData: initialSettingsData,
+          navigation: initialNavigation,
+          headerGroup: initialHeaderGroup,
+          footerGroup: initialFooterGroup,
+          pages: initialPages,
+        },
+        manifest,
+      );
+      setStoreInfo(toBuilderStoreInfo(storeData));
+      setStoreCatalog(catalog ?? null);
+      clearHistory();
+    }
     const raf = requestAnimationFrame(() => setIsHydrated(true));
     return () => cancelAnimationFrame(raf);
   }, [
@@ -481,47 +491,73 @@ export default function OS2ThemeEditor({
   // Persist current OS 2.0 theme draft
   const saveNow = useCallback(
     async (silent = true): Promise<boolean> => {
-      if (!isHydrated) return true;
-      const state = useBuilderStore.getState();
-      const packed = packFlatSlicesIntoOS2Containers(state, manifest);
-      const activePageState = state.os2PagesByKey[state.activePageKey];
-      const mergedPages = Object.values(state.os2PagesByKey).map((p) =>
-        p.pageKey === state.activePageKey && activePageState
-          ? { ...p, templateJson: packed.activePageTemplate }
-          : p,
-      );
+      if (!isHydratedRef.current) return false;
+      while (inFlightSaveRef.current) {
+        await inFlightSaveRef.current;
+      }
 
-      hasPendingChangeRef.current = false;
-      setAutosaveStatus("saving");
-      try {
-        const res = await saveStoreThemeDraftAction(storeThemeId, {
-          settingsData: packed.settingsData,
-          navigation: packed.navigation,
-          headerGroup: packed.headerGroup,
-          footerGroup: packed.footerGroup,
-          pages: mergedPages,
-        });
-        if (!res.success) {
-          setAutosaveStatus("error");
-          if (!silent) {
-            showToast("Save failed", res.message, "error");
+      const runSaveLoop = async (): Promise<boolean> => {
+        let allSaved = true;
+        do {
+          const state = useBuilderStore.getState();
+          const packed = packFlatSlicesIntoOS2Containers(state, manifest);
+          const activePageState = state.os2PagesByKey[state.activePageKey];
+          const mergedPages = Object.values(state.os2PagesByKey).map((p) =>
+            p.pageKey === state.activePageKey && activePageState
+              ? { ...p, templateJson: packed.activePageTemplate }
+              : p,
+          );
+
+          hasPendingChangeRef.current = false;
+          setAutosaveStatus("saving");
+          try {
+            const res = await saveStoreThemeDraftAction(storeThemeId, {
+              settingsData: packed.settingsData,
+              navigation: packed.navigation,
+              headerGroup: packed.headerGroup,
+              footerGroup: packed.footerGroup,
+              pages: mergedPages,
+            });
+            if (!res.success) {
+              hasPendingChangeRef.current = true;
+              setAutosaveStatus("error");
+              if (!silent) {
+                showToast("Save failed", res.message, "error");
+              }
+              allSaved = false;
+              break;
+            }
+          } catch {
+            hasPendingChangeRef.current = true;
+            setAutosaveStatus("error");
+            if (!silent) {
+              showToast("Save failed", "Could not save draft right now.", "error");
+            }
+            allSaved = false;
+            break;
           }
-          return false;
+        } while (hasPendingChangeRef.current);
+
+        if (allSaved && !hasPendingChangeRef.current) {
+          setAutosaveStatus("saved");
+          if (!silent) {
+            showToast("Draft saved", "All latest changes were saved.", "success");
+          }
         }
-        setAutosaveStatus("saved");
-        if (!silent) {
-          showToast("Draft saved", "All latest changes were saved.", "success");
+        return allSaved;
+      };
+
+      const promise = runSaveLoop();
+      inFlightSaveRef.current = promise;
+      try {
+        return await promise;
+      } finally {
+        if (inFlightSaveRef.current === promise) {
+          inFlightSaveRef.current = null;
         }
-        return true;
-      } catch {
-        setAutosaveStatus("error");
-        if (!silent) {
-          showToast("Save failed", "Could not save draft right now.", "error");
-        }
-        return false;
       }
     },
-    [isHydrated, manifest, showToast, storeThemeId],
+    [manifest, showToast, storeThemeId],
   );
 
   const flushAutosave = useCallback(
@@ -536,9 +572,17 @@ export default function OS2ThemeEditor({
   );
 
   const flushIfPending = useCallback(async () => {
-    if (!hasPendingChangeRef.current) return;
-    await flushAutosave(true);
-  }, [flushAutosave]);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (inFlightSaveRef.current) {
+      await inFlightSaveRef.current;
+    }
+    if (hasPendingChangeRef.current) {
+      await saveNow(true);
+    }
+  }, [saveNow]);
 
   // 1500ms debounced OS 2.0 autosave listener on persisted slices
   useEffect(() => {
@@ -782,11 +826,18 @@ export default function OS2ThemeEditor({
         setIsPageMenuOpen(false);
         return;
       }
-      if (!hasPendingChangeRef.current) {
+      const shouldSuppress = !hasPendingChangeRef.current;
+      if (shouldSuppress) {
         suppressNextChangeRef.current = true;
       }
-      setContentHeight(device === "desktop" ? 1800 : 812);
-      switchOS2Page(nextPageKey, manifest);
+      try {
+        setContentHeight(device === "desktop" ? 1800 : 812);
+        switchOS2Page(nextPageKey, manifest);
+      } finally {
+        if (shouldSuppress) {
+          suppressNextChangeRef.current = false;
+        }
+      }
       setIsPageMenuOpen(false);
     },
     [device, manifest, switchOS2Page],
@@ -878,13 +929,23 @@ export default function OS2ThemeEditor({
 
   const handleConfirmReset = async () => {
     setResetting(true);
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    hasPendingChangeRef.current = false;
     try {
-      const res = await resetStoreThemeToDefaultsAction(storeThemeId);
+      await flushIfPending();
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      hasPendingChangeRef.current = false;
+
+      const storeSnapshot = useBuilderStore.getState();
+      const targetPageKey = storeSnapshot.activePageKey;
+      const targetPageTitle =
+        storeSnapshot.os2PagesByKey[targetPageKey]?.title ?? "this page";
+
+      const res = await resetStoreThemePageToDefaultsAction(
+        storeThemeId,
+        targetPageKey,
+      );
       if (!res.success) {
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setResetConfirmOpen(false);
@@ -897,18 +958,9 @@ export default function OS2ThemeEditor({
 
       suppressNextChangeRef.current = true;
       try {
-        hydrateOS2Theme(
-          {
-            storeThemeId,
-            themeName,
-            themeStatus: currentStatus,
-            templateSlug,
-            settingsData: res.data.settingsData,
-            navigation: res.data.navigation,
-            headerGroup: res.data.headerGroup as OS2SectionGroupJson,
-            footerGroup: res.data.footerGroup as OS2SectionGroupJson,
-            pages: res.data.pages as OS2EditorPageState[],
-          },
+        resetOS2ActivePage(
+          targetPageKey,
+          res.data.templateJson as OS2PageTemplateJson,
           manifest,
         );
       } finally {
@@ -921,8 +973,8 @@ export default function OS2ThemeEditor({
       setIsOverflowMenuOpen(false);
       openMobileSheet(null);
       showToast(
-        "Template reset",
-        "Restored default settings and sections. A backup snapshot was saved in Version History.",
+        "Page reset",
+        `Restored "${targetPageTitle}" to default sections and styles. A backup snapshot was saved in Version History.`,
         "success",
       );
     } finally {
@@ -944,14 +996,18 @@ export default function OS2ThemeEditor({
         return;
       }
       suppressNextChangeRef.current = true;
-      addOS2CustomPage({
-        pageKey: res.page.pageKey,
-        route: res.page.route,
-        title: res.page.title,
-        isCustom: true,
-        isPublished: res.page.isPublished,
-        templateJson: res.page.templateJson as unknown as OS2PageTemplateJson,
-      });
+      try {
+        addOS2CustomPage({
+          pageKey: res.page.pageKey,
+          route: res.page.route,
+          title: res.page.title,
+          isCustom: true,
+          isPublished: res.page.isPublished,
+          templateJson: res.page.templateJson as unknown as OS2PageTemplateJson,
+        });
+      } finally {
+        suppressNextChangeRef.current = false;
+      }
       setNewPageTitle("");
       setNewPageSlug("");
       setCustomPageModalOpen(false);
@@ -975,7 +1031,11 @@ export default function OS2ThemeEditor({
       return;
     }
     suppressNextChangeRef.current = true;
-    updateOS2CustomPageMeta(pageKey, { isPublished: nextPublished });
+    try {
+      updateOS2CustomPageMeta(pageKey, { isPublished: nextPublished });
+    } finally {
+      suppressNextChangeRef.current = false;
+    }
     showToast(
       nextPublished ? "Page published" : "Page set to draft",
       undefined,
@@ -991,7 +1051,11 @@ export default function OS2ThemeEditor({
       return;
     }
     suppressNextChangeRef.current = true;
-    removeOS2CustomPage(pageKey);
+    try {
+      removeOS2CustomPage(pageKey);
+    } finally {
+      suppressNextChangeRef.current = false;
+    }
     showToast("Page deleted", undefined, "success");
   };
 
@@ -1097,11 +1161,74 @@ export default function OS2ThemeEditor({
   ]);
 
   const activeRoute = activePage?.route || "/";
-  const cleanPreviewPath =
-    activeRoute.includes("[") || activeRoute === "/" ? "" : activeRoute;
+  const cleanPreviewPath = (() => {
+    if (activeRoute === "/") return "";
+    if (activeRoute === "/categories/[slug]") {
+      const firstCatSlug = catalog?.categories?.[0]?.slug;
+      return firstCatSlug
+        ? `/categories/${encodeURIComponent(firstCatSlug)}`
+        : "/categories";
+    }
+    if (activeRoute === "/product/[id]") {
+      const firstProductSlug = catalog?.products?.[0]?.slug;
+      return firstProductSlug ? `/p/${encodeURIComponent(firstProductSlug)}` : "";
+    }
+    return activeRoute.includes("[") ? "" : activeRoute;
+  })();
   const previewHref = storeSlug
     ? `/${encodeURIComponent(storeSlug)}${cleanPreviewPath}?previewThemeId=${encodeURIComponent(storeThemeId)}`
     : null;
+
+  const handleOpenPreview = useCallback(
+    async (
+      e: React.MouseEvent<HTMLAnchorElement>,
+      afterClick?: () => void,
+    ) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0 ||
+        !previewHref
+      ) {
+        afterClick?.();
+        return;
+      }
+      const needsFlush =
+        hasPendingChangeRef.current ||
+        Boolean(inFlightSaveRef.current) ||
+        Boolean(timerRef.current) ||
+        autosaveStatus === "unsaved" ||
+        autosaveStatus === "saving";
+      if (!needsFlush) {
+        afterClick?.();
+        return;
+      }
+
+      e.preventDefault();
+      afterClick?.();
+      const previewWindow = window.open("about:blank", "_blank");
+      const saved = await flushAutosave(true);
+      if (!saved) {
+        if (previewWindow && !previewWindow.closed) {
+          previewWindow.close();
+        }
+        showToast(
+          "Preview unavailable",
+          "Could not save your latest changes before opening preview.",
+          "error",
+        );
+        return;
+      }
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.location.href = previewHref;
+      } else {
+        window.open(previewHref, "_blank", "noopener,noreferrer");
+      }
+    },
+    [autosaveStatus, flushAutosave, previewHref, showToast],
+  );
 
   const resolveScopeForSection = (sectionId: string): OS2Scope => {
     if (os2HeaderGroup.sections[sectionId]) return "header";
@@ -1255,10 +1382,14 @@ export default function OS2ThemeEditor({
             </div>
 
             <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2">
-              <p className="dash-overline">Reset template</p>
+              <p className="dash-overline">Reset active page</p>
               <p className="text-[11px] text-[var(--dash-ink-tertiary)] leading-snug">
-                Restore factory colors, fonts, navigation, and default sections
-                across every page. A backup snapshot is saved automatically.
+                Restore default sections, copy, and styles for{" "}
+                <span className="font-medium text-[var(--dash-ink-secondary)]">
+                  {activePageTitle ?? "this page"}
+                </span>{" "}
+                while keeping other pages and theme settings intact. A backup
+                snapshot is saved automatically.
               </p>
               <button
                 type="button"
@@ -1266,7 +1397,7 @@ export default function OS2ThemeEditor({
                 className="w-full h-9 lg:h-8 px-3 rounded-[9px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[11.5px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
               >
                 <RefreshCwIcon className="w-3.5 h-3.5" />
-                <span>Reset to defaults</span>
+                <span>Reset page to defaults</span>
               </button>
             </div>
           </div>
@@ -1312,6 +1443,9 @@ export default function OS2ThemeEditor({
             href="/dashboard/store-settings/store-appearance/templates"
             title="Back to templates"
             aria-label="Back to templates"
+            onClick={() => {
+              void flushIfPending();
+            }}
             className="relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 sm:after:inset-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] sm:border-[var(--dash-surface)] bg-[var(--dash-surface-subtle)] sm:bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
             <ArrowLeftIcon className="w-3.5 h-3.5" />
@@ -1629,8 +1763,8 @@ export default function OS2ThemeEditor({
           <button
             type="button"
             onClick={() => setResetConfirmOpen(true)}
-            title="Reset template to default settings and sections"
-            aria-label="Reset template to defaults"
+            title={`Reset ${activePageTitle ?? "active page"} to default sections and styles`}
+            aria-label={`Reset ${activePageTitle ?? "active page"} to defaults`}
             className="hidden lg:inline-flex h-8 px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] hover:border-[var(--dash-danger)] hover:text-[var(--dash-danger)] items-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer"
           >
             <RefreshCwIcon className="w-3.5 h-3.5" />
@@ -1642,8 +1776,8 @@ export default function OS2ThemeEditor({
               href={previewHref}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                void flushIfPending();
+              onClick={(e) => {
+                void handleOpenPreview(e);
               }}
               aria-label="Preview live storefront draft"
               title="Preview live storefront draft in new tab"
@@ -1773,9 +1907,10 @@ export default function OS2ThemeEditor({
                       href={previewHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => {
-                        void flushIfPending();
-                        setIsOverflowMenuOpen(false);
+                      onClick={(e) => {
+                        void handleOpenPreview(e, () =>
+                          setIsOverflowMenuOpen(false),
+                        );
                       }}
                       className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-between gap-2"
                     >
@@ -1857,7 +1992,7 @@ export default function OS2ThemeEditor({
                     }}
                     className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[12px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer"
                   >
-                    <span>Reset to defaults</span>
+                    <span>Reset this page</span>
                     <RefreshCwIcon className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -2541,16 +2676,16 @@ export default function OS2ThemeEditor({
         icon={<RocketIcon className="w-5 h-5" />}
       />
 
-      {/* Reset to Factory Defaults Confirmation Modal */}
+      {/* Reset Active Page to Factory Defaults Confirmation Modal */}
       <ConfirmationModal
         isOpen={resetConfirmOpen}
         onClose={() => {
           if (!resetting) setResetConfirmOpen(false);
         }}
         onConfirm={handleConfirmReset}
-        title="Reset template to defaults?"
-        description="This restores all theme settings, colors, fonts, navigation, and sections across every page back to the template's factory defaults. A backup snapshot is automatically saved in Version History so you can undo this later."
-        confirmText="Reset template"
+        title={`Reset ${activePageTitle ?? "this page"} to defaults?`}
+        description={`This restores the sections, text, media, and styling on ${activePageTitle ?? "this page"} back to the template's factory defaults. Other pages, header, footer, navigation, and brand settings remain unchanged, and a backup snapshot is saved in Version History.`}
+        confirmText="Reset page"
         cancelText="Cancel"
         confirmVariant="danger"
         isLoading={resetting}

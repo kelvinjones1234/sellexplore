@@ -11,7 +11,7 @@ interface PublishButtonProps {
   storeId: string;
   templateId?: string;
   activePage?: string;
-  onBeforePublish?: () => Promise<void>;
+  onBeforePublish?: () => Promise<boolean | void>;
 }
 
 export default function PublishButton({
@@ -26,7 +26,17 @@ export default function PublishButton({
     setIsPublishing(true);
 
     try {
-      if (onBeforePublish) await onBeforePublish();
+      if (onBeforePublish) {
+        const ok = await onBeforePublish();
+        if (ok === false) {
+          showToast(
+            "Save before publish failed",
+            "Could not persist latest draft changes before publishing.",
+            "error",
+          );
+          return;
+        }
+      }
 
       const result = await publishTemplateAction(
         templateId || DEFAULT_TEMPLATE_ID,

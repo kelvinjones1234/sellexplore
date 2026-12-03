@@ -8,6 +8,10 @@ import {
   resolveDynamicString,
   resolveStoreCategories,
 } from "@/src/storefront-core/dynamic-sources";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
 import type { UIProduct } from "@/src/storefront-core/catalog";
 import { formatNaira } from "@/src/storefront-core/product";
 import {
@@ -100,8 +104,11 @@ export function HeroBannerSection({
     typeof settings.backgroundImage === "string"
       ? settings.backgroundImage.trim()
       : "";
-  const overlayOpacity =
-    typeof settings.overlayOpacity === "number" ? settings.overlayOpacity : 30;
+  const heroOverlay = extractOverlayProps(settings, {
+    defaultStyle: "solid",
+    defaultOpacity: 35,
+    defaultColor: "#000000",
+  });
   const alignment = settings.alignment === "center" ? "center" : "left";
   const height =
     settings.height === "compact"
@@ -143,15 +150,14 @@ export function HeroBannerSection({
               alt=""
               className="absolute inset-0 w-full h-full object-cover"
             />
-            <div
-              className="absolute inset-0 bg-black"
-              style={{ opacity: Math.min(85, Math.max(0, overlayOpacity)) / 100 }}
-            />
+            {renderOverlay(heroOverlay, {
+              brandColor: "var(--brand-primary, #bc5633)",
+            })}
           </>
         ) : null}
 
         <div
-          className={`relative z-10 flex flex-col gap-3 sm:gap-4 ${
+          className={`relative z-20 flex flex-col gap-3 sm:gap-4 ${
             alignment === "center"
               ? "items-center text-center mx-auto max-w-2xl"
               : "items-start text-left max-w-2xl"
@@ -483,6 +489,14 @@ export function CategoryGridSection({
     isPreview || isDesignMode,
   ).slice(0, limit);
 
+  const cardOverlay = extractOverlayProps(settings, {
+    defaultStyle: "gradient",
+    defaultOpacity: 65,
+    defaultDirection: "to-t",
+    defaultColor: "#000000",
+    defaultHoverEffect: "lighten",
+  });
+
   if (categories.length === 0) return null;
 
   return (
@@ -522,8 +536,10 @@ export function CategoryGridSection({
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               ) : null}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
+              {renderOverlay(cardOverlay, {
+                brandColor: "var(--brand-primary, #bc5633)",
+              })}
+              <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between text-white">
                 <span className="text-sm font-semibold tracking-[-0.01em] truncate">
                   {cat.name}
                 </span>

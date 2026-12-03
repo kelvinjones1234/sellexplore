@@ -34,6 +34,7 @@ interface CouponsTabProps {
   itemsPerPage: number;
   setItemsPerPage: React.Dispatch<React.SetStateAction<number>>;
   searchQuery: string;
+  onClearSearch?: () => void;
   refreshSignal?: number;
   onTotalChange?: (total: number) => void;
   onEditCoupon: (coupon: Coupon) => void;
@@ -44,6 +45,7 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
   itemsPerPage,
   setItemsPerPage,
   searchQuery,
+  onClearSearch,
   refreshSignal,
   onTotalChange,
   onEditCoupon,
@@ -255,33 +257,36 @@ const CouponsTab: React.FC<CouponsTabProps> = ({
       icon={<TagIcon className="w-5 h-5" strokeWidth={1.6} />}
       title="No matching coupons"
       description={`No promo codes matched "${searchQuery}".`}
+      action={
+        onClearSearch && (
+          <button
+            type="button"
+            onClick={onClearSearch}
+            className="dash-btn-secondary shadow-none h-9 px-4"
+          >
+            Clear search
+          </button>
+        )
+      }
     />
   ) : (
-    <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/illustrations/add-product.svg"
-        alt=""
-        aria-hidden="true"
-        width={800}
-        height={739}
-        className="w-full max-w-[200px] sm:max-w-[240px] h-auto"
-      />
-      <h3 className="dash-section-title mt-5">No coupons yet</h3>
-      <p className="dash-body-sm mt-1 max-w-sm">
-        Create a discount code to reward repeat buyers or run promotions.
-      </p>
-      {onCreateCoupon && (
-        <button
-          type="button"
-          onClick={onCreateCoupon}
-          className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 mt-4"
-        >
-          <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
-          <span>Create coupon</span>
-        </button>
-      )}
-    </div>
+    <CatalogEmptyState
+      icon={<TagIcon className="w-5 h-5" strokeWidth={1.6} />}
+      title="No coupons yet"
+      description="Create a discount code to reward repeat buyers or run promotions."
+      action={
+        onCreateCoupon && (
+          <button
+            type="button"
+            onClick={onCreateCoupon}
+            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
+          >
+            <PlusIcon className="w-4 h-4" strokeWidth={1.75} />
+            <span>Create coupon</span>
+          </button>
+        )
+      }
+    />
   );
 
   const iconBtnClass =

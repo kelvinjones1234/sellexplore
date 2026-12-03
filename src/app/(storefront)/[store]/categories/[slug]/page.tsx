@@ -161,7 +161,7 @@ export default async function StoreCategoryPage({
     return (
       <OS2ThemeRenderer
         bundle={bundle}
-        manifest={manifest}
+        templateId={activeTemplateId}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={subdomain}

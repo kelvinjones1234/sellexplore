@@ -1,3 +1,4 @@
+import { buildOverlayOS2Settings } from "@/src/storefront-core/overlay-config";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
@@ -168,16 +169,12 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         placeholder: "https://images.unsplash.com/...",
         default: "",
       },
-      {
-        id: "overlayOpacity",
-        type: "range",
-        label: "Backdrop tint opacity",
-        min: 0,
-        max: 80,
-        step: 5,
-        unit: "%",
-        default: 35,
-      },
+      ...buildOverlayOS2Settings({
+        defaultStyle: "solid",
+        defaultOpacity: 35,
+        defaultColor: "#000000",
+        label: "Hero Overlay",
+      }),
       {
         id: "alignment",
         type: "select",
@@ -311,6 +308,15 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         ],
       },
     ],
+    legacyControls: [
+      {
+        type: "overlay",
+        label: "Hero Overlay",
+        allowOpacity: true,
+        defaultStyle: "solid",
+        defaultOpacity: 35,
+      },
+    ],
   },
 
   "featured-collection": {
@@ -404,6 +410,25 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         max: 12,
         step: 1,
         default: 6,
+      },
+      ...buildOverlayOS2Settings({
+        defaultStyle: "gradient",
+        defaultOpacity: 65,
+        defaultDirection: "to-t",
+        defaultColor: "#000000",
+        defaultHoverEffect: "lighten",
+        label: "Card Overlay",
+      }),
+    ],
+    legacyControls: [
+      {
+        type: "overlay",
+        label: "Card Overlay",
+        allowOpacity: true,
+        defaultStyle: "gradient",
+        defaultOpacity: 65,
+        defaultHoverEffect: "lighten",
+        showHoverEffect: true,
       },
     ],
     presets: [{ name: "Category Showcase" }],

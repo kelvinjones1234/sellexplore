@@ -17,6 +17,12 @@ import type {
   OS2SettingSchema,
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
+import {
+  VALID_OVERLAY_BLENDS,
+  VALID_OVERLAY_DIRECTIONS,
+  VALID_OVERLAY_HOVERS,
+  VALID_OVERLAY_STYLES,
+} from "@/src/storefront-core/overlay-config";
 
 export interface ValidationResult<T> {
   ok: boolean;
@@ -604,13 +610,41 @@ export function sanitizeOS2CanvasLayoutOverlay(
       ) {
         subClean.backgroundAnimation = subRaw.backgroundAnimation;
       }
-      if (typeof subRaw.overlayStyle === "string") {
-        const ov = subRaw.overlayStyle.trim().slice(0, 40);
-        if (ov) subClean.overlayStyle = ov;
+      if (
+        typeof subRaw.overlayStyle === "string" &&
+        VALID_OVERLAY_STYLES.has(subRaw.overlayStyle.trim())
+      ) {
+        subClean.overlayStyle = subRaw.overlayStyle.trim();
       }
       if (subRaw.overlayOpacity !== undefined) {
         const op = clampFinite(subRaw.overlayOpacity, 0, 100, true);
         if (op !== undefined) subClean.overlayOpacity = op;
+      }
+      const ovColor = sanitizeSafeColor(subRaw.overlayColor);
+      if (ovColor) subClean.overlayColor = ovColor;
+      const ovSecondaryColor = sanitizeSafeColor(subRaw.overlaySecondaryColor);
+      if (ovSecondaryColor) subClean.overlaySecondaryColor = ovSecondaryColor;
+      if (
+        typeof subRaw.overlayDirection === "string" &&
+        VALID_OVERLAY_DIRECTIONS.has(subRaw.overlayDirection.trim())
+      ) {
+        subClean.overlayDirection = subRaw.overlayDirection.trim();
+      }
+      if (subRaw.overlayBlur !== undefined) {
+        const ovBlur = clampFinite(subRaw.overlayBlur, 0, 24, true);
+        if (ovBlur !== undefined) subClean.overlayBlur = ovBlur;
+      }
+      if (
+        typeof subRaw.overlayBlendMode === "string" &&
+        VALID_OVERLAY_BLENDS.has(subRaw.overlayBlendMode.trim())
+      ) {
+        subClean.overlayBlendMode = subRaw.overlayBlendMode.trim();
+      }
+      if (
+        typeof subRaw.overlayHoverEffect === "string" &&
+        VALID_OVERLAY_HOVERS.has(subRaw.overlayHoverEffect.trim())
+      ) {
+        subClean.overlayHoverEffect = subRaw.overlayHoverEffect.trim();
       }
       if (typeof subRaw.href === "string") {
         const href = sanitizeUrl(subRaw.href);

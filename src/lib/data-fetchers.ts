@@ -213,27 +213,87 @@ export async function resolveStorefrontDesign(
 export async function getLiveDraftStoreDesign(
   storeId: string,
 ): Promise<LiveDraftDesign> {
-  const config = await prisma.storeConfiguration.findUnique({
-    where: { storeId },
-    select: {
-      templateId: true,
-      draftTemplateId: true,
-      schemaVersion: true,
-      globalTemplate: true,
-      navigation: true,
-      draftGlobalTemplate: true,
-      draftNavigation: true,
-      pages: {
-        select: {
-          route: true,
-          name: true,
-          layout: true,
-          draftLayout: true,
-          schemaVersion: true,
+  const [config, publishedTheme] = await Promise.all([
+    prisma.storeConfiguration.findUnique({
+      where: { storeId },
+      select: {
+        templateId: true,
+        draftTemplateId: true,
+        schemaVersion: true,
+        globalTemplate: true,
+        navigation: true,
+        draftGlobalTemplate: true,
+        draftNavigation: true,
+        pages: {
+          select: {
+            route: true,
+            name: true,
+            layout: true,
+            draftLayout: true,
+            schemaVersion: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.storeTheme.findFirst({
+      where: { storeId, status: "PUBLISHED" },
+      select: {
+        id: true,
+        templateSlug: true,
+        engineVersion: true,
+        schemaVersion: true,
+        settingsData: true,
+        navigation: true,
+        headerGroup: true,
+        footerGroup: true,
+        pages: {
+          select: {
+            pageKey: true,
+            route: true,
+            title: true,
+            isCustom: true,
+            isPublished: true,
+            templateJson: true,
+            schemaVersion: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const publishedThemeIsOS2 =
+    Boolean(publishedTheme) &&
+    isOS2Manifest(getTemplateManifest(publishedTheme!.templateSlug));
+  const draftConfigSwitchesToLegacy =
+    Boolean(config?.draftTemplateId) &&
+    config?.draftTemplateId !== publishedTheme?.templateSlug &&
+    !isOS2Manifest(getTemplateManifest(config?.draftTemplateId));
+
+  if (publishedTheme && publishedThemeIsOS2 && !draftConfigSwitchesToLegacy) {
+    return {
+      storeThemeId: publishedTheme.id,
+      templateId: publishedTheme.templateSlug,
+      draftTemplateId: publishedTheme.templateSlug,
+      engineVersion: 2,
+      schemaVersion: publishedTheme.schemaVersion,
+      globalTemplate: publishedTheme.settingsData ?? {},
+      draftGlobalTemplate: publishedTheme.settingsData ?? {},
+      navigation: publishedTheme.navigation ?? [],
+      draftNavigation: publishedTheme.navigation ?? [],
+      headerGroup: publishedTheme.headerGroup ?? {},
+      footerGroup: publishedTheme.footerGroup ?? {},
+      pages: publishedTheme.pages.map((p) => ({
+        pageKey: p.pageKey,
+        route: p.route,
+        name: p.title,
+        layout: p.templateJson ?? {},
+        draftLayout: p.templateJson ?? {},
+        isCustom: p.isCustom,
+        isPublished: p.isPublished,
+        schemaVersion: p.schemaVersion,
+      })),
+    };
+  }
 
   if (!config) {
     return {

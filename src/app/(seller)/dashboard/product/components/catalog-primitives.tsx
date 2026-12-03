@@ -355,7 +355,7 @@ export const CatalogEmptyState: React.FC<CatalogEmptyStateProps> = ({
   description,
   action,
 }) => (
-  <div className="flex flex-col items-center justify-center text-center py-14 px-4">
+  <div className="flex flex-col items-center justify-center text-center px-4 py-14">
     <div className="w-11 h-11 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-tertiary)] flex items-center justify-center mb-3">
       {icon}
     </div>

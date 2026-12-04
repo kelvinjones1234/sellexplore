@@ -463,8 +463,21 @@ export async function POST(req: NextRequest) {
       }
 
       // Any order lifecycle change makes the seller analytics read model stale.
-      const analyticsStoreId =
-        statusSyncOrderId || paidOrderIdToNotify ? (store?.id ?? null) : null;
+      // `store` can be null when the event carries no account id; fall back to
+      // the touched order's own store so refunds/disputes never leave a stale cache.
+      const touchedOrderId = statusSyncOrderId || paidOrderIdToNotify;
+      let analyticsStoreId: string | null = null;
+      if (touchedOrderId) {
+        analyticsStoreId =
+          store?.id ??
+          (
+            await tx.order.findUnique({
+              where: { id: touchedOrderId },
+              select: { storeId: true },
+            })
+          )?.storeId ??
+          null;
+      }
 
       return { duplicate: false as const, stockInvalidation, analyticsStoreId };
     });

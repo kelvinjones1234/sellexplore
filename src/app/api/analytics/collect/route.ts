@@ -12,6 +12,8 @@ import {
   sanitizeCollectPayload,
   shouldDropAnalyticsRequest,
 } from "@/src/lib/analytics/classify";
+import { buildIngestLockKeys } from "@/src/lib/analytics/ingest";
+import { getAnalyticsDayBucket } from "@/src/lib/analytics/range";
 import type { Prisma } from "@prisma/client";
 
 const MAX_BODY_BYTES = 4096;
@@ -20,7 +22,7 @@ function buildDailyVisitorHash(params: {
   ip: string;
   userAgent: string;
   storeId: string;
-  utcDay: string;
+  dayKey: string;
 }): string {
   const salt =
     process.env.ANALYTICS_HASH_SALT ||
@@ -29,7 +31,7 @@ function buildDailyVisitorHash(params: {
   return crypto
     .createHash("sha256")
     .update(
-      `${params.ip}|${params.userAgent}|${params.storeId}|${params.utcDay}|${salt}`,
+      `${params.ip}|${params.userAgent}|${params.storeId}|${params.dayKey}|${salt}`,
     )
     .digest("hex")
     .slice(0, 32);
@@ -178,9 +180,7 @@ export async function POST(req: NextRequest) {
   }
 
   const now = new Date();
-  const utcDayStr = now.toISOString().slice(0, 10);
-  const utcDayStart = new Date(`${utcDayStr}T00:00:00.000Z`);
-  const nextUtcDayStart = new Date(utcDayStart.getTime() + 86_400_000);
+  const { dayKey, dayStart, nextDayStart } = getAnalyticsDayBucket(now);
 
   const deviceType = detectDeviceType(userAgent);
   const { domain: referrerDomain } = extractReferrerDomain(payload.referrer);
@@ -207,218 +207,234 @@ export async function POST(req: NextRequest) {
     ip,
     userAgent,
     storeId: store.id,
-    utcDay: utcDayStr,
+    dayKey,
   });
 
   after(async () => {
     try {
-      const [existingSession, existingVisitor, validProduct] = await Promise.all(
-        [
-          prisma.storeAnalyticsEvent.findFirst({
-            where: {
-              storeId: store.id,
-              sessionId: payload.sessionId,
-              createdAt: { gte: utcDayStart, lt: nextUtcDayStart },
-            },
+      // Product ownership check is not race-sensitive, so it stays outside the
+      // transaction to keep the locked section short.
+      const validProduct = payload.productId
+        ? await prisma.product.findFirst({
+            where: { id: payload.productId, storeId: store.id },
             select: { id: true },
-          }),
-          prisma.storeAnalyticsEvent.findFirst({
-            where: {
-              storeId: store.id,
-              visitorHash,
-              createdAt: { gte: utcDayStart, lt: nextUtcDayStart },
-            },
-            select: { id: true },
-          }),
-          payload.productId
-            ? prisma.product.findFirst({
-                where: { id: payload.productId, storeId: store.id },
-                select: { id: true },
-              })
-            : Promise.resolve(null),
-        ],
-      );
-
-      const isNewSession = !existingSession;
-      const isNewVisitor = !existingVisitor;
+          })
+        : null;
       const verifiedProductId = validProduct?.id ?? null;
       const isOrderLinkMarker = isOrderAttributionMarker(
         payload.eventType,
         payload.metadata,
       );
 
-      await prisma.storeAnalyticsEvent.create({
-        data: {
+      // The "is this a new session/visitor today?" check and the rollup
+      // increment must be one atomic unit per session, otherwise concurrent
+      // first events double-count. Advisory locks serialise only events of the
+      // same session/visitor; unrelated traffic is never blocked.
+      await prisma.$transaction(async (tx) => {
+        for (const key of buildIngestLockKeys({
           storeId: store.id,
           sessionId: payload.sessionId,
           visitorHash,
-          eventType: payload.eventType,
-          path: payload.path,
-          productId: verifiedProductId,
-          categoryId: payload.categoryId,
-          referrerDomain,
-          trafficSource,
-          utmSource: payload.utmSource,
-          utmMedium: payload.utmMedium,
-          utmCampaign: payload.utmCampaign,
-          deviceType,
-          country,
-          region,
-          metadata: (payload.metadata ?? undefined) as
-            | Prisma.InputJsonValue
-            | undefined,
-          createdAt: now,
-        },
-      });
+          day: dayKey,
+        })) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+        }
 
-      // Order-link markers only feed channel attribution; never the funnel.
-      if (isOrderLinkMarker) return;
+        const [existingSession, existingVisitor] = await Promise.all([
+          tx.storeAnalyticsEvent.findFirst({
+            where: {
+              storeId: store.id,
+              sessionId: payload.sessionId,
+              createdAt: { gte: dayStart, lt: nextDayStart },
+            },
+            select: { id: true },
+          }),
+          tx.storeAnalyticsEvent.findFirst({
+            where: {
+              storeId: store.id,
+              visitorHash,
+              createdAt: { gte: dayStart, lt: nextDayStart },
+            },
+            select: { id: true },
+          }),
+        ]);
 
-      const incSession = isNewSession ? 1 : 0;
-      const incVisitor = isNewVisitor ? 1 : 0;
-      const incPageView = payload.eventType === "PAGE_VIEW" ? 1 : 0;
-      const incProductView = payload.eventType === "PRODUCT_VIEW" ? 1 : 0;
-      const incCartAdd = payload.eventType === "ADD_TO_CART" ? 1 : 0;
-      const incWhatsapp = payload.eventType === "WHATSAPP_CLICK" ? 1 : 0;
-      const incCheckout = payload.eventType === "CHECKOUT_START" ? 1 : 0;
-      const incLandingPage =
-        isNewSession && payload.eventType === "PAGE_VIEW" ? 1 : 0;
-      const geoKey = country ? (region ? `${country}:${region}` : country) : "";
+        const isNewSession = !existingSession;
+        const isNewVisitor = !existingVisitor;
 
-      const dailyId = crypto.randomUUID();
-      const initialSourceBreakdown = JSON.stringify({
-        [trafficSource]: {
-          sessions: incSession,
-          whatsappClicks: incWhatsapp,
-          checkoutStarts: incCheckout,
-        },
-      });
-      const initialDeviceBreakdown = JSON.stringify(
-        incSession > 0 ? { [deviceType]: incSession } : {},
-      );
-      const initialLandingPages = JSON.stringify(
-        incLandingPage > 0 ? { [payload.path]: incLandingPage } : {},
-      );
-      const initialGeoBreakdown = JSON.stringify(
-        incSession > 0 && geoKey ? { [geoKey]: incSession } : {},
-      );
+        await tx.storeAnalyticsEvent.create({
+          data: {
+            storeId: store.id,
+            sessionId: payload.sessionId,
+            visitorHash,
+            eventType: payload.eventType,
+            path: payload.path,
+            productId: verifiedProductId,
+            categoryId: payload.categoryId,
+            referrerDomain,
+            trafficSource,
+            utmSource: payload.utmSource,
+            utmMedium: payload.utmMedium,
+            utmCampaign: payload.utmCampaign,
+            deviceType,
+            country,
+            region,
+            metadata: (payload.metadata ?? undefined) as
+              | Prisma.InputJsonValue
+              | undefined,
+            createdAt: now,
+          },
+        });
 
-      await prisma.$executeRaw`
-        INSERT INTO "store_daily_metrics" (
-          "id",
-          "store_id",
-          "date",
-          "sessions",
-          "unique_visitors",
-          "page_views",
-          "product_views",
-          "cart_adds",
-          "whatsapp_clicks",
-          "checkout_starts",
-          "source_breakdown",
-          "device_breakdown",
-          "landing_pages",
-          "geo_breakdown",
-          "updated_at"
-        )
-        VALUES (
-          ${dailyId},
-          ${store.id},
-          ${utcDayStart}::date,
-          ${incSession},
-          ${incVisitor},
-          ${incPageView},
-          ${incProductView},
-          ${incCartAdd},
-          ${incWhatsapp},
-          ${incCheckout},
-          ${initialSourceBreakdown}::jsonb,
-          ${initialDeviceBreakdown}::jsonb,
-          ${initialLandingPages}::jsonb,
-          ${initialGeoBreakdown}::jsonb,
-          NOW()
-        )
-        ON CONFLICT ("store_id", "date") DO UPDATE SET
-          "sessions" = "store_daily_metrics"."sessions" + ${incSession},
-          "unique_visitors" = "store_daily_metrics"."unique_visitors" + ${incVisitor},
-          "page_views" = "store_daily_metrics"."page_views" + ${incPageView},
-          "product_views" = "store_daily_metrics"."product_views" + ${incProductView},
-          "cart_adds" = "store_daily_metrics"."cart_adds" + ${incCartAdd},
-          "whatsapp_clicks" = "store_daily_metrics"."whatsapp_clicks" + ${incWhatsapp},
-          "checkout_starts" = "store_daily_metrics"."checkout_starts" + ${incCheckout},
-          "source_breakdown" = jsonb_set(
-            COALESCE("store_daily_metrics"."source_breakdown", '{}'::jsonb),
-            ARRAY[${trafficSource}],
-            jsonb_build_object(
-              'sessions', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'sessions')::int, 0) + ${incSession},
-              'whatsappClicks', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'whatsappClicks')::int, 0) + ${incWhatsapp},
-              'checkoutStarts', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'checkoutStarts')::int, 0) + ${incCheckout}
-            ),
-            true
-          ),
-          "device_breakdown" = CASE
-            WHEN ${incSession} > 0 THEN jsonb_set(
-              COALESCE("store_daily_metrics"."device_breakdown", '{}'::jsonb),
-              ARRAY[${deviceType}],
-              to_jsonb(COALESCE(("store_daily_metrics"."device_breakdown" ->> ${deviceType})::int, 0) + ${incSession}),
-              true
-            )
-            ELSE "store_daily_metrics"."device_breakdown"
-          END,
-          "landing_pages" = CASE
-            WHEN ${incLandingPage} > 0 THEN jsonb_set(
-              COALESCE("store_daily_metrics"."landing_pages", '{}'::jsonb),
-              ARRAY[${payload.path}],
-              to_jsonb(COALESCE(("store_daily_metrics"."landing_pages" ->> ${payload.path})::int, 0) + ${incLandingPage}),
-              true
-            )
-            ELSE "store_daily_metrics"."landing_pages"
-          END,
-          "geo_breakdown" = CASE
-            WHEN ${incSession} > 0 AND ${geoKey} <> '' THEN jsonb_set(
-              COALESCE("store_daily_metrics"."geo_breakdown", '{}'::jsonb),
-              ARRAY[${geoKey}],
-              to_jsonb(COALESCE(("store_daily_metrics"."geo_breakdown" ->> ${geoKey})::int, 0) + ${incSession}),
-              true
-            )
-            ELSE "store_daily_metrics"."geo_breakdown"
-          END,
-          "updated_at" = NOW()
-      `;
+        // Order-link markers only feed channel attribution; never the funnel.
+        if (isOrderLinkMarker) return;
 
-      if (
-        verifiedProductId &&
-        (incProductView > 0 || incCartAdd > 0 || incWhatsapp > 0)
-      ) {
-        const productDailyId = crypto.randomUUID();
-        await prisma.$executeRaw`
-          INSERT INTO "store_product_daily_metrics" (
+        const incSession = isNewSession ? 1 : 0;
+        const incVisitor = isNewVisitor ? 1 : 0;
+        const incPageView = payload.eventType === "PAGE_VIEW" ? 1 : 0;
+        const incProductView = payload.eventType === "PRODUCT_VIEW" ? 1 : 0;
+        const incCartAdd = payload.eventType === "ADD_TO_CART" ? 1 : 0;
+        const incWhatsapp = payload.eventType === "WHATSAPP_CLICK" ? 1 : 0;
+        const incCheckout = payload.eventType === "CHECKOUT_START" ? 1 : 0;
+        const incLandingPage =
+          isNewSession && payload.eventType === "PAGE_VIEW" ? 1 : 0;
+        const geoKey = country ? (region ? `${country}:${region}` : country) : "";
+
+        const dailyId = crypto.randomUUID();
+        const initialSourceBreakdown = JSON.stringify({
+          [trafficSource]: {
+            sessions: incSession,
+            whatsappClicks: incWhatsapp,
+            checkoutStarts: incCheckout,
+          },
+        });
+        const initialDeviceBreakdown = JSON.stringify(
+          incSession > 0 ? { [deviceType]: incSession } : {},
+        );
+        const initialLandingPages = JSON.stringify(
+          incLandingPage > 0 ? { [payload.path]: incLandingPage } : {},
+        );
+        const initialGeoBreakdown = JSON.stringify(
+          incSession > 0 && geoKey ? { [geoKey]: incSession } : {},
+        );
+
+        await tx.$executeRaw`
+          INSERT INTO "store_daily_metrics" (
             "id",
             "store_id",
-            "product_id",
             "date",
-            "views",
+            "sessions",
+            "unique_visitors",
+            "page_views",
+            "product_views",
             "cart_adds",
             "whatsapp_clicks",
+            "checkout_starts",
+            "source_breakdown",
+            "device_breakdown",
+            "landing_pages",
+            "geo_breakdown",
             "updated_at"
           )
           VALUES (
-            ${productDailyId},
+            ${dailyId},
             ${store.id},
-            ${verifiedProductId},
-            ${utcDayStart}::date,
+            ${dayKey}::date,
+            ${incSession},
+            ${incVisitor},
+            ${incPageView},
             ${incProductView},
             ${incCartAdd},
             ${incWhatsapp},
+            ${incCheckout},
+            ${initialSourceBreakdown}::jsonb,
+            ${initialDeviceBreakdown}::jsonb,
+            ${initialLandingPages}::jsonb,
+            ${initialGeoBreakdown}::jsonb,
             NOW()
           )
-          ON CONFLICT ("store_id", "product_id", "date") DO UPDATE SET
-            "views" = "store_product_daily_metrics"."views" + ${incProductView},
-            "cart_adds" = "store_product_daily_metrics"."cart_adds" + ${incCartAdd},
-            "whatsapp_clicks" = "store_product_daily_metrics"."whatsapp_clicks" + ${incWhatsapp},
+          ON CONFLICT ("store_id", "date") DO UPDATE SET
+            "sessions" = "store_daily_metrics"."sessions" + ${incSession},
+            "unique_visitors" = "store_daily_metrics"."unique_visitors" + ${incVisitor},
+            "page_views" = "store_daily_metrics"."page_views" + ${incPageView},
+            "product_views" = "store_daily_metrics"."product_views" + ${incProductView},
+            "cart_adds" = "store_daily_metrics"."cart_adds" + ${incCartAdd},
+            "whatsapp_clicks" = "store_daily_metrics"."whatsapp_clicks" + ${incWhatsapp},
+            "checkout_starts" = "store_daily_metrics"."checkout_starts" + ${incCheckout},
+            "source_breakdown" = jsonb_set(
+              COALESCE("store_daily_metrics"."source_breakdown", '{}'::jsonb),
+              ARRAY[${trafficSource}],
+              jsonb_build_object(
+                'sessions', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'sessions')::int, 0) + ${incSession},
+                'whatsappClicks', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'whatsappClicks')::int, 0) + ${incWhatsapp},
+                'checkoutStarts', COALESCE(("store_daily_metrics"."source_breakdown" -> ${trafficSource} ->> 'checkoutStarts')::int, 0) + ${incCheckout}
+              ),
+              true
+            ),
+            "device_breakdown" = CASE
+              WHEN ${incSession} > 0 THEN jsonb_set(
+                COALESCE("store_daily_metrics"."device_breakdown", '{}'::jsonb),
+                ARRAY[${deviceType}],
+                to_jsonb(COALESCE(("store_daily_metrics"."device_breakdown" ->> ${deviceType})::int, 0) + ${incSession}),
+                true
+              )
+              ELSE "store_daily_metrics"."device_breakdown"
+            END,
+            "landing_pages" = CASE
+              WHEN ${incLandingPage} > 0 THEN jsonb_set(
+                COALESCE("store_daily_metrics"."landing_pages", '{}'::jsonb),
+                ARRAY[${payload.path}],
+                to_jsonb(COALESCE(("store_daily_metrics"."landing_pages" ->> ${payload.path})::int, 0) + ${incLandingPage}),
+                true
+              )
+              ELSE "store_daily_metrics"."landing_pages"
+            END,
+            "geo_breakdown" = CASE
+              WHEN ${incSession} > 0 AND ${geoKey} <> '' THEN jsonb_set(
+                COALESCE("store_daily_metrics"."geo_breakdown", '{}'::jsonb),
+                ARRAY[${geoKey}],
+                to_jsonb(COALESCE(("store_daily_metrics"."geo_breakdown" ->> ${geoKey})::int, 0) + ${incSession}),
+                true
+              )
+              ELSE "store_daily_metrics"."geo_breakdown"
+            END,
             "updated_at" = NOW()
         `;
-      }
+
+        if (
+          verifiedProductId &&
+          (incProductView > 0 || incCartAdd > 0 || incWhatsapp > 0)
+        ) {
+          const productDailyId = crypto.randomUUID();
+          await tx.$executeRaw`
+            INSERT INTO "store_product_daily_metrics" (
+              "id",
+              "store_id",
+              "product_id",
+              "date",
+              "views",
+              "cart_adds",
+              "whatsapp_clicks",
+              "updated_at"
+            )
+            VALUES (
+              ${productDailyId},
+              ${store.id},
+              ${verifiedProductId},
+              ${dayKey}::date,
+              ${incProductView},
+              ${incCartAdd},
+              ${incWhatsapp},
+              NOW()
+            )
+            ON CONFLICT ("store_id", "product_id", "date") DO UPDATE SET
+              "views" = "store_product_daily_metrics"."views" + ${incProductView},
+              "cart_adds" = "store_product_daily_metrics"."cart_adds" + ${incCartAdd},
+              "whatsapp_clicks" = "store_product_daily_metrics"."whatsapp_clicks" + ${incWhatsapp},
+              "updated_at" = NOW()
+          `;
+        }
+      }, { timeout: 10_000 });
     } catch (error) {
       console.error("[analytics/collect] background persist failed:", error);
     }

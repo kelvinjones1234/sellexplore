@@ -13,14 +13,20 @@ import {
 
 export const SUBSCRIPTION_HREF = "/dashboard/subscription";
 
-type ProductSort = "revenue" | "unitsSold" | "views" | "conversionRate";
+type ProductSort = "revenue" | "views" | "whatsappClicks" | "attention";
 
 const PRODUCT_SORTS: { key: ProductSort; label: string }[] = [
   { key: "revenue", label: "Revenue" },
-  { key: "unitsSold", label: "Units sold" },
   { key: "views", label: "Views" },
-  { key: "conversionRate", label: "Conversion" },
+  { key: "whatsappClicks", label: "WhatsApp clicks" },
+  { key: "attention", label: "Needs attention" },
 ];
+
+const CHANNEL_COLORS = ["#BC5633", "#332f2d", "#6e6a68", "#9a9694", "#c4c0bd", "#dedad7"];
+
+function attentionScore(p: AnalyticsProductRow): number {
+  return p.opportunityFlag ? 1_000_000 + p.views : 0;
+}
 
 export function formatNaira(value: number): string {
   return `₦${Math.round(value).toLocaleString("en-NG")}`;
@@ -44,7 +50,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="dash-card p-4 md:p-5 space-y-4">
+    <section className="dash-card shadow-none p-4 md:p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="dash-section-title">{title}</h2>
         {action}
@@ -56,7 +62,7 @@ function Panel({
 
 export function LockedPanel({ title, body }: { title: string; body: string }) {
   return (
-    <div className="dash-card p-4 flex gap-3 items-start">
+    <div className="dash-card shadow-none p-4 flex gap-3 items-start">
       <span className="w-9 h-9 rounded-[12px] border border-[var(--dash-border-strong)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] shrink-0">
         <LockIcon className="w-4 h-4" strokeWidth={1.75} />
       </span>
@@ -78,21 +84,40 @@ export function LockedPanel({ title, body }: { title: string; body: string }) {
 export function KpiCard({
   label,
   value,
+  exactValue,
   kpi,
   showChange,
 }: {
   label: string;
   value: string;
+  exactValue?: string;
   kpi: AnalyticsKpiValue;
   showChange: boolean;
 }) {
+  const [revealed, setRevealed] = useState(false);
+  const canInspectExact = Boolean(exactValue && exactValue !== value);
+  const displayValue = canInspectExact && revealed ? exactValue : value;
   const hasChange = showChange && kpi.changePercent !== null;
   const up = (kpi.changePercent ?? 0) >= 0;
-  return (
-    <div className="dash-card p-3 sm:p-4 space-y-1.5 min-w-0">
-      <p className="dash-caption truncate">{label}</p>
-      <p className="dash-metric text-[18px] sm:text-[22px] font-semibold text-[var(--dash-ink)] truncate">
-        {value}
+
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <p className="dash-caption truncate">{label}</p>
+        {canInspectExact && (
+          <span className="dash-caption shrink-0 text-[var(--dash-ink-muted)]">
+            {revealed ? "Exact" : "Tap"}
+          </span>
+        )}
+      </div>
+      <p
+        className={`dash-metric font-semibold text-[var(--dash-ink)] ${
+          revealed
+            ? "text-[15px] sm:text-[18px] break-words"
+            : "text-[18px] sm:text-[22px] truncate"
+        }`}
+      >
+        {displayValue}
       </p>
       {hasChange && (
         <p
@@ -104,6 +129,26 @@ export function KpiCard({
           {(kpi.changePercent ?? 0).toFixed(1)}% vs prev.
         </p>
       )}
+    </>
+  );
+
+  if (canInspectExact) {
+    return (
+      <button
+        type="button"
+        onClick={() => setRevealed((prev) => !prev)}
+        aria-pressed={revealed}
+        aria-label={`${label}: ${revealed ? exactValue : `${value}. Tap to reveal ${exactValue}`}`}
+        className="dash-card shadow-none p-3 sm:p-4 space-y-1.5 min-w-0 w-full min-h-[44px] text-left cursor-pointer hover:border-[var(--dash-border-strong)] active:scale-[0.96] transition-[transform,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div className="dash-card shadow-none p-3 sm:p-4 space-y-1.5 min-w-0">
+      {content}
     </div>
   );
 }
@@ -143,9 +188,11 @@ export function FunnelPanel({
               />
             </div>
             {stage.conversionFromPrevious !== null && (
-              <p className="dash-caption tabular-nums">
-                {formatPercent(stage.conversionFromPrevious)} carried on from the
-                previous step
+              <p className="dash-caption tabular-nums flex items-center gap-2">
+                <span className="inline-flex rounded-full bg-[var(--dash-surface-inset)] px-2 py-0.5 text-[var(--dash-ink-secondary)]">
+                  −{formatPercent(Math.max(0, 100 - stage.conversionFromPrevious))} drop-off
+                </span>
+                <span>{formatPercent(stage.conversionFromPrevious)} continue</span>
               </p>
             )}
           </li>
@@ -165,31 +212,59 @@ export function TrafficPanel({
       {data.channels.length === 0 ? (
         <p className="dash-body-sm">No visits in this period yet.</p>
       ) : (
-        <ul className="divide-y divide-[var(--dash-border)]">
-          {data.channels.map((channel) => (
-            <li key={channel.source} className="py-3 space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="dash-item-title truncate">{channel.label}</p>
-                <p className="dash-caption tabular-nums shrink-0">
-                  {formatInt(channel.sessions)} visits ·{" "}
-                  {formatPercent(channel.sharePercent)}
+        <>
+          <div
+            className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]"
+            role="img"
+            aria-label="Share of visits by channel"
+          >
+            {data.channels.map((channel, i) => (
+              <div
+                key={channel.source}
+                className="h-full"
+                style={{
+                  width: `${Math.max(0, Math.min(100, channel.sharePercent))}%`,
+                  backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length],
+                }}
+              />
+            ))}
+          </div>
+          <ul className="divide-y divide-[var(--dash-border)]">
+            {data.channels.map((channel, i) => (
+              <li key={channel.source} className="py-3 space-y-1">
+                <div className="flex items-center justify-between gap-3 min-w-0">
+                  <p className="dash-item-title truncate flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }}
+                    />
+                    <span className="truncate">{channel.label}</span>
+                  </p>
+                  <p className="dash-caption tabular-nums shrink-0">
+                    {formatInt(channel.sessions)} visits · {formatPercent(channel.sharePercent)}
+                  </p>
+                </div>
+                <p className="dash-caption tabular-nums pl-4">
+                  {formatInt(channel.whatsappClicks)} WhatsApp · {formatInt(channel.orders)} orders ·{" "}
+                  {formatPercent(channel.conversionRate)} conv.
                 </p>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-[var(--dash-surface-inset)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--dash-ink-secondary)]"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, channel.sharePercent))}%`,
-                  }}
-                />
-              </div>
-              <p className="dash-caption tabular-nums">
-                {formatInt(channel.orders)} orders · {formatPercent(channel.conversionRate)}{" "}
-                conversion
-              </p>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+          {data.campaigns.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <p className="dash-caption">Top campaigns</p>
+              {data.campaigns.slice(0, 5).map((c) => (
+                <div key={`${c.source}:${c.campaign}`} className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="dash-body-sm truncate">{c.campaign}</span>
+                  <span className="dash-caption tabular-nums shrink-0">
+                    {formatInt(c.sessions)} visits · {formatInt(c.whatsappClicks)} WA
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </Panel>
   );
@@ -198,9 +273,18 @@ export function TrafficPanel({
 export function AudiencePanel({ data }: { data: VendorAnalyticsPayload["audience"] }) {
   return (
     <Panel title="Audience">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="space-y-2">
           <p className="dash-caption">Devices</p>
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]" role="img" aria-label="Device split">
+            {data.devices.map((d, i) => (
+              <div
+                key={d.device}
+                className="h-full"
+                style={{ width: `${Math.max(0, Math.min(100, d.sharePercent))}%`, backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }}
+              />
+            ))}
+          </div>
           {data.devices.map((d) => (
             <div key={d.device} className="flex items-center justify-between gap-2">
               <span className="dash-body-sm">{d.label}</span>
@@ -216,6 +300,19 @@ export function AudiencePanel({ data }: { data: VendorAnalyticsPayload["audience
               <span className="dash-caption tabular-nums shrink-0">{formatInt(p.sessions)}</span>
             </div>
           ))}
+        </div>
+        <div className="space-y-2 min-w-0">
+          <p className="dash-caption">Top regions</p>
+          {data.topRegions.length === 0 ? (
+            <p className="dash-body-sm">No location data yet.</p>
+          ) : (
+            data.topRegions.slice(0, 5).map((r) => (
+              <div key={r.label} className="flex items-center justify-between gap-2 min-w-0">
+                <span className="dash-body-sm truncate">{r.label}</span>
+                <span className="dash-caption tabular-nums shrink-0">{formatInt(r.sessions)}</span>
+              </div>
+            ))
+          )}
         </div>
         <div className="space-y-2 min-w-0">
           <p className="dash-caption">Buyers</p>
@@ -249,7 +346,12 @@ export function ProductsPanel({
 }) {
   const [sort, setSort] = useState<ProductSort>("revenue");
   const sorted = useMemo(
-    () => [...items].sort((a, b) => b[sort] - a[sort]),
+    () =>
+      [...items].sort((a, b) =>
+        sort === "attention"
+          ? attentionScore(b) - attentionScore(a)
+          : b[sort] - a[sort],
+      ),
     [items, sort],
   );
   const showFlags = !locked.has("opportunity_flags");
@@ -302,27 +404,36 @@ export function ProductsPanel({
             key={p.productId}
             className="rounded-[14px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] p-3 space-y-2"
           >
-            <div className="flex items-start justify-between gap-2">
-              <p className="dash-item-title min-w-0 truncate">{p.name}</p>
-              {showFlags && p.opportunityFlag && (
-                <span className="dash-caption shrink-0 rounded-full border border-[var(--dash-border-strong)] px-2 py-0.5">
-                  {getOpportunityFlagMeta(p.opportunityFlag).label}
-                </span>
+            <div className="flex items-center gap-3 min-w-0">
+              {p.imageUrl ? (
+                <img src={p.imageUrl} alt="" className="w-10 h-10 rounded-[10px] object-cover shrink-0 border border-[var(--dash-border)]" />
+              ) : (
+                <span className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-inset)] shrink-0" />
               )}
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="dash-item-title truncate">{p.name}</p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="dash-body-sm font-medium tabular-nums">{formatNaira(p.revenue)}</span>
+                  {showFlags && p.opportunityFlag && (
+                    <span className="dash-caption shrink-0 rounded-full bg-[var(--dash-ink)] text-[var(--dash-surface)] px-2 py-0.5">
+                      {getOpportunityFlagMeta(p.opportunityFlag).label}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 tabular-nums">
-              <div>
-                <p className="dash-caption">Revenue</p>
-                <p className="dash-body-sm font-medium">{formatNaira(p.revenue)}</p>
-              </div>
-              <div>
-                <p className="dash-caption">Sold</p>
-                <p className="dash-body-sm font-medium">{formatInt(p.unitsSold)}</p>
-              </div>
-              <div>
-                <p className="dash-caption">Conv.</p>
-                <p className="dash-body-sm font-medium">{formatPercent(p.conversionRate)}</p>
-              </div>
+            <div className="grid grid-cols-4 gap-2 tabular-nums border-t border-[var(--dash-border)] pt-2">
+              {[
+                ["Views", p.views],
+                ["Cart", p.cartAdds],
+                ["WA", p.whatsappClicks],
+                ["Orders", p.unitsSold],
+              ].map(([label, value]) => (
+                <div key={label as string} className="min-w-0">
+                  <p className="dash-caption">{label}</p>
+                  <p className="dash-body-sm font-medium">{formatInt(value as number)}</p>
+                </div>
+              ))}
             </div>
           </li>
         ))}
@@ -335,6 +446,8 @@ export function ProductsPanel({
             <tr className="dash-caption border-b border-[var(--dash-border)]">
               <th scope="col" className="py-2 pr-3 font-medium">Product</th>
               <th scope="col" className="py-2 px-3 font-medium text-right">Views</th>
+              <th scope="col" className="py-2 px-3 font-medium text-right">Cart</th>
+              <th scope="col" className="py-2 px-3 font-medium text-right">WA</th>
               <th scope="col" className="py-2 px-3 font-medium text-right">Sold</th>
               <th scope="col" className="py-2 px-3 font-medium text-right">Revenue</th>
               <th scope="col" className="py-2 px-3 font-medium text-right">Conv.</th>
@@ -346,6 +459,8 @@ export function ProductsPanel({
               <tr key={p.productId} className="border-b border-[var(--dash-border)] last:border-0">
                 <td className="py-2.5 pr-3 text-[var(--dash-ink)] max-w-[260px] truncate">{p.name}</td>
                 <td className="py-2.5 px-3 text-right">{formatInt(p.views)}</td>
+                <td className="py-2.5 px-3 text-right">{formatInt(p.cartAdds)}</td>
+                <td className="py-2.5 px-3 text-right">{formatInt(p.whatsappClicks)}</td>
                 <td className="py-2.5 px-3 text-right">{formatInt(p.unitsSold)}</td>
                 <td className="py-2.5 px-3 text-right">{formatNaira(p.revenue)}</td>
                 <td className="py-2.5 px-3 text-right">{formatPercent(p.conversionRate)}</td>
@@ -369,5 +484,39 @@ export function ProductsPanel({
         </p>
       )}
     </Panel>
+  );
+}
+
+export function EmptyStoreCard({ storeUrl }: { storeUrl: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="dash-card shadow-none p-4 space-y-3">
+      <div className="space-y-1">
+        <h2 className="dash-item-title">No visits yet</h2>
+        <p className="dash-body-sm">
+          Share your store link on WhatsApp, Instagram or TikTok. Visits, chats and orders will show up here.
+        </p>
+      </div>
+      <div className="flex items-center gap-2 min-w-0">
+        <p className="dash-body-sm truncate min-w-0 flex-1 rounded-full border border-[var(--dash-border-strong)] px-3 py-2.5">
+          {storeUrl}
+        </p>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(storeUrl);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1800);
+            } catch {
+              /* clipboard unavailable */
+            }
+          }}
+          className="dash-btn-primary shadow-none min-h-[44px] px-4 shrink-0 active:scale-[0.96] transition-[transform,background-color] duration-150"
+        >
+          {copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
+    </div>
   );
 }

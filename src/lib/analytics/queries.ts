@@ -24,15 +24,18 @@ import {
   safeRate,
 } from "./aggregate";
 import { applyPlanGating, clampRangeForPlan } from "./gating";
+import { fetchRecoveryOrders } from "./recovery";
 import {
+  ANALYTICS_TIMEZONE,
   DAY_MS,
   bucketKeyFor,
   enumerateBuckets,
   formatBucketLabel,
+  getRollupDateRange,
   isWithinRawRetention,
   normalizeRangePreset,
   resolveAnalyticsRange,
-  startOfUtcDay,
+  rollupDateKey,
   type AnalyticsRangeInput,
   type ResolvedAnalyticsRange,
 } from "./range";
@@ -109,10 +112,7 @@ function storeHasProAnalytics(store: StorePlanRow): boolean {
 }
 
 function rollupDayWindow(from: Date, to: Date) {
-  return {
-    gte: startOfUtcDay(from),
-    lte: startOfUtcDay(new Date(Math.max(from.getTime(), to.getTime() - 1))),
-  };
+  return getRollupDateRange(from, to);
 }
 
 async function fetchOrderBuckets(
@@ -122,9 +122,12 @@ async function fetchOrderBuckets(
   granularity: "hour" | "day",
 ): Promise<OrderBucketRow[]> {
   const unit = granularity === "hour" ? "hour" : "day";
+  // `orders.createdAt` is `TIMESTAMP(3)` (UTC without tz); shift to Lagos wall
+  // clock before truncating so 23:30 WAT stays in the same day, then convert
+  // back to timestamptz so `pg` always parses the bucket instant accurately.
   return prisma.$queryRaw<OrderBucketRow[]>`
     SELECT
-      date_trunc(${unit}, o."createdAt") AS bucket,
+      (date_trunc(${unit}, o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${ANALYTICS_TIMEZONE}) AT TIME ZONE ${ANALYTICS_TIMEZONE}) AS bucket,
       COUNT(*)::int AS orders,
       COALESCE(SUM(o."total"), 0)::float8 AS gross,
       COALESCE(SUM(
@@ -147,7 +150,7 @@ async function fetchHourlyTraffic(
 ): Promise<Array<{ bucket: Date; sessions: number; whatsapp: number }>> {
   return prisma.$queryRaw`
     SELECT
-      date_trunc('hour', e."created_at") AS bucket,
+      (date_trunc('hour', e."created_at" AT TIME ZONE 'UTC' AT TIME ZONE ${ANALYTICS_TIMEZONE}) AT TIME ZONE ${ANALYTICS_TIMEZONE}) AS bucket,
       COUNT(DISTINCT e."session_id")::int AS sessions,
       COUNT(*) FILTER (WHERE e."event_type" = 'WHATSAPP_CLICK')::int AS whatsapp
     FROM "store_analytics_events" e
@@ -170,18 +173,45 @@ function sumOrderBuckets(rows: OrderBucketRow[]) {
   );
 }
 
+/**
+ * Daily rollup rows for a window. Fetched exactly once per window and shared
+ * by the series, the KPI totals and the source/device/landing/geo breakdowns
+ * (previously the same rows were queried twice). `withBreakdowns` is false for
+ * the comparison window, which only needs sessions and WhatsApp clicks.
+ */
+async function fetchRollupRows(
+  storeId: string,
+  from: Date,
+  to: Date,
+  withBreakdowns: boolean,
+) {
+  return prisma.storeDailyMetric.findMany({
+    where: { storeId, date: rollupDayWindow(from, to) },
+    select: {
+      date: true,
+      sessions: true,
+      whatsappClicks: true,
+      sourceBreakdown: withBreakdowns,
+      deviceBreakdown: withBreakdowns,
+      landingPages: withBreakdowns,
+      geoBreakdown: withBreakdowns,
+    },
+  });
+}
+
+type RollupRows = Awaited<ReturnType<typeof fetchRollupRows>>;
+
 async function buildSeries(
   storeId: string,
   from: Date,
   to: Date,
   granularity: "hour" | "day",
+  rollupsPromise: Promise<RollupRows>,
 ): Promise<{ series: AnalyticsSeriesPoint[]; totals: WindowTotals }> {
+  // Orders, rollups and (for "today") hourly traffic all run concurrently.
   const [orderRows, rollups, hourly] = await Promise.all([
     fetchOrderBuckets(storeId, from, to, granularity),
-    prisma.storeDailyMetric.findMany({
-      where: { storeId, date: rollupDayWindow(from, to) },
-      select: { date: true, sessions: true, whatsappClicks: true },
-    }),
+    rollupsPromise,
     granularity === "hour"
       ? fetchHourlyTraffic(storeId, from, to)
       : Promise.resolve([]),
@@ -218,7 +248,7 @@ async function buildSeries(
     }
   } else {
     for (const row of rollups) {
-      const point = points.get(bucketKeyFor(row.date, "day"));
+      const point = points.get(rollupDateKey(row.date));
       if (!point) continue;
       point.sessions += row.sessions;
       point.whatsappClicks += row.whatsappClicks;
@@ -244,10 +274,10 @@ function kpi(current: number, previous: number | null): AnalyticsKpiValue {
   };
 }
 
+/** Funnel traffic counts only; confirmed orders are merged in by the caller. */
 async function fetchFunnelCounts(
   storeId: string,
   range: ResolvedAnalyticsRange,
-  confirmedOrders: number,
 ) {
   if (isWithinRawRetention(range.from)) {
     const [row] = await prisma.$queryRaw<
@@ -273,7 +303,6 @@ async function fetchFunnelCounts(
         productViews: Number(row?.product_views ?? 0),
         cartAdds: Number(row?.cart_adds ?? 0),
         whatsappAndCheckout: Number(row?.intent ?? 0),
-        confirmedOrders,
       },
     };
   }
@@ -297,7 +326,6 @@ async function fetchFunnelCounts(
       cartAdds: agg._sum.cartAdds ?? 0,
       whatsappAndCheckout:
         (agg._sum.whatsappClicks ?? 0) + (agg._sum.checkoutStarts ?? 0),
-      confirmedOrders,
     },
   };
 }
@@ -476,6 +504,15 @@ async function fetchBuyerSplit(storeId: string, from: Date, to: Date) {
   };
 }
 
+async function fetchLastEventAt(storeId: string): Promise<string | null> {
+  const row = await prisma.storeAnalyticsEvent.findFirst({
+    where: { storeId },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return row ? row.createdAt.toISOString() : null;
+}
+
 /**
  * Computes the full (ungated) payload. Pro-only sections are skipped when the
  * store lacks Pro analytics so Free stores don't pay for unused queries;
@@ -490,38 +527,57 @@ async function computeVendorAnalytics(
   const { effective, locked } = clampRangeForPlan(requested, hasPro);
   const range = resolveAnalyticsRange({ ...input, range: effective });
 
-  const [current, previous, rollups, products, customers] = await Promise.all([
-    buildSeries(store.id, range.from, range.to, range.granularity),
-    hasPro
-      ? buildSeries(store.id, range.previousFrom, range.previousTo, range.granularity)
+  // One concurrent batch: every query below depends only on the resolved
+  // range, so nothing waits on a sibling. Pro-only queries are skipped on Free.
+  const currentRollups = fetchRollupRows(store.id, range.from, range.to, true);
+  const previousRollups = hasPro
+    ? fetchRollupRows(store.id, range.previousFrom, range.previousTo, false)
+    : null;
+
+  const [
+    current,
+    previous,
+    rollups,
+    products,
+    customers,
+    lastEventAt,
+    funnelData,
+    ordersBySource,
+    campaigns,
+    recovery,
+  ] = await Promise.all([
+    buildSeries(store.id, range.from, range.to, range.granularity, currentRollups),
+    previousRollups
+      ? buildSeries(
+          store.id,
+          range.previousFrom,
+          range.previousTo,
+          range.granularity,
+          previousRollups,
+        )
       : Promise.resolve(null),
-    prisma.storeDailyMetric.findMany({
-      where: { storeId: store.id, date: rollupDayWindow(range.from, range.to) },
-      select: {
-        sourceBreakdown: true,
-        deviceBreakdown: true,
-        landingPages: true,
-        geoBreakdown: true,
-      },
-    }),
+    currentRollups,
     fetchProductPerformance(store.id, range.from, range.to),
     fetchBuyerSplit(store.id, range.from, range.to),
+    fetchLastEventAt(store.id),
+    hasPro ? fetchFunnelCounts(store.id, range) : Promise.resolve(null),
+    hasPro ? fetchOrdersBySource(store.id, range.from, range.to) : Promise.resolve(null),
+    hasPro ? fetchCampaigns(store.id, range.from, range.to) : Promise.resolve(null),
+    hasPro
+      ? fetchRecoveryOrders({
+          storeId: store.id,
+          storeName: store.store_name,
+          storeSlug: store.slug,
+        })
+      : Promise.resolve(null),
   ]);
 
   const cur = current.totals;
   const prev = previous?.totals ?? null;
 
-  const [funnelData, ordersBySource, campaigns] = hasPro
-    ? await Promise.all([
-        fetchFunnelCounts(store.id, range, cur.orders),
-        fetchOrdersBySource(store.id, range.from, range.to),
-        fetchCampaigns(store.id, range.from, range.to),
-      ])
-    : [null, null, null];
-
   const funnel = funnelData
     ? {
-        ...computeFunnelStages(funnelData.counts),
+        ...computeFunnelStages({ ...funnelData.counts, confirmedOrders: cur.orders }),
         usesRollupFallback: funnelData.usesRollupFallback,
       }
     : null;
@@ -541,6 +597,7 @@ async function computeVendorAnalytics(
 
   return {
     generatedAt: new Date().toISOString(),
+    lastEventAt,
     store: {
       id: store.id,
       name: store.store_name,
@@ -580,6 +637,7 @@ async function computeVendorAnalytics(
     previousSeries: previous?.series ?? null,
     funnel,
     traffic,
+    recovery,
     products: {
       items: products,
       totalCount: products.length,
@@ -626,7 +684,7 @@ export async function getVendorAnalyticsForStore(
         await computeVendorAnalytics(store, { range: preset, from, to }, hasPro),
         hasPro,
       ),
-    ["vendor-analytics", "v1", store.id, preset, from, to, hasPro ? "pro" : "free"],
+    ["vendor-analytics", "v2", store.id, preset, from, to, hasPro ? "pro" : "free"],
     { tags: [vendorAnalyticsTag(store.id)], revalidate: 60 },
   );
   return cached();

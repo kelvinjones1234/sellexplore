@@ -95,7 +95,7 @@ const workspaceLinks: NavItem[] = [
 const settingsLinks: NavItem[] = [
   {
     href: "/dashboard/store-settings",
-    label: "Store settings",
+    label: "Settings",
     icon: SettingsIcon,
   },
   {

@@ -34,7 +34,7 @@ export default async function SellerAnalyticsPage({
     if (result.code === "NO_STORE") redirect("/onboarding");
     return (
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7">
-        <div className="dash-card p-4">
+        <div className="dash-card shadow-none p-4">
           <p className="dash-body">
             We could not load analytics right now. Refresh the page to try
             again.

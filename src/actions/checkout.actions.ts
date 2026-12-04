@@ -731,6 +731,10 @@ export async function retryOrderCheckoutAction(
       }),
     ]);
 
+    // Retry flips the payment back to "pending"; keep the recovery/ghost-buyer
+    // view in step with it.
+    invalidateVendorAnalytics(order.store.id, { source: "action" });
+
     return { success: true, checkoutUrl: session.checkoutUrl };
   } catch (error) {
     console.error("retryOrderCheckoutAction", error);

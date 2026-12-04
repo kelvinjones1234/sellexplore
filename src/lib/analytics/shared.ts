@@ -75,6 +75,7 @@ export const PRO_ANALYTICS_FEATURES = [
   "opportunity_flags",
   "full_product_table",
   "csv_export",
+  "unpaid_recovery",
 ] as const;
 
 export type AnalyticsFeatureKey = (typeof PRO_ANALYTICS_FEATURES)[number];
@@ -166,8 +167,30 @@ export interface AnalyticsRegionRow {
   sharePercent: number;
 }
 
+export interface AnalyticsRecoveryOrder {
+  orderId: string;
+  reference: string;
+  customerName: string;
+  customerPhone: string;
+  total: number;
+  paymentStatus: "pending" | "failed";
+  itemCount: number;
+  primaryItemName: string | null;
+  createdAt: string;
+  minutesUnpaid: number;
+  paymentUrl: string;
+  whatsappUrl: string;
+}
+
+export interface AnalyticsRecoveryPayload {
+  orders: AnalyticsRecoveryOrder[];
+  totalUnpaidAmount: number;
+  count: number;
+}
+
 export interface VendorAnalyticsPayload {
   generatedAt: string;
+  lastEventAt: string | null;
   store: {
     id: string;
     name: string;
@@ -210,6 +233,7 @@ export interface VendorAnalyticsPayload {
     campaigns: AnalyticsCampaignRow[];
     totalSessions: number;
   } | null;
+  recovery: AnalyticsRecoveryPayload | null;
   products: {
     items: AnalyticsProductRow[];
     totalCount: number;

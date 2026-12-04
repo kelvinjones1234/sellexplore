@@ -87,6 +87,7 @@ export function applyPlanGating(
     previousSeries: null,
     funnel: null,
     traffic: null,
+    recovery: null,
     products: {
       items: topItems,
       totalCount: payload.products.totalCount,

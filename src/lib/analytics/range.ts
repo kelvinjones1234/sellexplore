@@ -1,8 +1,12 @@
-// Pure date-range resolution for vendor analytics. All buckets are UTC so
-// they line up 1:1 with the StoreDailyMetric `date` rollups.
+// Pure date-range and bucket resolution for vendor analytics.
+// All buckets use fixed Africa/Lagos (WAT, UTC+01:00, no DST) so "Today",
+// late-night orders, and daily rollups match the vendor's local clock.
 
 import type { AnalyticsRangePreset } from "./shared";
 
+export const ANALYTICS_TIMEZONE = "Africa/Lagos";
+/** Nigeria is UTC+1 year-round with no DST. */
+export const ANALYTICS_UTC_OFFSET_MS = 3_600_000;
 export const DAY_MS = 86_400_000;
 export const RAW_EVENT_RETENTION_DAYS = 90;
 export const MAX_CUSTOM_RANGE_DAYS = 366;
@@ -15,7 +19,7 @@ export interface AnalyticsRangeInput {
 
 export interface ResolvedAnalyticsRange {
   preset: AnalyticsRangePreset;
-  /** Inclusive start. */
+  /** Inclusive start (real UTC instant of 00:00 Africa/Lagos). */
   from: Date;
   /** Exclusive end. */
   to: Date;
@@ -26,22 +30,78 @@ export interface ResolvedAnalyticsRange {
   dayCount: number;
 }
 
+export interface AnalyticsDayBucket {
+  /** YYYY-MM-DD in Africa/Lagos (visitor hash day, lock key day, rollup SQL date). */
+  dayKey: string;
+  /** UTC-midnight Date matching Prisma `@db.Date` for `dayKey`. */
+  rollupDate: Date;
+  /** Inclusive UTC instant of 00:00:00 Africa/Lagos for this day. */
+  dayStart: Date;
+  /** Exclusive UTC instant of the next day's 00:00:00 Africa/Lagos. */
+  nextDayStart: Date;
+}
+
 const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function startOfUtcDay(date: Date): Date {
+function shiftToAnalyticsWallClock(date: Date): Date {
+  return new Date(date.getTime() + ANALYTICS_UTC_OFFSET_MS);
+}
+
+export function startOfAnalyticsDay(date: Date): Date {
+  const shifted = shiftToAnalyticsWallClock(date);
   return new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+    Date.UTC(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth(),
+      shifted.getUTCDate(),
+    ) - ANALYTICS_UTC_OFFSET_MS,
   );
 }
 
-export function toUtcDayKey(date: Date): string {
+export function toAnalyticsDayKey(date: Date): string {
+  return shiftToAnalyticsWallClock(date).toISOString().slice(0, 10);
+}
+
+export function toAnalyticsHourKey(date: Date): string {
+  return shiftToAnalyticsWallClock(date).toISOString().slice(0, 13);
+}
+
+/**
+ * Shared Africa/Lagos calendar-day bucket used by both ingestion (`collect`)
+ * and dashboard queries (`rollupDate`, session day window, visitor hash).
+ */
+export function getAnalyticsDayBucket(date: Date): AnalyticsDayBucket {
+  const dayStart = startOfAnalyticsDay(date);
+  const dayKey = toAnalyticsDayKey(date);
+  return {
+    dayKey,
+    rollupDate: new Date(`${dayKey}T00:00:00.000Z`),
+    dayStart,
+    nextDayStart: new Date(dayStart.getTime() + DAY_MS),
+  };
+}
+
+/** Inclusive `@db.Date` filter bounds for `StoreDailyMetric` / `StoreProductDailyMetric`. */
+export function getRollupDateRange(from: Date, to: Date): { gte: Date; lte: Date } {
+  const endInstant = new Date(Math.max(from.getTime(), to.getTime() - 1));
+  return {
+    gte: getAnalyticsDayBucket(from).rollupDate,
+    lte: getAnalyticsDayBucket(endInstant).rollupDate,
+  };
+}
+
+/**
+ * Prisma returns PostgreSQL `DATE` (`@db.Date`) columns as UTC midnight of
+ * that calendar date; slice directly without applying the Lagos offset.
+ */
+export function rollupDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
 export function parseIsoDay(value: string | null | undefined): Date | null {
   if (!value || !ISO_DAY_RE.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime()) || toUtcDayKey(parsed) !== value) {
+  const parsed = new Date(`${value}T00:00:00.000+01:00`);
+  if (Number.isNaN(parsed.getTime()) || toAnalyticsDayKey(parsed) !== value) {
     return null;
   }
   return parsed;
@@ -66,21 +126,21 @@ function formatDayLabel(date: Date): string {
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
-    timeZone: "UTC",
+    timeZone: ANALYTICS_TIMEZONE,
   });
 }
 
 /**
- * Resolves a requested preset (or custom from/to) into concrete UTC windows
- * plus the equal-length previous period used for % deltas. Invalid custom
- * input falls back to 30 days.
+ * Resolves a requested preset (or custom from/to) into concrete Africa/Lagos
+ * windows plus the equal-length previous period used for % deltas. Invalid
+ * custom input falls back to 30 days.
  */
 export function resolveAnalyticsRange(
   input: AnalyticsRangeInput,
   now: Date = new Date(),
 ): ResolvedAnalyticsRange {
   const preset = normalizeRangePreset(input.range);
-  const todayStart = startOfUtcDay(now);
+  const todayStart = startOfAnalyticsDay(now);
   const tomorrowStart = new Date(todayStart.getTime() + DAY_MS);
 
   if (preset === "today") {
@@ -147,11 +207,11 @@ export function resolveAnalyticsRange(
 
 /** Returns true when raw events still cover the whole window. */
 export function isWithinRawRetention(from: Date, now: Date = new Date()): boolean {
-  const cutoff = startOfUtcDay(now).getTime() - RAW_EVENT_RETENTION_DAYS * DAY_MS;
+  const cutoff = startOfAnalyticsDay(now).getTime() - RAW_EVENT_RETENTION_DAYS * DAY_MS;
   return from.getTime() >= cutoff;
 }
 
-/** Enumerates bucket keys (UTC hour ISO or UTC day key) for a window. */
+/** Enumerates bucket keys (Africa/Lagos hour or day key) for a window. */
 export function enumerateBuckets(
   from: Date,
   to: Date,
@@ -159,22 +219,22 @@ export function enumerateBuckets(
 ): string[] {
   const keys: string[] = [];
   if (granularity === "hour") {
-    const start = startOfUtcDay(from).getTime();
+    const start = startOfAnalyticsDay(from).getTime();
     for (let h = 0; h < 24; h++) {
-      keys.push(new Date(start + h * 3_600_000).toISOString().slice(0, 13));
+      keys.push(toAnalyticsHourKey(new Date(start + h * 3_600_000)));
     }
     return keys;
   }
-  for (let t = startOfUtcDay(from).getTime(); t < to.getTime(); t += DAY_MS) {
-    keys.push(toUtcDayKey(new Date(t)));
+  for (let t = startOfAnalyticsDay(from).getTime(); t < to.getTime(); t += DAY_MS) {
+    keys.push(toAnalyticsDayKey(new Date(t)));
   }
   return keys;
 }
 
 export function bucketKeyFor(date: Date, granularity: "hour" | "day"): string {
   return granularity === "hour"
-    ? date.toISOString().slice(0, 13)
-    : toUtcDayKey(date);
+    ? toAnalyticsHourKey(date)
+    : toAnalyticsDayKey(date);
 }
 
 export function formatBucketLabel(

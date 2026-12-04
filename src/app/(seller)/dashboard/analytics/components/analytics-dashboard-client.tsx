@@ -1,16 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { LockIcon } from "@/src/components/icons";
-import type {
-  AnalyticsFeatureKey,
-  AnalyticsRangePreset,
-  VendorAnalyticsPayload,
+import { deriveNextBestActions } from "@/src/lib/analytics/insights";
+import { toAnalyticsDayKey } from "@/src/lib/analytics/range";
+import {
+  formatCompactCount,
+  formatCompactCurrencyNGN,
+  formatExactCurrencyNGN,
+  type AnalyticsFeatureKey,
+  type AnalyticsRangePreset,
+  type VendorAnalyticsPayload,
 } from "@/src/lib/analytics/shared";
+import { getStoreUrl } from "@/src/lib/site";
+import {
+  NextActionStrip,
+  RecoveryCard,
+  TrackingHealthHeader,
+} from "./analytics-insights";
 import AnalyticsTrendChart from "./analytics-trend-chart";
 import {
   AudiencePanel,
+  EmptyStoreCard,
   FunnelPanel,
   KpiCard,
   LockedPanel,
@@ -18,7 +30,7 @@ import {
   SUBSCRIPTION_HREF,
   TrafficPanel,
   formatInt,
-  formatNaira,
+  formatPercent,
 } from "./analytics-panels";
 
 const RANGE_PILLS: { key: AnalyticsRangePreset; label: string }[] = [
@@ -64,7 +76,7 @@ function CustomRangeSheet({
       <form
         method="get"
         action="/dashboard/analytics"
-        className="dash-card rounded-[20px] p-4 space-y-3 shadow-[var(--dash-shadow-card)]"
+        className="dash-card shadow-none border-[var(--dash-border-strong)] rounded-[20px] p-4 space-y-3"
       >
         <input type="hidden" name="range" value="custom" />
         <div className="flex items-center justify-between gap-3">
@@ -91,7 +103,7 @@ function CustomRangeSheet({
         </div>
         <button
           type="submit"
-          className="dash-btn-primary w-full min-h-[44px] active:scale-[0.96] transition-[transform,background-color] duration-150"
+          className="dash-btn-primary shadow-none w-full min-h-[44px] active:scale-[0.96] transition-[transform,background-color] duration-150"
         >
           Apply range
         </button>
@@ -111,8 +123,14 @@ export default function AnalyticsDashboardClient({
   const extendedLocked = locked.has("extended_ranges");
   const periodLocked = locked.has("period_comparison");
   const effective = data.range.effective;
-  const fromDay = data.range.from.slice(0, 10);
-  const toDay = data.range.to.slice(0, 10);
+  const fromDate = new Date(data.range.from);
+  const toDate = new Date(data.range.to);
+  const fromDay = toAnalyticsDayKey(fromDate);
+  const toDay = toAnalyticsDayKey(
+    new Date(Math.max(fromDate.getTime(), toDate.getTime() - 1)),
+  );
+  const storeUrl = getStoreUrl(data.store.slug);
+  const actions = useMemo(() => deriveNextBestActions(data), [data]);
 
   const exportHref =
     `/api/seller/analytics/export?range=${encodeURIComponent(effective)}` +
@@ -122,6 +140,13 @@ export default function AnalyticsDashboardClient({
 
   return (
     <div className="space-y-4 md:space-y-5">
+      <TrackingHealthHeader
+        storeUrl={storeUrl}
+        lastEventAt={data.lastEventAt}
+        generatedAt={data.generatedAt}
+        hasTraffic={kpis.sessions.value > 0 || kpis.orders.value > 0}
+      />
+
       {/* Range rail: scrolls inside itself so the page never scrolls sideways. */}
       <div className="space-y-2">
         <nav aria-label="Date range" className="flex gap-2 overflow-x-auto max-w-full pb-0.5">
@@ -173,14 +198,61 @@ export default function AnalyticsDashboardClient({
       </div>
 
       {/* KPI strip: 2×2 on mobile, one row on wide screens. */}
-      <section aria-label="Key figures" className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3">
-        <KpiCard label="Total sales" value={formatNaira(kpis.totalSales.value)} kpi={kpis.totalSales} showChange={!periodLocked} />
-        <KpiCard label="Orders" value={formatInt(kpis.orders.value)} kpi={kpis.orders} showChange={!periodLocked} />
-        <KpiCard label="Visits" value={formatInt(kpis.sessions.value)} kpi={kpis.sessions} showChange={!periodLocked} />
-        <KpiCard label="Avg. order" value={formatNaira(kpis.averageOrderValue.value)} kpi={kpis.averageOrderValue} showChange={!periodLocked} />
+      <section aria-label="Key figures" className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+        <KpiCard
+          label="Total sales"
+          value={formatCompactCurrencyNGN(kpis.totalSales.value)}
+          exactValue={formatExactCurrencyNGN(kpis.totalSales.value)}
+          kpi={kpis.totalSales}
+          showChange={!periodLocked}
+        />
+        <KpiCard
+          label="Orders"
+          value={formatCompactCount(kpis.orders.value)}
+          exactValue={formatInt(kpis.orders.value)}
+          kpi={kpis.orders}
+          showChange={!periodLocked}
+        />
+        <KpiCard
+          label="Visits"
+          value={formatCompactCount(kpis.sessions.value)}
+          exactValue={formatInt(kpis.sessions.value)}
+          kpi={kpis.sessions}
+          showChange={!periodLocked}
+        />
+        <KpiCard
+          label="WhatsApp clicks"
+          value={formatCompactCount(kpis.whatsappClicks.value)}
+          exactValue={formatInt(kpis.whatsappClicks.value)}
+          kpi={kpis.whatsappClicks}
+          showChange={!periodLocked}
+        />
+        <KpiCard label="Visit → order" value={formatPercent(kpis.orderConversionRate.value)} kpi={kpis.orderConversionRate} showChange={!periodLocked} />
+        <KpiCard
+          label="Avg. order"
+          value={formatCompactCurrencyNGN(kpis.averageOrderValue.value)}
+          exactValue={formatExactCurrencyNGN(kpis.averageOrderValue.value)}
+          kpi={kpis.averageOrderValue}
+          showChange={!periodLocked}
+        />
       </section>
 
-      <section className="dash-card p-4 md:p-5 space-y-4">
+      <NextActionStrip actions={actions} />
+
+      {data.kpis.sessions.value === 0 && data.kpis.orders.value === 0 && (
+        <EmptyStoreCard storeUrl={storeUrl} />
+      )}
+
+      {data.recovery && !locked.has("unpaid_recovery") ? (
+        <RecoveryCard data={data.recovery} />
+      ) : (
+        <LockedPanel
+          title="Recover unpaid orders"
+          body="Follow up on unpaid or failed online checkouts with one-tap WhatsApp payment links."
+        />
+      )}
+
+      <section className="dash-card shadow-none p-4 md:p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="dash-section-title">Trend</h2>
           <span className="dash-caption">{data.range.label}</span>

@@ -180,7 +180,7 @@ export default function ElementsPanel({
                       key={node.id}
                       className={`min-h-[42px] flex items-center gap-2 px-2.5 py-2 rounded-[9px] border transition-colors duration-150 ${
                         isSelected
-                          ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                          ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                           : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)]"
                       }`}
                     >
@@ -280,7 +280,7 @@ export default function ElementsPanel({
                       }}
                       className={`w-full min-h-[42px] px-2.5 py-2 rounded-[9px] border text-left transition-colors duration-150 cursor-pointer ${
                         isSelected
-                          ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                          ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                           : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)]"
                       }`}
                     >

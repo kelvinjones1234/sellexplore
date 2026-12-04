@@ -194,7 +194,7 @@ const BrandSettings = () => {
                 onClick={() => updateGlobalBrand("borderRadius", preset.value)}
                 className={`px-2 py-2 lg:py-1.5 rounded-[8px] border text-center transition-colors cursor-pointer active:scale-[0.96] ${
                   active
-                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                     : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >

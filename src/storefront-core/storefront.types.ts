@@ -40,6 +40,7 @@ export interface UIProduct {
 export interface UICategory {
   id: string;
   name: string;
+  description?: string | null;
   image: string | null;
   slug: string;
 }

@@ -48,12 +48,13 @@ const DetailModal: React.FC<DetailModalProps> = ({
     ? Number(product.discount_price)
     : null;
 
-  const effectivePrice = discountPrice ?? price;
+  const hasDiscount =
+    price > 0 && discountPrice !== null && discountPrice < price;
+  const effectivePrice = hasDiscount ? discountPrice : price;
 
-  const discountPercent =
-    price > 0 && discountPrice !== null && discountPrice < price
-      ? Math.round(((price - discountPrice) / price) * 100)
-      : null;
+  const discountPercent = hasDiscount
+    ? Math.round(((price - discountPrice) / price) * 100)
+    : null;
 
   const hasOptions = product.options.length > 0;
 
@@ -127,11 +128,14 @@ const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-[var(--color-bg-primary)] z-[999] flex flex-col">
+    <div
+      className="fixed inset-0 bg-[var(--brand-bg,var(--color-bg-primary,#ffffff))] z-[999] flex flex-col"
+      style={{ fontFamily: "var(--font-body, inherit)" }}
+    >
       {/* Header */}
-      <div className="flex-shrink-0 sticky top-0 bg-[var(--color-bg)]/80 backdrop-blur-md border-b border-[var(--color-border-strong)]">
-        <div className="flex items-center justify-between p-6 max-w-[1200px] mx-auto">
-          <span className="text-sm font-semibold text-[var(--color-text-secondary)]">
+      <div className="flex-shrink-0 sticky top-0 bg-[var(--brand-bg,var(--color-bg-primary,#ffffff))]/90 backdrop-blur-md border-b border-[#e5e7eb]">
+        <div className="flex items-center justify-between px-4 sm:px-8 py-4 max-w-[var(--layout-frame-width,1168px)] mx-auto">
+          <span className="text-sm font-semibold text-[var(--brand-text,var(--color-text-primary,#1f2937))]">
             Quick View
           </span>
           <div className="flex items-center gap-2">
@@ -139,18 +143,19 @@ const DetailModal: React.FC<DetailModalProps> = ({
               <Link
                 href={resolveHref(buildProductPath(product.slug))}
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[var(--color-border-strong)] text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[#d1d5db] bg-[#f8fbfd] text-xs font-medium text-[#1f2937] hover:bg-[#f1f5f9] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
               >
                 <span>View full page</span>
                 <ArrowUpRightIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
               </Link>
             )}
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="p-1 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)] transition"
+              className="p-1.5 rounded-full hover:bg-[#f1f5f9] border border-[#d1d5db] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
             >
-              <XIcon className="w-5 h-5 text-[var(--color-text-secondary)]" />
+              <XIcon className="w-4 h-4 text-[#4b5563]" />
             </button>
           </div>
         </div>
@@ -158,29 +163,31 @@ const DetailModal: React.FC<DetailModalProps> = ({
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto w-full">
-        <div className="max-w-[1200px] mx-auto w-full flex flex-col lg:flex-row">
+        <div className="max-w-[var(--layout-frame-width,1168px)] mx-auto w-full px-4 sm:px-8 py-6 sm:py-10 flex flex-col lg:flex-row gap-8 lg:gap-12">
           {/* Left: Images */}
-          <div className="relative bg-[var(--color-bg)] p-6 flex-1 lg:w-1/2">
+          <div className="relative bg-[#f8fbfd] py-6 px-4 lg:px-6 rounded-[var(--radius-storefront,16px)] flex-1 lg:w-1/2 min-w-0">
             {images.length > 1 && (
               <>
                 <button
+                  type="button"
                   onClick={prevImage}
                   aria-label="Previous image"
-                  className="absolute left-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  <ChevronLeftIcon className="w-5 h-5" />
+                  <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
                 <button
+                  type="button"
                   onClick={nextImage}
                   aria-label="Next image"
-                  className="absolute right-6 top-1/2 -translate-y-1/2 z-10 bg-[var(--color-bg)] backdrop-blur-sm p-3 rounded-full shadow-lg transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  <ChevronRightIcon className="w-5 h-5" />
+                  <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
               </>
             )}
 
-            <div className="rounded-2xl overflow-hidden shadow-sm">
+            <div className="rounded-[var(--radius-storefront,16px)] overflow-hidden shadow-sm bg-[#f1f5f9] border border-[#e5e7eb]">
               <img
                 src={images[currentImageIndex]?.image || "/placeholder.png"}
                 alt={product.name}
@@ -189,15 +196,16 @@ const DetailModal: React.FC<DetailModalProps> = ({
             </div>
 
             {images.length > 1 && (
-              <div className="flex gap-2 mt-4 justify-start overflow-x-auto">
+              <div className="flex gap-2 mt-4 justify-start overflow-x-auto pb-2">
                 {images.map((img, index) => (
                   <button
                     key={index}
+                    type="button"
                     onClick={() => setCurrentImageIndex(index)}
-                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,opacity] duration-150 cursor-pointer shrink-0 ${
                       index === currentImageIndex
-                        ? "border-[var(--color-primary)]"
-                        : "border-[var(--color-border-default)]"
+                        ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
+                        : "border-[#e5e7eb] opacity-70 hover:opacity-100"
                     }`}
                   >
                     <img
@@ -212,21 +220,24 @@ const DetailModal: React.FC<DetailModalProps> = ({
           </div>
 
           {/* Right: Product Details */}
-          <div className="py-6 px-6 space-y-6 flex-1 lg:w-1/2">
-            <div className="space-y-1 lg:space-y-2 text-[var(--color-text)]">
-              <h1 className="text-lg font-semibold capitalize text-[var(--color-text-secondary)]">
+          <div className="py-2 lg:py-6 space-y-6 flex-1 lg:w-1/2 min-w-0 flex flex-col">
+            <div className="space-y-1 lg:space-y-2 text-[var(--brand-text,var(--color-text-primary,#1f2937))]">
+              <h1
+                className="text-2xl lg:text-3xl font-bold capitalize text-[var(--brand-text,var(--color-text-primary,#1f2937))] tracking-tight"
+                style={{ fontFamily: "var(--font-heading, inherit)" }}
+              >
                 {product.name}
               </h1>
-              <div className="flex items-center gap-3">
-                <span className="text-lg font-semibold text-[var(--color-brand-primary)]">
+              <div className="flex items-center gap-3 mt-2">
+                <span className="text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">
                   {formatNaira(effectivePrice)}
                 </span>
-                {discountPrice !== null && (
+                {hasDiscount && (
                   <>
-                    <span className="text-base text-[var(--color-text-secondary)] line-through">
+                    <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
                       {formatNaira(price)}
                     </span>
-                    <span className="bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] text-xs px-2 py-1 rounded-lg">
+                    <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider tabular-nums">
                       {discountPercent}% OFF
                     </span>
                   </>
@@ -234,87 +245,108 @@ const DetailModal: React.FC<DetailModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-4">
-              {product.colors && product.colors.length > 0 && (
-                <div className="text-sm font-medium text-[var(--color-text)]">
-                  Color - {product.colors.join(", ")}
-                </div>
-              )}
-              {product.length && (
-                <div className="text-sm font-medium text-[var(--color-text)]">
-                  Length - {product.length}
-                </div>
-              )}
-            </div>
+            {Boolean(product.colors?.length || product.length) && (
+              <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
+                {product.colors && product.colors.length > 0 && (
+                  <div className="text-sm font-medium text-[var(--brand-text,var(--color-text-primary,#1f2937))]">
+                    Color —{" "}
+                    <span className="text-[var(--color-text-secondary,#4b5563)]">
+                      {product.colors.join(", ")}
+                    </span>
+                  </div>
+                )}
+                {product.length && (
+                  <div className="text-sm font-medium text-[var(--brand-text,var(--color-text-primary,#1f2937))]">
+                    Length —{" "}
+                    <span className="text-[var(--color-text-secondary,#4b5563)]">
+                      {product.length}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
-            <div className="flex gap-3">
-              <span className="bg-green-100 text-green-800 text-xs font-medium px-3 py-1 rounded-full">
+            <div className="flex flex-wrap gap-3">
+              <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full tabular-nums">
                 {product.quantity ?? 0} IN STOCK
               </span>
-              <span className="bg-purple-100 text-purple-800 capitalize text-xs font-medium px-3 py-1 rounded-full">
+              <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full">
                 {product.category?.name || "Product"}
               </span>
             </div>
 
             {product.description && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+              <div className="space-y-2 pt-4">
+                <h3
+                  className="text-sm font-bold text-[var(--brand-text,var(--color-text-primary,#1f2937))] uppercase tracking-wider"
+                  style={{ fontFamily: "var(--font-heading, inherit)" }}
+                >
                   Description
                 </h3>
-                <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <p className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed">
                   {product.description}
                 </p>
               </div>
             )}
 
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[var(--color-text)]">
+            <div className="space-y-3 pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <h3
+                  className="text-sm font-bold text-[var(--brand-text,var(--color-text-primary,#1f2937))] uppercase tracking-wider"
+                  style={{ fontFamily: "var(--font-heading, inherit)" }}
+                >
                   Options
                 </h3>
-                <button
-                  onClick={openOptionModal}
-                  className="text-[var(--color-brand-primary)] text-xs font-medium hover:text-[var(--color-brand-hover)] transition"
-                >
-                  See Options →
-                </button>
+                {hasOptions && (
+                  <button
+                    type="button"
+                    onClick={openOptionModal}
+                    className="shrink-0 whitespace-nowrap text-[var(--color-brand-primary)] text-xs font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                  >
+                    See Options
+                  </button>
+                )}
               </div>
-              <div className="flex items-center justify-between p-4 border border-[var(--color-border-default)] rounded-xl">
+              <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-[var(--radius-storefront,12px)] cursor-default">
                 <div className="flex items-center gap-3">
                   <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
-                    <div className="bg-gray-300 rounded-sm"></div>
-                    <div className="bg-gray-400 rounded-sm"></div>
-                    <div className="bg-gray-500 rounded-sm"></div>
-                    <div className="bg-gray-600 rounded-sm"></div>
+                    <div className="bg-slate-300 rounded-sm" />
+                    <div className="bg-slate-400 rounded-sm" />
+                    <div className="bg-slate-500 rounded-sm" />
+                    <div className="bg-slate-600 rounded-sm" />
                   </div>
-                  <span className="text-sm font-medium text-[var(--color-text)]">
-                    Options
+                  <span className="text-sm font-semibold text-[#1f2937]">
+                    {hasOptions ? "Select Variant" : "No Options"}
                   </span>
                 </div>
-                <span className="text-xs text-[var(--color-text-secondary)]">
-                  {product.options.length} Options
-                </span>
+                {hasOptions && (
+                  <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                    {product.options.length} Available
+                  </span>
+                )}
               </div>
             </div>
 
             {/* Desktop Add to Cart */}
-            <div className="hidden lg:block pt-6">
+            <div className="hidden lg:block pt-8 mt-auto w-full">
               {totalQuantity > 0 && !hasOptions ? (
                 <div className="w-full flex justify-center">
-                  <div className="inline-flex items-center border border-[var(--color-border-strong)] rounded-full justify-center">
+                  <div className="inline-flex items-center border border-[#d1d5db] rounded-full justify-center">
                     <button
+                      type="button"
                       onClick={handleDecrement}
-                      className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
+                      className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-l-full transition-colors cursor-pointer"
                       aria-label="Decrease quantity"
                     >
                       <MinusIcon className="w-4 h-4" />
                     </button>
-                    <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
+                    <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold tabular-nums">
                       {totalQuantity}
                     </span>
                     <button
+                      type="button"
                       onClick={handleIncrement}
-                      className="p-3 text-[var(--color-text-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
+                      className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-r-full transition-colors cursor-pointer"
                       aria-label="Increase quantity"
                     >
                       <PlusIcon className="w-4 h-4" />
@@ -323,8 +355,9 @@ const DetailModal: React.FC<DetailModalProps> = ({
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={handleAddToCart}
-                  className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
+                  className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white py-4 rounded-[var(--radius-storefront,12px)] text-sm font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] duration-150 flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <ShoppingCartIcon className="w-5 h-5" />
                   {hasOptions ? "Select Options" : "Add To Cart"}
@@ -336,24 +369,26 @@ const DetailModal: React.FC<DetailModalProps> = ({
       </div>
 
       {/* Mobile Add to Cart */}
-      <div className="lg:hidden flex-shrink-0 border-t border-[var(--color-border-default)]">
-        <div className="p-6">
+      <div className="lg:hidden flex-shrink-0 border-t border-[#e5e7eb] bg-[var(--brand-bg,var(--color-bg-primary,#ffffff))]">
+        <div className="p-4 sm:p-6">
           {totalQuantity > 0 && !hasOptions ? (
             <div className="flex justify-center w-full">
-              <div className="flex items-center border border-[var(--color-brand-primary)] rounded-full justify-center">
+              <div className="flex items-center border border-[#d1d5db] rounded-full justify-center">
                 <button
+                  type="button"
                   onClick={handleDecrement}
-                  className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-l-full transition"
+                  className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-l-full transition-colors cursor-pointer"
                   aria-label="Decrease quantity"
                 >
                   <MinusIcon className="w-4 h-4" />
                 </button>
-                <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold">
+                <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold tabular-nums">
                   {totalQuantity}
                 </span>
                 <button
+                  type="button"
                   onClick={handleIncrement}
-                  className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-[var(--color-on-brand)] rounded-r-full transition"
+                  className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-r-full transition-colors cursor-pointer"
                   aria-label="Increase quantity"
                 >
                   <PlusIcon className="w-4 h-4" />
@@ -362,8 +397,9 @@ const DetailModal: React.FC<DetailModalProps> = ({
             </div>
           ) : (
             <button
+              type="button"
               onClick={handleAddToCart}
-              className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-[var(--color-on-brand)] py-4 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-3"
+              className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white py-4 rounded-[var(--radius-storefront,12px)] text-sm font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] duration-150 flex items-center justify-center gap-3 cursor-pointer"
             >
               <ShoppingCartIcon className="w-5 h-5" />
               {hasOptions ? "Select Options" : "Add To Cart"}

@@ -82,7 +82,7 @@ export default function OS2ThemeSettingsPanel({
                   onClick={() => applyOS2ThemePreset(preset)}
                   className={`w-full p-2.5 rounded-[10px] border text-left transition-colors flex items-center justify-between gap-2.5 active:scale-[0.99] cursor-pointer ${
                     isCurrent
-                      ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)]"
+                      ? "border-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)]"
                       : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)]"
                   }`}
                 >

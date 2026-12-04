@@ -451,7 +451,7 @@ export default function TextPanel({
                 onClick={() => selectTextNode(node.id)}
                 className={`w-full min-h-[44px] text-left px-2.5 py-2 rounded-[9px] border transition-colors duration-150 cursor-pointer disabled:opacity-50 ${
                   active
-                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                     : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-brand)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >

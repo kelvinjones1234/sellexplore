@@ -88,7 +88,7 @@ export default function PagesPanel({
                 onClick={() => handleSelectPage(page.id)}
                 className={`w-full flex items-center justify-between gap-2 p-2 rounded-[9px] border text-left transition-colors cursor-pointer ${
                   isActive
-                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                     : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
@@ -163,7 +163,7 @@ export default function PagesPanel({
                     key={page.pageKey}
                     className={`flex items-center gap-1.5 p-2 rounded-[9px] border transition-colors ${
                       isActive
-                        ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)]"
+                        ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                         : "border-[var(--dash-border)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
                     }`}
                   >

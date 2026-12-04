@@ -327,7 +327,7 @@ export default function OverlaySettingsControl({
                 }}
                 className={`h-9 lg:h-8 px-2 rounded-[8px] border text-[11px] flex items-center gap-2 text-left cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                   active
-                    ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold"
                     : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)] font-medium"
                 }`}
               >
@@ -433,7 +433,7 @@ export default function OverlaySettingsControl({
                     }
                     className={`h-6 rounded-[6px] border cursor-pointer active:scale-[0.96] transition-transform duration-150 ${
                       active
-                        ? "border-[var(--dash-brand)] ring-2 ring-[var(--dash-brand)]"
+                        ? "border-white ring-2 ring-[var(--dash-brand)]"
                         : "border-[var(--dash-border-strong)]"
                     }`}
                     style={{ backgroundColor: swatchVal }}

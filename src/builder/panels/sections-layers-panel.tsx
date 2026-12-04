@@ -197,7 +197,7 @@ export default function SectionsLayersPanel({
                 }}
                 className={`rounded-[10px] border transition-colors ${
                   dragTargetKey === rowDragKey
-                    ? "border-[var(--dash-brand)] ring-2 ring-[var(--dash-brand)] bg-[var(--dash-surface-subtle)]"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface-subtle)]"
                     : isSectionSelected
                       ? "border-[var(--dash-brand)] bg-[var(--dash-surface)]"
                       : "border-[var(--dash-border)] bg-[var(--dash-surface)]"

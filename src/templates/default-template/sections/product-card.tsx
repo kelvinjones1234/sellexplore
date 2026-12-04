@@ -180,7 +180,7 @@ const ProductCard = memo(function ProductCard({
       ) : productHref && !onOpenDetail ? (
         <Link
           href={productHref}
-          className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -200,7 +200,7 @@ const ProductCard = memo(function ProductCard({
         <button
           type="button"
           onClick={handleOpenDetail}
-          className="block w-full relative h-32 sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -230,7 +230,7 @@ const ProductCard = memo(function ProductCard({
         ) : productHref && !onOpenDetail ? (
           <Link
             href={productHref}
-            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
             title={norm.name}
           >
             {norm.name}
@@ -239,7 +239,7 @@ const ProductCard = memo(function ProductCard({
           <button
             type="button"
             onClick={handleOpenDetail}
-            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
             title={norm.name}
           >
             {norm.name}
@@ -288,7 +288,7 @@ const ProductCard = memo(function ProductCard({
                 className="text-[var(--color-on-brand,#ffffff)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
                 aria-label="Select options"
               >
-                <span className="inline font-medium">Select</span>
+                <span className="inline font-medium text-[10px]">Select</span>
                 <ShoppingCartIcon className="w-3 h-3" />
               </button>
             ) : (
@@ -298,7 +298,7 @@ const ProductCard = memo(function ProductCard({
                 className="text-[var(--color-on-brand,#ffffff)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
                 aria-label="Add to cart"
               >
-                <span className="inline font-medium">Add</span>
+                <span className="inline font-medium text-[10px]">Add</span>
                 <ShoppingCartIcon className="w-3 h-3" />
               </button>
             )

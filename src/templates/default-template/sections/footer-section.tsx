@@ -89,7 +89,6 @@ export function FooterSection({
       iconLabel: "Email Icon",
       textId: emailId,
       defaultText: email || "hello@yourstore.com",
-      value: email,
     },
     {
       iconId: phoneIconId,
@@ -97,7 +96,6 @@ export function FooterSection({
       iconLabel: "Phone Icon",
       textId: phoneId,
       defaultText: phone || "+234 800 000 0000",
-      value: phone,
     },
     {
       iconId: addressIconId,
@@ -105,7 +103,6 @@ export function FooterSection({
       iconLabel: "Location Icon",
       textId: addressId,
       defaultText: address || "Your store address",
-      value: address,
     },
   ];
 
@@ -217,7 +214,7 @@ export function FooterSection({
               <ul className="flex flex-col gap-3 text-sm text-[var(--color-text-secondary,#4b5563)]">
                 {contactItems.map((item) => {
                   const isHidden = Boolean(layout?.isHidden?.[item.textId]);
-                  if (!isDesignMode && (!item.value.trim() || isHidden)) {
+                  if (!isDesignMode && isHidden) {
                     return null;
                   }
                   return (

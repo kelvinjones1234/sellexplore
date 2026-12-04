@@ -196,7 +196,11 @@ export function CategoriesPageSection({
   const layout = canvasToLayoutShape(canvas);
 
   return (
-    <div className="@container w-full h-full min-h-screen bg-[var(--color-bg-primary)] pb-24 text-[var(--color-text-primary)]">
+    <div
+      className={`@container w-full h-full ${
+        isDesignMode ? "min-h-full" : "min-h-screen"
+      } bg-[var(--color-bg-primary)] pb-24 text-[var(--color-text-primary)]`}
+    >
       {/* Header / Hero Banner */}
       <div
         className={`relative w-full ${bannerHeight} overflow-hidden bg-[var(--color-bg-secondary)] flex items-center`}
@@ -417,6 +421,7 @@ export function MainCategorySection({
   ) {
     const firstCat = catalog.categories[0];
     catName = firstCat.name;
+    catDescription = firstCat.description ?? null;
     catImage = firstCat.image;
     const catProducts = catalog.products.filter((p) => p.categoryId === firstCat.id);
     gridProducts = (catProducts.length > 0 ? catProducts : catalog.products.slice(0, 5)).map(
@@ -469,7 +474,10 @@ export function MainCategorySection({
   void DESIGN_WIDTH;
 
   return (
-    <div className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] pt-[8rem] @container">
+    <div
+      className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] @container"
+      style={{ paddingTop: "calc(var(--navbar-height, 64px) + 4rem)" }}
+    >
       {/* Category header / banner */}
       <div className="relative w-full overflow-hidden">
         {activeImage && (
@@ -485,13 +493,16 @@ export function MainCategorySection({
           </div>
         )}
         <div
-          ref={heroContentRef}
-          className="relative z-20 max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-14 @sm:py-20"
+          className="relative z-20 w-full px-4 @md:px-8"
           style={{
             color: activeImage ? "#ffffff" : "var(--color-text-primary)",
             backgroundColor: activeImage ? undefined : "#f8fbfd",
           }}
         >
+          <div
+            ref={heroContentRef}
+            className="max-w-[var(--layout-frame-width)] mx-auto py-14 @sm:py-20"
+          >
           {showBreadcrumb && (
             <nav
               aria-label="Breadcrumb"
@@ -562,11 +573,13 @@ export function MainCategorySection({
               {gridProducts.length} {gridProducts.length === 1 ? "item" : "items"}
             </p>
           )}
+          </div>
         </div>
       </div>
 
       {/* Product grid */}
-      <section className="max-w-[var(--layout-frame-width)] mx-auto px-4 @sm:px-6 py-8">
+      <section className="w-full px-4 @md:px-8 py-8">
+        <div className="max-w-[var(--layout-frame-width)] mx-auto">
         {gridProducts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
             <PackageOpenIcon className="w-12 h-12 text-[#9ca3af] mb-3" />
@@ -595,6 +608,7 @@ export function MainCategorySection({
             ))}
           </div>
         )}
+        </div>
       </section>
 
       {!isDesignMode && <MobileLayoutStyles layout={layout} ids={[titleId, descId]} />}
@@ -757,11 +771,12 @@ export function MainProductSection({
 
   const price = activeProduct.price || 0;
   const discountPrice = activeProduct.discount_price ?? null;
-  const effectivePrice = discountPrice ?? price;
-  const discountPercent =
-    discountPrice !== null && price > 0
-      ? Math.round(((price - discountPrice) / price) * 100)
-      : 0;
+  const hasDiscount =
+    discountPrice !== null && price > 0 && discountPrice < price;
+  const effectivePrice = hasDiscount ? discountPrice : price;
+  const discountPercent = hasDiscount
+    ? Math.round(((price - discountPrice) / price) * 100)
+    : 0;
   const hasOptions = Boolean(
     activeProduct.options && activeProduct.options.length > 0,
   );
@@ -857,9 +872,19 @@ export function MainProductSection({
       : "var(--brand-bg, #ffffff)";
 
   const leftColClass =
-    galleryLayout === "wide-60" ? "flex-1 @lg:w-[60%]" : "flex-1 @lg:w-1/2";
+    galleryLayout === "wide-60"
+      ? "w-full @lg:w-[60%] @lg:shrink-0 min-w-0"
+      : "w-full @lg:flex-1 min-w-0";
   const rightColClass =
-    galleryLayout === "wide-60" ? "flex-1 @lg:w-[40%]" : "flex-1 @lg:w-1/2";
+    galleryLayout === "wide-60"
+      ? "w-full @lg:flex-1 min-w-0"
+      : "w-full @lg:flex-1 min-w-0";
+  const bottomPaddingClass =
+    paddingY === "compact"
+      ? "pb-8 @md:pb-10"
+      : paddingY === "spacious"
+        ? "pb-16 @md:pb-24"
+        : "pb-12 @md:pb-16";
 
   const descHeadingId = `${sectionId}-desc-heading`;
   const optionsHeadingId = `${sectionId}-options-heading`;
@@ -869,12 +894,12 @@ export function MainProductSection({
 
   return (
     <div
-      className={`min-h-screen pb-16 @container ${paddingYClass(paddingY)}`}
+      className={`${isDesignMode ? "min-h-full" : "min-h-screen"} ${bottomPaddingClass} @container`}
       style={{
         backgroundColor: bgColor,
         fontFamily: "var(--font-body, inherit)",
         // Clear the fixed floating navbar (mt-4 / @md:mt-6 + navbar height).
-        // Inline so the paddingY variants (@md:py-12) cannot override it.
+        // Inline so section spacing cannot collapse below the navbar.
         paddingTop: "calc(var(--navbar-height, 64px) + 3rem)",
       }}
     >
@@ -897,7 +922,7 @@ export function MainProductSection({
                       i === 0 ? images.length - 1 : i - 1,
                     );
                   }}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-pointer"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
@@ -910,7 +935,7 @@ export function MainProductSection({
                       i === images.length - 1 ? 0 : i + 1,
                     );
                   }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md transition-colors cursor-pointer"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
@@ -965,7 +990,7 @@ export function MainProductSection({
                 <span className="text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">
                   ₦ {effectivePrice.toLocaleString()}
                 </span>
-                {discountPrice !== null && (
+                {hasDiscount && (
                   <>
                     <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
                       ₦ {price.toLocaleString()}
@@ -978,7 +1003,7 @@ export function MainProductSection({
               </div>
             </div>
 
-            {(activeProduct.colors?.length || activeProduct.length) && (
+            {Boolean(activeProduct.colors?.length || activeProduct.length) && (
               <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
                 {activeProduct.colors && activeProduct.colors.length > 0 && (
                   <div className="text-sm font-medium text-[var(--brand-text,#1f2937)]">
@@ -1034,13 +1059,14 @@ export function MainProductSection({
             )}
 
             <div className="space-y-3 pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <OS2CanvasText
                   id={optionsHeadingId}
                   canvas={canvas}
                   as="h3"
                   defaultText="Options"
-                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider block"
+                  display="inline-block"
+                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider inline-block"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                   resizable={true}
                   minWidth={80}
@@ -1052,7 +1078,7 @@ export function MainProductSection({
                     onClick={() =>
                       !isDesignMode && setOptionModalProduct(activeProduct)
                     }
-                    className="text-[var(--color-brand-primary)] text-xs font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    className="shrink-0 whitespace-nowrap text-[var(--color-brand-primary)] text-xs font-bold hover:opacity-80 transition-opacity cursor-pointer"
                   >
                     See Options
                   </button>
@@ -1175,33 +1201,35 @@ export function MainProductSection({
 
       {/* RECOMMENDED PRODUCTS */}
       {showRecommended && activeRecommended.length > 0 && (
-        <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 px-4 @md:px-8 border-t border-[#e5e7eb] pt-10 @container">
-          <OS2CanvasText
-            id={recommendedHeadingId}
-            canvas={canvas}
-            as="h2"
-            defaultText="Recommended Items"
-            wrapperClassName="mb-6"
-            className="text-lg font-bold text-[var(--brand-text,#1f2937)] block"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-            resizable={true}
-            minWidth={150}
-            maxWidth={500}
-          />
-          <div
-            className={`grid ${gridColsClass(recommendedColumns)} gap-4 @sm:gap-6`}
-          >
-            {activeRecommended.map((rec) => (
-              <ProductCard
-                key={rec.id}
-                product={rec}
-                storeSlug={storeSlug}
-                isDesignMode={isDesignMode}
-                onOpenOptions={
-                  !isDesignMode ? (p) => setOptionModalProduct(p) : undefined
-                }
-              />
-            ))}
+        <div className="w-full px-4 @md:px-8">
+          <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 border-t border-[#e5e7eb] pt-10 @container">
+            <OS2CanvasText
+              id={recommendedHeadingId}
+              canvas={canvas}
+              as="h2"
+              defaultText="Recommended Items"
+              wrapperClassName="mb-6"
+              className="text-lg font-bold text-[var(--brand-text,#1f2937)] block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              resizable={true}
+              minWidth={150}
+              maxWidth={500}
+            />
+            <div
+              className={`grid ${gridColsClass(recommendedColumns)} gap-4 @sm:gap-6`}
+            >
+              {activeRecommended.map((rec) => (
+                <ProductCard
+                  key={rec.id}
+                  product={rec}
+                  storeSlug={storeSlug}
+                  isDesignMode={isDesignMode}
+                  onOpenOptions={
+                    !isDesignMode ? (p) => setOptionModalProduct(p) : undefined
+                  }
+                />
+              ))}
+            </div>
           </div>
         </div>
       )}

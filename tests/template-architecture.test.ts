@@ -41,6 +41,7 @@ import {
   validateOS2SectionGroup,
   validateOS2SettingsData,
 } from "@/src/lib/validate-payload";
+import { buildCatalogFromStore, mapCategory } from "@/src/storefront-core/catalog";
 import {
   catalogProductToDetailProduct,
   resolveCategoryById,
@@ -1646,5 +1647,52 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
     );
     assert.deepEqual(resolveStoreCategories(emptyCatalog, false), []);
     assert.ok(resolveStoreCategories(emptyCatalog, true).length > 0);
+  });
+
+  it("preserves multi-image galleries, flattened options, and category descriptions across buildCatalogFromStore and catalogProductToDetailProduct", () => {
+    const built = buildCatalogFromStore({
+      id: "store-1",
+      store_name: "Loom House",
+      categories: [
+        {
+          id: "cat-1",
+          name: "Outerwear",
+          slug: "outerwear",
+          description: "Tailored coats and overshirts.",
+          image: "https://example.com/cat.jpg",
+        },
+      ],
+      products: [
+        {
+          id: "prod-1",
+          slug: "linen-overshirt",
+          name: "Linen Overshirt",
+          description: "Breathable weave.",
+          price: 45000,
+          discountPrice: 38500,
+          quantity: 7,
+          availability: true,
+          categoryId: "cat-1",
+          category: { name: "Outerwear" },
+          images: [
+            { url: "https://example.com/1.jpg", isThumbnail: true },
+            { url: "https://example.com/2.jpg", isThumbnail: false },
+          ],
+          options: [{ id: "opt-size", options: ["Medium:0", "Large:2500"] }],
+        },
+      ],
+    });
+
+    assert.equal(built.products.length, 1);
+    const detail = catalogProductToDetailProduct(built.products[0]);
+    assert.equal(detail.images.length, 2);
+    assert.equal(detail.images[1].image, "https://example.com/2.jpg");
+    assert.deepEqual(detail.options, [
+      { id: "opt-size-Medium", name: "Medium", price: 0 },
+      { id: "opt-size-Large", name: "Large", price: 2500 },
+    ]);
+
+    const mappedCategory = mapCategory(built.categories[0]);
+    assert.equal(mappedCategory.description, "Tailored coats and overshirts.");
   });
 });

@@ -13,6 +13,8 @@ export interface StoreCatalogProduct {
   categoryId: string;
   categoryName: string | null;
   image: string | null;
+  images?: { url: string; isThumbnail: boolean }[];
+  options?: { id: string; options: string[] }[];
   optionCount: number;
   createdAt: string;
 }
@@ -21,6 +23,7 @@ export interface StoreCatalogCategory {
   id: string;
   name: string;
   slug: string;
+  description?: string | null;
   image: string | null;
   productCount: number;
 }

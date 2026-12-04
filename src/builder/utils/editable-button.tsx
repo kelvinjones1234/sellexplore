@@ -403,6 +403,14 @@ export default function EditableButton({
     ...(style?.zIndex != null ? { zIndex: style.zIndex } : {}),
   };
   const isFullWidth = style?.display === "block" || style?.width === "100%";
+  const usesFlexLayout = /\b(inline-)?flex\b/.test(className);
+  const innerBaseStyle: React.CSSProperties | undefined =
+    style && usesFlexLayout && style.display === "block"
+      ? (({ display: _display, ...rest }) => {
+          void _display;
+          return rest;
+        })(style)
+      : style;
 
   const interactiveIconNode = resolvedIconNode ? (
     <span
@@ -422,7 +430,7 @@ export default function EditableButton({
     <div
       className={`${className} w-full`}
       style={{
-        ...style,
+        ...innerBaseStyle,
         ...(Array.isArray(activeFormats)
           ? {
               fontWeight: activeFormats.includes("bold") ? "bold" : "normal",
@@ -488,7 +496,7 @@ export default function EditableButton({
                 : undefined;
 
         const computedStyle: React.CSSProperties = {
-          ...style,
+          ...innerBaseStyle,
           // A persisted textFormats array is the source of truth for weight,
           // style, and decoration (defined-but-empty = "explicitly off", so the
           // bold toggle can undo a default-bold button). With no saved formats
@@ -547,7 +555,7 @@ export default function EditableButton({
               aria-hidden="true"
               className={className}
               style={{
-                ...style,
+                ...innerBaseStyle,
                 position: "absolute",
                 visibility: "hidden",
                 pointerEvents: "none",

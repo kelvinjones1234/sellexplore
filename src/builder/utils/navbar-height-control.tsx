@@ -93,7 +93,7 @@ export default function NavbarHeightControl() {
               onClick={() => setHeight(preset.value)}
               className={`min-h-[40px] lg:min-h-[34px] px-1.5 py-1.5 rounded-[8px] border flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-1 ${
                 active
-                  ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
+                  ? "border-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-brand)]"
                   : "border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >

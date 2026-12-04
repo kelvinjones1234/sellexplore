@@ -208,10 +208,22 @@ function LiveCanvasButton({
   const customRadius = layout?.buttonRadii?.[id];
   const customHref = layout?.buttonLinks?.[id];
 
+  const isFullWidth = style?.display === "block" || style?.width === "100%";
+  const usesFlexLayout = /\b(inline-)?flex\b/.test(className);
+  const sanitizedStyle: React.CSSProperties | undefined =
+    style && usesFlexLayout && style.display === "block"
+      ? (({ display: _display, ...rest }) => {
+          void _display;
+          return rest;
+        })(style)
+      : style;
+
   const baseStyle: React.CSSProperties = {
-    ...style,
-    ...resolveElementStyles(layout, id, style?.color as string | undefined, {
-      fontWeight: (style?.fontWeight as React.CSSProperties["fontWeight"]) ?? "bold",
+    ...sanitizedStyle,
+    ...resolveElementStyles(layout, id, sanitizedStyle?.color as string | undefined, {
+      fontWeight:
+        (sanitizedStyle?.fontWeight as React.CSSProperties["fontWeight"]) ??
+        "bold",
     }),
     ...(customBg ? { backgroundColor: customBg, backgroundImage: "none" } : {}),
     ...(customBorderWidth
@@ -219,7 +231,10 @@ function LiveCanvasButton({
           borderWidth: customBorderWidth,
           borderStyle: customBorderWidth !== "0px" ? "solid" : "none",
           ...(!customBorderColor && customBorderWidth !== "0px"
-            ? { borderColor: (style?.borderColor as string) || "currentColor" }
+            ? {
+                borderColor:
+                  (sanitizedStyle?.borderColor as string) || "currentColor",
+              }
             : {}),
         }
       : {}),
@@ -259,18 +274,23 @@ function LiveCanvasButton({
     top: 0,
     left: 0,
     width:
-      scaledStyle.width ?? (fontScale !== 1 ? "max-content" : "100%"),
+      scaledStyle.width ??
+      (isFullWidth ? "100%" : fontScale !== 1 ? "max-content" : "100%"),
     minHeight: scaledStyle.height,
   };
 
   return (
     <div
-      className="relative inline-block w-fit shrink-0"
+      className={
+        isFullWidth
+          ? "relative block w-full shrink-0"
+          : "relative inline-block w-fit shrink-0"
+      }
       style={layout?.isHidden?.[id] ? { display: "none" } : undefined}
     >
       <span
         aria-hidden="true"
-        className={`invisible pointer-events-none select-none shrink-0 ${className}`.trim()}
+        className={`invisible pointer-events-none select-none shrink-0 ${isFullWidth ? "w-full " : ""}${className}`.trim()}
         style={{
           fontFamily: scaledStyle.fontFamily,
           fontWeight: scaledStyle.fontWeight,

@@ -41,6 +41,7 @@ interface RawCategory {
   id: string;
   name: string;
   slug?: string | null;
+  description?: string | null;
   image?: string | null;
 }
 
@@ -75,6 +76,7 @@ export const mapProduct = (product: StoreCatalogProduct): UIProduct => ({
 export const mapCategory = (category: StoreCatalogCategory): UICategory => ({
   id: category.id,
   name: category.name,
+  description: category.description ?? null,
   image: category.image,
   slug: category.slug && category.slug.length > 0 ? category.slug : slugify(category.name),
 });
@@ -125,11 +127,19 @@ const mapRawProduct = (p: RawProduct): StoreCatalogProduct => ({
   categoryId: p.categoryId ?? "",
   categoryName: p.category?.name ?? null,
   image: pickThumbnail(p),
-optionCount: Array.isArray(p.options) ? p.options.length : 0,
-    createdAt:
-      p.createdAt instanceof Date
-        ? p.createdAt.toISOString()
-        : (p.createdAt ?? ""),
+  images: Array.isArray(p.images)
+    ? p.images.map((i) => ({ url: i.url, isThumbnail: Boolean(i.isThumbnail) }))
+    : undefined,
+  options: Array.isArray(p.options)
+    ? (p.options as { id: string; options: string[] }[])
+        .filter((o) => o && typeof o.id === "string" && Array.isArray(o.options))
+        .map((o) => ({ id: o.id, options: [...o.options] }))
+    : undefined,
+  optionCount: Array.isArray(p.options) ? p.options.length : 0,
+  createdAt:
+    p.createdAt instanceof Date
+      ? p.createdAt.toISOString()
+      : (p.createdAt ?? ""),
 });
 
 // Build a `StoreCatalogData` payload from the store row already fetched by
@@ -157,6 +167,7 @@ export const buildCatalogFromStore = (store: RawStore): StoreCatalogData => {
     id: c.id,
     name: c.name,
     slug: c.slug && (c.slug as string).length > 0 ? c.slug : slugify(c.name),
+    description: c.description ?? null,
     image: c.image ?? null,
     productCount: countsByCategory.get(c.id) ?? 0,
   }));

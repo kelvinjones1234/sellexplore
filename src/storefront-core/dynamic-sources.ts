@@ -14,7 +14,7 @@ import {
   PREVIEW_SAMPLE_PRODUCTS,
   PREVIEW_SAMPLE_RECENT,
 } from "@/src/storefront-core/preview-sample-catalog";
-import { formatNaira, type Product } from "@/src/storefront-core/product";
+import { flattenOptions, formatNaira, type Product } from "@/src/storefront-core/product";
 
 export interface CollectionSourceOptions {
   limit?: number;
@@ -125,6 +125,16 @@ export function catalogProductToDetailProduct(
       ? Number(p.discountPrice)
       : null;
 
+  const images =
+    Array.isArray(p.images) && p.images.length > 0
+      ? p.images.map((img) => ({
+          image: img.url,
+          is_thumbnail: Boolean(img.isThumbnail),
+        }))
+      : p.image
+        ? [{ image: p.image, is_thumbnail: true }]
+        : [];
+
   return {
     id: p.id,
     slug: p.slug,
@@ -137,8 +147,8 @@ export function catalogProductToDetailProduct(
         : null,
     quantity: p.quantity,
     category: p.categoryName ? { name: p.categoryName } : null,
-    images: p.image ? [{ image: p.image, is_thumbnail: true }] : [],
-    options: [],
+    images,
+    options: flattenOptions(p.options),
   };
 }
 

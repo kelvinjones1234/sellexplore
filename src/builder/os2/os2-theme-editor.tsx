@@ -2153,7 +2153,9 @@ export default function OS2ThemeEditor({
                       setIsEditingText(false);
                     }
                   }}
-                  className="relative origin-top-left bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] @container"
+                  className={`relative origin-top-left bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] @container ${
+                    manifest.id === "default-template" ? "template-light" : ""
+                  }`}
                   style={
                     {
                       width: `${logicalCanvasWidth}px`,

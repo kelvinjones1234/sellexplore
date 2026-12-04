@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
 import Link from "next/link";
 import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon, ShoppingCartIcon, XIcon } from "@/src/components/icons";
 import { useCart } from "@/src/context/cart-context";
@@ -24,6 +25,16 @@ const DetailModal: React.FC<DetailModalProps> = ({
   const resolveHref = useStorefrontHref();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
+  const viewedProductId = isOpen ? product?.id ?? null : null;
+
+  useEffect(() => {
+    if (viewedProductId) {
+      trackStoreEvent("PRODUCT_VIEW", {
+        productId: viewedProductId,
+        metadata: { surface: "quick_view" },
+      });
+    }
+  }, [viewedProductId]);
 
   if (!isOpen || !product) return null;
 

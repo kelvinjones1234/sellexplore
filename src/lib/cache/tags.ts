@@ -24,6 +24,8 @@ export const CACHE_TAGS = {
   storeDeliveryAreas: (storeId: string) => `store:${storeId}:delivery-areas`,
   /** Public Explore marketplace listings (featured stores, niches, banners). */
   exploreFeed: () => "explore:feed",
+  /** Vendor analytics dashboard payloads (per store, all ranges). */
+  vendorAnalytics: (storeId: string) => `analytics:${storeId}`,
   /** Active registered system storefront templates. */
   platformTemplates: () => "platform:templates",
 } as const;

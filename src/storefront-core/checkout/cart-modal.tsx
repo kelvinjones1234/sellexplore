@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2Icon, Loader2Icon, XIcon } from "@/src/components/icons";
 import { useCart, CartItem } from "@/src/context/cart-context";
+import {
+  linkOrderAttribution,
+  oncePerSession,
+  trackStoreEvent,
+} from "@/src/storefront-core/analytics/track";
 import { formatNaira } from "../product";
 import {
   getPublicStoreCheckoutConfigAction,
@@ -288,6 +293,7 @@ export default function CartModal({
         throw new Error(res.error);
       }
 
+      linkOrderAttribution(res.orderId);
       window.location.assign(res.checkoutUrl);
     } catch (e) {
       setError(
@@ -319,6 +325,7 @@ export default function CartModal({
         paymentMethod: "cash_on_delivery",
       });
       setSuccessOrder(order);
+      linkOrderAttribution(order.id);
       clearCart();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place your order.");
@@ -418,7 +425,14 @@ export default function CartModal({
                   coupon={coupon}
                   couponError={couponError}
                   couponLoading={couponLoading}
-                  onNext={() => setStep("purchase")}
+                  onNext={() => {
+                    if (oncePerSession("checkout_start")) {
+                      trackStoreEvent("CHECKOUT_START", {
+                        metadata: { items: cart.length },
+                      });
+                    }
+                    setStep("purchase");
+                  }}
                 />
               )}
 

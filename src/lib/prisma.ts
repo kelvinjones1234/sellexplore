@@ -88,7 +88,9 @@ function getOrCreatePool(): Pool {
 const pool = getOrCreatePool();
 
 const cachedPrisma =
-  globalForPrisma.prisma && "adminAuditLog" in globalForPrisma.prisma
+  globalForPrisma.prisma &&
+  "adminAuditLog" in globalForPrisma.prisma &&
+  "storeAnalyticsEvent" in globalForPrisma.prisma
     ? globalForPrisma.prisma
     : undefined;
 

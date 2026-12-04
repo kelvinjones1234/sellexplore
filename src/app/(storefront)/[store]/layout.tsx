@@ -26,6 +26,7 @@ import { isStoreOwner, pickDraftOrLive } from "@/src/lib/preview";
 import { migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
+import { StorefrontTracker } from "@/src/storefront-core/analytics/storefront-tracker";
 import MaintenancePage from "./maintenance";
 import StoreSuspendedPage from "./suspended";
 
@@ -252,6 +253,10 @@ export default async function PublicStoreLayout({
         basePath={basePath}
         previewQuery={previewQuery}
       >
+        <StorefrontTracker
+          storeSlug={storeShell.slug}
+          isPreview={hasPreviewBanner}
+        />
         <QuickViewProvider>
           <CartDrawerProvider storeSlug={resolvedParams.store}>
             {children}

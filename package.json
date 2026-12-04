@@ -9,6 +9,7 @@
     "lint": "eslint",
     "admin:promote": "node --experimental-strip-types scripts/promote-admin.ts",
     "themes:backfill": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/backfill-store-themes.ts",
+    "analytics:prune": "node --experimental-strip-types scripts/prune-analytics-events.ts",
     "new:template": "node scripts/new-template.mjs"
   },
   "dependencies": {

@@ -177,6 +177,9 @@ model Store {
   setupProgress        StoreSetupProgress?
   productSlugHistory   ProductSlugHistory[]
   adPoolParticipations AdPoolParticipant[]
+  analyticsEvents      StoreAnalyticsEvent[]
+  dailyMetrics         StoreDailyMetric[]
+  productDailyMetrics  StoreProductDailyMetric[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -520,8 +523,9 @@ model Product {
   coupons     Coupon[]
   images      Image[]
   options     ProductOption[]
-  orderItems  OrderItem[]
-  slugHistory ProductSlugHistory[]
+  orderItems            OrderItem[]
+  slugHistory           ProductSlugHistory[]
+  analyticsDailyMetrics StoreProductDailyMetric[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -999,4 +1003,90 @@ model InvoiceCounter {
   sequence Int @default(0)
 
   @@map("invoice_counters")
+}
+
+// ─── FIRST-PARTY VENDOR ANALYTICS ───
+enum StoreAnalyticsEventType {
+  PAGE_VIEW
+  PRODUCT_VIEW
+  CATEGORY_VIEW
+  ADD_TO_CART
+  WHATSAPP_CLICK
+  CHECKOUT_START
+  STORE_SEARCH
+}
+
+enum AnalyticsDeviceType {
+  MOBILE
+  DESKTOP
+  TABLET
+}
+
+model StoreAnalyticsEvent {
+  id             String                  @id @default(cuid())
+  storeId        String                  @map("store_id")
+  store          Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  sessionId      String                  @map("session_id")
+  visitorHash    String                  @map("visitor_hash")
+  eventType      StoreAnalyticsEventType @map("event_type")
+  path           String
+  productId      String?                 @map("product_id")
+  categoryId     String?                 @map("category_id")
+  referrerDomain String?                 @map("referrer_domain")
+  trafficSource  String                  @map("traffic_source")
+  utmSource      String?                 @map("utm_source")
+  utmMedium      String?                 @map("utm_medium")
+  utmCampaign    String?                 @map("utm_campaign")
+  deviceType     AnalyticsDeviceType     @default(MOBILE) @map("device_type")
+  country        String?
+  region         String?
+  metadata       Json?
+  createdAt      DateTime                @default(now()) @map("created_at")
+
+  @@index([storeId, createdAt])
+  @@index([storeId, eventType, createdAt])
+  @@index([storeId, sessionId, createdAt])
+  @@index([storeId, visitorHash, createdAt])
+  @@index([createdAt])
+  @@map("store_analytics_events")
+}
+
+model StoreDailyMetric {
+  id              String   @id @default(cuid())
+  storeId         String   @map("store_id")
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  date            DateTime @db.Date
+  sessions        Int      @default(0)
+  uniqueVisitors  Int      @default(0) @map("unique_visitors")
+  pageViews       Int      @default(0) @map("page_views")
+  productViews    Int      @default(0) @map("product_views")
+  cartAdds        Int      @default(0) @map("cart_adds")
+  whatsappClicks  Int      @default(0) @map("whatsapp_clicks")
+  checkoutStarts  Int      @default(0) @map("checkout_starts")
+  sourceBreakdown Json     @default("{}") @map("source_breakdown")
+  deviceBreakdown Json     @default("{}") @map("device_breakdown")
+  landingPages    Json     @default("{}") @map("landing_pages")
+  geoBreakdown    Json     @default("{}") @map("geo_breakdown")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([storeId, date])
+  @@map("store_daily_metrics")
+}
+
+model StoreProductDailyMetric {
+  id             String   @id @default(cuid())
+  storeId        String   @map("store_id")
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId      String   @map("product_id")
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  views          Int      @default(0)
+  cartAdds       Int      @default(0) @map("cart_adds")
+  whatsappClicks Int      @default(0) @map("whatsapp_clicks")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([storeId, productId, date])
+  @@index([storeId, date])
+  @@index([productId, date])
+  @@map("store_product_daily_metrics")
 }

@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
   ReactNode,
 } from "react";
+import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
 
 export interface CartItem {
   cartItemId: string;
@@ -97,6 +98,11 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     const prev = cartStore.getSnapshot();
     const cartItemId = `${product.id}-${product.selectedOption}`;
     const addQuantity = product.quantity || 1;
+    // No-op outside a live storefront (editor, previews, dashboard).
+    trackStoreEvent("ADD_TO_CART", {
+      productId: product.id,
+      metadata: { quantity: addQuantity },
+    });
 
     const existingItem = prev.find((item) => item.cartItemId === cartItemId);
 

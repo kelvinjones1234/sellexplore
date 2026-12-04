@@ -30,6 +30,7 @@ import {
   type OS2EditorContextValue,
 } from "./editor-context";
 import { SectionFrame } from "./section-frame";
+import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
 
 class SectionErrorBoundary extends React.Component<
   { sectionId: string; children: React.ReactNode },
@@ -115,6 +116,20 @@ export function OS2ThemeRenderer({
   editorContext,
 }: OS2ThemeRendererProps) {
   const isDesignMode = Boolean(editorContext?.isDesignMode);
+
+  const trackedProductId =
+    routeEntity.kind === "product" ? routeEntity.product.id : null;
+  const trackedCategoryId =
+    routeEntity.kind === "category" ? routeEntity.category.id ?? null : null;
+  React.useEffect(() => {
+    if (isDesignMode || isPreview) return;
+    if (trackedProductId) {
+      trackStoreEvent("PRODUCT_VIEW", { productId: trackedProductId });
+    } else if (trackedCategoryId) {
+      trackStoreEvent("CATEGORY_VIEW", { categoryId: trackedCategoryId });
+    }
+  }, [isDesignMode, isPreview, trackedProductId, trackedCategoryId]);
+
   const resolvedManifest = resolveOS2Manifest(templateId ?? bundle.id, manifest);
 
   const mergedSettings: Record<string, unknown> = {

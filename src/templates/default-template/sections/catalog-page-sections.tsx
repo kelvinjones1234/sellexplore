@@ -1153,6 +1153,7 @@ export function MainProductSection({
                 {whatsappShareHref && (
                   <a
                     href={whatsappShareHref}
+                    data-analytics-product-id={activeProduct.id}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Share product on WhatsApp"

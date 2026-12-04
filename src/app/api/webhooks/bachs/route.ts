@@ -6,7 +6,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
-import { invalidateProduct } from "@/src/lib/cache/invalidate";
+import {
+  invalidateProduct,
+  invalidateVendorAnalytics,
+} from "@/src/lib/cache/invalidate";
 import { deriveBachsAccountState } from "@/src/lib/bachs/client";
 import {
   amountsMatchExact,
@@ -190,6 +193,7 @@ export async function POST(req: NextRequest) {
   let statusSyncOrderId: string | null = null;
   type StockInvalidation = { storeId: string; productSlugs: string[] } | null;
   let committedStockInvalidation: StockInvalidation = null;
+  let committedAnalyticsStoreId: string | null = null;
 
   try {
     const txResult = await prisma.$transaction(async (tx) => {
@@ -458,13 +462,18 @@ export async function POST(req: NextRequest) {
           break;
       }
 
-      return { duplicate: false as const, stockInvalidation };
+      // Any order lifecycle change makes the seller analytics read model stale.
+      const analyticsStoreId =
+        statusSyncOrderId || paidOrderIdToNotify ? (store?.id ?? null) : null;
+
+      return { duplicate: false as const, stockInvalidation, analyticsStoreId };
     });
 
     if (txResult.duplicate) {
       return NextResponse.json({ received: true, duplicate: true });
     }
     committedStockInvalidation = txResult.stockInvalidation;
+    committedAnalyticsStoreId = txResult.analyticsStoreId;
   } catch (error) {
     console.error("Bachs webhook processing error:", error);
     return NextResponse.json(
@@ -479,6 +488,9 @@ export async function POST(req: NextRequest) {
       productSlugs: committedStockInvalidation.productSlugs,
       source: "route",
     });
+  }
+  if (committedAnalyticsStoreId) {
+    invalidateVendorAnalytics(committedAnalyticsStoreId, { source: "route" });
   }
 
   // Post-commit best-effort notifications & invoice email delivery.

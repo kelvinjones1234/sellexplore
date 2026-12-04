@@ -1106,6 +1106,22 @@ export const TrendingUpIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
+export const BarChart3Icon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="4" y1="20" x2="20" y2="20" />
+      <line x1="7" y1="16" x2="7" y2="11" />
+      <line x1="12" y1="16" x2="12" y2="6" />
+      <line x1="17" y1="16" x2="17" y2="13" />
+    </g>
+  </SoftIcon>
+);
+
 export const BoldIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <g

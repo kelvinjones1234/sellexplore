@@ -3,7 +3,7 @@ export default function SubscriptionLoading() {
     <div
       role="status"
       aria-label="Loading subscription plans"
-      className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-4 md:space-y-5"
+      className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 space-y-4 md:space-y-5"
     >
       {/* Header Skeleton */}
       <div className="space-y-2">

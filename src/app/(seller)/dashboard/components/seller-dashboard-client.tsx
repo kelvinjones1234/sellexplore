@@ -155,8 +155,8 @@ export default function SellerDashboardClient({
       if (syncUrl) {
         const href =
           targetRange === "30d"
-            ? "/dashboard"
-            : `/dashboard?range=${targetRange}`;
+            ? "/dashboard/overview"
+            : `/dashboard/overview?range=${targetRange}`;
         router.replace(href, { scroll: false });
       }
 

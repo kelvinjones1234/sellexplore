@@ -869,15 +869,19 @@ export function MainProductSection({
 
   return (
     <div
-      className={`min-h-screen pt-[8rem] pb-16 @container ${paddingYClass(paddingY)}`}
+      className={`min-h-screen pb-16 @container ${paddingYClass(paddingY)}`}
       style={{
         backgroundColor: bgColor,
         fontFamily: "var(--font-body, inherit)",
+        // Clear the fixed floating navbar (mt-4 / @md:mt-6 + navbar height).
+        // Inline so the paddingY variants (@md:py-12) cannot override it.
+        paddingTop: "calc(var(--navbar-height, 64px) + 3rem)",
       }}
     >
       {/* ────── MAIN PRODUCT ────── */}
-      <div className="w-full px-4">
-        <div className="max-w-[1200px] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
+      {/* Same frame + gutters as the floating navbar so both edges line up. */}
+      <div className="w-full px-4 @md:px-8">
+        <div className="max-w-[var(--layout-frame-width)] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
           {/* LEFT – IMAGES */}
           <div
             className={`relative bg-[#f8fbfd] py-6 px-4 @lg:px-6 rounded-[var(--radius-storefront,16px)] ${leftColClass}`}
@@ -1171,7 +1175,7 @@ export function MainProductSection({
 
       {/* RECOMMENDED PRODUCTS */}
       {showRecommended && activeRecommended.length > 0 && (
-        <div className="max-w-[1200px] mx-auto mt-16 @lg:mt-24 mb-8 px-4 border-t border-[#e5e7eb] pt-10 @container">
+        <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 px-4 @md:px-8 border-t border-[#e5e7eb] pt-10 @container">
           <OS2CanvasText
             id={recommendedHeadingId}
             canvas={canvas}

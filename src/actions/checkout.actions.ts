@@ -2,7 +2,10 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
-import { invalidateProduct } from "@/src/lib/cache/invalidate";
+import {
+  invalidateProduct,
+  invalidateVendorAnalytics,
+} from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { createInvoiceForOrder } from "@/src/lib/invoices/invoice.service";
 import { buildBuyerInvoiceUrl } from "@/src/lib/invoices/auth";
@@ -423,6 +426,7 @@ export async function createOrderAction(payload: {
       productSlugs: orderedProductSlugs,
       source: "action",
     });
+    invalidateVendorAnalytics(storeId, { source: "action" });
 
     const invoice = await prisma.invoice.findUnique({
       where: { orderId: order.id },
@@ -551,6 +555,7 @@ export async function createBachsCheckoutAction(payload: {
 
       return created;
     });
+    invalidateVendorAnalytics(store.id, { source: "action" });
 
     const statusToken = signScopedToken("order-status", order.id);
     const successUrl = buildOrderStatusUrl(store.slug, order.id, statusToken);

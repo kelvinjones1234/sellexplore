@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import LogOutButton from "./log-out-button";
 import {
   BanknoteIcon,
+  BarChart3Icon,
   PackageIcon,
   LayoutDashboardIcon,
   SettingsIcon,
@@ -48,8 +49,8 @@ const workspaceLinks: NavItem[] = [
     icon: RocketIcon,
   },
   {
-    href: "/dashboard",
-    label: "Dashboard",
+    href: "/dashboard/overview",
+    label: "Overview",
     icon: LayoutDashboardIcon,
   },
   {
@@ -78,6 +79,11 @@ const workspaceLinks: NavItem[] = [
         icon: UsersIcon,
       },
     ],
+  },
+  {
+    href: "/dashboard/analytics",
+    label: "Analytics",
+    icon: BarChart3Icon,
   },
   {
     href: "/dashboard/payment",

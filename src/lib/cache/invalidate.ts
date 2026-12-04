@@ -132,6 +132,14 @@ export function invalidateExplore(
   purgeTags([CACHE_TAGS.exploreFeed()], options?.source ?? "action");
 }
 
+/** Seller analytics read model (60s cache) — call after any order mutation. */
+export function invalidateVendorAnalytics(
+  storeId: string,
+  options?: { source?: InvalidationSource },
+): void {
+  purgeTags([CACHE_TAGS.vendorAnalytics(storeId)], options?.source ?? "action");
+}
+
 export function invalidateTemplates(
   options?: { source?: InvalidationSource },
 ): void {

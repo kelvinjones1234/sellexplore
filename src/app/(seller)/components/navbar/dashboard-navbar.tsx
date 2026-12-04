@@ -15,12 +15,14 @@ interface DashboardNavbarProps {
 
 const ROUTE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }> = [
   { match: (p) => p.startsWith("/dashboard/get-started"), title: "Get Started" },
+  { match: (p) => p.startsWith("/dashboard/overview"), title: "Overview" },
   { match: (p) => p.startsWith("/dashboard/product/add-product"), title: "Add Product" },
   { match: (p) => p.startsWith("/dashboard/product"), title: "Products" },
   { match: (p) => p.startsWith("/dashboard/order/invoices"), title: "Invoices" },
   { match: (p) => p.startsWith("/dashboard/order/cart"), title: "Cart" },
   { match: (p) => p.startsWith("/dashboard/order/customers"), title: "Customers" },
   { match: (p) => p.startsWith("/dashboard/order"), title: "Orders" },
+  { match: (p) => p.startsWith("/dashboard/analytics"), title: "Analytics" },
   { match: (p) => p.startsWith("/dashboard/payment"), title: "Payouts & Earnings" },
   { match: (p) => p.startsWith("/dashboard/profile-settings"), title: "Profile" },
   { match: (p) => p.startsWith("/dashboard/store-settings/store-appearance/templates"), title: "Templates" },

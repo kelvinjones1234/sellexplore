@@ -18,7 +18,11 @@
 //      └──► failed ─┘        (failed → paid = retry)
 
 import { prisma } from "@/src/lib/prisma";
-import { invalidateProduct, type InvalidationSource } from "@/src/lib/cache/invalidate";
+import {
+  invalidateProduct,
+  invalidateVendorAnalytics,
+  type InvalidationSource,
+} from "@/src/lib/cache/invalidate";
 import { nextInvoiceNumber } from "@/src/lib/invoices/invoice-number";
 import { syncInvoiceForOrderStatus } from "@/src/lib/invoices/invoice.service";
 import type { Prisma } from "@prisma/client";
@@ -249,6 +253,9 @@ export async function transitionOrderStatus(
       source: options?.source ?? "action",
     });
   }
+  invalidateVendorAnalytics(stockInfo.storeId, {
+    source: options?.source ?? "action",
+  });
 
   await syncInvoiceForOrderStatus(orderId).catch((error) => {
     console.error("invoice status sync failed", { orderId, error });
@@ -466,6 +473,7 @@ export async function confirmPaymentSuccess(
       source: "route",
     });
   }
+  invalidateVendorAnalytics(res.storeId, { source: "route" });
   return { success: res.success, alreadyPaid: res.alreadyPaid };
 }
 
@@ -564,6 +572,7 @@ export async function confirmPaymentFailure(
       source: "route",
     });
   }
+  invalidateVendorAnalytics(res.storeId, { source: "route" });
   return { success: res.success, alreadyPaid: res.alreadyPaid };
 }
 
@@ -614,6 +623,9 @@ export async function markOrderRefunded(
       source: options?.source ?? "action",
     });
   }
+  invalidateVendorAnalytics(stockInfo.storeId, {
+    source: options?.source ?? "action",
+  });
 }
 
 export async function updateOrderDisputeInTx(
@@ -706,6 +718,7 @@ export async function abandonStaleOrders(options?: {
 
   let abandoned = 0;
   const invalidatedByStore = new Map<string, Set<string>>();
+  const touchedStores = new Set<string>();
 
   for (const order of stale) {
     try {
@@ -736,6 +749,7 @@ export async function abandonStaleOrders(options?: {
       });
       if (outcome) {
         abandoned++;
+        touchedStores.add(order.storeId);
         if (outcome.stockChanged) {
           let bucket = invalidatedByStore.get(outcome.storeId);
           if (!bucket) {
@@ -761,6 +775,9 @@ export async function abandonStaleOrders(options?: {
       productSlugs: [...slugs],
       source: invSource,
     });
+  }
+  for (const storeId of touchedStores) {
+    invalidateVendorAnalytics(storeId, { source: invSource });
   }
 
   return abandoned;

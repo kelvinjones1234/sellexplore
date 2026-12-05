@@ -21,7 +21,10 @@ import {
   decimalToMinorUnits,
   minorUnitsToDecimal,
 } from "@/src/lib/bachs/money";
-import { dispatchWhatsAppOrderAlert } from "@/src/lib/orders/notifications";
+import {
+  dispatchWhatsAppOrderAlert,
+  scheduleOrderWhatsAppAlert,
+} from "@/src/lib/orders/notifications";
 import type {
   CouponData,
   OrderItemInput,
@@ -42,7 +45,7 @@ async function getStoreForCheckout(storeSlug: string) {
       bachsAccountId: true,
       bachsChargesEnabled: true,
       bachsOnboardingStatus: true,
-      owner: { select: { notifications: true } },
+      owner: { select: { notifications: true, phone: true } },
     },
   });
 
@@ -80,7 +83,7 @@ async function prepareValidatedOrderData(params: {
 
   const customer = await prisma.customer.findFirst({
     where: { id: customerId, storeId },
-    select: { id: true, email: true, name: true },
+    select: { id: true, email: true, name: true, phone: true, address: true },
   });
   if (!customer) {
     throw new Error("Customer not found for this store.");
@@ -380,7 +383,10 @@ export async function createOrderAction(payload: {
           couponId: prepared.appliedCouponId,
           items: { create: prepared.orderItems },
         },
-        include: { items: true },
+        include: {
+          items: true,
+          deliveryArea: { select: { location: true } },
+        },
       });
 
       if (prepared.appliedCouponId) {
@@ -433,14 +439,16 @@ export async function createOrderAction(payload: {
       select: { id: true },
     });
 
-    dispatchWhatsAppOrderAlert({
-      store,
-      order,
-      orderItems: prepared.orderItems,
-      productMap: prepared.productMap,
-    }).catch((error) => {
-      console.error("[checkout] WhatsApp alert dispatch failed:", error);
-    });
+    scheduleOrderWhatsAppAlert(() =>
+      dispatchWhatsAppOrderAlert({
+        store,
+        order,
+        customer: prepared.customer,
+        deliveryAreaLocation: order.deliveryArea?.location ?? null,
+        orderItems: prepared.orderItems,
+        productMap: prepared.productMap,
+      }),
+    );
 
     return {
       id: order.id,

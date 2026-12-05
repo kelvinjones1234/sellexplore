@@ -3,7 +3,7 @@
 // Single source of truth for Bachs Connect (Direct Charges) payment,
 // capability, refund, dispute, and payout lifecycle events.
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import {
@@ -25,7 +25,7 @@ import {
   syncInvoiceAfterPayment,
   syncInvoiceForOrderStatus,
 } from "@/src/lib/invoices/invoice.service";
-import { dispatchWhatsAppOrderAlert } from "@/src/lib/orders/notifications";
+import { dispatchWhatsAppOrderAlertByOrderId } from "@/src/lib/orders/notifications";
 import {
   confirmPaymentFailureInTx,
   confirmPaymentSuccessInTx,
@@ -198,6 +198,7 @@ export async function POST(req: NextRequest) {
   try {
     const txResult = await prisma.$transaction(async (tx) => {
       let stockInvalidation: StockInvalidation = null;
+      let txPaidOrderIdToNotify: string | null = null;
       // 1. Strict idempotency guard inside the same transaction.
       try {
         await tx.webhookEvent.create({
@@ -298,7 +299,7 @@ export async function POST(req: NextRequest) {
             };
           }
           if (confirmed.success && !confirmed.alreadyPaid) {
-            paidOrderIdToNotify = order.id;
+            txPaidOrderIdToNotify = order.id;
           }
           break;
         }
@@ -465,7 +466,7 @@ export async function POST(req: NextRequest) {
       // Any order lifecycle change makes the seller analytics read model stale.
       // `store` can be null when the event carries no account id; fall back to
       // the touched order's own store so refunds/disputes never leave a stale cache.
-      const touchedOrderId = statusSyncOrderId || paidOrderIdToNotify;
+      const touchedOrderId = statusSyncOrderId || txPaidOrderIdToNotify;
       let analyticsStoreId: string | null = null;
       if (touchedOrderId) {
         analyticsStoreId =
@@ -479,7 +480,12 @@ export async function POST(req: NextRequest) {
           null;
       }
 
-      return { duplicate: false as const, stockInvalidation, analyticsStoreId };
+      return {
+        duplicate: false as const,
+        stockInvalidation,
+        analyticsStoreId,
+        paidOrderIdToNotify: txPaidOrderIdToNotify,
+      };
     });
 
     if (txResult.duplicate) {
@@ -487,6 +493,7 @@ export async function POST(req: NextRequest) {
     }
     committedStockInvalidation = txResult.stockInvalidation;
     committedAnalyticsStoreId = txResult.analyticsStoreId;
+    paidOrderIdToNotify = txResult.paidOrderIdToNotify;
   } catch (error) {
     console.error("Bachs webhook processing error:", error);
     return NextResponse.json(
@@ -508,44 +515,17 @@ export async function POST(req: NextRequest) {
 
   // Post-commit best-effort notifications & invoice email delivery.
   if (paidOrderIdToNotify) {
-    await syncInvoiceAfterPayment(paidOrderIdToNotify).catch((error) => {
+    const notifyOrderId = paidOrderIdToNotify;
+    await syncInvoiceAfterPayment(notifyOrderId).catch((error) => {
       console.error("invoice sync after Bachs payment failed", {
-        orderId: paidOrderIdToNotify,
+        orderId: notifyOrderId,
         error,
       });
     });
 
-    const paidOrder = await prisma.order.findUnique({
-      where: { id: paidOrderIdToNotify },
-      include: {
-        store: {
-          select: {
-            slug: true,
-            store_name: true,
-            phone: true,
-            logo: true,
-            owner: { select: { notifications: true } },
-          },
-        },
-        items: {
-          include: { product: { select: { id: true, name: true } } },
-        },
-      },
+    after(async () => {
+      await dispatchWhatsAppOrderAlertByOrderId(notifyOrderId);
     });
-
-    if (paidOrder) {
-      const productMap = new Map(
-        paidOrder.items.map((item) => [item.product.id, item.product]),
-      );
-      await dispatchWhatsAppOrderAlert({
-        store: paidOrder.store,
-        order: paidOrder,
-        orderItems: paidOrder.items,
-        productMap,
-      }).catch((error) => {
-        console.error("[bachs webhook] WhatsApp alert failed:", error);
-      });
-    }
   } else if (statusSyncOrderId) {
     await syncInvoiceForOrderStatus(statusSyncOrderId).catch((error) => {
       console.error("invoice status sync failed", {

@@ -3,13 +3,24 @@
 // late-night orders, and daily rollups match the vendor's local clock.
 
 import type { AnalyticsRangePreset } from "./shared";
+import {
+  LAGOS_DAY_MS,
+  LAGOS_TIMEZONE,
+  LAGOS_UTC_OFFSET_MS,
+  MAX_ANALYTICS_CUSTOM_DAYS,
+  getLagosDateKey,
+  getLagosDayBucket,
+  getLagosDayStart,
+  getLagosHourKey,
+  parseLagosDateKey,
+} from "./timezone";
 
-export const ANALYTICS_TIMEZONE = "Africa/Lagos";
+export const ANALYTICS_TIMEZONE = LAGOS_TIMEZONE;
 /** Nigeria is UTC+1 year-round with no DST. */
-export const ANALYTICS_UTC_OFFSET_MS = 3_600_000;
-export const DAY_MS = 86_400_000;
+export const ANALYTICS_UTC_OFFSET_MS = LAGOS_UTC_OFFSET_MS;
+export const DAY_MS = LAGOS_DAY_MS;
 export const RAW_EVENT_RETENTION_DAYS = 90;
-export const MAX_CUSTOM_RANGE_DAYS = 366;
+export const MAX_CUSTOM_RANGE_DAYS = MAX_ANALYTICS_CUSTOM_DAYS;
 
 export interface AnalyticsRangeInput {
   range?: string | null;
@@ -41,29 +52,16 @@ export interface AnalyticsDayBucket {
   nextDayStart: Date;
 }
 
-const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function shiftToAnalyticsWallClock(date: Date): Date {
-  return new Date(date.getTime() + ANALYTICS_UTC_OFFSET_MS);
-}
-
 export function startOfAnalyticsDay(date: Date): Date {
-  const shifted = shiftToAnalyticsWallClock(date);
-  return new Date(
-    Date.UTC(
-      shifted.getUTCFullYear(),
-      shifted.getUTCMonth(),
-      shifted.getUTCDate(),
-    ) - ANALYTICS_UTC_OFFSET_MS,
-  );
+  return getLagosDayStart(date);
 }
 
 export function toAnalyticsDayKey(date: Date): string {
-  return shiftToAnalyticsWallClock(date).toISOString().slice(0, 10);
+  return getLagosDateKey(date);
 }
 
 export function toAnalyticsHourKey(date: Date): string {
-  return shiftToAnalyticsWallClock(date).toISOString().slice(0, 13);
+  return getLagosHourKey(date);
 }
 
 /**
@@ -71,13 +69,12 @@ export function toAnalyticsHourKey(date: Date): string {
  * and dashboard queries (`rollupDate`, session day window, visitor hash).
  */
 export function getAnalyticsDayBucket(date: Date): AnalyticsDayBucket {
-  const dayStart = startOfAnalyticsDay(date);
-  const dayKey = toAnalyticsDayKey(date);
+  const bucket = getLagosDayBucket(date);
   return {
-    dayKey,
-    rollupDate: new Date(`${dayKey}T00:00:00.000Z`),
-    dayStart,
-    nextDayStart: new Date(dayStart.getTime() + DAY_MS),
+    dayKey: bucket.dateKey,
+    rollupDate: bucket.rollupDate,
+    dayStart: bucket.startAt,
+    nextDayStart: bucket.endAt,
   };
 }
 
@@ -99,12 +96,7 @@ export function rollupDateKey(date: Date): string {
 }
 
 export function parseIsoDay(value: string | null | undefined): Date | null {
-  if (!value || !ISO_DAY_RE.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00.000+01:00`);
-  if (Number.isNaN(parsed.getTime()) || toAnalyticsDayKey(parsed) !== value) {
-    return null;
-  }
-  return parsed;
+  return parseLagosDateKey(value);
 }
 
 export function normalizeRangePreset(

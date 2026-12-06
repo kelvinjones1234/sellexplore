@@ -46,6 +46,7 @@ export interface SyncSourceProductRecord {
   adminUnlistedAt: Date | null;
   store: {
     id: string;
+    isApprovedWholesaler: boolean;
     isWholesaleSource: boolean;
     suspendedAt: Date | null;
     maintenanceMode: boolean;
@@ -211,6 +212,7 @@ export function computeClonedProductSyncUpdate(params: {
     source.adminUnlistedAt != null ||
     !source.allowResellerClone ||
     !source.availability ||
+    !source.store.isApprovedWholesaler ||
     !source.store.isWholesaleSource ||
     source.store.suspendedAt != null ||
     source.store.maintenanceMode === true;
@@ -327,6 +329,7 @@ export async function syncClonedProductsForSource(
           store: {
             select: {
               id: true,
+              isApprovedWholesaler: true,
               isWholesaleSource: true,
               suspendedAt: true,
               maintenanceMode: true,
@@ -562,10 +565,14 @@ export async function syncWholesaleOrderStockChange(
 
   const store = (await db.store.findFirst({
     where: { id: storeId },
-    select: { id: true, isWholesaleSource: true },
-  })) as { id: string; isWholesaleSource: boolean } | null;
+    select: { id: true, isApprovedWholesaler: true, isWholesaleSource: true },
+  })) as {
+    id: string;
+    isApprovedWholesaler: boolean;
+    isWholesaleSource: boolean;
+  } | null;
 
-  if (!store?.isWholesaleSource) {
+  if (!store?.isApprovedWholesaler || !store?.isWholesaleSource) {
     return { skippedNotWholesale: true, totalSyncedCount: 0 };
   }
 
@@ -678,6 +685,7 @@ export async function syncResellerLinkCatalog(
         select: {
           id: true,
           slug: true,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: true,
           maintenanceMode: true,
@@ -690,6 +698,7 @@ export async function syncResellerLinkCatalog(
         wholesalerStore: {
           id: string;
           slug: string;
+          isApprovedWholesaler: boolean;
           isWholesaleSource: boolean;
           suspendedAt: Date | null;
           maintenanceMode: boolean;

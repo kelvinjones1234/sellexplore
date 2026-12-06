@@ -157,9 +157,17 @@ model Store {
   planUpdatedAt DateTime?       @map("plan_updated_at")
 
   // ─── WHOLESALE CATALOG CLONE ───
-  isWholesaleSource Boolean @default(false) @map("is_wholesale_source")
-  wholesaleCode     String? @map("wholesale_code")
-  wholesaleNote     String? @map("wholesale_note")
+  isApprovedWholesaler Boolean   @default(false) @map("is_approved_wholesaler")
+  wholesaleApprovedAt  DateTime? @map("wholesale_approved_at")
+  wholesaleApprovedBy  String?   @map("wholesale_approved_by")
+  isWholesaleSource    Boolean   @default(false) @map("is_wholesale_source")
+  wholesaleCode        String?   @map("wholesale_code")
+  wholesaleNote        String?   @map("wholesale_note")
+
+  // ─── AD PIXELS & TRACKING ───
+  metaPixelId      String? @map("meta_pixel_id")
+  tiktokPixelId    String? @map("tiktok_pixel_id")
+  ga4MeasurementId String? @map("ga4_measurement_id")
 
   ownerId String @unique
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -194,6 +202,7 @@ model Store {
   productSlugHistory   ProductSlugHistory[]
   adPoolParticipations AdPoolParticipant[]
   analyticsEvents          StoreAnalyticsEvent[]
+  analyticsDailyDedupes    StoreAnalyticsDailyDedupe[]
   dailyMetrics             StoreDailyMetric[]
   productDailyMetrics      StoreProductDailyMetric[]
   wholesaleLinksAsSource   WholesaleResellerLink[]   @relation("WholesaleSourceStore")
@@ -216,6 +225,7 @@ model Store {
   @@index([isFeatured, featuredUntil, featuredOrder])
   @@index([adminFeatured, maintenanceMode, createdAt(sort: Desc)])
   @@index([nicheId, adminFeatured, createdAt(sort: Desc)])
+  @@index([isApprovedWholesaler, isWholesaleSource])
 }
 
 model StoreConfiguration {
@@ -1102,10 +1112,27 @@ model StoreDailyMetric {
   deviceBreakdown Json     @default("{}") @map("device_breakdown")
   landingPages    Json     @default("{}") @map("landing_pages")
   geoBreakdown    Json     @default("{}") @map("geo_breakdown")
+  hourlyBreakdown Json     @default("{}") @map("hourly_breakdown")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@unique([storeId, date])
   @@map("store_daily_metrics")
+}
+
+// Atomic daily session/visitor deduplication table used by POST /api/analytics/collect
+// via `INSERT ... ON CONFLICT DO NOTHING RETURNING 1` so concurrent first-paint events
+// never double-count sessions or unique visitors.
+model StoreAnalyticsDailyDedupe {
+  storeId    String   @map("store_id")
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  bucketDate DateTime @map("bucket_date") @db.Date
+  kind       String
+  dedupeKey  String   @map("dedupe_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([storeId, bucketDate, kind, dedupeKey])
+  @@index([bucketDate])
+  @@map("store_analytics_daily_dedupes")
 }
 
 model StoreProductDailyMetric {

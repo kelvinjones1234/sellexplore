@@ -15,6 +15,7 @@ export type CloneEligibilityDenialCode =
   | "SELF_CLONE_NOT_ALLOWED"
   | "WHOLESALER_SUSPENDED"
   | "WHOLESALER_INACTIVE"
+  | "WHOLESALER_NOT_APPROVED"
   | "WHOLESALE_DISABLED"
   | "INVALID_WHOLESALE_CODE"
   | "LINK_PAUSED"
@@ -25,6 +26,7 @@ export type CloneEligibilityDenialCode =
 
 export interface CloneEligibilityStoreInput {
   id: string;
+  isApprovedWholesaler: boolean;
   isWholesaleSource: boolean;
   suspendedAt?: Date | string | null;
   maintenanceMode?: boolean;
@@ -101,6 +103,14 @@ export function validateCloneEligibility(
       eligible: false,
       code: "WHOLESALER_INACTIVE",
       reason: "This wholesaler store is currently inactive.",
+    };
+  }
+
+  if (wholesalerStore.isApprovedWholesaler !== true) {
+    return {
+      eligible: false,
+      code: "WHOLESALER_NOT_APPROVED",
+      reason: "This store is not an approved wholesaler on SellExplore.",
     };
   }
 

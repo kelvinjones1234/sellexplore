@@ -4,6 +4,7 @@
 // analytics. Locked modules are stripped from the payload entirely (never
 // merely hidden client-side) and reported via `lockedFeatures`.
 
+import { deriveNextBestActions } from "./insights";
 import {
   PRO_ANALYTICS_FEATURES,
   type AnalyticsFeatureKey,
@@ -14,10 +15,10 @@ import {
 export const FREE_RANGE_PRESETS: readonly AnalyticsRangePreset[] = [
   "today",
   "7d",
-  "30d",
 ];
 
 export const FREE_TOP_PRODUCTS_LIMIT = 5;
+export const FREE_RECOVERY_PREVIEW_LIMIT = 3;
 
 export function isRangeAllowedForPlan(
   preset: AnalyticsRangePreset,
@@ -26,7 +27,7 @@ export function isRangeAllowedForPlan(
   return hasProAnalytics || FREE_RANGE_PRESETS.includes(preset);
 }
 
-/** Free stores asking for 90d/custom silently fall back to 30d. */
+/** Free stores asking for 30d/90d/custom fall back to 7d. */
 export function clampRangeForPlan(
   preset: AnalyticsRangePreset,
   hasProAnalytics: boolean,
@@ -34,7 +35,7 @@ export function clampRangeForPlan(
   if (isRangeAllowedForPlan(preset, hasProAnalytics)) {
     return { effective: preset, locked: false };
   }
-  return { effective: "30d", locked: true };
+  return { effective: "7d", locked: true };
 }
 
 export function getLockedFeatures(
@@ -59,7 +60,14 @@ export function applyPlanGating(
   hasProAnalytics: boolean,
 ): VendorAnalyticsPayload {
   if (hasProAnalytics) {
-    return { ...payload, lockedFeatures: [] };
+    const unlocked: VendorAnalyticsPayload = {
+      ...payload,
+      lockedFeatures: [],
+    };
+    return {
+      ...unlocked,
+      nextBestActions: deriveNextBestActions(unlocked),
+    };
   }
 
   const stripPrevious = <T extends { previous: number | null; changePercent: number | null }>(
@@ -71,27 +79,46 @@ export function applyPlanGating(
     .slice(0, FREE_TOP_PRODUCTS_LIMIT)
     .map((item) => ({ ...item, opportunityFlag: null }));
 
-  return {
+  const recoveryPreview = payload.recovery
+    ? {
+        orders: payload.recovery.orders.slice(0, FREE_RECOVERY_PREVIEW_LIMIT),
+        totalUnpaidAmount: payload.recovery.totalUnpaidAmount,
+        count: payload.recovery.count,
+        truncatedForFreeTier:
+          payload.recovery.count > FREE_RECOVERY_PREVIEW_LIMIT,
+      }
+    : null;
+
+  const gated: VendorAnalyticsPayload = {
     ...payload,
     lockedFeatures: getLockedFeatures(false),
     kpis: {
       totalSales: stripPrevious(payload.kpis.totalSales),
       netSales: stripPrevious(payload.kpis.netSales),
+      paidRevenue: stripPrevious(payload.kpis.paidRevenue),
+      pendingRevenue: stripPrevious(payload.kpis.pendingRevenue),
       orders: stripPrevious(payload.kpis.orders),
       sessions: stripPrevious(payload.kpis.sessions),
+      uniqueVisitors: stripPrevious(payload.kpis.uniqueVisitors),
       whatsappClicks: stripPrevious(payload.kpis.whatsappClicks),
       orderConversionRate: stripPrevious(payload.kpis.orderConversionRate),
       whatsappConversionRate: stripPrevious(payload.kpis.whatsappConversionRate),
       averageOrderValue: stripPrevious(payload.kpis.averageOrderValue),
+      repeatCustomerRate: stripPrevious(payload.kpis.repeatCustomerRate),
     },
     previousSeries: null,
-    funnel: null,
+    peakHours: null,
     traffic: null,
-    recovery: null,
+    recovery: recoveryPreview,
     products: {
       items: topItems,
       totalCount: payload.products.totalCount,
       truncatedForFreeTier: payload.products.totalCount > topItems.length,
     },
+  };
+
+  return {
+    ...gated,
+    nextBestActions: deriveNextBestActions(gated),
   };
 }

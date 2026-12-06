@@ -21,12 +21,24 @@ import {
   FREE_MAX_CLONED_PRODUCTS,
   WHOLESALE_LOCKED_FEATURES,
   WHOLESALE_UPGRADE_URL,
+  WHOLESALER_NOT_APPROVED_CODE,
   computeAllowedCloneCount,
   enforceResellerSyncFlags,
   evaluateWholesaleResellerAccess,
   evaluateWholesalerAccess,
+  getWholesaleResellerAccess,
+  getWholesaleWholesalerAccess,
   hasActiveWholesaleLiveSyncPlan,
+  requireApprovedWholesalerStore,
 } from "@/src/lib/wholesale/access";
+import {
+  bulkUpdateWholesaleStockForStore,
+  updateProductWholesaleConfigForStore,
+  updateResellerLinkStatusForStore,
+  updateWholesalerSettingsForStore,
+  type WholesalerServiceDbClient,
+} from "@/src/lib/wholesale/wholesaler.service";
+import { evaluatePublicWholesalerAvailability } from "@/src/lib/wholesale/public-catalog";
 import {
   canDeleteStorageObjectUrl,
   collectImageUrlsByIds,
@@ -205,6 +217,7 @@ describe("wholesale pricing engine", () => {
 describe("wholesale clone eligibility validation", () => {
   const validWholesaler = {
     id: "store-wholesaler",
+    isApprovedWholesaler: true,
     isWholesaleSource: true,
     suspendedAt: null,
     maintenanceMode: false,
@@ -266,6 +279,22 @@ describe("wholesale clone eligibility validation", () => {
     assert.equal(inactive.eligible, false);
     if (!inactive.eligible) {
       assert.equal(inactive.code, "WHOLESALER_INACTIVE");
+    }
+  });
+
+  it("blocks unapproved stores even when isWholesaleSource = true", () => {
+    const result = validateCloneEligibility({
+      wholesalerStore: {
+        ...validWholesaler,
+        isApprovedWholesaler: false,
+        isWholesaleSource: true,
+      },
+      resellerStoreId: "store-reseller",
+      product: validProduct,
+    });
+    assert.equal(result.eligible, false);
+    if (!result.eligible) {
+      assert.equal(result.code, "WHOLESALER_NOT_APPROVED");
     }
   });
 
@@ -572,18 +601,50 @@ describe("wholesale server-side plan gating", () => {
     }
   });
 
-  it("allows unlimited wholesaler controls on all plans including FREE", () => {
+  it("gates wholesaler controls strictly on isApprovedWholesaler across all plans including FREE", () => {
     for (const plan of ["FREE", "GROW", "PRO"] as const) {
-      assert.deepEqual(evaluateWholesalerAccess({ plan }), {
-        planTier: plan,
-        canEnableWholesaleSource: true,
-        canSetWholesalePrice: true,
-        canShareCloneLink: true,
-        canManageResellers: true,
-        maxResellers: null,
-        maxWholesaleProducts: null,
-      });
+      assert.deepEqual(
+        evaluateWholesalerAccess({ plan, isApprovedWholesaler: false }),
+        {
+          planTier: plan,
+          isApprovedWholesaler: false,
+          canEnableWholesaleSource: false,
+          canSetWholesalePrice: false,
+          canShareCloneLink: false,
+          canManageResellers: false,
+          maxResellers: null,
+          maxWholesaleProducts: null,
+        },
+      );
+
+      assert.deepEqual(
+        evaluateWholesalerAccess({ plan, isApprovedWholesaler: true }),
+        {
+          planTier: plan,
+          isApprovedWholesaler: true,
+          canEnableWholesaleSource: true,
+          canSetWholesalePrice: true,
+          canShareCloneLink: true,
+          canManageResellers: true,
+          maxResellers: null,
+          maxWholesaleProducts: null,
+        },
+      );
     }
+
+    // Reseller access remains open even when isApprovedWholesaler is false
+    const unapprovedReseller = evaluateWholesaleResellerAccess({
+      store: {
+        plan: "FREE",
+        planStatus: "ACTIVE",
+        planExpiresAt: null,
+        isApprovedWholesaler: false,
+      },
+      currentClonedCount: 1,
+    });
+    assert.equal(unapprovedReseller.isApprovedWholesaler, false);
+    assert.equal(unapprovedReseller.canCloneMore, true);
+    assert.equal(unapprovedReseller.remainingClonedSlots, 4);
   });
 });
 
@@ -713,10 +774,12 @@ interface InMemoryWholesaleStore {
   plan: "FREE" | "GROW" | "PRO";
   planStatus: string;
   planExpiresAt: Date | null;
+  isApprovedWholesaler?: boolean;
   isWholesaleSource: boolean;
   suspendedAt: Date | null;
   maintenanceMode: boolean;
   wholesaleCode: string | null;
+  wholesaleNote?: string | null;
 }
 
 interface InMemoryCategory {
@@ -789,6 +852,7 @@ function createInMemoryWholesaleDb(seed: {
               plan: s.plan,
               planStatus: s.planStatus,
               planExpiresAt: s.planExpiresAt,
+              isApprovedWholesaler: s.isApprovedWholesaler ?? false,
             }
           : null;
       },
@@ -797,7 +861,12 @@ function createInMemoryWholesaleDb(seed: {
         const s = stores.find((item) =>
           w.id ? item.id === w.id : w.slug ? item.slug === w.slug : false,
         );
-        return s ? { ...s } : null;
+        return s
+          ? {
+              ...s,
+              isApprovedWholesaler: s.isApprovedWholesaler ?? false,
+            }
+          : null;
       },
     },
     wholesaleResellerLink: {
@@ -821,7 +890,9 @@ function createInMemoryWholesaleDb(seed: {
         const ws = stores.find((s) => s.id === found.wholesalerStoreId);
         return {
           ...found,
-          wholesalerStore: ws ? { ...ws } : null,
+          wholesalerStore: ws
+            ? { ...ws, isApprovedWholesaler: ws.isApprovedWholesaler ?? false }
+            : null,
         };
       },
       async findMany({ where }) {
@@ -934,7 +1005,9 @@ function createInMemoryWholesaleDb(seed: {
         const st = stores.find((s) => s.id === p.storeId);
         return {
           ...p,
-          store: st ? { ...st } : null,
+          store: st
+            ? { ...st, isApprovedWholesaler: st.isApprovedWholesaler ?? false }
+            : null,
         };
       },
       async findMany(args) {
@@ -1158,6 +1231,7 @@ describe("idempotent chunked wholesale catalog clone service", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1332,6 +1406,7 @@ describe("idempotent chunked wholesale catalog clone service", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1460,6 +1535,7 @@ describe("live wholesale stock & price sync engine", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1664,6 +1740,7 @@ describe("live wholesale stock & price sync engine", () => {
         adminUnlistedAt: null,
         store: {
           id: "wholesaler-1",
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1711,6 +1788,7 @@ describe("live wholesale stock & price sync engine", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1799,6 +1877,7 @@ describe("live wholesale stock & price sync engine", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -1942,6 +2021,7 @@ describe("live wholesale stock & price sync engine", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -2054,6 +2134,7 @@ describe("live wholesale stock & price sync engine", () => {
           plan: "FREE",
           planStatus: "ACTIVE",
           planExpiresAt: null,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: null,
           maintenanceMode: false,
@@ -2197,5 +2278,614 @@ describe("wholesale format helpers", () => {
     });
     assert.match(withExtras, /Invite code: VIP2026/);
     assert.match(withExtras, /Note: Min 3 pieces\. Dispatch before 3pm\./);
+  });
+});
+
+function createInMemoryWholesalerMutationDb(seed: {
+  stores: InMemoryWholesaleStore[];
+  products: InMemoryProduct[];
+  links: InMemoryLink[];
+}) {
+  const stores = [...seed.stores];
+  const products = [...seed.products];
+  const links = [...seed.links];
+
+  const db: WholesalerServiceDbClient = {
+    store: {
+      async findUnique(args) {
+        const where = args.where as { id: string };
+        const s = stores.find((item) => item.id === where.id);
+        return s
+          ? {
+              id: s.id,
+              slug: s.slug,
+              isApprovedWholesaler: s.isApprovedWholesaler ?? false,
+              isWholesaleSource: s.isWholesaleSource,
+              wholesaleCode: s.wholesaleCode,
+              wholesaleNote: s.wholesaleNote ?? null,
+            }
+          : null;
+      },
+      async update(args) {
+        const where = args.where as { id: string };
+        const data = args.data as {
+          isWholesaleSource: boolean;
+          wholesaleCode: string | null;
+          wholesaleNote: string | null;
+        };
+        const s = stores.find((item) => item.id === where.id);
+        if (!s) throw new Error("Store not found");
+        s.isWholesaleSource = data.isWholesaleSource;
+        s.wholesaleCode = data.wholesaleCode;
+        s.wholesaleNote = data.wholesaleNote;
+        return {
+          isWholesaleSource: s.isWholesaleSource,
+          wholesaleCode: s.wholesaleCode,
+          wholesaleNote: s.wholesaleNote ?? null,
+        };
+      },
+    },
+    product: {
+      async findFirst(args) {
+        const where = args.where as { id: string; storeId: string };
+        const p = products.find(
+          (item) => item.id === where.id && item.storeId === where.storeId,
+        );
+        return p ? { ...p } : null;
+      },
+      async findMany(args) {
+        const where = args.where as { id: { in: string[] }; storeId: string };
+        return products
+          .filter(
+            (item) =>
+              item.storeId === where.storeId && where.id.in.includes(item.id),
+          )
+          .map((item) => ({ ...item }));
+      },
+      async update(args) {
+        const where = args.where as { id: string };
+        const data = args.data as Record<string, unknown>;
+        const p = products.find((item) => item.id === where.id);
+        if (!p) throw new Error("Product not found");
+        Object.assign(p, data);
+        return { ...p };
+      },
+      async updateMany(args) {
+        const where = args.where as { id: string; storeId: string };
+        const data = args.data as Record<string, unknown>;
+        let count = 0;
+        for (const p of products) {
+          if (p.id === where.id && p.storeId === where.storeId) {
+            Object.assign(p, data);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    wholesaleResellerLink: {
+      async updateMany(args) {
+        const where = args.where as { id: string; wholesalerStoreId: string };
+        const data = args.data as { status: "ACTIVE" | "PAUSED" | "REVOKED" };
+        let count = 0;
+        for (const l of links) {
+          if (
+            l.id === where.id &&
+            l.wholesalerStoreId === where.wholesalerStoreId
+          ) {
+            l.status = data.status;
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    async $transaction(ops) {
+      return Promise.all(ops);
+    },
+  };
+
+  return { db, stores, products, links };
+}
+
+describe("admin-controlled wholesaler approval enforcement", () => {
+  it("blocks unapproved stores (even with isWholesaleSource = true) from cloning, public preview, live sync, and all wholesaler mutations", async () => {
+    // 1. Public preview availability requires BOTH isApprovedWholesaler && isWholesaleSource
+    assert.deepEqual(
+      evaluatePublicWholesalerAvailability({
+        store_name: "Unapproved Store",
+        suspendedAt: null,
+        maintenanceMode: false,
+        isApprovedWholesaler: false,
+        isWholesaleSource: true,
+      }),
+      {
+        available: false,
+        reason: "disabled",
+        storeName: "Unapproved Store",
+      },
+    );
+    assert.deepEqual(
+      evaluatePublicWholesalerAvailability({
+        store_name: "Approved Paused Store",
+        suspendedAt: null,
+        maintenanceMode: false,
+        isApprovedWholesaler: true,
+        isWholesaleSource: false,
+      }),
+      {
+        available: false,
+        reason: "disabled",
+        storeName: "Approved Paused Store",
+      },
+    );
+    assert.deepEqual(
+      evaluatePublicWholesalerAvailability({
+        store_name: "Approved Live Store",
+        suspendedAt: null,
+        maintenanceMode: false,
+        isApprovedWholesaler: true,
+        isWholesaleSource: true,
+      }),
+      { available: true },
+    );
+
+    // 2. Cloning from an unapproved store with isWholesaleSource = true is rejected
+    const cloneEnv = createInMemoryWholesaleDb({
+      stores: [
+        {
+          id: "unapproved-wholesaler",
+          slug: "unapproved-hub",
+          store_name: "Unapproved Hub",
+          plan: "PRO",
+          planStatus: "ACTIVE",
+          planExpiresAt: null,
+          isApprovedWholesaler: false,
+          isWholesaleSource: true,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+        },
+        {
+          id: "reseller-1",
+          slug: "reseller-shop",
+          store_name: "Reseller Shop",
+          plan: "GROW",
+          planStatus: "ACTIVE",
+          planExpiresAt: new Date(Date.now() + 30 * 86_400_000),
+          isApprovedWholesaler: false,
+          isWholesaleSource: false,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+        },
+      ],
+      categories: [
+        {
+          id: "wcat-1",
+          storeId: "unapproved-wholesaler",
+          name: "Bags",
+          slug: "bags",
+          description: null,
+          image: null,
+        },
+      ],
+      products: [
+        makeSourceProduct(1, { storeId: "unapproved-wholesaler" }),
+      ],
+    });
+
+    const blockedClone = await cloneWholesaleCatalog(
+      {
+        wholesalerStoreSlug: "unapproved-hub",
+        markupType: "FIXED",
+        markupValue: 1500,
+      },
+      {
+        db: cloneEnv.db,
+        requireAuthStore: async () => ({
+          success: true,
+          user: { id: "u-reseller" },
+          store: { id: "reseller-1", slug: "reseller-shop" },
+        }),
+        assertStoreNotSuspended: async () => {},
+        checkRateLimit: () => ({
+          allowed: true,
+          remaining: 9,
+          retryAfterSeconds: 0,
+        }),
+      },
+    );
+    assert.equal(blockedClone.success, false);
+    if (!blockedClone.success) {
+      assert.equal(blockedClone.code, WHOLESALER_NOT_APPROVED_CODE);
+    }
+    assert.equal(
+      cloneEnv.products.filter((p) => p.storeId === "reseller-1").length,
+      0,
+    );
+    assert.equal(cloneEnv.links.length, 0);
+
+    // 3. Order stock sync skips unapproved stores even if isWholesaleSource = true
+    const orderSync = await syncWholesaleOrderStockChange(
+      "unapproved-wholesaler",
+      ["src-1"],
+      { db: cloneEnv.db, invalidateProduct: () => {} },
+    );
+    assert.equal(orderSync.skippedNotWholesale, true);
+    assert.equal(orderSync.totalSyncedCount, 0);
+
+    // 4. DB access helpers expose isApprovedWholesaler: false & requireApprovedWholesalerStore returns 403
+    const [resellerAccess, wholesalerAccess, approvalCheck] = await Promise.all([
+      getWholesaleResellerAccess("unapproved-wholesaler", cloneEnv.db),
+      getWholesaleWholesalerAccess("unapproved-wholesaler", cloneEnv.db),
+      requireApprovedWholesalerStore("unapproved-wholesaler", cloneEnv.db),
+    ]);
+    assert.equal(resellerAccess.isApprovedWholesaler, false);
+    assert.equal(wholesalerAccess.isApprovedWholesaler, false);
+    assert.equal(wholesalerAccess.canEnableWholesaleSource, false);
+    assert.equal(approvalCheck.approved, false);
+    if (!approvalCheck.approved) {
+      assert.equal(approvalCheck.status, 403);
+      assert.equal(approvalCheck.code, WHOLESALER_NOT_APPROVED_CODE);
+    }
+
+    // 5. All wholesaler-side mutations fail server-side with 403 and perform zero writes
+    const mutEnv = createInMemoryWholesalerMutationDb({
+      stores: [
+        {
+          id: "store-unapproved",
+          slug: "unapproved-seller",
+          store_name: "Unapproved Seller",
+          plan: "PRO",
+          planStatus: "ACTIVE",
+          planExpiresAt: null,
+          isApprovedWholesaler: false,
+          isWholesaleSource: false,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+          wholesaleNote: null,
+        },
+      ],
+      products: [
+        makeSourceProduct(1, {
+          storeId: "store-unapproved",
+          allowResellerClone: true,
+          wholesalePrice: null,
+        }),
+      ],
+      links: [
+        {
+          id: "link-legacy",
+          wholesalerStoreId: "store-unapproved",
+          resellerStoreId: "reseller-1",
+          markupType: "FIXED",
+          markupValue: 1000,
+          roundTo: 0,
+          autoSyncStock: true,
+          autoSyncPrice: false,
+          status: "ACTIVE",
+          lastSyncedAt: null,
+        },
+      ],
+    });
+
+    const settingsRes = await updateWholesalerSettingsForStore(
+      "store-unapproved",
+      {
+        isWholesaleSource: true,
+        wholesaleCode: "SECRET1",
+        wholesaleNote: "Trying to self-enable",
+      },
+      mutEnv.db,
+    );
+    assert.equal(settingsRes.success, false);
+    if (!settingsRes.success) {
+      assert.equal(settingsRes.code, WHOLESALER_NOT_APPROVED_CODE);
+      assert.equal(settingsRes.status, 403);
+    }
+    assert.equal(mutEnv.stores[0]?.isWholesaleSource, false);
+    assert.equal(mutEnv.stores[0]?.wholesaleCode, null);
+    assert.equal(mutEnv.stores[0]?.wholesaleNote, null);
+
+    const productCfgRes = await updateProductWholesaleConfigForStore(
+      "store-unapproved",
+      {
+        productId: "src-1",
+        allowResellerClone: false,
+        wholesalePrice: 7500,
+      },
+      mutEnv.db,
+    );
+    assert.equal(productCfgRes.success, false);
+    if (!productCfgRes.success) {
+      assert.equal(productCfgRes.code, WHOLESALER_NOT_APPROVED_CODE);
+      assert.equal(productCfgRes.status, 403);
+    }
+    assert.equal(mutEnv.products[0]?.allowResellerClone, true);
+    assert.equal(mutEnv.products[0]?.wholesalePrice, null);
+
+    const bulkRes = await bulkUpdateWholesaleStockForStore(
+      "store-unapproved",
+      {
+        updates: [
+          {
+            productId: "src-1",
+            quantity: 99,
+            allowResellerClone: false,
+            wholesalePrice: 6000,
+          },
+        ],
+      },
+      mutEnv.db,
+    );
+    assert.equal(bulkRes.success, false);
+    if (!bulkRes.success) {
+      assert.equal(bulkRes.code, WHOLESALER_NOT_APPROVED_CODE);
+      assert.equal(bulkRes.status, 403);
+    }
+    assert.equal(mutEnv.products[0]?.quantity, 12);
+
+    const linkRes = await updateResellerLinkStatusForStore(
+      "store-unapproved",
+      { linkId: "link-legacy", status: "REVOKED" },
+      mutEnv.db,
+    );
+    assert.equal(linkRes.success, false);
+    if (!linkRes.success) {
+      assert.equal(linkRes.code, WHOLESALER_NOT_APPROVED_CODE);
+      assert.equal(linkRes.status, 403);
+    }
+    assert.equal(mutEnv.links[0]?.status, "ACTIVE");
+  });
+
+  it("retains full wholesaler controls for approved wholesalers across settings, product config, bulk updates, and reseller status", async () => {
+    const mutEnv = createInMemoryWholesalerMutationDb({
+      stores: [
+        {
+          id: "store-approved",
+          slug: "approved-wholesaler",
+          store_name: "Approved Wholesaler",
+          plan: "FREE",
+          planStatus: "ACTIVE",
+          planExpiresAt: null,
+          isApprovedWholesaler: true,
+          isWholesaleSource: false,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+          wholesaleNote: null,
+        },
+      ],
+      products: [
+        makeSourceProduct(1, {
+          storeId: "store-approved",
+          allowResellerClone: true,
+          wholesalePrice: null,
+          quantity: 10,
+        }),
+      ],
+      links: [
+        {
+          id: "link-1",
+          wholesalerStoreId: "store-approved",
+          resellerStoreId: "reseller-1",
+          markupType: "FIXED",
+          markupValue: 1000,
+          roundTo: 0,
+          autoSyncStock: true,
+          autoSyncPrice: false,
+          status: "ACTIVE",
+          lastSyncedAt: null,
+        },
+      ],
+    });
+
+    const settingsRes = await updateWholesalerSettingsForStore(
+      "store-approved",
+      {
+        isWholesaleSource: true,
+        wholesaleCode: "VIP-2026",
+        wholesaleNote: "Minimum 3 pieces per order.",
+      },
+      mutEnv.db,
+    );
+    assert.equal(settingsRes.success, true);
+    if (settingsRes.success) {
+      assert.equal(settingsRes.isWholesaleSource, true);
+      assert.equal(settingsRes.wholesaleCode, "VIP-2026");
+      assert.equal(settingsRes.wholesaleNote, "Minimum 3 pieces per order.");
+      assert.equal(settingsRes.wholesaleSourceChanged, true);
+    }
+
+    const productCfgRes = await updateProductWholesaleConfigForStore(
+      "store-approved",
+      {
+        productId: "src-1",
+        allowResellerClone: false,
+        wholesalePrice: 7500,
+      },
+      mutEnv.db,
+    );
+    assert.equal(productCfgRes.success, true);
+    if (productCfgRes.success) {
+      assert.equal(productCfgRes.allowResellerClone, false);
+      assert.equal(productCfgRes.wholesalePrice, "7500");
+      assert.equal(productCfgRes.priceChanged, true);
+    }
+
+    const bulkRes = await bulkUpdateWholesaleStockForStore(
+      "store-approved",
+      {
+        updates: [
+          {
+            productId: "src-1",
+            quantity: 25,
+            allowResellerClone: true,
+            wholesalePrice: 7200,
+          },
+        ],
+      },
+      mutEnv.db,
+    );
+    assert.equal(bulkRes.success, true);
+    if (bulkRes.success) {
+      assert.equal(bulkRes.updatedCount, 1);
+      assert.deepEqual(bulkRes.sourceIds, ["src-1"]);
+      assert.equal(bulkRes.anyPriceUpdated, true);
+    }
+    assert.equal(mutEnv.products[0]?.quantity, 25);
+    assert.equal(mutEnv.products[0]?.allowResellerClone, true);
+    assert.equal(mutEnv.products[0]?.wholesalePrice, 7200);
+
+    const linkRes = await updateResellerLinkStatusForStore(
+      "store-approved",
+      { linkId: "link-1", status: "PAUSED" },
+      mutEnv.db,
+    );
+    assert.equal(linkRes.success, true);
+    assert.equal(mutEnv.links[0]?.status, "PAUSED");
+  });
+
+  it("keeps full reseller capabilities open for unapproved stores (clone, sync, price recalculation, WhatsApp order forwarding)", async () => {
+    const future = new Date(Date.now() + 30 * 86_400_000);
+    const env = createInMemoryWholesaleDb({
+      stores: [
+        {
+          id: "approved-supplier",
+          slug: "approved-supplier",
+          store_name: "Approved Supplier",
+          plan: "FREE",
+          planStatus: "ACTIVE",
+          planExpiresAt: null,
+          isApprovedWholesaler: true,
+          isWholesaleSource: true,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+        },
+        {
+          id: "unapproved-reseller",
+          slug: "unapproved-reseller",
+          store_name: "Unapproved Reseller",
+          plan: "GROW",
+          planStatus: "ACTIVE",
+          planExpiresAt: future,
+          isApprovedWholesaler: false,
+          isWholesaleSource: false,
+          suspendedAt: null,
+          maintenanceMode: false,
+          wholesaleCode: null,
+        },
+      ],
+      categories: [
+        {
+          id: "wcat-1",
+          storeId: "approved-supplier",
+          name: "Footwear",
+          slug: "footwear",
+          description: null,
+          image: null,
+        },
+      ],
+      products: [
+        makeSourceProduct(1, {
+          storeId: "approved-supplier",
+          wholesalePrice: 10_000,
+          quantity: 8,
+        }),
+      ],
+    });
+
+    const slugGen = async (
+      _client: CloneServiceDbClient,
+      _storeId: string,
+      name: string,
+      opts?: { reservedInBatch?: Set<string> },
+    ) => {
+      const slug = name.toLowerCase().replace(/\s+/g, "-");
+      opts?.reservedInBatch?.add(slug);
+      return slug;
+    };
+
+    const cloned = await cloneWholesaleCatalog(
+      {
+        wholesalerStoreId: "approved-supplier",
+        markupType: "FIXED",
+        markupValue: 2_500,
+        roundTo: 500,
+        autoSyncStock: true,
+        autoSyncPrice: true,
+      },
+      {
+        db: env.db,
+        requireAuthStore: async () => ({
+          success: true,
+          user: { id: "u-reseller" },
+          store: { id: "unapproved-reseller", slug: "unapproved-reseller" },
+        }),
+        assertStoreNotSuspended: async () => {},
+        checkRateLimit: () => ({
+          allowed: true,
+          remaining: 9,
+          retryAfterSeconds: 0,
+        }),
+        makeUniqueProductSlug: slugGen,
+        invalidateProduct: () => {},
+        invalidateCategories: () => {},
+      },
+    );
+
+    assert.equal(cloned.success, true);
+    if (!cloned.success) return;
+    assert.equal(cloned.clonedCount, 1);
+    assert.equal(cloned.access.isApprovedWholesaler, false);
+    assert.equal(cloned.access.canAutoSync, true);
+
+    // Unapproved reseller can sync catalog and recalculate markup prices
+    env.products[0]!.quantity = 5;
+    const synced = await syncResellerLinkCatalog(
+      "unapproved-reseller",
+      cloned.linkId,
+      {
+        db: env.db,
+        invalidateProduct: () => {},
+        cloneDeps: {
+          makeUniqueProductSlug: slugGen,
+          invalidateCategories: () => {},
+        },
+      },
+    );
+    assert.equal(synced.success, true);
+
+    const recalc = await recalculateResellerLinkPrices(
+      "unapproved-reseller",
+      cloned.linkId,
+      { markupType: "PERCENT", markupValue: 30, roundTo: 500 },
+      { db: env.db, invalidateProduct: () => {} },
+    );
+    assert.equal(recalc.success, true);
+    const resellerClone = env.products.find(
+      (p) => p.storeId === "unapproved-reseller",
+    );
+    assert.equal(resellerClone?.quantity, 5);
+    assert.equal(resellerClone?.price, 13_000);
+
+    // Unapproved reseller can still forward wholesale orders on WhatsApp
+    const waUrl = buildWholesalerOrderWhatsAppUrl({
+      wholesalerPhone: "08031234567",
+      wholesalerStoreName: "Approved Supplier",
+      resellerStoreName: "Unapproved Reseller",
+      orderReference: "ORD-77",
+      items: [
+        {
+          productTitle: "Wholesale Item 1",
+          quantity: 2,
+          wholesaleUnitCost: 10_000,
+        },
+      ],
+    });
+    assert.equal(waUrl.startsWith("https://wa.me/2348031234567?text="), true);
   });
 });

@@ -1,6 +1,13 @@
 // Pure shared constants, DTO types, formatting helpers, and mathematical
 // derivations for SellExplore Vendor Analytics. Safe for client & server use.
 
+import { computeDeltaPct } from "./format";
+import type { NextBestAction } from "./insights";
+import {
+  getProductOpportunityMeta,
+  type ProductOpportunitySignal,
+} from "./opportunities";
+
 export const ANALYTICS_EVENT_TYPES = [
   "PAGE_VIEW",
   "PRODUCT_VIEW",
@@ -67,22 +74,34 @@ export const ANALYTICS_RANGES = [
 
 export type AnalyticsRangePreset = (typeof ANALYTICS_RANGES)[number];
 
-export const PRO_ANALYTICS_FEATURES = [
+export const ALL_ANALYTICS_FEATURES = [
   "extended_ranges",
   "period_comparison",
   "conversion_funnel",
+  "peak_hours",
   "traffic_attribution",
   "opportunity_flags",
   "full_product_table",
   "csv_export",
   "unpaid_recovery",
+  "ad_pixels",
 ] as const;
 
-export type AnalyticsFeatureKey = (typeof PRO_ANALYTICS_FEATURES)[number];
+export type AnalyticsFeatureKey = (typeof ALL_ANALYTICS_FEATURES)[number];
+
+export const PRO_ANALYTICS_FEATURES: readonly AnalyticsFeatureKey[] = [
+  "extended_ranges",
+  "period_comparison",
+  "peak_hours",
+  "traffic_attribution",
+  "opportunity_flags",
+  "full_product_table",
+  "csv_export",
+  "ad_pixels",
+] as const;
 
 export type ProductOpportunityFlag =
-  | "HIGH_VIEWS_LOW_CLICKS"
-  | "HIGH_CLICKS_LOW_ORDERS"
+  | ProductOpportunitySignal
   | "LOW_STOCK_HIGH_DEMAND";
 
 export interface FunnelStageItem {
@@ -116,6 +135,7 @@ export interface AnalyticsTrafficChannelRow {
   whatsappClicks: number;
   checkoutStarts: number;
   orders: number;
+  revenue: number;
   conversionRate: number;
   sharePercent: number;
 }
@@ -186,11 +206,35 @@ export interface AnalyticsRecoveryPayload {
   orders: AnalyticsRecoveryOrder[];
   totalUnpaidAmount: number;
   count: number;
+  truncatedForFreeTier?: boolean;
+}
+
+export interface AnalyticsPeakHourBucket {
+  hour: number;
+  label: string;
+  sessions: number;
+  whatsappClicks: number;
+  orders: number;
+}
+
+export interface AnalyticsTrackingHealth {
+  isTrackingActive: boolean;
+  lastEventAt: string | null;
+  lastUpdatedAt: string;
+  totalLifetimeEvents: number;
+}
+
+export interface AnalyticsRevenueSplit {
+  paidRevenue: number;
+  pendingRevenue: number;
+  paidOrders: number;
+  pendingOrders: number;
 }
 
 export interface VendorAnalyticsPayload {
   generatedAt: string;
   lastEventAt: string | null;
+  trackingHealth: AnalyticsTrackingHealth;
   store: {
     id: string;
     name: string;
@@ -213,15 +257,21 @@ export interface VendorAnalyticsPayload {
   kpis: {
     totalSales: AnalyticsKpiValue;
     netSales: AnalyticsKpiValue;
+    paidRevenue: AnalyticsKpiValue;
+    pendingRevenue: AnalyticsKpiValue;
     orders: AnalyticsKpiValue;
     sessions: AnalyticsKpiValue;
+    uniqueVisitors: AnalyticsKpiValue;
     whatsappClicks: AnalyticsKpiValue;
     orderConversionRate: AnalyticsKpiValue;
     whatsappConversionRate: AnalyticsKpiValue;
     averageOrderValue: AnalyticsKpiValue;
+    repeatCustomerRate: AnalyticsKpiValue;
   };
+  revenueSplit: AnalyticsRevenueSplit;
   series: AnalyticsSeriesPoint[];
   previousSeries: AnalyticsSeriesPoint[] | null;
+  peakHours: AnalyticsPeakHourBucket[] | null;
   funnel: {
     stages: FunnelStageItem[];
     overallConversionRate: number;
@@ -234,6 +284,7 @@ export interface VendorAnalyticsPayload {
     totalSessions: number;
   } | null;
   recovery: AnalyticsRecoveryPayload | null;
+  nextBestActions: NextBestAction[];
   products: {
     items: AnalyticsProductRow[];
     totalCount: number;
@@ -260,19 +311,13 @@ export function roundMetric(value: number, decimals = 1): number {
 
 /**
  * Computes percentage change between current and previous period.
- * Returns null if previous is missing/zero (or both are zero).
+ * Returns null if previous is missing, or 0/100 on zero baselines.
  */
 export function computePercentChange(
   current: number,
   previous: number | null | undefined,
 ): number | null {
-  if (previous === null || previous === undefined || !Number.isFinite(previous)) {
-    return null;
-  }
-  if (previous <= 0) {
-    return current > 0 ? 100 : 0;
-  }
-  return roundMetric(((current - previous) / previous) * 100, 1);
+  return computeDeltaPct(current, previous);
 }
 
 export interface FunnelRawCounts {
@@ -405,23 +450,17 @@ export function getOpportunityFlagMeta(flag: ProductOpportunityFlag): {
   label: string;
   hint: string;
 } {
-  switch (flag) {
-    case "LOW_STOCK_HIGH_DEMAND":
-      return {
-        label: "Low stock",
-        hint: "High interest with 3 or fewer units left — restock soon.",
-      };
-    case "HIGH_CLICKS_LOW_ORDERS":
-      return {
-        label: "Close gap",
-        hint: "Many WhatsApp taps but few confirmed orders — check pricing or reply speed.",
-      };
-    case "HIGH_VIEWS_LOW_CLICKS":
-      return {
-        label: "Low clicks",
-        hint: "Strong views with few clicks — improve photos, description, or price clarity.",
-      };
+  if (flag === "LOW_STOCK_HIGH_DEMAND") {
+    return {
+      label: "Low stock",
+      hint: "High interest with 3 or fewer units left — restock soon.",
+    };
   }
+  const meta = getProductOpportunityMeta(flag);
+  return {
+    label: meta.label,
+    hint: meta.hint,
+  };
 }
 
 /**

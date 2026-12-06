@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
@@ -13,8 +15,16 @@ import {
   applyPlanGating,
   canUseAnalyticsFeature,
   clampRangeForPlan,
+  FREE_RECOVERY_PREVIEW_LIMIT,
   FREE_TOP_PRODUCTS_LIMIT,
 } from "@/src/lib/analytics/gating";
+import {
+  buildPeakHours,
+  buildTrafficChannels,
+  computeAverageOrderValue,
+  computeRepeatCustomerRate,
+  mergeHourlyBreakdowns,
+} from "@/src/lib/analytics/aggregate";
 import {
   computeFunnelStages,
   computePercentChange,
@@ -42,6 +52,30 @@ import {
   type AnalyticsInsightsInput,
 } from "@/src/lib/analytics/insights";
 import { buildRecoveryPayload } from "@/src/lib/analytics/recovery";
+import {
+  getLagosDateKey,
+  getLagosDayBucket,
+  getLagosHour,
+  listLagosDateKeys,
+  parseLagosDateKey,
+  resolveAnalyticsDateRange,
+} from "@/src/lib/analytics/timezone";
+import {
+  computeDeltaPct,
+  formatCompactNaira,
+  formatExactNaira,
+  sanitizeCsvCell,
+  validatePixelIds,
+} from "@/src/lib/analytics/format";
+import {
+  classifyProductOpportunity,
+  getProductOpportunityMeta,
+  PRODUCT_OPPORTUNITY_FLAGS,
+} from "@/src/lib/analytics/opportunities";
+import {
+  buildPixelPayloads,
+  sanitizeStorefrontPixels,
+} from "@/src/storefront-core/analytics/pixels";
 import { CACHE_TAGS } from "@/src/lib/cache/tags";
 
 const SITE = "sellexplore.shop";
@@ -426,44 +460,77 @@ describe("product opportunity flag", () => {
 });
 
 describe("plan gating", () => {
-  it("allows only today, 7d and 30d on Free", () => {
+  it("allows only today and 7d on Free and clamps 30d/90d/custom to 7d", () => {
+    assert.deepEqual(clampRangeForPlan("today", false), {
+      effective: "today",
+      locked: false,
+    });
     assert.deepEqual(clampRangeForPlan("7d", false), {
       effective: "7d",
       locked: false,
     });
+    assert.deepEqual(clampRangeForPlan("30d", false), {
+      effective: "7d",
+      locked: true,
+    });
     assert.deepEqual(clampRangeForPlan("90d", false), {
-      effective: "30d",
+      effective: "7d",
+      locked: true,
+    });
+    assert.deepEqual(clampRangeForPlan("custom", false), {
+      effective: "7d",
       locked: true,
     });
   });
 
-  it("unlocks every range for Pro", () => {
+  it("unlocks every range for Grow/Pro", () => {
+    assert.deepEqual(clampRangeForPlan("30d", true), {
+      effective: "30d",
+      locked: false,
+    });
     assert.deepEqual(clampRangeForPlan("90d", true), {
       effective: "90d",
       locked: false,
     });
   });
 
-  it("locks Pro features on Free and unlocks them on Pro", () => {
-    assert.equal(canUseAnalyticsFeature("conversion_funnel", false), false);
-    assert.equal(canUseAnalyticsFeature("conversion_funnel", true), true);
+  it("locks Pro features on Free while keeping funnel usable and unlocks all on Grow/Pro", () => {
+    assert.equal(canUseAnalyticsFeature("conversion_funnel", false), true);
+    assert.equal(canUseAnalyticsFeature("unpaid_recovery", false), true);
+    assert.equal(canUseAnalyticsFeature("peak_hours", false), false);
+    assert.equal(canUseAnalyticsFeature("peak_hours", true), true);
+    assert.equal(canUseAnalyticsFeature("ad_pixels", false), false);
+    assert.equal(canUseAnalyticsFeature("ad_pixels", true), true);
     assert.equal(canUseAnalyticsFeature("csv_export", false), false);
     assert.equal(canUseAnalyticsFeature("traffic_attribution", true), true);
   });
 
-  it("strips Pro modules and deltas from a Free payload", () => {
-    const payload = buildPayload(12);
+  it("strips Pro modules, peakHours, deltas, and opportunity flags from a Free payload while keeping funnel and top-3 recovery preview", () => {
+    const payload = buildPayload(12, 6);
     const free = applyPlanGating(payload, false);
 
-    assert.equal(free.funnel, null);
+    assert.ok(free.funnel);
+    assert.ok(free.trackingHealth);
     assert.equal(free.traffic, null);
-    assert.equal(free.recovery, null);
+    assert.equal(free.peakHours, null);
     assert.equal(free.previousSeries, null);
+    assert.ok(free.recovery);
+    assert.equal(free.recovery.orders.length, FREE_RECOVERY_PREVIEW_LIMIT);
+    assert.equal(free.recovery.count, 6);
+    assert.equal(free.recovery.truncatedForFreeTier, true);
     assert.equal(free.kpis.totalSales.previous, null);
     assert.equal(free.kpis.totalSales.changePercent, null);
+    assert.equal(free.kpis.paidRevenue.previous, null);
+    assert.equal(free.kpis.pendingRevenue.previous, null);
+    assert.equal(free.kpis.uniqueVisitors.previous, null);
+    assert.equal(free.kpis.repeatCustomerRate.previous, null);
     assert.equal(free.products.items.length, FREE_TOP_PRODUCTS_LIMIT);
     assert.equal(free.products.truncatedForFreeTier, true);
-    assert.ok(free.lockedFeatures.length > 0);
+    for (const item of free.products.items) {
+      assert.equal(item.opportunityFlag, null);
+    }
+    assert.ok(free.lockedFeatures.includes("extended_ranges"));
+    assert.ok(free.lockedFeatures.includes("ad_pixels"));
   });
 
   it("keeps the top products by revenue on Free", () => {
@@ -474,11 +541,13 @@ describe("plan gating", () => {
     assert.equal(revenues[0], 1200);
   });
 
-  it("returns the full payload for Pro", () => {
-    const pro = applyPlanGating(buildPayload(12), true);
+  it("returns the full payload for Grow/Pro", () => {
+    const pro = applyPlanGating(buildPayload(12, 6), true);
     assert.ok(pro.funnel);
     assert.ok(pro.traffic);
     assert.ok(pro.recovery);
+    assert.equal(pro.recovery.orders.length, 6);
+    assert.equal(pro.peakHours?.length, 24);
     assert.equal(pro.products.items.length, 12);
     assert.deepEqual(pro.lockedFeatures, []);
   });
@@ -496,7 +565,7 @@ describe("analytics cache tag", () => {
 
 // Minimal payload with the fields that applyPlanGating reads. Cast because
 // the test only exercises gating, not the full shape.
-function buildPayload(productCount: number): VendorAnalyticsPayload {
+function buildPayload(productCount: number, recoveryCount = 0): VendorAnalyticsPayload {
   const kpi = (value: number) => ({
     value,
     previous: value / 2,
@@ -505,26 +574,66 @@ function buildPayload(productCount: number): VendorAnalyticsPayload {
   const items = Array.from({ length: productCount }, (_, i) => ({
     productId: `p${i}`,
     name: `Product ${i}`,
+    slug: `product-${i}`,
     revenue: (productCount - i) * 100,
     views: 10 + i,
+    whatsappClicks: 0,
     unitsSold: i,
+    stockQuantity: 10,
+    availability: true,
     opportunityFlag: "HIGH_VIEWS_LOW_CLICKS",
   }));
+  const recoveryOrders = Array.from({ length: recoveryCount }, (_, i) => ({
+    orderId: `ord_${i}`,
+    reference: `SEX${1000 + i}`,
+    customerName: `Buyer ${i}`,
+    customerPhone: "08012345678",
+    total: 10000,
+    paymentStatus: "pending" as const,
+    itemCount: 1,
+    primaryItemName: "Item",
+    createdAt: "2026-12-04T12:00:00.000Z",
+    minutesUnpaid: 30,
+    paymentUrl: `https://sellexplore.shop/pay/ord_${i}`,
+    whatsappUrl: "https://wa.me/2348012345678?text=hi",
+  }));
   return {
+    trackingHealth: {
+      isTrackingActive: true,
+      lastEventAt: "2026-12-04T12:00:00.000Z",
+      lastUpdatedAt: "2026-12-04T12:05:00.000Z",
+      totalLifetimeEvents: 42,
+    },
     kpis: {
       totalSales: kpi(5000),
       netSales: kpi(4500),
+      paidRevenue: kpi(4000),
+      pendingRevenue: kpi(1000),
       orders: kpi(10),
       sessions: kpi(300),
+      uniqueVisitors: kpi(220),
       whatsappClicks: kpi(40),
       orderConversionRate: kpi(3),
       whatsappConversionRate: kpi(13),
       averageOrderValue: kpi(500),
+      repeatCustomerRate: kpi(25),
     },
     previousSeries: [{ date: "2026-01-01", value: 1 }],
-    funnel: { stages: [] },
+    peakHours: Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      label: `${hour}`,
+      sessions: 1,
+      whatsappClicks: 0,
+      orders: 0,
+    })),
+    funnel: { stages: [], overallConversionRate: 0, whatsappToOrderRate: 0, usesRollupFallback: false },
     traffic: { channels: [] },
-    recovery: { orders: [], totalUnpaidAmount: 0, count: 0 },
+    recovery: {
+      orders: recoveryOrders,
+      totalUnpaidAmount: recoveryCount * 10000,
+      count: recoveryCount,
+    },
+    nextBestActions: [],
     products: { items, totalCount: productCount, truncatedForFreeTier: false },
     lockedFeatures: [],
   } as unknown as VendorAnalyticsPayload;
@@ -1015,5 +1124,459 @@ describe("unpaid recovery builder", () => {
     assert.ok(order.paymentUrl.includes("/pay/ord_valid_pending?token="));
     assert.ok(order.whatsappUrl.startsWith("https://wa.me/2348012345678?text="));
     assert.ok(decodeURIComponent(order.whatsappUrl).includes(order.paymentUrl));
+  });
+});
+
+describe("Africa/Lagos timezone helper", () => {
+  it("rolls 23:30 UTC onto the next Lagos day at 00:30 WAT and keeps 22:30 UTC on hour 23", () => {
+    const lateUtc = new Date("2026-11-30T23:30:00.000Z"); // 2026-12-01 00:30 WAT
+    assert.equal(getLagosDateKey(lateUtc), "2026-12-01");
+    assert.equal(getLagosHour(lateUtc), 0);
+
+    const bucket = getLagosDayBucket(lateUtc);
+    assert.equal(bucket.dateKey, "2026-12-01");
+    assert.equal(bucket.startAt.toISOString(), "2026-11-30T23:00:00.000Z");
+    assert.equal(bucket.endAt.toISOString(), "2026-12-01T23:00:00.000Z");
+    assert.equal(bucket.rollupDate.toISOString(), "2026-12-01T00:00:00.000Z");
+
+    const beforeMidnightWat = new Date("2026-12-01T22:30:00.000Z"); // 2026-12-01 23:30 WAT
+    assert.equal(getLagosDateKey(beforeMidnightWat), "2026-12-01");
+    assert.equal(getLagosHour(beforeMidnightWat), 23);
+
+    const newYearWat = new Date("2026-12-31T23:30:00.000Z"); // 2027-01-01 00:30 WAT
+    assert.equal(getLagosDateKey(newYearWat), "2027-01-01");
+    assert.equal(getLagosHour(newYearWat), 0);
+  });
+
+  it("aligns presets and custom ranges to Lagos midnight with equal-length previous periods and ordered dateKeys", () => {
+    const nowAt0030Wat = new Date("2026-11-30T23:30:00.000Z"); // 2026-12-01 00:30 WAT
+
+    const today = resolveAnalyticsDateRange("today", undefined, undefined, nowAt0030Wat);
+    assert.equal(today.startAt.toISOString(), "2026-11-30T23:00:00.000Z");
+    assert.equal(today.endAt.toISOString(), "2026-12-01T23:00:00.000Z");
+    assert.equal(today.prevStartAt.toISOString(), "2026-11-29T23:00:00.000Z");
+    assert.equal(today.prevEndAt.toISOString(), "2026-11-30T23:00:00.000Z");
+    assert.deepEqual(today.dateKeys, ["2026-12-01"]);
+    assert.equal(today.granularity, "hour");
+
+    const last7 = resolveAnalyticsDateRange("7d", undefined, undefined, nowAt0030Wat);
+    assert.equal(last7.dayCount, 7);
+    assert.equal(last7.dateKeys.length, 7);
+    assert.equal(last7.dateKeys[0], "2026-11-25");
+    assert.equal(last7.dateKeys[6], "2026-12-01");
+    assert.equal(
+      last7.endAt.getTime() - last7.startAt.getTime(),
+      last7.prevEndAt.getTime() - last7.prevStartAt.getTime(),
+    );
+    assert.equal(last7.prevEndAt.getTime(), last7.startAt.getTime());
+
+    const last30 = resolveAnalyticsDateRange("30d", undefined, undefined, nowAt0030Wat);
+    assert.equal(last30.dayCount, 30);
+    assert.equal(last30.dateKeys.length, 30);
+    assert.equal(
+      last30.endAt.getTime() - last30.startAt.getTime(),
+      30 * 86_400_000,
+    );
+
+    const last90 = resolveAnalyticsDateRange("90d", undefined, undefined, nowAt0030Wat);
+    assert.equal(last90.dayCount, 90);
+    assert.equal(last90.dateKeys.length, 90);
+
+    const custom = resolveAnalyticsDateRange(
+      "custom",
+      "2026-11-28",
+      "2026-11-30",
+      nowAt0030Wat,
+    );
+    assert.equal(custom.dayCount, 3);
+    assert.deepEqual(custom.dateKeys, ["2026-11-28", "2026-11-29", "2026-11-30"]);
+    assert.equal(custom.startAt.toISOString(), "2026-11-27T23:00:00.000Z");
+    assert.equal(custom.endAt.toISOString(), "2026-11-30T23:00:00.000Z");
+    assert.equal(custom.prevStartAt.toISOString(), "2026-11-24T23:00:00.000Z");
+    assert.equal(custom.prevEndAt.toISOString(), "2026-11-27T23:00:00.000Z");
+    assert.deepEqual(
+      listLagosDateKeys(custom.prevStartAt, custom.prevEndAt),
+      ["2026-11-25", "2026-11-26", "2026-11-27"],
+    );
+  });
+
+  it("rejects invalid date keys and falls back cleanly on bad custom ranges", () => {
+    const now = new Date("2026-12-04T12:00:00.000Z");
+    assert.equal(parseLagosDateKey("2026-02-31"), null);
+    assert.equal(parseLagosDateKey("not-a-date"), null);
+    assert.equal(resolveAnalyticsDateRange("custom", "2026-12-03", "2026-12-01", now).dayCount, 30);
+    assert.equal(resolveAnalyticsDateRange("unknown", undefined, undefined, now).preset, "7d");
+  });
+});
+
+describe("analytics formatting, delta, CSV and pixel validation", () => {
+  it("formats compact and exact Naira cleanly", () => {
+    assert.equal(formatCompactNaira(1_200_000), "₦1.2M");
+    assert.equal(formatCompactNaira(45_500), "₦45.5k");
+    assert.equal(formatCompactNaira(8_500), "₦8,500");
+    assert.equal(formatCompactNaira(0), "₦0");
+    assert.equal(formatCompactNaira(Number.NaN), "₦0");
+    assert.equal(formatCompactNaira(-45_500), "-₦45.5k");
+    assert.equal(formatCompactNaira(2_500_000_000), "₦2.5B");
+    assert.equal(formatCompactNaira(999_950), "₦1M");
+    assert.equal(formatExactNaira(1_250_000), "₦1,250,000");
+    assert.equal(formatExactNaira(Number.POSITIVE_INFINITY), "₦0");
+  });
+
+  it("computes percentage deltas safely across zero and null baselines", () => {
+    assert.equal(computeDeltaPct(150, 100), 50);
+    assert.equal(computeDeltaPct(50, 100), -50);
+    assert.equal(computeDeltaPct(0, 0), 0);
+    assert.equal(computeDeltaPct(12, 0), 100);
+    assert.equal(computeDeltaPct(-12, 0), -100);
+    assert.equal(computeDeltaPct(100, null), null);
+    assert.equal(computeDeltaPct(100, undefined), null);
+    assert.equal(computeDeltaPct(Number.NaN, 100), null);
+  });
+
+  it("escapes all six CSV formula prefixes including tab and carriage return", () => {
+    for (const prefix of ["=", "+", "-", "@", "\t"]) {
+      assert.equal(sanitizeCsvCell(`${prefix}1+1`), `'${prefix}1+1`);
+    }
+    assert.equal(sanitizeCsvCell("\r=cmd"), '"\'\r=cmd"');
+    assert.equal(sanitizeCsvCell(null), "");
+    assert.equal(sanitizeCsvCell(undefined), "");
+    assert.equal(sanitizeCsvCell('Lagos, "NG"'), '"Lagos, ""NG"""');
+  });
+
+  it("validates strict Meta, TikTok, and GA4 pixel IDs and rejects XSS payloads", () => {
+    const ok = validatePixelIds({
+      metaPixelId: " 123456789012345 ",
+      tiktokPixelId: "C1234567890ABCDEF",
+      ga4MeasurementId: "G-AB12CD34EF",
+    });
+    assert.equal(ok.valid, true);
+    assert.deepEqual(ok.errors, {});
+    assert.deepEqual(ok.values, {
+      metaPixelId: "123456789012345",
+      tiktokPixelId: "C1234567890ABCDEF",
+      ga4MeasurementId: "G-AB12CD34EF",
+    });
+
+    const cleared = validatePixelIds({
+      metaPixelId: "",
+      tiktokPixelId: "   ",
+      ga4MeasurementId: null,
+    });
+    assert.equal(cleared.valid, true);
+    assert.deepEqual(cleared.values, {
+      metaPixelId: null,
+      tiktokPixelId: null,
+      ga4MeasurementId: null,
+    });
+
+    const xss = validatePixelIds({
+      metaPixelId: '1234567890"><script>alert(1)</script>',
+      tiktokPixelId: "C1234567890;alert(1)",
+      ga4MeasurementId: "G-1234567890' onerror='alert(1)",
+    });
+    assert.equal(xss.valid, false);
+    assert.ok(xss.errors.metaPixelId);
+    assert.ok(xss.errors.tiktokPixelId);
+    assert.ok(xss.errors.ga4MeasurementId);
+    assert.deepEqual(xss.values, {
+      metaPixelId: null,
+      tiktokPixelId: null,
+      ga4MeasurementId: null,
+    });
+
+    const badLength = validatePixelIds({
+      metaPixelId: "123456789", // 9 digits (too short)
+      tiktokPixelId: "SHORT9", // 6 chars (too short)
+      ga4MeasurementId: "UA-123456-1", // legacy UA format
+    });
+    assert.equal(badLength.valid, false);
+    assert.ok(badLength.errors.metaPixelId);
+    assert.ok(badLength.errors.tiktokPixelId);
+    assert.ok(badLength.errors.ga4MeasurementId);
+  });
+});
+
+describe("product opportunity classifier & sample thresholds", () => {
+  const healthyBase = {
+    views: 0,
+    whatsappClicks: 0,
+    unitsSold: 0,
+    stockQuantity: 25,
+    availability: true,
+  };
+
+  it("never triggers false alerts for 1–2 stray views, clicks, or orders", () => {
+    assert.equal(
+      classifyProductOpportunity({ ...healthyBase, views: 2, whatsappClicks: 0 }),
+      null,
+    );
+    assert.equal(
+      classifyProductOpportunity({ ...healthyBase, views: 3, whatsappClicks: 2, unitsSold: 0 }),
+      null,
+    );
+    assert.equal(
+      classifyProductOpportunity({ ...healthyBase, views: 2, whatsappClicks: 1, unitsSold: 2 }),
+      null,
+    );
+    assert.equal(
+      classifyProductOpportunity({
+        ...healthyBase,
+        views: 5,
+        whatsappClicks: 1,
+        unitsSold: 1,
+        stockQuantity: 1,
+      }),
+      null,
+    );
+  });
+
+  it("classifies all four opportunity signals in strict priority order", () => {
+    assert.equal(
+      classifyProductOpportunity({ ...healthyBase, views: 22, stockQuantity: 2 }),
+      "LOW_STOCK_WINNER",
+    );
+    assert.equal(
+      classifyProductOpportunity({
+        ...healthyBase,
+        views: 30,
+        whatsappClicks: 10,
+        unitsSold: 1,
+      }),
+      "HIGH_CLICKS_LOW_ORDERS",
+    );
+    assert.equal(
+      classifyProductOpportunity({ ...healthyBase, views: 35, whatsappClicks: 0, unitsSold: 0 }),
+      "HIGH_VIEWS_LOW_CLICKS",
+    );
+    assert.equal(
+      classifyProductOpportunity({
+        ...healthyBase,
+        views: 30,
+        whatsappClicks: 8,
+        unitsSold: 4,
+      }),
+      "TOP_CONVERTER",
+    );
+  });
+
+  it("returns metadata for every product opportunity signal", () => {
+    for (const flag of PRODUCT_OPPORTUNITY_FLAGS) {
+      const meta = getProductOpportunityMeta(flag);
+      assert.equal(meta.flag, flag);
+      assert.ok(meta.label.length > 0);
+      assert.ok(meta.hint.length > 0);
+    }
+  });
+});
+
+describe("next best actions recovery & funnel rules", () => {
+  it("prioritises unpaid online recovery checkouts and uses funnel fallback when product signals are absent", () => {
+    const actions = deriveNextBestActions({
+      kpis: {
+        sessions: { value: 10 },
+        whatsappClicks: { value: 1 },
+        orders: { value: 0 },
+      },
+      products: { items: [] },
+      traffic: null,
+      recovery: { count: 3, totalUnpaidAmount: 45_500 },
+      funnel: {
+        stages: [
+          { key: "sessions", count: 80 },
+          { key: "product_views", count: 50 },
+          { key: "whatsapp_checkout", count: 1 },
+        ],
+      },
+    });
+
+    assert.deepEqual(
+      actions.map((a) => a.kind),
+      ["RECOVER_PENDING_CHECKOUTS", "HIGH_VIEWS_LOW_CLICKS"],
+    );
+    assert.equal(actions[0].severity, "urgent");
+    assert.equal(actions[0].title, "Recover pending checkouts");
+    assert.ok(actions[0].description.includes("₦45.5k"));
+  });
+});
+
+describe("recovery cap and WhatsApp follow-up link", () => {
+  const NOW = new Date("2026-12-04T15:30:00.000Z");
+  const store = { name: "Ada Crafts", slug: "ada-crafts" };
+
+  it("caps returned recovery orders at 10 while summing full recoverable revenue and excludes refunded orders", () => {
+    const rows = [
+      {
+        id: "ord_refunded",
+        reference: "SEX_REF",
+        total: "25000.00",
+        status: "refunded",
+        paymentMethod: "online",
+        paymentStatus: "pending",
+        createdAt: new Date(NOW.getTime() - 45 * 60_000),
+        customer: { name: "Refunded", phone: "08099999999" },
+        items: [],
+      },
+      ...Array.from({ length: 12 }, (_, idx) => ({
+        id: `ord_${idx}`,
+        reference: `SEX${2000 + idx}`,
+        total: "5000.00",
+        status: "pending",
+        paymentMethod: "online",
+        paymentStatus: idx % 2 === 0 ? "pending" : "failed",
+        createdAt: new Date(NOW.getTime() - (30 + idx) * 60_000),
+        customer: { name: `Customer ${idx}`, phone: "08012345678" },
+        items: [{ quantity: 1, product: { name: "Beaded Bag" } }],
+      })),
+    ];
+
+    const payload = buildRecoveryPayload(rows, store, NOW);
+    assert.equal(payload.orders.length, 10);
+    assert.equal(payload.count, 12);
+    assert.equal(payload.totalUnpaidAmount, 60_000);
+
+    const message = decodeURIComponent(payload.orders[0].whatsappUrl);
+    assert.ok(message.includes("Ada Crafts"));
+    assert.ok(message.includes("#SEX2000"));
+    assert.ok(message.includes("₦5,000"));
+    assert.ok(message.includes(payload.orders[0].paymentUrl));
+  });
+});
+
+describe("AOV, repeat customer rate, peak hours, and traffic revenue math", () => {
+  it("computes AOV and repeat customer rate safely across zero baselines", () => {
+    assert.equal(computeAverageOrderValue(0, 0), 0);
+    assert.equal(computeAverageOrderValue(45_000, 3), 15_000);
+    assert.equal(computeAverageOrderValue(10_000, 3), 3333.33);
+
+    assert.equal(computeRepeatCustomerRate(0, 0), 0);
+    assert.equal(computeRepeatCustomerRate(3, 10), 30);
+    assert.equal(computeRepeatCustomerRate(12, 10), 100);
+  });
+
+  it("builds 24 zero-filled Lagos peak hour buckets and merges hourly rollup fallback", () => {
+    const hourlyMap = mergeHourlyBreakdowns([
+      {
+        sourceBreakdown: {},
+        deviceBreakdown: {},
+        landingPages: {},
+        geoBreakdown: {},
+        hourlyBreakdown: {
+          "0": { sessions: 3, whatsappClicks: 1 },
+          "21": { sessions: 12, whatsappClicks: 4 },
+          "99": { sessions: 999 }, // invalid hour ignored
+        },
+      },
+      {
+        sourceBreakdown: {},
+        deviceBreakdown: {},
+        landingPages: {},
+        geoBreakdown: {},
+        hourlyBreakdown: {
+          "21": { sessions: 8, whatsappClicks: 2 },
+        },
+      },
+    ]);
+
+    const buckets = buildPeakHours(hourlyMap, new Map([[21, 5]]));
+    assert.equal(buckets.length, 24);
+    assert.equal(buckets[0].label, "12am");
+    assert.equal(buckets[0].sessions, 3);
+    assert.equal(buckets[21].label, "9pm");
+    assert.equal(buckets[21].sessions, 20);
+    assert.equal(buckets[21].whatsappClicks, 6);
+    assert.equal(buckets[21].orders, 5);
+    assert.equal(buckets[14].sessions, 0);
+    assert.equal(buckets[14].label, "2pm");
+  });
+
+  it("includes channel revenue and conversion rate in buildTrafficChannels", () => {
+    const sources = new Map([
+      ["WHATSAPP" as const, { sessions: 50, whatsappClicks: 20, checkoutStarts: 10 }],
+      ["INSTAGRAM" as const, { sessions: 50, whatsappClicks: 5, checkoutStarts: 2 }],
+    ]);
+    const ordersBySource = new Map([
+      ["WHATSAPP", { orders: 5, revenue: 75_000 }],
+      ["INSTAGRAM", { orders: 1, revenue: 12_500 }],
+    ]);
+
+    const channels = buildTrafficChannels(sources, ordersBySource);
+    assert.equal(channels.length, 2);
+    assert.equal(channels[0].revenue, 75_000);
+    assert.equal(channels[0].conversionRate, 10);
+    assert.equal(channels[1].revenue, 12_500);
+    assert.equal(channels[1].conversionRate, 2);
+  });
+});
+
+describe("storefront pixel sanitization and payload mapping", () => {
+  it("strips empty values and rejects XSS vectors in pixel IDs", () => {
+    assert.equal(sanitizeStorefrontPixels(null), null);
+    assert.equal(
+      sanitizeStorefrontPixels({
+        metaPixelId: "",
+        tiktokPixelId: "   ",
+        ga4MeasurementId: null,
+      }),
+      null,
+    );
+    assert.equal(
+      sanitizeStorefrontPixels({
+        metaPixelId: '1234567890"><script>alert(1)</script>',
+        tiktokPixelId: "BAD;ID",
+        ga4MeasurementId: "G-BAD",
+      }),
+      null,
+    );
+    assert.deepEqual(
+      sanitizeStorefrontPixels({
+        metaPixelId: " 123456789012 ",
+        tiktokPixelId: "C1234567890ABCD",
+        ga4MeasurementId: "G-AB12CD34EF",
+      }),
+      {
+        metaPixelId: "123456789012",
+        tiktokPixelId: "C1234567890ABCD",
+        ga4MeasurementId: "G-AB12CD34EF",
+      },
+    );
+  });
+
+  it("maps standard e-commerce events to Meta, TikTok, and GA4 payloads", () => {
+    const pv = buildPixelPayloads("PageView");
+    assert.equal(pv.meta.event, "PageView");
+    assert.equal(pv.tiktok.event, "PageView");
+    assert.equal(pv.ga4.event, "page_view");
+
+    const purchase = buildPixelPayloads("Purchase", {
+      orderId: "ord_123",
+      value: 25000,
+      currency: "NGN",
+      numItems: 2,
+    });
+    assert.equal(purchase.meta.event, "Purchase");
+    assert.equal(purchase.meta.params?.value, 25000);
+    assert.equal(purchase.meta.params?.num_items, 2);
+    assert.equal(purchase.tiktok.event, "Purchase");
+    assert.equal(purchase.ga4.event, "purchase");
+    assert.equal(purchase.ga4.params?.transaction_id, "ord_123");
+  });
+});
+
+describe("cache invalidation coverage on retryOrderCheckoutAction", () => {
+  it("invokes invalidateVendorAnalytics inside retryOrderCheckoutAction after updating order payment state", () => {
+    const source = fs.readFileSync(
+      path.join(process.cwd(), "src/actions/checkout.actions.ts"),
+      "utf8",
+    );
+    const fnStart = source.indexOf("export async function retryOrderCheckoutAction");
+    assert.ok(fnStart >= 0, "retryOrderCheckoutAction should exist");
+    const fnEnd = source.indexOf("export interface CheckoutOrderStatusSnapshot", fnStart);
+    const fnBody = source.slice(fnStart, fnEnd > fnStart ? fnEnd : undefined);
+
+    assert.ok(
+      fnBody.includes("invalidateVendorAnalytics(order.store.id"),
+      "retryOrderCheckoutAction must call invalidateVendorAnalytics(order.store.id, ...)",
+    );
   });
 });

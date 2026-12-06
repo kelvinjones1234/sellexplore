@@ -140,6 +140,13 @@ export function invalidateVendorAnalytics(
   purgeTags([CACHE_TAGS.vendorAnalytics(storeId)], options?.source ?? "action");
 }
 
+/** Admin platform analytics read model (short-TTL cache). */
+export function invalidateAdminAnalytics(
+  options?: { source?: InvalidationSource },
+): void {
+  purgeTags([CACHE_TAGS.adminAnalytics()], options?.source ?? "action");
+}
+
 export function invalidateTemplates(
   options?: { source?: InvalidationSource },
 ): void {

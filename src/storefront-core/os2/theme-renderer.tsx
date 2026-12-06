@@ -119,16 +119,38 @@ export function OS2ThemeRenderer({
 
   const trackedProductId =
     routeEntity.kind === "product" ? routeEntity.product.id : null;
+  const trackedProductName =
+    routeEntity.kind === "product" ? routeEntity.product.name : null;
+  const trackedProductValue =
+    routeEntity.kind === "product"
+      ? Number(routeEntity.product.discount_price ?? routeEntity.product.price) ||
+        undefined
+      : undefined;
   const trackedCategoryId =
     routeEntity.kind === "category" ? routeEntity.category.id ?? null : null;
   React.useEffect(() => {
     if (isDesignMode || isPreview) return;
     if (trackedProductId) {
-      trackStoreEvent("PRODUCT_VIEW", { productId: trackedProductId });
+      trackStoreEvent("PRODUCT_VIEW", {
+        productId: trackedProductId,
+        pixel: {
+          contentId: trackedProductId,
+          contentName: trackedProductName ?? undefined,
+          value: trackedProductValue,
+          currency: "NGN",
+        },
+      });
     } else if (trackedCategoryId) {
       trackStoreEvent("CATEGORY_VIEW", { categoryId: trackedCategoryId });
     }
-  }, [isDesignMode, isPreview, trackedProductId, trackedCategoryId]);
+  }, [
+    isDesignMode,
+    isPreview,
+    trackedProductId,
+    trackedProductName,
+    trackedProductValue,
+    trackedCategoryId,
+  ]);
 
   const resolvedManifest = resolveOS2Manifest(templateId ?? bundle.id, manifest);
 

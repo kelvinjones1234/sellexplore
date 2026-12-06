@@ -6,6 +6,7 @@ import { useCart, CartItem } from "@/src/context/cart-context";
 import {
   linkOrderAttribution,
   oncePerSession,
+  trackPurchaseEvent,
   trackStoreEvent,
 } from "@/src/storefront-core/analytics/track";
 import { formatNaira } from "../product";
@@ -326,6 +327,12 @@ export default function CartModal({
       });
       setSuccessOrder(order);
       linkOrderAttribution(order.id);
+      trackPurchaseEvent({
+        orderId: order.id,
+        value: Number(order.total) || total,
+        currency: "NGN",
+        numItems: cart.length,
+      });
       clearCart();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not place your order.");
@@ -429,6 +436,11 @@ export default function CartModal({
                     if (oncePerSession("checkout_start")) {
                       trackStoreEvent("CHECKOUT_START", {
                         metadata: { items: cart.length },
+                        pixel: {
+                          value: total,
+                          numItems: cart.length,
+                          currency: "NGN",
+                        },
                       });
                     }
                     setStep("purchase");

@@ -2,6 +2,7 @@
 // Evaluates deterministic rules over KPIs, product performance, and traffic
 // channels; safe for both server and client use.
 
+import { formatCompactNaira } from "./format";
 import type {
   AnalyticsProductRow,
   AnalyticsTrafficChannelRow,
@@ -11,6 +12,7 @@ import type {
 export const MAX_NEXT_BEST_ACTIONS = 3;
 
 export type NextBestActionKind =
+  | "RECOVER_PENDING_CHECKOUTS"
   | "LOW_STOCK"
   | "HIGH_CLICKS_LOW_ORDERS"
   | "HIGH_VIEWS_LOW_CLICKS"
@@ -59,10 +61,35 @@ export interface AnalyticsInsightsInput {
       >
     >;
   } | null;
+  recovery?: {
+    count: number;
+    totalUnpaidAmount: number;
+  } | null;
+  funnel?: {
+    stages: ReadonlyArray<{ key: string; count: number }>;
+  } | null;
 }
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return count === 1 ? singular : pluralForm;
+}
+
+function findRecoverPendingCheckoutsAction(
+  recovery: AnalyticsInsightsInput["recovery"],
+): NextBestAction | null {
+  if (!recovery || recovery.count < 1 || recovery.totalUnpaidAmount <= 0) {
+    return null;
+  }
+  const count = Math.round(recovery.count);
+  const amountLabel = formatCompactNaira(recovery.totalUnpaidAmount);
+  return {
+    id: "recover-pending-checkouts",
+    kind: "RECOVER_PENDING_CHECKOUTS",
+    severity: "urgent",
+    title: "Recover pending checkouts",
+    description: `${count} unpaid online ${plural(count, "order")} (${amountLabel}) waiting — send instant payment links on WhatsApp to close the sale.`,
+    metricLabel: `${count} unpaid · ${amountLabel}`,
+  };
 }
 
 function findLowStockAction(
@@ -156,6 +183,7 @@ function findHighClicksLowOrdersAction(
 function findHighViewsLowClicksAction(
   items: AnalyticsInsightsInput["products"]["items"],
   kpis: AnalyticsInsightsInput["kpis"],
+  funnel: AnalyticsInsightsInput["funnel"],
 ): NextBestAction | null {
   const matches = items
     .filter((item) => {
@@ -179,10 +207,32 @@ function findHighViewsLowClicksAction(
       kind: "HIGH_VIEWS_LOW_CLICKS",
       severity: "warning",
       title: `Boost clicks on ${top.name}`,
-      description: `${top.views} views with ${top.whatsappClicks} WhatsApp ${plural(top.whatsappClicks, "click")} — sharpen cover photos, pricing, or description.`,
+      description: `${top.views} views with ${top.whatsappClicks} WhatsApp ${plural(top.whatsappClicks, "click")} — review pricing, cover photos, or description.`,
       metricLabel: `${top.views} views · ${top.whatsappClicks} clicks`,
       productId: top.productId,
       productSlug: top.slug,
+    };
+  }
+
+  const productViewsStage = funnel?.stages.find(
+    (s) => s.key === "product_views",
+  );
+  const whatsappStage = funnel?.stages.find(
+    (s) => s.key === "whatsapp_checkout",
+  );
+  if (
+    productViewsStage &&
+    whatsappStage &&
+    productViewsStage.count >= 30 &&
+    whatsappStage.count / productViewsStage.count < 0.05
+  ) {
+    return {
+      id: "views-low-clicks:funnel",
+      kind: "HIGH_VIEWS_LOW_CLICKS",
+      severity: "warning",
+      title: "Review pricing or product photos",
+      description: `${productViewsStage.count} product views led to ${whatsappStage.count} WhatsApp/checkout ${plural(whatsappStage.count, "tap")} — sharpen photos, pricing, or product details.`,
+      metricLabel: `${productViewsStage.count} views · ${whatsappStage.count} taps`,
     };
   }
 
@@ -243,9 +293,10 @@ export function deriveNextBestActions(
   input: AnalyticsInsightsInput,
 ): NextBestAction[] {
   const candidates = [
+    findRecoverPendingCheckoutsAction(input.recovery),
     findLowStockAction(input.products.items),
     findHighClicksLowOrdersAction(input.products.items, input.kpis),
-    findHighViewsLowClicksAction(input.products.items, input.kpis),
+    findHighViewsLowClicksAction(input.products.items, input.kpis, input.funnel),
     findTopConvertingChannelAction(input.traffic),
   ].filter((action): action is NextBestAction => action !== null);
 

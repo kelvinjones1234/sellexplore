@@ -70,6 +70,7 @@ export interface SellerWholesaleHubData {
     slug: string;
     logo: string | null;
     isSuspended: boolean;
+    isApprovedWholesaler: boolean;
     isWholesaleSource: boolean;
     wholesaleCode: string | null;
     wholesaleNote: string | null;
@@ -89,6 +90,7 @@ const STORE_SELECT = {
   slug: true,
   logo: true,
   suspendedAt: true,
+  isApprovedWholesaler: true,
   isWholesaleSource: true,
   wholesaleCode: true,
   wholesaleNote: true,
@@ -187,6 +189,7 @@ export async function loadSellerWholesaleHubData(params: {
             logo: true,
             location: true,
             isVerified: true,
+            isApprovedWholesaler: true,
             isWholesaleSource: true,
             suspendedAt: true,
             maintenanceMode: true,
@@ -277,6 +280,7 @@ export async function loadSellerWholesaleHubData(params: {
       slug: store.slug,
       logo: store.logo ?? null,
       isSuspended: Boolean(store.suspendedAt),
+      isApprovedWholesaler: store.isApprovedWholesaler,
       isWholesaleSource: store.isWholesaleSource,
       wholesaleCode: store.wholesaleCode ?? null,
       wholesaleNote: store.wholesaleNote ?? null,
@@ -319,6 +323,7 @@ export async function loadSellerWholesaleHubData(params: {
       wholesalerLocation: link.wholesalerStore.location,
       wholesalerIsVerified: link.wholesalerStore.isVerified,
       wholesalerIsActive:
+        link.wholesalerStore.isApprovedWholesaler &&
         link.wholesalerStore.isWholesaleSource &&
         link.wholesalerStore.suspendedAt === null &&
         !link.wholesalerStore.maintenanceMode,

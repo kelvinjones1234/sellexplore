@@ -150,6 +150,7 @@ export interface CloneServiceDbClient extends WholesaleAccessDbClient {
         id: true;
         slug: true;
         store_name: true;
+        isApprovedWholesaler: true;
         isWholesaleSource: true;
         suspendedAt: true;
         maintenanceMode: true;
@@ -159,6 +160,7 @@ export interface CloneServiceDbClient extends WholesaleAccessDbClient {
       id: string;
       slug: string;
       store_name: string;
+      isApprovedWholesaler: boolean;
       isWholesaleSource: boolean;
       suspendedAt: Date | null;
       maintenanceMode: boolean;
@@ -459,6 +461,7 @@ export async function executeCatalogCloneForReseller(
       id: true,
       slug: true,
       store_name: true,
+      isApprovedWholesaler: true,
       isWholesaleSource: true,
       suspendedAt: true,
       maintenanceMode: true,

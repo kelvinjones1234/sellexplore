@@ -9,7 +9,10 @@ import {
   type WholesaleMarkupType,
   type WholesaleRoundTo,
 } from "@/src/lib/wholesale/pricing";
-import { loadPublicWholesaleCloneData } from "@/src/lib/wholesale/public-catalog";
+import {
+  evaluatePublicWholesalerAvailability,
+  loadPublicWholesaleCloneData,
+} from "@/src/lib/wholesale/public-catalog";
 import WholesaleImportClient, {
   type WholesaleImportInitialState,
 } from "./components/wholesale-import-client";
@@ -41,6 +44,7 @@ export async function generateMetadata({
         where: { slug: normalizedSlug },
         select: {
           store_name: true,
+          isApprovedWholesaler: true,
           isWholesaleSource: true,
           suspendedAt: true,
           maintenanceMode: true,
@@ -48,12 +52,8 @@ export async function generateMetadata({
       })
     : null;
 
-  if (
-    !store ||
-    !store.isWholesaleSource ||
-    store.suspendedAt !== null ||
-    store.maintenanceMode
-  ) {
+  const availability = evaluatePublicWholesalerAvailability(store);
+  if (!availability.available || !store) {
     return {
       title: "Wholesale Catalog Unavailable",
       description: "This wholesale catalog is not currently open for import.",

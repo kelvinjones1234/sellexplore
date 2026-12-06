@@ -24,6 +24,33 @@ import type {
 } from "@/src/actions/explore.actions";
 import { CACHE_TAGS } from "./tags";
 import { normalizeExploreConfig } from "@/src/lib/admin/explore-shared";
+import {
+  computeSubscriptionStatus,
+  type StorePlanStatusValue,
+  type StorePlanValue,
+} from "@/src/lib/admin/subscriptions-shared";
+import {
+  validatePixelIds,
+  type SanitizedPixelIds,
+} from "@/src/lib/analytics/format";
+
+function storeHasActiveProPixels(store: {
+  plan: StorePlanValue;
+  planStatus: string | null;
+  planExpiresAt: Date | null;
+}): boolean {
+  if (store.plan !== "GROW" && store.plan !== "PRO") return false;
+  const status = computeSubscriptionStatus({
+    plan: store.plan,
+    planStatus: (store.planStatus as StorePlanStatusValue) || "ACTIVE",
+    planExpiresAt: store.planExpiresAt ?? null,
+  });
+  return (
+    status === "active" ||
+    status === "expiring_soon" ||
+    status === "manual_override"
+  );
+}
 
 export interface PublicStoreShell {
   id: string;
@@ -39,6 +66,7 @@ export interface PublicStoreShell {
   suspendedAt: string | null;
   isVerified: boolean;
   plan: "FREE" | "GROW" | "PRO";
+  pixels: SanitizedPixelIds;
 }
 
 export interface PublicStorePageLayout {
@@ -160,12 +188,28 @@ export async function getCachedStoreShellBySlug(
       suspendedAt: true,
       isVerified: true,
       plan: true,
+      planStatus: true,
+      planExpiresAt: true,
+      metaPixelId: true,
+      tiktokPixelId: true,
+      ga4MeasurementId: true,
     },
   });
 
   if (!store) return null;
 
   cacheTag(CACHE_TAGS.storeConfig(store.id));
+
+  const hasProPixels = storeHasActiveProPixels({
+    plan: store.plan as StorePlanValue,
+    planStatus: store.planStatus,
+    planExpiresAt: store.planExpiresAt,
+  });
+  const validatedPixels = validatePixelIds({
+    metaPixelId: store.metaPixelId,
+    tiktokPixelId: store.tiktokPixelId,
+    ga4MeasurementId: store.ga4MeasurementId,
+  });
 
   return {
     id: store.id,
@@ -181,6 +225,9 @@ export async function getCachedStoreShellBySlug(
     suspendedAt: store.suspendedAt ? store.suspendedAt.toISOString() : null,
     isVerified: Boolean(store.isVerified),
     plan: store.plan,
+    pixels: hasProPixels
+      ? validatedPixels.values
+      : { metaPixelId: null, tiktokPixelId: null, ga4MeasurementId: null },
   };
 }
 

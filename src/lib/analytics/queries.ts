@@ -9,47 +9,63 @@
 import { unstable_cache } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
-import { requireAuthStore } from "@/src/lib/auth/session";
+import { requireAuthStore, AuthError } from "@/src/lib/auth/session";
+import { hasAllowedAdminRole, type AdminRole } from "@/src/lib/auth/roles";
+import { checkRateLimit } from "@/src/lib/auth/rate-limit";
 import { hasActiveProTemplatePlan } from "@/src/lib/template-access";
 import type { StorePlanValue } from "@/src/lib/admin/subscriptions-shared";
+import { invalidateVendorAnalytics } from "@/src/lib/cache/invalidate";
 import { CACHE_TAGS } from "@/src/lib/cache/tags";
 import {
   buildDeviceSlices,
+  buildPeakHours,
   buildProductRows,
   buildTopLandingPages,
   buildTopRegions,
   buildTrafficChannels,
+  computeAverageOrderValue,
+  computeRepeatCustomerRate,
   mergeCountMaps,
+  mergeHourlyBreakdowns,
   mergeSourceBreakdowns,
   safeRate,
 } from "./aggregate";
+import { computeDeltaPct } from "./format";
 import { applyPlanGating, clampRangeForPlan } from "./gating";
+import { deriveNextBestActions } from "./insights";
 import { fetchRecoveryOrders } from "./recovery";
 import {
-  ANALYTICS_TIMEZONE,
-  DAY_MS,
   bucketKeyFor,
   enumerateBuckets,
   formatBucketLabel,
-  getRollupDateRange,
   isWithinRawRetention,
   normalizeRangePreset,
-  resolveAnalyticsRange,
   rollupDateKey,
-  type AnalyticsRangeInput,
-  type ResolvedAnalyticsRange,
+  type AnalyticsRangeInput as BaseAnalyticsRangeInput,
 } from "./range";
 import {
+  LAGOS_DAY_MS,
+  LAGOS_TIMEZONE,
+  listLagosDateKeys,
+  resolveAnalyticsDateRange,
+  type ResolvedAnalyticsDateRange,
+} from "./timezone";
+import {
   computeFunnelStages,
-  computePercentChange,
   roundMetric,
   TRAFFIC_SOURCES,
   type AnalyticsCampaignRow,
   type AnalyticsKpiValue,
+  type AnalyticsPeakHourBucket,
   type AnalyticsSeriesPoint,
+  type AnalyticsTrackingHealth,
   type TrafficSource,
   type VendorAnalyticsPayload,
 } from "./shared";
+
+export interface AnalyticsRangeInput extends BaseAnalyticsRangeInput {
+  forceRefresh?: boolean;
+}
 
 /**
  * A "confirmed" order: not cancelled/abandoned, not a failed payment, and
@@ -83,13 +99,22 @@ interface OrderBucketRow {
   orders: number;
   gross: number;
   net: number;
+  paid_revenue: number;
+  paid_orders: number;
+  pending_revenue: number;
+  pending_orders: number;
 }
 
 interface WindowTotals {
   orders: number;
   gross: number;
   net: number;
+  paidRevenue: number;
+  paidOrders: number;
+  pendingRevenue: number;
+  pendingOrders: number;
   sessions: number;
+  uniqueVisitors: number;
   whatsappClicks: number;
 }
 
@@ -111,8 +136,13 @@ function storeHasProAnalytics(store: StorePlanRow): boolean {
   });
 }
 
-function rollupDayWindow(from: Date, to: Date) {
-  return getRollupDateRange(from, to);
+function rollupDateBoundsFromKeys(dateKeys: string[]): { gte: Date; lte: Date } {
+  const first = dateKeys[0] ?? "1970-01-01";
+  const last = dateKeys[dateKeys.length - 1] ?? first;
+  return {
+    gte: new Date(`${first}T00:00:00.000Z`),
+    lte: new Date(`${last}T00:00:00.000Z`),
+  };
 }
 
 async function fetchOrderBuckets(
@@ -127,18 +157,26 @@ async function fetchOrderBuckets(
   // back to timestamptz so `pg` always parses the bucket instant accurately.
   return prisma.$queryRaw<OrderBucketRow[]>`
     SELECT
-      (date_trunc(${unit}, o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${ANALYTICS_TIMEZONE}) AT TIME ZONE ${ANALYTICS_TIMEZONE}) AS bucket,
-      COUNT(*)::int AS orders,
-      COALESCE(SUM(o."total"), 0)::float8 AS gross,
+      (date_trunc(${unit}, o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${LAGOS_TIMEZONE}) AT TIME ZONE ${LAGOS_TIMEZONE}) AS bucket,
+      COUNT(*) FILTER (WHERE ${CONFIRMED_ORDER_SQL})::int AS orders,
+      COALESCE(SUM(o."total") FILTER (WHERE ${CONFIRMED_ORDER_SQL}), 0)::float8 AS gross,
       COALESCE(SUM(
-        CASE WHEN o."paymentStatus" = 'refunded' THEN 0
-             ELSE o."total" - o."deliveryFee" END
-      ), 0)::float8 AS net
+        CASE
+          WHEN NOT (${CONFIRMED_ORDER_SQL}) THEN 0
+          WHEN o."paymentStatus" = 'refunded' THEN 0
+          ELSE o."total" - o."deliveryFee"
+        END
+      ), 0)::float8 AS net,
+      COALESCE(SUM(o."total") FILTER (WHERE o."paymentStatus" = 'paid'), 0)::float8 AS paid_revenue,
+      COUNT(*) FILTER (WHERE o."paymentStatus" = 'paid')::int AS paid_orders,
+      COALESCE(SUM(o."total") FILTER (WHERE o."paymentStatus" = 'pending'), 0)::float8 AS pending_revenue,
+      COUNT(*) FILTER (WHERE o."paymentStatus" = 'pending')::int AS pending_orders
     FROM "orders" o
     WHERE o."storeId" = ${storeId}
       AND o."createdAt" >= ${from}
       AND o."createdAt" < ${to}
-      AND ${CONFIRMED_ORDER_SQL}
+      AND o."status" NOT IN ('cancelled', 'abandoned')
+      AND o."paymentStatus" <> 'failed'
     GROUP BY 1
   `;
 }
@@ -150,7 +188,7 @@ async function fetchHourlyTraffic(
 ): Promise<Array<{ bucket: Date; sessions: number; whatsapp: number }>> {
   return prisma.$queryRaw`
     SELECT
-      (date_trunc('hour', e."created_at" AT TIME ZONE 'UTC' AT TIME ZONE ${ANALYTICS_TIMEZONE}) AT TIME ZONE ${ANALYTICS_TIMEZONE}) AS bucket,
+      (date_trunc('hour', e."created_at" AT TIME ZONE 'UTC' AT TIME ZONE ${LAGOS_TIMEZONE}) AT TIME ZONE ${LAGOS_TIMEZONE}) AS bucket,
       COUNT(DISTINCT e."session_id")::int AS sessions,
       COUNT(*) FILTER (WHERE e."event_type" = 'WHATSAPP_CLICK')::int AS whatsapp
     FROM "store_analytics_events" e
@@ -168,33 +206,45 @@ function sumOrderBuckets(rows: OrderBucketRow[]) {
       orders: acc.orders + Number(row.orders),
       gross: acc.gross + Number(row.gross),
       net: acc.net + Number(row.net),
+      paidRevenue: acc.paidRevenue + Number(row.paid_revenue),
+      paidOrders: acc.paidOrders + Number(row.paid_orders),
+      pendingRevenue: acc.pendingRevenue + Number(row.pending_revenue),
+      pendingOrders: acc.pendingOrders + Number(row.pending_orders),
     }),
-    { orders: 0, gross: 0, net: 0 },
+    {
+      orders: 0,
+      gross: 0,
+      net: 0,
+      paidRevenue: 0,
+      paidOrders: 0,
+      pendingRevenue: 0,
+      pendingOrders: 0,
+    },
   );
 }
 
 /**
  * Daily rollup rows for a window. Fetched exactly once per window and shared
- * by the series, the KPI totals and the source/device/landing/geo breakdowns
- * (previously the same rows were queried twice). `withBreakdowns` is false for
- * the comparison window, which only needs sessions and WhatsApp clicks.
+ * by the series, the KPI totals, and the source/device/landing/geo/hourly
+ * breakdowns (zero duplicate rollup fetches).
  */
 async function fetchRollupRows(
   storeId: string,
-  from: Date,
-  to: Date,
+  dateKeys: string[],
   withBreakdowns: boolean,
 ) {
   return prisma.storeDailyMetric.findMany({
-    where: { storeId, date: rollupDayWindow(from, to) },
+    where: { storeId, date: rollupDateBoundsFromKeys(dateKeys) },
     select: {
       date: true,
       sessions: true,
+      uniqueVisitors: true,
       whatsappClicks: true,
       sourceBreakdown: withBreakdowns,
       deviceBreakdown: withBreakdowns,
       landingPages: withBreakdowns,
       geoBreakdown: withBreakdowns,
+      hourlyBreakdown: withBreakdowns,
     },
   });
 }
@@ -205,10 +255,11 @@ async function buildSeries(
   storeId: string,
   from: Date,
   to: Date,
+  dateKeys: string[],
   granularity: "hour" | "day",
   rollupsPromise: Promise<RollupRows>,
 ): Promise<{ series: AnalyticsSeriesPoint[]; totals: WindowTotals }> {
-  // Orders, rollups and (for "today") hourly traffic all run concurrently.
+  // Orders, rollups and (for single-day windows) hourly traffic run concurrently.
   const [orderRows, rollups, hourly] = await Promise.all([
     fetchOrderBuckets(storeId, from, to, granularity),
     rollupsPromise,
@@ -217,9 +268,10 @@ async function buildSeries(
       : Promise.resolve([]),
   ]);
 
-  const keys = enumerateBuckets(from, to, granularity);
+  const bucketKeys =
+    granularity === "hour" ? enumerateBuckets(from, to, "hour") : dateKeys;
   const points = new Map<string, AnalyticsSeriesPoint>(
-    keys.map((key) => [
+    bucketKeys.map((key) => [
       key,
       {
         bucket: key,
@@ -261,6 +313,7 @@ async function buildSeries(
     totals: {
       ...orderTotals,
       sessions: rollups.reduce((sum, r) => sum + r.sessions, 0),
+      uniqueVisitors: rollups.reduce((sum, r) => sum + r.uniqueVisitors, 0),
       whatsappClicks: rollups.reduce((sum, r) => sum + r.whatsappClicks, 0),
     },
   };
@@ -270,16 +323,16 @@ function kpi(current: number, previous: number | null): AnalyticsKpiValue {
   return {
     value: roundMetric(current, 2),
     previous: previous === null ? null : roundMetric(previous, 2),
-    changePercent: previous === null ? null : computePercentChange(current, previous),
+    changePercent: previous === null ? null : computeDeltaPct(current, previous),
   };
 }
 
 /** Funnel traffic counts only; confirmed orders are merged in by the caller. */
 async function fetchFunnelCounts(
   storeId: string,
-  range: ResolvedAnalyticsRange,
+  range: ResolvedAnalyticsDateRange,
 ) {
-  if (isWithinRawRetention(range.from)) {
+  if (isWithinRawRetention(range.startAt)) {
     const [row] = await prisma.$queryRaw<
       Array<{ sessions: number; product_views: number; cart_adds: number; intent: number }>
     >`
@@ -292,8 +345,8 @@ async function fetchFunnelCounts(
         )::int AS intent
       FROM "store_analytics_events" e
       WHERE e."store_id" = ${storeId}
-        AND e."created_at" >= ${range.from}
-        AND e."created_at" < ${range.to}
+        AND e."created_at" >= ${range.startAt}
+        AND e."created_at" < ${range.endAt}
         AND ${NOT_ORDER_MARKER_SQL}
     `;
     return {
@@ -309,7 +362,7 @@ async function fetchFunnelCounts(
 
   // Older than raw retention: fall back to (event-count) rollups.
   const agg = await prisma.storeDailyMetric.aggregate({
-    where: { storeId, date: rollupDayWindow(range.from, range.to) },
+    where: { storeId, date: rollupDateBoundsFromKeys(range.dateKeys) },
     _sum: {
       sessions: true,
       productViews: true,
@@ -334,9 +387,14 @@ async function fetchOrdersBySource(
   storeId: string,
   from: Date,
   to: Date,
-): Promise<Map<string, number>> {
-  const rows = await prisma.$queryRaw<Array<{ source: string; orders: number }>>`
-    SELECT link.source, COUNT(*)::int AS orders
+): Promise<Map<string, { orders: number; revenue: number }>> {
+  const rows = await prisma.$queryRaw<
+    Array<{ source: string; orders: number; revenue: number }>
+  >`
+    SELECT
+      link.source,
+      COUNT(*)::int AS orders,
+      COALESCE(SUM(o."total"), 0)::float8 AS revenue
     FROM (
       SELECT DISTINCT ON (e."metadata" ->> 'orderId')
         e."metadata" ->> 'orderId' AS order_id,
@@ -345,8 +403,8 @@ async function fetchOrdersBySource(
       WHERE e."store_id" = ${storeId}
         AND e."event_type" = 'CHECKOUT_START'
         AND e."metadata" ->> 'stage' = 'order_created'
-        AND e."created_at" >= ${new Date(from.getTime() - DAY_MS)}
-        AND e."created_at" < ${new Date(to.getTime() + DAY_MS)}
+        AND e."created_at" >= ${new Date(from.getTime() - LAGOS_DAY_MS)}
+        AND e."created_at" < ${new Date(to.getTime() + LAGOS_DAY_MS)}
       ORDER BY e."metadata" ->> 'orderId', e."created_at" ASC
     ) link
     JOIN "orders" o ON o."id" = link.order_id AND o."storeId" = ${storeId}
@@ -355,7 +413,12 @@ async function fetchOrdersBySource(
       AND ${CONFIRMED_ORDER_SQL}
     GROUP BY link.source
   `;
-  return new Map(rows.map((r) => [r.source, Number(r.orders)]));
+  return new Map(
+    rows.map((r) => [
+      r.source,
+      { orders: Number(r.orders), revenue: Number(r.revenue) },
+    ]),
+  );
 }
 
 async function fetchCampaigns(
@@ -404,11 +467,12 @@ async function fetchProductPerformance(
   storeId: string,
   from: Date,
   to: Date,
+  dateKeys: string[],
 ) {
   const [rollups, sales] = await Promise.all([
     prisma.storeProductDailyMetric.groupBy({
       by: ["productId"],
-      where: { storeId, date: rollupDayWindow(from, to) },
+      where: { storeId, date: rollupDateBoundsFromKeys(dateKeys) },
       _sum: { views: true, cartAdds: true, whatsappClicks: true },
     }),
     prisma.$queryRaw<Array<{ product_id: string; units: number; revenue: number }>>`
@@ -476,62 +540,159 @@ async function fetchProductPerformance(
 
 async function fetchBuyerSplit(storeId: string, from: Date, to: Date) {
   const [row] = await prisma.$queryRaw<
-    Array<{ new_buyers: number; returning_buyers: number }>
+    Array<{
+      new_buyers: number;
+      returning_buyers: number;
+      paid_buyers: number;
+      repeat_paid_buyers: number;
+    }>
   >`
     SELECT
-      COUNT(*) FILTER (WHERE first_at >= ${from})::int AS new_buyers,
-      COUNT(*) FILTER (WHERE first_at < ${from})::int AS returning_buyers
+      COUNT(*) FILTER (WHERE first_confirmed_at >= ${from} AND period_confirmed > 0)::int AS new_buyers,
+      COUNT(*) FILTER (WHERE first_confirmed_at < ${from} AND period_confirmed > 0)::int AS returning_buyers,
+      COUNT(*) FILTER (WHERE period_paid > 0)::int AS paid_buyers,
+      COUNT(*) FILTER (WHERE period_paid > 0 AND total_paid > 1)::int AS repeat_paid_buyers
     FROM (
-      SELECT o."customerId", MIN(o."createdAt") AS first_at
+      SELECT
+        o."customerId",
+        MIN(o."createdAt") FILTER (WHERE ${CONFIRMED_ORDER_SQL}) AS first_confirmed_at,
+        COUNT(*) FILTER (
+          WHERE ${CONFIRMED_ORDER_SQL} AND o."createdAt" >= ${from} AND o."createdAt" < ${to}
+        )::int AS period_confirmed,
+        COUNT(*) FILTER (
+          WHERE o."paymentStatus" = 'paid'
+            AND o."status" NOT IN ('cancelled', 'abandoned')
+            AND o."createdAt" >= ${from}
+            AND o."createdAt" < ${to}
+        )::int AS period_paid,
+        COUNT(*) FILTER (
+          WHERE o."paymentStatus" = 'paid'
+            AND o."status" NOT IN ('cancelled', 'abandoned')
+        )::int AS total_paid
       FROM "orders" o
       WHERE o."storeId" = ${storeId}
         AND o."createdAt" < ${to}
-        AND ${CONFIRMED_ORDER_SQL}
+        AND o."status" NOT IN ('cancelled', 'abandoned')
+        AND o."paymentStatus" <> 'failed'
       GROUP BY o."customerId"
-      HAVING COUNT(*) FILTER (
-        WHERE o."createdAt" >= ${from} AND o."createdAt" < ${to}
-      ) > 0
     ) buyers
   `;
+
   const newBuyers = Number(row?.new_buyers ?? 0);
   const returningBuyers = Number(row?.returning_buyers ?? 0);
   const totalBuyers = newBuyers + returningBuyers;
+  const paidBuyers = Number(row?.paid_buyers ?? 0);
+  const repeatPaidBuyers = Number(row?.repeat_paid_buyers ?? 0);
+
   return {
     newBuyers,
     returningBuyers,
     totalBuyers,
     returningRate: safeRate(returningBuyers, totalBuyers),
+    paidBuyers,
+    repeatPaidBuyers,
+    repeatCustomerRate: computeRepeatCustomerRate(repeatPaidBuyers, paidBuyers),
   };
 }
 
-async function fetchLastEventAt(storeId: string): Promise<string | null> {
-  const row = await prisma.storeAnalyticsEvent.findFirst({
+async function fetchPeakHours(
+  storeId: string,
+  from: Date,
+  to: Date,
+  rollupsPromise: Promise<RollupRows>,
+): Promise<AnalyticsPeakHourBucket[]> {
+  const ordersByHourPromise = prisma.$queryRaw<Array<{ hour: number; orders: number }>>`
+    SELECT
+      EXTRACT(HOUR FROM (o."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${LAGOS_TIMEZONE}))::int AS hour,
+      COUNT(*)::int AS orders
+    FROM "orders" o
+    WHERE o."storeId" = ${storeId}
+      AND o."createdAt" >= ${from}
+      AND o."createdAt" < ${to}
+      AND ${CONFIRMED_ORDER_SQL}
+    GROUP BY 1
+  `;
+
+  if (isWithinRawRetention(from)) {
+    const [trafficRows, orderRows] = await Promise.all([
+      prisma.$queryRaw<Array<{ hour: number; sessions: number; whatsapp: number }>>`
+        SELECT
+          EXTRACT(HOUR FROM (e."created_at" AT TIME ZONE 'UTC' AT TIME ZONE ${LAGOS_TIMEZONE}))::int AS hour,
+          COUNT(DISTINCT e."session_id")::int AS sessions,
+          COUNT(*) FILTER (WHERE e."event_type" = 'WHATSAPP_CLICK')::int AS whatsapp
+        FROM "store_analytics_events" e
+        WHERE e."store_id" = ${storeId}
+          AND e."created_at" >= ${from}
+          AND e."created_at" < ${to}
+          AND ${NOT_ORDER_MARKER_SQL}
+        GROUP BY 1
+      `,
+      ordersByHourPromise,
+    ]);
+
+    const trafficMap = new Map<number, { sessions: number; whatsappClicks: number }>(
+      trafficRows.map((r) => [
+        Number(r.hour),
+        { sessions: Number(r.sessions), whatsappClicks: Number(r.whatsapp) },
+      ]),
+    );
+    const ordersMap = new Map<number, number>(
+      orderRows.map((r) => [Number(r.hour), Number(r.orders)]),
+    );
+    return buildPeakHours(trafficMap, ordersMap);
+  }
+
+  const [rollups, orderRows] = await Promise.all([
+    rollupsPromise,
+    ordersByHourPromise,
+  ]);
+  const trafficMap = mergeHourlyBreakdowns(rollups);
+  const ordersMap = new Map<number, number>(
+    orderRows.map((r) => [Number(r.hour), Number(r.orders)]),
+  );
+  return buildPeakHours(trafficMap, ordersMap);
+}
+
+async function fetchTrackingHealth(
+  storeId: string,
+  generatedAt: string,
+): Promise<AnalyticsTrackingHealth> {
+  const agg = await prisma.storeAnalyticsEvent.aggregate({
     where: { storeId },
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
+    _max: { createdAt: true },
+    _count: { _all: true },
   });
-  return row ? row.createdAt.toISOString() : null;
+  const totalLifetimeEvents = agg._count._all;
+  const lastEventAt = agg._max.createdAt ? agg._max.createdAt.toISOString() : null;
+  return {
+    isTrackingActive: totalLifetimeEvents > 0,
+    lastEventAt,
+    lastUpdatedAt: generatedAt,
+    totalLifetimeEvents,
+  };
 }
 
 /**
- * Computes the full (ungated) payload. Pro-only sections are skipped when the
- * store lacks Pro analytics so Free stores don't pay for unused queries;
- * `applyPlanGating` then guarantees nothing locked leaves the server.
+ * Computes the full (ungated) payload in one parallel `Promise.all` batch.
+ * Pro-only queries are skipped when the store lacks Grow/Pro analytics, and
+ * `applyPlanGating` strips locked sections on the server before returning.
  */
 async function computeVendorAnalytics(
   store: StorePlanRow,
   input: AnalyticsRangeInput,
-  hasPro: boolean,
+  computePro: boolean,
+  actualHasPro: boolean = computePro,
 ): Promise<VendorAnalyticsPayload> {
   const requested = normalizeRangePreset(input.range);
-  const { effective, locked } = clampRangeForPlan(requested, hasPro);
-  const range = resolveAnalyticsRange({ ...input, range: effective });
+  const { effective, locked } = clampRangeForPlan(requested, computePro);
+  const range = resolveAnalyticsDateRange(effective, input.from, input.to);
+  const prevDateKeys = listLagosDateKeys(range.prevStartAt, range.prevEndAt);
+  const generatedAt = new Date().toISOString();
 
-  // One concurrent batch: every query below depends only on the resolved
-  // range, so nothing waits on a sibling. Pro-only queries are skipped on Free.
-  const currentRollups = fetchRollupRows(store.id, range.from, range.to, true);
-  const previousRollups = hasPro
-    ? fetchRollupRows(store.id, range.previousFrom, range.previousTo, false)
+  // Single concurrent batch: shared rollup promises eliminate duplicate queries.
+  const currentRollups = fetchRollupRows(store.id, range.dateKeys, true);
+  const previousRollups = computePro
+    ? fetchRollupRows(store.id, prevDateKeys, false)
     : null;
 
   const [
@@ -540,47 +701,63 @@ async function computeVendorAnalytics(
     rollups,
     products,
     customers,
-    lastEventAt,
+    previousCustomers,
+    trackingHealth,
     funnelData,
+    recovery,
     ordersBySource,
     campaigns,
-    recovery,
+    peakHours,
   ] = await Promise.all([
-    buildSeries(store.id, range.from, range.to, range.granularity, currentRollups),
+    buildSeries(
+      store.id,
+      range.startAt,
+      range.endAt,
+      range.dateKeys,
+      range.granularity,
+      currentRollups,
+    ),
     previousRollups
       ? buildSeries(
           store.id,
-          range.previousFrom,
-          range.previousTo,
+          range.prevStartAt,
+          range.prevEndAt,
+          prevDateKeys,
           range.granularity,
           previousRollups,
         )
       : Promise.resolve(null),
     currentRollups,
-    fetchProductPerformance(store.id, range.from, range.to),
-    fetchBuyerSplit(store.id, range.from, range.to),
-    fetchLastEventAt(store.id),
-    hasPro ? fetchFunnelCounts(store.id, range) : Promise.resolve(null),
-    hasPro ? fetchOrdersBySource(store.id, range.from, range.to) : Promise.resolve(null),
-    hasPro ? fetchCampaigns(store.id, range.from, range.to) : Promise.resolve(null),
-    hasPro
-      ? fetchRecoveryOrders({
-          storeId: store.id,
-          storeName: store.store_name,
-          storeSlug: store.slug,
-        })
+    fetchProductPerformance(store.id, range.startAt, range.endAt, range.dateKeys),
+    fetchBuyerSplit(store.id, range.startAt, range.endAt),
+    computePro
+      ? fetchBuyerSplit(store.id, range.prevStartAt, range.prevEndAt)
+      : Promise.resolve(null),
+    fetchTrackingHealth(store.id, generatedAt),
+    fetchFunnelCounts(store.id, range),
+    fetchRecoveryOrders({
+      storeId: store.id,
+      storeName: store.store_name,
+      storeSlug: store.slug,
+    }),
+    computePro
+      ? fetchOrdersBySource(store.id, range.startAt, range.endAt)
+      : Promise.resolve(null),
+    computePro
+      ? fetchCampaigns(store.id, range.startAt, range.endAt)
+      : Promise.resolve(null),
+    computePro
+      ? fetchPeakHours(store.id, range.startAt, range.endAt, currentRollups)
       : Promise.resolve(null),
   ]);
 
   const cur = current.totals;
   const prev = previous?.totals ?? null;
 
-  const funnel = funnelData
-    ? {
-        ...computeFunnelStages({ ...funnelData.counts, confirmedOrders: cur.orders }),
-        usesRollupFallback: funnelData.usesRollupFallback,
-      }
-    : null;
+  const funnel = {
+    ...computeFunnelStages({ ...funnelData.counts, confirmedOrders: cur.orders }),
+    usesRollupFallback: funnelData.usesRollupFallback,
+  };
 
   const sources = mergeSourceBreakdowns(rollups);
   const traffic =
@@ -592,52 +769,70 @@ async function computeVendorAnalytics(
         }
       : null;
 
-  const aov = cur.orders > 0 ? cur.gross / cur.orders : 0;
-  const prevAov = prev ? (prev.orders > 0 ? prev.gross / prev.orders : 0) : null;
+  const aov = computeAverageOrderValue(cur.gross, cur.orders);
+  const prevAov = prev ? computeAverageOrderValue(prev.gross, prev.orders) : null;
 
-  return {
-    generatedAt: new Date().toISOString(),
-    lastEventAt,
+  const kpis = {
+    totalSales: kpi(cur.gross, prev?.gross ?? null),
+    netSales: kpi(cur.net, prev?.net ?? null),
+    paidRevenue: kpi(cur.paidRevenue, prev?.paidRevenue ?? null),
+    pendingRevenue: kpi(cur.pendingRevenue, prev?.pendingRevenue ?? null),
+    orders: kpi(cur.orders, prev?.orders ?? null),
+    sessions: kpi(cur.sessions, prev?.sessions ?? null),
+    uniqueVisitors: kpi(cur.uniqueVisitors, prev?.uniqueVisitors ?? null),
+    whatsappClicks: kpi(cur.whatsappClicks, prev?.whatsappClicks ?? null),
+    orderConversionRate: kpi(
+      safeRate(cur.orders, cur.sessions),
+      prev ? safeRate(prev.orders, prev.sessions) : null,
+    ),
+    whatsappConversionRate: kpi(
+      safeRate(cur.whatsappClicks, cur.sessions),
+      prev ? safeRate(prev.whatsappClicks, prev.sessions) : null,
+    ),
+    averageOrderValue: kpi(aov, prevAov),
+    repeatCustomerRate: kpi(
+      customers.repeatCustomerRate,
+      previousCustomers ? previousCustomers.repeatCustomerRate : null,
+    ),
+  };
+
+  const payload: VendorAnalyticsPayload = {
+    generatedAt,
+    lastEventAt: trackingHealth.lastEventAt,
+    trackingHealth,
     store: {
       id: store.id,
       name: store.store_name,
       slug: store.slug,
       plan: (store.plan as "FREE" | "GROW" | "PRO") ?? "FREE",
-      hasProAnalytics: hasPro,
+      hasProAnalytics: actualHasPro,
     },
     range: {
       requested,
       effective,
       requestedRangeLocked: locked,
-      from: range.from.toISOString(),
-      to: range.to.toISOString(),
-      previousFrom: range.previousFrom.toISOString(),
-      previousTo: range.previousTo.toISOString(),
+      from: range.startAt.toISOString(),
+      to: range.endAt.toISOString(),
+      previousFrom: range.prevStartAt.toISOString(),
+      previousTo: range.prevEndAt.toISOString(),
       label: range.label,
       granularity: range.granularity,
     },
     lockedFeatures: [],
-    kpis: {
-      totalSales: kpi(cur.gross, prev?.gross ?? null),
-      netSales: kpi(cur.net, prev?.net ?? null),
-      orders: kpi(cur.orders, prev?.orders ?? null),
-      sessions: kpi(cur.sessions, prev?.sessions ?? null),
-      whatsappClicks: kpi(cur.whatsappClicks, prev?.whatsappClicks ?? null),
-      orderConversionRate: kpi(
-        safeRate(cur.orders, cur.sessions),
-        prev ? safeRate(prev.orders, prev.sessions) : null,
-      ),
-      whatsappConversionRate: kpi(
-        safeRate(cur.whatsappClicks, cur.sessions),
-        prev ? safeRate(prev.whatsappClicks, prev.sessions) : null,
-      ),
-      averageOrderValue: kpi(aov, prevAov),
+    kpis,
+    revenueSplit: {
+      paidRevenue: roundMetric(cur.paidRevenue, 2),
+      pendingRevenue: roundMetric(cur.pendingRevenue, 2),
+      paidOrders: cur.paidOrders,
+      pendingOrders: cur.pendingOrders,
     },
     series: current.series,
     previousSeries: previous?.series ?? null,
+    peakHours,
     funnel,
     traffic,
     recovery,
+    nextBestActions: [],
     products: {
       items: products,
       totalCount: products.length,
@@ -647,9 +842,17 @@ async function computeVendorAnalytics(
       devices: buildDeviceSlices(mergeCountMaps(rollups, "deviceBreakdown")),
       topLandingPages: buildTopLandingPages(mergeCountMaps(rollups, "landingPages")),
       topRegions: buildTopRegions(mergeCountMaps(rollups, "geoBreakdown")),
-      customers,
+      customers: {
+        newBuyers: customers.newBuyers,
+        returningBuyers: customers.returningBuyers,
+        totalBuyers: customers.totalBuyers,
+        returningRate: customers.returningRate,
+      },
     },
   };
+
+  payload.nextBestActions = deriveNextBestActions(payload);
+  return payload;
 }
 
 async function loadStorePlan(storeId: string): Promise<StorePlanRow | null> {
@@ -678,14 +881,81 @@ export async function getVendorAnalyticsForStore(
   const from = preset === "custom" ? input.from ?? "" : "";
   const to = preset === "custom" ? input.to ?? "" : "";
 
+  if (input.forceRefresh) {
+    return applyPlanGating(
+      await computeVendorAnalytics(store, { range: preset, from, to }, hasPro),
+      hasPro,
+    );
+  }
+
   const cached = unstable_cache(
     async () =>
       applyPlanGating(
         await computeVendorAnalytics(store, { range: preset, from, to }, hasPro),
         hasPro,
       ),
-    ["vendor-analytics", "v2", store.id, preset, from, to, hasPro ? "pro" : "free"],
+    ["vendor-analytics", "v3", store.id, preset, from, to, hasPro ? "pro" : "free"],
     { tags: [vendorAnalyticsTag(store.id)], revalidate: 60 },
+  );
+  return cached();
+}
+
+/**
+ * Admin-only override entry point that computes the full un-gated PRO analytics
+ * payload (including full funnel, product matrix, peak hours, attribution, and
+ * ghost-buyer recovery list) for any store regardless of its subscription tier.
+ *
+ * Defense-in-depth: verifies `actor.role` is an allowed admin role before
+ * touching Prisma and isolates its cache key from vendor-facing cache entries.
+ */
+export async function getVendorAnalyticsForAdmin(
+  storeId: string,
+  input: AnalyticsRangeInput,
+  actor: { id: string; role: AdminRole },
+): Promise<VendorAnalyticsPayload | null> {
+  if (!actor || !hasAllowedAdminRole(actor.role)) {
+    throw new AuthError("FORBIDDEN", "Forbidden: Admin privileges required.");
+  }
+
+  const store = await loadStorePlan(storeId);
+  if (!store) return null;
+
+  const actualHasPro = storeHasProAnalytics(store);
+  const preset = normalizeRangePreset(input.range);
+  const from = preset === "custom" ? input.from ?? "" : "";
+  const to = preset === "custom" ? input.to ?? "" : "";
+
+  const computeUngated = async () =>
+    applyPlanGating(
+      await computeVendorAnalytics(
+        store,
+        { range: preset, from, to },
+        true,
+        actualHasPro,
+      ),
+      true,
+    );
+
+  if (input.forceRefresh) {
+    return computeUngated();
+  }
+
+  const cached = unstable_cache(
+    computeUngated,
+    [
+      "vendor-analytics",
+      "v3",
+      store.id,
+      preset,
+      from,
+      to,
+      "admin-ungated",
+      actualHasPro ? "paid" : "free",
+    ],
+    {
+      tags: [vendorAnalyticsTag(store.id), CACHE_TAGS.adminAnalytics()],
+      revalidate: 60,
+    },
   );
   return cached();
 }
@@ -702,7 +972,20 @@ export async function getVendorAnalyticsForCurrentStore(
 > {
   const auth = await requireAuthStore();
   if (!auth.success) return auth;
-  const data = await getVendorAnalyticsForStore(auth.store.id, input);
+
+  let bypassCache = false;
+  if (input.forceRefresh) {
+    const rate = checkRateLimit("analytics:refresh", auth.store.id, 6, 60_000);
+    if (rate.allowed) {
+      bypassCache = true;
+      invalidateVendorAnalytics(auth.store.id, { source: "route" });
+    }
+  }
+
+  const data = await getVendorAnalyticsForStore(auth.store.id, {
+    ...input,
+    forceRefresh: bypassCache,
+  });
   if (!data) {
     return { success: false, error: "No store found for this user.", code: "NO_STORE" };
   }

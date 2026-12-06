@@ -98,10 +98,21 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     const prev = cartStore.getSnapshot();
     const cartItemId = `${product.id}-${product.selectedOption}`;
     const addQuantity = product.quantity || 1;
+    const unitPrice =
+      product.discount_price !== null && product.discount_price < product.price
+        ? Number(product.discount_price)
+        : Number(product.price);
     // No-op outside a live storefront (editor, previews, dashboard).
     trackStoreEvent("ADD_TO_CART", {
       productId: product.id,
       metadata: { quantity: addQuantity },
+      pixel: {
+        contentId: product.id,
+        contentName: product.name,
+        value: Number.isFinite(unitPrice) ? unitPrice * addQuantity : undefined,
+        quantity: addQuantity,
+        currency: "NGN",
+      },
     });
 
     const existingItem = prev.find((item) => item.cartItemId === cartItemId);

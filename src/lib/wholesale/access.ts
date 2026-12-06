@@ -13,6 +13,9 @@ import {
 
 export const FREE_MAX_CLONED_PRODUCTS = 5;
 export const WHOLESALE_UPGRADE_URL = "/dashboard/subscription";
+export const WHOLESALER_NOT_APPROVED_CODE = "WHOLESALER_NOT_APPROVED";
+export const WHOLESALER_NOT_APPROVED_ERROR =
+  "Your store is not approved as a wholesaler. Contact SellExplore support to request wholesaler approval.";
 
 export const WHOLESALE_LOCKED_FEATURES = [
   "UNLIMITED_CLONED_PRODUCTS",
@@ -27,12 +30,14 @@ export interface WholesaleStoreSubscriptionInput {
   plan: StorePlanValue;
   planStatus?: string | null;
   planExpiresAt?: Date | string | null;
+  isApprovedWholesaler?: boolean | null;
   nowMs?: number;
 }
 
 export interface WholesaleResellerAccess {
   planTier: StorePlanValue;
   rawPlan: StorePlanValue;
+  isApprovedWholesaler: boolean;
   maxClonedProducts: number | null;
   currentClonedCount: number;
   remainingClonedSlots: number | null;
@@ -46,10 +51,11 @@ export interface WholesaleResellerAccess {
 
 export interface WholesaleWholesalerAccess {
   planTier: StorePlanValue;
-  canEnableWholesaleSource: true;
-  canSetWholesalePrice: true;
-  canShareCloneLink: true;
-  canManageResellers: true;
+  isApprovedWholesaler: boolean;
+  canEnableWholesaleSource: boolean;
+  canSetWholesalePrice: boolean;
+  canShareCloneLink: boolean;
+  canManageResellers: boolean;
   maxResellers: null;
   maxWholesaleProducts: null;
 }
@@ -58,11 +64,17 @@ export interface WholesaleAccessDbClient {
   store: {
     findUnique(args: {
       where: { id: string };
-      select: { plan: true; planStatus: true; planExpiresAt: true };
+      select: {
+        plan?: true;
+        planStatus?: true;
+        planExpiresAt?: true;
+        isApprovedWholesaler?: true;
+      };
     }): Promise<{
-      plan: string;
-      planStatus: string;
-      planExpiresAt: Date | null;
+      plan?: string;
+      planStatus?: string;
+      planExpiresAt?: Date | null;
+      isApprovedWholesaler?: boolean;
     } | null>;
   };
   product: {
@@ -71,6 +83,15 @@ export interface WholesaleAccessDbClient {
     }): Promise<number>;
   };
 }
+
+export type ApprovedWholesalerCheckResult =
+  | { approved: true; storeId: string }
+  | {
+      approved: false;
+      code: "NO_STORE" | typeof WHOLESALER_NOT_APPROVED_CODE;
+      status: 404 | 403;
+      error: string;
+    };
 
 /**
  * Pure check determining whether a store subscription qualifies for unlimited
@@ -112,12 +133,14 @@ export function evaluateWholesaleResellerAccess(params: {
       : 0,
   );
   const rawPlan = params.store.plan;
+  const isApprovedWholesaler = params.store.isApprovedWholesaler === true;
   const qualifiesForLiveSync = hasActiveWholesaleLiveSyncPlan(params.store);
 
   if (qualifiesForLiveSync) {
     return {
       planTier: rawPlan,
       rawPlan,
+      isApprovedWholesaler,
       maxClonedProducts: null,
       currentClonedCount: safeCount,
       remainingClonedSlots: null,
@@ -135,6 +158,7 @@ export function evaluateWholesaleResellerAccess(params: {
   return {
     planTier: "FREE",
     rawPlan,
+    isApprovedWholesaler,
     maxClonedProducts: FREE_MAX_CLONED_PRODUCTS,
     currentClonedCount: safeCount,
     remainingClonedSlots,
@@ -148,19 +172,22 @@ export function evaluateWholesaleResellerAccess(params: {
 }
 
 /**
- * Wholesalers across ALL tiers (including FREE) get unlimited wholesale source
- * toggles, optional wholesale pricing, `/clone/[storeSlug]` links, and reseller
- * pause/revoke controls.
+ * Approved wholesalers across ALL tiers (including FREE) get unlimited
+ * wholesale source toggles, optional wholesale pricing, `/wholesale/[storeSlug]`
+ * links, and reseller pause/revoke controls. Unapproved stores are locked out
+ * of wholesaler tools until an admin grants approval.
  */
 export function evaluateWholesalerAccess(
   store: WholesaleStoreSubscriptionInput,
 ): WholesaleWholesalerAccess {
+  const isApprovedWholesaler = store.isApprovedWholesaler === true;
   return {
     planTier: store.plan,
-    canEnableWholesaleSource: true,
-    canSetWholesalePrice: true,
-    canShareCloneLink: true,
-    canManageResellers: true,
+    isApprovedWholesaler,
+    canEnableWholesaleSource: isApprovedWholesaler,
+    canSetWholesalePrice: isApprovedWholesaler,
+    canShareCloneLink: isApprovedWholesaler,
+    canManageResellers: isApprovedWholesaler,
     maxResellers: null,
     maxWholesaleProducts: null,
   };
@@ -250,6 +277,7 @@ export async function getWholesaleResellerAccess(
         plan: true,
         planStatus: true,
         planExpiresAt: true,
+        isApprovedWholesaler: true,
       },
     }),
     db.product.count({
@@ -262,19 +290,93 @@ export async function getWholesaleResellerAccess(
 
   if (!store) {
     return evaluateWholesaleResellerAccess({
-      store: { plan: "FREE", planStatus: "ACTIVE", planExpiresAt: null },
+      store: {
+        plan: "FREE",
+        planStatus: "ACTIVE",
+        planExpiresAt: null,
+        isApprovedWholesaler: false,
+      },
       currentClonedCount,
     });
   }
 
   return evaluateWholesaleResellerAccess({
     store: {
-      plan: store.plan as StorePlanValue,
+      plan: (store.plan ?? "FREE") as StorePlanValue,
       planStatus: store.planStatus,
       planExpiresAt: store.planExpiresAt,
+      isApprovedWholesaler: store.isApprovedWholesaler === true,
     },
     currentClonedCount,
   });
+}
+
+/**
+ * Queries the database to compute wholesaler entitlement for `storeId`.
+ */
+export async function getWholesaleWholesalerAccess(
+  storeId: string,
+  db: Pick<WholesaleAccessDbClient, "store"> = prisma,
+): Promise<WholesaleWholesalerAccess> {
+  const store = await db.store.findUnique({
+    where: { id: storeId },
+    select: {
+      plan: true,
+      planStatus: true,
+      planExpiresAt: true,
+      isApprovedWholesaler: true,
+    },
+  });
+
+  if (!store) {
+    return evaluateWholesalerAccess({
+      plan: "FREE",
+      planStatus: "ACTIVE",
+      planExpiresAt: null,
+      isApprovedWholesaler: false,
+    });
+  }
+
+  return evaluateWholesalerAccess({
+    plan: (store.plan ?? "FREE") as StorePlanValue,
+    planStatus: store.planStatus,
+    planExpiresAt: store.planExpiresAt,
+    isApprovedWholesaler: store.isApprovedWholesaler === true,
+  });
+}
+
+/**
+ * Server-side guard verifying that `storeId` is an admin-approved wholesaler
+ * before permitting any wholesaler-side mutation.
+ */
+export async function requireApprovedWholesalerStore(
+  storeId: string,
+  db: Pick<WholesaleAccessDbClient, "store"> = prisma,
+): Promise<ApprovedWholesalerCheckResult> {
+  const store = await db.store.findUnique({
+    where: { id: storeId },
+    select: { isApprovedWholesaler: true },
+  });
+
+  if (!store) {
+    return {
+      approved: false,
+      code: "NO_STORE",
+      status: 404,
+      error: "Store not found.",
+    };
+  }
+
+  if (store.isApprovedWholesaler !== true) {
+    return {
+      approved: false,
+      code: WHOLESALER_NOT_APPROVED_CODE,
+      status: 403,
+      error: WHOLESALER_NOT_APPROVED_ERROR,
+    };
+  }
+
+  return { approved: true, storeId };
 }
 
 /**
@@ -295,7 +397,7 @@ export async function doesStoreQualifyForWholesaleAutoSync(
   });
   if (!store) return false;
   return hasActiveWholesaleLiveSyncPlan({
-    plan: store.plan as StorePlanValue,
+    plan: (store.plan ?? "FREE") as StorePlanValue,
     planStatus: store.planStatus,
     planExpiresAt: store.planExpiresAt,
   });

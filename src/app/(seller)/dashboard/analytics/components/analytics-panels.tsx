@@ -2,57 +2,134 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRightIcon, DownloadIcon, LockIcon } from "@/src/components/icons";
 import {
-  getOpportunityFlagMeta,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  EditIcon,
+  LockIcon,
+  PackageIcon,
+} from "@/src/components/icons";
+import {
+  formatCompactNaira,
+  formatExactNaira,
+} from "@/src/lib/analytics/format";
+import {
+  TRAFFIC_SOURCE_COLORS,
+  TRAFFIC_SOURCE_LABELS,
+  type AnalyticsCampaignRow,
   type AnalyticsFeatureKey,
-  type AnalyticsKpiValue,
   type AnalyticsProductRow,
+  type ProductOpportunityFlag,
+  type TrafficSource,
   type VendorAnalyticsPayload,
 } from "@/src/lib/analytics/shared";
 
 export const SUBSCRIPTION_HREF = "/dashboard/subscription";
 
-type ProductSort = "revenue" | "views" | "whatsappClicks" | "attention";
+const PRIMARY_CHANNELS: readonly TrafficSource[] = [
+  "EXPLORE",
+  "POOLED_ADS",
+  "WHATSAPP",
+  "INSTAGRAM",
+  "TIKTOK",
+  "DIRECT",
+];
+
+const INITIAL_MOBILE_PRODUCTS = 6;
+
+type ProductFilter = "all" | "opportunities" | "top_sellers";
+type ProductSort =
+  | "revenue"
+  | "views"
+  | "whatsappClicks"
+  | "unitsSold"
+  | "conversionRate";
 
 const PRODUCT_SORTS: { key: ProductSort; label: string }[] = [
   { key: "revenue", label: "Revenue" },
   { key: "views", label: "Views" },
   { key: "whatsappClicks", label: "WhatsApp clicks" },
-  { key: "attention", label: "Needs attention" },
+  { key: "unitsSold", label: "Orders" },
+  { key: "conversionRate", label: "Conversion %" },
 ];
 
-const CHANNEL_COLORS = ["#BC5633", "#332f2d", "#6e6a68", "#9a9694", "#c4c0bd", "#dedad7"];
+const AUDIENCE_COLORS = ["#BC5633", "#332f2d", "#787574"];
 
-function attentionScore(p: AnalyticsProductRow): number {
-  return p.opportunityFlag ? 1_000_000 + p.views : 0;
-}
-
-export function formatNaira(value: number): string {
-  return `₦${Math.round(value).toLocaleString("en-NG")}`;
-}
-
-export function formatInt(value: number): string {
+function formatInt(value: number): string {
   return Math.round(value).toLocaleString("en-NG");
 }
 
-export function formatPercent(value: number): string {
+function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }
 
+function getMatrixFlagBadge(flag: ProductOpportunityFlag): {
+  label: string;
+  hint: string;
+  borderClass: string;
+  textClass: string;
+  dotClass: string;
+} {
+  switch (flag) {
+    case "LOW_STOCK_WINNER":
+    case "LOW_STOCK_HIGH_DEMAND":
+      return {
+        label: "Low Stock Winner",
+        hint: "High demand with 3 or fewer units left — restock soon.",
+        borderClass: "border-[#eabcbc]",
+        textClass: "text-[var(--dash-danger)]",
+        dotClass: "bg-[var(--dash-danger)]",
+      };
+    case "HIGH_CLICKS_LOW_ORDERS":
+      return {
+        label: "Follow Up Faster",
+        hint: "Strong WhatsApp clicks with few confirmed orders — reply faster or send direct payment links.",
+        borderClass: "border-[#e6d3a7]",
+        textClass: "text-[var(--dash-warning)]",
+        dotClass: "bg-[var(--dash-warning)]",
+      };
+    case "HIGH_VIEWS_LOW_CLICKS":
+      return {
+        label: "Review Price/Photos",
+        hint: "Strong views with low click-through — review pricing, photos, or product title.",
+        borderClass: "border-[#e6d3a7]",
+        textClass: "text-[var(--dash-warning)]",
+        dotClass: "bg-[var(--dash-warning)]",
+      };
+    case "TOP_CONVERTER":
+      return {
+        label: "Top Converter",
+        hint: "Converts views into orders strongly — feature and promote more.",
+        borderClass: "border-[#b8dccb]",
+        textClass: "text-[var(--dash-success)]",
+        dotClass: "bg-[var(--dash-success)]",
+      };
+  }
+}
+
 function Panel({
+  id,
   title,
+  subtitle,
   action,
   children,
 }: {
+  id?: string;
   title: string;
+  subtitle?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="dash-card shadow-none p-4 md:p-5 space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="dash-section-title">{title}</h2>
+    <section
+      id={id}
+      className={`${id ? "scroll-mt-20 " : ""}dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="dash-section-title">{title}</h2>
+          {subtitle && <p className="dash-caption">{subtitle}</p>}
+        </div>
         {action}
       </div>
       {children}
@@ -60,145 +137,86 @@ function Panel({
   );
 }
 
-export function LockedPanel({ title, body }: { title: string; body: string }) {
+export function LockedPanel({
+  id,
+  title,
+  body,
+}: {
+  id?: string;
+  title: string;
+  body: string;
+}) {
   return (
-    <div className="dash-card shadow-none p-4 flex gap-3 items-start">
-      <span className="w-9 h-9 rounded-[12px] border border-[var(--dash-border-strong)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] shrink-0">
-        <LockIcon className="w-4 h-4" strokeWidth={1.75} />
-      </span>
-      <div className="min-w-0 space-y-1">
-        <h2 className="dash-item-title">{title}</h2>
-        <p className="dash-body-sm">{body}</p>
+    <section
+      id={id}
+      className={`${id ? "scroll-mt-20 " : ""}dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0`}
+    >
+      <div className="flex gap-3 items-start min-w-0">
+        <span className="w-10 h-10 rounded-[12px] border border-[#d6d4d2] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] shrink-0">
+          <LockIcon className="w-4 h-4 shrink-0" />
+        </span>
+        <div className="min-w-0 space-y-1">
+          <h2 className="dash-section-title">{title}</h2>
+          <p className="dash-body-sm">{body}</p>
+        </div>
+      </div>
+      <Link
+        href={SUBSCRIPTION_HREF}
+        className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
+      >
+        <span>Upgrade to Grow</span>
+        <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
+      </Link>
+    </section>
+  );
+}
+
+export function LockedTrafficPanel() {
+  return (
+    <section
+      id="channel-attribution"
+      aria-label="Channel and UTM attribution locked"
+      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 min-w-0">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-[12px] border border-[#d6d4d2] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] shrink-0">
+            <LockIcon className="w-4 h-4 shrink-0" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h2 className="dash-section-title">Channel &amp; UTM attribution</h2>
+            <p className="dash-body-sm">
+              See sessions, orders, conversion rate, revenue, and UTM campaigns
+              across every traffic channel.
+            </p>
+          </div>
+        </div>
+
         <Link
           href={SUBSCRIPTION_HREF}
-          className="inline-flex items-center gap-1 min-h-[44px] text-[12px] font-medium text-[var(--dash-brand)] active:scale-[0.96] transition-[transform,color] duration-150"
+          className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 self-start"
         >
-          See plans
-          <ArrowUpRightIcon className="w-3.5 h-3.5" strokeWidth={2} />
+          <span>Upgrade to Grow</span>
+          <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
         </Link>
       </div>
-    </div>
-  );
-}
 
-export function KpiCard({
-  label,
-  value,
-  exactValue,
-  kpi,
-  showChange,
-}: {
-  label: string;
-  value: string;
-  exactValue?: string;
-  kpi: AnalyticsKpiValue;
-  showChange: boolean;
-}) {
-  const [revealed, setRevealed] = useState(false);
-  const canInspectExact = Boolean(exactValue && exactValue !== value);
-  const displayValue = canInspectExact && revealed ? exactValue : value;
-  const hasChange = showChange && kpi.changePercent !== null;
-  const up = (kpi.changePercent ?? 0) >= 0;
-
-  const content = (
-    <>
-      <div className="flex items-center justify-between gap-1.5 min-w-0">
-        <p className="dash-caption truncate">{label}</p>
-        {canInspectExact && (
-          <span className="dash-caption shrink-0 text-[var(--dash-ink-muted)]">
-            {revealed ? "Exact" : "Tap"}
+      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+        {PRIMARY_CHANNELS.map((source) => (
+          <span
+            key={source}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--dash-ink-secondary)]"
+          >
+            <span
+              aria-hidden="true"
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: TRAFFIC_SOURCE_COLORS[source] }}
+            />
+            <span>{TRAFFIC_SOURCE_LABELS[source]}</span>
           </span>
-        )}
-      </div>
-      <p
-        className={`dash-metric font-semibold text-[var(--dash-ink)] ${
-          revealed
-            ? "text-[15px] sm:text-[18px] break-words"
-            : "text-[18px] sm:text-[22px] truncate"
-        }`}
-      >
-        {displayValue}
-      </p>
-      {hasChange && (
-        <p
-          className={`dash-caption tabular-nums ${
-            up ? "text-[var(--dash-success)]" : "text-[var(--dash-danger)]"
-          }`}
-        >
-          {up ? "+" : ""}
-          {(kpi.changePercent ?? 0).toFixed(1)}% vs prev.
-        </p>
-      )}
-    </>
-  );
-
-  if (canInspectExact) {
-    return (
-      <button
-        type="button"
-        onClick={() => setRevealed((prev) => !prev)}
-        aria-pressed={revealed}
-        aria-label={`${label}: ${revealed ? exactValue : `${value}. Tap to reveal ${exactValue}`}`}
-        className="dash-card shadow-none p-3 sm:p-4 space-y-1.5 min-w-0 w-full min-h-[44px] text-left cursor-pointer hover:border-[var(--dash-border-strong)] active:scale-[0.96] transition-[transform,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
-      >
-        {content}
-      </button>
-    );
-  }
-
-  return (
-    <div className="dash-card shadow-none p-3 sm:p-4 space-y-1.5 min-w-0">
-      {content}
-    </div>
-  );
-}
-
-export function FunnelPanel({
-  data,
-}: {
-  data: NonNullable<VendorAnalyticsPayload["funnel"]>;
-}) {
-  return (
-    <Panel title="Conversion funnel">
-      <p className="dash-body-sm tabular-nums -mt-2">
-        {formatPercent(data.overallConversionRate)} of visits ordered ·{" "}
-        {formatPercent(data.whatsappToOrderRate)} of WhatsApp chats became
-        orders
-      </p>
-      <ol className="space-y-3">
-        {data.stages.map((stage) => (
-          <li key={stage.key} className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="dash-body-sm font-medium text-[var(--dash-ink)]">
-                {stage.label}
-              </span>
-              <span className="dash-caption tabular-nums">
-                {formatInt(stage.count)} · {formatPercent(stage.percentOfSessions)}
-              </span>
-            </div>
-            <div
-              className="h-2.5 w-full rounded-full bg-[var(--dash-surface-inset)] overflow-hidden"
-              role="presentation"
-            >
-              <div
-                className="h-full rounded-full bg-[var(--dash-ink-secondary)]"
-                style={{
-                  width: `${Math.max(0, Math.min(100, stage.percentOfSessions))}%`,
-                }}
-              />
-            </div>
-            {stage.conversionFromPrevious !== null && (
-              <p className="dash-caption tabular-nums flex items-center gap-2">
-                <span className="inline-flex rounded-full bg-[var(--dash-surface-inset)] px-2 py-0.5 text-[var(--dash-ink-secondary)]">
-                  −{formatPercent(Math.max(0, 100 - stage.conversionFromPrevious))} drop-off
-                </span>
-                <span>{formatPercent(stage.conversionFromPrevious)} continue</span>
-              </p>
-            )}
-          </li>
         ))}
-      </ol>
-    </Panel>
+      </div>
+    </section>
   );
 }
 
@@ -207,122 +225,399 @@ export function TrafficPanel({
 }: {
   data: NonNullable<VendorAnalyticsPayload["traffic"]>;
 }) {
+  const [expandedSources, setExpandedSources] = useState<Set<TrafficSource>>(
+    () => new Set(),
+  );
+  const [allCampaignsOpen, setAllCampaignsOpen] = useState(false);
+
+  const rankedChannels = useMemo(() => {
+    const orderRank = (source: TrafficSource) => {
+      const idx = PRIMARY_CHANNELS.indexOf(source);
+      return idx === -1 ? 99 : idx;
+    };
+    return [...data.channels].sort(
+      (a, b) =>
+        b.sessions - a.sessions ||
+        b.revenue - a.revenue ||
+        b.orders - a.orders ||
+        orderRank(a.source) - orderRank(b.source),
+    );
+  }, [data.channels]);
+
+  const maxSessions = useMemo(
+    () => Math.max(1, ...rankedChannels.map((c) => c.sessions)),
+    [rankedChannels],
+  );
+
+  const campaignsBySource = useMemo(() => {
+    const map = new Map<TrafficSource, AnalyticsCampaignRow[]>();
+    for (const row of data.campaigns) {
+      const list = map.get(row.source) ?? [];
+      list.push(row);
+      map.set(row.source, list);
+    }
+    return map;
+  }, [data.campaigns]);
+
+  const toggleSource = (source: TrafficSource) => {
+    setExpandedSources((prev) => {
+      const next = new Set(prev);
+      if (next.has(source)) {
+        next.delete(source);
+      } else {
+        next.add(source);
+      }
+      return next;
+    });
+  };
+
   return (
-    <Panel title="Traffic sources">
-      {data.channels.length === 0 ? (
-        <p className="dash-body-sm">No visits in this period yet.</p>
+    <Panel
+      id="channel-attribution"
+      title="Channel & UTM attribution"
+      subtitle="Ranked traffic sources, order conversion, and attributed revenue"
+      action={
+        <span className="rounded-full border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--dash-ink-secondary)] tabular-nums shrink-0">
+          {formatInt(data.totalSessions)} sessions
+        </span>
+      }
+    >
+      {rankedChannels.length === 0 ? (
+        <div className="rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-3.5 py-3">
+          <p className="dash-body-sm">
+            No attributed visits in this date range yet. Share your store link
+            or add UTM parameters to track channels.
+          </p>
+        </div>
       ) : (
-        <>
-          <div
-            className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]"
-            role="img"
-            aria-label="Share of visits by channel"
-          >
-            {data.channels.map((channel, i) => (
-              <div
-                key={channel.source}
-                className="h-full"
-                style={{
-                  width: `${Math.max(0, Math.min(100, channel.sharePercent))}%`,
-                  backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length],
-                }}
-              />
-            ))}
-          </div>
-          <ul className="divide-y divide-[var(--dash-border)]">
-            {data.channels.map((channel, i) => (
-              <li key={channel.source} className="py-3 space-y-1">
-                <div className="flex items-center justify-between gap-3 min-w-0">
-                  <p className="dash-item-title truncate flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }}
+        <div className="space-y-3 min-w-0">
+          <ul className="divide-y divide-[#ebebeb] min-w-0">
+            {rankedChannels.map((channel) => {
+              const color = TRAFFIC_SOURCE_COLORS[channel.source];
+              const barWidth =
+                channel.sessions > 0
+                  ? Math.max(3, Math.round((channel.sessions / maxSessions) * 100))
+                  : 0;
+              const channelCampaigns =
+                campaignsBySource.get(channel.source) ?? [];
+              const isExpanded = expandedSources.has(channel.source);
+
+              return (
+                <li
+                  key={channel.source}
+                  className="py-3 first:pt-0 last:pb-0 space-y-2 min-w-0"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: color }}
+                      />
+                      <span className="dash-item-title truncate">
+                        {channel.label}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[13px] font-semibold text-[var(--dash-ink)] tabular-nums sm:hidden">
+                        {formatCompactNaira(channel.revenue)}
+                      </span>
+                      <span className="hidden sm:inline text-[13px] font-semibold text-[var(--dash-ink)] tabular-nums">
+                        {formatExactNaira(channel.revenue)}
+                      </span>
+                      <span className="rounded-full border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--dash-ink-secondary)] tabular-nums">
+                        {formatPercent(channel.sharePercent)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className="h-2 w-full rounded-full bg-[var(--dash-surface-inset)] overflow-hidden"
+                    role="presentation"
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${barWidth}%`,
+                        backgroundColor: color,
+                      }}
                     />
-                    <span className="truncate">{channel.label}</span>
-                  </p>
-                  <p className="dash-caption tabular-nums shrink-0">
-                    {formatInt(channel.sessions)} visits · {formatPercent(channel.sharePercent)}
-                  </p>
-                </div>
-                <p className="dash-caption tabular-nums pl-4">
-                  {formatInt(channel.whatsappClicks)} WhatsApp · {formatInt(channel.orders)} orders ·{" "}
-                  {formatPercent(channel.conversionRate)} conv.
-                </p>
-              </li>
-            ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <p className="text-[12px] text-[var(--dash-ink-tertiary)] tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                      <span>{formatInt(channel.sessions)} sessions</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {formatInt(channel.orders)}{" "}
+                        {channel.orders === 1 ? "order" : "orders"}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatPercent(channel.conversionRate)} conv.</span>
+                    </p>
+
+                    {channelCampaigns.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSource(channel.source)}
+                        aria-expanded={isExpanded}
+                        className="min-h-[40px] sm:min-h-[36px] px-2.5 rounded-full border border-[#d6d4d2] bg-[var(--dash-surface)] text-[11px] font-medium text-[var(--dash-ink)] inline-flex items-center gap-1 tabular-nums hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                      >
+                        <span>
+                          {channelCampaigns.length} UTM{" "}
+                          {channelCampaigns.length === 1
+                            ? "campaign"
+                            : "campaigns"}
+                        </span>
+                        <ChevronDownIcon
+                          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                            isExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {isExpanded && channelCampaigns.length > 0 && (
+                    <ul className="rounded-[10px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] divide-y divide-[#ebebeb] min-w-0">
+                      {channelCampaigns.map((c) => (
+                        <li
+                          key={`${c.source}:${c.campaign}`}
+                          className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0"
+                        >
+                          <span className="text-[12px] font-medium text-[var(--dash-ink)] truncate min-w-0">
+                            {c.campaign}
+                          </span>
+                          <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums shrink-0">
+                            {formatInt(c.sessions)} sessions ·{" "}
+                            {formatInt(c.whatsappClicks)} WA ·{" "}
+                            {formatInt(c.checkoutStarts)} checkouts ·{" "}
+                            {formatPercent(c.conversionRate)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-          {data.campaigns.length > 0 && (
-            <div className="space-y-2 pt-1">
-              <p className="dash-caption">Top campaigns</p>
-              {data.campaigns.slice(0, 5).map((c) => (
-                <div key={`${c.source}:${c.campaign}`} className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="dash-body-sm truncate">{c.campaign}</span>
-                  <span className="dash-caption tabular-nums shrink-0">
-                    {formatInt(c.sessions)} visits · {formatInt(c.whatsappClicks)} WA
-                  </span>
-                </div>
-              ))}
+
+          {data.campaigns.length > 0 ? (
+            <div className="space-y-2 pt-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => setAllCampaignsOpen((prev) => !prev)}
+                aria-expanded={allCampaignsOpen}
+                className="w-full min-h-[44px] sm:min-h-[40px] rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--dash-surface-inset)] active:scale-[0.99] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+              >
+                <span className="text-[12px] font-medium text-[var(--dash-ink)] tabular-nums">
+                  All UTM campaigns ({data.campaigns.length})
+                </span>
+                <ChevronDownIcon
+                  className={`w-4 h-4 text-[var(--dash-ink-secondary)] shrink-0 transition-transform duration-150 ${
+                    allCampaignsOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {allCampaignsOpen && (
+                <ul className="rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] divide-y divide-[#ebebeb] min-w-0">
+                  {data.campaigns.map((c) => (
+                    <li
+                      key={`all:${c.source}:${c.campaign}`}
+                      className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 min-w-0"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="rounded-full border border-[#ebebeb] bg-[var(--dash-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--dash-ink-secondary)] shrink-0">
+                          {TRAFFIC_SOURCE_LABELS[c.source]}
+                        </span>
+                        <span className="text-[12px] font-medium text-[var(--dash-ink)] truncate min-w-0">
+                          {c.campaign}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums shrink-0">
+                        {formatInt(c.sessions)} sessions ·{" "}
+                        {formatInt(c.whatsappClicks)} WA ·{" "}
+                        {formatInt(c.checkoutStarts)} checkouts ·{" "}
+                        {formatPercent(c.conversionRate)} WA conv.
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
+          ) : (
+            <p className="dash-caption">
+              Tip: Add{" "}
+              <span className="text-[var(--dash-ink-secondary)]">
+                ?utm_campaign=...
+              </span>{" "}
+              to Instagram, TikTok, or WhatsApp links to compare individual
+              campaigns here.
+            </p>
           )}
-        </>
+        </div>
       )}
     </Panel>
   );
 }
 
-export function AudiencePanel({ data }: { data: VendorAnalyticsPayload["audience"] }) {
+export function AudiencePanel({
+  data,
+}: {
+  data: VendorAnalyticsPayload["audience"];
+}) {
+  const newShare =
+    data.customers.totalBuyers > 0
+      ? Math.round(
+          (data.customers.newBuyers / data.customers.totalBuyers) * 100,
+        )
+      : 0;
+  const returningShare =
+    data.customers.totalBuyers > 0 ? Math.max(0, 100 - newShare) : 0;
+
   return (
-    <Panel title="Audience">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="space-y-2">
-          <p className="dash-caption">Devices</p>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]" role="img" aria-label="Device split">
+    <Panel title="Audience &amp; store entry">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 min-w-0">
+        <div className="space-y-2.5 min-w-0">
+          <p className="dash-overline">Devices</p>
+          <div
+            className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]"
+            role="img"
+            aria-label="Device split"
+          >
             {data.devices.map((d, i) => (
               <div
                 key={d.device}
                 className="h-full"
-                style={{ width: `${Math.max(0, Math.min(100, d.sharePercent))}%`, backgroundColor: CHANNEL_COLORS[i % CHANNEL_COLORS.length] }}
+                style={{
+                  width: `${Math.max(0, Math.min(100, d.sharePercent))}%`,
+                  backgroundColor: AUDIENCE_COLORS[i % AUDIENCE_COLORS.length],
+                }}
               />
             ))}
           </div>
-          {data.devices.map((d) => (
-            <div key={d.device} className="flex items-center justify-between gap-2">
-              <span className="dash-body-sm">{d.label}</span>
-              <span className="dash-caption tabular-nums">{formatPercent(d.sharePercent)}</span>
-            </div>
-          ))}
+          <div className="divide-y divide-[#ebebeb]">
+            {data.devices.map((d, i) => (
+              <div
+                key={d.device}
+                className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 min-w-0"
+              >
+                <span className="dash-body-sm inline-flex items-center gap-1.5 truncate">
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor:
+                        AUDIENCE_COLORS[i % AUDIENCE_COLORS.length],
+                    }}
+                  />
+                  <span className="truncate">{d.label}</span>
+                </span>
+                <span className="dash-caption tabular-nums shrink-0">
+                  {formatPercent(d.sharePercent)}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="space-y-2 min-w-0">
-          <p className="dash-caption">Top landing pages</p>
-          {data.topLandingPages.slice(0, 5).map((p) => (
-            <div key={p.path} className="flex items-center justify-between gap-2 min-w-0">
-              <span className="dash-body-sm truncate">{p.path}</span>
-              <span className="dash-caption tabular-nums shrink-0">{formatInt(p.sessions)}</span>
+
+        <div className="space-y-2.5 min-w-0">
+          <p className="dash-overline">Top landing pages</p>
+          {data.topLandingPages.length === 0 ? (
+            <p className="dash-body-sm">No landing page data yet.</p>
+          ) : (
+            <div className="divide-y divide-[#ebebeb]">
+              {data.topLandingPages.slice(0, 5).map((p) => (
+                <div
+                  key={p.path}
+                  className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 min-w-0"
+                >
+                  <span className="dash-body-sm truncate">{p.path}</span>
+                  <span className="dash-caption tabular-nums shrink-0">
+                    {formatInt(p.sessions)}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
-        <div className="space-y-2 min-w-0">
-          <p className="dash-caption">Top regions</p>
+
+        <div className="space-y-2.5 min-w-0">
+          <p className="dash-overline">Top regions</p>
           {data.topRegions.length === 0 ? (
             <p className="dash-body-sm">No location data yet.</p>
           ) : (
-            data.topRegions.slice(0, 5).map((r) => (
-              <div key={r.label} className="flex items-center justify-between gap-2 min-w-0">
-                <span className="dash-body-sm truncate">{r.label}</span>
-                <span className="dash-caption tabular-nums shrink-0">{formatInt(r.sessions)}</span>
-              </div>
-            ))
+            <div className="divide-y divide-[#ebebeb]">
+              {data.topRegions.slice(0, 5).map((r) => (
+                <div
+                  key={r.label}
+                  className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 min-w-0"
+                >
+                  <span className="dash-body-sm truncate">{r.label}</span>
+                  <span className="dash-caption tabular-nums shrink-0">
+                    {formatInt(r.sessions)}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
-        <div className="space-y-2 min-w-0">
-          <p className="dash-caption">Buyers</p>
-          <p className="dash-body-sm tabular-nums">
-            {formatInt(data.customers.newBuyers)} new ·{" "}
-            {formatInt(data.customers.returningBuyers)} returning
-          </p>
-          <p className="dash-caption tabular-nums">
-            {formatPercent(data.customers.returningRate)} returning rate
-          </p>
+
+        <div className="space-y-2.5 min-w-0">
+          <p className="dash-overline">Buyers</p>
+          <div
+            className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--dash-surface-inset)]"
+            role="img"
+            aria-label="New versus returning buyers"
+          >
+            {data.customers.totalBuyers > 0 && (
+              <>
+                <div
+                  className="h-full bg-[#332f2d]"
+                  style={{ width: `${newShare}%` }}
+                />
+                <div
+                  className="h-full bg-[var(--dash-brand)]"
+                  style={{ width: `${returningShare}%` }}
+                />
+              </>
+            )}
+          </div>
+          <div className="divide-y divide-[#ebebeb] tabular-nums">
+            <div className="py-1.5 first:pt-0 flex items-center justify-between gap-2">
+              <span className="dash-body-sm inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-[#332f2d] shrink-0"
+                />
+                <span>New buyers</span>
+              </span>
+              <span className="dash-caption">
+                {formatInt(data.customers.newBuyers)}
+              </span>
+            </div>
+            <div className="py-1.5 flex items-center justify-between gap-2">
+              <span className="dash-body-sm inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-[var(--dash-brand)] shrink-0"
+                />
+                <span>Returning</span>
+              </span>
+              <span className="dash-caption">
+                {formatInt(data.customers.returningBuyers)}
+              </span>
+            </div>
+            <div className="pt-1.5 flex items-center justify-between gap-2">
+              <span className="dash-caption">Returning share</span>
+              <span className="text-[12px] font-medium text-[var(--dash-ink)]">
+                {formatPercent(data.customers.returningRate)}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </Panel>
@@ -334,59 +629,115 @@ export function ProductsPanel({
   totalCount,
   truncated,
   locked,
-  exportHref,
-  csvLocked,
 }: {
   items: AnalyticsProductRow[];
   totalCount: number;
   truncated: boolean;
   locked: Set<AnalyticsFeatureKey>;
-  exportHref: string;
-  csvLocked: boolean;
 }) {
+  const [filter, setFilter] = useState<ProductFilter>("all");
   const [sort, setSort] = useState<ProductSort>("revenue");
-  const sorted = useMemo(
-    () =>
-      [...items].sort((a, b) =>
-        sort === "attention"
-          ? attentionScore(b) - attentionScore(a)
-          : b[sort] - a[sort],
-      ),
-    [items, sort],
-  );
+  const [showAllMobile, setShowAllMobile] = useState(false);
   const showFlags = !locked.has("opportunity_flags");
 
-  const exportControl = csvLocked ? (
-    <Link
-      href={SUBSCRIPTION_HREF}
-      className="dash-btn-secondary min-h-[44px] px-3.5 inline-flex items-center gap-1.5 active:scale-[0.96] transition-[transform] duration-150"
-    >
-      <LockIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-      Export CSV
-    </Link>
-  ) : (
-    <a
-      href={exportHref}
-      download
-      className="dash-btn-secondary min-h-[44px] px-3.5 inline-flex items-center gap-1.5 active:scale-[0.96] transition-[transform] duration-150"
-    >
-      <DownloadIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-      Export CSV
-    </a>
+  const counts = useMemo(
+    () => ({
+      all: items.length,
+      opportunities: showFlags
+        ? items.filter((p) => p.opportunityFlag !== null).length
+        : 0,
+      topSellers: items.filter((p) => p.unitsSold > 0 || p.revenue > 0).length,
+    }),
+    [items, showFlags],
   );
 
+  const visibleItems = useMemo(() => {
+    const filtered = items.filter((item) => {
+      if (filter === "opportunities") {
+        return showFlags && item.opportunityFlag !== null;
+      }
+      if (filter === "top_sellers") {
+        return item.unitsSold > 0 || item.revenue > 0;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (filter === "opportunities") {
+        const aRank = a.opportunityFlag ? 1 : 0;
+        const bRank = b.opportunityFlag ? 1 : 0;
+        if (bRank !== aRank) return bRank - aRank;
+      }
+      return b[sort] - a[sort] || b.revenue - a.revenue || b.views - a.views;
+    });
+  }, [filter, items, showFlags, sort]);
+
+  const hasMoreMobile = visibleItems.length > INITIAL_MOBILE_PRODUCTS;
+  const mobileItems =
+    showAllMobile || !hasMoreMobile
+      ? visibleItems
+      : visibleItems.slice(0, INITIAL_MOBILE_PRODUCTS);
+
+  const handleFilterChange = (nextFilter: ProductFilter) => {
+    setFilter(nextFilter);
+    setShowAllMobile(false);
+  };
+
   return (
-    <Panel title="Products" action={exportControl}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="dash-caption tabular-nums">
-          {formatInt(totalCount)} products
-        </p>
-        <label className="flex items-center gap-2">
+    <Panel
+      id="product-performance"
+      title="Product performance"
+      subtitle={`${formatInt(totalCount)} tracked ${totalCount === 1 ? "product" : "products"}`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+        <div
+          role="group"
+          aria-label="Filter products"
+          className="inline-flex items-center p-1 rounded-full bg-[var(--dash-surface-subtle)] border border-[#ebebeb] overflow-x-auto no-scrollbar max-w-full"
+        >
+          {(
+            [
+              { key: "all", label: `All (${formatInt(counts.all)})`, locked: false },
+              {
+                key: "opportunities",
+                label: showFlags
+                  ? `Opportunities (${formatInt(counts.opportunities)})`
+                  : "Opportunities",
+                locked: !showFlags,
+              },
+              {
+                key: "top_sellers",
+                label: `Top Sellers (${formatInt(counts.topSellers)})`,
+                locked: false,
+              },
+            ] as const
+          ).map((tab) => {
+            const isActive = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => handleFilterChange(tab.key)}
+                className={`min-h-[40px] sm:min-h-[36px] px-3 rounded-full border text-[12px] font-medium tabular-nums shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                  isActive
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[#d6d4d2]"
+                    : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {tab.locked && <LockIcon className="w-3 h-3 shrink-0" />}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="flex items-center gap-2 shrink-0">
           <span className="dash-caption">Sort</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as ProductSort)}
-            className="min-h-[44px] rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-3 text-[12px] text-[var(--dash-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+            className="min-h-[44px] sm:min-h-[38px] rounded-full border border-[#d6d4d2] bg-[var(--dash-surface)] px-3 text-[16px] sm:text-[12px] text-[var(--dash-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
           >
             {PRODUCT_SORTS.map((s) => (
               <option key={s.key} value={s.key}>
@@ -397,126 +748,264 @@ export function ProductsPanel({
         </label>
       </div>
 
-      {/* Mobile: cards. */}
-      <ul className="md:hidden space-y-2">
-        {sorted.map((p) => (
-          <li
-            key={p.productId}
-            className="rounded-[14px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] p-3 space-y-2"
+      {filter === "opportunities" && !showFlags ? (
+        <div className="rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0">
+          <div className="space-y-1 min-w-0">
+            <p className="dash-item-title">Unlock product opportunity flags</p>
+            <p className="dash-body-sm">
+              Spot products tagged Review Price/Photos, Follow Up Faster, Top
+              Converter, and Low Stock Winner on Grow or Pro.
+            </p>
+          </div>
+          <Link
+            href={SUBSCRIPTION_HREF}
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              {p.imageUrl ? (
-                <img src={p.imageUrl} alt="" className="w-10 h-10 rounded-[10px] object-cover shrink-0 border border-[var(--dash-border)]" />
-              ) : (
-                <span className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-inset)] shrink-0" />
-              )}
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="dash-item-title truncate">{p.name}</p>
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="dash-body-sm font-medium tabular-nums">{formatNaira(p.revenue)}</span>
-                  {showFlags && p.opportunityFlag && (
-                    <span className="dash-caption shrink-0 rounded-full bg-[var(--dash-ink)] text-[var(--dash-surface)] px-2 py-0.5">
-                      {getOpportunityFlagMeta(p.opportunityFlag).label}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-4 gap-2 tabular-nums border-t border-[var(--dash-border)] pt-2">
-              {[
-                ["Views", p.views],
-                ["Cart", p.cartAdds],
-                ["WA", p.whatsappClicks],
-                ["Orders", p.unitsSold],
-              ].map(([label, value]) => (
-                <div key={label as string} className="min-w-0">
-                  <p className="dash-caption">{label}</p>
-                  <p className="dash-body-sm font-medium">{formatInt(value as number)}</p>
-                </div>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+            <span>Upgrade to Grow</span>
+            <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
+          </Link>
+        </div>
+      ) : visibleItems.length === 0 ? (
+        <div className="rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] p-4 flex flex-wrap items-center justify-between gap-3 min-w-0">
+          <p className="dash-body-sm">
+            {filter === "opportunities"
+              ? "No products currently need an opportunity flag in this date range."
+              : filter === "top_sellers"
+                ? "No paid product orders recorded in this date range yet."
+                : "No product views, WhatsApp clicks, or orders recorded in this date range yet."}
+          </p>
+          {filter !== "all" && (
+            <button
+              type="button"
+              onClick={() => handleFilterChange("all")}
+              className="dash-btn-secondary border border-[#d6d4d2] min-h-[44px] sm:min-h-[40px] px-3.5 shrink-0"
+            >
+              Show all products
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Mobile: compact stacked cards with progressive disclosure */}
+          <div className="md:hidden space-y-2.5 min-w-0">
+            <ul className="space-y-2.5 min-w-0">
+              {mobileItems.map((p) => {
+                const badge =
+                  showFlags && p.opportunityFlag
+                    ? getMatrixFlagBadge(p.opportunityFlag)
+                    : null;
 
-      {/* Desktop: table. */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-left">
-          <thead>
-            <tr className="dash-caption border-b border-[var(--dash-border)]">
-              <th scope="col" className="py-2 pr-3 font-medium">Product</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">Views</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">Cart</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">WA</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">Sold</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">Revenue</th>
-              <th scope="col" className="py-2 px-3 font-medium text-right">Conv.</th>
-              <th scope="col" className="py-2 pl-3 font-medium">Flag</th>
-            </tr>
-          </thead>
-          <tbody className="dash-body-sm tabular-nums">
-            {sorted.map((p) => (
-              <tr key={p.productId} className="border-b border-[var(--dash-border)] last:border-0">
-                <td className="py-2.5 pr-3 text-[var(--dash-ink)] max-w-[260px] truncate">{p.name}</td>
-                <td className="py-2.5 px-3 text-right">{formatInt(p.views)}</td>
-                <td className="py-2.5 px-3 text-right">{formatInt(p.cartAdds)}</td>
-                <td className="py-2.5 px-3 text-right">{formatInt(p.whatsappClicks)}</td>
-                <td className="py-2.5 px-3 text-right">{formatInt(p.unitsSold)}</td>
-                <td className="py-2.5 px-3 text-right">{formatNaira(p.revenue)}</td>
-                <td className="py-2.5 px-3 text-right">{formatPercent(p.conversionRate)}</td>
-                <td className="py-2.5 pl-3">
-                  {showFlags && p.opportunityFlag
-                    ? getOpportunityFlagMeta(p.opportunityFlag).label
-                    : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                return (
+                  <li
+                    key={p.productId}
+                    className="rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] p-3 space-y-2.5 min-w-0"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt=""
+                          className="w-11 h-11 rounded-[10px] object-cover shrink-0 border border-[#ebebeb] bg-[var(--dash-surface)]"
+                        />
+                      ) : (
+                        <span className="w-11 h-11 rounded-[10px] border border-[#ebebeb] bg-[var(--dash-surface)] text-[var(--dash-ink-muted)] inline-flex items-center justify-center shrink-0">
+                          <PackageIcon className="w-4 h-4 shrink-0" />
+                        </span>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="dash-item-title truncate">{p.name}</p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                          <span className="text-[13px] font-semibold text-[var(--dash-ink)] tabular-nums">
+                            {formatCompactNaira(p.revenue)}
+                          </span>
+                          <span className="dash-caption tabular-nums">
+                            {formatPercent(p.conversionRate)} conv.
+                          </span>
+                        </div>
+                        {badge && (
+                          <span
+                            title={badge.hint}
+                            className={`inline-flex items-center gap-1.5 rounded-full border ${badge.borderClass} bg-[var(--dash-surface)] px-2 py-0.5 text-[11px] font-medium ${badge.textClass}`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${badge.dotClass}`}
+                            />
+                            <span>{badge.label}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <Link
+                        href={`/dashboard/product/${p.productId}`}
+                        aria-label={`Edit ${p.name}`}
+                        title={`Edit ${p.name}`}
+                        className="w-11 h-11 rounded-[10px] border border-[#d6d4d2] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                      >
+                        <EditIcon className="w-4 h-4 shrink-0" />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5 tabular-nums border-t border-[#ebebeb] pt-2">
+                      {[
+                        ["Views", formatInt(p.views)],
+                        ["WA Clicks", formatInt(p.whatsappClicks)],
+                        ["Orders", formatInt(p.unitsSold)],
+                        ["Conv.", formatPercent(p.conversionRate)],
+                      ].map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <p className="dash-caption truncate">{label}</p>
+                          <p className="text-[12px] font-medium text-[var(--dash-ink)] truncate">
+                            {value}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {hasMoreMobile && (
+              <button
+                type="button"
+                onClick={() => setShowAllMobile((prev) => !prev)}
+                aria-expanded={showAllMobile}
+                className="w-full min-h-[44px] rounded-full border border-[#d6d4d2] bg-[var(--dash-surface-subtle)] text-[12px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+              >
+                {showAllMobile
+                  ? "Show fewer products"
+                  : `Show all ${visibleItems.length} products`}
+              </button>
+            )}
+          </div>
+
+          {/* Desktop: crisp table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="dash-caption border-b border-[#ebebeb]">
+                  <th scope="col" className="py-2.5 pr-3 font-medium">
+                    Product
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                    Views
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                    WA Clicks
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                    Orders
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                    Conv.
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium text-right">
+                    Revenue
+                  </th>
+                  <th scope="col" className="py-2.5 px-3 font-medium">
+                    Opportunity
+                  </th>
+                  <th scope="col" className="py-2.5 pl-3 font-medium text-right">
+                    Edit
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="dash-body-sm tabular-nums">
+                {visibleItems.map((p) => {
+                  const badge =
+                    showFlags && p.opportunityFlag
+                      ? getMatrixFlagBadge(p.opportunityFlag)
+                      : null;
+
+                  return (
+                    <tr
+                      key={p.productId}
+                      className="border-b border-[#ebebeb] last:border-0 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+                    >
+                      <td className="py-2.5 pr-3 max-w-[260px]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {p.imageUrl ? (
+                            <img
+                              src={p.imageUrl}
+                              alt=""
+                              className="w-9 h-9 rounded-[8px] object-cover shrink-0 border border-[#ebebeb] bg-[var(--dash-surface-subtle)]"
+                            />
+                          ) : (
+                            <span className="w-9 h-9 rounded-[8px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-muted)] inline-flex items-center justify-center shrink-0">
+                              <PackageIcon className="w-3.5 h-3.5 shrink-0" />
+                            </span>
+                          )}
+                          <span className="font-medium text-[var(--dash-ink)] truncate">
+                            {p.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {formatInt(p.views)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {formatInt(p.whatsappClicks)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {formatInt(p.unitsSold)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {formatPercent(p.conversionRate)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-medium text-[var(--dash-ink)]">
+                        {formatExactNaira(p.revenue)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {badge ? (
+                          <span
+                            title={badge.hint}
+                            className={`inline-flex items-center gap-1.5 rounded-full border ${badge.borderClass} bg-[var(--dash-surface)] px-2.5 py-0.5 text-[11px] font-medium ${badge.textClass} whitespace-nowrap`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${badge.dotClass}`}
+                            />
+                            <span>{badge.label}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[var(--dash-ink-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right">
+                        <Link
+                          href={`/dashboard/product/${p.productId}`}
+                          className="dash-btn-secondary border border-[#d6d4d2] min-h-[38px] px-3 inline-flex items-center gap-1.5"
+                        >
+                          <EditIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span>Edit</span>
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {truncated && (
-        <p className="dash-body-sm">
-          Your plan shows the top products only.{" "}
-          <Link href={SUBSCRIPTION_HREF} className="text-[var(--dash-brand)] font-medium underline-offset-2 hover:underline">
-            See the full list
+        <div className="rounded-[10px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <p className="dash-body-sm tabular-nums">
+            Showing top {items.length} of {formatInt(totalCount)} products on
+            Free.
+          </p>
+          <Link
+            href={SUBSCRIPTION_HREF}
+            className="min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-1 text-[12px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)]"
+          >
+            <span>Unlock full list</span>
+            <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
           </Link>
-        </p>
+        </div>
       )}
     </Panel>
-  );
-}
-
-export function EmptyStoreCard({ storeUrl }: { storeUrl: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="dash-card shadow-none p-4 space-y-3">
-      <div className="space-y-1">
-        <h2 className="dash-item-title">No visits yet</h2>
-        <p className="dash-body-sm">
-          Share your store link on WhatsApp, Instagram or TikTok. Visits, chats and orders will show up here.
-        </p>
-      </div>
-      <div className="flex items-center gap-2 min-w-0">
-        <p className="dash-body-sm truncate min-w-0 flex-1 rounded-full border border-[var(--dash-border-strong)] px-3 py-2.5">
-          {storeUrl}
-        </p>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(storeUrl);
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 1800);
-            } catch {
-              /* clipboard unavailable */
-            }
-          }}
-          className="dash-btn-primary shadow-none min-h-[44px] px-4 shrink-0 active:scale-[0.96] transition-[transform,background-color] duration-150"
-        >
-          {copied ? "Copied" : "Copy link"}
-        </button>
-      </div>
-    </div>
   );
 }

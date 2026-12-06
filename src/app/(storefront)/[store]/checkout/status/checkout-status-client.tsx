@@ -10,6 +10,7 @@ import {
   XCircleIcon,
 } from "@/src/components/icons";
 import { useCart } from "@/src/context/cart-context";
+import { trackPurchaseEvent } from "@/src/storefront-core/analytics/track";
 import {
   getCheckoutOrderStatusAction,
   retryOrderCheckoutAction,
@@ -57,12 +58,17 @@ export default function CheckoutStatusClient({
     order.status === "abandoned";
   const isPending = !isPaid && !isFailed;
 
-  // Clear the shopper's cart only once the webhook confirms payment in the DB.
+  // Clear the shopper's cart and fire Purchase pixel once webhook confirms payment.
   useEffect(() => {
     if (isPaid) {
       clearCart();
+      trackPurchaseEvent({
+        orderId: order.orderId,
+        value: Number(order.total) || 0,
+        currency: order.currency || "NGN",
+      });
     }
-  }, [isPaid, clearCart]);
+  }, [isPaid, clearCart, order.orderId, order.total, order.currency]);
 
   // Poll webhook-updated database status while pending (max ~90s).
   useEffect(() => {

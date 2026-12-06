@@ -26,15 +26,25 @@ const DetailModal: React.FC<DetailModalProps> = ({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
   const viewedProductId = isOpen ? product?.id ?? null : null;
+  const viewedProductName = isOpen ? product?.name ?? null : null;
+  const viewedProductValue = isOpen && product
+    ? Number(product.discount_price ?? product.price) || undefined
+    : undefined;
 
   useEffect(() => {
     if (viewedProductId) {
       trackStoreEvent("PRODUCT_VIEW", {
         productId: viewedProductId,
         metadata: { surface: "quick_view" },
+        pixel: {
+          contentId: viewedProductId,
+          contentName: viewedProductName ?? undefined,
+          value: viewedProductValue,
+          currency: "NGN",
+        },
       });
     }
-  }, [viewedProductId]);
+  }, [viewedProductId, viewedProductName, viewedProductValue]);
 
   if (!isOpen || !product) return null;
 

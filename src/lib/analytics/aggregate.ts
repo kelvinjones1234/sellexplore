@@ -1,15 +1,16 @@
 // Pure aggregation helpers that turn daily rollups + live order aggregates into
 // dashboard rows. No database access — safe to unit test directly.
 
+import { classifyProductOpportunity } from "./opportunities";
 import {
   DEVICE_TYPES,
   TRAFFIC_SOURCES,
   TRAFFIC_SOURCE_LABELS,
-  computeProductOpportunityFlag,
   roundMetric,
   type AnalyticsDeviceSlice,
   type AnalyticsDeviceType,
   type AnalyticsLandingPageRow,
+  type AnalyticsPeakHourBucket,
   type AnalyticsProductRow,
   type AnalyticsRegionRow,
   type AnalyticsTrafficChannelRow,
@@ -21,6 +22,7 @@ export interface DailyRollupLike {
   deviceBreakdown: unknown;
   landingPages: unknown;
   geoBreakdown: unknown;
+  hourlyBreakdown?: unknown;
 }
 
 export interface SourceTotals {
@@ -43,6 +45,68 @@ function asCount(value: unknown): number {
 export function safeRate(numerator: number, denominator: number): number {
   if (!denominator || denominator <= 0) return 0;
   return roundMetric((numerator / denominator) * 100, 1);
+}
+
+/** Average Order Value safely returning 0 when there are no confirmed orders. */
+export function computeAverageOrderValue(
+  totalRevenue: number,
+  confirmedOrders: number,
+): number {
+  if (!Number.isFinite(totalRevenue) || !Number.isFinite(confirmedOrders) || confirmedOrders <= 0) {
+    return 0;
+  }
+  return roundMetric(Math.max(0, totalRevenue) / confirmedOrders, 2);
+}
+
+/** Percentage (0–100) of buyers in the period who have >1 historical paid order. */
+export function computeRepeatCustomerRate(
+  repeatBuyers: number,
+  totalBuyers: number,
+): number {
+  return Math.min(100, Math.max(0, safeRate(repeatBuyers, totalBuyers)));
+}
+
+export function formatLagosHourLabel(hour: number): string {
+  const normalized = ((Math.trunc(hour) % 24) + 24) % 24;
+  const suffix = normalized < 12 ? "am" : "pm";
+  const h12 = normalized % 12 === 0 ? 12 : normalized % 12;
+  return `${h12}${suffix}`;
+}
+
+export function mergeHourlyBreakdowns(
+  rows: DailyRollupLike[],
+): Map<number, { sessions: number; whatsappClicks: number }> {
+  const totals = new Map<number, { sessions: number; whatsappClicks: number }>();
+  for (const row of rows) {
+    for (const [key, raw] of Object.entries(asRecord(row.hourlyBreakdown))) {
+      const hour = Number.parseInt(key, 10);
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+      const entry = asRecord(raw);
+      const current = totals.get(hour) ?? { sessions: 0, whatsappClicks: 0 };
+      current.sessions += asCount(entry.sessions);
+      current.whatsappClicks += asCount(entry.whatsappClicks);
+      totals.set(hour, current);
+    }
+  }
+  return totals;
+}
+
+export function buildPeakHours(
+  trafficByHour: Map<number, { sessions: number; whatsappClicks: number }>,
+  ordersByHour: Map<number, number> = new Map(),
+): AnalyticsPeakHourBucket[] {
+  const buckets: AnalyticsPeakHourBucket[] = [];
+  for (let hour = 0; hour < 24; hour++) {
+    const traffic = trafficByHour.get(hour);
+    buckets.push({
+      hour,
+      label: formatLagosHourLabel(hour),
+      sessions: traffic?.sessions ?? 0,
+      whatsappClicks: traffic?.whatsappClicks ?? 0,
+      orders: ordersByHour.get(hour) ?? 0,
+    });
+  }
+  return buckets;
 }
 
 function isTrafficSource(value: string): value is TrafficSource {
@@ -89,7 +153,7 @@ export function mergeCountMaps(
 
 export function buildTrafficChannels(
   sources: Map<TrafficSource, SourceTotals>,
-  ordersBySource: Map<string, number>,
+  ordersBySource: Map<string, number | { orders: number; revenue: number }>,
 ): AnalyticsTrafficChannelRow[] {
   const totalSessions = [...sources.values()].reduce(
     (sum, s) => sum + s.sessions,
@@ -107,7 +171,13 @@ export function buildTrafficChannels(
         whatsappClicks: 0,
         checkoutStarts: 0,
       };
-      const orders = ordersBySource.get(source) ?? 0;
+      const orderEntry = ordersBySource.get(source);
+      const orders =
+        typeof orderEntry === "number" ? orderEntry : (orderEntry?.orders ?? 0);
+      const revenue =
+        typeof orderEntry === "number"
+          ? 0
+          : roundMetric(orderEntry?.revenue ?? 0, 2);
       return {
         source,
         label: TRAFFIC_SOURCE_LABELS[source],
@@ -115,6 +185,7 @@ export function buildTrafficChannels(
         whatsappClicks: totals.whatsappClicks,
         checkoutStarts: totals.checkoutStarts,
         orders,
+        revenue,
         conversionRate: safeRate(orders, totals.sessions),
         sharePercent: safeRate(totals.sessions, totalSessions),
       };
@@ -239,9 +310,10 @@ export function buildProductRows(
         whatsappRate: safeRate(whatsappClicks, views),
         stockQuantity: product.stockQuantity,
         availability: product.availability,
-        opportunityFlag: computeProductOpportunityFlag({
+        opportunityFlag: classifyProductOpportunity({
           views,
           whatsappClicks,
+          cartAdds: r?.cartAdds ?? 0,
           unitsSold,
           stockQuantity: product.stockQuantity,
           availability: product.availability,

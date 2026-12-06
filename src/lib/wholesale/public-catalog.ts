@@ -152,6 +152,48 @@ export async function fetchEligibleWholesalePreviewProducts(
   });
 }
 
+export function evaluatePublicWholesalerAvailability(
+  wholesaler: {
+    store_name: string;
+    suspendedAt: Date | null;
+    maintenanceMode: boolean;
+    isApprovedWholesaler: boolean;
+    isWholesaleSource: boolean;
+  } | null,
+):
+  | { available: true }
+  | {
+      available: false;
+      reason: "not_found" | "suspended" | "maintenance" | "disabled";
+      storeName?: string;
+    } {
+  if (!wholesaler) {
+    return { available: false, reason: "not_found" };
+  }
+  if (wholesaler.suspendedAt !== null) {
+    return {
+      available: false,
+      reason: "suspended",
+      storeName: wholesaler.store_name,
+    };
+  }
+  if (wholesaler.maintenanceMode) {
+    return {
+      available: false,
+      reason: "maintenance",
+      storeName: wholesaler.store_name,
+    };
+  }
+  if (!wholesaler.isApprovedWholesaler || !wholesaler.isWholesaleSource) {
+    return {
+      available: false,
+      reason: "disabled",
+      storeName: wholesaler.store_name,
+    };
+  }
+  return { available: true };
+}
+
 /**
  * Loads the public wholesaler preview, invite-code lock state, eligible
  * products (only once unlocked), and current viewer context for `/clone/[storeSlug]`.
@@ -176,6 +218,7 @@ export async function loadPublicWholesaleCloneData(params: {
       logo: true,
       location: true,
       isVerified: true,
+      isApprovedWholesaler: true,
       isWholesaleSource: true,
       wholesaleCode: true,
       wholesaleNote: true,
@@ -185,28 +228,14 @@ export async function loadPublicWholesaleCloneData(params: {
     },
   });
 
-  if (!wholesaler) {
-    return { status: "unavailable", reason: "not_found" };
-  }
-  if (wholesaler.suspendedAt !== null) {
+  const availability = evaluatePublicWholesalerAvailability(wholesaler);
+  if (!availability.available || !wholesaler) {
     return {
       status: "unavailable",
-      reason: "suspended",
-      storeName: wholesaler.store_name,
-    };
-  }
-  if (wholesaler.maintenanceMode) {
-    return {
-      status: "unavailable",
-      reason: "maintenance",
-      storeName: wholesaler.store_name,
-    };
-  }
-  if (!wholesaler.isWholesaleSource) {
-    return {
-      status: "unavailable",
-      reason: "disabled",
-      storeName: wholesaler.store_name,
+      reason: availability.available ? "not_found" : availability.reason,
+      ...(availability.available || !availability.storeName
+        ? {}
+        : { storeName: availability.storeName }),
     };
   }
 

@@ -26,6 +26,8 @@ export const CACHE_TAGS = {
   exploreFeed: () => "explore:feed",
   /** Vendor analytics dashboard payloads (per store, all ranges). */
   vendorAnalytics: (storeId: string) => `analytics:${storeId}`,
+  /** Admin platform analytics dashboard payloads. */
+  adminAnalytics: () => "admin:analytics",
   /** Active registered system storefront templates. */
   platformTemplates: () => "platform:templates",
 } as const;

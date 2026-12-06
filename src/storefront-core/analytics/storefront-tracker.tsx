@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { initStoreTracker, trackStoreEvent } from "./track";
+import { initStorePixels, type StorefrontPixelConfig } from "./pixels";
 
 export { trackStoreEvent } from "./track";
 
@@ -12,21 +13,28 @@ interface StorefrontTrackerProps {
   storeSlug: string;
   isPreview?: boolean;
   isDesignMode?: boolean;
+  isOwner?: boolean;
+  pixels?: StorefrontPixelConfig | null;
 }
 
 /**
  * Mounted once in the storefront layout. Captures PAGE_VIEW on every
  * client navigation and WHATSAPP_CLICK for any WhatsApp link in any template
- * via a single delegated listener. Completely inert in previews/editor.
+ * via a single delegated listener. Completely inert in previews/editor/owner mode.
  */
 export function StorefrontTracker({
   storeSlug,
   isPreview = false,
   isDesignMode = false,
+  isOwner = false,
+  pixels = null,
 }: StorefrontTrackerProps) {
   const pathname = usePathname();
-  const disabled = isPreview || isDesignMode;
+  const disabled = isPreview || isDesignMode || isOwner;
   const lastTrackedPath = useRef<string | null>(null);
+  const metaPixelId = pixels?.metaPixelId ?? null;
+  const tiktokPixelId = pixels?.tiktokPixelId ?? null;
+  const ga4MeasurementId = pixels?.ga4MeasurementId ?? null;
 
   // Initialise synchronously (idempotent) so child effects such as
   // PRODUCT_VIEW from the theme renderer never run before the config exists.
@@ -37,11 +45,16 @@ export function StorefrontTracker({
   useEffect(() => {
     if (disabled) {
       initStoreTracker(null);
+      initStorePixels(null);
       return;
     }
     initStoreTracker({ storeSlug });
-    return () => initStoreTracker(null);
-  }, [disabled, storeSlug]);
+    initStorePixels({ metaPixelId, tiktokPixelId, ga4MeasurementId });
+    return () => {
+      initStoreTracker(null);
+      initStorePixels(null);
+    };
+  }, [disabled, storeSlug, metaPixelId, tiktokPixelId, ga4MeasurementId]);
 
   useEffect(() => {
     if (disabled || !pathname) return;

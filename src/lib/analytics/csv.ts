@@ -1,5 +1,6 @@
 // Pure CSV serialisation for the vendor analytics product export.
 
+import { sanitizeCsvCell } from "./format";
 import type { AnalyticsProductRow } from "./shared";
 
 const PRODUCT_CSV_HEADERS = [
@@ -19,16 +20,7 @@ const PRODUCT_CSV_HEADERS = [
 
 /** Quotes a cell when needed and neutralises spreadsheet formula injection. */
 export function escapeCsvCell(value: string | number | boolean | null): string {
-  if (value === null) return "";
-  let text = String(value);
-  // Prefix formula triggers so spreadsheet apps do not evaluate them.
-  if (/^[=+\-@\t\r]/.test(text)) {
-    text = `'${text}`;
-  }
-  if (/[",\r\n]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
+  return sanitizeCsvCell(value);
 }
 
 export function buildProductsCsv(rows: AnalyticsProductRow[]): string {

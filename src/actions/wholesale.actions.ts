@@ -26,13 +26,19 @@ import {
   type CloneWholesaleCatalogResult,
 } from "@/src/lib/wholesale/clone.service";
 import {
-  MAX_WHOLESALE_PRICE,
-  minorUnitsToNumber,
-  parseNonNegativeMinorUnits,
   type NumericPriceInput,
   type WholesaleMarkupType,
   type WholesaleRoundTo,
 } from "@/src/lib/wholesale/pricing";
+import {
+  bulkUpdateWholesaleStockForStore,
+  updateProductWholesaleConfigForStore,
+  updateResellerLinkStatusForStore,
+  updateWholesalerSettingsForStore,
+  type BulkWholesaleStockUpdateItem,
+  type UpdateProductWholesaleConfigInput,
+  type UpdateWholesalerSettingsInput,
+} from "@/src/lib/wholesale/wholesaler.service";
 import {
   recalculateResellerLinkPrices,
   syncResellerLinkCatalog,
@@ -54,18 +60,21 @@ import {
 } from "@/src/lib/wholesale/public-catalog";
 import type { StorePlanValue } from "@/src/lib/admin/subscriptions-shared";
 
-const WHOLESALE_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
-const MAX_WHOLESALE_NOTE_LEN = 500;
-const MAX_BULK_STOCK_UPDATES = 50;
+export type {
+  BulkWholesaleStockUpdateItem,
+  UpdateProductWholesaleConfigInput,
+  UpdateWholesalerSettingsInput,
+};
 
 export async function getWholesaleAccessAction(): Promise<
   | {
       success: true;
       storeId: string;
+      isApprovedWholesaler: boolean;
       resellerAccess: WholesaleResellerAccess;
       wholesalerAccess: WholesaleWholesalerAccess;
     }
-  | { success: false; error: string; code: string }
+  | { success: false; error: string; code: string; status?: number }
 > {
   try {
     const auth = await requireAuthStore();
@@ -76,7 +85,12 @@ export async function getWholesaleAccessAction(): Promise<
     const [store, resellerAccess] = await Promise.all([
       prisma.store.findUnique({
         where: { id: auth.store.id },
-        select: { plan: true, planStatus: true, planExpiresAt: true },
+        select: {
+          plan: true,
+          planStatus: true,
+          planExpiresAt: true,
+          isApprovedWholesaler: true,
+        },
       }),
       getWholesaleResellerAccess(auth.store.id),
     ]);
@@ -85,11 +99,13 @@ export async function getWholesaleAccessAction(): Promise<
       plan: (store?.plan ?? "FREE") as StorePlanValue,
       planStatus: store?.planStatus,
       planExpiresAt: store?.planExpiresAt,
+      isApprovedWholesaler: store?.isApprovedWholesaler === true,
     });
 
     return {
       success: true,
       storeId: auth.store.id,
+      isApprovedWholesaler: wholesalerAccess.isApprovedWholesaler,
       resellerAccess,
       wholesalerAccess,
     };
@@ -103,12 +119,6 @@ export async function getWholesaleAccessAction(): Promise<
   }
 }
 
-export interface UpdateWholesalerSettingsInput {
-  isWholesaleSource?: boolean;
-  wholesaleCode?: string | null;
-  wholesaleNote?: string | null;
-}
-
 export async function updateWholesalerSettingsAction(
   input: UpdateWholesalerSettingsInput,
 ): Promise<
@@ -118,7 +128,7 @@ export async function updateWholesalerSettingsAction(
       wholesaleCode: string | null;
       wholesaleNote: string | null;
     }
-  | { success: false; error: string; code: string }
+  | { success: false; error: string; code: string; status?: number }
 > {
   try {
     const auth = await requireAuthStore();
@@ -133,135 +143,47 @@ export async function updateWholesalerSettingsAction(
         success: false,
         error: "Too many updates. Please wait a moment and try again.",
         code: "RATE_LIMITED",
+        status: 429,
       };
     }
 
-    const current = await prisma.store.findUnique({
-      where: { id: auth.store.id },
-      select: {
-        id: true,
-        slug: true,
-        isWholesaleSource: true,
-        wholesaleCode: true,
-        wholesaleNote: true,
-      },
-    });
-    if (!current) {
-      return {
-        success: false,
-        error: "Store not found.",
-        code: "NO_STORE",
-      };
+    const result = await updateWholesalerSettingsForStore(auth.store.id, input);
+    if (!result.success) {
+      return result;
     }
 
-    let nextWholesaleCode = current.wholesaleCode;
-    if (input.wholesaleCode !== undefined) {
-      const trimmed = (input.wholesaleCode ?? "").trim();
-      if (!trimmed) {
-        nextWholesaleCode = null;
-      } else if (!WHOLESALE_CODE_RE.test(trimmed)) {
-        return {
-          success: false,
-          error:
-            "Invite code must be 3–32 characters using letters, numbers, hyphens, or underscores.",
-          code: "INVALID_WHOLESALE_CODE",
-        };
-      } else {
-        nextWholesaleCode = trimmed;
-      }
-    }
-
-    let nextWholesaleNote = current.wholesaleNote;
-    if (input.wholesaleNote !== undefined) {
-      const trimmed = (input.wholesaleNote ?? "").trim();
-      if (!trimmed) {
-        nextWholesaleNote = null;
-      } else if (trimmed.length > MAX_WHOLESALE_NOTE_LEN) {
-        return {
-          success: false,
-          error: `Wholesale note must be ${MAX_WHOLESALE_NOTE_LEN} characters or fewer.`,
-          code: "INVALID_WHOLESALE_NOTE",
-        };
-      } else {
-        nextWholesaleNote = trimmed;
-      }
-    }
-
-    const nextIsWholesaleSource =
-      typeof input.isWholesaleSource === "boolean"
-        ? input.isWholesaleSource
-        : current.isWholesaleSource;
-
-    const updated = await prisma.store.update({
-      where: { id: current.id },
-      data: {
-        isWholesaleSource: nextIsWholesaleSource,
-        wholesaleCode: nextWholesaleCode,
-        wholesaleNote: nextWholesaleNote,
-      },
-      select: {
-        isWholesaleSource: true,
-        wholesaleCode: true,
-        wholesaleNote: true,
-      },
-    });
-
-    invalidateStoreShell(current.id, current.slug, { source: "action" });
+    invalidateStoreShell(result.storeId, result.slug, { source: "action" });
     revalidatePath("/dashboard/wholesale");
-    revalidatePath(`/wholesale/${current.slug}`);
-    revalidatePath(`/clone/${current.slug}`);
+    revalidatePath(`/wholesale/${result.slug}`);
+    revalidatePath(`/clone/${result.slug}`);
 
-    if (nextIsWholesaleSource !== current.isWholesaleSource) {
-      scheduleWholesalerCatalogSync(current.id);
+    if (result.wholesaleSourceChanged) {
+      scheduleWholesalerCatalogSync(result.storeId);
     }
 
     return {
       success: true,
-      isWholesaleSource: updated.isWholesaleSource,
-      wholesaleCode: updated.wholesaleCode,
-      wholesaleNote: updated.wholesaleNote,
+      isWholesaleSource: result.isWholesaleSource,
+      wholesaleCode: result.wholesaleCode,
+      wholesaleNote: result.wholesaleNote,
     };
   } catch (error) {
     if (error instanceof StoreSuspendedError) {
-      return { success: false, error: error.message, code: "STORE_SUSPENDED" };
+      return {
+        success: false,
+        error: error.message,
+        code: "STORE_SUSPENDED",
+        status: 403,
+      };
     }
     console.error("updateWholesalerSettingsAction", error);
     return {
       success: false,
       error: errorMessage(error, "Failed to update wholesale settings."),
       code: "INTERNAL_ERROR",
+      status: 500,
     };
   }
-}
-
-export interface UpdateProductWholesaleConfigInput {
-  productId: string;
-  allowResellerClone?: boolean;
-  wholesalePrice?: NumericPriceInput | null;
-  quantity?: number;
-  availability?: boolean;
-}
-
-function parseOptionalWholesalePrice(
-  raw: NumericPriceInput | null | undefined,
-): { ok: true; value: number | null } | { ok: false; error: string } {
-  if (raw === null) return { ok: true, value: null };
-  if (raw === undefined) return { ok: true, value: null };
-  if (typeof raw === "string" && raw.trim().length === 0) {
-    return { ok: true, value: null };
-  }
-  const minor = parseNonNegativeMinorUnits(raw);
-  if (minor === null) {
-    return { ok: false, error: "Wholesale price must be a non-negative number." };
-  }
-  const num = minorUnitsToNumber(minor);
-  if (num > MAX_WHOLESALE_PRICE) {
-    return {
-      ok: false,
-      error: `Wholesale price cannot exceed ${MAX_WHOLESALE_PRICE}.`,
-    };
-  }
-  return { ok: true, value: num };
 }
 
 export async function updateProductWholesaleConfigAction(
@@ -275,7 +197,7 @@ export async function updateProductWholesaleConfigAction(
       quantity: number;
       availability: boolean;
     }
-  | { success: false; error: string; code: string }
+  | { success: false; error: string; code: string; status?: number }
 > {
   try {
     const auth = await requireAuthStore();
@@ -284,153 +206,61 @@ export async function updateProductWholesaleConfigAction(
     }
     await assertStoreNotSuspended(auth.store.id);
 
-    const productId = input.productId?.trim();
-    if (!productId) {
-      return {
-        success: false,
-        error: "Product id is required.",
-        code: "INVALID_INPUT",
-      };
+    const result = await updateProductWholesaleConfigForStore(
+      auth.store.id,
+      input,
+    );
+    if (!result.success) {
+      return result;
     }
-
-    const existing = await prisma.product.findFirst({
-      where: { id: productId, storeId: auth.store.id },
-      select: {
-        id: true,
-        slug: true,
-        sourceProductId: true,
-        allowResellerClone: true,
-        wholesalePrice: true,
-        quantity: true,
-        availability: true,
-        adminUnlistedAt: true,
-      },
-    });
-    if (!existing) {
-      return {
-        success: false,
-        error: "Product not found.",
-        code: "NOT_FOUND",
-      };
-    }
-
-    if (existing.sourceProductId !== null && input.allowResellerClone === true) {
-      return {
-        success: false,
-        error: "Imported products cannot be shared for wholesale by another store.",
-        code: "DAISY_CHAIN_NOT_ALLOWED",
-      };
-    }
-
-    const data: Record<string, unknown> = {};
-    if (typeof input.allowResellerClone === "boolean") {
-      data.allowResellerClone =
-        existing.sourceProductId !== null ? false : input.allowResellerClone;
-    }
-
-    let priceChanged = false;
-    if (input.wholesalePrice !== undefined) {
-      const parsed = parseOptionalWholesalePrice(input.wholesalePrice);
-      if (!parsed.ok) {
-        return {
-          success: false,
-          error: parsed.error,
-          code: "INVALID_WHOLESALE_PRICE",
-        };
-      }
-      data.wholesalePrice = parsed.value;
-      const prevNum =
-        existing.wholesalePrice != null ? Number(existing.wholesalePrice) : null;
-      priceChanged = prevNum !== parsed.value;
-    }
-
-    if (input.quantity !== undefined) {
-      if (!Number.isInteger(input.quantity) || input.quantity < 0) {
-        return {
-          success: false,
-          error: "Quantity must be a non-negative integer.",
-          code: "INVALID_QUANTITY",
-        };
-      }
-      data.quantity = input.quantity;
-    }
-
-    if (typeof input.availability === "boolean") {
-      if (existing.adminUnlistedAt && input.availability) {
-        return {
-          success: false,
-          error:
-            "This product was unlisted by an administrator and cannot be re-published.",
-          code: "PRODUCT_UNLISTED",
-        };
-      }
-      data.availability = existing.adminUnlistedAt ? false : input.availability;
-    }
-
-    const updated = await prisma.product.update({
-      where: { id: existing.id },
-      data,
-      select: {
-        id: true,
-        slug: true,
-        allowResellerClone: true,
-        wholesalePrice: true,
-        quantity: true,
-        availability: true,
-      },
-    });
 
     invalidateProduct(auth.store.id, {
-      productSlug: updated.slug,
+      productSlug: result.slug,
       affectsExplore: true,
       source: "action",
     });
     revalidatePath("/dashboard/wholesale");
     revalidatePath("/dashboard/product");
 
-    if (existing.sourceProductId === null) {
-      scheduleWholesaleProductSync(existing.id, {
-        includePriceSync: priceChanged,
+    if (result.isSourceProduct) {
+      scheduleWholesaleProductSync(result.productId, {
+        includePriceSync: result.priceChanged,
         invalidationSource: "route",
       });
     }
 
     return {
       success: true,
-      productId: updated.id,
-      allowResellerClone: updated.allowResellerClone,
-      wholesalePrice: updated.wholesalePrice
-        ? updated.wholesalePrice.toString()
-        : null,
-      quantity: updated.quantity,
-      availability: updated.availability,
+      productId: result.productId,
+      allowResellerClone: result.allowResellerClone,
+      wholesalePrice: result.wholesalePrice,
+      quantity: result.quantity,
+      availability: result.availability,
     };
   } catch (error) {
     if (error instanceof StoreSuspendedError) {
-      return { success: false, error: error.message, code: "STORE_SUSPENDED" };
+      return {
+        success: false,
+        error: error.message,
+        code: "STORE_SUSPENDED",
+        status: 403,
+      };
     }
     console.error("updateProductWholesaleConfigAction", error);
     return {
       success: false,
       error: errorMessage(error, "Failed to update wholesale product settings."),
       code: "INTERNAL_ERROR",
+      status: 500,
     };
   }
-}
-
-export interface BulkWholesaleStockUpdateItem {
-  productId: string;
-  quantity?: number;
-  availability?: boolean;
-  allowResellerClone?: boolean;
-  wholesalePrice?: NumericPriceInput | null;
 }
 
 export async function bulkUpdateWholesaleStockAction(input: {
   updates: BulkWholesaleStockUpdateItem[];
 }): Promise<
   | { success: true; updatedCount: number; updatedProductIds: string[] }
-  | { success: false; error: string; code: string }
+  | { success: false; error: string; code: string; status?: number }
 > {
   try {
     const auth = await requireAuthStore();
@@ -450,172 +280,52 @@ export async function bulkUpdateWholesaleStockAction(input: {
         success: false,
         error: "Too many bulk updates. Please wait a moment and try again.",
         code: "RATE_LIMITED",
+        status: 429,
       };
     }
 
-    if (!Array.isArray(input?.updates) || input.updates.length === 0) {
-      return {
-        success: false,
-        error: "At least one product update is required.",
-        code: "INVALID_INPUT",
-      };
-    }
-    if (input.updates.length > MAX_BULK_STOCK_UPDATES) {
-      return {
-        success: false,
-        error: `You can update up to ${MAX_BULK_STOCK_UPDATES} products at a time.`,
-        code: "INVALID_INPUT",
-      };
+    const result = await bulkUpdateWholesaleStockForStore(auth.store.id, input);
+    if (!result.success) {
+      return result;
     }
 
-    const dedupedIds = [
-      ...new Set(input.updates.map((u) => u.productId?.trim()).filter(Boolean)),
-    ] as string[];
+    if (result.updatedCount > 0) {
+      invalidateProduct(auth.store.id, {
+        productSlugs: result.updatedSlugs,
+        affectsExplore: true,
+        source: "action",
+      });
+      revalidatePath("/dashboard/wholesale");
+      revalidatePath("/dashboard/product");
 
-    const ownedProducts = await prisma.product.findMany({
-      where: { id: { in: dedupedIds }, storeId: auth.store.id },
-      select: {
-        id: true,
-        slug: true,
-        sourceProductId: true,
-        adminUnlistedAt: true,
-      },
-    });
-    const ownedMap = new Map(ownedProducts.map((p) => [p.id, p]));
-
-    const validUpdates: Array<{
-      id: string;
-      slug: string;
-      isSource: boolean;
-      data: Record<string, unknown>;
-      priceUpdated: boolean;
-    }> = [];
-
-    for (const item of input.updates) {
-      const id = item.productId?.trim();
-      if (!id) continue;
-      const owned = ownedMap.get(id);
-      if (!owned) {
-        return {
-          success: false,
-          error: `Product ${id} was not found in your store.`,
-          code: "NOT_FOUND",
-        };
-      }
-
-      const data: Record<string, unknown> = {};
-      if (item.quantity !== undefined) {
-        if (!Number.isInteger(item.quantity) || item.quantity < 0) {
-          return {
-            success: false,
-            error: "Quantity must be a non-negative integer.",
-            code: "INVALID_QUANTITY",
-          };
-        }
-        data.quantity = item.quantity;
-      }
-
-      if (typeof item.availability === "boolean") {
-        if (owned.adminUnlistedAt && item.availability) {
-          return {
-            success: false,
-            error:
-              "An unlisted product cannot be marked available.",
-            code: "PRODUCT_UNLISTED",
-          };
-        }
-        data.availability = owned.adminUnlistedAt ? false : item.availability;
-      }
-
-      if (typeof item.allowResellerClone === "boolean") {
-        if (owned.sourceProductId !== null && item.allowResellerClone) {
-          return {
-            success: false,
-            error: "Imported products cannot be enabled for wholesale reselling.",
-            code: "DAISY_CHAIN_NOT_ALLOWED",
-          };
-        }
-        data.allowResellerClone =
-          owned.sourceProductId !== null ? false : item.allowResellerClone;
-      }
-
-      let priceUpdated = false;
-      if (item.wholesalePrice !== undefined) {
-        const parsed = parseOptionalWholesalePrice(item.wholesalePrice);
-        if (!parsed.ok) {
-          return {
-            success: false,
-            error: parsed.error,
-            code: "INVALID_WHOLESALE_PRICE",
-          };
-        }
-        data.wholesalePrice = parsed.value;
-        priceUpdated = true;
-      }
-
-      if (Object.keys(data).length > 0) {
-        validUpdates.push({
-          id: owned.id,
-          slug: owned.slug,
-          isSource: owned.sourceProductId === null,
-          data,
-          priceUpdated,
+      if (result.sourceIds.length > 0) {
+        scheduleWholesaleProductsSync(result.sourceIds, {
+          includePriceSync: result.anyPriceUpdated,
+          invalidationSource: "route",
         });
       }
     }
 
-    if (validUpdates.length === 0) {
-      return {
-        success: true,
-        updatedCount: 0,
-        updatedProductIds: [],
-      };
-    }
-
-    await prisma.$transaction(
-      validUpdates.map((u) =>
-        prisma.product.updateMany({
-          where: { id: u.id, storeId: auth.store.id },
-          data: u.data,
-        }),
-      ),
-    );
-
-    invalidateProduct(auth.store.id, {
-      productSlugs: validUpdates.map((u) => u.slug),
-      affectsExplore: true,
-      source: "action",
-    });
-    revalidatePath("/dashboard/wholesale");
-    revalidatePath("/dashboard/product");
-
-    const sourceIds = validUpdates
-      .filter((u) => u.isSource)
-      .map((u) => u.id);
-    if (sourceIds.length > 0) {
-      const anyPriceUpdated = validUpdates.some(
-        (u) => u.isSource && u.priceUpdated,
-      );
-      scheduleWholesaleProductsSync(sourceIds, {
-        includePriceSync: anyPriceUpdated,
-        invalidationSource: "route",
-      });
-    }
-
     return {
       success: true,
-      updatedCount: validUpdates.length,
-      updatedProductIds: validUpdates.map((u) => u.id),
+      updatedCount: result.updatedCount,
+      updatedProductIds: result.updatedProductIds,
     };
   } catch (error) {
     if (error instanceof StoreSuspendedError) {
-      return { success: false, error: error.message, code: "STORE_SUSPENDED" };
+      return {
+        success: false,
+        error: error.message,
+        code: "STORE_SUSPENDED",
+        status: 403,
+      };
     }
     console.error("bulkUpdateWholesaleStockAction", error);
     return {
       success: false,
       error: errorMessage(error, "Failed to update wholesale stock."),
       code: "INTERNAL_ERROR",
+      status: 500,
     };
   }
 }
@@ -625,7 +335,7 @@ export async function updateResellerLinkStatusAction(input: {
   status: WholesaleLinkStatusValue;
 }): Promise<
   | { success: true; linkId: string; status: WholesaleLinkStatusValue }
-  | { success: false; error: string; code: string }
+  | { success: false; error: string; code: string; status?: number }
 > {
   try {
     const auth = await requireAuthStore();
@@ -634,54 +344,28 @@ export async function updateResellerLinkStatusAction(input: {
     }
     await assertStoreNotSuspended(auth.store.id);
 
-    const linkId = input.linkId?.trim();
-    if (!linkId) {
-      return {
-        success: false,
-        error: "Link id is required.",
-        code: "INVALID_INPUT",
-      };
-    }
-    if (
-      input.status !== "ACTIVE" &&
-      input.status !== "PAUSED" &&
-      input.status !== "REVOKED"
-    ) {
-      return {
-        success: false,
-        error: "Invalid reseller link status.",
-        code: "INVALID_STATUS",
-      };
-    }
-
-    const updated = await prisma.wholesaleResellerLink.updateMany({
-      where: { id: linkId, wholesalerStoreId: auth.store.id },
-      data: { status: input.status },
-    });
-
-    if (updated.count === 0) {
-      return {
-        success: false,
-        error: "Reseller link not found.",
-        code: "LINK_NOT_FOUND",
-      };
+    const result = await updateResellerLinkStatusForStore(auth.store.id, input);
+    if (!result.success) {
+      return result;
     }
 
     revalidatePath("/dashboard/wholesale");
-    return {
-      success: true,
-      linkId,
-      status: input.status,
-    };
+    return result;
   } catch (error) {
     if (error instanceof StoreSuspendedError) {
-      return { success: false, error: error.message, code: "STORE_SUSPENDED" };
+      return {
+        success: false,
+        error: error.message,
+        code: "STORE_SUSPENDED",
+        status: 403,
+      };
     }
     console.error("updateResellerLinkStatusAction", error);
     return {
       success: false,
       error: errorMessage(error, "Failed to update reseller link status."),
       code: "INTERNAL_ERROR",
+      status: 500,
     };
   }
 }
@@ -723,6 +407,7 @@ export async function verifyWholesaleInviteCodeAction(input: {
       where: { slug },
       select: {
         id: true,
+        isApprovedWholesaler: true,
         isWholesaleSource: true,
         suspendedAt: true,
         maintenanceMode: true,

@@ -23,6 +23,7 @@ import {
 import { QuickViewProvider } from "@/src/storefront-core/quick-view-context";
 import { CartDrawerProvider } from "@/src/storefront-core/cart-drawer-context";
 import { isStoreOwner, pickDraftOrLive } from "@/src/lib/preview";
+import { hasSessionCookie } from "@/src/lib/auth/session";
 import { migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
@@ -101,13 +102,16 @@ export default async function PublicStoreLayout({
   const basePath =
     requestHeaders.get("x-storefront-base-path") ?? `/${resolvedParams.store}`;
 
-  const [designResult, isOwnerPreview] = await Promise.all([
+  const [designResult, isOwner] = await Promise.all([
     resolveStorefrontDesign(storeShell.id, {
       previewParam: requestHeaders.get("x-draft-preview") ?? undefined,
       previewThemeIdParam: requestHeaders.get("x-preview-theme-id"),
     }),
-    storeShell.maintenanceMode ? isStoreOwner(storeShell.id) : Promise.resolve(false),
+    hasSessionCookie().then((has) =>
+      has ? isStoreOwner(storeShell.id) : false,
+    ),
   ]);
+  const isOwnerPreview = storeShell.maintenanceMode && isOwner;
 
   const { design, isDraftPreview, previewThemeId } = designResult;
 
@@ -256,6 +260,8 @@ export default async function PublicStoreLayout({
         <StorefrontTracker
           storeSlug={storeShell.slug}
           isPreview={hasPreviewBanner}
+          isOwner={isOwner}
+          pixels={storeShell.pixels}
         />
         <QuickViewProvider>
           <CartDrawerProvider storeSlug={resolvedParams.store}>

@@ -4,6 +4,13 @@
 // non-design-mode) storefront config — so components shared with the Theme
 // Editor (cart, quick view) never emit events from the dashboard.
 
+import { getLagosDateKey } from "@/src/lib/analytics/timezone";
+import {
+  dispatchPixelEvent,
+  type PixelEventPayload,
+  type StandardPixelEvent,
+} from "./pixels";
+
 export type StoreTrackEventType =
   | "PAGE_VIEW"
   | "PRODUCT_VIEW"
@@ -18,6 +25,8 @@ export interface TrackOptions {
   categoryId?: string | null;
   path?: string;
   metadata?: Record<string, string | number | boolean>;
+  /** Optional e-commerce payload forwarded only to configured ad pixels. */
+  pixel?: PixelEventPayload;
 }
 
 interface TrackerConfig {
@@ -33,10 +42,6 @@ interface Attribution {
 
 const ENDPOINT = "/api/analytics/collect";
 let config: TrackerConfig | null = null;
-
-function utcDay(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function storageKey(kind: string): string {
   return `se_an_${kind}:${config?.storeSlug ?? ""}`;
@@ -59,12 +64,12 @@ function randomId(): string {
 }
 
 /**
- * Anonymous per-tab session id that also rotates at the UTC day boundary,
- * so no identifier ever survives beyond a single day.
+ * Anonymous per-tab session id that also rotates at the Africa/Lagos (WAT)
+ * midnight boundary so client rotation matches server daily rollups.
  */
 function getSessionId(): string {
   const store = safeSession();
-  const day = utcDay();
+  const day = getLagosDateKey();
   const key = storageKey("sid");
   if (store) {
     try {
@@ -147,6 +152,39 @@ export function oncePerSession(key: string): boolean {
   return true;
 }
 
+function forwardPixelFromEvent(
+  eventType: StoreTrackEventType,
+  options: TrackOptions,
+): void {
+  const isOrderMarker =
+    eventType === "CHECKOUT_START" && options.metadata?.stage === "order_created";
+  if (isOrderMarker) return;
+
+  let pixelEvent: StandardPixelEvent | null = null;
+  switch (eventType) {
+    case "PAGE_VIEW":
+      pixelEvent = "PageView";
+      break;
+    case "PRODUCT_VIEW":
+      pixelEvent = "ViewContent";
+      break;
+    case "ADD_TO_CART":
+      pixelEvent = "AddToCart";
+      break;
+    case "CHECKOUT_START":
+      pixelEvent = "InitiateCheckout";
+      break;
+    default:
+      break;
+  }
+
+  if (!pixelEvent) return;
+  dispatchPixelEvent(pixelEvent, {
+    contentId: options.productId ?? undefined,
+    ...options.pixel,
+  });
+}
+
 export function trackStoreEvent(
   eventType: StoreTrackEventType,
   options: TrackOptions = {},
@@ -166,7 +204,10 @@ export function trackStoreEvent(
 
     if (typeof navigator.sendBeacon === "function") {
       const blob = new Blob([body], { type: "application/json" });
-      if (navigator.sendBeacon(ENDPOINT, blob)) return;
+      if (navigator.sendBeacon(ENDPOINT, blob)) {
+        forwardPixelFromEvent(eventType, options);
+        return;
+      }
     }
     void fetch(ENDPOINT, {
       method: "POST",
@@ -175,9 +216,29 @@ export function trackStoreEvent(
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
     }).catch(() => undefined);
+    forwardPixelFromEvent(eventType, options);
   } catch {
     // analytics must never break the storefront
   }
+}
+
+/**
+ * Dispatches a deduplicated `Purchase` pixel event once per session/order.
+ */
+export function trackPurchaseEvent(params: {
+  orderId: string;
+  value: number;
+  currency?: string;
+  numItems?: number;
+}): void {
+  if (!config || typeof window === "undefined" || !params.orderId) return;
+  if (!oncePerSession(`purchase_${params.orderId}`)) return;
+  dispatchPixelEvent("Purchase", {
+    orderId: params.orderId,
+    value: params.value,
+    currency: params.currency ?? "NGN",
+    numItems: params.numItems,
+  });
 }
 
 /**

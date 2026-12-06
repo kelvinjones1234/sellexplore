@@ -12,8 +12,10 @@ import {
   sanitizeCollectPayload,
   shouldDropAnalyticsRequest,
 } from "@/src/lib/analytics/classify";
-import { buildIngestLockKeys } from "@/src/lib/analytics/ingest";
-import { getAnalyticsDayBucket } from "@/src/lib/analytics/range";
+import {
+  getLagosDateKey,
+  getLagosHour,
+} from "@/src/lib/analytics/timezone";
 import type { Prisma } from "@prisma/client";
 
 const MAX_BODY_BYTES = 4096;
@@ -180,7 +182,8 @@ export async function POST(req: NextRequest) {
   }
 
   const now = new Date();
-  const { dayKey, dayStart, nextDayStart } = getAnalyticsDayBucket(now);
+  const dayKey = getLagosDateKey(now);
+  const hourKey = String(getLagosHour(now));
 
   const deviceType = detectDeviceType(userAgent);
   const { domain: referrerDomain } = extractReferrerDomain(payload.referrer);
@@ -226,42 +229,12 @@ export async function POST(req: NextRequest) {
         payload.metadata,
       );
 
-      // The "is this a new session/visitor today?" check and the rollup
-      // increment must be one atomic unit per session, otherwise concurrent
-      // first events double-count. Advisory locks serialise only events of the
-      // same session/visitor; unrelated traffic is never blocked.
+      // Insert raw event and atomically claim daily session/visitor dedupe keys
+      // inside one transaction. PostgreSQL's unique PK on
+      // `store_analytics_daily_dedupes` guarantees that concurrent first-paint
+      // events (e.g. PAGE_VIEW + PRODUCT_VIEW) only return a row once, eliminating
+      // the check-then-insert double-counting race without advisory locks.
       await prisma.$transaction(async (tx) => {
-        for (const key of buildIngestLockKeys({
-          storeId: store.id,
-          sessionId: payload.sessionId,
-          visitorHash,
-          day: dayKey,
-        })) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-        }
-
-        const [existingSession, existingVisitor] = await Promise.all([
-          tx.storeAnalyticsEvent.findFirst({
-            where: {
-              storeId: store.id,
-              sessionId: payload.sessionId,
-              createdAt: { gte: dayStart, lt: nextDayStart },
-            },
-            select: { id: true },
-          }),
-          tx.storeAnalyticsEvent.findFirst({
-            where: {
-              storeId: store.id,
-              visitorHash,
-              createdAt: { gte: dayStart, lt: nextDayStart },
-            },
-            select: { id: true },
-          }),
-        ]);
-
-        const isNewSession = !existingSession;
-        const isNewVisitor = !existingVisitor;
-
         await tx.storeAnalyticsEvent.create({
           data: {
             storeId: store.id,
@@ -286,8 +259,51 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // Order-link markers only feed channel attribution; never the funnel.
+        // Order-link markers only feed channel attribution; never claim a
+        // session/visitor dedupe slot or increment funnel/rollup counters.
         if (isOrderLinkMarker) return;
+
+        // Deterministic order ('session' then 'visitor') prevents lock-order deadlocks.
+        const sessionClaim = await tx.$queryRaw<Array<{ claimed: number }>>`
+          INSERT INTO "store_analytics_daily_dedupes" (
+            "store_id",
+            "bucket_date",
+            "kind",
+            "dedupe_key",
+            "created_at"
+          )
+          VALUES (
+            ${store.id},
+            ${dayKey}::date,
+            'session',
+            ${payload.sessionId},
+            NOW()
+          )
+          ON CONFLICT ("store_id", "bucket_date", "kind", "dedupe_key") DO NOTHING
+          RETURNING 1 AS claimed
+        `;
+
+        const visitorClaim = await tx.$queryRaw<Array<{ claimed: number }>>`
+          INSERT INTO "store_analytics_daily_dedupes" (
+            "store_id",
+            "bucket_date",
+            "kind",
+            "dedupe_key",
+            "created_at"
+          )
+          VALUES (
+            ${store.id},
+            ${dayKey}::date,
+            'visitor',
+            ${visitorHash},
+            NOW()
+          )
+          ON CONFLICT ("store_id", "bucket_date", "kind", "dedupe_key") DO NOTHING
+          RETURNING 1 AS claimed
+        `;
+
+        const isNewSession = sessionClaim.length > 0;
+        const isNewVisitor = visitorClaim.length > 0;
 
         const incSession = isNewSession ? 1 : 0;
         const incVisitor = isNewVisitor ? 1 : 0;
@@ -298,6 +314,8 @@ export async function POST(req: NextRequest) {
         const incCheckout = payload.eventType === "CHECKOUT_START" ? 1 : 0;
         const incLandingPage =
           isNewSession && payload.eventType === "PAGE_VIEW" ? 1 : 0;
+        const hasHourlyActivity =
+          incSession > 0 || incPageView > 0 || incWhatsapp > 0 || incCheckout > 0;
         const geoKey = country ? (region ? `${country}:${region}` : country) : "";
 
         const dailyId = crypto.randomUUID();
@@ -317,6 +335,18 @@ export async function POST(req: NextRequest) {
         const initialGeoBreakdown = JSON.stringify(
           incSession > 0 && geoKey ? { [geoKey]: incSession } : {},
         );
+        const initialHourlyBreakdown = JSON.stringify(
+          hasHourlyActivity
+            ? {
+                [hourKey]: {
+                  sessions: incSession,
+                  pageViews: incPageView,
+                  whatsappClicks: incWhatsapp,
+                  checkoutStarts: incCheckout,
+                },
+              }
+            : {},
+        );
 
         await tx.$executeRaw`
           INSERT INTO "store_daily_metrics" (
@@ -334,6 +364,7 @@ export async function POST(req: NextRequest) {
             "device_breakdown",
             "landing_pages",
             "geo_breakdown",
+            "hourly_breakdown",
             "updated_at"
           )
           VALUES (
@@ -351,6 +382,7 @@ export async function POST(req: NextRequest) {
             ${initialDeviceBreakdown}::jsonb,
             ${initialLandingPages}::jsonb,
             ${initialGeoBreakdown}::jsonb,
+            ${initialHourlyBreakdown}::jsonb,
             NOW()
           )
           ON CONFLICT ("store_id", "date") DO UPDATE SET
@@ -397,6 +429,20 @@ export async function POST(req: NextRequest) {
                 true
               )
               ELSE "store_daily_metrics"."geo_breakdown"
+            END,
+            "hourly_breakdown" = CASE
+              WHEN ${hasHourlyActivity} THEN jsonb_set(
+                COALESCE("store_daily_metrics"."hourly_breakdown", '{}'::jsonb),
+                ARRAY[${hourKey}],
+                jsonb_build_object(
+                  'sessions', COALESCE(("store_daily_metrics"."hourly_breakdown" -> ${hourKey} ->> 'sessions')::int, 0) + ${incSession},
+                  'pageViews', COALESCE(("store_daily_metrics"."hourly_breakdown" -> ${hourKey} ->> 'pageViews')::int, 0) + ${incPageView},
+                  'whatsappClicks', COALESCE(("store_daily_metrics"."hourly_breakdown" -> ${hourKey} ->> 'whatsappClicks')::int, 0) + ${incWhatsapp},
+                  'checkoutStarts', COALESCE(("store_daily_metrics"."hourly_breakdown" -> ${hourKey} ->> 'checkoutStarts')::int, 0) + ${incCheckout}
+                ),
+                true
+              )
+              ELSE "store_daily_metrics"."hourly_breakdown"
             END,
             "updated_at" = NOW()
         `;

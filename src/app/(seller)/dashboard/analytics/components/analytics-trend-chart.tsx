@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useId,
   useLayoutEffect,
@@ -8,35 +9,47 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import type { AnalyticsSeriesPoint } from "@/src/lib/analytics/shared";
+import { LockIcon } from "@/src/components/icons";
+import {
+  computeDeltaPct,
+  formatCompactNaira,
+  formatExactNaira,
+} from "@/src/lib/analytics/format";
 import {
   formatCompactCount,
-  formatCompactCurrencyNGN,
-  formatExactCurrencyNGN,
+  type AnalyticsSeriesPoint,
 } from "@/src/lib/analytics/shared";
 
-export type TrendMetric = "sales" | "orders" | "sessions" | "whatsappClicks";
+export type TrendMetric = "sales" | "sessions" | "orders" | "whatsappClicks";
 
-const METRICS: { key: TrendMetric; label: string }[] = [
-  { key: "sales", label: "Sales" },
-  { key: "orders", label: "Orders" },
-  { key: "sessions", label: "Visits" },
-  { key: "whatsappClicks", label: "WhatsApp" },
+const METRICS: { key: TrendMetric; label: string; shortLabel: string }[] = [
+  { key: "sales", label: "Revenue", shortLabel: "Revenue" },
+  { key: "sessions", label: "Sessions", shortLabel: "Sessions" },
+  { key: "orders", label: "Orders", shortLabel: "Orders" },
+  { key: "whatsappClicks", label: "WhatsApp Clicks", shortLabel: "WhatsApp" },
 ];
 
-const CHART_HEIGHT = 212;
-const PAD = { top: 12, right: 12, bottom: 28, left: 52 };
+const SUBSCRIPTION_HREF = "/dashboard/subscription";
+const CHART_HEIGHT = 220;
+const PAD = { top: 14, right: 12, bottom: 28, left: 48 };
 
 function formatValue(metric: TrendMetric, value: number): string {
   return metric === "sales"
-    ? formatExactCurrencyNGN(value)
-    : formatCompactCount(value);
+    ? formatExactNaira(value)
+    : Math.round(value).toLocaleString("en-NG");
 }
 
 function formatAxis(metric: TrendMetric, value: number): string {
   return metric === "sales"
-    ? formatCompactCurrencyNGN(value)
+    ? formatCompactNaira(value)
     : formatCompactCount(value);
+}
+
+function formatDeltaBadge(pct: number): string {
+  const rounded =
+    Math.abs(pct) >= 10 ? Math.round(pct) : Number(pct.toFixed(1));
+  const safe = rounded === 0 ? 0 : rounded;
+  return `${safe > 0 ? "+" : ""}${safe}%`;
 }
 
 function niceMax(value: number): number {
@@ -47,29 +60,31 @@ function niceMax(value: number): number {
   return nice * exp;
 }
 
-interface AnalyticsTrendChartProps {
+export interface AnalyticsTrendChartProps {
   series: AnalyticsSeriesPoint[];
   previousSeries: AnalyticsSeriesPoint[] | null;
-  /** Whether the previous period may be drawn (Pro period comparison). */
-  showPrevious: boolean;
+  periodComparisonLocked: boolean;
+  rangeLabel: string;
 }
 
 export default function AnalyticsTrendChart({
   series,
   previousSeries,
-  showPrevious,
+  periodComparisonLocked,
+  rangeLabel,
 }: AnalyticsTrendChartProps) {
   const [metric, setMetric] = useState<TrendMetric>("sales");
   const [selected, setSelected] = useState<number | null>(null);
+  const [compareEnabled, setCompareEnabled] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(640);
+  const [width, setWidth] = useState(304);
   const titleId = useId();
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const update = () => setWidth(Math.max(280, Math.floor(el.clientWidth)));
+    const update = () => setWidth(Math.max(240, Math.floor(el.clientWidth)));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -79,7 +94,10 @@ export default function AnalyticsTrendChart({
   const count = series.length;
   const activeIndex =
     count === 0 ? 0 : Math.min(selected ?? count - 1, count - 1);
-  const compare = showPrevious && previousSeries ? previousSeries : null;
+  const canCompare =
+    !periodComparisonLocked && Boolean(previousSeries && previousSeries.length > 0);
+  const compare =
+    canCompare && compareEnabled && previousSeries ? previousSeries : null;
   const metricLabel = METRICS.find((m) => m.key === metric)?.label ?? "";
 
   const values = series.map((p) => p[metric]);
@@ -93,7 +111,10 @@ export default function AnalyticsTrendChart({
   const yAt = (v: number) => PAD.top + innerH - (v / max) * innerH;
   const linePath = (vals: number[]) =>
     vals
-      .map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
+      .map(
+        (v, i) =>
+          `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`,
+      )
       .join(" ");
 
   const indexFromX = (clientX: number) => {
@@ -128,49 +149,131 @@ export default function AnalyticsTrendChart({
   const active = series[activeIndex];
   const activePrev = compare?.[activeIndex];
   const hasData = count > 0;
+  const pointDelta =
+    active && activePrev
+      ? computeDeltaPct(active[metric], activePrev[metric])
+      : null;
 
   return (
-    <div className="space-y-3">
-      <div
-        role="group"
-        aria-label="Chart metric"
-        className="flex gap-1.5 overflow-x-auto max-w-full"
-      >
-        {METRICS.map((m) => {
-          const isActive = m.key === metric;
-          return (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setMetric(m.key)}
-              aria-pressed={isActive}
-              className={`min-h-[44px] sm:min-h-[36px] px-3.5 rounded-full text-[12px] font-medium shrink-0 border active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
-                isActive
-                  ? "bg-[var(--dash-ink)] text-[var(--dash-surface)] border-[var(--dash-ink)]"
-                  : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
-              }`}
-            >
-              {m.label}
-            </button>
-          );
-        })}
+    <section
+      id="performance-trend"
+      aria-label="Performance trend"
+      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-3.5 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <h2 className="dash-section-title">Performance trend</h2>
+        <span className="dash-caption tabular-nums shrink-0">{rangeLabel}</span>
       </div>
 
-      {/* Fixed-height readout so the numbers never shift while scrubbing. */}
-      <div className="h-[52px] flex items-end justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+        <div
+          role="group"
+          aria-label="Chart metric"
+          className="inline-flex items-center p-1 rounded-full bg-[var(--dash-surface-subtle)] border border-[#ebebeb] overflow-x-auto no-scrollbar max-w-full"
+        >
+          {METRICS.map((m) => {
+            const isActive = m.key === metric;
+            return (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => setMetric(m.key)}
+                aria-pressed={isActive}
+                className={`min-h-[40px] sm:min-h-[36px] px-3 rounded-full text-[12px] font-medium shrink-0 border whitespace-nowrap active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                  isActive
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[#d6d4d2]"
+                    : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                <span className="sm:hidden">{m.shortLabel}</span>
+                <span className="hidden sm:inline">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {periodComparisonLocked ? (
+          <Link
+            href={SUBSCRIPTION_HREF}
+            className="self-start sm:self-auto min-h-[40px] px-3 rounded-full border border-[#d6d4d2] bg-[var(--dash-surface)] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1.5 text-[12px] font-medium shrink-0 active:scale-[0.96] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+          >
+            <LockIcon className="w-3.5 h-3.5 shrink-0" />
+            <span className="min-[400px]:hidden">Compare prev.</span>
+            <span className="hidden min-[400px]:inline">
+              Compare previous period
+            </span>
+            <span className="rounded-full border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--dash-ink-secondary)]">
+              Grow
+            </span>
+          </Link>
+        ) : (
+          canCompare && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={compareEnabled}
+              onClick={() => setCompareEnabled((prev) => !prev)}
+              className={`self-start sm:self-auto min-h-[40px] px-3 rounded-full border text-[12px] font-medium inline-flex items-center gap-2 shrink-0 active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                compareEnabled
+                  ? "border-[var(--dash-ink)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)]"
+                  : "border-[#d6d4d2] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)]"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-7 h-4 rounded-full p-0.5 inline-flex items-center transition-colors duration-150 ${
+                  compareEnabled ? "bg-[var(--dash-brand)]" : "bg-[#d6d4d2]"
+                }`}
+              >
+                <span
+                  className={`w-3 h-3 rounded-full bg-[var(--dash-surface)] transition-transform duration-150 ${
+                    compareEnabled ? "translate-x-3" : "translate-x-0"
+                  }`}
+                />
+              </span>
+              <span className="min-[400px]:hidden">Compare prev.</span>
+              <span className="hidden min-[400px]:inline">
+                Compare previous period
+              </span>
+            </button>
+          )
+        )}
+      </div>
+
+      {/* Fixed-height solid readout bar so numbers never shift while tapping/scrubbing. */}
+      <div className="min-h-[60px] rounded-[12px] border border-[#ebebeb] bg-[var(--dash-surface-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0">
         {hasData && active ? (
           <>
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-0.5">
               <p className="dash-caption truncate">
                 {active.label} · {metricLabel}
               </p>
-              <p className="dash-metric text-[18px] sm:text-[20px] font-semibold text-[var(--dash-ink)] truncate">
+              <p className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.025em] leading-[1.15] text-[var(--dash-ink)] tabular-nums truncate">
                 {formatValue(metric, active[metric])}
               </p>
             </div>
-            {activePrev && (
-              <p className="dash-caption text-right tabular-nums shrink-0">
-                Prev. {formatValue(metric, activePrev[metric])}
+            {activePrev ? (
+              <div className="shrink-0 text-right space-y-0.5">
+                <p className="dash-caption tabular-nums">
+                  Prev. {formatValue(metric, activePrev[metric])}
+                </p>
+                {pointDelta !== null && (
+                  <span
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums bg-[var(--dash-surface)] ${
+                      pointDelta >= 0
+                        ? "border-[#b8dccb] text-[var(--dash-success)]"
+                        : "border-[#eabcbc] text-[var(--dash-danger)]"
+                    }`}
+                  >
+                    {formatDeltaBadge(pointDelta)}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="dash-caption tabular-nums shrink-0 text-right">
+                {selected === null
+                  ? "Tap chart to inspect"
+                  : `${activeIndex + 1} / ${count}`}
               </p>
             )}
           </>
@@ -179,7 +282,7 @@ export default function AnalyticsTrendChart({
         )}
       </div>
 
-      <div ref={wrapRef} className="w-full">
+      <div ref={wrapRef} className="w-full min-w-0">
         {hasData && (
           <svg
             ref={svgRef}
@@ -198,7 +301,7 @@ export default function AnalyticsTrendChart({
               if (e.buttons > 0 || e.pointerType === "mouse") onPointer(e);
             }}
             onKeyDown={onKeyDown}
-            className="block w-full h-auto touch-pan-y select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] rounded-[14px]"
+            className="block w-full h-auto touch-pan-y select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] rounded-[12px]"
           >
             <title id={titleId}>{`${metricLabel} trend, ${series[0]?.label ?? ""} to ${series[count - 1]?.label ?? ""}`}</title>
 
@@ -209,7 +312,7 @@ export default function AnalyticsTrendChart({
                   x2={width - PAD.right}
                   y1={yAt(tick)}
                   y2={yAt(tick)}
-                  stroke="var(--dash-border)"
+                  stroke="#ebebeb"
                   strokeWidth={1}
                 />
                 <text
@@ -233,9 +336,12 @@ export default function AnalyticsTrendChart({
                   key={i}
                   x={xAt(i)}
                   y={CHART_HEIGHT - 8}
-                  textAnchor={i === 0 ? "start" : i === count - 1 ? "end" : "middle"}
+                  textAnchor={
+                    i === 0 ? "start" : i === count - 1 ? "end" : "middle"
+                  }
                   fontSize={11}
                   fill="var(--dash-ink-tertiary)"
+                  className="tabular-nums"
                 >
                   {series[i]?.label}
                 </text>
@@ -266,13 +372,31 @@ export default function AnalyticsTrendChart({
               x2={xAt(activeIndex)}
               y1={PAD.top}
               y2={PAD.top + innerH}
-              stroke="var(--dash-border-strong)"
+              stroke="#d6d4d2"
               strokeWidth={1}
+            />
+
+            {compare && activePrev && (
+              <circle
+                cx={xAt(activeIndex)}
+                cy={yAt(previousValues[activeIndex] ?? 0)}
+                r={3.5}
+                fill="var(--dash-surface)"
+                stroke="var(--dash-ink-muted)"
+                strokeWidth={1.5}
+              />
+            )}
+
+            <circle
+              cx={xAt(activeIndex)}
+              cy={yAt(values[activeIndex] ?? 0)}
+              r={7}
+              fill="#f5e3dc"
             />
             <circle
               cx={xAt(activeIndex)}
               cy={yAt(values[activeIndex] ?? 0)}
-              r={4.5}
+              r={4}
               fill="var(--dash-surface)"
               stroke="var(--dash-brand)"
               strokeWidth={2}
@@ -282,14 +406,23 @@ export default function AnalyticsTrendChart({
       </div>
 
       {compare && (
-        <p className="dash-caption flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="inline-block w-5 border-t border-dashed border-[var(--dash-ink-muted)]"
-          />
-          Previous period
-        </p>
+        <div className="flex flex-wrap items-center gap-4 dash-caption">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block w-4 h-0.5 bg-[var(--dash-brand)]"
+            />
+            Current period
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block w-4 border-t border-dashed border-[var(--dash-ink-muted)]"
+            />
+            Previous period
+          </span>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

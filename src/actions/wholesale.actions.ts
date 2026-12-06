@@ -208,6 +208,7 @@ export async function updateWholesalerSettingsAction(
 
     invalidateStoreShell(current.id, current.slug, { source: "action" });
     revalidatePath("/dashboard/wholesale");
+    revalidatePath(`/wholesale/${current.slug}`);
     revalidatePath(`/clone/${current.slug}`);
 
     if (nextIsWholesaleSource !== current.isWholesaleSource) {
@@ -316,7 +317,7 @@ export async function updateProductWholesaleConfigAction(
     if (existing.sourceProductId !== null && input.allowResellerClone === true) {
       return {
         success: false,
-        error: "Cloned products cannot be re-cloned by other resellers.",
+        error: "Imported products cannot be shared for wholesale by another store.",
         code: "DAISY_CHAIN_NOT_ALLOWED",
       };
     }
@@ -530,7 +531,7 @@ export async function bulkUpdateWholesaleStockAction(input: {
         if (owned.sourceProductId !== null && item.allowResellerClone) {
           return {
             success: false,
-            error: "Cloned products cannot be enabled for re-cloning.",
+            error: "Imported products cannot be enabled for wholesale reselling.",
             code: "DAISY_CHAIN_NOT_ALLOWED",
           };
         }

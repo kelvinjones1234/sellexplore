@@ -43,14 +43,14 @@ export interface BuildClonePageUrlState {
 const MAX_SERIALIZED_PICK_IDS = 50;
 
 /**
- * Builds `/clone/[storeSlug]?...` preserving markup rules, selection mode, and
+ * Builds `/wholesale/[storeSlug]?...` preserving markup rules, selection mode, and
  * optional invite code across login, signup, and store onboarding redirects.
  */
 export function buildClonePageUrl(
   storeSlug: string,
   state: BuildClonePageUrlState = {},
 ): string {
-  const basePath = `/clone/${encodeURIComponent(storeSlug)}`;
+  const basePath = `/wholesale/${encodeURIComponent(storeSlug)}`;
   const params = new URLSearchParams();
 
   if (state.markupType) {
@@ -125,7 +125,7 @@ export function buildWholesalerCatalogShareMessage(params: {
   const note = params.wholesaleNote?.replace(/\s+/g, " ").trim() || "";
 
   const lines = [
-    `Clone ${storeName}'s wholesale catalog to your SellExplore store in 60 seconds:`,
+    `Import ${storeName}'s wholesale catalog to your SellExplore store in 60 seconds:`,
     "Set your own profit markup and keep stock synced automatically.",
     cloneUrl,
   ];

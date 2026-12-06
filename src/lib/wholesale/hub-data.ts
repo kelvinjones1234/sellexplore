@@ -267,7 +267,7 @@ export async function loadSellerWholesaleHubData(params: {
     }
   }
 
-  const clonePath = `/clone/${encodeURIComponent(store.slug)}`;
+  const clonePath = `/wholesale/${encodeURIComponent(store.slug)}`;
   const cloneUrl = `${getApexUrl()}${clonePath}`;
 
   return {

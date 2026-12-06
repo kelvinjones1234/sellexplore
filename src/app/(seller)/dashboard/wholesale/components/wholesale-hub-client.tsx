@@ -44,7 +44,7 @@ export default function WholesaleHubClient({
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 pt-4 md:pt-7 pb-[calc(32px+env(safe-area-inset-bottom))] space-y-4 md:space-y-5 min-w-0">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 pt-4 md:pt-7 pb-[calc(32px+env(safe-area-inset-bottom))] space-y-5 md:space-y-6 min-w-0">
       <DashboardPageHeader
         title="Wholesale"
         subtitle="Supply resellers with your catalog or manage suppliers you resell."
@@ -96,8 +96,8 @@ export default function WholesaleHubClient({
               }`}
             >
               <LayersIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span className="sm:hidden truncate">Cloned</span>
-              <span className="hidden sm:inline truncate">Cloned Catalogs</span>
+              <span className="sm:hidden truncate">Imported</span>
+              <span className="hidden sm:inline truncate">Imported Catalogs</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-medium tabular-nums shrink-0 leading-none ${
                   activeTab === "reseller"

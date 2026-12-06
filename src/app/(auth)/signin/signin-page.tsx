@@ -168,8 +168,8 @@ function LoginForm() {
         "Welcome back!",
         destination.startsWith("/onboarding")
           ? "Please complete your store setup to continue."
-          : destination.startsWith("/clone/")
-            ? "Returning you to the catalog clone..."
+          : destination.startsWith("/wholesale/") || destination.startsWith("/clone/")
+            ? "Returning you to the wholesale catalog..."
             : "Redirecting to dashboard...",
         "success",
       );

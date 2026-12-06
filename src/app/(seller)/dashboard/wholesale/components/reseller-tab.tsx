@@ -343,10 +343,10 @@ export default function ResellerTab({
   };
 
   return (
-    <div className="space-y-4 md:space-y-5 min-w-0">
+    <div className="space-y-5 md:space-y-6 min-w-0">
       {/* 1. Plan & Sync Quota Banner */}
       {isFreePlan ? (
-        <section className="dash-card shadow-none p-4 sm:p-5 min-w-0">
+        <section className="dash-card !shadow-none p-5 sm:p-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
             <div className="flex-1 min-w-0 space-y-2">
               <div className="space-y-1">
@@ -359,11 +359,11 @@ export default function ResellerTab({
                 </div>
 
                 <p className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] tabular-nums">
-                  {access.currentClonedCount} / {maxFree} free cloned products
+                  {access.currentClonedCount} / {maxFree} free imported products
                 </p>
 
                 <p className="dash-body-sm">
-                  Upgrade to GROW or PRO for unlimited cloned products and live supplier stock &amp; price sync.
+                  Upgrade to GROW or PRO for unlimited imported products and live supplier stock &amp; price sync.
                 </p>
               </div>
 
@@ -372,7 +372,7 @@ export default function ResellerTab({
                 aria-valuenow={access.currentClonedCount}
                 aria-valuemin={0}
                 aria-valuemax={maxFree}
-                aria-label="Free cloned product quota"
+                aria-label="Free imported product quota"
                 className="h-1.5 w-full rounded-full bg-[var(--dash-surface-inset)] overflow-hidden"
               >
                 <div
@@ -388,7 +388,7 @@ export default function ResellerTab({
 
             <Link
               href={access.upgradeUrl}
-              className="dash-btn-primary min-h-[42px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0"
+              className="dash-btn-primary !shadow-none min-h-[42px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0"
             >
               <CrownIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Upgrade plan</span>
@@ -396,7 +396,7 @@ export default function ResellerTab({
           </div>
         </section>
       ) : (
-        <section className="dash-card shadow-none p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <section className="dash-card !shadow-none p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] flex items-center justify-center text-[var(--dash-success)] shrink-0">
               <CheckCircle2Icon className="w-5 h-5" aria-hidden="true" />
@@ -411,7 +411,7 @@ export default function ResellerTab({
                 </span>
               </div>
               <p className="dash-body-sm text-[var(--dash-ink-secondary)] tabular-nums">
-                {access.currentClonedCount} unlimited cloned{" "}
+                {access.currentClonedCount} unlimited imported{" "}
                 {access.currentClonedCount === 1 ? "product" : "products"} linked with automatic supplier sync.
               </p>
             </div>
@@ -421,15 +421,15 @@ export default function ResellerTab({
 
       {/* 2. Connected Wholesalers List */}
       {wholesalers.length === 0 ? (
-        <section className="dash-card shadow-none overflow-hidden">
+        <section className="dash-card !shadow-none overflow-hidden">
           <CatalogEmptyState
             icon={<StoreIcon className="w-5 h-5" strokeWidth={1.6} aria-hidden="true" />}
-            title="No cloned catalogs yet"
-            description="Open a wholesaler's /clone link to preview wholesale prices, set your profit markup, and import products into your store in 1 click."
+            title="No imported catalogs yet"
+            description="Open a wholesaler's /wholesale link to preview wholesale prices, set your profit markup, and import products into your store in 1 click."
             action={
               <Link
                 href="/explore/stores"
-                className="dash-btn-primary h-10 px-5 inline-flex items-center gap-2"
+                className="dash-btn-primary !shadow-none h-10 px-5 inline-flex items-center gap-2"
               >
                 <span>Browse stores</span>
                 <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
@@ -438,7 +438,7 @@ export default function ResellerTab({
           />
         </section>
       ) : (
-        <div className="space-y-3.5 sm:space-y-4">
+        <div className="space-y-4 sm:space-y-5">
           {wholesalers.map((link) => {
             const statusMeta = getSupplierStatusMeta(link);
             const isEditing = editingLinkId === link.linkId;
@@ -451,12 +451,12 @@ export default function ResellerTab({
             return (
               <article
                 key={link.linkId}
-                className="dash-card shadow-none overflow-hidden min-w-0"
+                className="dash-card !shadow-none overflow-hidden min-w-0"
               >
                 {/* Supplier Header */}
-                <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+                <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden shrink-0 flex items-center justify-center text-[14px] font-semibold text-[var(--dash-ink-secondary)]">
+                    <div className="w-11 h-11 rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center text-[14px] font-semibold text-[var(--dash-ink-secondary)]">
                       {link.wholesalerStoreLogo ? (
                         <img
                           src={link.wholesalerStoreLogo}
@@ -505,7 +505,7 @@ export default function ResellerTab({
                 <div className="grid grid-cols-2 sm:grid-cols-3 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60">
                   <div className="px-4 sm:px-5 py-3 border-r border-[var(--dash-border)] min-w-0">
                     <span className="dash-overline block truncate">
-                      Cloned Items
+                      Imported Items
                     </span>
                     <p className="text-[13.5px] font-semibold tabular-nums text-[var(--dash-ink)] mt-0.5 truncate">
                       {link.clonedCount}{" "}
@@ -624,13 +624,13 @@ export default function ResellerTab({
 
                 {/* Inline Edit Markup Panel */}
                 {isEditing && draft && (
-                  <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] p-4 sm:p-5 space-y-4 min-w-0">
+                  <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] p-5 sm:p-6 space-y-5 min-w-0">
                     <div className="space-y-0.5">
                       <h4 className="dash-section-title">
                         Recalculate Markup &amp; Sync Rules
                       </h4>
                       <p className="dash-body-sm">
-                        Updates your default rule and recalculates selling prices across products cloned from {link.wholesalerStoreName}.
+                        Updates your default rule and recalculates selling prices across products imported from {link.wholesalerStoreName}.
                       </p>
                     </div>
 
@@ -737,7 +737,7 @@ export default function ResellerTab({
                         type="button"
                         disabled={isRecalculating || isSuspended}
                         onClick={() => handleSaveMarkup(link)}
-                        className="dash-btn-primary min-h-[42px] sm:min-h-[38px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                        className="dash-btn-primary !shadow-none min-h-[42px] sm:min-h-[38px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-50"
                       >
                         {isRecalculating ? (
                           <>
@@ -783,7 +783,7 @@ export default function ResellerTab({
               <span className="font-semibold text-[var(--dash-ink)]">
                 {disconnectTarget.wholesalerStoreName}
               </span>
-              ? Your existing cloned products and past order history will remain in your store.
+              ? Your existing imported products and past order history will remain in your store.
             </>
           ) : null
         }

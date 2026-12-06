@@ -21,6 +21,7 @@ import {
   StoreIcon,
   XIcon,
 } from "@/src/components/icons";
+import FloatingLabelInput from "@/src/components/floating-label-input";
 import {
   WholesaleMarkupCalculator,
   type MarkupPreviewSample,
@@ -44,7 +45,7 @@ import type {
   WholesalePreviewProduct,
 } from "@/src/lib/wholesale/public-catalog";
 
-export interface CloneWizardInitialState {
+export interface WholesaleImportInitialState {
   mode: "all" | "pick";
   selectedIds: string[];
   markupType: WholesaleMarkupType;
@@ -54,29 +55,36 @@ export interface CloneWizardInitialState {
   autoSyncPrice: boolean;
 }
 
-export interface CloneWizardClientProps {
+export interface WholesaleImportClientProps {
   wholesaler: PublicWholesalerPreview;
   initialUnlocked: boolean;
   initialCodeError: string | null;
   initialProducts: WholesalePreviewProduct[];
   viewer: CloneViewerContext;
-  initialState: CloneWizardInitialState;
+  initialState: WholesaleImportInitialState;
 }
 
-type CloneSuccessResult = Extract<CloneWholesaleCatalogResult, { success: true }>;
+export type CloneWizardInitialState = WholesaleImportInitialState;
+export type CloneWizardClientProps = WholesaleImportClientProps;
 
-export default function CloneWizardClient({
+type CloneSuccessResult = Extract<
+  CloneWholesaleCatalogResult,
+  { success: true }
+>;
+
+export default function WholesaleImportClient({
   wholesaler,
   initialUnlocked,
   initialCodeError,
   initialProducts,
   viewer,
   initialState,
-}: CloneWizardClientProps) {
+}: WholesaleImportClientProps) {
   const { showToast } = useToast();
 
   const [isUnlocked, setIsUnlocked] = useState(initialUnlocked);
-  const [products, setProducts] = useState<WholesalePreviewProduct[]>(initialProducts);
+  const [products, setProducts] =
+    useState<WholesalePreviewProduct[]>(initialProducts);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [activeCode, setActiveCode] = useState(initialState.code);
   const [codeInput, setCodeInput] = useState(initialState.code);
@@ -92,8 +100,12 @@ export default function CloneWizardClient({
     initialState.markupType,
   );
   const [markupValue, setMarkupValue] = useState(initialState.markupValue);
-  const [roundTo, setRoundTo] = useState<WholesaleRoundTo>(initialState.roundTo);
-  const [autoSyncPrice, setAutoSyncPrice] = useState(initialState.autoSyncPrice);
+  const [roundTo, setRoundTo] = useState<WholesaleRoundTo>(
+    initialState.roundTo,
+  );
+  const [autoSyncPrice, setAutoSyncPrice] = useState(
+    initialState.autoSyncPrice,
+  );
 
   const [isCloning, setIsCloning] = useState(false);
   const [cloneError, setCloneError] = useState<{
@@ -101,7 +113,9 @@ export default function CloneWizardClient({
     requiresUpgrade?: boolean;
     upgradeUrl?: string;
   } | null>(null);
-  const [cloneResult, setCloneResult] = useState<CloneSuccessResult | null>(null);
+  const [cloneResult, setCloneResult] = useState<CloneSuccessResult | null>(
+    null,
+  );
   const [copiedStoreUrl, setCopiedStoreUrl] = useState(false);
   const [copiedCloneUrl, setCopiedCloneUrl] = useState(false);
 
@@ -173,7 +187,8 @@ export default function CloneWizardClient({
   const existingTargetsCount = targetProducts.length - newTargetsCount;
 
   const isFreeViewer =
-    viewer.authState === "has_store" && viewer.access.maxClonedProducts !== null;
+    viewer.authState === "has_store" &&
+    viewer.access.maxClonedProducts !== null;
   const remainingSlots =
     viewer.authState === "has_store"
       ? viewer.access.remainingClonedSlots
@@ -251,7 +266,11 @@ export default function CloneWizardClient({
         });
         window.history.replaceState(null, "", nextUrl);
       }
-      showToast("Catalog Unlocked", "Wholesale prices are now visible.", "success");
+      showToast(
+        "Catalog Unlocked",
+        "Wholesale prices are now visible.",
+        "success",
+      );
     } catch {
       setCodeError("Could not verify invite code. Please try again.");
     } finally {
@@ -347,21 +366,21 @@ export default function CloneWizardClient({
 
   const cloneShareUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/clone/${encodeURIComponent(wholesaler.slug)}`
-      : `/clone/${encodeURIComponent(wholesaler.slug)}`;
+      ? `${window.location.origin}/wholesale/${encodeURIComponent(wholesaler.slug)}`
+      : `/wholesale/${encodeURIComponent(wholesaler.slug)}`;
 
   return (
-    <div className="w-full max-w-[1160px] mx-auto px-3 sm:px-6 pt-3 sm:pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-12 space-y-4 sm:space-y-5 min-w-0">
+    <div className="w-full max-w-[1160px] mx-auto px-3 sm:px-6 pt-4 sm:pt-7 pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-12 space-y-5 sm:space-y-6 min-w-0">
       {/* ─── 1. SUPPLIER HEADER CARD ─── */}
-      <section className="dash-card overflow-hidden min-w-0">
-        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-[12px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden shrink-0 flex items-center justify-center">
+      <section className="dash-card !shadow-none overflow-hidden min-w-0">
+        <div className="p-5 sm:p-6 flex items-center justify-between gap-4 sm:gap-6 min-w-0">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-1.5 overflow-hidden shrink-0 flex items-center justify-center">
               {wholesaler.logo ? (
                 <img
                   src={wholesaler.logo}
                   alt={wholesaler.storeName}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain rounded-full"
                 />
               ) : (
                 <StoreIcon
@@ -372,75 +391,96 @@ export default function CloneWizardClient({
               )}
             </div>
 
-            <div className="flex-1 min-w-0 space-y-1">
-              <span className="dash-overline block">Wholesale Supplier</span>
+            <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <h1 className="text-[18px] sm:text-[22px] font-semibold tracking-[-0.035em] leading-[1.2] text-[var(--dash-ink)] truncate">
+                <h1 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.035em] leading-[1.15] text-[var(--dash-ink)] truncate">
                   {wholesaler.storeName}
                 </h1>
                 {wholesaler.isVerified && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[11px] font-medium text-[var(--dash-success)] shrink-0">
-                    <BadgeCheckIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <BadgeCheckIcon
+                      className="w-3.5 h-3.5"
+                      aria-hidden="true"
+                    />
                     <span>Verified</span>
                   </span>
                 )}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[11px] font-medium text-[var(--dash-ink-tertiary)] shrink-0">
+                  Wholesale
+                </span>
               </div>
 
-              {(wholesaler.location || wholesaler.nicheName) && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--dash-ink-tertiary)]">
-                  {wholesaler.location && (
-                    <span className="inline-flex items-center gap-1 min-w-0">
-                      <MapPinIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{wholesaler.location}</span>
-                    </span>
-                  )}
-                  {wholesaler.location && wholesaler.nicheName && (
-                    <span aria-hidden="true">·</span>
-                  )}
-                  {wholesaler.nicheName && (
-                    <span className="truncate">{wholesaler.nicheName}</span>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] sm:text-[13px] text-[var(--dash-ink-tertiary)]">
+                {wholesaler.location && (
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <MapPinIcon
+                      className="w-3.5 h-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{wholesaler.location}</span>
+                  </span>
+                )}
+                {wholesaler.location && wholesaler.nicheName && (
+                  <span aria-hidden="true">·</span>
+                )}
+                {wholesaler.nicheName && (
+                  <span className="truncate">{wholesaler.nicheName}</span>
+                )}
+                {(wholesaler.location || wholesaler.nicheName) && (
+                  <span aria-hidden="true" className="sm:hidden">
+                    ·
+                  </span>
+                )}
+                <span className="sm:hidden tabular-nums font-medium text-[var(--dash-ink-secondary)]">
+                  {wholesaler.eligibleProductCount}{" "}
+                  {wholesaler.eligibleProductCount === 1
+                    ? "product"
+                    : "products"}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 self-start sm:self-center px-3 py-1.5 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[12.5px] font-medium text-[var(--dash-ink)] tabular-nums shrink-0">
-            <PackageIcon
-              className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>{wholesaler.eligibleProductCount} wholesale products</span>
+          <div className="hidden sm:flex items-center gap-4 shrink-0 pl-5 border-l border-[var(--dash-border)]">
+            <div className="text-right tabular-nums">
+              <p className="text-[22px] font-semibold tracking-[-0.03em] leading-none text-[var(--dash-ink)]">
+                {wholesaler.eligibleProductCount}
+              </p>
+              <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] mt-1">
+                Wholesale{" "}
+                {wholesaler.eligibleProductCount === 1 ? "product" : "products"}
+              </p>
+            </div>
           </div>
         </div>
 
         {wholesaler.wholesaleNote && (
-          <div className="px-4 sm:px-5 py-3 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/70 text-[13px] leading-[1.45] text-[var(--dash-ink-secondary)]">
-            {wholesaler.wholesaleNote}
+          <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/50 text-[13px] leading-[1.5] text-[var(--dash-ink-secondary)]">
+            <span className="font-medium text-[var(--dash-ink)] mr-1.5">
+              Supplier note:
+            </span>
+            <span>{wholesaler.wholesaleNote}</span>
           </div>
         )}
 
         {viewer.authState === "has_store" && viewer.isSelfClone && (
-          <div className="border-t border-[var(--dash-border)] bg-[var(--dash-brand-soft)]/70 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-            <div className="space-y-0.5 min-w-0">
-              <p className="text-[13px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)]">
-                Previewing your own wholesale link
-              </p>
-              <p className="text-[12px] text-[var(--dash-ink-secondary)]">
-                Share this link with resellers so they can import your products into their own stores.
-              </p>
+          <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/70 px-5 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[13px] font-medium text-[var(--dash-ink)]">
+                  Previewing your own wholesale link
+                </p>
+                <p className="text-[12.5px] text-[var(--dash-ink-tertiary)]">
+                  Share with resellers so they can import your catalog.
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() =>
-                handleCopyText(
-                  cloneShareUrl,
-                  "clone",
-                  "Wholesale Link Copied",
-                )
+                handleCopyText(cloneShareUrl, "clone", "Wholesale Link Copied")
               }
-              className="dash-btn-secondary h-9 px-3.5 text-[12.5px] inline-flex items-center justify-center gap-1.5 shrink-0"
+              className="dash-btn-secondary w-full sm:w-auto h-9 px-3.5 text-[12.5px] inline-flex items-center justify-center gap-1.5 shrink-0"
             >
               {copiedCloneUrl ? (
                 <CheckIcon
@@ -450,7 +490,7 @@ export default function CloneWizardClient({
               ) : (
                 <CopyIcon className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>{copiedCloneUrl ? "Copied" : "Copy Import Link"}</span>
+              <span>{copiedCloneUrl ? "Copied" : "Copy Wholesale Link"}</span>
             </button>
           </div>
         )}
@@ -458,11 +498,15 @@ export default function CloneWizardClient({
         {viewer.authState === "has_store" && viewer.isSuspended && (
           <div
             role="alert"
-            className="border-t border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] px-4 sm:px-5 py-3 flex items-start gap-2 text-[13px] font-medium text-[var(--dash-danger)]"
+            className="border-t border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] px-5 sm:px-6 py-3.5 flex items-start gap-2 text-[13px] font-medium text-[var(--dash-danger)]"
           >
-            <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircleIcon
+              className="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span>
-              Your store is currently suspended and cannot import wholesale catalogs.
+              Your store is currently suspended and cannot import wholesale
+              catalogs.
             </span>
           </div>
         )}
@@ -470,9 +514,12 @@ export default function CloneWizardClient({
         {isLinkBlocked && (
           <div
             role="alert"
-            className="border-t border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] px-4 sm:px-5 py-3 flex items-start gap-2 text-[13px] font-medium text-[var(--dash-danger)]"
+            className="border-t border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)] px-5 sm:px-6 py-3.5 flex items-start gap-2 text-[13px] font-medium text-[var(--dash-danger)]"
           >
-            <AlertCircleIcon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircleIcon
+              className="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span>
               {viewer.existingLinkStatus === "REVOKED"
                 ? "Your reseller access to this supplier has been revoked."
@@ -482,72 +529,61 @@ export default function CloneWizardClient({
         )}
 
         {viewer.authState === "admin" && (
-          <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] px-4 sm:px-5 py-3 text-[13px] text-[var(--dash-ink-secondary)]">
-            Signed in with an admin account. Sign in with a seller account to import products into a storefront.
+          <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] px-5 sm:px-6 py-3.5 text-[13px] text-[var(--dash-ink-secondary)]">
+            Signed in with an admin account. Sign in with a seller account to
+            import products into a storefront.
           </div>
         )}
       </section>
 
       {/* ─── 2. PRIVATE INVITE CODE GATE ─── */}
       {wholesaler.requiresInviteCode && !isUnlocked ? (
-        <section className="dash-card max-w-[480px] mx-auto p-5 sm:p-6 space-y-4">
-          <div className="flex items-start gap-3">
+        <section className="dash-card !shadow-none max-w-[480px] mx-auto p-5 sm:p-6 space-y-5">
+          <div className="flex items-start gap-3.5">
             <div className="w-11 h-11 rounded-full bg-[var(--dash-brand-soft)] border border-[var(--dash-brand-border)] flex items-center justify-center text-[var(--dash-brand)] shrink-0">
-              <LockIcon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              <LockIcon
+                className="w-5 h-5"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </div>
             <div className="space-y-1 min-w-0">
               <h2 className="dash-section-title">Invite code required</h2>
               <p className="dash-body-sm">
-                {wholesaler.storeName} keeps wholesale prices private. Enter the supplier&apos;s invite code to view and import this catalog.
+                {wholesaler.storeName} keeps wholesale prices private. Enter the
+                supplier&apos;s invite code to view and import this catalog.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleUnlockCatalog} className="space-y-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="wholesale-invite-code"
-                className="block text-[12px] font-medium text-[var(--dash-ink-secondary)]"
-              >
-                Wholesale invite code
-              </label>
-              <input
-                id="wholesale-invite-code"
-                type="text"
-                autoComplete="off"
-                autoCapitalize="characters"
-                disabled={isUnlocking}
-                value={codeInput}
-                onChange={(e) => {
-                  setCodeInput(e.target.value);
-                  if (codeError) setCodeError(null);
-                }}
-                placeholder="Enter invite code"
-                className={`w-full min-h-[44px] rounded-[10px] bg-[var(--dash-surface-subtle)] border px-3.5 text-[16px] sm:text-[14px] font-medium text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:bg-[var(--dash-surface)] transition-[background-color,border-color,box-shadow] duration-150 ${
-                  codeError
-                    ? "border-[var(--dash-danger)] focus:ring-2 focus:ring-[var(--dash-danger)]/15"
-                    : "border-[var(--dash-border-strong)] focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15"
-                }`}
-              />
-              {codeError && (
-                <p
-                  role="alert"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--dash-danger)]"
-                >
-                  <AlertCircleIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{codeError}</span>
-                </p>
-              )}
-            </div>
+          <form onSubmit={handleUnlockCatalog} className="space-y-4">
+            <FloatingLabelInput
+              id="wholesale-invite-code"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              disabled={isUnlocking}
+              value={codeInput}
+              onChange={(e) => {
+                setCodeInput(e.target.value);
+                if (codeError) setCodeError(null);
+              }}
+              placeholder="Wholesale invite code"
+              error={codeError ?? undefined}
+              className="text-base sm:text-sm font-medium"
+            />
 
             <button
               type="submit"
               disabled={isUnlocking}
-              className="dash-btn-primary w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-65"
+              className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-65"
             >
               {isUnlocking ? (
                 <>
-                  <Loader2Icon className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <Loader2Icon
+                    className="w-4 h-4 animate-spin"
+                    aria-hidden="true"
+                  />
                   <span>Verifying code...</span>
                 </>
               ) : (
@@ -561,28 +597,35 @@ export default function CloneWizardClient({
         </section>
       ) : products.length === 0 ? (
         /* ─── 3. EMPTY CATALOG STATE ─── */
-        <section className="dash-card max-w-[480px] mx-auto p-6 sm:p-8 text-center space-y-2.5">
+        <section className="dash-card !shadow-none max-w-[480px] mx-auto p-6 sm:p-8 text-center space-y-2.5">
           <div className="w-11 h-11 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] mx-auto flex items-center justify-center text-[var(--dash-ink-tertiary)]">
-            <PackageIcon className="w-5 h-5" strokeWidth={1.6} aria-hidden="true" />
+            <PackageIcon
+              className="w-5 h-5"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
           </div>
-          <h2 className="dash-section-title">No wholesale products ready yet</h2>
+          <h2 className="dash-section-title">
+            No wholesale products ready yet
+          </h2>
           <p className="dash-body-sm max-w-[360px] mx-auto">
-            {wholesaler.storeName} has wholesale mode enabled, but hasn&apos;t marked any products for reseller import yet.
+            {wholesaler.storeName} has wholesale mode enabled, but hasn&apos;t
+            marked any products for reseller import yet.
           </p>
         </section>
       ) : (
         /* ─── 4. ASYMMETRIC 2-COLUMN WORKBENCH ─── */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start min-w-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start min-w-0">
           {/* Control Panel (Top on mobile, Sticky Right Sidebar on desktop) */}
           <aside className="order-1 lg:order-2 lg:col-span-5 xl:col-span-4 lg:sticky lg:top-6 min-w-0">
             {cloneResult && viewer.authState === "has_store" ? (
               /* A. Import Result Confirmation Card */
-              <section className="dash-card overflow-hidden">
-                <div className="p-4 sm:p-5 flex items-start gap-3">
+              <section className="dash-card !shadow-none overflow-hidden">
+                <div className="p-5 sm:p-6 flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[var(--dash-success)] flex items-center justify-center shrink-0">
                     <CheckCircle2Icon className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 space-y-1">
                     <h2 className="dash-section-title">
                       {cloneResult.clonedCount > 0
                         ? `${cloneResult.clonedCount} product${cloneResult.clonedCount === 1 ? "" : "s"} imported to ${viewer.storeName}`
@@ -598,7 +641,7 @@ export default function CloneWizardClient({
 
                 {/* 3-Cell Hairline-Divided Stat Strip */}
                 <div className="grid grid-cols-3 divide-x divide-[var(--dash-border)] border-t border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60">
-                  <div className="p-3 text-center">
+                  <div className="p-3.5 text-center">
                     <p className="text-[18px] font-semibold text-[var(--dash-ink)] tabular-nums">
                       {cloneResult.clonedCount}
                     </p>
@@ -606,7 +649,7 @@ export default function CloneWizardClient({
                       Imported
                     </p>
                   </div>
-                  <div className="p-3 text-center">
+                  <div className="p-3.5 text-center">
                     <p className="text-[18px] font-semibold text-[var(--dash-ink)] tabular-nums">
                       {cloneResult.skippedExistingCount}
                     </p>
@@ -614,7 +657,7 @@ export default function CloneWizardClient({
                       In store
                     </p>
                   </div>
-                  <div className="p-3 text-center">
+                  <div className="p-3.5 text-center">
                     <p className="text-[18px] font-semibold text-[var(--dash-ink)] tabular-nums">
                       {cloneResult.skippedPlanLimitCount > 0
                         ? cloneResult.skippedPlanLimitCount
@@ -628,7 +671,7 @@ export default function CloneWizardClient({
                   </div>
                 </div>
 
-                <div className="p-4 sm:p-5 space-y-3.5">
+                <div className="p-5 sm:p-6 space-y-4">
                   {(cloneResult.access.planTier === "FREE" ||
                     cloneResult.limitReached ||
                     cloneResult.skippedPlanLimitCount > 0) && (
@@ -647,7 +690,9 @@ export default function CloneWizardClient({
                           </p>
                           <p className="text-[12px] text-[var(--dash-ink-secondary)] tabular-nums">
                             {cloneResult.access.currentClonedCount} of{" "}
-                            {cloneResult.access.maxClonedProducts ?? 5} Free slots used. Upgrade to Grow or Pro for unlimited wholesale imports and automatic live stock sync.
+                            {cloneResult.access.maxClonedProducts ?? 5} Free
+                            slots used. Upgrade to Grow or Pro for unlimited
+                            wholesale imports and automatic live stock sync.
                           </p>
                         </div>
                       </div>
@@ -656,20 +701,26 @@ export default function CloneWizardClient({
                         className="dash-btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center justify-center gap-1.5"
                       >
                         <span>Upgrade to Grow or Pro</span>
-                        <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowRightIcon
+                          className="w-3.5 h-3.5"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   )}
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <a
                       href={viewer.liveStoreUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="dash-btn-primary w-full min-h-[44px] px-4 inline-flex items-center justify-center gap-2"
+                      className="dash-btn-primary !shadow-none w-full min-h-[44px] px-4 inline-flex items-center justify-center gap-2"
                     >
                       <span>View live store</span>
-                      <ExternalLinkIcon className="w-4 h-4" aria-hidden="true" />
+                      <ExternalLinkIcon
+                        className="w-4 h-4"
+                        aria-hidden="true"
+                      />
                     </a>
 
                     <button
@@ -692,12 +743,14 @@ export default function CloneWizardClient({
                         <LinkIcon className="w-4 h-4" aria-hidden="true" />
                       )}
                       <span>
-                        {copiedStoreUrl ? "Store link copied" : "Copy store link"}
+                        {copiedStoreUrl
+                          ? "Store link copied"
+                          : "Copy store link"}
                       </span>
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--dash-border)] text-[12.5px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--dash-border)] text-[12.5px]">
                     <Link
                       href="/dashboard/product"
                       className="font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
@@ -716,18 +769,19 @@ export default function CloneWizardClient({
               </section>
             ) : (
               /* B. Import & Pricing Rules Panel */
-              <section className="dash-card overflow-hidden">
-                <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--dash-border)] flex items-center justify-between gap-2">
+              <section className="dash-card !shadow-none overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-[var(--dash-border)] flex items-center justify-between gap-2">
                   <h2 className="dash-section-title">Import &amp; Pricing</h2>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[11.5px] font-medium text-[var(--dash-ink-secondary)] tabular-nums shrink-0">
-                    {mode === "all" ? products.length : selectedIds.length} selected
+                    {mode === "all" ? products.length : selectedIds.length}{" "}
+                    selected
                   </span>
                 </div>
 
                 {/* Integrated Plan / Quota Strip */}
                 {viewer.authState === "has_store" ? (
                   isFreeViewer ? (
-                    <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--dash-border)] bg-[var(--dash-warning-soft)]/80 flex flex-wrap items-center justify-between gap-2">
+                    <div className="px-5 sm:px-6 py-3 border-b border-[var(--dash-border)] bg-[var(--dash-warning-soft)]/80 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <CrownIcon
                           className="w-3.5 h-3.5 text-[var(--dash-warning)] shrink-0"
@@ -749,18 +803,19 @@ export default function CloneWizardClient({
                       </Link>
                     </div>
                   ) : (
-                    <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--dash-border)] bg-[var(--dash-success-soft)]/80 flex items-center gap-2">
+                    <div className="px-5 sm:px-6 py-3 border-b border-[var(--dash-border)] bg-[var(--dash-success-soft)]/80 flex items-center gap-2">
                       <RefreshCwIcon
                         className="w-3.5 h-3.5 text-[var(--dash-success)] shrink-0"
                         aria-hidden="true"
                       />
                       <p className="text-[12px] font-medium text-[var(--dash-success)]">
-                        {viewer.access.planTier} plan · Unlimited imports &amp; live stock sync
+                        {viewer.access.planTier} plan · Unlimited imports &amp;
+                        live stock sync
                       </p>
                     </div>
                   )
                 ) : (
-                  <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+                  <div className="px-5 sm:px-6 py-3 border-b border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
                     <p className="text-[12px] text-[var(--dash-ink-secondary)] tabular-nums">
                       Free stores include up to{" "}
                       <span className="font-semibold text-[var(--dash-ink)]">
@@ -771,9 +826,9 @@ export default function CloneWizardClient({
                   </div>
                 )}
 
-                <div className="p-4 sm:p-5 space-y-4">
+                <div className="p-5 sm:p-6 space-y-5">
                   {/* Product Selection Mode */}
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-medium text-[var(--dash-ink-secondary)]">
                         Products to import
@@ -788,7 +843,7 @@ export default function CloneWizardClient({
                     <div
                       role="radiogroup"
                       aria-label="Product selection mode"
-                      className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]"
+                      className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--dash-surface-inset)] border-0"
                     >
                       <button
                         type="button"
@@ -798,9 +853,9 @@ export default function CloneWizardClient({
                           setMode("all");
                           setCloneError(null);
                         }}
-                        className={`min-h-[40px] sm:min-h-[36px] px-2.5 rounded-full text-[12.5px] font-medium tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.96] cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                        className={`min-h-[40px] sm:min-h-[36px] px-2.5 rounded-full text-[12.5px] font-medium tabular-nums transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                           mode === "all"
-                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] shadow-[var(--dash-shadow-card)]"
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)]"
                             : "bg-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                         }`}
                       >
@@ -814,9 +869,9 @@ export default function CloneWizardClient({
                           setMode("pick");
                           setCloneError(null);
                         }}
-                        className={`min-h-[40px] sm:min-h-[36px] px-2.5 rounded-full text-[12.5px] font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.96] cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                        className={`min-h-[40px] sm:min-h-[36px] px-2.5 rounded-full text-[12.5px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                           mode === "pick"
-                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] shadow-[var(--dash-shadow-card)]"
+                            ? "bg-[var(--dash-surface)] text-[var(--dash-ink)]"
                             : "bg-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
                         }`}
                       >
@@ -833,14 +888,14 @@ export default function CloneWizardClient({
                           <button
                             type="button"
                             onClick={handleSelectAll}
-                            className="dash-btn-secondary h-8 px-2.5 text-[12px]"
+                            className="dash-btn-secondary h-8 px-3 text-[12px]"
                           >
                             Select all
                           </button>
                           <button
                             type="button"
                             onClick={handleClearSelection}
-                            className="h-8 px-2.5 rounded-full text-[12px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] transition-colors cursor-pointer"
+                            className="h-8 px-3 rounded-full text-[12px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] transition-colors cursor-pointer"
                           >
                             Clear
                           </button>
@@ -851,7 +906,7 @@ export default function CloneWizardClient({
                     {isFreeViewer &&
                       remainingSlots !== null &&
                       newTargetsCount > remainingSlots && (
-                        <div className="rounded-[10px] bg-[var(--dash-warning-soft)] px-3 py-2 text-[12px] text-[var(--dash-ink-secondary)] tabular-nums">
+                        <div className="rounded-[10px] bg-[var(--dash-warning-soft)] px-3.5 py-2.5 text-[12px] text-[var(--dash-ink-secondary)] tabular-nums">
                           {remainingSlots === 0
                             ? "You have used all 5 Free import slots. Upgrade to Grow or Pro to import more items."
                             : `Your Free plan has ${remainingSlots} slot${remainingSlots === 1 ? "" : "s"} left — the first ${remainingSlots} new item${remainingSlots === 1 ? "" : "s"} will be imported unless you pick specific ones or upgrade.`}
@@ -872,19 +927,21 @@ export default function CloneWizardClient({
                   />
 
                   {/* GROW / PRO Auto-Sync Price Option */}
-                  {viewer.authState === "has_store" && viewer.access.canAutoSync && (
-                    <label className="min-h-[44px] flex items-center justify-between gap-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-2.5 cursor-pointer">
-                      <span className="text-[12.5px] font-medium text-[var(--dash-ink)]">
-                        Auto-recalculate retail prices when supplier updates cost
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={autoSyncPrice}
-                        onChange={(e) => setAutoSyncPrice(e.target.checked)}
-                        className="w-4 h-4 rounded-[4px] border border-[var(--dash-border-strong)] accent-[var(--dash-brand)] shrink-0 cursor-pointer"
-                      />
-                    </label>
-                  )}
+                  {viewer.authState === "has_store" &&
+                    viewer.access.canAutoSync && (
+                      <label className="min-h-[44px] flex items-center justify-between gap-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-2.5 cursor-pointer">
+                        <span className="text-[12.5px] font-medium text-[var(--dash-ink)]">
+                          Auto-recalculate retail prices when supplier updates
+                          cost
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={autoSyncPrice}
+                          onChange={(e) => setAutoSyncPrice(e.target.checked)}
+                          className="w-4 h-4 rounded-[4px] border border-[var(--dash-border-strong)] accent-[var(--dash-brand)] shrink-0 cursor-pointer"
+                        />
+                      </label>
+                    )}
 
                   {/* Import Error Banner */}
                   {cloneError && (
@@ -901,11 +958,16 @@ export default function CloneWizardClient({
                       </div>
                       {cloneError.requiresUpgrade && (
                         <Link
-                          href={cloneError.upgradeUrl || "/dashboard/subscription"}
+                          href={
+                            cloneError.upgradeUrl || "/dashboard/subscription"
+                          }
                           className="dash-btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center gap-1.5"
                         >
                           <span>Upgrade Plan</span>
-                          <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                          <ArrowRightIcon
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />
                         </Link>
                       )}
                     </div>
@@ -913,13 +975,16 @@ export default function CloneWizardClient({
 
                   {/* Primary Auth Handoff or One-Tap Import CTA */}
                   {viewer.authState === "signed_out" ? (
-                    <div className="space-y-2 pt-1">
+                    <div className="space-y-2.5 pt-1">
                       <Link
                         href={`/signup?callbackUrl=${encodeURIComponent(currentCloneUrl)}`}
-                        className="dash-btn-primary w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
+                        className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
                       >
                         <span>Create Free Store &amp; Import</span>
-                        <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
+                        <ArrowRightIcon
+                          className="w-4 h-4"
+                          aria-hidden="true"
+                        />
                       </Link>
                       <Link
                         href={`/signin?callbackUrl=${encodeURIComponent(currentCloneUrl)}`}
@@ -931,16 +996,18 @@ export default function CloneWizardClient({
                   ) : viewer.authState === "no_store" ? (
                     <Link
                       href={`/onboarding?callbackUrl=${encodeURIComponent(currentCloneUrl)}`}
-                      className="dash-btn-primary w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
+                      className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
                     >
                       <span>Set Up Your Store &amp; Import</span>
                       <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
                     </Link>
                   ) : canResellerClone ? (
-                    isFreeViewer && remainingSlots === 0 && newTargetsCount > 0 ? (
+                    isFreeViewer &&
+                    remainingSlots === 0 &&
+                    newTargetsCount > 0 ? (
                       <Link
                         href={viewer.access.upgradeUrl}
-                        className="dash-btn-primary w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
+                        className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
                       >
                         <CrownIcon className="w-4 h-4" aria-hidden="true" />
                         <span>Upgrade to Import More Products</span>
@@ -954,7 +1021,7 @@ export default function CloneWizardClient({
                           (mode === "pick" && selectedIds.length === 0)
                         }
                         onClick={handleCloneNow}
-                        className="dash-btn-primary w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-55 disabled:cursor-not-allowed"
+                        className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2 disabled:opacity-55 disabled:cursor-not-allowed"
                       >
                         {isCloning ? (
                           <>
@@ -988,11 +1055,13 @@ export default function CloneWizardClient({
           </aside>
 
           {/* Catalog Grid Column */}
-          <section className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8 space-y-3 min-w-0">
+          <section className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8 space-y-4 min-w-0">
             {/* Catalog Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
               <div className="flex items-baseline gap-2 min-w-0">
-                <h2 className="dash-section-title truncate">Wholesale Catalog</h2>
+                <h2 className="dash-section-title truncate">
+                  Wholesale Catalog
+                </h2>
                 <span className="text-[12px] text-[var(--dash-ink-tertiary)] tabular-nums shrink-0">
                   {mode === "pick"
                     ? `${selectedIds.length} picked`
@@ -1000,25 +1069,23 @@ export default function CloneWizardClient({
                 </span>
               </div>
 
-              <div className="relative w-full sm:w-56 shrink-0">
-                <SearchIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
+              <div className="relative w-full sm:w-64 shrink-0">
+                <FloatingLabelInput
+                  id="wholesale-catalog-search"
                   type="search"
                   value={catalogQuery}
                   onChange={(e) => setCatalogQuery(e.target.value)}
-                  placeholder="Search catalog..."
+                  placeholder="Search catalog"
                   aria-label="Search wholesale catalog"
-                  className="w-full h-10 sm:h-9 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] pl-9 pr-8 text-[16px] sm:text-[13px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15 transition-[border-color,box-shadow] duration-150"
+                  icon={<SearchIcon className="w-4 h-4" aria-hidden="true" />}
+                  className={`text-base sm:text-sm ${catalogQuery ? "pr-9" : ""}`}
                 />
                 {catalogQuery && (
                   <button
                     type="button"
                     onClick={() => setCatalogQuery("")}
                     aria-label="Clear catalog search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors duration-150"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors duration-150"
                   >
                     <XIcon className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -1027,7 +1094,7 @@ export default function CloneWizardClient({
             </div>
 
             {filteredProducts.length === 0 ? (
-              <div className="dash-card p-6 text-center space-y-2.5">
+              <div className="dash-card !shadow-none p-6 sm:p-8 text-center space-y-3">
                 <p className="text-[14px] font-medium text-[var(--dash-ink)]">
                   No products matched &ldquo;{catalogQuery}&rdquo;
                 </p>
@@ -1040,9 +1107,10 @@ export default function CloneWizardClient({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
                 {filteredProducts.map((item) => {
-                  const isSelected = mode === "all" || selectedIdSet.has(item.id);
+                  const isSelected =
+                    mode === "all" || selectedIdSet.has(item.id);
                   let computedRetail: number | null = null;
                   let computedProfit: number | null = null;
 
@@ -1063,7 +1131,7 @@ export default function CloneWizardClient({
 
                   const cardBody = (
                     <>
-                      <div className="relative aspect-square w-full rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden flex items-center justify-center">
+                      <div className="relative aspect-square w-full rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden flex items-center justify-center">
                         {item.thumbnailUrl ? (
                           <img
                             src={item.thumbnailUrl}
@@ -1082,10 +1150,10 @@ export default function CloneWizardClient({
                         {mode === "pick" && (
                           <span
                             aria-hidden="true"
-                            className={`absolute top-2 right-2 w-6 h-6 rounded-full border flex items-center justify-center transition-colors duration-150 ${
+                            className={`absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center transition-colors duration-150 ${
                               isSelected
-                                ? "bg-[var(--dash-brand)] border-[var(--dash-brand)] text-white shadow-sm"
-                                : "bg-white/90 border-[var(--dash-border-strong)] text-transparent"
+                                ? "bg-[var(--dash-brand)] text-white"
+                                : "bg-white/90 border border-[var(--dash-border-strong)] text-transparent"
                             }`}
                           >
                             <CheckIcon className="w-3.5 h-3.5" />
@@ -1093,18 +1161,18 @@ export default function CloneWizardClient({
                         )}
 
                         {item.alreadyCloned ? (
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-[var(--dash-surface)]/95 border border-[var(--dash-success-border)] text-[10px] font-medium text-[var(--dash-success)]">
+                          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[var(--dash-surface)]/95 border border-[var(--dash-success-border)] text-[10px] font-medium text-[var(--dash-success)]">
                             In store
                           </span>
                         ) : !item.availability ? (
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-[var(--dash-surface)]/95 border border-[var(--dash-danger-border)] text-[10px] font-medium text-[var(--dash-danger)]">
+                          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[var(--dash-surface)]/95 border border-[var(--dash-danger-border)] text-[10px] font-medium text-[var(--dash-danger)]">
                             Out of stock
                           </span>
                         ) : null}
                       </div>
 
-                      <div className="px-1 pt-2 pb-0.5 space-y-1.5 min-w-0 text-left w-full">
-                        <p className="text-[12.5px] sm:text-[13px] font-medium tracking-[-0.014em] leading-[1.3] text-[var(--dash-ink)] line-clamp-2 min-h-[32px]">
+                      <div className="px-1 pt-2.5 pb-1 space-y-2 min-w-0 text-left w-full">
+                        <p className="text-[12.5px] sm:text-[13px] font-medium tracking-[-0.014em] leading-[1.35] text-[var(--dash-ink)] line-clamp-2 min-h-[35px]">
                           {item.name}
                         </p>
 
@@ -1138,10 +1206,10 @@ export default function CloneWizardClient({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => handleToggleProduct(item.id)}
-                        className={`min-w-0 rounded-[14px] sm:rounded-[16px] bg-[var(--dash-surface)] p-1.5 sm:p-2 border shadow-[var(--dash-shadow-card)] transition-[transform,border-color,box-shadow] duration-150 active:scale-[0.98] cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                        className={`min-w-0 rounded-[16px] p-2.5 border-0 shadow-none outline-none focus:outline-none ring-0 focus:ring-0 focus-visible:ring-0 cursor-pointer flex flex-col transition-[background-color,transform] duration-150 active:scale-[0.98] ${
                           isSelected
-                            ? "border-[var(--dash-brand)] ring-1 ring-[var(--dash-brand)]"
-                            : "border-[var(--dash-border)] hover:border-[var(--dash-border-strong)]"
+                            ? "bg-[#fcf5f2]"
+                            : "bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)]"
                         }`}
                       >
                         {cardBody}
@@ -1152,7 +1220,7 @@ export default function CloneWizardClient({
                   return (
                     <article
                       key={item.id}
-                      className="min-w-0 rounded-[14px] sm:rounded-[16px] bg-[var(--dash-surface)] p-1.5 sm:p-2 border border-[var(--dash-border)] shadow-[var(--dash-shadow-card)] flex flex-col"
+                      className="min-w-0 rounded-[16px] bg-[var(--dash-surface)] p-2.5 border-0 shadow-none flex flex-col"
                     >
                       {cardBody}
                     </article>

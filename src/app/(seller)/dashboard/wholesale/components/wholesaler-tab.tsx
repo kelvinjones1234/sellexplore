@@ -21,6 +21,8 @@ import {
   XIcon,
 } from "@/src/components/icons";
 import ConfirmationModal from "@/src/components/confirmation-modal";
+import FloatingLabelInput from "@/src/components/floating-label-input";
+import FloatingLabelTextarea from "@/src/components/floating-label-textarea";
 import {
   CatalogEmptyState,
   DashSwitch,
@@ -263,8 +265,8 @@ export default function WholesalerTab({
           ? "Wholesale Supply Enabled"
           : "Wholesale Supply Paused",
         res.isWholesaleSource
-          ? "Resellers can now preview and clone your eligible products."
-          : "Your public clone link is now inactive.",
+          ? "Resellers can now preview and import your eligible products."
+          : "Your public wholesale link is now inactive.",
         "success",
       );
       router.refresh();
@@ -299,7 +301,7 @@ export default function WholesalerTab({
       showToast(
         "Wholesale Settings Saved",
         nextCode
-          ? `Invite code "${nextCode}" is active on your clone link.`
+          ? `Invite code "${nextCode}" is active on your wholesale link.`
           : "Your wholesale catalog settings have been updated.",
         "success",
       );
@@ -316,7 +318,7 @@ export default function WholesalerTab({
       await navigator.clipboard.writeText(shareUrlWithCode);
       setCopiedLink(true);
       showToast(
-        "Clone Link Copied",
+        "Wholesale Link Copied",
         "Share it with your resellers on WhatsApp.",
         "success",
       );
@@ -360,7 +362,7 @@ export default function WholesalerTab({
         ),
       );
       showToast(
-        res.allowResellerClone ? "Open for Cloning" : "Excluded from Wholesale",
+        res.allowResellerClone ? "Open for Import" : "Excluded from Wholesale",
         product.name,
         "success",
       );
@@ -467,14 +469,14 @@ export default function WholesalerTab({
   };
 
   return (
-    <div className="space-y-4 md:space-y-5 min-w-0">
+    <div className="space-y-5 md:space-y-6 min-w-0">
       {/* 1. Compact 4-KPI Summary Strip */}
       <section
         aria-label="Wholesale supply summary"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5"
       >
         {/* Supply Status */}
-        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-w-0">
+        <div className="dash-card !shadow-none p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Supply Status</span>
             <StoreIcon
@@ -505,7 +507,7 @@ export default function WholesalerTab({
         </div>
 
         {/* Eligible Catalog */}
-        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-w-0">
+        <div className="dash-card !shadow-none p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Eligible Catalog</span>
             <PackageIcon
@@ -531,7 +533,7 @@ export default function WholesalerTab({
         </div>
 
         {/* Resellers */}
-        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-w-0">
+        <div className="dash-card !shadow-none p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Resellers</span>
             <UsersIcon
@@ -557,10 +559,10 @@ export default function WholesalerTab({
           </div>
         </div>
 
-        {/* Cloned Items */}
-        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-w-0">
+        {/* Imported Items */}
+        <div className="dash-card !shadow-none p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="dash-overline truncate">Cloned Items</span>
+            <span className="dash-overline truncate">Imported Items</span>
             <LayersIcon
               className="w-4 h-4 text-[var(--dash-ink-tertiary)] shrink-0"
               strokeWidth={1.6}
@@ -581,9 +583,9 @@ export default function WholesalerTab({
       </section>
 
       {/* 2. Unified Wholesale Channel & Access Card */}
-      <section className="dash-card shadow-none overflow-hidden min-w-0">
+      <section className="dash-card !shadow-none overflow-hidden min-w-0">
         {/* Card Header */}
-        <div className="p-4 sm:p-5 flex items-start sm:items-center justify-between gap-3 border-b border-[var(--dash-border)] min-w-0">
+        <div className="p-5 sm:p-6 flex items-start sm:items-center justify-between gap-3 border-b border-[var(--dash-border)] min-w-0">
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="dash-section-title">Wholesale Supply Channel</h2>
@@ -598,7 +600,7 @@ export default function WholesalerTab({
               </span>
             </div>
             <p className="dash-body-sm">
-              Allow verified SellExplore stores to clone eligible products and receive live stock updates.
+              Allow verified SellExplore stores to import eligible products and receive live stock updates.
             </p>
           </div>
 
@@ -622,12 +624,12 @@ export default function WholesalerTab({
 
         {/* Two-Pane Body */}
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--dash-border)] min-w-0">
-          {/* Left Pane: Share Clone Link */}
-          <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-            <div className="space-y-3 min-w-0">
+          {/* Left Pane: Share Wholesale Link */}
+          <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
+            <div className="space-y-3.5 min-w-0">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <h3 className="text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)]">
-                  Share Clone Link
+                  Share Wholesale Link
                 </h3>
                 <Link
                   href={clonePath}
@@ -645,7 +647,7 @@ export default function WholesalerTab({
               </p>
 
               {!isWholesaleSource && (
-                <div className="rounded-[10px] bg-[var(--dash-warning-soft)] px-3 py-2.5 text-[12px] text-[var(--dash-warning)] flex items-start gap-2">
+                <div className="rounded-[10px] bg-[var(--dash-warning-soft)] px-3.5 py-2.5 text-[12px] text-[var(--dash-warning)] flex items-start gap-2">
                   <AlertCircleIcon
                     className="w-4 h-4 shrink-0 mt-0.5"
                     strokeWidth={1.75}
@@ -657,7 +659,7 @@ export default function WholesalerTab({
                 </div>
               )}
 
-              <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3 py-2.5 space-y-1.5 min-w-0">
+              <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-3 space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <LinkIcon
                     className="w-4 h-4 text-[var(--dash-brand)] shrink-0"
@@ -686,7 +688,7 @@ export default function WholesalerTab({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="dash-btn-primary min-h-[42px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-2"
+                className="dash-btn-primary !shadow-none min-h-[42px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-2"
               >
                 {copiedLink ? (
                   <>
@@ -696,7 +698,7 @@ export default function WholesalerTab({
                 ) : (
                   <>
                     <CopyIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Copy Clone Link</span>
+                    <span>Copy Wholesale Link</span>
                   </>
                 )}
               </button>
@@ -718,25 +720,14 @@ export default function WholesalerTab({
           </div>
 
           {/* Right Pane: Access & Terms */}
-          <div className="lg:col-span-5 p-4 sm:p-5 min-w-0">
-            <form onSubmit={handleSaveSettings} className="space-y-3.5">
+          <div className="lg:col-span-5 p-5 sm:p-6 min-w-0">
+            <form onSubmit={handleSaveSettings} className="space-y-4">
               <h3 className="text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)]">
                 Access &amp; Terms
               </h3>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="wholesale-invite-code"
-                    className="text-[12px] font-medium text-[var(--dash-ink-secondary)]"
-                  >
-                    Invite code
-                  </label>
-                  <span className="text-[11px] text-[var(--dash-ink-muted)]">
-                    Optional
-                  </span>
-                </div>
-                <input
+                <FloatingLabelInput
                   id="wholesale-invite-code"
                   type="text"
                   maxLength={32}
@@ -746,29 +737,18 @@ export default function WholesalerTab({
                     setSettingsError(null);
                     setWholesaleCode(e.target.value);
                   }}
-                  placeholder="e.g. VIP2026"
-                  className="w-full min-h-[42px] sm:min-h-[38px] rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] px-3 text-[16px] sm:text-[13.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15 transition-[background-color,border-color,box-shadow] duration-150 disabled:opacity-60"
+                  placeholder="Invite code (optional)"
+                  className="text-base sm:text-sm"
                 />
-                <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
+                <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] px-0.5">
                   3–32 characters. Leave blank for an open link.
                 </p>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="wholesale-note"
-                    className="text-[12px] font-medium text-[var(--dash-ink-secondary)]"
-                  >
-                    Wholesaler note
-                  </label>
-                  <span className="text-[11px] text-[var(--dash-ink-muted)] tabular-nums">
-                    {wholesaleNote.length}/500
-                  </span>
-                </div>
-                <textarea
+              <div className="space-y-1">
+                <FloatingLabelTextarea
                   id="wholesale-note"
-                  rows={2}
+                  rows={3}
                   maxLength={500}
                   disabled={store.isSuspended || isSavingSettings}
                   value={wholesaleNote}
@@ -776,9 +756,17 @@ export default function WholesalerTab({
                     setSettingsError(null);
                     setWholesaleNote(e.target.value);
                   }}
-                  placeholder="e.g. Minimum 3 pieces per order. Same-day Lagos dispatch before 3pm."
-                  className="w-full rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] px-3 py-2 text-[16px] sm:text-[13.5px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15 transition-[background-color,border-color,box-shadow] duration-150 disabled:opacity-60 resize-none"
+                  placeholder="Wholesaler note (optional)"
+                  className="text-base sm:text-sm"
                 />
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11.5px] text-[var(--dash-ink-tertiary)] truncate">
+                    Visible to resellers on your invite page
+                  </span>
+                  <span className="text-[11px] text-[var(--dash-ink-muted)] tabular-nums shrink-0">
+                    {wholesaleNote.length}/500
+                  </span>
+                </div>
               </div>
 
               {settingsError && (
@@ -796,7 +784,7 @@ export default function WholesalerTab({
                 disabled={
                   store.isSuspended || isSavingSettings || !isSettingsDirty
                 }
-                className={`w-full sm:w-auto min-h-[42px] sm:min-h-[36px] px-4 rounded-full text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 ${
+                className={`w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-4 rounded-full text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 ${
                   isSettingsDirty
                     ? "bg-[var(--dash-ink)] hover:bg-[var(--dash-ink-secondary)] text-white"
                     : "dash-btn-secondary"
@@ -820,8 +808,8 @@ export default function WholesalerTab({
       </section>
 
       {/* 3. Wholesale Product Pricing Ledger */}
-      <section className="dash-card shadow-none overflow-hidden min-w-0">
-        <div className="p-4 sm:p-5 border-b border-[var(--dash-border)] space-y-3 min-w-0">
+      <section className="dash-card !shadow-none overflow-hidden min-w-0">
+        <div className="p-5 sm:p-6 border-b border-[var(--dash-border)] space-y-4 min-w-0">
           <div className="min-w-0">
             <h2 className="dash-section-title">Wholesale Product Pricing</h2>
             <p className="dash-body-sm mt-0.5 tabular-nums">
@@ -830,7 +818,7 @@ export default function WholesalerTab({
           </div>
 
           {products.length > 0 && (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 min-w-0">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 min-w-0">
               <div
                 role="group"
                 aria-label="Filter wholesale catalog"
@@ -866,24 +854,22 @@ export default function WholesalerTab({
               </div>
 
               <div className="relative w-full md:w-64 shrink-0">
-                <SearchIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
+                <FloatingLabelInput
+                  id="wholesale-product-search"
                   type="search"
                   value={productQuery}
                   onChange={(e) => setProductQuery(e.target.value)}
-                  placeholder="Search products..."
+                  placeholder="Search products"
                   aria-label="Filter wholesale products"
-                  className="w-full h-10 sm:h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] pl-9 pr-8 text-[16px] sm:text-[13px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:ring-2 focus:ring-[var(--dash-brand)]/15 transition-[background-color,border-color,box-shadow] duration-150"
+                  icon={<SearchIcon className="w-4 h-4" aria-hidden="true" />}
+                  className={`text-base sm:text-sm ${productQuery ? "pr-9" : ""}`}
                 />
                 {productQuery && (
                   <button
                     type="button"
                     onClick={() => setProductQuery("")}
                     aria-label="Clear product search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors duration-150"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] transition-colors duration-150"
                   >
                     <XIcon className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -897,11 +883,11 @@ export default function WholesalerTab({
           <CatalogEmptyState
             icon={<PackageIcon className="w-5 h-5" strokeWidth={1.6} aria-hidden="true" />}
             title="No original products to wholesale yet"
-            description="Add your own products first. Cloned products from other suppliers cannot be re-cloned."
+            description="Add your own products first. Imported products from other suppliers cannot be re-shared."
             action={
               <Link
                 href="/dashboard/product/add-product"
-                className="dash-btn-primary h-10 px-5 inline-flex items-center justify-center"
+                className="dash-btn-primary !shadow-none h-10 px-5 inline-flex items-center justify-center"
               >
                 Add product
               </Link>
@@ -945,9 +931,9 @@ export default function WholesalerTab({
                 const delta = getWholesaleDeltaMeta(product.price, draft);
 
                 return (
-                  <article key={product.id} className="p-3.5 sm:p-4 space-y-2.5 min-w-0">
+                  <article key={product.id} className="p-4 space-y-3 min-w-0">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden shrink-0 flex items-center justify-center">
+                      <div className="w-11 h-11 rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
                         {product.thumbnailUrl ? (
                           <img
                             src={product.thumbnailUrl}
@@ -979,7 +965,7 @@ export default function WholesalerTab({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="text-[var(--dash-success)] font-medium">
-                                {product.cloneCount} cloned
+                                {product.cloneCount} imported
                               </span>
                             </>
                           )}
@@ -990,7 +976,7 @@ export default function WholesalerTab({
                         <DashSwitch
                           checked={product.allowResellerClone}
                           onChange={() => handleToggleProductClone(product)}
-                          ariaLabel={`Allow clone for ${product.name}`}
+                          ariaLabel={`Allow import for ${product.name}`}
                           disabled={
                             store.isSuspended ||
                             Boolean(product.adminUnlistedAt) ||
@@ -1000,40 +986,38 @@ export default function WholesalerTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="flex-1 min-w-0 flex items-center min-h-[42px] rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] px-3 gap-1.5 focus-within:bg-[var(--dash-surface)] focus-within:border-[var(--dash-brand)] focus-within:ring-2 focus-within:ring-[var(--dash-brand)]/15 transition-[background-color,border-color,box-shadow] duration-150">
-                        <span className="text-[12.5px] font-medium text-[var(--dash-ink-tertiary)] shrink-0">
-                          ₦
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          disabled={store.isSuspended || isSaving}
-                          value={draft}
-                          onChange={(e) => {
-                            const cleaned = sanitizePriceInput(e.target.value);
-                            setPriceDrafts((prev) => ({
-                              ...prev,
-                              [product.id]: cleaned,
-                            }));
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleSaveProductPrice(product);
-                            }
-                          }}
-                          placeholder={`Retail (${formatNgn(product.price)})`}
-                          aria-label={`Wholesale price for ${product.name}`}
-                          className="w-full min-w-0 bg-transparent text-[16px] text-[var(--dash-ink)] tabular-nums placeholder:text-[var(--dash-ink-muted)] focus:outline-none py-1.5"
-                        />
-                      </div>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <FloatingLabelInput
+                        id={`wholesale-price-mobile-${product.id}`}
+                        type="text"
+                        inputMode="decimal"
+                        disabled={store.isSuspended || isSaving}
+                        value={draft}
+                        onChange={(e) => {
+                          const cleaned = sanitizePriceInput(e.target.value);
+                          setPriceDrafts((prev) => ({
+                            ...prev,
+                            [product.id]: cleaned,
+                          }));
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveProductPrice(product);
+                          }
+                        }}
+                        placeholder={`Wholesale price (₦) · Retail ${formatNgn(product.price)}`}
+                        aria-label={`Wholesale price for ${product.name}`}
+                        error={rowError}
+                        margin="flex-1 min-w-0"
+                        className="text-base tabular-nums"
+                      />
 
                       <button
                         type="button"
                         disabled={!isDirty || store.isSuspended || isSaving}
                         onClick={() => handleSaveProductPrice(product)}
-                        className={`min-h-[42px] px-3.5 rounded-[10px] text-[12.5px] font-medium shrink-0 transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        className={`h-12 px-4 rounded-lg text-[12.5px] font-medium shrink-0 transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                           isDirty
                             ? "bg-[var(--dash-ink)] text-white hover:bg-[var(--dash-ink-secondary)]"
                             : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
@@ -1049,19 +1033,10 @@ export default function WholesalerTab({
                       </span>
                       {product.adminUnlistedAt && (
                         <span className="text-[var(--dash-danger)] font-medium">
-                          Unlisted by Admin — cannot be cloned
+                          Unlisted by Admin — cannot be imported
                         </span>
                       )}
                     </div>
-
-                    {rowError && (
-                      <p
-                        role="alert"
-                        className="text-[11.5px] font-medium text-[var(--dash-danger)]"
-                      >
-                        {rowError}
-                      </p>
-                    )}
                   </article>
                 );
               })}
@@ -1069,15 +1044,15 @@ export default function WholesalerTab({
 
             {/* Desktop Product Table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse">
+              <table className="w-full min-w-[760px] border-collapse">
                 <thead>
                   <tr className="bg-[var(--dash-surface-subtle)] border-b border-[var(--dash-border)] text-left">
-                    <th className="py-2.5 px-4 dash-overline">Product</th>
-                    <th className="py-2.5 px-4 dash-overline">Retail</th>
-                    <th className="py-2.5 px-4 dash-overline">Stock</th>
-                    <th className="py-2.5 px-4 dash-overline">Wholesale Price</th>
-                    <th className="py-2.5 px-4 text-right dash-overline">
-                      Allow Clone
+                    <th className="py-3 px-4 dash-overline">Product</th>
+                    <th className="py-3 px-4 dash-overline">Retail</th>
+                    <th className="py-3 px-4 dash-overline">Stock</th>
+                    <th className="py-3 px-4 dash-overline">Wholesale Price</th>
+                    <th className="py-3 px-4 text-right dash-overline">
+                      Allow Import
                     </th>
                   </tr>
                 </thead>
@@ -1098,9 +1073,9 @@ export default function WholesalerTab({
                         key={product.id}
                         className="hover:bg-[var(--dash-surface-subtle)]/60 transition-colors duration-150"
                       >
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden shrink-0 flex items-center justify-center">
+                            <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
                               {product.thumbnailUrl ? (
                                 <img
                                   src={product.thumbnailUrl}
@@ -1127,7 +1102,7 @@ export default function WholesalerTab({
                                 )}
                                 {product.cloneCount > 0 && (
                                   <span className="text-[var(--dash-success)] font-medium">
-                                    {product.cloneCount} cloned
+                                    {product.cloneCount} imported
                                   </span>
                                 )}
                                 {product.adminUnlistedAt && (
@@ -1140,11 +1115,11 @@ export default function WholesalerTab({
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 text-[13.5px] font-medium text-[var(--dash-ink)] tabular-nums">
+                        <td className="py-3.5 px-4 text-[13.5px] font-medium text-[var(--dash-ink)] tabular-nums">
                           {formatNgn(product.price)}
                         </td>
 
-                        <td className="py-3 px-4 text-[13px] tabular-nums">
+                        <td className="py-3.5 px-4 text-[13px] tabular-nums">
                           {product.availability ? (
                             <span className="text-[var(--dash-ink-secondary)]">
                               {product.quantity}
@@ -1156,44 +1131,42 @@ export default function WholesalerTab({
                           )}
                         </td>
 
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <div className="w-36 flex items-center h-9 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] px-2.5 gap-1 focus-within:bg-[var(--dash-surface)] focus-within:border-[var(--dash-brand)] focus-within:ring-2 focus-within:ring-[var(--dash-brand)]/15 transition-[background-color,border-color,box-shadow] duration-150">
-                                <span className="text-[12px] text-[var(--dash-ink-tertiary)]">
-                                  ₦
-                                </span>
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  disabled={store.isSuspended || isSaving}
-                                  value={draft}
-                                  onChange={(e) => {
-                                    const cleaned = sanitizePriceInput(
-                                      e.target.value,
-                                    );
-                                    setPriceDrafts((prev) => ({
-                                      ...prev,
-                                      [product.id]: cleaned,
-                                    }));
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      handleSaveProductPrice(product);
-                                    }
-                                  }}
-                                  placeholder={String(product.price)}
-                                  aria-label={`Wholesale price for ${product.name}`}
-                                  className="w-full min-w-0 bg-transparent text-[13.5px] text-[var(--dash-ink)] tabular-nums placeholder:text-[var(--dash-ink-muted)] focus:outline-none"
-                                />
-                              </div>
+                            <div className="flex items-start gap-2">
+                              <FloatingLabelInput
+                                id={`wholesale-price-desktop-${product.id}`}
+                                type="text"
+                                inputMode="decimal"
+                                disabled={store.isSuspended || isSaving}
+                                value={draft}
+                                onChange={(e) => {
+                                  const cleaned = sanitizePriceInput(
+                                    e.target.value,
+                                  );
+                                  setPriceDrafts((prev) => ({
+                                    ...prev,
+                                    [product.id]: cleaned,
+                                  }));
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleSaveProductPrice(product);
+                                  }
+                                }}
+                                placeholder={`Wholesale (₦${product.price})`}
+                                aria-label={`Wholesale price for ${product.name}`}
+                                error={rowError}
+                                margin="w-44"
+                                className="text-sm tabular-nums"
+                              />
 
                               <button
                                 type="button"
                                 disabled={!isDirty || store.isSuspended || isSaving}
                                 onClick={() => handleSaveProductPrice(product)}
-                                className={`h-9 px-3 rounded-[10px] text-[12.5px] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                                className={`h-12 px-3.5 rounded-lg text-[12.5px] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                                   isDirty
                                     ? "bg-[var(--dash-ink)] text-white hover:bg-[var(--dash-ink-secondary)]"
                                     : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]"
@@ -1202,14 +1175,7 @@ export default function WholesalerTab({
                                 {isSaving ? "..." : "Save"}
                               </button>
                             </div>
-                            {rowError ? (
-                              <p
-                                role="alert"
-                                className="text-[11px] font-medium text-[var(--dash-danger)]"
-                              >
-                                {rowError}
-                              </p>
-                            ) : (
+                            {!rowError && (
                               <p
                                 className={`text-[11px] tabular-nums ${
                                   DELTA_TONE_CLASS[delta.tone]
@@ -1221,7 +1187,7 @@ export default function WholesalerTab({
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3.5 px-4 text-right">
                           <div
                             className={`inline-flex items-center justify-end transition-opacity duration-150 ${
                               isSaving ? "opacity-60" : "opacity-100"
@@ -1230,7 +1196,7 @@ export default function WholesalerTab({
                             <DashSwitch
                               checked={product.allowResellerClone}
                               onChange={() => handleToggleProductClone(product)}
-                              ariaLabel={`Allow clone for ${product.name}`}
+                              ariaLabel={`Allow import for ${product.name}`}
                               disabled={
                                 store.isSuspended ||
                                 Boolean(product.adminUnlistedAt) ||
@@ -1250,8 +1216,8 @@ export default function WholesalerTab({
       </section>
 
       {/* 4. Connected Resellers */}
-      <section className="dash-card shadow-none overflow-hidden min-w-0">
-        <div className="p-4 sm:p-5 border-b border-[var(--dash-border)] flex items-center justify-between gap-3 min-w-0">
+      <section className="dash-card !shadow-none overflow-hidden min-w-0">
+        <div className="p-5 sm:p-6 border-b border-[var(--dash-border)] flex items-center justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <h2 className="dash-section-title">Connected Resellers</h2>
             <p className="dash-body-sm mt-0.5">
@@ -1282,10 +1248,10 @@ export default function WholesalerTab({
               return (
                 <article
                   key={reseller.linkId}
-                  className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)]/50 transition-colors duration-150 min-w-0"
+                  className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)]/50 transition-colors duration-150 min-w-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] ring-1 ring-inset ring-black/10 overflow-hidden shrink-0 flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)]">
+                    <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)]">
                       {reseller.resellerStoreLogo ? (
                         <img
                           src={reseller.resellerStoreLogo}
@@ -1312,8 +1278,8 @@ export default function WholesalerTab({
                       <p className="text-[12px] text-[var(--dash-ink-tertiary)] tabular-nums truncate">
                         @{reseller.resellerStoreSlug} · {reseller.clonedCount}{" "}
                         {reseller.clonedCount === 1
-                          ? "cloned item"
-                          : "cloned items"}
+                          ? "imported item"
+                          : "imported items"}
                       </p>
                     </div>
                   </div>
@@ -1387,7 +1353,7 @@ export default function WholesalerTab({
               <span className="font-semibold text-[var(--dash-ink)]">
                 {revokeTarget.resellerStoreName}
               </span>{" "}
-              will no longer receive automatic stock updates or be able to clone new items from your catalog. You can resume access later if needed.
+              will no longer receive automatic stock updates or be able to import new items from your catalog. You can resume access later if needed.
             </>
           ) : null
         }

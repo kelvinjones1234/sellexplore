@@ -1,6 +1,6 @@
 export default function SellerWholesaleLoading() {
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 pt-4 md:pt-7 pb-[calc(32px+env(safe-area-inset-bottom))] space-y-4 md:space-y-5">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 pt-4 md:pt-7 pb-[calc(32px+env(safe-area-inset-bottom))] space-y-5 md:space-y-6">
       {/* Header + Segmented Pill Skeleton */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-2 min-w-0">
@@ -15,11 +15,11 @@ export default function SellerWholesaleLoading() {
       </div>
 
       {/* 4-Card KPI Strip Skeleton */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-3"
+            className="dash-card !shadow-none p-4 sm:p-5 flex flex-col justify-between gap-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="h-3 w-20 rounded-full bg-[var(--dash-surface-inset)] animate-pulse motion-reduce:animate-none" />
@@ -34,8 +34,8 @@ export default function SellerWholesaleLoading() {
       </div>
 
       {/* Unified Channel 2-Pane Skeleton */}
-      <div className="dash-card shadow-none overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--dash-border)] flex items-center justify-between gap-3">
+      <div className="dash-card !shadow-none overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[var(--dash-border)] flex items-center justify-between gap-3">
           <div className="space-y-2 flex-1 min-w-0">
             <div className="h-5 w-48 rounded-full bg-[var(--dash-surface-inset)] animate-pulse motion-reduce:animate-none" />
             <div className="h-3.5 w-80 max-w-full rounded-full bg-[var(--dash-surface-subtle)] animate-pulse motion-reduce:animate-none" />
@@ -66,8 +66,8 @@ export default function SellerWholesaleLoading() {
       </div>
 
       {/* Pricing Ledger Skeleton: Mobile Rows + Desktop Table */}
-      <div className="dash-card shadow-none overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--dash-border)] space-y-3">
+      <div className="dash-card !shadow-none overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[var(--dash-border)] space-y-4">
           <div className="space-y-2">
             <div className="h-5 w-48 rounded-full bg-[var(--dash-surface-inset)] animate-pulse motion-reduce:animate-none" />
             <div className="h-3.5 w-72 max-w-full rounded-full bg-[var(--dash-surface-subtle)] animate-pulse motion-reduce:animate-none" />

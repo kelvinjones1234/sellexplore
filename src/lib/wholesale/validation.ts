@@ -81,7 +81,7 @@ export function validateCloneEligibility(
     return {
       eligible: false,
       code: "SELF_CLONE_NOT_ALLOWED",
-      reason: "You cannot clone products from your own store.",
+      reason: "You cannot import products from your own store.",
     };
   }
 
@@ -151,7 +151,7 @@ export function validateCloneEligibility(
       return {
         eligible: false,
         code: "DAISY_CHAIN_NOT_ALLOWED",
-        reason: "Cloned products cannot be re-cloned by another store.",
+        reason: "Imported products cannot be re-imported by another store.",
       };
     }
 
@@ -159,7 +159,7 @@ export function validateCloneEligibility(
       return {
         eligible: false,
         code: "PRODUCT_UNLISTED",
-        reason: "Unlisted products cannot be cloned.",
+        reason: "Unlisted products cannot be imported.",
       };
     }
 
@@ -167,7 +167,7 @@ export function validateCloneEligibility(
       return {
         eligible: false,
         code: "PRODUCT_CLONE_DISABLED",
-        reason: "This product is not open for reseller cloning.",
+        reason: "This product is not open for wholesale import.",
       };
     }
   }

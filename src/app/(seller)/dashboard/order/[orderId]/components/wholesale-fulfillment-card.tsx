@@ -44,7 +44,7 @@ export default function WholesaleFulfillmentCard({
             </h2>
           </div>
           <p className="text-[12px] text-[#787574] leading-[1.4]">
-            Order cloned items straight from your supplier. Retail prices and profit are never shared.
+            Order imported items straight from your supplier. Retail prices and profit are never shared.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export default function WholesaleFulfillmentCard({
                 </div>
               </div>
 
-              {/* Ordered Cloned Items */}
+              {/* Ordered Imported Items */}
               <div className="rounded-[12px] bg-white border border-[#ebebeb] divide-y divide-[#ebebeb]">
                 {group.items.map((item) => (
                   <div

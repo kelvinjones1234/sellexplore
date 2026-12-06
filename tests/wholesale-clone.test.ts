@@ -47,6 +47,7 @@ import {
   type SyncServiceDbClient,
 } from "@/src/lib/wholesale/sync.service";
 import {
+  buildClonePageUrl,
   buildWholesalerCatalogShareMessage,
   formatRelativeSyncTime,
 } from "@/src/lib/wholesale/format";
@@ -2172,18 +2173,25 @@ describe("wholesale format helpers", () => {
   });
 
   it("builds WhatsApp catalog share messages with optional invite code and note", () => {
+    const pickUrl = buildClonePageUrl("lagos-silk-hub", {
+      mode: "pick",
+      productIds: ["p1"],
+      code: "VIP",
+    });
+    assert.ok(pickUrl.startsWith("/wholesale/lagos-silk-hub?"));
+
     const basic = buildWholesalerCatalogShareMessage({
       storeName: "Lagos Silk Hub",
-      cloneUrl: "https://sellexplore.shop/clone/lagos-silk-hub",
+      cloneUrl: "https://sellexplore.shop/wholesale/lagos-silk-hub",
     });
-    assert.match(basic, /Clone Lagos Silk Hub's wholesale catalog/);
+    assert.match(basic, /Import Lagos Silk Hub's wholesale catalog/);
     assert.match(basic, /60 seconds/);
-    assert.match(basic, /https:\/\/sellexplore\.shop\/clone\/lagos-silk-hub/);
+    assert.match(basic, /https:\/\/sellexplore\.shop\/wholesale\/lagos-silk-hub/);
     assert.doesNotMatch(basic, /Invite code:/);
 
     const withExtras = buildWholesalerCatalogShareMessage({
       storeName: "Lagos Silk Hub",
-      cloneUrl: "https://sellexplore.shop/clone/lagos-silk-hub",
+      cloneUrl: "https://sellexplore.shop/wholesale/lagos-silk-hub",
       wholesaleCode: "VIP2026",
       wholesaleNote: "Min 3 pieces. Dispatch before 3pm.",
     });

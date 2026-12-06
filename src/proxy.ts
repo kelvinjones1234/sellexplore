@@ -17,6 +17,7 @@ const APEX_ONLY_PREFIXES = [
   "/signin",
   "/signup",
   "/password-recovery",
+  "/wholesale",
   "/clone",
 ];
 

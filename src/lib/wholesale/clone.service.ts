@@ -512,7 +512,7 @@ export async function executeCatalogCloneForReseller(
   if (requestedProductIds !== null && requestedProductIds.length === 0) {
     return {
       success: false,
-      error: "Select at least one product to clone.",
+      error: "Select at least one product to import.",
       code: "NO_ELIGIBLE_PRODUCTS",
     };
   }
@@ -585,7 +585,7 @@ export async function executeCatalogCloneForReseller(
   if (eligibleSourceProducts.length === 0) {
     return {
       success: false,
-      error: "No eligible wholesale products were found to clone.",
+      error: "No eligible wholesale products were found to import.",
       code: "NO_ELIGIBLE_PRODUCTS",
     };
   }
@@ -637,7 +637,7 @@ export async function executeCatalogCloneForReseller(
   ) {
     return {
       success: false,
-      error: `Free plan allows up to ${access.maxClonedProducts} cloned products. Upgrade to Grow or Pro for unlimited wholesale cloning.`,
+      error: `Free plan allows up to ${access.maxClonedProducts} imported products. Upgrade to Grow or Pro for unlimited wholesale imports.`,
       code: "FREE_CLONE_LIMIT_REACHED",
       requiresUpgrade: true,
       upgradeUrl: WHOLESALE_UPGRADE_URL,
@@ -914,7 +914,7 @@ export async function cloneWholesaleCatalog(
   if (!rl.allowed) {
     return {
       success: false,
-      error: "Too many clone attempts. Please wait a moment and try again.",
+      error: "Too many import attempts. Please wait a moment and try again.",
       code: "RATE_LIMITED",
       retryAfterSeconds: rl.retryAfterSeconds,
     };

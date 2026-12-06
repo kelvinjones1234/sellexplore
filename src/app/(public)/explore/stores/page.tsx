@@ -1,8 +1,22 @@
-import { getAllStoresAction } from "@/src/actions/explore.actions";
+import {
+  getAllStoresAction,
+  type AllStoresData,
+} from "@/src/actions/explore.actions";
 import StoreDirectoryPage from "./components/store-directory-page";
 
+export const dynamic = "force-dynamic";
+
 export default async function StoresPage() {
-  const data = await getAllStoresAction();
+  let data: AllStoresData = {
+    totalStores: 0,
+    stores: [],
+  };
+
+  try {
+    data = await getAllStoresAction();
+  } catch {
+    // Render empty/safe state if DB is temporarily unreachable
+  }
 
   return (
     <StoreDirectoryPage

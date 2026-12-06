@@ -8,6 +8,7 @@ import { getAuthStoreId } from "@/src/lib/auth";
 import { signScopedToken } from "@/src/lib/auth/tokens";
 import { errorMessage } from "@/src/lib/error-message";
 import { buildOrderPaymentUrl } from "@/src/lib/site";
+import { resolveWholesaleBasePrice } from "@/src/lib/wholesale/pricing";
 import {
   abandonStaleOrders,
   markOrderRefunded,
@@ -191,7 +192,28 @@ export async function getOrderByIdAction(orderId: string) {
         coupon: true,
         items: {
           include: {
-            product: { include: { images: true } },
+            product: {
+              include: {
+                images: true,
+                sourceProduct: {
+                  select: {
+                    id: true,
+                    name: true,
+                    price: true,
+                    wholesalePrice: true,
+                  },
+                },
+                sourceStore: {
+                  select: {
+                    id: true,
+                    store_name: true,
+                    slug: true,
+                    phone: true,
+                    socialLinks: true,
+                  },
+                },
+              },
+            },
           },
         },
         invoice: { select: { id: true, number: true, status: true } },
@@ -215,6 +237,101 @@ export async function getOrderByIdAction(orderId: string) {
           signScopedToken("order-pay", order.id),
         )
       : null;
+
+    const wholesaleGroupMap = new Map<
+      string,
+      {
+        sourceStoreId: string;
+        wholesalerStoreName: string;
+        wholesalerStoreSlug: string;
+        wholesalerPhone: string;
+        items: Array<{
+          orderItemId: string;
+          productName: string;
+          sourceProductTitle: string;
+          variant: string | null;
+          quantity: number;
+          wholesaleUnitCost: number;
+          retailUnitPrice: number;
+          wholesaleLineTotal: number;
+          retailLineTotal: number;
+        }>;
+        wholesaleSubtotal: number;
+        retailSubtotal: number;
+        estimatedProfit: number;
+      }
+    >();
+
+    for (const item of order.items) {
+      if (
+        item.product.sourceProductId == null ||
+        item.product.sourceStoreId == null ||
+        !item.product.sourceStore
+      ) {
+        continue;
+      }
+
+      const sourceStore = item.product.sourceStore;
+      const socialLinks =
+        sourceStore.socialLinks &&
+        typeof sourceStore.socialLinks === "object" &&
+        !Array.isArray(sourceStore.socialLinks)
+          ? (sourceStore.socialLinks as Record<string, unknown>)
+          : null;
+      const whatsappSocial =
+        typeof socialLinks?.whatsapp === "string"
+          ? socialLinks.whatsapp.trim()
+          : "";
+      const wholesalerPhone = whatsappSocial || sourceStore.phone || "";
+
+      const wholesaleUnitCost = item.product.sourceProduct
+        ? resolveWholesaleBasePrice(
+            item.product.sourceProduct.price,
+            item.product.sourceProduct.wholesalePrice,
+          )
+        : resolveWholesaleBasePrice(
+            item.product.price,
+            item.product.wholesalePrice,
+          );
+      const retailUnitPrice = item.discountPrice
+        ? Number(item.discountPrice)
+        : Number(item.price);
+      const wholesaleLineTotal = wholesaleUnitCost * item.quantity;
+      const retailLineTotal = retailUnitPrice * item.quantity;
+
+      const existing = wholesaleGroupMap.get(sourceStore.id);
+      const entry = {
+        orderItemId: item.id,
+        productName: item.product.name,
+        sourceProductTitle:
+          item.product.sourceProduct?.name ?? item.product.name,
+        variant: item.option,
+        quantity: item.quantity,
+        wholesaleUnitCost,
+        retailUnitPrice,
+        wholesaleLineTotal,
+        retailLineTotal,
+      };
+
+      if (existing) {
+        existing.items.push(entry);
+        existing.wholesaleSubtotal += wholesaleLineTotal;
+        existing.retailSubtotal += retailLineTotal;
+        existing.estimatedProfit =
+          existing.retailSubtotal - existing.wholesaleSubtotal;
+      } else {
+        wholesaleGroupMap.set(sourceStore.id, {
+          sourceStoreId: sourceStore.id,
+          wholesalerStoreName: sourceStore.store_name,
+          wholesalerStoreSlug: sourceStore.slug,
+          wholesalerPhone,
+          items: [entry],
+          wholesaleSubtotal: wholesaleLineTotal,
+          retailSubtotal: retailLineTotal,
+          estimatedProfit: retailLineTotal - wholesaleLineTotal,
+        });
+      }
+    }
 
     return {
       id: order.id,
@@ -278,6 +395,7 @@ export async function getOrderByIdAction(orderId: string) {
           images: item.product.images.map((img) => img.url),
         },
       })),
+      wholesaleGroups: Array.from(wholesaleGroupMap.values()),
     };
   } catch (error) {
     console.error("getOrderById", error);

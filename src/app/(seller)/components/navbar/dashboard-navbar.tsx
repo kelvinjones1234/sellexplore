@@ -18,6 +18,7 @@ const ROUTE_TITLES: Array<{ match: (pathname: string) => boolean; title: string 
   { match: (p) => p.startsWith("/dashboard/overview"), title: "Overview" },
   { match: (p) => p.startsWith("/dashboard/product/add-product"), title: "Add Product" },
   { match: (p) => p.startsWith("/dashboard/product"), title: "Products" },
+  { match: (p) => p.startsWith("/dashboard/wholesale"), title: "Wholesale" },
   { match: (p) => p.startsWith("/dashboard/order/invoices"), title: "Invoices" },
   { match: (p) => p.startsWith("/dashboard/order/cart"), title: "Cart" },
   { match: (p) => p.startsWith("/dashboard/order/customers"), title: "Customers" },

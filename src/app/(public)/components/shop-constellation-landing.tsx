@@ -598,7 +598,7 @@ export default function ShopConstellationLanding({
               <div className="relative">
                 <div
                   ref={storeRailRef}
-                  className="flex overflow-x-auto gap-3 pb-4 no-scrollbar snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0"
+                  className="flex overflow-x-auto gap-3 pb-4 no-scrollbar snap-x snap-mandatory -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0"
                 >
                   {visibleStores.map((store) => {
                     const nicheName = splitNiche(store.niche).name;
@@ -906,7 +906,7 @@ export default function ShopConstellationLanding({
                           <Icon className={`w-10 h-10 ${colorClass}`} />
                         </div>
                       )}
-                      <span className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm px-3 py-2 rounded-[12px] text-[14px] font-semibold tracking-[-0.014em] leading-none text-black">
+                      <span className="absolute bottom-3 left-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-2 rounded-[12px] text-[13px] md:text-[14px] font-semibold tracking-[-0.014em] leading-none text-black truncate">
                         {name}
                       </span>
                     </Link>

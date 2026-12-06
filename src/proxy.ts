@@ -7,6 +7,7 @@ import {
 } from "@/src/lib/auth/config";
 import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
 import { isAdminRole } from "@/src/lib/auth/roles";
+import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
 import { isReservedSlug } from "@/src/lib/slugs";
 
 const APEX_ONLY_PREFIXES = [
@@ -16,6 +17,7 @@ const APEX_ONLY_PREFIXES = [
   "/signin",
   "/signup",
   "/password-recovery",
+  "/clone",
 ];
 
 function isAdminPagePath(pathname: string): boolean {
@@ -295,7 +297,11 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/onboarding", req.url));
   }
   if (url.pathname.startsWith("/onboarding") && hasStore) {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+    const safeCallback = sanitizeCallbackUrl(
+      url.searchParams.get("callbackUrl"),
+      "/dashboard",
+    );
+    return NextResponse.redirect(new URL(safeCallback, req.url));
   }
 
   return withHeaders();

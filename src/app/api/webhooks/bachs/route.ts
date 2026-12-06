@@ -32,6 +32,7 @@ import {
   markOrderRefundedInTx,
   updateOrderDisputeInTx,
 } from "@/src/lib/orders/order.service";
+import { scheduleWholesaleOrderStockSync } from "@/src/lib/wholesale/sync-scheduler";
 
 export const dynamic = "force-dynamic";
 
@@ -191,7 +192,11 @@ export async function POST(req: NextRequest) {
 
   let paidOrderIdToNotify: string | null = null;
   let statusSyncOrderId: string | null = null;
-  type StockInvalidation = { storeId: string; productSlugs: string[] } | null;
+  type StockInvalidation = {
+    storeId: string;
+    productSlugs: string[];
+    productIds: string[];
+  } | null;
   let committedStockInvalidation: StockInvalidation = null;
   let committedAnalyticsStoreId: string | null = null;
 
@@ -273,6 +278,7 @@ export async function POST(req: NextRequest) {
               stockInvalidation = {
                 storeId: failRes.storeId,
                 productSlugs: failRes.productSlugs,
+                productIds: failRes.productIds,
               };
             }
             statusSyncOrderId = order.id;
@@ -296,6 +302,7 @@ export async function POST(req: NextRequest) {
             stockInvalidation = {
               storeId: confirmed.storeId,
               productSlugs: confirmed.productSlugs,
+              productIds: confirmed.productIds,
             };
           }
           if (confirmed.success && !confirmed.alreadyPaid) {
@@ -319,6 +326,7 @@ export async function POST(req: NextRequest) {
             stockInvalidation = {
               storeId: failRes.storeId,
               productSlugs: failRes.productSlugs,
+              productIds: failRes.productIds,
             };
           }
           statusSyncOrderId = order.id;
@@ -369,6 +377,7 @@ export async function POST(req: NextRequest) {
             stockInvalidation = {
               storeId: refundRes.storeId,
               productSlugs: refundRes.productSlugs,
+              productIds: refundRes.productIds,
             };
           }
           statusSyncOrderId = order.id;
@@ -392,6 +401,7 @@ export async function POST(req: NextRequest) {
             stockInvalidation = {
               storeId: disputeRes.storeId,
               productSlugs: disputeRes.productSlugs,
+              productIds: disputeRes.productIds,
             };
           }
           statusSyncOrderId = order.id;
@@ -508,6 +518,12 @@ export async function POST(req: NextRequest) {
       productSlugs: committedStockInvalidation.productSlugs,
       source: "route",
     });
+    if (committedStockInvalidation.productIds.length > 0) {
+      scheduleWholesaleOrderStockSync(
+        committedStockInvalidation.storeId,
+        committedStockInvalidation.productIds,
+      );
+    }
   }
   if (committedAnalyticsStoreId) {
     invalidateVendorAnalytics(committedAnalyticsStoreId, { source: "route" });

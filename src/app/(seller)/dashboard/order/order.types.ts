@@ -52,6 +52,29 @@ export interface OrderDetailItem {
   };
 }
 
+export interface OrderWholesaleFulfillmentItem {
+  orderItemId: string;
+  productName: string;
+  sourceProductTitle: string;
+  variant: string | null;
+  quantity: number;
+  wholesaleUnitCost: number;
+  retailUnitPrice: number;
+  wholesaleLineTotal: number;
+  retailLineTotal: number;
+}
+
+export interface OrderWholesaleFulfillmentGroup {
+  sourceStoreId: string;
+  wholesalerStoreName: string;
+  wholesalerStoreSlug: string;
+  wholesalerPhone: string;
+  items: OrderWholesaleFulfillmentItem[];
+  wholesaleSubtotal: number;
+  retailSubtotal: number;
+  estimatedProfit: number;
+}
+
 export interface OrderDetail extends OrderListItem {
   currency: string;
   paymentProvider: string | null;
@@ -63,6 +86,7 @@ export interface OrderDetail extends OrderListItem {
   storeName: string;
   coupon: { id: string; code: string } | null;
   items: OrderDetailItem[];
+  wholesaleGroups?: OrderWholesaleFulfillmentGroup[];
 }
 
 export interface Customer {

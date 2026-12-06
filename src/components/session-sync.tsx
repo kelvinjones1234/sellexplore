@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { TOKEN_REVALIDATE_MS } from "@/src/lib/auth/constants";
+import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
 
 interface SessionSyncProps {
   /**
@@ -11,9 +12,13 @@ interface SessionSyncProps {
    * already advanced ahead of the cookie) and redirects to this route.
    */
   syncAndRedirectTo?: string;
+  respectCallbackUrl?: boolean;
 }
 
-export default function SessionSync({ syncAndRedirectTo }: SessionSyncProps) {
+export default function SessionSync({
+  syncAndRedirectTo,
+  respectCallbackUrl = false,
+}: SessionSyncProps) {
   const router = useRouter();
   const { status, update } = useSession();
   const didRedirectSyncRef = useRef(false);
@@ -30,8 +35,15 @@ export default function SessionSync({ syncAndRedirectTo }: SessionSyncProps) {
         await update();
       } finally {
         if (!cancelled) {
+          const target =
+            respectCallbackUrl && typeof window !== "undefined"
+              ? sanitizeCallbackUrl(
+                  new URLSearchParams(window.location.search).get("callbackUrl"),
+                  syncAndRedirectTo,
+                )
+              : syncAndRedirectTo;
           router.refresh();
-          router.replace(syncAndRedirectTo);
+          router.replace(target);
         }
       }
     })();
@@ -39,7 +51,7 @@ export default function SessionSync({ syncAndRedirectTo }: SessionSyncProps) {
     return () => {
       cancelled = true;
     };
-  }, [syncAndRedirectTo, update, router]);
+  }, [syncAndRedirectTo, respectCallbackUrl, update, router]);
 
   useEffect(() => {
     if (syncAndRedirectTo) return;

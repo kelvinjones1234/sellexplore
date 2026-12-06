@@ -45,6 +45,17 @@ enum StoreThemeStatus {
   ARCHIVED
 }
 
+enum WholesaleMarkupType {
+  FIXED
+  PERCENT
+}
+
+enum WholesaleLinkStatus {
+  ACTIVE
+  PAUSED
+  REVOKED
+}
+
 model User {
   id       String @id @default(uuid())
   name     String
@@ -145,6 +156,11 @@ model Store {
   planExpiresAt DateTime?       @map("plan_expires_at")
   planUpdatedAt DateTime?       @map("plan_updated_at")
 
+  // ─── WHOLESALE CATALOG CLONE ───
+  isWholesaleSource Boolean @default(false) @map("is_wholesale_source")
+  wholesaleCode     String? @map("wholesale_code")
+  wholesaleNote     String? @map("wholesale_note")
+
   ownerId String @unique
   owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
@@ -177,9 +193,12 @@ model Store {
   setupProgress        StoreSetupProgress?
   productSlugHistory   ProductSlugHistory[]
   adPoolParticipations AdPoolParticipant[]
-  analyticsEvents      StoreAnalyticsEvent[]
-  dailyMetrics         StoreDailyMetric[]
-  productDailyMetrics  StoreProductDailyMetric[]
+  analyticsEvents          StoreAnalyticsEvent[]
+  dailyMetrics             StoreDailyMetric[]
+  productDailyMetrics      StoreProductDailyMetric[]
+  wholesaleLinksAsSource   WholesaleResellerLink[]   @relation("WholesaleSourceStore")
+  wholesaleLinksAsReseller WholesaleResellerLink[]   @relation("WholesaleResellerStore")
+  sourcedProducts          Product[]                 @relation("ProductSourceStore")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -490,6 +509,20 @@ model Product {
   price         Decimal  @db.Decimal(10, 2)
   discountPrice Decimal? @db.Decimal(10, 2)
 
+  // ─── WHOLESALE CATALOG CLONE & SYNC ───
+  allowResellerClone  Boolean              @default(true) @map("allow_reseller_clone")
+  wholesalePrice      Decimal?             @map("wholesale_price") @db.Decimal(10, 2)
+  sourceProductId     String?              @map("source_product_id")
+  sourceProduct       Product?             @relation("ProductCloneSource", fields: [sourceProductId], references: [id], onDelete: SetNull)
+  clonedProducts      Product[]            @relation("ProductCloneSource")
+  sourceStoreId       String?              @map("source_store_id")
+  sourceStore         Store?               @relation("ProductSourceStore", fields: [sourceStoreId], references: [id], onDelete: SetNull)
+  syncStock           Boolean              @default(true) @map("sync_stock")
+  syncPrice           Boolean              @default(false) @map("sync_price")
+  markupTypeOverride  WholesaleMarkupType? @map("markup_type_override")
+  markupValueOverride Decimal?             @map("markup_value_override") @db.Decimal(10, 2)
+  lastSyncedAt        DateTime?            @map("last_synced_at")
+
   quantity Int
 
   availability Boolean @default(true)
@@ -542,6 +575,8 @@ model Product {
   @@index([adminUnlistedAt, availability, createdAt(sort: Desc)])
   @@index([isFeatured, featuredUntil, featuredOrder])
   @@index([adminFeatured, availability, createdAt(sort: Desc)])
+  @@index([sourceProductId])
+  @@index([storeId, sourceStoreId])
   @@unique([storeId, slug])
   @@map("products")
 }
@@ -1089,4 +1124,27 @@ model StoreProductDailyMetric {
   @@index([storeId, date])
   @@index([productId, date])
   @@map("store_product_daily_metrics")
+}
+
+// ─── WHOLESALE RESELLER LINKS ───
+model WholesaleResellerLink {
+  id                String              @id @default(cuid())
+  wholesalerStoreId String              @map("wholesaler_store_id")
+  wholesalerStore   Store               @relation("WholesaleSourceStore", fields: [wholesalerStoreId], references: [id], onDelete: Cascade)
+  resellerStoreId   String              @map("reseller_store_id")
+  resellerStore     Store               @relation("WholesaleResellerStore", fields: [resellerStoreId], references: [id], onDelete: Cascade)
+  markupType        WholesaleMarkupType @default(FIXED) @map("markup_type")
+  markupValue       Decimal             @default(0) @map("markup_value") @db.Decimal(10, 2)
+  roundTo           Int                 @default(0) @map("round_to")
+  autoSyncStock     Boolean             @default(true) @map("auto_sync_stock")
+  autoSyncPrice     Boolean             @default(false) @map("auto_sync_price")
+  status            WholesaleLinkStatus @default(ACTIVE)
+  lastSyncedAt      DateTime?           @map("last_synced_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  @@unique([wholesalerStoreId, resellerStoreId])
+  @@index([wholesalerStoreId, status])
+  @@index([resellerStoreId, status])
+  @@map("wholesale_reseller_links")
 }

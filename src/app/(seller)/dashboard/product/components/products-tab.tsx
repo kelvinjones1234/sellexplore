@@ -56,8 +56,8 @@ function getStockStatus(product: Product) {
     return {
       label: "Unlisted by Admin",
       badgeClass:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]",
-      dotClass: "bg-[var(--dash-danger)]",
+        "bg-[#fef2f2] text-[#c83232] border border-[#f5c2c2]",
+      dotClass: "bg-[#c83232]",
     };
   }
   const qty = Number(product.quantity);
@@ -65,31 +65,56 @@ function getStockStatus(product: Product) {
     return {
       label: "Unavailable",
       badgeClass:
-        "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]",
-      dotClass: "bg-[var(--dash-ink-muted)]",
+        "bg-[#f2f4f5] text-[#787574] border border-[#d1d5db]",
+      dotClass: "bg-[#787574]",
     };
   }
   if (qty <= 0) {
     return {
       label: "Out of stock",
       badgeClass:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20",
-      dotClass: "bg-[var(--dash-danger)]",
+        "bg-[#fef2f2] text-[#c83232] border border-[#f5c2c2]",
+      dotClass: "bg-[#c83232]",
     };
   }
   if (qty <= 5) {
     return {
       label: "Low stock",
       badgeClass:
-        "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-warning)]/20",
-      dotClass: "bg-[var(--dash-warning)]",
+        "bg-[#fef7ec] text-[#a16207] border border-[#f2d4a7]",
+      dotClass: "bg-[#a16207]",
     };
   }
   return {
     label: "Available",
     badgeClass:
-      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]",
-    dotClass: "bg-[var(--dash-success)]",
+      "bg-[#eef8f3] text-[#16794f] border border-[#c3dfd2]",
+    dotClass: "bg-[#16794f]",
+  };
+}
+
+function getWholesaleSyncBadge(product: Product): {
+  label: string;
+  badgeClass: string;
+} | null {
+  if (!product.wholesaleSyncState) {
+    return null;
+  }
+  if (product.wholesaleSyncState === "source_out_of_stock") {
+    return {
+      label: "Source Out of Stock",
+      badgeClass: "bg-[#fef2f2] text-[#c83232] border border-[#f5c2c2]",
+    };
+  }
+  if (product.wholesaleSyncState === "synced") {
+    return {
+      label: "Synced",
+      badgeClass: "bg-[#eef8f3] text-[#16794f] border border-[#c3dfd2]",
+    };
+  }
+  return {
+    label: "Manual",
+    badgeClass: "bg-[#f2f4f5] text-[#332f2d] border border-[#d1d5db]",
   };
 }
 
@@ -304,6 +329,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
           : products.map((product) => {
               const thumbnail = getThumbnail(product.images);
               const status = getStockStatus(product);
+              const wholesaleBadge = getWholesaleSyncBadge(product);
               const optionCount = countOptions(product.options);
               const hasDiscount =
                 product.discountPrice != null &&
@@ -371,7 +397,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 mt-1 text-[11.5px] text-[var(--dash-ink-tertiary)] tabular-nums flex-wrap">
+                      <div className="flex items-center gap-2 mt-1 text-[11.5px] text-[var(--dash-ink-tertiary)] tabular-nums flex-wrap min-w-0">
                         <span className="inline-flex items-center gap-1">
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`}
@@ -385,6 +411,18 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                             <span aria-hidden="true">·</span>
                             <span>{optionCount} opts</span>
                           </>
+                        )}
+                        {wholesaleBadge && (
+                          <span
+                            title={
+                              product.sourceStoreName
+                                ? `Supplier: ${product.sourceStoreName}`
+                                : undefined
+                            }
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-medium max-w-full truncate ${wholesaleBadge.badgeClass}`}
+                          >
+                            {wholesaleBadge.label}
+                          </span>
                         )}
                       </div>
                       {product.adminUnlistedAt && product.adminUnlistedReason && (
@@ -442,6 +480,7 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
               {products.map((product) => {
                 const thumbnail = getThumbnail(product.images);
                 const status = getStockStatus(product);
+                const wholesaleBadge = getWholesaleSyncBadge(product);
                 const optionCount = countOptions(product.options);
                 const hasDiscount =
                   product.discountPrice != null &&
@@ -514,15 +553,29 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                     </td>
 
                     <td className="px-4 py-3.5">
-                      <span
-                        title={product.adminUnlistedReason || undefined}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${status.badgeClass}`}
-                      >
+                      <div className="flex flex-col items-start gap-1">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`}
-                        />
-                        {status.label}
-                      </span>
+                          title={product.adminUnlistedReason || undefined}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${status.badgeClass}`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`}
+                          />
+                          {status.label}
+                        </span>
+                        {wholesaleBadge && (
+                          <span
+                            title={
+                              product.sourceStoreName
+                                ? `Supplier: ${product.sourceStoreName}`
+                                : undefined
+                            }
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${wholesaleBadge.badgeClass}`}
+                          >
+                            {wholesaleBadge.label}
+                          </span>
+                        )}
+                      </div>
                       {product.adminUnlistedAt && product.adminUnlistedReason && (
                         <p className="text-[11px] text-[var(--dash-danger)] truncate max-w-[180px] mt-1">
                           {product.adminUnlistedReason}

@@ -16,6 +16,7 @@ import {
   buildWhatsAppOrderPaymentMessage,
   buildWhatsAppShareUrl,
 } from "@/src/lib/whatsapp";
+import WholesaleFulfillmentCard from "./wholesale-fulfillment-card";
 
 // --- Helpers ---
 
@@ -477,6 +478,13 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
                 </div>
               </div>
 
+              <WholesaleFulfillmentCard
+                groups={order.wholesaleGroups ?? []}
+                resellerStoreName={order.storeName}
+                orderReference={orderRef}
+                currency={order.currency || "NGN"}
+              />
+
               {order.orderNotes && (
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--color-heading)] mb-2 flex items-center gap-1.5">
@@ -628,7 +636,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
       {/* Sticky action footer */}
       {needsAction && (
         <div
-          className="fixed bottom-0 inset-x-0 z-20 bg-[var(--color-bg-primary)]/95 backdrop-blur border-t border-[var(--color-border-default)]"
+          className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-[var(--color-border-default)]"
           style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 flex flex-col sm:flex-row items-center gap-3">
@@ -640,7 +648,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
               <button
                 onClick={() => updateOrderStatus("cancelled")}
                 disabled={actionLoading !== null}
-                className="flex-1 sm:flex-none h-11 px-4 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 active:scale-[0.98] transition-all disabled:opacity-60"
+                className="flex-1 sm:flex-none h-11 px-4 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 active:scale-[0.98] transition-[background-color,transform] duration-150 disabled:opacity-60"
               >
                 {actionLoading === "cancel" ? (
                   "Cancelling..."
@@ -654,7 +662,7 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
               <button
                 onClick={() => updateOrderStatus("fulfilled")}
                 disabled={actionLoading !== null}
-                className="flex-1 sm:flex-none h-11 px-5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all disabled:opacity-60"
+                className="flex-1 sm:flex-none h-11 px-5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-[background-color,transform] duration-150 disabled:opacity-60"
               >
                 {actionLoading === "fulfill" ? (
                   "Updating..."

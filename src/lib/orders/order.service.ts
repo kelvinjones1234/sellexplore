@@ -25,6 +25,7 @@ import {
 } from "@/src/lib/cache/invalidate";
 import { nextInvoiceNumber } from "@/src/lib/invoices/invoice-number";
 import { syncInvoiceForOrderStatus } from "@/src/lib/invoices/invoice.service";
+import { scheduleWholesaleOrderStockSync } from "@/src/lib/wholesale/sync-scheduler";
 import type { Prisma } from "@prisma/client";
 
 // ----------------------------------------------------------------------
@@ -98,6 +99,7 @@ export interface StockMutationInfo {
   stockChanged: boolean;
   storeId: string;
   productSlugs: string[];
+  productIds: string[];
 }
 
 export async function releaseOrderStock(
@@ -123,7 +125,12 @@ export async function releaseOrderStock(
   });
   if (!order) throw new Error("Order not found.");
   if (order.stockDeductedAt === null || order.stockRestoredAt !== null) {
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
 
   const claimed = await tx.order.updateMany({
@@ -136,15 +143,22 @@ export async function releaseOrderStock(
     data: { stockRestoredAt: new Date() },
   });
   if (claimed.count === 0) {
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
 
   const productSlugs = new Set<string>();
+  const productIds = new Set<string>();
   for (const item of order.items) {
     await tx.product.updateMany({
       where: { id: item.productId, storeId: order.storeId },
       data: { quantity: { increment: item.quantity } },
     });
+    productIds.add(item.productId);
     if (item.product?.slug) {
       productSlugs.add(item.product.slug);
     }
@@ -161,6 +175,7 @@ export async function releaseOrderStock(
     stockChanged: true,
     storeId: order.storeId,
     productSlugs: [...productSlugs],
+    productIds: [...productIds],
   };
 }
 
@@ -199,6 +214,7 @@ export async function transitionOrderStatus(
           stockChanged: false,
           storeId: order.storeId,
           productSlugs: [] as string[],
+          productIds: [] as string[],
         },
       };
     }
@@ -227,6 +243,7 @@ export async function transitionOrderStatus(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
     // Cancelling/abandoning returns any deducted stock (and coupon use).
     if (to === "cancelled" || to === "abandoned") {
@@ -252,6 +269,7 @@ export async function transitionOrderStatus(
       productSlugs: stockInfo.productSlugs,
       source: options?.source ?? "action",
     });
+    scheduleWholesaleOrderStockSync(stockInfo.storeId, stockInfo.productIds);
   }
   invalidateVendorAnalytics(stockInfo.storeId, {
     source: options?.source ?? "action",
@@ -291,6 +309,7 @@ export async function confirmPaymentSuccessInTx(
   stockChanged: boolean;
   storeId: string;
   productSlugs: string[];
+  productIds: string[];
 }> {
   const order = await tx.order.findUnique({
     where: { id: input.orderId },
@@ -328,6 +347,7 @@ export async function confirmPaymentSuccessInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
   if (order.paymentStatus === "refunded") {
@@ -337,6 +357,7 @@ export async function confirmPaymentSuccessInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
 
@@ -375,10 +396,12 @@ export async function confirmPaymentSuccessInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
 
   const productSlugs = new Set<string>();
+  const productIds = new Set<string>();
   if (needsStockDeduction) {
     for (const item of order.items) {
       await tx.product.updateMany({
@@ -389,6 +412,7 @@ export async function confirmPaymentSuccessInTx(
         },
         data: { quantity: { decrement: item.quantity } },
       });
+      productIds.add(item.productId);
       if (item.product?.slug) {
         productSlugs.add(item.product.slug);
       }
@@ -458,6 +482,7 @@ export async function confirmPaymentSuccessInTx(
     stockChanged: needsStockDeduction,
     storeId: order.storeId,
     productSlugs: [...productSlugs],
+    productIds: [...productIds],
   };
 }
 
@@ -472,6 +497,7 @@ export async function confirmPaymentSuccess(
       productSlugs: res.productSlugs,
       source: "route",
     });
+    scheduleWholesaleOrderStockSync(res.storeId, res.productIds);
   }
   invalidateVendorAnalytics(res.storeId, { source: "route" });
   return { success: res.success, alreadyPaid: res.alreadyPaid };
@@ -486,6 +512,7 @@ export async function confirmPaymentFailureInTx(
   stockChanged: boolean;
   storeId: string;
   productSlugs: string[];
+  productIds: string[];
 }> {
   const order = await tx.order.findUnique({
     where: { id: input.orderId },
@@ -500,6 +527,7 @@ export async function confirmPaymentFailureInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
   if (order.paymentStatus === "refunded") {
@@ -509,6 +537,7 @@ export async function confirmPaymentFailureInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
 
@@ -534,6 +563,7 @@ export async function confirmPaymentFailureInTx(
       stockChanged: false,
       storeId: order.storeId,
       productSlugs: [],
+      productIds: [],
     };
   }
 
@@ -557,6 +587,7 @@ export async function confirmPaymentFailureInTx(
     stockChanged: released.stockChanged,
     storeId: released.storeId,
     productSlugs: released.productSlugs,
+    productIds: released.productIds,
   };
 }
 
@@ -571,6 +602,7 @@ export async function confirmPaymentFailure(
       productSlugs: res.productSlugs,
       source: "route",
     });
+    scheduleWholesaleOrderStockSync(res.storeId, res.productIds);
   }
   invalidateVendorAnalytics(res.storeId, { source: "route" });
   return { success: res.success, alreadyPaid: res.alreadyPaid };
@@ -590,7 +622,12 @@ export async function markOrderRefundedInTx(
   });
   if (!order) throw new Error("Order not found.");
   if (order.paymentStatus === "refunded") {
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
   assertPaymentTransition(order.paymentStatus as PaymentStatus, "refunded");
 
@@ -622,6 +659,7 @@ export async function markOrderRefunded(
       productSlugs: stockInfo.productSlugs,
       source: options?.source ?? "action",
     });
+    scheduleWholesaleOrderStockSync(stockInfo.storeId, stockInfo.productIds);
   }
   invalidateVendorAnalytics(stockInfo.storeId, {
     source: options?.source ?? "action",
@@ -641,7 +679,12 @@ export async function updateOrderDisputeInTx(
 
   if (outcome === "opened") {
     if (order.paymentStatus !== "paid") {
-      return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+      return {
+        stockChanged: false,
+        storeId: order.storeId,
+        productSlugs: [],
+        productIds: [],
+      };
     }
     await tx.order.update({
       where: { id: orderId },
@@ -651,12 +694,22 @@ export async function updateOrderDisputeInTx(
       where: { orderId, storeId: order.storeId },
       data: { paymentStatus: "disputed" },
     });
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
 
   if (outcome === "won") {
     if (order.paymentStatus !== "disputed") {
-      return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+      return {
+        stockChanged: false,
+        storeId: order.storeId,
+        productSlugs: [],
+        productIds: [],
+      };
     }
     await tx.order.update({
       where: { id: orderId },
@@ -666,12 +719,22 @@ export async function updateOrderDisputeInTx(
       where: { orderId, storeId: order.storeId },
       data: { paymentStatus: "paid" },
     });
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
 
   // outcome === "lost" -> treat like refunded and restore stock once
   if (order.paymentStatus === "refunded") {
-    return { stockChanged: false, storeId: order.storeId, productSlugs: [] };
+    return {
+      stockChanged: false,
+      storeId: order.storeId,
+      productSlugs: [],
+      productIds: [],
+    };
   }
   await tx.order.update({
     where: { id: orderId },
@@ -718,6 +781,7 @@ export async function abandonStaleOrders(options?: {
 
   let abandoned = 0;
   const invalidatedByStore = new Map<string, Set<string>>();
+  const productIdsByStore = new Map<string, Set<string>>();
   const touchedStores = new Set<string>();
 
   for (const order of stale) {
@@ -759,6 +823,15 @@ export async function abandonStaleOrders(options?: {
           for (const slug of outcome.productSlugs) {
             bucket.add(slug);
           }
+
+          let idBucket = productIdsByStore.get(outcome.storeId);
+          if (!idBucket) {
+            idBucket = new Set<string>();
+            productIdsByStore.set(outcome.storeId, idBucket);
+          }
+          for (const pid of outcome.productIds) {
+            idBucket.add(pid);
+          }
         }
       }
     } catch (error) {
@@ -775,6 +848,9 @@ export async function abandonStaleOrders(options?: {
       productSlugs: [...slugs],
       source: invSource,
     });
+  }
+  for (const [storeId, ids] of productIdsByStore) {
+    scheduleWholesaleOrderStockSync(storeId, [...ids]);
   }
   for (const storeId of touchedStores) {
     invalidateVendorAnalytics(storeId, { source: invSource });

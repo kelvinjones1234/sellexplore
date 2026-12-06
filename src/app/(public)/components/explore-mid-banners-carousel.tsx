@@ -129,7 +129,7 @@ export default function ExploreMidBannersCarousel({
       <div
         ref={trackRef}
         onScroll={handleScroll}
-        className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-1 -mx-3 px-3 sm:mx-0 sm:px-0"
+        className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-1 -mx-3 px-3 scroll-px-3 sm:mx-0 sm:px-0 sm:scroll-px-0"
       >
         {banners.map((banner) => (
           <Link

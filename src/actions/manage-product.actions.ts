@@ -11,6 +11,13 @@ import {
   makeUniqueProductSlug,
   syncProductSlugHistory,
 } from "@/src/lib/product-slug";
+import {
+  collectImageUrlsByIds,
+  collectProductImageUrls,
+  safeDeleteUnreferencedStorageUrls,
+} from "@/src/lib/wholesale/storage-safety";
+import { doesStoreQualifyForWholesaleAutoSync } from "@/src/lib/wholesale/access";
+import { scheduleWholesaleProductSync } from "@/src/lib/wholesale/sync-scheduler";
 
 // ----------------------------------------------------------------------
 // HELPER: Get Authenticated User's Store
@@ -49,6 +56,21 @@ export async function getProductsAction(
           images: true,
           options: true,
           category: true,
+          sourceProduct: {
+            select: {
+              id: true,
+              quantity: true,
+              availability: true,
+              allowResellerClone: true,
+              adminUnlistedAt: true,
+            },
+          },
+          sourceStore: {
+            select: {
+              id: true,
+              store_name: true,
+            },
+          },
         },
         skip,
         take: safeLimit,
@@ -57,14 +79,102 @@ export async function getProductsAction(
       prisma.product.count({ where: whereClause }),
     ]);
 
-    // Format Decimal types to strings for the client to prevent hydration errors
-    const formattedProducts = products.map((p) => ({
-      ...p,
-      price: p.price.toString(),
-      discountPrice: p.discountPrice?.toString() || null,
-      adminUnlistedAt: p.adminUnlistedAt ? p.adminUnlistedAt.toISOString() : null,
-      adminUnlistedReason: p.adminUnlistedReason ?? null,
-    }));
+    const clonedSourceStoreIds = Array.from(
+      new Set(
+        products
+          .filter((p) => p.sourceProductId !== null || p.sourceStoreId !== null)
+          .map((p) => p.sourceStoreId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    let qualifiesForAutoSync = false;
+    const linkMap = new Map<
+      string,
+      { status: string; autoSyncStock: boolean }
+    >();
+
+    if (
+      products.some(
+        (p) => p.sourceProductId !== null || p.sourceStoreId !== null,
+      )
+    ) {
+      const [autoSyncOk, links] = await Promise.all([
+        doesStoreQualifyForWholesaleAutoSync(storeId),
+        clonedSourceStoreIds.length > 0
+          ? prisma.wholesaleResellerLink.findMany({
+              where: {
+                resellerStoreId: storeId,
+                wholesalerStoreId: { in: clonedSourceStoreIds },
+              },
+              select: {
+                wholesalerStoreId: true,
+                status: true,
+                autoSyncStock: true,
+              },
+            })
+          : Promise.resolve([]),
+      ]);
+      qualifiesForAutoSync = autoSyncOk;
+      for (const link of links) {
+        linkMap.set(link.wholesalerStoreId, {
+          status: link.status,
+          autoSyncStock: link.autoSyncStock,
+        });
+      }
+    }
+
+    // Format Decimal & Date types to strings for the client to prevent hydration/serialization errors
+    const formattedProducts = products.map((p) => {
+      const { sourceProduct, sourceStore, ...rest } = p;
+      const isCloned =
+        rest.sourceProductId !== null || rest.sourceStoreId !== null;
+      let wholesaleSyncState:
+        | "synced"
+        | "manual"
+        | "source_out_of_stock"
+        | null = null;
+
+      if (isCloned) {
+        const sourceUnavailable =
+          !sourceProduct ||
+          sourceProduct.adminUnlistedAt !== null ||
+          !sourceProduct.allowResellerClone ||
+          !sourceProduct.availability ||
+          sourceProduct.quantity <= 0;
+
+        if (sourceUnavailable) {
+          wholesaleSyncState = "source_out_of_stock";
+        } else {
+          const link = rest.sourceStoreId
+            ? linkMap.get(rest.sourceStoreId)
+            : undefined;
+          const isAutoSynced =
+            qualifiesForAutoSync &&
+            rest.syncStock &&
+            link?.status === "ACTIVE" &&
+            link.autoSyncStock;
+          wholesaleSyncState = isAutoSynced ? "synced" : "manual";
+        }
+      }
+
+      return {
+        ...rest,
+        price: rest.price.toString(),
+        discountPrice: rest.discountPrice?.toString() || null,
+        wholesalePrice: rest.wholesalePrice?.toString() || null,
+        markupValueOverride: rest.markupValueOverride?.toString() || null,
+        lastSyncedAt: rest.lastSyncedAt
+          ? rest.lastSyncedAt.toISOString()
+          : null,
+        adminUnlistedAt: rest.adminUnlistedAt
+          ? rest.adminUnlistedAt.toISOString()
+          : null,
+        adminUnlistedReason: rest.adminUnlistedReason ?? null,
+        sourceStoreName: sourceStore?.store_name ?? null,
+        wholesaleSyncState,
+      };
+    });
 
     return { results: formattedProducts, count: total };
   } catch (error: unknown) {
@@ -99,6 +209,11 @@ export async function getProductByIdAction(productId: string) {
       ...product,
       price: product.price.toString(),
       discountPrice: product.discountPrice?.toString() || null,
+      wholesalePrice: product.wholesalePrice?.toString() || null,
+      markupValueOverride: product.markupValueOverride?.toString() || null,
+      lastSyncedAt: product.lastSyncedAt
+        ? product.lastSyncedAt.toISOString()
+        : null,
       adminUnlistedAt: product.adminUnlistedAt
         ? product.adminUnlistedAt.toISOString()
         : null,
@@ -156,6 +271,9 @@ export async function duplicateProductAction(productId: string) {
         quantity: originalProduct.quantity,
         availability: originalProduct.availability,
         featured: false, // Don't automatically feature duplicated items
+        allowResellerClone: originalProduct.sourceProductId
+          ? false
+          : originalProduct.allowResellerClone,
         extraInfo: originalProduct.extraInfo,
         storeId: originalProduct.storeId,
         categoryId: originalProduct.categoryId,
@@ -203,9 +321,29 @@ export async function deleteProductAction(productId: string) {
       // Scope the target to the user's own store.
       const scoped = await tx.product.findFirst({
         where: { id: productId, storeId },
-        select: { id: true, slug: true },
+        select: { id: true, slug: true, sourceProductId: true },
       });
-      if (!scoped) return { count: 0, slug: null as string | null };
+      if (!scoped) {
+        return {
+          count: 0,
+          slug: null as string | null,
+          imageUrls: [] as string[],
+          affectedCloneIds: [] as string[],
+          wasSourceProduct: false,
+        };
+      }
+
+      // Collect image URLs and dependent clone IDs before deleting, since
+      // ON DELETE SET NULL clears Product.sourceProductId immediately.
+      const [imageUrls, dependentClones] = await Promise.all([
+        collectProductImageUrls(tx, [scoped.id]),
+        scoped.sourceProductId === null
+          ? tx.product.findMany({
+              where: { sourceProductId: scoped.id },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+      ]);
 
       // Order items snapshot their price/quantity; detach them first so a
       // product that appears in past orders can still be deleted.
@@ -220,11 +358,28 @@ export async function deleteProductAction(productId: string) {
           storeId: storeId,
         },
       });
-      return { count: deleted.count, slug: scoped.slug };
+      return {
+        count: deleted.count,
+        slug: scoped.slug,
+        imageUrls,
+        affectedCloneIds: dependentClones.map((c) => c.id),
+        wasSourceProduct: scoped.sourceProductId === null,
+      };
     });
 
     if (result.count === 0) {
       throw new Error("Product not found or unauthorized");
+    }
+
+    await safeDeleteUnreferencedStorageUrls(prisma, result.imageUrls);
+
+    if (result.wasSourceProduct && result.affectedCloneIds.length > 0) {
+      scheduleWholesaleProductSync(productId, {
+        sourceDeleted: true,
+        sourceStoreId: storeId,
+        affectedCloneIds: result.affectedCloneIds,
+        invalidationSource: "route",
+      });
     }
 
     invalidateProduct(storeId, {
@@ -252,10 +407,32 @@ export async function deleteProductsBulkAction(productIds: string[]) {
       // Scope to the user's store only (deleteMany uses the intersection).
       const scoped = await tx.product.findMany({
         where: { id: { in: productIds }, storeId },
-        select: { id: true, slug: true },
+        select: { id: true, slug: true, sourceProductId: true },
       });
       const scopedIds = scoped.map((p) => p.id);
-      if (scopedIds.length === 0) return { count: 0, slugs: [] as string[] };
+      if (scopedIds.length === 0) {
+        return {
+          count: 0,
+          slugs: [] as string[],
+          imageUrls: [] as string[],
+          affectedCloneIds: [] as string[],
+          deletedSourceIds: [] as string[],
+        };
+      }
+
+      const deletedSourceIds = scoped
+        .filter((p) => p.sourceProductId === null)
+        .map((p) => p.id);
+
+      const [imageUrls, dependentClones] = await Promise.all([
+        collectProductImageUrls(tx, scopedIds),
+        deletedSourceIds.length > 0
+          ? tx.product.findMany({
+              where: { sourceProductId: { in: deletedSourceIds } },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+      ]);
 
       // Remove order items referencing these products before deletion.
       await tx.orderItem.deleteMany({
@@ -269,10 +446,27 @@ export async function deleteProductsBulkAction(productIds: string[]) {
           storeId: storeId,
         },
       });
-      return { count: deleted.count, slugs: scoped.map((p) => p.slug) };
+      return {
+        count: deleted.count,
+        slugs: scoped.map((p) => p.slug),
+        imageUrls,
+        affectedCloneIds: dependentClones.map((c) => c.id),
+        deletedSourceIds,
+      };
     });
 
     if (result.count > 0) {
+      await safeDeleteUnreferencedStorageUrls(prisma, result.imageUrls);
+
+      if (result.deletedSourceIds.length > 0 && result.affectedCloneIds.length > 0) {
+        scheduleWholesaleProductSync(result.deletedSourceIds[0], {
+          sourceDeleted: true,
+          sourceStoreId: storeId,
+          affectedCloneIds: result.affectedCloneIds,
+          invalidationSource: "route",
+        });
+      }
+
       invalidateProduct(storeId, {
         productSlugs: result.slugs,
         affectsExplore: true,
@@ -385,93 +579,124 @@ export async function updateProductAction(formData: FormData) {
     }
 
     // Run product update, slug history sync, and image mutations atomically.
-    const completeUpdatedProduct = await prisma.$transaction(async (tx) => {
-      let nextSlug = existingProduct.slug;
-      if (existingProduct.name !== name) {
-        nextSlug = await makeUniqueProductSlug(tx, storeId, name, {
-          excludeProductId: id,
-        });
-      }
-
-      if (nextSlug !== existingProduct.slug) {
-        await syncProductSlugHistory(tx, {
-          storeId,
-          productId: id,
-          previousSlug: existingProduct.slug,
-          nextSlug,
-        });
-      }
-
-      const updated = await tx.product.updateMany({
-        where: { id, storeId },
-        data: {
-          name,
-          slug: nextSlug,
-          description,
-          price,
-          quantity,
-          availability: effectiveAvailability,
-          discountPrice,
-          extraInfo,
-          categoryId,
-        },
-      });
-      if (updated.count === 0) {
-        throw new Error("Product not found or unauthorized");
-      }
-
-      if (deletedImageIds.length > 0) {
-        await tx.image.deleteMany({
-          where: {
-            id: { in: deletedImageIds },
-            productId: id,
-            product: { storeId },
-          },
-        });
-      }
-
-      if (newImageUrls.length > 0) {
-        await tx.image.createMany({
-          data: newImageUrls.map((url) => ({
-            url,
-            productId: id,
-            isThumbnail: false,
-          })),
-        });
-      }
-
-      if (thumbnailIndex !== null && Number.isFinite(thumbnailIndex) && thumbnailIndex >= 0) {
-        const allImages = await tx.image.findMany({
-          where: { productId: id, product: { storeId } },
-          orderBy: { createdAt: "asc" },
-        });
-
-        const selectedImage = allImages[thumbnailIndex];
-        if (selectedImage) {
-          await tx.image.updateMany({
-            where: { productId: id, product: { storeId } },
-            data: { isThumbnail: false },
-          });
-
-          await tx.image.updateMany({
-            where: { id: selectedImage.id, productId: id, product: { storeId } },
-            data: { isThumbnail: true },
+    const { completeUpdatedProduct, removedImageUrls } = await prisma.$transaction(
+      async (tx) => {
+        let nextSlug = existingProduct.slug;
+        if (existingProduct.name !== name) {
+          nextSlug = await makeUniqueProductSlug(tx, storeId, name, {
+            excludeProductId: id,
           });
         }
-      }
 
-      return tx.product.findFirst({
-        where: { id, storeId },
-        include: {
-          images: true,
-          options: true,
-          category: true,
-        },
-      });
-    });
+        if (nextSlug !== existingProduct.slug) {
+          await syncProductSlugHistory(tx, {
+            storeId,
+            productId: id,
+            previousSlug: existingProduct.slug,
+            nextSlug,
+          });
+        }
+
+        const updated = await tx.product.updateMany({
+          where: { id, storeId },
+          data: {
+            name,
+            slug: nextSlug,
+            description,
+            price,
+            quantity,
+            availability: effectiveAvailability,
+            discountPrice,
+            extraInfo,
+            categoryId,
+          },
+        });
+        if (updated.count === 0) {
+          throw new Error("Product not found or unauthorized");
+        }
+
+        let collectedRemovedUrls: string[] = [];
+        if (deletedImageIds.length > 0) {
+          collectedRemovedUrls = await collectImageUrlsByIds(
+            tx,
+            deletedImageIds,
+            { productId: id },
+          );
+          await tx.image.deleteMany({
+            where: {
+              id: { in: deletedImageIds },
+              productId: id,
+              product: { storeId },
+            },
+          });
+        }
+
+        if (newImageUrls.length > 0) {
+          await tx.image.createMany({
+            data: newImageUrls.map((url) => ({
+              url,
+              productId: id,
+              isThumbnail: false,
+            })),
+          });
+        }
+
+        if (thumbnailIndex !== null && Number.isFinite(thumbnailIndex) && thumbnailIndex >= 0) {
+          const allImages = await tx.image.findMany({
+            where: { productId: id, product: { storeId } },
+            orderBy: { createdAt: "asc" },
+          });
+
+          const selectedImage = allImages[thumbnailIndex];
+          if (selectedImage) {
+            await tx.image.updateMany({
+              where: { productId: id, product: { storeId } },
+              data: { isThumbnail: false },
+            });
+
+            await tx.image.updateMany({
+              where: { id: selectedImage.id, productId: id, product: { storeId } },
+              data: { isThumbnail: true },
+            });
+          }
+        }
+
+        const loaded = await tx.product.findFirst({
+          where: { id, storeId },
+          include: {
+            images: true,
+            options: true,
+            category: true,
+          },
+        });
+        return {
+          completeUpdatedProduct: loaded,
+          removedImageUrls: collectedRemovedUrls,
+        };
+      },
+    );
 
     if (!completeUpdatedProduct) {
       throw new Error("Product not found or unauthorized");
+    }
+
+    if (removedImageUrls.length > 0) {
+      await safeDeleteUnreferencedStorageUrls(prisma, removedImageUrls);
+    }
+
+    const priceChanged = Number(existingProduct.price) !== price;
+    const stockOrAvailChanged =
+      existingProduct.quantity !== quantity ||
+      existingProduct.availability !== effectiveAvailability;
+
+    if (
+      existingProduct.sourceProductId === null &&
+      (stockOrAvailChanged || priceChanged)
+    ) {
+      scheduleWholesaleProductSync(id, {
+        includePriceSync: priceChanged,
+        invalidationSource: "route",
+      });
     }
 
     // Format decimals before returning

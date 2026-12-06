@@ -29,7 +29,7 @@ export default async function OnboardingLayout({
     }
     // DB already has the store while the JWT cookie still has hasStore=false.
     // Sync the cookie on the client before redirecting to avoid a proxy loop.
-    return <SessionSync syncAndRedirectTo="/dashboard" />;
+    return <SessionSync syncAndRedirectTo="/dashboard" respectCallbackUrl />;
   }
 
   return (

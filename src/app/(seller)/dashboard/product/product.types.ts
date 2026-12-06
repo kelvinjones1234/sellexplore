@@ -40,6 +40,17 @@ export interface Product {
   availability: boolean;
   adminUnlistedAt?: string | null;
   adminUnlistedReason?: string | null;
+  allowResellerClone?: boolean;
+  wholesalePrice?: string | null;
+  sourceProductId?: string | null;
+  sourceStoreId?: string | null;
+  sourceStoreName?: string | null;
+  syncStock?: boolean;
+  syncPrice?: boolean;
+  markupTypeOverride?: "FIXED" | "PERCENT" | null;
+  markupValueOverride?: string | null;
+  lastSyncedAt?: string | null;
+  wholesaleSyncState?: "synced" | "manual" | "source_out_of_stock" | null;
   featured?: boolean;
   hotDeal?: boolean;
   recent?: boolean;

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   AlertCircleIcon,
@@ -14,8 +14,10 @@ import {
   Loader2Icon,
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
+import PageLoader from "@/src/components/page-loader";
 import { useToast } from "@/src/context/toast-context";
 import { PASSWORD_MIN_LENGTH } from "@/src/lib/auth/constants";
+import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
 import {
   isValidEmail,
   normalizeEmail,
@@ -33,9 +35,14 @@ interface SignupFieldErrors {
   form?: string;
 }
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const safeCallback = sanitizeCallbackUrl(
+    searchParams.get("callbackUrl"),
+    "",
+  );
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -123,7 +130,11 @@ export default function SignupPage() {
           "Please sign in to set up your store.",
           "success",
         );
-        router.push("/signin");
+        router.push(
+          safeCallback
+            ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+            : "/signin",
+        );
       } else {
         showToast(
           "Account Created!",
@@ -131,7 +142,11 @@ export default function SignupPage() {
           "success",
         );
         router.refresh();
-        router.push("/onboarding");
+        router.push(
+          safeCallback
+            ? `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`
+            : "/onboarding",
+        );
       }
     } catch (err: unknown) {
       const message =
@@ -144,10 +159,9 @@ export default function SignupPage() {
   };
 
   return (
-    <AuthShell variant="signup">
+    <div>
       <div>
-        <div>
-          <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-black text-balance">
+        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-black text-balance">
             Create your account
           </h1>
           <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[#6e6a68] text-pretty">
@@ -290,7 +304,11 @@ export default function SignupPage() {
           <p className="text-[13px] font-normal tracking-[-0.01em] text-[#6e6a68]">
             Already selling on SellExplore?{" "}
             <Link
-              href="/signin"
+              href={
+                safeCallback
+                  ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+                  : "/signin"
+              }
               className="font-medium text-black hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
             >
               Sign in
@@ -298,6 +316,22 @@ export default function SignupPage() {
           </p>
         </div>
       </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <AuthShell variant="signup">
+      <Suspense
+        fallback={
+          <PageLoader
+            message="Preparing sign up..."
+            className="min-h-[300px] bg-transparent"
+          />
+        }
+      >
+        <SignupForm />
+      </Suspense>
     </AuthShell>
   );
 }

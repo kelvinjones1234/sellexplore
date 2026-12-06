@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useToast } from "@/src/context/toast-context";
 import { CheckIcon } from "@/src/components/icons";
@@ -10,6 +10,7 @@ import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import { getNichesAction } from "@/src/actions/get-niche.actions";
 import { createStoreAction } from "@/src/actions/store.actions";
+import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
 import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface Niche {
@@ -17,10 +18,16 @@ interface Niche {
   name: string;
 }
 
-export default function OnboardingPage() {
+function OnboardingForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session, status, update } = useSession();
   const { showToast } = useToast();
+
+  const safeCallback = sanitizeCallbackUrl(
+    searchParams.get("callbackUrl"),
+    "",
+  );
 
   const [niches, setNiches] = useState<Niche[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,9 +41,13 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.push("/signin");
+      router.push(
+        safeCallback
+          ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+          : "/signin",
+      );
     }
-  }, [status, router]);
+  }, [status, router, safeCallback]);
 
   useEffect(() => {
     const fetchNiches = async () => {
@@ -90,9 +101,15 @@ export default function OnboardingPage() {
     }
 
     await update();
-    router.refresh();
-    showToast("Store Created!", "Redirecting to get started...", "success");
-    router.replace("/dashboard/get-started");
+    const destination = safeCallback || "/dashboard/get-started";
+    showToast(
+      "Store Created!",
+      safeCallback
+        ? "Returning you to finish cloning..."
+        : "Redirecting to get started...",
+      "success",
+    );
+    router.replace(destination);
   };
 
   if (status === "loading") {
@@ -224,5 +241,19 @@ export default function OnboardingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
+        </div>
+      }
+    >
+      <OnboardingForm />
+    </Suspense>
   );
 }

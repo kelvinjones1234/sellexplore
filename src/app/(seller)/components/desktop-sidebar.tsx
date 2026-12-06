@@ -7,6 +7,7 @@ import LogOutButton from "./log-out-button";
 import {
   BanknoteIcon,
   BarChart3Icon,
+  LayersIcon,
   PackageIcon,
   LayoutDashboardIcon,
   SettingsIcon,
@@ -57,6 +58,11 @@ const workspaceLinks: NavItem[] = [
     href: "/dashboard/product",
     label: "Products",
     icon: PackageIcon,
+  },
+  {
+    href: "/dashboard/wholesale",
+    label: "Wholesale",
+    icon: LayersIcon,
   },
   {
     href: "/dashboard/order",

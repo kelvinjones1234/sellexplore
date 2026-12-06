@@ -8,6 +8,7 @@ import {
   ADMIN_AUDIT_TARGETS,
   logAdminAction,
 } from "@/src/lib/admin/audit";
+import { scheduleWholesaleProductSync } from "@/src/lib/wholesale/sync-scheduler";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,10 @@ export async function POST(
       productSlug: product.slug,
       affectsExplore: true,
       source: "route",
+    });
+    scheduleWholesaleProductSync(product.id, {
+      includePriceSync: false,
+      invalidationSource: "route",
     });
     revalidatePath("/admin/overview");
     revalidatePath("/admin/products");

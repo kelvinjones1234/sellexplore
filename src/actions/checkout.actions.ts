@@ -25,6 +25,7 @@ import {
   dispatchWhatsAppOrderAlert,
   scheduleOrderWhatsAppAlert,
 } from "@/src/lib/orders/notifications";
+import { scheduleWholesaleOrderStockSync } from "@/src/lib/wholesale/sync-scheduler";
 import type {
   CouponData,
   OrderItemInput,
@@ -428,11 +429,16 @@ export async function createOrderAction(payload: {
       ),
     ];
 
+    const orderedProductIds = [
+      ...new Set(prepared.orderItems.map((item) => item.productId)),
+    ];
+
     invalidateProduct(storeId, {
       productSlugs: orderedProductSlugs,
       source: "action",
     });
     invalidateVendorAnalytics(storeId, { source: "action" });
+    scheduleWholesaleOrderStockSync(storeId, orderedProductIds);
 
     const invoice = await prisma.invoice.findUnique({
       where: { orderId: order.id },

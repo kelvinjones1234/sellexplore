@@ -36,6 +36,10 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
+  const safeCallback = sanitizeCallbackUrl(
+    searchParams.get("callbackUrl"),
+    "",
+  );
 
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState<SigninFieldErrors>({});
@@ -143,25 +147,30 @@ function LoginForm() {
 
       let destination: string;
       if (isAdminRole(session.user.role)) {
-        const safeCallback = sanitizeCallbackUrl(
+        const safeAdminCallback = sanitizeCallbackUrl(
           callbackUrl,
           "/admin/overview",
         );
         destination =
-          safeCallback.startsWith("/admin/") && safeCallback !== "/admin"
-            ? safeCallback
+          safeAdminCallback.startsWith("/admin/") &&
+          safeAdminCallback !== "/admin"
+            ? safeAdminCallback
             : "/admin/overview";
       } else if (!session.user.hasStore) {
-        destination = "/onboarding";
+        destination = safeCallback
+          ? `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`
+          : "/onboarding";
       } else {
         destination = sanitizeCallbackUrl(callbackUrl, "/dashboard");
       }
 
       showToast(
         "Welcome back!",
-        destination === "/onboarding"
+        destination.startsWith("/onboarding")
           ? "Please complete your store setup to continue."
-          : "Redirecting to dashboard...",
+          : destination.startsWith("/clone/")
+            ? "Returning you to the catalog clone..."
+            : "Redirecting to dashboard...",
         "success",
       );
 
@@ -295,7 +304,11 @@ function LoginForm() {
         <p className="text-[13px] font-normal tracking-[-0.01em] text-[#6e6a68]">
           New to SellExplore?{" "}
           <Link
-            href="/signup"
+            href={
+              safeCallback
+                ? `/signup?callbackUrl=${encodeURIComponent(safeCallback)}`
+                : "/signup"
+            }
             className="font-medium text-black hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
           >
             Create an account

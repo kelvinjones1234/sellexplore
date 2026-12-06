@@ -41,9 +41,7 @@ export default function GeneralLayout({
             priority
             className="w-7 h-7 object-contain shrink-0"
           />
-          <span className="text-[17px] font-semibold tracking-[-0.04em] text-ink">
-            sellexplore<span className="text-[var(--color-brand-primary)]">.</span>
-          </span>
+          
         </Link>
       </div>
 

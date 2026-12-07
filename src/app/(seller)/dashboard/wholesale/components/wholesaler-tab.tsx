@@ -63,17 +63,17 @@ const RESELLER_STATUS_META: Record<
   ACTIVE: {
     label: "Active",
     badgeClass:
-      "bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[var(--dash-success)]",
+      "bg-[var(--dash-success)] border border-transparent text-white",
   },
   PAUSED: {
     label: "Paused",
     badgeClass:
-      "bg-[var(--dash-warning-soft)] border border-transparent text-[var(--dash-warning)]",
+      "bg-[var(--dash-warning)] border border-transparent text-white",
   },
   REVOKED: {
     label: "Revoked",
     badgeClass:
-      "bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[var(--dash-danger)]",
+      "bg-[var(--dash-danger)] border border-transparent text-white",
   },
 };
 
@@ -493,7 +493,7 @@ export default function WholesalerTab({
             <span
               className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium shrink-0 border ${
                 isWholesaleSource
-                  ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
+                  ? "bg-[var(--dash-success)] text-white border-transparent"
                   : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)]"
               }`}
             >
@@ -592,7 +592,7 @@ export default function WholesalerTab({
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
                   isWholesaleSource
-                    ? "bg-[var(--dash-success-soft)] border-[var(--dash-success-border)] text-[var(--dash-success)]"
+                    ? "bg-[var(--dash-success)] border-transparent text-white"
                     : "bg-[var(--dash-surface-inset)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
                 }`}
               >
@@ -647,9 +647,9 @@ export default function WholesalerTab({
               </p>
 
               {!isWholesaleSource && (
-                <div className="rounded-[10px] bg-[var(--dash-warning-soft)] px-3.5 py-2.5 text-[12px] text-[var(--dash-warning)] flex items-start gap-2">
+                <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-warning)] px-3.5 py-2.5 text-[12px] text-[var(--dash-ink-secondary)] flex items-start gap-2">
                   <AlertCircleIcon
-                    className="w-4 h-4 shrink-0 mt-0.5"
+                    className="w-4 h-4 text-[var(--dash-warning)] shrink-0 mt-0.5"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
@@ -842,7 +842,7 @@ export default function WholesalerTab({
                       <span
                         className={`text-[11px] tabular-nums ${
                           active
-                            ? "text-white/75"
+                            ? "text-[var(--dash-ink-muted)]"
                             : "text-[var(--dash-ink-tertiary)]"
                         }`}
                       >
@@ -1071,7 +1071,7 @@ export default function WholesalerTab({
                     return (
                       <tr
                         key={product.id}
-                        className="hover:bg-[var(--dash-surface-subtle)]/60 transition-colors duration-150"
+                        className="hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
                       >
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3 min-w-0">
@@ -1248,7 +1248,7 @@ export default function WholesalerTab({
               return (
                 <article
                   key={reseller.linkId}
-                  className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)]/50 transition-colors duration-150 min-w-0"
+                  className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 min-w-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)]">
@@ -1310,7 +1310,7 @@ export default function WholesalerTab({
                         onClick={() =>
                           handleUpdateResellerStatus(reseller, "ACTIVE")
                         }
-                        className="h-9 px-3.5 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[12.5px] font-medium text-[var(--dash-success)] inline-flex items-center gap-1.5 transition-[background-color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-success)]"
+                        className="h-9 px-3.5 rounded-full bg-[var(--dash-success)] border border-transparent text-[12.5px] font-medium text-white inline-flex items-center gap-1.5 transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-success)]"
                       >
                         <PlayIcon className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Resume</span>
@@ -1322,7 +1322,7 @@ export default function WholesalerTab({
                         type="button"
                         disabled={store.isSuspended || isBusy}
                         onClick={() => setRevokeTarget(reseller)}
-                        className="h-9 px-3 rounded-full text-[12.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] inline-flex items-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
+                        className="h-9 px-3 rounded-full text-[12.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-white hover:bg-[var(--dash-danger)] inline-flex items-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
                       >
                         <CircleOffIcon className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Revoke</span>

@@ -22,11 +22,13 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   EyeIcon,
+  LayersIcon,
   MoreHorizontalIcon,
   SearchIcon,
   StoreIcon,
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
+import { setStoreWholesalerStatusAction } from "@/src/actions/admin-wholesale.actions";
 import type {
   AdminStoreListItem,
   ComputedStoreStatus,
@@ -288,8 +290,8 @@ export default function StoresDirectoryClient({
     }
 
     const rect = event.currentTarget.getBoundingClientRect();
-    const menuWidth = 188;
-    const estimatedHeight = canVerify ? 156 : 112;
+    const menuWidth = 196;
+    const estimatedHeight = canVerify ? 196 : 152;
     const openUpward =
       window.innerHeight - rect.bottom < estimatedHeight + 12 &&
       rect.top > estimatedHeight + 12;
@@ -348,6 +350,35 @@ export default function StoresDirectoryClient({
       showToast(
         "Unsuspend failed",
         err instanceof Error ? err.message : "Unable to unsuspend store.",
+        "error",
+      );
+    } finally {
+      setPendingActionId(null);
+    }
+  };
+
+  const handleMakeWholesaler = async (store: AdminStoreListItem) => {
+    if (store.status === "suspended" || pendingActionId) return;
+    setPendingActionId(store.id);
+    try {
+      const res = await setStoreWholesalerStatusAction({
+        storeId: store.id,
+        approved: true,
+        enableSourceImmediately: false,
+      });
+      if (!res.success) {
+        throw new Error(res.error);
+      }
+      showToast(
+        "Wholesaler approved",
+        `${store.storeName} can now configure wholesale pricing and share its clone link.`,
+        "success",
+      );
+      void fetchStores(query, false);
+    } catch (err) {
+      showToast(
+        "Approval failed",
+        err instanceof Error ? err.message : "Unable to approve wholesaler.",
         "error",
       );
     } finally {
@@ -558,6 +589,11 @@ export default function StoresDirectoryClient({
                                 />
                               </span>
                             )}
+                            {store.isApprovedWholesaler && (
+                              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--dash-brand)] text-white shrink-0">
+                                Wholesaler
+                              </span>
+                            )}
                           </div>
                           <a
                             href={getStoreUrl(store.slug)}
@@ -668,6 +704,11 @@ export default function StoresDirectoryClient({
                             strokeWidth={1.75}
                           />
                         )}
+                        {store.isApprovedWholesaler && (
+                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--dash-brand)] text-white shrink-0">
+                            Wholesaler
+                          </span>
+                        )}
                       </div>
                       <a
                         href={getStoreUrl(store.slug)}
@@ -730,6 +771,26 @@ export default function StoresDirectoryClient({
                         className="dash-btn-secondary inline-flex items-center h-9 px-3 text-[12px] disabled:opacity-50"
                       >
                         {store.isVerified ? "Unverify" : "Verify"}
+                      </button>
+                    )}
+
+                    {store.isApprovedWholesaler ? (
+                      <Link
+                        href={`/admin/wholesale/${store.id}`}
+                        className="dash-btn-secondary inline-flex items-center gap-1 h-9 px-3 text-[12px]"
+                      >
+                        <LayersIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" strokeWidth={1.75} />
+                        <span>Wholesale</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy || store.status === "suspended"}
+                        onClick={() => void handleMakeWholesaler(store)}
+                        className="dash-btn-secondary inline-flex items-center gap-1 h-9 px-3 text-[12px] disabled:opacity-50"
+                      >
+                        <LayersIcon className="w-3.5 h-3.5 text-[var(--dash-brand)]" strokeWidth={1.75} />
+                        <span>Make Wholesaler</span>
                       </button>
                     )}
 
@@ -851,6 +912,39 @@ export default function StoresDirectoryClient({
                   strokeWidth={1.75}
                 />
                 <span>{openMenu.store.isVerified ? "Unverify" : "Verify"}</span>
+              </button>
+            )}
+
+            {openMenu.store.isApprovedWholesaler ? (
+              <Link
+                role="menuitem"
+                href={`/admin/wholesale/${openMenu.store.id}`}
+                onClick={() => setOpenMenu(null)}
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
+              >
+                <LayersIcon
+                  className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
+                  strokeWidth={1.75}
+                />
+                <span>Manage Wholesale</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={openMenu.store.status === "suspended"}
+                onClick={() => {
+                  const target = openMenu.store;
+                  setOpenMenu(null);
+                  void handleMakeWholesaler(target);
+                }}
+                className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <LayersIcon
+                  className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0"
+                  strokeWidth={1.75}
+                />
+                <span>Make Wholesaler</span>
               </button>
             )}
 

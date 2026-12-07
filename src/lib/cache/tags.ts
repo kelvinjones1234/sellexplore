@@ -28,6 +28,10 @@ export const CACHE_TAGS = {
   vendorAnalytics: (storeId: string) => `analytics:${storeId}`,
   /** Admin platform analytics dashboard payloads. */
   adminAnalytics: () => "admin:analytics",
+  /** Wholesale catalog & reseller linkage state for a store. */
+  wholesaleStore: (storeId: string) => `wholesale:store:${storeId}`,
+  /** Admin wholesale management overview and detail views. */
+  adminWholesale: () => "admin:wholesale",
   /** Active registered system storefront templates. */
   platformTemplates: () => "platform:templates",
 } as const;

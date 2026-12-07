@@ -9,6 +9,7 @@ import {
   BarChart3Icon,
   ExploreGridIcon,
   FileTextIcon,
+  LayersIcon,
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   LockIcon,
@@ -35,6 +36,7 @@ export const ADMIN_PLATFORM_LINKS: AdminNavItem[] = [
   { href: "/admin/overview", label: "Overview", icon: LayoutDashboardIcon },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3Icon },
   { href: "/admin/stores", label: "Stores", icon: StoreIcon },
+  { href: "/admin/wholesale", label: "Wholesale", icon: LayersIcon },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
   { href: "/admin/products", label: "Products", icon: PackageIcon },
   {
@@ -81,6 +83,7 @@ export const ADMIN_ROUTE_TITLES: Array<{
   },
   { match: (p) => p.startsWith("/admin/analytics"), title: "Analytics" },
   { match: (p) => p.startsWith("/admin/stores"), title: "Stores" },
+  { match: (p) => p.startsWith("/admin/wholesale"), title: "Wholesale" },
   { match: (p) => p.startsWith("/admin/users"), title: "Users" },
   { match: (p) => p.startsWith("/admin/products"), title: "Products" },
   { match: (p) => p.startsWith("/admin/templates"), title: "Templates" },

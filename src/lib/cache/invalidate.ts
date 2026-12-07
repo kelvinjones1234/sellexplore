@@ -147,6 +147,21 @@ export function invalidateAdminAnalytics(
   purgeTags([CACHE_TAGS.adminAnalytics()], options?.source ?? "action");
 }
 
+/** Wholesale catalog & reseller state for a specific store (wholesaler or reseller). */
+export function invalidateWholesaleStore(
+  storeId: string,
+  options?: { source?: InvalidationSource },
+): void {
+  purgeTags([CACHE_TAGS.wholesaleStore(storeId)], options?.source ?? "action");
+}
+
+/** Admin wholesale overview & management cache tag. */
+export function invalidateAdminWholesale(
+  options?: { source?: InvalidationSource },
+): void {
+  purgeTags([CACHE_TAGS.adminWholesale()], options?.source ?? "action");
+}
+
 export function invalidateTemplates(
   options?: { source?: InvalidationSource },
 ): void {

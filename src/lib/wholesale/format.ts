@@ -1,6 +1,7 @@
 // src/lib/wholesale/format.ts
 // Client-safe Naira formatting and clone URL state builder.
 
+import { buildWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import type {
   WholesaleMarkupType,
   WholesaleRoundTo,
@@ -138,4 +139,25 @@ export function buildWholesalerCatalogShareMessage(params: {
   }
 
   return lines.join("\n");
+}
+
+/**
+ * Builds a pre-filled WhatsApp URL so unapproved sellers can request
+ * Wholesaler access directly from SellExplore support.
+ */
+export function buildWholesalerRequestWhatsAppUrl(params: {
+  storeName: string;
+  storeSlug: string;
+  supportPhone?: string | null;
+}): string {
+  const storeName = params.storeName.trim() || "my store";
+  const storeSlug = params.storeSlug.trim();
+  const message = storeSlug
+    ? `Hi SellExplore team, I'd like to request Wholesaler access for my store "${storeName}" (/@${storeSlug}) so resellers can clone my catalog.`
+    : `Hi SellExplore team, I'd like to request Wholesaler access for my store "${storeName}" so resellers can clone my catalog.`;
+
+  return buildWhatsAppShareUrl(
+    params.supportPhone ?? process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "",
+    message,
+  );
 }

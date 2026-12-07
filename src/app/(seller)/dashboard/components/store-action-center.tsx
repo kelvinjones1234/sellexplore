@@ -150,7 +150,7 @@ export default function StoreActionCenter({ data }: StoreActionCenterProps) {
   }
 
   return (
-    <div className="dash-card p-4 sm:p-5 flex flex-col h-full space-y-3.5">
+    <div className="dash-card shadow-none p-4 sm:p-5 flex flex-col h-full space-y-3.5">
       {/* Header */}
       <div>
         <div className="flex items-center gap-2">

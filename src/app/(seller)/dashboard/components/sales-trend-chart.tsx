@@ -173,7 +173,7 @@ export default function SalesTrendChart({
         : "Monthly revenue & orders";
 
   return (
-    <div className="dash-card p-4 sm:p-5 flex flex-col justify-between h-full">
+    <div className="dash-card shadow-none p-4 sm:p-5 flex flex-col justify-between h-full">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
         <div>

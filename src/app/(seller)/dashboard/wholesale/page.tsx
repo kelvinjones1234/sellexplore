@@ -35,8 +35,9 @@ export default async function SellerWholesalePage({
   }
 
   const rawTab = firstString(query.tab).trim().toLowerCase();
-  const initialTab: "wholesaler" | "reseller" =
-    rawTab === "reseller"
+  const initialTab: "wholesaler" | "reseller" = !data.store.isApprovedWholesaler
+    ? "reseller"
+    : rawTab === "reseller"
       ? "reseller"
       : rawTab === "wholesaler"
         ? "wholesaler"

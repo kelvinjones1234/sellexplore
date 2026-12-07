@@ -4,11 +4,13 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { syncConnectedStoreAction } from "@/src/actions/admin.actions";
+import { setStoreWholesalerStatusAction } from "@/src/actions/admin-wholesale.actions";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   BadgeCheckIcon,
+  LayersIcon,
   RefreshCwIcon,
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
@@ -70,6 +72,35 @@ export default function StoreDetailClient({
       showToast(
         "Unsuspend failed",
         err instanceof Error ? err.message : "Unable to unsuspend store.",
+        "error",
+      );
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleMakeWholesaler = async () => {
+    if (store.status === "suspended" || isMutating) return;
+    setIsMutating(true);
+    try {
+      const res = await setStoreWholesalerStatusAction({
+        storeId: store.id,
+        approved: true,
+        enableSourceImmediately: false,
+      });
+      if (!res.success) {
+        throw new Error(res.error);
+      }
+      showToast(
+        "Wholesaler approved",
+        `${store.storeName} is now an approved wholesaler.`,
+        "success",
+      );
+      router.refresh();
+    } catch (err) {
+      showToast(
+        "Approval failed",
+        err instanceof Error ? err.message : "Unable to approve wholesaler.",
         "error",
       );
     } finally {
@@ -163,6 +194,26 @@ export default function StoreDetailClient({
               </button>
             )}
 
+            {store.isApprovedWholesaler ? (
+              <Link
+                href={`/admin/wholesale/${store.id}`}
+                className="dash-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px]"
+              >
+                <LayersIcon className="w-4 h-4 text-[var(--dash-brand)]" strokeWidth={1.75} />
+                <span>Manage Wholesale</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={isMutating || store.status === "suspended"}
+                onClick={() => void handleMakeWholesaler()}
+                className="dash-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px] disabled:opacity-50"
+              >
+                <LayersIcon className="w-4 h-4 text-[var(--dash-brand)]" strokeWidth={1.75} />
+                <span>Make Wholesaler</span>
+              </button>
+            )}
+
             {store.status === "suspended" ? (
               <button
                 type="button"
@@ -231,6 +282,15 @@ export default function StoreDetailClient({
                 <BadgeCheckIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Verified
               </span>
+            )}
+            {store.isApprovedWholesaler && (
+              <Link
+                href={`/admin/wholesale/${store.id}`}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[var(--dash-brand)] text-white border border-transparent"
+              >
+                <LayersIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                Wholesaler
+              </Link>
             )}
           </div>
         </div>

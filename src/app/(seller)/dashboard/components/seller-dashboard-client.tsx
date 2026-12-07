@@ -251,7 +251,7 @@ export default function SellerDashboardClient({
       />
 
       {fetchError && (
-        <div className="dash-card p-4 flex items-center justify-between gap-3 border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)]">
+        <div className="dash-card shadow-none p-4 flex items-center justify-between gap-3 border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)]">
           <div className="flex items-start gap-2.5 min-w-0">
             <AlertCircleIcon
               className="w-4 h-4 text-[var(--dash-danger)] shrink-0 mt-0.5"
@@ -281,7 +281,7 @@ export default function SellerDashboardClient({
         <Link
           href={data.setup.nextStep?.href ?? "/dashboard/get-started"}
           aria-label="Continue store setup"
-          className="dash-card p-3.5 sm:px-4 block hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+          className="dash-card shadow-none p-3.5 sm:px-4 block hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -329,7 +329,7 @@ export default function SellerDashboardClient({
         }`}
       >
         {/* Paid Revenue KPI */}
-        <div className="dash-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Paid Revenue</span>
             <BanknoteIcon
@@ -367,7 +367,7 @@ export default function SellerDashboardClient({
         </div>
 
         {/* Orders KPI */}
-        <div className="dash-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Orders</span>
             <ShoppingBagIcon
@@ -401,7 +401,7 @@ export default function SellerDashboardClient({
         </div>
 
         {/* Customers KPI */}
-        <div className="dash-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Customers</span>
             <UsersIcon
@@ -430,7 +430,7 @@ export default function SellerDashboardClient({
         </div>
 
         {/* Catalog KPI */}
-        <div className="dash-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div className="dash-card shadow-none p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="dash-overline truncate">Catalog</span>
             <PackageIcon
@@ -493,7 +493,7 @@ export default function SellerDashboardClient({
           </div>
 
           {data.recentOrders.length === 0 ? (
-            <div className="dash-card p-6 text-center space-y-2">
+            <div className="dash-card shadow-none p-6 text-center space-y-2">
               <div className="w-10 h-10 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-ink-tertiary)] mx-auto">
                 <ShoppingBagIcon className="w-5 h-5" strokeWidth={1.6} />
               </div>
@@ -503,7 +503,7 @@ export default function SellerDashboardClient({
               </p>
             </div>
           ) : (
-            <div className="dash-card overflow-hidden">
+            <div className="dash-card shadow-none overflow-hidden">
               <div className="divide-y divide-[var(--dash-border)]">
                 {data.recentOrders.map((order) => {
                   const statusMeta =
@@ -575,7 +575,7 @@ export default function SellerDashboardClient({
           </div>
 
           {data.topProducts.length === 0 ? (
-            <div className="dash-card p-6 text-center space-y-2">
+            <div className="dash-card shadow-none p-6 text-center space-y-2">
               <div className="w-10 h-10 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[var(--dash-ink-tertiary)] mx-auto">
                 <TrendingUpIcon className="w-5 h-5" strokeWidth={1.6} />
               </div>
@@ -586,7 +586,7 @@ export default function SellerDashboardClient({
               </p>
             </div>
           ) : (
-            <div className="dash-card overflow-hidden">
+            <div className="dash-card shadow-none overflow-hidden">
               <div className="divide-y divide-[var(--dash-border)]">
                 {data.topProducts.map((product) => {
                   const stockLabel =

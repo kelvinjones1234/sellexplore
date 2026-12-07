@@ -64,7 +64,7 @@ function getSupplierStatusMeta(link: ConnectedWholesalerRow): {
     return {
       label: "Revoked",
       badgeClass:
-        "bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] text-[var(--dash-danger)]",
+        "bg-[var(--dash-danger)] border border-transparent text-white",
       canSync: false,
     };
   }
@@ -72,7 +72,7 @@ function getSupplierStatusMeta(link: ConnectedWholesalerRow): {
     return {
       label: "Paused by Supplier",
       badgeClass:
-        "bg-[var(--dash-warning-soft)] border border-transparent text-[var(--dash-warning)]",
+        "bg-[var(--dash-warning)] border border-transparent text-white",
       canSync: false,
     };
   }
@@ -87,7 +87,7 @@ function getSupplierStatusMeta(link: ConnectedWholesalerRow): {
   return {
     label: "Active",
     badgeClass:
-      "bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[var(--dash-success)]",
+      "bg-[var(--dash-success)] border border-transparent text-white",
     canSync: true,
   };
 }
@@ -398,12 +398,12 @@ export default function ResellerTab({
       ) : (
         <section className="dash-card !shadow-none p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] flex items-center justify-center text-[var(--dash-success)] shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[var(--dash-success)] border border-transparent flex items-center justify-center text-white shrink-0">
               <CheckCircle2Icon className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] text-[11px] font-semibold text-[var(--dash-success)]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--dash-success)] border border-transparent text-[11px] font-semibold text-white">
                   Live Stock Sync Active
                 </span>
                 <span className="text-[12px] font-medium text-[var(--dash-ink-tertiary)]">
@@ -502,7 +502,7 @@ export default function ResellerTab({
                 </div>
 
                 {/* Structured 3-Cell Spec Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/60">
+                <div className="grid grid-cols-2 sm:grid-cols-3 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
                   <div className="px-4 sm:px-5 py-3 border-r border-[var(--dash-border)] min-w-0">
                     <span className="dash-overline block truncate">
                       Imported Items
@@ -554,7 +554,7 @@ export default function ResellerTab({
 
                 {/* Sync Notice */}
                 {notice && (
-                  <div className="border-t border-[var(--dash-border)] bg-[var(--dash-warning-soft)] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12.5px] text-[var(--dash-warning)]">
+                  <div className="border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] border-l-4 border-l-[var(--dash-warning)] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12.5px] text-[var(--dash-ink-secondary)]">
                     <span>{notice.message}</span>
                     {notice.requiresUpgrade && (
                       <Link
@@ -602,7 +602,7 @@ export default function ResellerTab({
                       onClick={() => openEditor(link)}
                       className={`dash-btn-secondary min-h-[40px] sm:min-h-[36px] px-3.5 text-[12.5px] inline-flex items-center gap-1.5 disabled:opacity-50 ${
                         isEditing
-                          ? "!border-[var(--dash-brand)] !text-[var(--dash-brand)] !bg-[var(--dash-brand-soft)]"
+                          ? "!border-[var(--dash-brand)] !text-white !bg-[var(--dash-brand)]"
                           : ""
                       }`}
                     >
@@ -615,7 +615,7 @@ export default function ResellerTab({
                     type="button"
                     disabled={isSuspended}
                     onClick={() => setDisconnectTarget(link)}
-                    className="min-h-[40px] sm:min-h-[36px] px-3 rounded-full text-[12.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] inline-flex items-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
+                    className="min-h-[40px] sm:min-h-[36px] px-3 rounded-full text-[12.5px] font-medium text-[var(--dash-ink-tertiary)] hover:text-white hover:bg-[var(--dash-danger)] inline-flex items-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
                   >
                     <Trash2Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Disconnect</span>

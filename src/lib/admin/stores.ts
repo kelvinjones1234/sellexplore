@@ -49,6 +49,8 @@ export interface AdminStoreListItem {
   suspendedAt: string | null;
   suspendedReason: string | null;
   adminFeatured: boolean;
+  isApprovedWholesaler: boolean;
+  isWholesaleSource: boolean;
   productsCount: number;
   ordersCount: number;
   bachsAccountId: string | null;
@@ -208,6 +210,8 @@ export async function queryAdminStores(
         suspendedAt: true,
         suspendedReason: true,
         adminFeatured: true,
+        isApprovedWholesaler: true,
+        isWholesaleSource: true,
         bachsAccountId: true,
         bachsOnboardingStatus: true,
         bachsChargesEnabled: true,
@@ -248,6 +252,8 @@ export async function queryAdminStores(
       suspendedAt: row.suspendedAt ? row.suspendedAt.toISOString() : null,
       suspendedReason: row.suspendedReason,
       adminFeatured: row.adminFeatured,
+      isApprovedWholesaler: row.isApprovedWholesaler,
+      isWholesaleSource: row.isWholesaleSource,
       productsCount: row._count.products,
       ordersCount: row._count.orders,
       bachsAccountId: row.bachsAccountId,
@@ -298,6 +304,8 @@ export async function getAdminStoreDetail(
         suspendedAt: true,
         suspendedReason: true,
         adminFeatured: true,
+        isApprovedWholesaler: true,
+        isWholesaleSource: true,
         bachsAccountId: true,
         bachsOnboardingStatus: true,
         bachsChargesEnabled: true,
@@ -374,6 +382,8 @@ export async function getAdminStoreDetail(
     suspendedReason: store.suspendedReason,
     suspendedBy: store.suspendedBy,
     adminFeatured: store.adminFeatured,
+    isApprovedWholesaler: store.isApprovedWholesaler,
+    isWholesaleSource: store.isWholesaleSource,
     productsCount: store._count.products,
     ordersCount: store._count.orders,
     customersCount: store._count.customers,

@@ -1,209 +1,370 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertCircleIcon, CalendarIcon, CheckCircle2Icon, ChevronDownIcon, CopyIcon, CreditCardIcon, ExternalLinkIcon, FileTextIcon, InfoIcon, LinkIcon, MapPinIcon, MessageCircleIcon, PhoneIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon } from "@/src/components/icons";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  AlertCircleIcon,
+  CalendarIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  CopyIcon,
+  CreditCardIcon,
+  DownloadIcon,
+  FileTextIcon,
+  ImageIcon,
+  InfoIcon,
+  LinkIcon,
+  MailIcon,
+  MapPinIcon,
+  MessageCircleIcon,
+  PackageIcon,
+  PhoneIcon,
+  RefreshCwIcon,
+  TagIcon,
+  TruckIcon,
+  UserIcon,
+  XCircleIcon,
+} from "@/src/components/icons";
+import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
+import ConfirmationModal from "@/src/components/confirmation-modal";
+import PageLoader from "@/src/components/page-loader";
 import {
   getOrderByIdAction,
   refundOrderAction,
   updateOrderStatusAction,
 } from "@/src/actions/order.actions";
 import { useToast } from "@/src/context/toast-context";
-import PageLoader from "@/src/components/page-loader";
-import { OrderDetail } from "@/src/app/(seller)/dashboard/order/order.types";
-import Link from "next/link";
-import {
-  buildWhatsAppOrderPaymentMessage,
-  buildWhatsAppShareUrl,
-} from "@/src/lib/whatsapp";
+import type { OrderDetail } from "@/src/app/(seller)/dashboard/order/order.types";
+import { buildWhatsAppShareUrl, buildWhatsAppOrderPaymentMessage } from "@/src/lib/whatsapp";
 import WholesaleFulfillmentCard from "./wholesale-fulfillment-card";
 
-// --- Helpers ---
-
-const statusMeta: Record<string, { label: string; dot: string; text: string }> =
-  {
-    processing: {
-      label: "Processing",
-      dot: "bg-orange-500",
-      text: "text-orange-700",
-    },
-    pending: {
-      label: "Pending",
-      dot: "bg-yellow-500",
-      text: "text-yellow-700",
-    },
-    fulfilled: {
-      label: "Fulfilled",
-      dot: "bg-emerald-500",
-      text: "text-emerald-700",
-    },
-    cancelled: { label: "Cancelled", dot: "bg-red-500", text: "text-red-700" },
-    abandoned: {
-      label: "Abandoned",
-      dot: "bg-gray-400",
-      text: "text-gray-600",
-    },
-  };
-
-function formatCurrency(value: string | number) {
-  const numeric = typeof value === "string" ? parseFloat(value) : value;
-  if (isNaN(numeric)) return "NGN 0.00";
-  return `NGN ${numeric.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+interface OrderDetailPageProps {
+  orderId: string;
+  initialOrder?: OrderDetail | null;
+  initialError?: string | null;
 }
 
-function formatDate(date: string) {
-  return new Date(date).toLocaleString("en-US", {
-    weekday: "short",
+type CopyKey =
+  | "link"
+  | "phone"
+  | "email"
+  | "address"
+  | "reference"
+  | "paymentLink";
+
+const ORDER_STATUS_META: Record<
+  string,
+  { label: string; dot: string; badge: string }
+> = {
+  processing: {
+    label: "Processing",
+    dot: "bg-[#BC5633]",
+    badge: "bg-[#faf0ec] text-[#BC5633] border border-[#e8c2b3]",
+  },
+  pending: {
+    label: "Pending",
+    dot: "bg-[#d97706]",
+    badge: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
+  },
+  fulfilled: {
+    label: "Fulfilled",
+    dot: "bg-[#16794f]",
+    badge: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
+  },
+  cancelled: {
+    label: "Cancelled",
+    dot: "bg-[#c83232]",
+    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+  },
+  abandoned: {
+    label: "Abandoned",
+    dot: "bg-[#787574]",
+    badge: "bg-[#f2f4f5] text-[#6e6a68] border border-[#d9d9d9]",
+  },
+};
+
+const PAYMENT_STATUS_META: Record<
+  string,
+  { label: string; dot: string; badge: string }
+> = {
+  paid: {
+    label: "Paid",
+    dot: "bg-[#16794f]",
+    badge: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
+  },
+  refunded: {
+    label: "Refunded",
+    dot: "bg-[#787574]",
+    badge: "bg-[#f2f4f5] text-[#6e6a68] border border-[#d9d9d9]",
+  },
+  disputed: {
+    label: "Disputed",
+    dot: "bg-[#c83232]",
+    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+  },
+  failed: {
+    label: "Payment Failed",
+    dot: "bg-[#c83232]",
+    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+  },
+  pending: {
+    label: "Unpaid",
+    dot: "bg-[#c83232]",
+    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+  },
+};
+
+function formatCurrency(value: string | number, currency = "NGN"): string {
+  const numeric = typeof value === "string" ? Number(value) : value;
+  const code = (currency || "NGN").trim().toUpperCase() || "NGN";
+  if (!Number.isFinite(numeric)) {
+    return code === "NGN" ? "₦0" : `${code} 0`;
+  }
+
+  const fractionDigits = Number.isInteger(numeric) ? 0 : 2;
+  if (code === "NGN") {
+    return `₦${numeric.toLocaleString("en-NG", {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: code,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: 2,
+  }).format(numeric);
+}
+
+function formatLagosDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-NG", {
+    timeZone: "Africa/Lagos",
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "numeric",
-    minute: "numeric",
+    minute: "2-digit",
     hour12: true,
-  });
+  }).format(date);
 }
 
-// --- Shared row primitive for the details panel ---
+function formatPaymentProviderLabel(
+  provider: string | null | undefined,
+  isPod: boolean,
+): string {
+  if (isPod) return "Pay on Delivery";
+  const normalized = (provider ?? "").trim().toLowerCase();
+  if (!normalized || normalized === "online") return "Online Payment";
+  if (normalized === "paystack") return "Paystack";
+  if (normalized === "bachs") return "Bachs";
+  if (normalized === "cash_on_delivery" || normalized === "pod") {
+    return "Pay on Delivery";
+  }
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1).replace(/_/g, " ");
+}
 
-const DetailRow = ({
+function formatRecipientType(value: string | null | undefined): string {
+  const clean = (value ?? "").trim().replace(/_/g, " ");
+  if (!clean) return "Home";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function getInitials(name: string | null | undefined): string {
+  const clean = (name ?? "").trim();
+  if (!clean) return "GU";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+interface DetailRowProps {
+  icon: React.ComponentType<
+    React.SVGProps<SVGSVGElement> & { strokeWidth?: number | string }
+  >;
+  label: string;
+  value: React.ReactNode;
+  tabular?: boolean;
+  action?: React.ReactNode;
+}
+
+function DetailRow({
   icon: Icon,
   label,
   value,
-  copyable,
-  onCopy,
-  mono,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: React.ReactNode;
-  copyable?: boolean;
-  onCopy?: () => void;
-  mono?: boolean;
-}) => (
-  <div className="flex items-start justify-between gap-4 py-3">
-    <div className="flex items-start gap-2.5 min-w-0">
-      <Icon className="w-4 h-4 text-[var(--color-text-muted)] mt-0.5 shrink-0" />
-      <div className="min-w-0">
-        <p className="text-xs text-[var(--color-text-muted)]">{label}</p>
-        <p
-          className={`text-sm font-medium text-[var(--color-text-primary)] mt-0.5 break-words ${
-            mono ? "tabular-nums" : ""
-          }`}
-        >
-          {value}
-        </p>
+  tabular = false,
+  action,
+}: DetailRowProps) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0 min-w-0">
+      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+        <Icon
+          className="w-4 h-4 text-[#787574] mt-0.5 shrink-0"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] font-medium text-[#6e6a68]">{label}</p>
+          <div
+            className={`text-[13.5px] font-medium text-[#0f0e0d] mt-0.5 break-words ${
+              tabular ? "tabular-nums" : ""
+            }`}
+          >
+            {value}
+          </div>
+        </div>
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
-    {copyable && (
-      <button
-        onClick={onCopy}
-        aria-label={`Copy ${label.toLowerCase()}`}
-        className="shrink-0 p-2 -m-2 text-[var(--color-text-muted)] hover:text-[var(--color-brand-primary)] transition-colors rounded-lg"
-      >
-        <CopyIcon className="w-3.5 h-3.5" />
-      </button>
-    )}
-  </div>
-);
+  );
+}
 
-// --- Main Component ---
-
-const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
+const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
+  orderId,
+  initialOrder,
+  initialError,
+}) => {
+  const router = useRouter();
   const { showToast } = useToast();
-  const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const hasServerPayload =
+    initialOrder !== undefined || initialError !== undefined;
+
+  const [order, setOrder] = useState<OrderDetail | null>(initialOrder ?? null);
+  const [loading, setLoading] = useState(!hasServerPayload);
+  const [error, setError] = useState<string | null>(initialError ?? null);
   const [actionLoading, setActionLoading] = useState<
     "cancel" | "fulfill" | "refund" | null
   >(null);
-  const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
+  const [copiedKey, setCopiedKey] = useState<CopyKey | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [cancelModalError, setCancelModalError] = useState<string | null>(null);
+  const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+  const [refundModalError, setRefundModalError] = useState<string | null>(null);
+
+  const loadOrder = useCallback(async () => {
+    if (!orderId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getOrderByIdAction(orderId);
+      setOrder(data);
+    } catch (err: unknown) {
+      setError(
+        (err instanceof Error ? err.message : null) ||
+          "Failed to fetch order details",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [orderId]);
 
   useEffect(() => {
-    const fetchOrderDetails = async () => {
-      if (!orderId) return;
+    if (hasServerPayload || !orderId) return;
+    let active = true;
+    (async () => {
       try {
-        setLoading(true);
         const data = await getOrderByIdAction(orderId);
+        if (!active) return;
         setOrder(data);
         setError(null);
       } catch (err: unknown) {
+        if (!active) return;
         setError(
           (err instanceof Error ? err.message : null) ||
             "Failed to fetch order details",
         );
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    };
+    })();
 
-    fetchOrderDetails();
-  }, [orderId]);
+    return () => {
+      active = false;
+    };
+  }, [hasServerPayload, orderId]);
 
   const copyToClipboard = useCallback(
-    (text: string, label: string) => {
-      navigator.clipboard.writeText(text);
-      showToast(`${label} copied`, text, "success");
+    async (text: string, label: string, key: CopyKey) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedKey(key);
+        showToast(`${label} copied`, text, "success");
+        window.setTimeout(() => {
+          setCopiedKey((prev) => (prev === key ? null : prev));
+        }, 2000);
+      } catch {
+        showToast("Copy failed", `Could not copy ${label.toLowerCase()}`, "error");
+      }
     },
     [showToast],
   );
 
-  const updateOrderStatus = useCallback(
-    async (newStatus: "cancelled" | "fulfilled") => {
-      if (!order) return;
-      if (
-        newStatus === "cancelled" &&
-        !window.confirm("Cancel this order? This can't be undone.")
-      ) {
-        return;
-      }
-      try {
-        setActionLoading(newStatus === "cancelled" ? "cancel" : "fulfill");
-        await updateOrderStatusAction(order.id, newStatus);
-        setOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
-        showToast(
-          newStatus === "fulfilled" ? "Order fulfilled" : "Order cancelled",
-          `Status changed to ${newStatus}`,
-          "success",
-        );
-        router.refresh();
-      } catch (err: unknown) {
-        showToast(
-          "Couldn't update order",
-          (err instanceof Error ? err.message : null) || "Please try again",
-          "error",
-        );
-      } finally {
-        setActionLoading(null);
-      }
-    },
-    [order, router, showToast],
-  );
-
-  const handleRefund = useCallback(async () => {
+  const handleMarkFulfilled = useCallback(async () => {
     if (!order) return;
-    if (
-      !window.confirm(
-        "Refund this order? The reserved stock will be returned to your catalog.",
-      )
-    ) {
-      return;
-    }
     try {
+      setActionLoading("fulfill");
+      await updateOrderStatusAction(order.id, "fulfilled");
+      setOrder((prev) => (prev ? { ...prev, status: "fulfilled" } : null));
+      showToast("Order fulfilled", "Status updated to fulfilled", "success");
+      router.refresh();
+    } catch (err: unknown) {
+      showToast(
+        "Couldn't update order",
+        (err instanceof Error ? err.message : null) || "Please try again",
+        "error",
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  }, [order, router, showToast]);
+
+  const handleConfirmCancel = useCallback(async () => {
+    if (!order) return;
+    try {
+      setCancelModalError(null);
+      setActionLoading("cancel");
+      await updateOrderStatusAction(order.id, "cancelled");
+      setOrder((prev) => (prev ? { ...prev, status: "cancelled" } : null));
+      setIsCancelModalOpen(false);
+      showToast("Order cancelled", "Status updated to cancelled", "success");
+      router.refresh();
+    } catch (err: unknown) {
+      const msg =
+        (err instanceof Error ? err.message : null) || "Please try again";
+      setCancelModalError(msg);
+      showToast("Couldn't cancel order", msg, "error");
+    } finally {
+      setActionLoading(null);
+    }
+  }, [order, router, showToast]);
+
+  const handleConfirmRefund = useCallback(async () => {
+    if (!order) return;
+    try {
+      setRefundModalError(null);
       setActionLoading("refund");
       await refundOrderAction(order.id);
       setOrder((prev) =>
         prev ? { ...prev, paymentStatus: "refunded" } : null,
       );
-      showToast("Order refunded", "Payment status changed to refunded", "success");
+      setIsRefundModalOpen(false);
+      showToast(
+        "Order refunded",
+        "Payment status changed to refunded",
+        "success",
+      );
       router.refresh();
     } catch (err: unknown) {
-      showToast(
-        "Couldn't refund order",
-        (err instanceof Error ? err.message : null) || "Please try again",
-        "error",
-      );
+      const msg =
+        (err instanceof Error ? err.message : null) || "Please try again";
+      setRefundModalError(msg);
+      showToast("Couldn't refund order", msg, "error");
     } finally {
       setActionLoading(null);
     }
@@ -215,39 +376,66 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
 
   if (!order || error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] px-6">
-        <div className="text-center max-w-sm">
-          <div className="bg-red-50 text-red-500 w-11 h-11 rounded-full flex items-center justify-center mx-auto mb-4">
-            <AlertCircleIcon className="w-5 h-5" />
+      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-8 md:py-14">
+        <div className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
+          <div className="w-11 h-11 rounded-full bg-[#fdeeee] border border-[#f3c2be] text-[#b42318] flex items-center justify-center mx-auto">
+            <AlertCircleIcon className="w-5 h-5" strokeWidth={1.75} />
           </div>
-          <h3 className="text-base font-semibold text-[var(--color-heading)]">
-            Order not found
-          </h3>
-          <p className="text-sm text-[var(--color-text-secondary)] mt-1.5">
-            {error || "This order doesn't exist or may have been removed."}
-          </p>
-          <button
-            onClick={() => router.push("/dashboard/order")}
-            className="mt-5 h-10 px-5 text-sm font-medium text-[var(--color-brand-primary)] border border-[var(--color-border-default)] rounded-lg hover:bg-[var(--color-bg-secondary)] transition-colors"
-          >
-            Back to orders
-          </button>
+          <div className="space-y-1">
+            <h1 className="dash-section-title">Order not found</h1>
+            <p className="dash-body-sm">
+              {error || "This order doesn't exist or may have been removed."}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => void loadOrder()}
+              className="dash-btn-secondary w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-1.5"
+            >
+              <RefreshCwIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Try again</span>
+            </button>
+            <Link
+              href="/dashboard/order"
+              className="dash-btn-primary shadow-none w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 inline-flex items-center justify-center"
+            >
+              Back to orders
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
+  const currency = order.currency || "NGN";
   const orderRef = order.reference || order.id.slice(0, 8);
   const isPaid = order.paymentStatus === "paid";
   const isRefunded = order.paymentStatus === "refunded";
-  const isDisputed = order.paymentStatus === "disputed";
   const isPod = order.paymentMethod === "cash_on_delivery";
-  const status = statusMeta[order.status] ?? statusMeta.pending;
-  const hasDiscount = parseFloat(order.discount) > 0;
+  const needsAction = order.status === "processing";
+
+  const orderStatus = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
+  const paymentStatus =
+    PAYMENT_STATUS_META[order.paymentStatus] ?? PAYMENT_STATUS_META.pending;
+
+  const hasDiscount = Number(order.discount) > 0;
+  const deliveryFeeNum = Number(order.deliveryFee) || 0;
+  const totalUnits = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const providerLabel = formatPaymentProviderLabel(order.paymentProvider, isPod);
+
   const orderLink =
     typeof window !== "undefined"
       ? `${window.location.origin}/dashboard/order/${order.id}`
       : `/dashboard/order/${order.id}`;
+
+  const customerWhatsAppHref = order.customer?.phone
+    ? buildWhatsAppShareUrl(
+        order.customer.phone,
+        `Hello ${order.customer.name || "there"}, regarding your order #${orderRef} from ${order.storeName}.`,
+      )
+    : null;
+
   const whatsappPaymentHref =
     order.paymentLink && order.customer?.phone
       ? buildWhatsAppShareUrl(
@@ -255,461 +443,714 @@ const OrderDetailPage: React.FC<{ orderId: string }> = ({ orderId }) => {
           buildWhatsAppOrderPaymentMessage({
             storeName: order.storeName,
             orderRef,
-            totalFormatted: formatCurrency(order.total),
+            totalFormatted: formatCurrency(order.total, currency),
             paymentUrl: order.paymentLink,
             customerName: order.customer.name,
           }),
         )
       : null;
-  const needsAction = order.status === "processing";
+
+  const actionContextCopy = isPod
+    ? "Pay on Delivery order. Confirm item availability with the customer and mark fulfilled once dispatched or delivered."
+    : isPaid
+      ? "Payment is confirmed. Pack the items and mark this order fulfilled once handed over for delivery."
+      : "Awaiting online payment. You can share the payment link below or confirm fulfillment once settled.";
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-primary)] flex flex-col">
+    <div
+      className={`max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 space-y-4 md:space-y-5 min-w-0 ${
+        needsAction
+          ? "pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8"
+          : "pb-[calc(2rem+env(safe-area-inset-bottom))]"
+      }`}
+    >
       {/* Header */}
-
-      <header className="store-settings sticky top-0 bg-[var(--color-bg-surface)] border-b border-[var(--color-border-default)] px-2 py-3 z-40">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-            <Link href="/dashboard/order">
-            
-              <span className="font-medium text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] transition-colors">
-                Orders
-              </span>
-            </Link>
-            <span>›</span> 
-            <span>#{orderRef}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--color-brand-primary)]">⚡</span>
-            {/* <span className="text-sm font-medium">Quick Actions</span> */}
-            <ChevronDownIcon className="w-4 h-4" />
-          </div>
-        </div>
-      </header>
-
-      <main
-        className={`flex-1 px-4 sm:px-6 py-8 bg-[var(--color-bg-secondary)] ${needsAction ? "pb-28" : "pb-12"}`}
-      >
-        <div className="mx-auto space-y-8">
-          {/* Title block */}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-xl font-semibold tracking-tight text-[var(--color-heading)]">
-                  Order #{orderRef}
-                </h1>
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${status.text}`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-                  {status.label}
-                </span>
-              </div>
-              <p className="text-sm text-[var(--color-text-muted)] mt-1.5 flex items-center gap-1.5">
-                <CalendarIcon className="w-3.5 h-3.5" />
-                {formatDate(order.createdAt)}
-              </p>
-              {isPod && (
-                <span className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                  Cash on delivery
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => copyToClipboard(orderLink, "Order link")}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-text-secondary)] border border-[var(--color-border-strong)] rounded-lg hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+      <DashboardPageHeader
+        title={`Order #${orderRef}`}
+        backHref="/dashboard/order"
+        backLabel="Back to orders"
+        stackActionsOnMobile
+        meta={
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${orderStatus.badge}`}
             >
-              <ExternalLinkIcon className="w-3.5 h-3.5" />
-              Copy link
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${orderStatus.dot}`}
+                aria-hidden="true"
+              />
+              {orderStatus.label}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${paymentStatus.badge}`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${paymentStatus.dot}`}
+                aria-hidden="true"
+              />
+              {paymentStatus.label}
+            </span>
+
+            <span
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                isPod
+                  ? "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]"
+                  : "bg-[#f8f9fa] text-[#332f2d] border border-[#ebebeb]"
+              }`}
+            >
+              {providerLabel}
+            </span>
+
+            <span className="inline-flex items-center gap-1 text-[12px] text-[#6e6a68] tabular-nums">
+              <CalendarIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span>{formatLagosDateTime(order.createdAt)}</span>
+            </span>
+          </div>
+        }
+        actions={
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => void copyToClipboard(orderLink, "Order link", "link")}
+              className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 inline-flex items-center justify-center gap-1.5"
+            >
+              {copiedKey === "link" ? (
+                <CheckIcon
+                  className="w-3.5 h-3.5 text-[#116341]"
+                  strokeWidth={2}
+                />
+              ) : (
+                <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              )}
+              <span>{copiedKey === "link" ? "Copied" : "Copy link"}</span>
             </button>
-            {isPaid && !isRefunded && (
-              <button
-                onClick={handleRefund}
-                disabled={actionLoading === "refund"}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-60 transition-colors"
-              >
-                {actionLoading === "refund" ? (
-                  "Refunding..."
-                ) : (
-                  <>
-                    <XCircleIcon className="w-3.5 h-3.5" />
-                    Refund
-                  </>
-                )}
-              </button>
-            )}
+
             <a
               href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 text-sm font-medium text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)] rounded-lg hover:bg-[var(--color-brand-primary)]/5 transition-colors"
+              className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 inline-flex items-center justify-center gap-1.5"
             >
-              <FileTextIcon className="w-3.5 h-3.5" />
-              Download invoice
+              <DownloadIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Invoice PDF</span>
             </a>
+
+            {isPaid && !isRefunded && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRefundModalError(null);
+                  setIsRefundModalOpen(true);
+                }}
+                disabled={actionLoading !== null}
+                className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232]"
+              >
+                <XCircleIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Refund</span>
+              </button>
+            )}
+          </div>
+        }
+      />
+
+      {/* Fulfillment Action Banner (when Processing) */}
+      {needsAction && (
+        <section
+          aria-label="Order fulfillment actions"
+          className="rounded-[20px] bg-[#ffffff] border border-[#e8c2b3] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-[12px] bg-[#faf0ec] border border-[#e8c2b3] text-[#BC5633] flex items-center justify-center shrink-0">
+              <PackageIcon className="w-5 h-5" strokeWidth={1.75} />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#0f0e0d]">
+                Ready to fulfill this order?
+              </p>
+              <p className="text-[12.5px] text-[#6e6a68] leading-[1.45]">
+                {actionContextCopy}
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
-            {/* Left: Receipt */}
-            <div className="lg:col-span-3 space-y-6">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-semibold text-[var(--color-heading)]">
-                    Items
-                  </h2>
-                  <span className="text-xs text-[var(--color-text-muted)]">
-                    {order.items.length}{" "}
-                    {order.items.length === 1 ? "item" : "items"}
-                  </span>
-                </div>
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCancelModalError(null);
+                setIsCancelModalOpen(true);
+              }}
+              disabled={actionLoading !== null}
+              className="min-h-[40px] px-4 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232]"
+            >
+              <XCircleIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span>Cancel order</span>
+            </button>
 
-                <div className="space-y-3">
-                  {order.items.map((item) => {
-                    const mainPrice = item.discountPrice
-                      ? parseFloat(item.discountPrice)
-                      : parseFloat(item.price);
-                    const itemTotal = mainPrice * item.quantity;
-                    return (
-                      <div key={item.id} className="flex gap-3.5 items-start">
+            <button
+              type="button"
+              onClick={() => void handleMarkFulfilled()}
+              disabled={actionLoading !== null}
+              className="dash-btn-primary shadow-none min-h-[40px] px-5 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <CheckCircle2Icon className="w-4 h-4" strokeWidth={1.75} />
+              <span>
+                {actionLoading === "fulfill" ? "Updating..." : "Mark fulfilled"}
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Main Asymmetric Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start min-w-0">
+        {/* Left Primary Column */}
+        <div className="lg:col-span-8 space-y-4 md:space-y-5 min-w-0">
+          {/* Order Items & Receipt Card */}
+          <section
+            aria-label="Order items and totals"
+            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+          >
+            <div className="px-4 sm:px-5 py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
+              <h2 className="dash-section-title">Order Items</h2>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#f8f9fa] border border-[#ebebeb] text-[11.5px] font-medium text-[#6e6a68] tabular-nums">
+                {totalUnits} {totalUnits === 1 ? "unit" : "units"} ·{" "}
+                {order.items.length}{" "}
+                {order.items.length === 1 ? "item" : "items"}
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#ebebeb]">
+              {order.items.map((item) => {
+                const basePrice = Number(item.price) || 0;
+                const discountPrice = item.discountPrice
+                  ? Number(item.discountPrice)
+                  : null;
+                const unitPrice =
+                  discountPrice !== null && discountPrice > 0
+                    ? discountPrice
+                    : basePrice;
+                const lineTotal = unitPrice * item.quantity;
+                const imageUrl = item.product.images[0] || "";
+                const showImage = Boolean(imageUrl && !failedImages[item.id]);
+
+                return (
+                  <div
+                    key={item.id}
+                    className="px-4 sm:px-5 py-3.5 flex items-start gap-3.5 min-w-0"
+                  >
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
+                      {showImage ? (
                         <img
-                          src={
-                            item.product.images[0] ||
-                            "https://via.placeholder.com/100"
-                          }
+                          src={imageUrl}
                           alt={item.product.name}
-                          className="w-14 h-14 rounded-lg object-cover border border-[var(--color-border-default)] shrink-0"
+                          className="w-full h-full object-cover"
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }))
+                          }
                         />
-                        <div className="flex-1 min-w-0 pt-0.5">
-                          <div className="flex justify-between items-start gap-3">
-                            <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-                              {item.product.name}
-                            </p>
-                            <p className="text-sm font-medium text-[var(--color-text-primary)] tabular-nums shrink-0">
-                              {formatCurrency(itemTotal)}
-                            </p>
-                          </div>
-                          {item.option && item.option !== "default" && (
-                            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                              {item.option}
-                            </p>
-                          )}
-                          <p className="text-xs text-[var(--color-text-muted)] mt-1 tabular-nums">
-                            {formatCurrency(mainPrice)} × {item.quantity}
-                            {item.discountPrice && (
-                              <span className="line-through opacity-60 ml-2">
-                                {formatCurrency(item.price)}
-                              </span>
-                            )}
-                          </p>
-                        </div>
+                      ) : (
+                        <ImageIcon
+                          className="w-5 h-5 text-[#9a9694]"
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0 pt-0.5 space-y-1">
+                      <div className="flex items-start justify-between gap-3 min-w-0">
+                        <p className="text-[14px] font-medium text-[#0f0e0d] leading-[1.35] break-words">
+                          {item.product.name}
+                        </p>
+                        <p className="text-[14px] font-semibold text-[#0f0e0d] tabular-nums shrink-0">
+                          {formatCurrency(lineTotal, currency)}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      {item.option && item.option !== "default" && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f8f9fa] border border-[#ebebeb] text-[11px] font-medium text-[#332f2d]">
+                          {item.option}
+                        </span>
+                      )}
+
+                      <p className="text-[12px] text-[#6e6a68] tabular-nums">
+                        {formatCurrency(unitPrice, currency)} × {item.quantity}
+                        {discountPrice !== null && discountPrice < basePrice && (
+                          <span className="line-through text-[#9a9694] ml-2">
+                            {formatCurrency(basePrice, currency)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Integrated Financial Summary */}
+            <div className="bg-[#f8f9fa] border-t border-[#ebebeb] px-4 sm:px-5 py-4 space-y-2">
+              <div className="flex items-center justify-between gap-3 text-[13px] text-[#332f2d]">
+                <span>Subtotal</span>
+                <span className="tabular-nums font-medium">
+                  {formatCurrency(order.subtotal, currency)}
+                </span>
               </div>
 
-              {/* Receipt totals — the signature element */}
-              <div className="receipt-card bg-[var(--color-bg)] border border-[var(--color-border-strong)] rounded-xl px-5 pt-5 pb-0 relative">
-                <div className="flex items-center justify-between pb-4">
-                  <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-                    Payment status
+              {hasDiscount && (
+                <div className="flex items-center justify-between gap-3 text-[13px] text-[#116341]">
+                  <span>
+                    Discount{order.coupon ? ` (${order.coupon.code})` : ""}
                   </span>
+                  <span className="tabular-nums font-medium">
+                    -{formatCurrency(order.discount, currency)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3 text-[13px] text-[#332f2d]">
+                <span className="truncate">
+                  Delivery
+                  {order.deliveryArea?.location
+                    ? ` · ${order.deliveryArea.location}`
+                    : ""}
+                </span>
+                <span className="tabular-nums font-medium shrink-0">
+                  {deliveryFeeNum > 0
+                    ? formatCurrency(order.deliveryFee, currency)
+                    : "Free"}
+                </span>
+              </div>
+
+              <div className="pt-2.5 mt-1 border-t border-[#ebebeb] flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[14px] font-semibold text-[#0f0e0d]">
+                    Total
+                  </p>
+                  {order.paidAt && (
+                    <p className="text-[11.5px] text-[#6e6a68] tabular-nums mt-0.5">
+                      Paid {formatLagosDateTime(order.paidAt)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
                   <span
-                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                      isRefunded
-                        ? "text-gray-600"
-                        : isDisputed
-                          ? "text-amber-700"
-                          : isPaid
-                            ? "text-emerald-700"
-                            : "text-red-600"
-                    }`}
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${paymentStatus.badge}`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        isRefunded
-                          ? "bg-gray-400"
-                          : isDisputed
-                            ? "bg-amber-500"
-                            : isPaid
-                              ? "bg-emerald-500"
-                              : "bg-red-500"
-                      }`}
+                      className={`w-1.5 h-1.5 rounded-full ${paymentStatus.dot}`}
+                      aria-hidden="true"
                     />
-                    {isRefunded
-                      ? "Refunded"
-                      : isDisputed
-                        ? "Disputed"
-                        : isPaid
-                          ? "Paid"
-                          : "Unpaid"}
+                    {paymentStatus.label}
+                  </span>
+                  <span className="text-[17px] sm:text-[19px] font-semibold tracking-[-0.025em] text-[#0f0e0d] tabular-nums">
+                    {formatCurrency(order.total, currency)}
                   </span>
                 </div>
-
-                <div className="tear-line" />
-
-                <div className="py-4 space-y-2.5 font-mono text-[13px]">
-                  <div className="flex justify-between text-[var(--color-text-secondary)]">
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">
-                      {formatCurrency(order.subtotal)}
-                    </span>
-                  </div>
-                  {hasDiscount && (
-                    <div className="flex justify-between text-emerald-600">
-                      <span>Discount</span>
-                      <span className="tabular-nums">
-                        -{formatCurrency(order.discount)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-[var(--color-text-secondary)]">
-                    <span>Delivery</span>
-                    <span className="tabular-nums">
-                      {formatCurrency(order.deliveryFee)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between pt-2.5 mt-1 border-t border-dashed border-[var(--color-border-default)] text-[var(--color-heading)] font-semibold text-sm">
-                    <span>Total</span>
-                    <span className="tabular-nums text-[var(--color-brand-primary)]">
-                      {formatCurrency(order.total)}
-                    </span>
-                  </div>
-                </div>
               </div>
+            </div>
+          </section>
 
-              <WholesaleFulfillmentCard
-                groups={order.wholesaleGroups ?? []}
-                resellerStoreName={order.storeName}
-                orderReference={orderRef}
-                currency={order.currency || "NGN"}
-              />
+          {/* Wholesale Fulfillment (only renders when order has imported items) */}
+          <WholesaleFulfillmentCard
+            groups={order.wholesaleGroups ?? []}
+            resellerStoreName={order.storeName}
+            orderReference={orderRef}
+            currency={currency}
+          />
 
-              {order.orderNotes && (
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--color-heading)] mb-2 flex items-center gap-1.5">
-                    <InfoIcon className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
-                    Notes
-                  </h2>
-                  <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-                    {order.orderNotes}
-                  </p>
-                </div>
+          {/* Customer Notes */}
+          {order.orderNotes && order.orderNotes.trim().length > 0 && (
+            <section
+              aria-label="Customer notes"
+              className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-2.5 min-w-0"
+            >
+              <div className="flex items-center gap-2">
+                <InfoIcon
+                  className="w-4 h-4 text-[#BC5633] shrink-0"
+                  strokeWidth={1.75}
+                />
+                <h2 className="dash-section-title">Customer Notes</h2>
+              </div>
+              <p className="rounded-[14px] bg-[#f8f9fa] border border-[#ebebeb] p-3.5 text-[13.5px] text-[#332f2d] leading-[1.5] whitespace-pre-wrap break-words">
+                {order.orderNotes}
+              </p>
+            </section>
+          )}
+        </div>
+
+        {/* Right Dossier Column */}
+        <aside className="lg:col-span-4 space-y-4 md:space-y-5 min-w-0 lg:sticky lg:top-6">
+          {/* Customer Card */}
+          <section
+            aria-label="Customer details"
+            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-4 min-w-0"
+          >
+            <p className="dash-overline">Customer</p>
+
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-full bg-[#faf0ec] border border-[#e8c2b3] text-[#BC5633] text-[13px] font-semibold flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                {getInitials(order.customer?.name)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14.5px] font-semibold text-[#0f0e0d] truncate">
+                  {order.customer?.name || "Guest Customer"}
+                </p>
+                <p className="text-[12.5px] text-[#6e6a68] tabular-nums truncate">
+                  {order.customer?.phone || "No phone provided"}
+                </p>
+              </div>
+            </div>
+
+            {order.customer?.email && (
+              <div className="pt-1 border-t border-[#ebebeb]">
+                <DetailRow
+                  icon={MailIcon}
+                  label="Email"
+                  value={
+                    <span className="truncate block">{order.customer.email}</span>
+                  }
+                  action={
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyToClipboard(
+                          order.customer!.email!,
+                          "Customer email",
+                          "email",
+                        )
+                      }
+                      aria-label="Copy customer email"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    >
+                      {copiedKey === "email" ? (
+                        <CheckIcon
+                          className="w-3.5 h-3.5 text-[#116341]"
+                          strokeWidth={2}
+                        />
+                      ) : (
+                        <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      )}
+                    </button>
+                  }
+                />
+              </div>
+            )}
+
+            {order.customer?.phone && (
+              <div className="flex items-center gap-2 pt-0.5">
+                {customerWhatsAppHref && (
+                  <a
+                    href={customerWhatsAppHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+                  >
+                    <MessageCircleIcon
+                      className="w-4 h-4 text-[#116341] shrink-0"
+                      strokeWidth={1.75}
+                    />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+
+                <a
+                  href={`tel:${order.customer.phone}`}
+                  className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+                >
+                  <PhoneIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>Call</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyToClipboard(
+                      order.customer!.phone,
+                      "Phone number",
+                      "phone",
+                    )
+                  }
+                  aria-label="Copy phone number"
+                  title="Copy phone number"
+                  className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[#332f2d] inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+                >
+                  {copiedKey === "phone" ? (
+                    <CheckIcon
+                      className="w-4 h-4 text-[#116341]"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <CopyIcon className="w-4 h-4" strokeWidth={1.75} />
+                  )}
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Delivery Card */}
+          <section
+            aria-label="Delivery details"
+            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3 min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="dash-overline">Delivery</p>
+              {order.customer?.address && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyToClipboard(
+                      order.customer!.address!,
+                      "Delivery address",
+                      "address",
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828] transition-colors"
+                >
+                  {copiedKey === "address" ? (
+                    <>
+                      <CheckIcon
+                        className="w-3.5 h-3.5 text-[#116341]"
+                        strokeWidth={2}
+                      />
+                      <span className="text-[#116341]">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <span>Copy address</span>
+                    </>
+                  )}
+                </button>
               )}
             </div>
 
-            {/* Right: Details panel */}
-            <div className="lg:col-span-2">
-              <div className="bg-[var(--color-bg)] border border-[var(--color-border-strong)] rounded-xl px-5 divide-y divide-[var(--color-border-default)]">
-                <div className="py-1">
-                  <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide pt-3.5 pb-1">
-                    Customer
-                  </p>
-                  <DetailRow
-                    icon={UserIcon}
-                    label="Name"
-                    value={order.customer?.name || "Unknown"}
-                  />
-                  <DetailRow
-                    icon={PhoneIcon}
-                    label="Phone"
-                    value={order.customer?.phone || "Not provided"}
-                    mono
-                    copyable={!!order.customer?.phone}
-                    onCopy={() =>
-                      copyToClipboard(order.customer!.phone, "Phone number")
-                    }
-                  />
-                  {order.customer?.email && (
-                    <DetailRow
-                      icon={ExternalLinkIcon}
-                      label="Email"
-                      value={order.customer.email}
-                    />
-                  )}
-                </div>
+            <div className="divide-y divide-[#ebebeb]">
+              <DetailRow
+                icon={MapPinIcon}
+                label="Delivery Area"
+                value={order.deliveryArea?.location || "Not specified"}
+              />
+              <DetailRow
+                icon={TruckIcon}
+                label="Address"
+                value={order.customer?.address || "Not specified"}
+              />
+              <DetailRow
+                icon={UserIcon}
+                label="Delivery Type"
+                value={formatRecipientType(order.recipientType)}
+              />
+            </div>
+          </section>
 
-                <div className="py-1">
-                  <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide pt-3.5 pb-1">
-                    Delivery
-                  </p>
-                  <DetailRow
-                    icon={MapPinIcon}
-                    label="Location"
-                    value={order.deliveryArea?.location || "Not specified"}
-                  />
-                  <DetailRow
-                    icon={TruckIcon}
-                    label="Address"
-                    value={order.customer?.address || "Not specified"}
-                  />
-                  {order.recipientType && (
-                    <DetailRow
-                      icon={UserIcon}
-                      label="Recipient"
-                      value={
-                        <span className="capitalize">
-                          {order.recipientType.replace("_", " ")}
-                        </span>
+          {/* Payment & Invoice Card */}
+          <section
+            aria-label="Payment and invoice details"
+            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3.5 min-w-0"
+          >
+            <p className="dash-overline">Payment &amp; Invoice</p>
+
+            <div className="divide-y divide-[#ebebeb]">
+              <DetailRow
+                icon={CreditCardIcon}
+                label="Method"
+                value={providerLabel}
+              />
+
+              {order.reference && (
+                <DetailRow
+                  icon={TagIcon}
+                  label="Reference"
+                  value={order.reference}
+                  tabular
+                  action={
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyToClipboard(
+                          order.reference!,
+                          "Reference",
+                          "reference",
+                        )
                       }
-                    />
-                  )}
-                </div>
-
-                <div className="py-1">
-                  <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide pt-3.5 pb-1">
-                    Payment
-                  </p>
-                  <DetailRow
-                    icon={CreditCardIcon}
-                    label="Provider"
-                    value={
-                      isPod ? (
-                        <span className="capitalize">Cash on delivery</span>
+                      aria-label="Copy order reference"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                    >
+                      {copiedKey === "reference" ? (
+                        <CheckIcon
+                          className="w-3.5 h-3.5 text-[#116341]"
+                          strokeWidth={2}
+                        />
                       ) : (
-                        <span className="capitalize">
-                          {order.paymentProvider || "Bachs"}
-                        </span>
+                        <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      )}
+                    </button>
+                  }
+                />
+              )}
+
+              {order.coupon && (
+                <DetailRow
+                  icon={TagIcon}
+                  label="Coupon"
+                  value={
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#faf0ec] border border-[#e8c2b3] text-[12px] font-medium text-[#BC5633]">
+                      {order.coupon.code}
+                    </span>
+                  }
+                />
+              )}
+
+              {order.invoice && (
+                <DetailRow
+                  icon={FileTextIcon}
+                  label="Invoice"
+                  value={
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Link
+                        href={`/dashboard/order/invoices/${encodeURIComponent(order.invoice.id)}`}
+                        className="text-[13.5px] font-medium text-[#BC5633] hover:text-[#A34828] hover:underline tabular-nums"
+                      >
+                        #{order.invoice.number}
+                      </Link>
+                      <span className="text-[11.5px] font-medium text-[#6e6a68] capitalize">
+                        {order.invoice.status}
+                      </span>
+                    </div>
+                  }
+                />
+              )}
+            </div>
+
+            {order.paymentLink && (
+              <div className="rounded-[14px] bg-[#f8f9fa] border border-[#ebebeb] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-[#332f2d]">
+                    Customer payment link
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyToClipboard(
+                        order.paymentLink!,
+                        "Payment link",
+                        "paymentLink",
                       )
                     }
-                  />
-                  {order.reference && (
-                    <DetailRow
-                      icon={CopyIcon}
-                      label="Reference"
-                      value={order.reference}
-                      mono
-                      copyable
-                      onCopy={() =>
-                        copyToClipboard(order.reference!, "Reference")
-                      }
-                    />
-                  )}
-                  {order.paymentLink && (
-                    <div className="py-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-[var(--color-text-muted)]">
-                          Customer payment link
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyToClipboard(order.paymentLink!, "Payment link")
-                          }
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-brand-primary)] hover:underline"
-                        >
-                          <LinkIcon className="w-3.5 h-3.5" />
-                          Copy payment link
-                        </button>
-                      </div>
-                      {whatsappPaymentHref && (
-                        <a
-                          href={whatsappPaymentHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full h-9 px-3 rounded-lg border border-[var(--color-border-strong)] text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
-                        >
-                          <MessageCircleIcon className="w-3.5 h-3.5 text-emerald-600" />
-                          Send payment link on WhatsApp
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {order.coupon && (
-                    <DetailRow
-                      icon={TagIcon}
-                      label="Coupon"
-                      value={
-                        <span className="text-[var(--color-brand-primary)]">
-                          {order.coupon.code}
-                        </span>
-                      }
-                    />
-                  )}
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828]"
+                  >
+                    {copiedKey === "paymentLink" ? (
+                      <>
+                        <CheckIcon
+                          className="w-3.5 h-3.5 text-[#116341]"
+                          strokeWidth={2}
+                        />
+                        <span className="text-[#116341]">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <LinkIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Copy link</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
 
-      {/* Sticky action footer */}
+                {whatsappPaymentHref && (
+                  <a
+                    href={whatsappPaymentHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150"
+                  >
+                    <MessageCircleIcon
+                      className="w-4 h-4 text-[#116341] shrink-0"
+                      strokeWidth={1.75}
+                    />
+                    <span>Send payment link on WhatsApp</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
+
+      {/* Mobile-Only Sticky Action Bar */}
       {needsAction && (
         <div
-          className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-[var(--color-border-default)]"
-          style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
+          className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-[#ffffff] border-t border-[#ebebeb] px-3 pt-2.5"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 flex flex-col sm:flex-row items-center gap-3">
-            <p className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5 sm:mr-auto">
-              <AlertCircleIcon className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-              This order needs a decision.
-            </p>
-            <div className="flex gap-2.5 w-full sm:w-auto">
-              <button
-                onClick={() => updateOrderStatus("cancelled")}
-                disabled={actionLoading !== null}
-                className="flex-1 sm:flex-none h-11 px-4 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-red-600 border border-red-200 rounded-xl hover:bg-red-50 active:scale-[0.98] transition-[background-color,transform] duration-150 disabled:opacity-60"
-              >
-                {actionLoading === "cancel" ? (
-                  "Cancelling..."
-                ) : (
-                  <>
-                    <XCircleIcon className="w-4 h-4" />
-                    Cancel order
-                  </>
-                )}
-              </button>
-              <button
-                onClick={() => updateOrderStatus("fulfilled")}
-                disabled={actionLoading !== null}
-                className="flex-1 sm:flex-none h-11 px-5 inline-flex items-center justify-center gap-1.5 text-sm font-medium text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-[background-color,transform] duration-150 disabled:opacity-60"
-              >
-                {actionLoading === "fulfill" ? (
-                  "Updating..."
-                ) : (
-                  <>
-                    <CheckCircle2Icon className="w-4 h-4" />
-                    Mark fulfilled
-                  </>
-                )}
-              </button>
-            </div>
+          <div className="flex items-center gap-2.5 max-w-[1200px] mx-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setCancelModalError(null);
+                setIsCancelModalOpen(true);
+              }}
+              disabled={actionLoading !== null}
+              className="flex-1 min-h-[44px] px-3.5 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50"
+            >
+              <XCircleIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <span>Cancel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleMarkFulfilled()}
+              disabled={actionLoading !== null}
+              className="dash-btn-primary shadow-none flex-1 min-h-[44px] px-4 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <CheckCircle2Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <span>
+                {actionLoading === "fulfill" ? "Updating..." : "Mark fulfilled"}
+              </span>
+            </button>
           </div>
         </div>
       )}
 
-      <style jsx>{`
-        .tear-line {
-          position: relative;
-          height: 1px;
-          background-image: linear-gradient(
-            to right,
-            var(--color-border-default) 0,
-            var(--color-border-default) 6px,
-            transparent 6px,
-            transparent 12px
-          );
-          background-size: 12px 1px;
-          background-repeat: repeat-x;
-        }
-        .receipt-card::before,
-        .receipt-card::after {
-          content: "";
-          position: absolute;
-          top: 45px;
-          width: 16px;
-          height: 16px;
-          background: var(--color-bg-primary);
-          border-radius: 9999px;
-          transform: translateY(-50%);
-        }
-        .receipt-card::before {
-          left: -9px;
-        }
-        .receipt-card::after {
-          right: -9px;
-        }
-      `}</style>
+      {/* Cancel Order Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isCancelModalOpen}
+        onClose={() => {
+          if (actionLoading !== "cancel") setIsCancelModalOpen(false);
+        }}
+        onConfirm={handleConfirmCancel}
+        title="Cancel this order?"
+        description={`Order #${orderRef} will be marked as cancelled. This action cannot be undone.`}
+        confirmText="Cancel order"
+        cancelText="Keep order"
+        confirmVariant="danger"
+        isLoading={actionLoading === "cancel"}
+        error={cancelModalError}
+        icon={<XCircleIcon className="w-4 h-4" strokeWidth={1.75} />}
+      />
+
+      {/* Refund Order Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isRefundModalOpen}
+        onClose={() => {
+          if (actionLoading !== "refund") setIsRefundModalOpen(false);
+        }}
+        onConfirm={handleConfirmRefund}
+        title="Refund this order?"
+        description={`Order #${orderRef} will be marked as refunded and reserved stock will be returned to your catalog.`}
+        confirmText="Refund order"
+        cancelText="Keep paid"
+        confirmVariant="danger"
+        isLoading={actionLoading === "refund"}
+        error={refundModalError}
+        icon={<AlertCircleIcon className="w-4 h-4" strokeWidth={1.75} />}
+      />
     </div>
   );
 };

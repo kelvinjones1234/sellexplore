@@ -105,6 +105,7 @@ export async function POST(req: NextRequest) {
         email,
         password: hashedPassword,
         name: nameCheck.value,
+        notifications: { new_order: true },
       },
       select: { id: true },
     });

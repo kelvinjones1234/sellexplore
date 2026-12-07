@@ -6,6 +6,8 @@
 // non-throwing with an 8s timeout so WhatsApp outages never block checkout
 // or fail payment webhooks.
 
+import { isPlatformLive } from "@/src/lib/platform-mode";
+
 const DEFAULT_API_VERSION = "v22.0";
 const DEFAULT_TEMPLATE_NAME = "store_new_order_alert";
 const DEFAULT_TEMPLATE_LANG = "en";
@@ -102,6 +104,102 @@ export type SendVendorOrderWhatsAppAlertResult =
       metaErrorCode: number | string | null;
       metaErrorMessage: string | null;
     };
+
+/**
+ * Determines whether WhatsApp Cloud API order alerts are enabled.
+ * Explicit `WHATSAPP_CLOUD_ENABLED` ("true"/"false") overrides runtime defaults;
+ * when omitted, falls back to `isPlatformLive()`.
+ */
+export function isWhatsAppCloudEnabled(): boolean {
+  const raw = process.env.WHATSAPP_CLOUD_ENABLED?.trim().toLowerCase();
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  return isPlatformLive();
+}
+
+/**
+ * Returns true unless the seller has explicitly opted out (`new_order: false`).
+ */
+export function wantsNewOrderNotifications(notifications: unknown): boolean {
+  if (typeof notifications !== "object" || notifications === null) return true;
+  return (notifications as Record<string, unknown>)["new_order"] !== false;
+}
+
+/**
+ * Normalizes a seller's `notifications` JSON record and defaults `new_order`
+ * to `true` when omitted so UI state and runtime dispatch stay aligned.
+ */
+export function normalizeSellerNotifications(
+  raw: unknown,
+): Record<string, boolean> {
+  const base: Record<string, boolean> = {};
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof value === "boolean") {
+        base[key] = value;
+      }
+    }
+  }
+  if (base.new_order === undefined) {
+    base.new_order = true;
+  }
+  return base;
+}
+
+function extractWhatsAppFromSocialLinks(socialLinks: unknown): string | null {
+  if (
+    typeof socialLinks !== "object" ||
+    socialLinks === null ||
+    Array.isArray(socialLinks)
+  ) {
+    return null;
+  }
+
+  const raw = (socialLinks as Record<string, unknown>).whatsapp;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    /^(?:wa\.me|api\.whatsapp\.com|web\.whatsapp\.com)\b/i.test(trimmed)
+  ) {
+    try {
+      const url = new URL(
+        /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+      );
+      const queryPhone = url.searchParams.get("phone")?.trim();
+      if (queryPhone) return queryPhone;
+
+      const pathSegment = url.pathname.replace(/^\/+/, "").split("/")[0]?.trim();
+      if (pathSegment) return pathSegment;
+    } catch {
+      return trimmed;
+    }
+    return null;
+  }
+
+  return trimmed;
+}
+
+/**
+ * Resolves the best phone number for vendor WhatsApp alerts, preferring
+ * `storePhone`, then `socialLinks.whatsapp`, then `ownerPhone`.
+ */
+export function resolveVendorAlertPhone(input: {
+  storePhone?: string | null;
+  socialLinks?: unknown;
+  ownerPhone?: string | null;
+}): string | null {
+  const storePhone = input.storePhone?.trim() || "";
+  if (storePhone) return storePhone;
+
+  const socialWhatsApp = extractWhatsAppFromSocialLinks(input.socialLinks);
+  if (socialWhatsApp) return socialWhatsApp;
+
+  const ownerPhone = input.ownerPhone?.trim() || "";
+  return ownerPhone || null;
+}
 
 /**
  * Normalizes a phone number to Meta E.164 digits without a leading `+`.
@@ -400,7 +498,7 @@ export function buildStoreOrderAlertPayload(
 export async function sendVendorOrderWhatsAppAlert(
   input: SendVendorOrderWhatsAppAlertInput,
 ): Promise<SendVendorOrderWhatsAppAlertResult> {
-  const cloudEnabled = process.env.WHATSAPP_CLOUD_ENABLED?.trim() === "true";
+  const cloudEnabled = isWhatsAppCloudEnabled();
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "";
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "";
   const wabaId = process.env.WHATSAPP_WABA_ID?.trim() || undefined;
@@ -503,7 +601,7 @@ export async function sendVendorOrderWhatsAppAlert(
       console.error(
         JSON.stringify({
           event: "whatsapp_order_alert_failed",
-          orderId: input.orderId,
+          orderId: input.orderId,   
           storeId: input.storeId,
           wabaId,
           templateName: payload.template.name,

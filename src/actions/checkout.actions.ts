@@ -39,6 +39,7 @@ async function getStoreForCheckout(storeSlug: string) {
       slug: true,
       store_name: true,
       phone: true,
+      socialLinks: true,
       logo: true,
       contactEmail: true,
       suspendedAt: true,

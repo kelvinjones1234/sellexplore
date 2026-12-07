@@ -1,19 +1,16 @@
 // src/lib/orders/notifications.ts
 //
 // Shared best-effort seller notification helpers for non-online order creation
-// (POD / WhatsApp / manual transfer) and Bachs webhook payment confirmation.
+// (POD / WhatsApp / manual transfer) and Paystack webhook payment confirmation.
 
 import { after } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import {
+  resolveVendorAlertPhone,
   sendVendorOrderWhatsAppAlert,
+  wantsNewOrderNotifications,
   type OrderAlertItemInput,
 } from "@/src/lib/whatsapp/cloud-order-alert";
-
-function wantsNewOrderNotifications(notifications: unknown): boolean {
-  if (typeof notifications !== "object" || notifications === null) return false;
-  return (notifications as Record<string, unknown>)["new_order"] === true;
-}
 
 export function buildDeliveryAddressLine(
   customerAddress?: string | null,
@@ -69,6 +66,7 @@ export async function dispatchWhatsAppOrderAlert({
     id: string;
     store_name: string;
     phone: string | null;
+    socialLinks?: unknown;
     owner: { notifications: unknown; phone?: string | null };
   };
   order: {
@@ -104,8 +102,11 @@ export async function dispatchWhatsAppOrderAlert({
     return;
   }
 
-  const vendorPhone =
-    store.phone?.trim() || store.owner.phone?.trim() || null;
+  const vendorPhone = resolveVendorAlertPhone({
+    storePhone: store.phone,
+    socialLinks: store.socialLinks,
+    ownerPhone: store.owner.phone,
+  });
 
   const items: OrderAlertItemInput[] = orderItems.map((item) => ({
     quantity: item.quantity,
@@ -151,6 +152,7 @@ export async function dispatchWhatsAppOrderAlertByOrderId(
             id: true,
             store_name: true,
             phone: true,
+            socialLinks: true,
             owner: { select: { notifications: true, phone: true } },
           },
         },

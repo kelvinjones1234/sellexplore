@@ -12,6 +12,7 @@ import {
   verifyPassword,
 } from "@/src/lib/auth/password";
 import { signPasswordRotationToken } from "@/src/lib/auth/tokens";
+import { normalizeSellerNotifications } from "@/src/lib/whatsapp/cloud-order-alert";
 
 // ----------------------------------------------------------------------
 // HELPERS
@@ -87,12 +88,7 @@ export async function getProfileAction(): Promise<{
 }> {
   try {
     const user = await getAuthUser();
-    const notifications =
-      typeof user.notifications === "object" &&
-      user.notifications !== null &&
-      !Array.isArray(user.notifications)
-        ? (user.notifications as Record<string, boolean>)
-        : {};
+    const notifications = normalizeSellerNotifications(user.notifications);
 
     return {
       success: true,
@@ -161,12 +157,7 @@ export async function updateProfileAction(
         firstName: updated.firstName ?? updated.name ?? "",
         lastName: updated.lastName ?? "",
         bio: updated.bio ?? "",
-        notifications:
-          typeof updated.notifications === "object" &&
-          updated.notifications !== null &&
-          !Array.isArray(updated.notifications)
-            ? (updated.notifications as Record<string, boolean>)
-            : {},
+        notifications: normalizeSellerNotifications(updated.notifications),
       },
     };
   } catch (error: unknown) {

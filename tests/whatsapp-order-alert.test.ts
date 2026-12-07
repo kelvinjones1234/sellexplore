@@ -4,9 +4,13 @@ import assert from "node:assert/strict";
 import {
   buildStoreOrderAlertPayload,
   formatOrderItemsSummary,
+  isWhatsAppCloudEnabled,
+  normalizeSellerNotifications,
   normalizeWhatsAppRecipient,
+  resolveVendorAlertPhone,
   sanitizeWhatsAppParam,
   sendVendorOrderWhatsAppAlert,
+  wantsNewOrderNotifications,
 } from "@/src/lib/whatsapp/cloud-order-alert";
 import {
   buildProductWhatsAppShareUrl,
@@ -15,6 +19,7 @@ import {
 } from "@/src/lib/whatsapp";
 
 const ENV_KEYS = [
+  "PLATFORM_MODE",
   "WHATSAPP_CLOUD_ENABLED",
   "WHATSAPP_ACCESS_TOKEN",
   "WHATSAPP_PHONE_NUMBER_ID",
@@ -353,5 +358,107 @@ describe("existing wa.me buyer/share helpers", () => {
       priceFormatted: "₦15,000",
     });
     assert.equal(productUrl.startsWith("https://wa.me/?text="), true);
+  });
+});
+
+describe("isWhatsAppCloudEnabled", () => {
+  it("honors explicit true/false overrides and falls back to PLATFORM_MODE when unset", () => {
+    process.env.WHATSAPP_CLOUD_ENABLED = "true";
+    process.env.PLATFORM_MODE = "demo";
+    assert.equal(isWhatsAppCloudEnabled(), true);
+
+    process.env.WHATSAPP_CLOUD_ENABLED = "false";
+    process.env.PLATFORM_MODE = "live";
+    assert.equal(isWhatsAppCloudEnabled(), false);
+
+    delete process.env.WHATSAPP_CLOUD_ENABLED;
+    process.env.PLATFORM_MODE = "live";
+    assert.equal(isWhatsAppCloudEnabled(), true);
+
+    process.env.PLATFORM_MODE = "demo";
+    assert.equal(isWhatsAppCloudEnabled(), false);
+  });
+});
+
+describe("wantsNewOrderNotifications & normalizeSellerNotifications", () => {
+  it("defaults new_order to enabled unless explicitly set to false", () => {
+    assert.equal(wantsNewOrderNotifications({}), true);
+    assert.equal(wantsNewOrderNotifications(null), true);
+    assert.equal(wantsNewOrderNotifications(undefined), true);
+    assert.equal(wantsNewOrderNotifications({ new_order: true }), true);
+    assert.equal(wantsNewOrderNotifications({ new_order: false }), false);
+  });
+
+  it("normalizes seller notifications with default new_order=true and preserves opt-out", () => {
+    assert.deepEqual(normalizeSellerNotifications({}), { new_order: true });
+    assert.deepEqual(normalizeSellerNotifications(null), { new_order: true });
+    assert.deepEqual(
+      normalizeSellerNotifications({ low_stock: true }),
+      { low_stock: true, new_order: true },
+    );
+    assert.deepEqual(
+      normalizeSellerNotifications({ new_order: false, low_stock: true }),
+      { new_order: false, low_stock: true },
+    );
+  });
+});
+
+describe("resolveVendorAlertPhone", () => {
+  it("prefers storePhone, then socialLinks.whatsapp (raw or URL), then ownerPhone", () => {
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: "08141772672",
+        socialLinks: { whatsapp: "08031234567" },
+        ownerPhone: "08099999999",
+      }),
+      "08141772672",
+    );
+
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: "  ",
+        socialLinks: { whatsapp: "https://wa.me/2348031234567?text=hello" },
+        ownerPhone: "08099999999",
+      }),
+      "2348031234567",
+    );
+
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: null,
+        socialLinks: {
+          whatsapp: "https://api.whatsapp.com/send?phone=2348031234567",
+        },
+        ownerPhone: "08099999999",
+      }),
+      "2348031234567",
+    );
+
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: null,
+        socialLinks: { whatsapp: "08031234567" },
+        ownerPhone: null,
+      }),
+      "08031234567",
+    );
+
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: null,
+        socialLinks: {},
+        ownerPhone: "08099999999",
+      }),
+      "08099999999",
+    );
+
+    assert.equal(
+      resolveVendorAlertPhone({
+        storePhone: null,
+        socialLinks: null,
+        ownerPhone: null,
+      }),
+      null,
+    );
   });
 });

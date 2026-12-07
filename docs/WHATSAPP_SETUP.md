@@ -1,122 +1,105 @@
 # WhatsApp order alerts — setup guide
 
-When a customer places an order, Sellexplore sends the store owner a WhatsApp
-message via the WhatsApp Cloud API using the `new_order_alert` template. This
-guide covers everything needed to go from "empty `.env` values" to real
-deliveries.
+When a customer places an order, SellExplore automatically sends the store owner a WhatsApp order alert via the Meta WhatsApp Cloud API using the **`store_new_order_alert`** utility template.
 
 ## How it works
 
-1. A customer places a Pay-on-Delivery order (`createOrderAction`) or completes an online Bachs Connect payment (`collection.succeeded` webhook at `/api/webhooks/bachs`).
-2. `dispatchWhatsAppOrderAlert` builds the alert payload (including the customer's SellExplore/Bachs payment link when unpaid) and sends it best-effort (non-blocking; failures never roll back or block checkout).
-3. Dispatch is gated on the store owner's **Profile → Notifications → New
-   orders** toggle, and requires the store to have a phone number
-   (**Store Details → Phone**).
+1. A customer places a Pay-on-Delivery order (`createOrderAction` in `src/actions/checkout.actions.ts`) or completes an online Paystack payment (`charge.success` webhook at `/api/webhooks/paystack`, handled in `src/lib/payments/paystack/orders.service.ts`).
+2. `dispatchWhatsAppOrderAlert` / `dispatchWhatsAppOrderAlertByOrderId` (`src/lib/orders/notifications.ts`) schedules `sendVendorOrderWhatsAppAlert` (`src/lib/whatsapp/cloud-order-alert.ts`) inside Next.js `after()` so WhatsApp latency or outages never block checkout or fail payment webhooks.
+3. Dispatch is **enabled by default** (opt-out) unless the seller disables **Profile → Notifications → New orders** (`{ new_order: false }`), and resolves the vendor phone in priority order: **Store Details → Phone** → **Store Details → Social Links → WhatsApp** → **Owner Phone**.
 
 Code locations:
 
-- `src/lib/whatsapp.ts` — Graph API client + phone formatting.
-- `src/actions/checkout.actions.tsx` — order creation + dispatch.
-- `src/app/api/webhooks/whatsapp/route.ts` — webhook verification/signature.
+- `src/lib/whatsapp/cloud-order-alert.ts` — Meta Graph API client, phone normalization, parameter sanitization, and `store_new_order_alert` payload builder.
+- `src/lib/orders/notifications.ts` — Preference gating, phone resolution, and `after()` dispatchers.
+- `src/lib/whatsapp.ts` — Buyer-facing and seller-sharing `wa.me` link helpers.
+- `src/app/api/webhooks/whatsapp/route.ts` — Meta webhook challenge verification and `X-Hub-Signature-256` verification.
 
 ## Environment variables
 
 | Variable | Purpose |
 | --- | --- |
-| `WHATSAPP_VERIFY_TOKEN` | Random string; must match the one pasted in the Meta webhook config. Already set. |
-| `WHATSAPP_PHONE_NUMBER_ID` | Business phone number's ID (not the phone number itself). |
-| `WHATSAPP_ACCESS_TOKEN` | System user token (starts with `EAA...`). |
-| `WHATSAPP_APP_SECRET` | App secret used to verify inbound webhook signatures. |
-| `PLATFORM_MODE` | The single demo/live switch driving WhatsApp (`demo` = simulated, no network; `live` = real Graph API calls). Omitted → `demo` in development, `live` in production. |
+| `WHATSAPP_CLOUD_ENABLED` | Explicit `"true"` / `"false"` switch for Cloud API order alerts. When omitted, defaults to `PLATFORM_MODE` (`live` in production, `demo` in development). |
+| `WHATSAPP_PHONE_NUMBER_ID` | Business phone number ID from Meta API Setup (not the phone number itself). |
+| `WHATSAPP_ACCESS_TOKEN` | Permanent System User token (starts with `EAA...`) with `whatsapp_business_messaging` and `whatsapp_business_management`. |
+| `WHATSAPP_WABA_ID` | Optional WhatsApp Business Account ID included in structured logs for traceability. |
+| `WHATSAPP_API_VERSION` | Graph API version (defaults to `v22.0`). |
+| `WHATSAPP_ORDER_TEMPLATE_NAME` | Template name (defaults to `store_new_order_alert`). |
+| `WHATSAPP_ORDER_TEMPLATE_LANG` | Template language code (defaults to `en`). |
+| `WHATSAPP_VERIFY_TOKEN` | Random string matching the Meta webhook configuration. |
+| `WHATSAPP_APP_SECRET` | App secret used to verify `X-Hub-Signature-256` on inbound webhook POSTs. |
+| `PLATFORM_MODE` | Global `demo` / `live` fallback when `WHATSAPP_CLOUD_ENABLED` is omitted. |
 
 ## 1. Create the Meta assets
 
 1. Go to <https://developers.facebook.com/apps> and create an app.
 2. Add the **WhatsApp** product to the app.
 3. Create a **WhatsApp Business Account (WABA)** (or connect an existing one).
-4. Add the business phone number that will send the alerts. Complete the
-   number verification steps Meta requires.
+4. Add and verify the business phone number that sends order alerts.
 
 ## 2. Collect the credentials
 
-In the app dashboard → **WhatsApp → API Setup**:
+In the Meta App Dashboard → **WhatsApp → API Setup** (and Business Settings → System Users):
 
 - **Phone number ID** → `WHATSAPP_PHONE_NUMBER_ID`
-- **Access token** → `WHATSAPP_ACCESS_TOKEN` (generate a token or use a system
-  user token with `whatsapp_business_messaging` and
-  `whatsapp_business_management` permissions)
+- **Access token** → `WHATSAPP_ACCESS_TOKEN` (System User token with `whatsapp_business_messaging` and `whatsapp_business_management`)
 - **App secret** (App → App settings → Basic) → `WHATSAPP_APP_SECRET`
 
-Paste them into `.env`.
+Set `WHATSAPP_CLOUD_ENABLED="true"` in `.env` and Vercel Production Environment Variables.
 
 ## 3. Configure the webhook
 
 In **WhatsApp → Configuration → Webhook**:
 
-- Callback URL: `https://<your-domain>/api/webhooks/whatsapp`
-  (e.g. `https://sellexplore.shop/api/webhooks/whatsapp`)
-- Verify token: the exact value of `WHATSAPP_VERIFY_TOKEN` from `.env`
+- Callback URL: `https://<your-domain>/api/webhooks/whatsapp` (e.g. `https://sellexplore.shop/api/webhooks/whatsapp`)
+- Verify token: the exact value of `WHATSAPP_VERIFY_TOKEN`
 - Subscribe to the `messages` field.
 
-Click **Verify and save**. The GET handler answers Meta's challenge with the
-matching token. Inbound `POST`s are HMAC-verified against
-`WHATSAPP_APP_SECRET`; anything without a valid `X-Hub-Signature-256` is
-rejected. (Inbound messages themselves are currently only logged — order
-alerts are outbound only.)
+The `GET` handler answers Meta's challenge when `hub.verify_token` matches `WHATSAPP_VERIFY_TOKEN`. Inbound `POST`s are HMAC-SHA256 verified against `WHATSAPP_APP_SECRET` via `X-Hub-Signature-256`.
 
-## 4. Create the `new_order_alert` template
+## 4. Create the `store_new_order_alert` template
 
-In **WABA → Message templates**, create a template that matches **exactly**
-what `src/lib/whatsapp.ts` sends:
+In **WABA → Message templates**, create the utility template matching `src/lib/whatsapp/cloud-order-alert.ts` (`store_new_order_alert`):
 
 - **Category**: Utility
-- **Name**: `new_order_alert`
-- **Language**: English (UK) — `en_GB`
-- **Body** (4 parameters):
+- **Name**: `store_new_order_alert`
+- **Language**: English (`en`)
+- **Header**: Text (`New Store Order`)
+- **Body** (7 ordered parameters):
+  ```text
+  Hello {{1}}, a customer just placed a new order on your store.
+
+  Order Reference: #{{2}}
+  Order Total: {{3}}
+  Payment Status: {{4}}
+  Customer Details: {{5}}
+  Ordered Items: {{6}}
+  Delivery Address: {{7}}
+
+  Open your SellExplore dashboard below to confirm availability and fulfill this order.
   ```
-  New order received!
-  Order: {{1}}
-  Store: {{2}}
-  Items: {{3}}
-  Total: {{4}}
-  ```
-- **Button**: one URL button. Set the URL to your order-detail page with a
-  `{{1}}` suffix, e.g.:
-  ```
+- **Button**: one dynamic URL button:
+  ```text
   https://sellexplore.shop/dashboard/order/{{1}}
   ```
+  (`{{1}}` receives `order.id`.)
 
-Submit for review. The template must be **approved** before it can be sent in
-live mode. In demo mode no template exists on Meta's side, so none of this is
-needed to test locally.
+The template must be **APPROVED** in Meta before Cloud API sends succeed.
 
-## 5. Register test recipients
+## 5. Verify delivery & structured logs
 
-Only numbers inside the WABA can receive template messages while the app is in
-test mode:
-
-1. In **WABA → Account tools → Phone numbers**, add the seller numbers you
-   want to test with.
-2. Make sure each store's **Store Details → Phone** is set, and each store
-   owner has **Profile → Notifications → New orders** enabled.
-
-## 6. Go live
-
-1. Set `PLATFORM_MODE=live` in `.env`.
-2. Restart the app. Place a test order against a store whose phone is a
-   registered recipient.
-3. Check the server logs for `✅ WhatsApp order alert dispatched
-   successfully:` or the `❌` error variants.
+1. Ensure `WHATSAPP_CLOUD_ENABLED="true"`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION="v22.0"`, `WHATSAPP_ORDER_TEMPLATE_NAME="store_new_order_alert"`, and `WHATSAPP_ORDER_TEMPLATE_LANG="en"` are configured.
+2. Ensure the store has a valid phone number in **Store Details → Phone** or **Store Details → Social Links → WhatsApp**, and **Profile → Notifications → New orders** is not turned off.
+3. Place a test order and check Vercel / server logs for structured JSON events:
+   - `whatsapp_order_alert_sent` (`httpStatus: 200`, `messageId`)
+   - `whatsapp_order_alert_skipped` (`whatsapp_cloud_disabled`, `missing_whatsapp_credentials`, `invalid_vendor_phone`, or `vendor_notifications_disabled`)
+   - `whatsapp_order_alert_failed` / `whatsapp_order_alert_error` (`httpStatus`, `metaErrorCode`, `metaErrorMessage`)
 
 ## Troubleshooting
 
-- `⚠️ WhatsApp API credentials missing` — `WHATSAPP_PHONE_NUMBER_ID` /
-  `WHATSAPP_ACCESS_TOKEN` are unset (only printed in live mode).
-- **Template not approved / not in `en_GB`** — Meta rejects the send. The
-  template language and component count must match the code exactly.
-- **`#100` error "Recipient phone number not in allowed list"** — add the
-  number to the WABA, or the app isn't out of test mode yet.
-- **Order placed but no message** — check the seller's **New orders** toggle,
-  the store's **Phone** field, and that the recipient is registered.
-- **Webhook verification fails** — confirm the token in Meta exactly matches
-  `WHATSAPP_VERIFY_TOKEN`.
+- `whatsapp_cloud_disabled` — `WHATSAPP_CLOUD_ENABLED` is `"false"` (or unset while `PLATFORM_MODE` is `"demo"`). Set `WHATSAPP_CLOUD_ENABLED="true"`.
+- `missing_whatsapp_credentials` — `WHATSAPP_PHONE_NUMBER_ID` or `WHATSAPP_ACCESS_TOKEN` is empty.
+- `invalid_vendor_phone` — store phone, `socialLinks.whatsapp`, and owner phone are all missing or malformed (must be 11-digit Nigerian local `080...` or 10–15 digit international E.164).
+- `vendor_notifications_disabled` — seller explicitly saved **New orders** as OFF in **Profile → Notifications**.
+- Meta error `132001` ("Template name does not exist in the translation") — verify `WHATSAPP_ORDER_TEMPLATE_NAME` (`store_new_order_alert`) and `WHATSAPP_ORDER_TEMPLATE_LANG` (`en`, or `en_US`/`en_GB` if created under that locale) match the approved Meta template.
+- Meta error `#100` / `#131030` ("Recipient phone number not in allowed list") — add the recipient number in WABA test mode or move the Meta app to Live mode.

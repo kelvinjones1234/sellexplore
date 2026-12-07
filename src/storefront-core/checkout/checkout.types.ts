@@ -1,11 +1,3 @@
-import { CartItem } from "@/src/context/cart-context";
-
-export interface CalculatedCartItem extends CartItem {
-  effectivePrice: number;
-  itemDiscount: number;
-  lineTotal: number;
-}
-
 export interface DeliveryOption {
   id: string;
   label: string;
@@ -19,18 +11,6 @@ export interface CouponData {
   discount_percentage: number | null;
   usage_limit: number | null;
   usage_count: number;
-}
-
-export interface CustomerForm {
-  name: string;
-  phone: string;
-  email: string;
-  address: string;
-}
-
-export interface DeliveryForm {
-  recipientType: "home" | "work";
-  deliveryAreaId: string;
 }
 
 export interface OrderItemInput {
@@ -54,8 +34,7 @@ export interface OrderResult {
   items?: OrderItemInput[];
   invoiceId?: string | null;
   invoiceUrl?: string | null;
+  statusToken?: string | null;
 }
 
 export type PaymentMethodOption = "online" | "cash_on_delivery";
-
-export type CheckoutStep = "review" | "purchase" | "extra" | "summary";

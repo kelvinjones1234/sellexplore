@@ -1257,6 +1257,175 @@ describe("Paystack Vendor Subaccounts Engine", () => {
     });
     assert.equal(synced.isVerified, true);
   });
+
+  it("caches NUBAN resolution, retries transient 429 in live mode, and falls back cleanly on sk_test_ daily 429", async () => {
+    resetNigerianBanksCacheForTests();
+
+    let resolveCalls = 0;
+    const cachedDeps = {
+      useResolveCache: true,
+      env: { PAYSTACK_SECRET_KEY: "sk_live_example" },
+      sleep: async () => {},
+      resolveAccount: async ({ accountNumber }: { accountNumber: string }) => {
+        resolveCalls += 1;
+        return {
+          account_number: accountNumber,
+          account_name: "CACHED STORE VENTURES",
+        };
+      },
+    };
+
+    const first = await resolveVendorBankAccount(
+      { bankCode: "057", accountNumber: "0123456789" },
+      cachedDeps,
+    );
+    const second = await resolveVendorBankAccount(
+      { bankCode: "057", accountNumber: "0123456789" },
+      cachedDeps,
+    );
+    assert.equal(resolveCalls, 1);
+    assert.equal(first.accountName, "CACHED STORE VENTURES");
+    assert.equal(first.isSandboxFallback, undefined);
+    assert.equal(second.accountName, "CACHED STORE VENTURES");
+
+    // Live mode retries transient 429 once and succeeds if second attempt resolves
+    resetNigerianBanksCacheForTests();
+    let liveRetryCalls = 0;
+    const recovered = await resolveVendorBankAccount(
+      { bankCode: "057", accountNumber: "1122334455" },
+      {
+        useResolveCache: false,
+        env: { PAYSTACK_SECRET_KEY: "sk_live_example" },
+        sleep: async () => {},
+        resolveAccount: async ({ accountNumber }) => {
+          liveRetryCalls += 1;
+          if (liveRetryCalls === 1) {
+            throw new PaystackApiError("Too Many Requests", { status: 429 });
+          }
+          return {
+            account_number: accountNumber,
+            account_name: "RECOVERED ACCOUNT",
+          };
+        },
+      },
+    );
+    assert.equal(liveRetryCalls, 2);
+    assert.equal(recovered.accountName, "RECOVERED ACCOUNT");
+
+    // Live mode still throws RATE_LIMITED if 429 persists after retry
+    await assert.rejects(
+      () =>
+        resolveVendorBankAccount(
+          { bankCode: "057", accountNumber: "1122334455" },
+          {
+            useResolveCache: false,
+            env: { PAYSTACK_SECRET_KEY: "sk_live_example" },
+            sleep: async () => {},
+            resolveAccount: async () => {
+              throw new PaystackApiError("Too Many Requests", { status: 429 });
+            },
+          },
+        ),
+      (err: unknown) =>
+        err instanceof PaystackSubaccountServiceError &&
+        err.code === "RATE_LIMITED" &&
+        err.message.includes("Bank verification"),
+    );
+
+    // Context-specific 429 error on bank list
+    resetNigerianBanksCacheForTests();
+    await assert.rejects(
+      () =>
+        listCachedNigerianBanks({
+          listBanks: async () => {
+            throw new PaystackApiError("Too Many Requests", { status: 429 });
+          },
+        }),
+      (err: unknown) =>
+        err instanceof PaystackSubaccountServiceError &&
+        err.code === "RATE_LIMITED" &&
+        err.message.includes("Bank list"),
+    );
+
+    // Test mode (sk_test_) flags sandbox fallback explicitly and update path prefers Paystack account_name
+    resetNigerianBanksCacheForTests();
+    const sandboxFallback = await resolveVendorBankAccount(
+      { bankCode: "057", accountNumber: "9988776655" },
+      {
+        useResolveCache: true,
+        env: { PAYSTACK_SECRET_KEY: "sk_test_example" },
+        resolveAccount: async () => {
+          throw new PaystackApiError(
+            "You have exceeded your daily limit of 3 free test bank resolves",
+            { status: 429 },
+          );
+        },
+      },
+    );
+    assert.equal(
+      sandboxFallback.accountName,
+      "Test Account (Paystack Sandbox)",
+    );
+    assert.equal(sandboxFallback.isSandboxFallback, true);
+
+    const { db, stores, subaccounts } = createInMemorySubaccountsDb();
+    stores.set("store_upd", {
+      id: "store_upd",
+      store_name: "Store Upd",
+      slug: "store-upd",
+      contactEmail: "u@sellexplore.shop",
+      phone: null,
+      owner: { name: "Owner U", email: "u@sellexplore.shop", phone: null },
+      paystackSubaccount: null,
+    });
+    subaccounts.set("store_upd", {
+      id: "psub_existing",
+      storeId: "store_upd",
+      subaccountCode: "ACCT_upd",
+      businessName: "Store Upd",
+      bankCode: "057",
+      bankName: "Zenith Bank",
+      accountNumber: "0000000001",
+      accountName: "OLD NAME",
+      percentageCharge: "0.00",
+      isActive: true,
+      isVerified: true,
+      lastSyncedAt: new Date(),
+    });
+
+    const updatedWithAuthoritativeName = await upsertVendorPaystackSubaccount(
+      {
+        storeId: "store_upd",
+        bankCode: "057",
+        bankName: "Zenith Bank",
+        accountNumber: "9988776655",
+      },
+      {
+        db,
+        useResolveCache: true,
+        env: {
+          PAYSTACK_SECRET_KEY: "sk_test_example",
+          PAYSTACK_PLATFORM_PERCENTAGE_CHARGE: "0",
+        },
+        updateSubaccount: async () => ({
+          id: 202,
+          subaccount_code: "ACCT_upd",
+          business_name: "Store Upd",
+          settlement_bank: "057",
+          account_number: "9988776655",
+          account_name: "REAL PAYSTACK ACCOUNT NAME",
+          percentage_charge: 0,
+          active: true,
+          is_verified: false,
+        }),
+        invalidateStoreCache: () => {},
+      },
+    );
+    assert.equal(
+      updatedWithAuthoritativeName.subaccount.accountName,
+      "REAL PAYSTACK ACCOUNT NAME",
+    );
+  });
 });
 
 function createInMemoryPaystackOrdersDb() {

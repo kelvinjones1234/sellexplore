@@ -2,7 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
+import { PlusIcon } from "@/src/components/icons";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import {
+  buildCartItemFromProduct,
+  type CheckoutProductInput,
+} from "@/src/lib/checkout/cart-engine";
 import {
   resolveCollectionSource,
   resolveDynamicString,
@@ -31,55 +37,120 @@ function ProductCard({
 }) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const checkout = useOptionalStorefrontCheckout();
   const effectivePrice = product.discount_price ?? product.price;
   const hasDiscount =
     product.discount_price !== null && product.discount_price < product.price;
+  const options = Array.isArray(product.options) ? product.options : [];
+  const hasOptions = options.length > 0;
+  const isSoldOut = !product.available || product.quantity <= 0;
+
+  const checkoutProduct: CheckoutProductInput = {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    price: product.price,
+    discount_price: product.discount_price,
+    quantity: product.quantity,
+    image: product.image,
+    options,
+  };
+
+  const inBagQty = (checkout?.items ?? [])
+    .filter((item) => item.productId === product.id)
+    .reduce((sum, item) => sum + item.quantity, 0);
+
+  const handleQuickAction = () => {
+    if (isDesignMode || !checkout || isSoldOut) return;
+    if (hasOptions) {
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
+    } else {
+      checkout.addItem(buildCartItemFromProduct(checkoutProduct, null, 1));
+    }
+  };
 
   return (
-    <Link
-      href={resolveHref(`/p/${product.slug || product.id}`)}
-      onClick={(e) => {
-        if (isDesignMode) {
-          e.preventDefault();
-          onNavigateInEditor?.("/product/[id]");
-        }
-      }}
-      className="group block p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] active:scale-[0.98] transition-[box-shadow,transform] duration-150"
+    <article
+      className="group flex flex-col p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-sm hover:shadow-md transition-shadow duration-150 min-w-0"
       style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
     >
-      <div
-        className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10"
-        style={{
-          borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+      <Link
+        href={resolveHref(`/p/${product.slug || product.id}`)}
+        onClick={(e) => {
+          if (isDesignMode) {
+            e.preventDefault();
+            onNavigateInEditor?.("/product/[id]");
+          }
         }}
+        className="block"
       >
-        {product.image ? (
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : null}
-      </div>
-      <div className="px-1.5 pt-2.5 pb-1 space-y-1 text-[#0F0E0D]">
-        <p className="text-xs sm:text-sm font-medium tracking-[-0.014em] line-clamp-1">
-          {product.name}
-        </p>
-        <div className="flex items-center gap-2 tabular-nums">
+        <div
+          className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10 relative"
+          style={{
+            borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+          }}
+        >
+          {product.image ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : null}
+          {isSoldOut ? (
+            <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+              <span className="text-white text-xs font-semibold tracking-wide">
+                Sold out
+              </span>
+            </div>
+          ) : null}
+        </div>
+        <div className="px-1.5 pt-2.5 text-[#0F0E0D]">
+          <p className="text-xs sm:text-sm font-medium tracking-[-0.014em] line-clamp-1">
+            {product.name}
+          </p>
+        </div>
+      </Link>
+
+      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex items-center justify-between gap-2 min-w-0 text-[#0F0E0D]">
+        <div className="flex flex-col min-w-0 tabular-nums">
           <span
-            className="text-xs sm:text-sm font-semibold"
-            style={{ color: "var(--brand-primary, #bc5633)" }}
+            className="text-xs sm:text-sm font-semibold truncate"
+            style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
           >
             {formatNaira(effectivePrice)}
           </span>
           {hasDiscount ? (
-            <span className="text-[11px] text-black/45 line-through">
+            <span className="text-[11px] text-black/45 line-through truncate">
               {formatNaira(product.price)}
             </span>
           ) : null}
         </div>
+
+        {isSoldOut ? (
+          <span className="inline-flex items-center h-9 px-2.5 text-[11px] font-medium bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] rounded-full shrink-0">
+            Sold out
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleQuickAction}
+            aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to bag`}
+            className="min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+              color: "var(--co-brand-fg, #ffffff)",
+              borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
+            }}
+          >
+            <PlusIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {hasOptions ? "Select" : inBagQty > 0 ? `Add (${inBagQty})` : "Add"}
+            </span>
+          </button>
+        )}
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -193,7 +264,7 @@ export function HeroBannerSection({
                     className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em]"
                     style={{
                       color: bgImage
-                        ? "rgba(255,255,255,0.85)"
+                        ? "#e5e7eb"
                         : "var(--brand-secondary, #787574)",
                     }}
                   />
@@ -304,9 +375,10 @@ export function HeroBannerSection({
                         blockId={blockId}
                         labelSettingKey="primaryLabel"
                         blockStyle={block.style}
-                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                         style={{
-                          backgroundColor: "var(--brand-primary, #bc5633)",
+                          backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                          color: "var(--co-brand-fg, #ffffff)",
                           borderRadius: "var(--brand-radius, 0.75rem)",
                         }}
                       />

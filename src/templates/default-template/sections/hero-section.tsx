@@ -256,14 +256,12 @@ export function HeroBannerSection({
                   defaultIconName="shopping-bag"
                   icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="left"
-                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
+                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
                   style={{
-                    color: "#ffffff",
-                    backgroundColor: "var(--brand-primary, #f97316)",
-                    backgroundImage:
-                      "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
+                    color: "var(--co-brand-fg, #ffffff)",
+                    backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
                     fontFamily: "var(--font-body, inherit)",
-                    fontWeight: "bold",
+                    fontWeight: "600",
                   }}
                   resizable={true}
                   minWidth={120}
@@ -278,14 +276,12 @@ export function HeroBannerSection({
                   defaultIconName="arrow-right"
                   icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="right"
-                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full text-white transition-[transform,box-shadow,background-color,color] duration-200 shadow-[0_0_20px_rgba(255,255,255,0.1)] pointer-events-auto"
+                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
                   style={{
-                    color: "#ffffff",
-                    backgroundColor: "var(--brand-primary, #f97316)",
-                    backgroundImage:
-                      "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
+                    color: "var(--co-brand-fg, #ffffff)",
+                    backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
                     fontFamily: "var(--font-body, inherit)",
-                    fontWeight: "bold",
+                    fontWeight: "600",
                   }}
                   resizable={true}
                   minWidth={120}

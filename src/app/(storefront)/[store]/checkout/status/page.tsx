@@ -1,21 +1,26 @@
 // src/app/(storefront)/[store]/checkout/status/page.tsx
 //
-// Display-only Paystack checkout return & verification page.
+// Authoritative Paystack checkout return & verification page.
 // Never marks an order as paid from return URL query parameters; reads and
 // polls the webhook-updated order status from the database.
 
-import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { verifyScopedToken } from "@/src/lib/auth/tokens";
 import {
   getCheckoutOrderStatusAction,
   getCheckoutOrderStatusByReferenceAction,
   type CheckoutOrderStatusSnapshot,
 } from "@/src/actions/checkout.actions";
-import CheckoutStatusClient from "./checkout-status-client";
+import { UnifiedOrderConfirmation } from "@/src/components/checkout/UnifiedOrderConfirmation";
+import { resolveStoreCheckoutTheme } from "@/src/lib/checkout/resolve-store-checkout-theme";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Payment Status" };
+export const metadata: Metadata = {
+  title: "Order Status",
+  robots: { index: false, follow: false },
+};
 
 interface CheckoutStatusPageProps {
   params: Promise<{ store: string }>;
@@ -33,8 +38,17 @@ export default async function CheckoutStatusPage({
   searchParams,
 }: CheckoutStatusPageProps) {
   const { store } = await params;
-  const { order: orderId, token, reference, trxref, cancelled } =
-    await searchParams;
+  const [{ order: orderId, token, reference, trxref, cancelled }, requestHeaders] =
+    await Promise.all([searchParams, headers()]);
+
+  const resolvedTheme = await resolveStoreCheckoutTheme(store, {
+    previewParam: requestHeaders.get("x-draft-preview") ?? undefined,
+    previewThemeIdParam: requestHeaders.get("x-preview-theme-id"),
+  });
+
+  if (!resolvedTheme) {
+    notFound();
+  }
 
   const callbackReference = (reference ?? trxref ?? "").trim() || null;
 
@@ -63,8 +77,10 @@ export default async function CheckoutStatusPage({
   }
 
   return (
-    <CheckoutStatusClient
-      storeSlug={store}
+    <UnifiedOrderConfirmation
+      storeSlug={resolvedTheme.store.slug}
+      storeName={resolvedTheme.store.name}
+      storeLogo={resolvedTheme.store.logo}
       orderId={resolvedOrder.orderId}
       token={resolvedToken}
       paystackReference={

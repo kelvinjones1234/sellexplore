@@ -31,6 +31,7 @@ import {
 } from "./editor-context";
 import { SectionFrame } from "./section-frame";
 import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
+import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
 
 class SectionErrorBoundary extends React.Component<
   { sectionId: string; children: React.ReactNode },
@@ -186,28 +187,36 @@ export function OS2ThemeRenderer({
     typeof mergedSettings.bodyFont === "string" && mergedSettings.bodyFont
       ? mergedSettings.bodyFont
       : resolvedManifest.brandDefaults.bodyFont;
-  const resolvedRadius = resolveBorderRadius(
-    typeof mergedSettings.borderRadius === "string"
+  const rawBorderRadius =
+    typeof mergedSettings.borderRadius === "string" && mergedSettings.borderRadius
       ? mergedSettings.borderRadius
-      : resolvedManifest.brandDefaults.borderRadius,
-  );
+      : resolvedManifest.brandDefaults.borderRadius || "soft";
+  const resolvedRadius = resolveBorderRadius(rawBorderRadius);
   const resolvedNavHeight = resolveNavbarHeight(
     typeof mergedSettings.navbarHeight === "string"
       ? mergedSettings.navbarHeight
       : resolvedManifest.brandDefaults.navbarHeight,
   );
+  const checkoutTokens = buildCheckoutThemeTokens({
+    primaryColor: resolvedPrimary,
+    accentColor: resolvedSecondary,
+    borderRadius: rawBorderRadius,
+  });
 
   const themeVars = {
+    ...checkoutTokens,
     "--brand-bg": resolvedBg,
     "--brand-text": resolvedText,
     "--brand-primary": resolvedPrimary,
     "--brand-secondary": resolvedSecondary,
+    "--brand-on-primary": checkoutTokens["--co-brand-fg"],
     "--brand-radius": resolvedRadius,
     "--primary-color": resolvedPrimary,
     "--color-bg-primary": resolvedBg,
     "--color-text-primary": resolvedText,
     "--color-brand-primary": resolvedPrimary,
     "--color-brand-secondary": resolvedSecondary,
+    "--color-on-brand": checkoutTokens["--co-brand-fg"],
     "--font-heading": resolvedHeadingFont,
     "--font-body": resolvedBodyFont,
     "--radius-storefront": resolvedRadius,

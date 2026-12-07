@@ -35,6 +35,7 @@ export interface UIProduct {
   quantity: number;
   available: boolean;
   incoming: string | null;
+  options?: ProductOption[];
 }
 
 export interface UICategory {

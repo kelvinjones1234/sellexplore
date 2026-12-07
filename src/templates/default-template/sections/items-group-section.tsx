@@ -222,13 +222,13 @@ function BentoCard({
           canvas={canvas}
           as="p"
           defaultText={item.count}
-          className={`font-bold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
+          className={`font-semibold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
           style={{
             display: "block",
-            color: "rgba(255, 255, 255, 0.8)",
+            color: "#e5e7eb",
             fontFamily: "var(--font-body, inherit)",
           }}
-          defaults={{ fontWeight: "bold" }}
+          defaults={{ fontWeight: "600" }}
           wrapperClassName="mb-2"
           resizable={true}
           minWidth={80}
@@ -239,13 +239,13 @@ function BentoCard({
           canvas={canvas}
           as="h3"
           defaultText={item.title}
-          className={`font-bold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
+          className={`font-semibold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
           style={{
             display: "block",
             color: "#ffffff",
             fontFamily: "var(--font-heading, inherit)",
           }}
-          defaults={{ fontWeight: "bold" }}
+          defaults={{ fontWeight: "600" }}
           resizable={true}
           minWidth={100}
           maxWidth={400}
@@ -272,7 +272,7 @@ function BentoCard({
           {isSelected && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d]/90 text-white px-2.5 py-1 shadow-md backdrop-blur-sm pointer-events-none"
+              className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d] text-white px-2.5 py-1 shadow-md pointer-events-none"
               style={{ transform: `scale(${invScale})` }}
             >
               <span className="text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap">

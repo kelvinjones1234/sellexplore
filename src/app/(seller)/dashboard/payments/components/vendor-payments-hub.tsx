@@ -74,33 +74,33 @@ function getSettlementStatusBadge(status: OrderPaymentAttemptStatusValue): {
     case "SUCCEEDED":
       return {
         label: "Settled · T+1",
-        classes: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
+        classes: "bg-[#d9ece2] text-[#0f4d32] border border-[#b5d6c5]",
       };
     case "REFUNDED":
       return {
         label: "Refunded",
-        classes: "bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9]",
+        classes: "bg-[#e5e8eb] text-[#1f1d1b] border border-[#d0d5da]",
       };
     case "REFUND_PENDING":
       return {
         label: "Refund Pending",
-        classes: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
+        classes: "bg-[#f5e7c8] text-[#6b4208] border border-[#e3ca93]",
       };
     case "DISPUTED":
       return {
         label: "Disputed",
-        classes: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+        classes: "bg-[#f7dada] text-[#8a1f17] border border-[#e8b4b0]",
       };
     case "FAILED":
     case "ABANDONED":
       return {
         label: status === "FAILED" ? "Failed" : "Abandoned",
-        classes: "bg-[#f2f4f5] text-[#6e6a68] border border-[#d9d9d9]",
+        classes: "bg-[#eaedef] text-[#4b4745] border border-[#d5d9dd]",
       };
     default:
       return {
         label: "Pending",
-        classes: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
+        classes: "bg-[#f5e7c8] text-[#6b4208] border border-[#e3ca93]",
       };
   }
 }
@@ -216,7 +216,7 @@ export default function VendorPaymentsHub({
           <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#6e6a68]">
             Estimated Net Settled
           </span>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#d9ece2] text-[#0f4d32] border border-[#b5d6c5]">
             T+1 Direct Split
           </span>
         </div>
@@ -304,9 +304,9 @@ export default function VendorPaymentsHub({
         </div>
 
         <ul className="space-y-3 text-[12.5px] leading-[1.45] text-[#332f2d]">
-          <li className="flex items-start gap-2.5">
-            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#116341]">
-              <ShieldCheckIcon className="w-6 h-6" strokeWidth={1.75} />
+          <li className="flex items-start gap-3">
+            <span className="w-8 h-8 rounded-[10px] bg-[#d9ece2] border border-[#b5d6c5] flex items-center justify-center shrink-0 mt-0.5 text-[#0f4d32]">
+              <ShieldCheckIcon className="w-4 h-4" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
               <p className="font-medium text-[#0f0e0d]">
@@ -318,9 +318,9 @@ export default function VendorPaymentsHub({
             </div>
           </li>
 
-          <li className="flex items-start gap-2.5">
-            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
-              <ClockIcon className="w-5 h-5" strokeWidth={1.75} />
+          <li className="flex items-start gap-3">
+            <span className="w-8 h-8 rounded-[10px] bg-[#eceff1] border border-[#d9dee2] flex items-center justify-center shrink-0 mt-0.5 text-[#1f1d1b]">
+              <ClockIcon className="w-4 h-4" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
               <p className="font-medium text-[#0f0e0d]">
@@ -333,9 +333,9 @@ export default function VendorPaymentsHub({
             </div>
           </li>
 
-          <li className="flex items-start gap-2.5">
-            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
-              <BanknoteIcon className="w-5 h-5" strokeWidth={1.75} />
+          <li className="flex items-start gap-3">
+            <span className="w-8 h-8 rounded-[10px] bg-[#eceff1] border border-[#d9dee2] flex items-center justify-center shrink-0 mt-0.5 text-[#1f1d1b]">
+              <BanknoteIcon className="w-4 h-4" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
               <p className="font-medium text-[#0f0e0d]">
@@ -371,7 +371,7 @@ export default function VendorPaymentsHub({
   );
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-4 md:space-y-5 min-w-0">
+    <div className="max-w-[1200px] mx-auto bg-[#f2f4f5] px-3 sm:px-6 py-4 md:py-7 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-4 md:space-y-5 min-w-0">
       <DashboardPageHeader
         title="Bank & Payouts"
         subtitle="Connect your Nigerian bank for automatic T+1 Paystack settlements."
@@ -478,7 +478,7 @@ export default function VendorPaymentsHub({
                   type="button"
                   onClick={() => setOrderSearch("")}
                   aria-label="Clear search"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                  className="w-7 h-7 rounded-full bg-[#eceff1] hover:bg-[#e2e5e8] flex items-center justify-center text-[#332f2d] hover:text-[#0f0e0d] absolute right-1.5 top-1/2 -translate-y-1/2 transition-colors duration-150 cursor-pointer"
                 >
                   <XIcon className="w-3.5 h-3.5" />
                 </button>
@@ -629,10 +629,10 @@ export default function VendorPaymentsHub({
             </div>
 
             {/* Desktop Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-[13px] border-collapse">
+            <div className="hidden md:block overflow-x-auto rounded-[14px] border border-[#ebebeb] bg-[#ffffff]">
+              <table className="w-full text-left text-[13px] border-collapse bg-[#ffffff]">
                 <thead>
-                  <tr className="bg-[#f8f9fa] border-y border-[#ebebeb] text-[11.5px] text-[#6e6a68]">
+                  <tr className="bg-[#f8f9fa] border-b border-[#ebebeb] text-[11.5px] text-[#6e6a68]">
                     <th className="py-2.5 px-3 font-medium">Order Ref</th>
                     <th className="py-2.5 px-3 font-medium">Date</th>
                     <th className="py-2.5 px-3 font-medium">Method</th>
@@ -652,7 +652,10 @@ export default function VendorPaymentsHub({
                   {filteredSettlements.map((row: VendorSettlementRowDTO) => {
                     const badge = getSettlementStatusBadge(row.status);
                     return (
-                      <tr key={row.id} className="hover:bg-[#f8f9fa]">
+                      <tr
+                        key={row.id}
+                        className="bg-[#ffffff] hover:bg-[#f8f9fa] transition-colors duration-150"
+                      >
                         <td className="py-3.5 px-3 font-semibold text-[#0f0e0d] tabular-nums">
                           <Link
                             href={`/dashboard/order/${row.orderId}`}

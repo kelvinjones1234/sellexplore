@@ -32,6 +32,7 @@ export type ResolveVendorBankAccountActionResult =
       bankCode: string;
       accountNumber: string;
       accountName: string;
+      isSandboxFallback?: boolean;
     }
   | { success: false; error: string; code: string };
 

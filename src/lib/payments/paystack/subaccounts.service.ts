@@ -20,6 +20,10 @@ import {
 } from "./client";
 
 export const NIGERIAN_BANKS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+export const NUBAN_RESOLVE_CACHE_TTL_MS = 30 * 60 * 1000;
+export const SANDBOX_RESOLVE_FALLBACK_TTL_MS = 5 * 60 * 1000;
+const MAX_RESOLVE_CACHE_ENTRIES = 500;
+const RATE_LIMIT_RETRY_DELAY_MS = 700;
 const NUBAN_RE = /^\d{10}$/;
 
 export type PaystackSubaccountErrorCode =
@@ -59,6 +63,7 @@ export interface ResolveVendorBankAccountResult {
   bankCode: string;
   accountNumber: string;
   accountName: string;
+  isSandboxFallback?: boolean;
 }
 
 export interface UpsertVendorSubaccountInput {
@@ -167,6 +172,8 @@ export interface PaystackSubaccountsDeps {
     slug: string,
     source: "action" | "route",
   ) => Promise<void> | void;
+  sleep?: (ms: number) => Promise<void>;
+  useResolveCache?: boolean;
 }
 
 interface CachedBanksEntry {
@@ -174,12 +181,67 @@ interface CachedBanksEntry {
   expiresAt: number;
 }
 
+interface CachedResolvedAccountEntry {
+  result: ResolveVendorBankAccountResult;
+  expiresAt: number;
+}
+
 const globalForBanks = globalThis as typeof globalThis & {
   __sellexplorePaystackBanksCache?: CachedBanksEntry;
+  __sellexplorePaystackResolveCache?: Map<string, CachedResolvedAccountEntry>;
+  __sellexplorePaystackResolveInFlight?: Map<
+    string,
+    Promise<ResolveVendorBankAccountResult>
+  >;
 };
 
 export function resetNigerianBanksCacheForTests(): void {
   globalForBanks.__sellexplorePaystackBanksCache = undefined;
+  globalForBanks.__sellexplorePaystackResolveCache?.clear();
+  globalForBanks.__sellexplorePaystackResolveInFlight?.clear();
+}
+
+function getResolveCache(): Map<string, CachedResolvedAccountEntry> {
+  if (!globalForBanks.__sellexplorePaystackResolveCache) {
+    globalForBanks.__sellexplorePaystackResolveCache = new Map();
+  }
+  return globalForBanks.__sellexplorePaystackResolveCache;
+}
+
+function getResolveInFlight(): Map<string, Promise<ResolveVendorBankAccountResult>> {
+  if (!globalForBanks.__sellexplorePaystackResolveInFlight) {
+    globalForBanks.__sellexplorePaystackResolveInFlight = new Map();
+  }
+  return globalForBanks.__sellexplorePaystackResolveInFlight;
+}
+
+function setCachedResolvedAccount(
+  key: string,
+  result: ResolveVendorBankAccountResult,
+  ttlMs: number,
+  nowMs: number,
+): void {
+  const cache = getResolveCache();
+  if (cache.size >= MAX_RESOLVE_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, {
+    result,
+    expiresAt: nowMs + ttlMs,
+  });
+}
+
+function isPaystackTestMode(env?: Record<string, string | undefined>): boolean {
+  const source = env ?? (typeof process !== "undefined" ? process.env : undefined);
+  const key = (source?.PAYSTACK_SECRET_KEY ?? "").trim();
+  return key.startsWith("sk_test_");
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function getDefaultDb(): Promise<PaystackSubaccountsDbClient> {
@@ -226,8 +288,14 @@ function mapPaystackError(
     const lower = msg.toLowerCase();
 
     if (err.status === 429) {
+      const rateLimitMessage =
+        context === "banks"
+          ? "Bank list is temporarily rate-limited by Paystack. Please wait a moment and try again."
+          : context === "subaccount"
+            ? "Paystack is temporarily rate-limiting payout updates. Please wait a moment and try again."
+            : "Bank verification is temporarily busy. Please wait a moment and try again.";
       return new PaystackSubaccountServiceError(
-        "Bank verification is temporarily busy. Please wait a moment and try again.",
+        rateLimitMessage,
         "RATE_LIMITED",
       );
     }
@@ -345,6 +413,26 @@ export async function resolveVendorBankAccount(
     );
   }
 
+  const useCache = deps?.useResolveCache ?? !deps?.resolveAccount;
+  const cacheKey = `${bankCode}:${accountNumber}`;
+  const getNowMs = () => (deps?.now ?? (() => new Date()))().getTime();
+
+  if (useCache) {
+    const cache = getResolveCache();
+    const cached = cache.get(cacheKey);
+    if (cached && cached.expiresAt > getNowMs()) {
+      return cached.result;
+    }
+    if (cached) {
+      cache.delete(cacheKey);
+    }
+
+    const inFlight = getResolveInFlight().get(cacheKey);
+    if (inFlight) {
+      return inFlight;
+    }
+  }
+
   const resolveAccount =
     deps?.resolveAccount ??
     (async (payload) => {
@@ -352,24 +440,92 @@ export async function resolveVendorBankAccount(
       return resolveBankAccount(payload);
     });
 
-  try {
-    const resolved = await resolveAccount({ accountNumber, bankCode });
-    const accountName = resolved.account_name?.trim();
-    if (!accountName) {
-      throw new PaystackSubaccountServiceError(
-        "Bank account name could not be confirmed for this account number.",
-        "ACCOUNT_NOT_FOUND",
-      );
+  const sleep = deps?.sleep ?? defaultSleep;
+
+  const execute = async (): Promise<ResolveVendorBankAccountResult> => {
+    let lastError: unknown;
+    const maxAttempts = 2;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const resolved = await resolveAccount({ accountNumber, bankCode });
+        const accountName = resolved.account_name?.trim();
+        if (!accountName) {
+          throw new PaystackSubaccountServiceError(
+            "Bank account name could not be confirmed for this account number.",
+            "ACCOUNT_NOT_FOUND",
+          );
+        }
+
+        const result: ResolveVendorBankAccountResult = {
+          bankCode,
+          accountNumber: resolved.account_number?.trim() || accountNumber,
+          accountName,
+        };
+
+        if (useCache) {
+          setCachedResolvedAccount(
+            cacheKey,
+            result,
+            NUBAN_RESOLVE_CACHE_TTL_MS,
+            getNowMs(),
+          );
+        }
+
+        return result;
+      } catch (err) {
+        lastError = err;
+        const isRateLimited =
+          err instanceof PaystackApiError && err.status === 429;
+
+        if (!isRateLimited) {
+          throw mapPaystackError(err, "resolve");
+        }
+
+        if (isPaystackTestMode(deps?.env)) {
+          console.warn(
+            "Paystack test-mode /bank/resolve rate limit reached; returning sandbox placeholder.",
+            err.message,
+          );
+          const fallback: ResolveVendorBankAccountResult = {
+            bankCode,
+            accountNumber,
+            accountName: "Test Account (Paystack Sandbox)",
+            isSandboxFallback: true,
+          };
+          if (useCache) {
+            setCachedResolvedAccount(
+              cacheKey,
+              fallback,
+              SANDBOX_RESOLVE_FALLBACK_TTL_MS,
+              getNowMs(),
+            );
+          }
+          return fallback;
+        }
+
+        if (attempt < maxAttempts) {
+          await sleep(RATE_LIMIT_RETRY_DELAY_MS);
+          continue;
+        }
+
+        console.warn("Paystack /bank/resolve returned 429:", err.message);
+        throw mapPaystackError(err, "resolve");
+      }
     }
 
-    return {
-      bankCode,
-      accountNumber: resolved.account_number?.trim() || accountNumber,
-      accountName,
-    };
-  } catch (err) {
-    throw mapPaystackError(err, "resolve");
+    throw mapPaystackError(lastError, "resolve");
+  };
+
+  if (!useCache) {
+    return execute();
   }
+
+  const pending = execute().finally(() => {
+    getResolveInFlight().delete(cacheKey);
+  });
+  getResolveInFlight().set(cacheKey, pending);
+  return pending;
 }
 
 export async function upsertVendorPaystackSubaccount(
@@ -473,7 +629,7 @@ export async function upsertVendorPaystackSubaccount(
         bankCode: resolved.bankCode,
         bankName,
         accountNumber: resolved.accountNumber,
-        accountName: resolved.accountName,
+        accountName: subaccountRes.account_name?.trim() || resolved.accountName,
         percentageCharge: (
           subaccountRes.percentage_charge ?? percentageCharge
         ).toFixed(2),
@@ -523,7 +679,7 @@ export async function upsertVendorPaystackSubaccount(
       bankCode: resolved.bankCode,
       bankName,
       accountNumber: resolved.accountNumber,
-      accountName: resolved.accountName,
+      accountName: subaccountRes.account_name?.trim() || resolved.accountName,
       percentageCharge: (
         subaccountRes.percentage_charge ?? percentageCharge
       ).toFixed(2),

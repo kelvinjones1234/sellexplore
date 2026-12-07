@@ -114,7 +114,16 @@ export default function BankSubaccountCard({
     bankCode: string;
     accountNumber: string;
     accountName: string;
-  } | null>(null);
+    isSandboxFallback?: boolean;
+  } | null>(() =>
+    subaccount
+      ? {
+          bankCode: subaccount.bankCode,
+          accountNumber: subaccount.accountNumber,
+          accountName: subaccount.accountName,
+        }
+      : null,
+  );
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -122,6 +131,9 @@ export default function BankSubaccountCard({
   const [copiedField, setCopiedField] = useState<"nuban" | "code" | null>(null);
 
   const resolveSeqRef = useRef(0);
+  const lastAttemptedKeyRef = useRef<string | null>(
+    subaccount ? `${subaccount.bankCode}:${subaccount.accountNumber}` : null,
+  );
 
   const loadBanks = useCallback(async () => {
     setBanksLoading(true);
@@ -197,6 +209,7 @@ export default function BankSubaccountCard({
           bankCode: res.bankCode,
           accountNumber: res.accountNumber,
           accountName: res.accountName,
+          isSandboxFallback: res.isSandboxFallback,
         });
       } catch (err) {
         if (seq !== resolveSeqRef.current) return;
@@ -221,18 +234,25 @@ export default function BankSubaccountCard({
       return;
     }
 
+    const pairKey = `${selectedBank.code}:${accountNumber}`;
+    if (lastAttemptedKeyRef.current === pairKey) {
+      return;
+    }
+
     if (
       resolvedPreview &&
       resolvedPreview.bankCode === selectedBank.code &&
       resolvedPreview.accountNumber === accountNumber
     ) {
+      lastAttemptedKeyRef.current = pairKey;
       return;
     }
 
     const bankCode = selectedBank.code;
     const timer = window.setTimeout(() => {
+      lastAttemptedKeyRef.current = pairKey;
       void runResolve(bankCode, accountNumber);
-    }, 150);
+    }, 400);
 
     return () => window.clearTimeout(timer);
   }, [isEditing, selectedBank, accountNumber, resolvedPreview, runResolve]);
@@ -277,6 +297,7 @@ export default function BankSubaccountCard({
   const handleAccountNumberChange = (raw: string) => {
     const digitsOnly = raw.replace(/\D/g, "").slice(0, 10);
     resolveSeqRef.current += 1;
+    lastAttemptedKeyRef.current = null;
     setResolving(false);
     setAccountNumber(digitsOnly);
     setResolvedPreview(null);
@@ -286,6 +307,7 @@ export default function BankSubaccountCard({
 
   const handleSelectBank = (bank: PaystackBankOption) => {
     resolveSeqRef.current += 1;
+    lastAttemptedKeyRef.current = null;
     setResolving(false);
     setSelectedBank(bank);
     setBankListOpen(false);
@@ -369,6 +391,17 @@ export default function BankSubaccountCard({
   };
 
   const openEditor = () => {
+    resolveSeqRef.current += 1;
+    setResolving(false);
+    setResolveError(null);
+    setSaveError(null);
+    setBankListOpen(false);
+    setBankQuery("");
+    if (banks.length === 0) {
+      setBanksLoading(true);
+      setBanksError(null);
+    }
+
     if (subaccount) {
       setSelectedBank({
         code: subaccount.bankCode,
@@ -376,21 +409,18 @@ export default function BankSubaccountCard({
         slug: subaccount.bankCode.toLowerCase(),
       });
       setAccountNumber(subaccount.accountNumber);
+      setResolvedPreview({
+        bankCode: subaccount.bankCode,
+        accountNumber: subaccount.accountNumber,
+        accountName: subaccount.accountName,
+      });
+      lastAttemptedKeyRef.current = `${subaccount.bankCode}:${subaccount.accountNumber}`;
     } else {
       setSelectedBank(null);
       setAccountNumber("");
+      setResolvedPreview(null);
+      lastAttemptedKeyRef.current = null;
     }
-    setBankListOpen(false);
-    setBankQuery("");
-    if (banks.length === 0) {
-      setBanksLoading(true);
-      setBanksError(null);
-    }
-    resolveSeqRef.current += 1;
-    setResolving(false);
-    setResolveError(null);
-    setResolvedPreview(null);
-    setSaveError(null);
     setEditingState(true);
   };
 
@@ -409,10 +439,12 @@ export default function BankSubaccountCard({
           {/* Card Header */}
           <div className="flex items-start justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <LandmarkIcon
-                className="w-6 h-6 text-[#0f0e0d] shrink-0"
-                strokeWidth={1.75}
-              />
+              <span className="w-10 h-10 rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] flex items-center justify-center shrink-0">
+                <LandmarkIcon
+                  className="w-5 h-5 text-[#0f0e0d]"
+                  strokeWidth={1.75}
+                />
+              </span>
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[#0f0e0d] truncate">
                   Settlement Bank
@@ -426,8 +458,8 @@ export default function BankSubaccountCard({
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 ${
                 isVerified
-                  ? "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]"
-                  : "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]"
+                  ? "bg-[#d9ece2] text-[#0f4d32] border border-[#b5d6c5]"
+                  : "bg-[#f5e7c8] text-[#6b4208] border border-[#e3ca93]"
               }`}
             >
               {isVerified ? (
@@ -482,7 +514,7 @@ export default function BankSubaccountCard({
               <button
                 type="button"
                 onClick={() => void handleCopy(subaccount.subaccountCode, "code")}
-                className="inline-flex items-center gap-1 font-mono text-[#332f2d] hover:text-[#BC5633] truncate cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#ebebeb] font-mono text-[11px] text-[#332f2d] hover:text-[#BC5633] truncate transition-colors duration-150 cursor-pointer"
                 title="Copy Paystack subaccount code"
               >
                 <span className="truncate">{subaccount.subaccountCode}</span>
@@ -499,7 +531,7 @@ export default function BankSubaccountCard({
           </div>
 
           {!isVerified && (
-            <div className="rounded-[12px] bg-[#fdf6e7] border border-[#ebd5a7] px-3.5 py-2.5 text-[12px] leading-[1.45] text-[#854d0e]">
+            <div className="rounded-[12px] bg-[#f7ebd1] border border-[#e3ca93] px-3.5 py-2.5 text-[12px] leading-[1.45] text-[#6b4208]">
               Online checkout is live now. Next-day (T+1) payouts start
               automatically once Paystack completes 1-time verification.
             </div>
@@ -564,10 +596,12 @@ export default function BankSubaccountCard({
       <div className="space-y-3 min-w-0">
         <div className="flex items-start justify-between gap-2.5 min-w-0">
           <div className="flex items-start gap-2.5 min-w-0">
-            <LandmarkIcon
-              className="w-6 h-6 text-[#0f0e0d] shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
+            <span className="w-10 h-10 rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] flex items-center justify-center shrink-0 mt-0.5">
+              <LandmarkIcon
+                className="w-5 h-5 text-[#0f0e0d]"
+                strokeWidth={1.75}
+              />
+            </span>
             <div className="min-w-0">
               <h2 className="text-[15px] sm:text-[16px] font-semibold tracking-[-0.02em] text-[#0f0e0d]">
                 {subaccount
@@ -581,7 +615,7 @@ export default function BankSubaccountCard({
             </div>
           </div>
 
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9] shrink-0">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#e5e8eb] text-[#1f1d1b] border border-[#d0d5da] shrink-0">
             {subaccount ? "Editing" : "Setup Required"}
           </span>
         </div>
@@ -662,7 +696,7 @@ export default function BankSubaccountCard({
             <button
               type="button"
               onClick={() => setBankListOpen((prev) => !prev)}
-              className="text-[12px] font-medium text-[#BC5633] hover:text-[#A34828] px-2 py-1 cursor-pointer"
+              className="min-h-[30px] px-3 py-1 rounded-full bg-[#f4dfd6] hover:bg-[#ebd0c4] border border-[#dfb7a6] text-[12px] font-medium text-[#8f3d21] transition-colors duration-150 cursor-pointer"
             >
               {bankListOpen ? "Hide list" : "Browse all"}
             </button>
@@ -744,12 +778,12 @@ export default function BankSubaccountCard({
                 <span>Loading Nigerian banks from Paystack...</span>
               </div>
             ) : banksError ? (
-              <div className="rounded-[12px] bg-[#fdeeee] border border-[#f3c2be] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <p className="text-[12px] text-[#b42318]">{banksError}</p>
+              <div className="rounded-[12px] bg-[#f9e1e1] border border-[#e8b4b0] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p className="text-[12px] text-[#8a1f17]">{banksError}</p>
                 <button
                   type="button"
                   onClick={loadBanks}
-                  className="min-h-[40px] px-4 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[12px] font-medium text-[#b42318] shrink-0 cursor-pointer"
+                  className="min-h-[40px] px-4 rounded-full bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#e8b4b0] text-[12px] font-medium text-[#8a1f17] shrink-0 cursor-pointer"
                 >
                   Retry Banks
                 </button>
@@ -793,7 +827,7 @@ export default function BankSubaccountCard({
               <button
                 type="button"
                 onClick={() => setBankListOpen(true)}
-                className="text-[12px] font-medium text-[#BC5633] hover:text-[#A34828] inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[36px] px-3.5 rounded-full bg-[#f4dfd6] hover:bg-[#ebd0c4] border border-[#dfb7a6] text-[12px] font-medium text-[#8f3d21] inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
               >
                 <span>Browse all {banks.length} Nigerian banks</span>
                 <ChevronDownIcon className="w-3.5 h-3.5" />
@@ -840,30 +874,51 @@ export default function BankSubaccountCard({
         )}
 
         {isResolvedForCurrentInput && resolvedPreview && (
-          <div className="rounded-[12px] bg-[#ecf7f1] border border-[#b7dfc9] px-3.5 py-3 flex items-start gap-2.5 min-w-0">
-            <CheckCircle2Icon
-              className="w-4 h-4 text-[#116341] shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#116341]">
-                Verified Account Holder
-              </p>
-              <p className="text-[14px] font-semibold text-[#0f0e0d] mt-0.5 break-words">
-                {resolvedPreview.accountName}
-              </p>
+          resolvedPreview.isSandboxFallback ? (
+            <div className="rounded-[12px] bg-[#f7ebd1] border border-[#e3ca93] px-3.5 py-3 flex items-start gap-2.5 min-w-0">
+              <ClockIcon
+                className="w-4 h-4 text-[#6b4208] shrink-0 mt-0.5"
+                strokeWidth={1.75}
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#6b4208]">
+                  Paystack Test Mode — Daily Resolve Limit Reached
+                </p>
+                <p className="text-[13.5px] font-semibold text-[#0f0e0d] mt-0.5 break-words">
+                  {resolvedPreview.accountName}
+                </p>
+                <p className="text-[11.5px] text-[#6b4208] mt-1 leading-[1.4]">
+                  Paystack test keys allow 3 live NUBAN lookups per day. Live
+                  keys verify the real account holder name automatically.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-[12px] bg-[#dff0e7] border border-[#b5d6c5] px-3.5 py-3 flex items-start gap-2.5 min-w-0">
+              <CheckCircle2Icon
+                className="w-4 h-4 text-[#0f4d32] shrink-0 mt-0.5"
+                strokeWidth={1.75}
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#0f4d32]">
+                  Verified Account Holder
+                </p>
+                <p className="text-[14px] font-semibold text-[#0f0e0d] mt-0.5 break-words">
+                  {resolvedPreview.accountName}
+                </p>
+              </div>
+            </div>
+          )
         )}
 
         {resolveError && (
-          <div className="rounded-[12px] bg-[#fdeeee] border border-[#f3c2be] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="rounded-[12px] bg-[#f9e1e1] border border-[#e8b4b0] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
               <AlertCircleIcon
-                className="w-4 h-4 text-[#b42318] shrink-0 mt-0.5"
+                className="w-4 h-4 text-[#8a1f17] shrink-0 mt-0.5"
                 strokeWidth={1.75}
               />
-              <p className="text-[12px] text-[#b42318] min-w-0">
+              <p className="text-[12px] text-[#8a1f17] min-w-0">
                 {resolveError}
               </p>
             </div>
@@ -871,7 +926,7 @@ export default function BankSubaccountCard({
               <button
                 type="button"
                 onClick={() => runResolve(selectedBank.code, accountNumber)}
-                className="min-h-[36px] px-3.5 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[12px] font-medium text-[#b42318] shrink-0 cursor-pointer"
+                className="min-h-[36px] px-3.5 rounded-full bg-[#ffffff] hover:bg-[#f8f9fa] border border-[#e8b4b0] text-[12px] font-medium text-[#8a1f17] shrink-0 cursor-pointer"
               >
                 Retry Verify
               </button>
@@ -883,7 +938,7 @@ export default function BankSubaccountCard({
       {saveError && (
         <div
           role="alert"
-          className="rounded-[12px] bg-[#fdeeee] border border-[#f3c2be] px-3.5 py-2.5 text-[12px] text-[#b42318]"
+          className="rounded-[12px] bg-[#f9e1e1] border border-[#e8b4b0] px-3.5 py-2.5 text-[12px] text-[#8a1f17]"
         >
           {saveError}
         </div>

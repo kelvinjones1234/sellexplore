@@ -16,6 +16,7 @@ import {
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore, UIProduct } from "@/src/storefront-core/catalog";
+import { flattenOptions } from "@/src/storefront-core/product";
 import {
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
@@ -124,6 +125,7 @@ export default async function StoreCategoryPage({
         quantity: p.quantity,
         available: p.availability,
         incoming: "all",
+        options: flattenOptions(p.options),
       };
     });
 

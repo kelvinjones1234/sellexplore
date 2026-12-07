@@ -17,8 +17,12 @@ import {
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
-import { useOptionalCart } from "@/src/context/cart-context";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import {
+  buildCartItemFromProduct,
+  type CheckoutProductInput,
+} from "@/src/lib/checkout/cart-engine";
 import { getProductUrl } from "@/src/lib/site";
 import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import { formatNaira } from "@/src/storefront-core/product";
@@ -35,7 +39,6 @@ import {
   normalizeBackgroundAnimation,
   paddingYClass,
 } from "@/src/storefront-core/layout-utils";
-import OptionModal from "@/src/storefront-core/option-modal";
 import {
   extractOverlayProps,
   renderOverlay,
@@ -281,7 +284,7 @@ export function CategoriesPageSection({
 
       {/* Sticky Filter Bar */}
       {showSearchBar && (
-        <div className="sticky top-0 z-30 border-b border-[var(--color-border-default)] bg-white/90 backdrop-blur-lg shadow-sm">
+        <div className="sticky top-0 z-30 border-b border-[var(--color-border-default)] bg-[#ffffff] shadow-sm">
           <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-3.5 flex flex-col gap-3 @md:flex-row @md:items-center @md:gap-5">
             <div className="relative flex-1 min-w-0">
               <FloatingLabelInput
@@ -325,7 +328,7 @@ export function CategoriesPageSection({
       <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8 @md:py-10">
         <div>
           <div className="flex flex-col @sm:flex-row @sm:items-end justify-between mb-6 gap-2">
-            <h2 className="text-xl @md:text-2xl font-bold text-[#1f2937] tracking-tight">
+            <h2 className="text-xl @md:text-2xl font-semibold text-[#1f2937] tracking-tight">
               {selectedCategoryName}
             </h2>
             <span className="text-sm font-medium text-[#6b7280] tabular-nums">
@@ -355,7 +358,11 @@ export function CategoriesPageSection({
                     setQuery("");
                     setSelectedCategory("all");
                   }}
-                  className="mt-5 px-5 py-2 text-sm font-semibold text-white bg-[var(--color-brand-primary)] rounded-full hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
+                  className="mt-5 px-5 py-2 text-sm font-semibold rounded-full hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
+                  style={{
+                    backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                    color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
+                  }}
                 >
                   Clear all filters
                 </button>
@@ -509,7 +516,7 @@ export function MainCategorySection({
               className="text-xs mb-3 flex items-center gap-1"
               style={{
                 color: activeImage
-                  ? "rgba(255,255,255,0.8)"
+                  ? "#e5e7eb"
                   : "var(--color-text-muted)",
               }}
             >
@@ -542,7 +549,7 @@ export function MainCategorySection({
             defaultText={catName}
             display="inline-block"
             wrapperClassName="mb-2 block @md:inline-block align-top"
-            className="text-2xl @sm:text-4xl font-bold block"
+            className="text-2xl @sm:text-4xl font-semibold block"
             resizable={true}
             minWidth={160}
             maxWidth={700}
@@ -724,12 +731,9 @@ export function MainProductSection({
   isDesignMode,
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
-  const cartCtx = useOptionalCart();
+  const checkout = useOptionalStorefrontCheckout();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
-  const [optionModalProduct, setOptionModalProduct] = useState<Product | null>(
-    null,
-  );
 
   const routeProduct =
     !isDesignMode && routeEntity.kind === "product" ? routeEntity.product : null;
@@ -780,58 +784,75 @@ export function MainProductSection({
   const hasOptions = Boolean(
     activeProduct.options && activeProduct.options.length > 0,
   );
+  const outOfStock = activeProduct.quantity <= 0;
 
-  const cartItems = cartCtx?.cart ?? [];
-  const totalQuantity = cartItems
-    .filter((item) => item.id === activeProduct.id)
-    .reduce((sum, item) => sum + item.quantity, 0);
-  const cartItem = hasOptions
-    ? cartItems.find((item) => item.id === activeProduct.id)
-    : cartItems.find(
-        (item) =>
-          item.id === activeProduct.id && item.selectedOption === "default",
-      );
-
-  const handleAddToCart = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
-    if (hasOptions) {
-      setOptionModalProduct(activeProduct);
-      return;
-    }
-    if (activeProduct.price <= 0) return;
-    cartCtx.addToCart({
+  const checkoutProduct: CheckoutProductInput = useMemo(
+    () => ({
       id: activeProduct.id,
+      slug: activeProduct.slug,
       name: activeProduct.name,
       price: activeProduct.price,
       discount_price: activeProduct.discount_price,
-      selectedOption: "default",
-      quantity: 1,
+      quantity: activeProduct.quantity,
       image:
         activeProduct.images.find((img) => img.is_thumbnail)?.image ||
         activeProduct.images[0]?.image ||
-        "/placeholder.png",
-    });
-  }, [isDesignMode, cartCtx, hasOptions, activeProduct]);
+        null,
+      images: activeProduct.images,
+      options: activeProduct.options,
+    }),
+    [activeProduct],
+  );
+
+  const cartItems = checkout?.items ?? [];
+  const productCartLines = cartItems.filter(
+    (item) => item.productId === activeProduct.id,
+  );
+  const totalQuantity = productCartLines.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+  const cartItem = !hasOptions ? productCartLines[0] : undefined;
+
+  const handleOpenOptions = useCallback(() => {
+    if (isDesignMode || !checkout) return;
+    checkout.openQuickVariant(checkoutProduct, "add_to_cart");
+  }, [isDesignMode, checkout, checkoutProduct]);
+
+  const handleAddToCart = useCallback(() => {
+    if (isDesignMode || !checkout || outOfStock) return;
+    if (hasOptions) {
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
+      return;
+    }
+    if (activeProduct.price <= 0) return;
+    checkout.addItem(buildCartItemFromProduct(checkoutProduct, null, 1));
+  }, [isDesignMode, checkout, outOfStock, hasOptions, checkoutProduct, activeProduct.price]);
+
+  const handleBuyNow = useCallback(() => {
+    if (isDesignMode || !checkout || outOfStock) return;
+    checkout.buyNow(checkoutProduct);
+  }, [isDesignMode, checkout, outOfStock, checkoutProduct]);
 
   const handleIncrement = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
+    if (isDesignMode || !checkout) return;
     if (cartItem && !hasOptions) {
-      cartCtx.updateQuantity(cartItem.cartItemId, cartItem.quantity + 1);
+      checkout.updateQty(cartItem.lineKey, cartItem.quantity + 1);
     } else if (hasOptions) {
-      setOptionModalProduct(activeProduct);
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
     } else {
       handleAddToCart();
     }
-  }, [isDesignMode, cartCtx, cartItem, hasOptions, activeProduct, handleAddToCart]);
+  }, [isDesignMode, checkout, cartItem, hasOptions, checkoutProduct, handleAddToCart]);
 
   const handleDecrement = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
+    if (isDesignMode || !checkout) return;
     if (cartItem && !hasOptions) {
-      cartCtx.updateQuantity(cartItem.cartItemId, cartItem.quantity - 1);
+      checkout.updateQty(cartItem.lineKey, cartItem.quantity - 1);
     } else if (hasOptions) {
-      setOptionModalProduct(activeProduct);
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
     }
-  }, [isDesignMode, cartCtx, cartItem, hasOptions, activeProduct]);
+  }, [isDesignMode, checkout, cartItem, hasOptions, checkoutProduct]);
 
   const slug = storeSlug || storeData.slug || "store";
   const canonicalShareUrl = activeProduct.slug
@@ -922,7 +943,7 @@ export function MainProductSection({
                       i === 0 ? images.length - 1 : i - 1,
                     );
                   }}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
@@ -935,7 +956,7 @@ export function MainProductSection({
                       i === images.length - 1 ? 0 : i + 1,
                     );
                   }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] backdrop-blur-sm p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
                 </button>
@@ -962,7 +983,7 @@ export function MainProductSection({
                     }}
                     className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,opacity] duration-150 cursor-pointer shrink-0 ${
                       idx === safeIndex
-                        ? "border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20"
+                        ? "border-[var(--co-brand,var(--color-brand-primary))] ring-2 ring-[var(--co-brand-border,var(--color-brand-primary))]"
                         : "border-[#e5e7eb] opacity-70 hover:opacity-100"
                     }`}
                   >
@@ -981,13 +1002,13 @@ export function MainProductSection({
           <div className={`py-2 @lg:py-6 space-y-6 ${rightColClass} flex flex-col`}>
             <div className="space-y-1 @lg:space-y-2 text-[var(--brand-text,#1f2937)]">
               <h1
-                className="text-2xl @lg:text-3xl font-bold capitalize text-[var(--brand-text,#1f2937)] tracking-tight"
+                className="text-2xl @lg:text-3xl font-semibold capitalize text-[var(--brand-text,#1f2937)] tracking-tight"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               >
                 {activeProduct.name}
               </h1>
               <div className="flex items-center gap-3 mt-2">
-                <span className="text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">
+                <span className="text-2xl font-semibold tabular-nums text-[var(--co-brand,var(--color-brand-primary))]">
                   ₦ {effectivePrice.toLocaleString()}
                 </span>
                 {hasDiscount && (
@@ -995,7 +1016,13 @@ export function MainProductSection({
                     <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
                       ₦ {price.toLocaleString()}
                     </span>
-                    <span className="bg-[var(--color-brand-primary)] text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider tabular-nums">
+                    <span
+                      className="text-[10px] font-semibold px-2 py-1 rounded-md uppercase tracking-wider tabular-nums"
+                      style={{
+                        backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                        color: "var(--co-brand-fg, #ffffff)",
+                      }}
+                    >
                       {discountPercent}% OFF
                     </span>
                   </>
@@ -1027,12 +1054,12 @@ export function MainProductSection({
             {(showStockBadge || showCategoryBadge) && (
               <div className="flex flex-wrap gap-3">
                 {showStockBadge && (
-                  <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full tabular-nums">
+                  <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full tabular-nums">
                     {activeProduct.quantity ?? 0} IN STOCK
                   </span>
                 )}
                 {showCategoryBadge && (
-                  <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-bold px-3 py-1.5 rounded-full">
+                  <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full">
                     {activeProduct.category?.name ?? "Product"}
                   </span>
                 )}
@@ -1046,7 +1073,7 @@ export function MainProductSection({
                   canvas={canvas}
                   as="h3"
                   defaultText="Description"
-                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider block"
+                  className="text-sm font-semibold text-[var(--brand-text,#1f2937)] uppercase tracking-wider block"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                   resizable={true}
                   minWidth={100}
@@ -1066,7 +1093,7 @@ export function MainProductSection({
                   as="h3"
                   defaultText="Options"
                   display="inline-block"
-                  className="text-sm font-bold text-[var(--brand-text,#1f2937)] uppercase tracking-wider inline-block"
+                  className="text-sm font-semibold text-[var(--brand-text,#1f2937)] uppercase tracking-wider inline-block"
                   style={{ fontFamily: "var(--font-heading, inherit)" }}
                   resizable={true}
                   minWidth={80}
@@ -1075,55 +1102,84 @@ export function MainProductSection({
                 {hasOptions && (
                   <button
                     type="button"
-                    onClick={() =>
-                      !isDesignMode && setOptionModalProduct(activeProduct)
-                    }
-                    className="shrink-0 whitespace-nowrap text-[var(--color-brand-primary)] text-xs font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    onClick={handleOpenOptions}
+                    className="shrink-0 whitespace-nowrap text-[var(--co-brand,var(--color-brand-primary))] text-xs font-semibold hover:opacity-80 transition-opacity cursor-pointer"
                   >
                     See Options
                   </button>
                 )}
               </div>
-              <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-[var(--radius-storefront,12px)] cursor-default">
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
-                    <div className="bg-slate-300 rounded-sm" />
-                    <div className="bg-slate-400 rounded-sm" />
-                    <div className="bg-slate-500 rounded-sm" />
-                    <div className="bg-slate-600 rounded-sm" />
+              {hasOptions && !isDesignMode ? (
+                <button
+                  type="button"
+                  onClick={handleOpenOptions}
+                  className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] hover:border-[var(--co-brand-border,var(--color-brand-primary))] rounded-[var(--radius-storefront,12px)] transition-colors cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
+                      <div className="bg-slate-300 rounded-sm" />
+                      <div className="bg-slate-400 rounded-sm" />
+                      <div className="bg-slate-500 rounded-sm" />
+                      <div className="bg-slate-600 rounded-sm" />
+                    </div>
+                    <span className="text-sm font-semibold text-[#1f2937]">
+                      Select Variant
+                    </span>
                   </div>
-                  <span className="text-sm font-semibold text-[#1f2937]">
-                    {hasOptions ? "Select Variant" : "No Options"}
-                  </span>
-                </div>
-                {hasOptions && (
-                  <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                  <span className="text-xs font-medium text-[#6b7280] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
                     {activeProduct.options.length} Available
                   </span>
-                )}
-              </div>
+                </button>
+              ) : (
+                <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-[var(--radius-storefront,12px)] cursor-default">
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
+                      <div className="bg-slate-300 rounded-sm" />
+                      <div className="bg-slate-400 rounded-sm" />
+                      <div className="bg-slate-500 rounded-sm" />
+                      <div className="bg-slate-600 rounded-sm" />
+                    </div>
+                    <span className="text-sm font-semibold text-[#1f2937]">
+                      {hasOptions ? "Select Variant" : "No Options"}
+                    </span>
+                  </div>
+                  {hasOptions && (
+                    <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                      {activeProduct.options.length} Available
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* UNIFIED CALL TO ACTION */}
-            <div className="pt-8 mt-auto w-full">
-              {!isDesignMode && totalQuantity > 0 && !hasOptions ? (
+            <div className="pt-8 mt-auto w-full space-y-2.5">
+              {!isDesignMode && outOfStock ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full min-h-[44px] py-4 rounded-[var(--co-radius,var(--radius-storefront,12px))] text-sm font-semibold bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] cursor-not-allowed"
+                >
+                  Sold Out
+                </button>
+              ) : !isDesignMode && totalQuantity > 0 && !hasOptions ? (
                 <div className="w-full flex justify-center">
                   <div className="inline-flex items-center border border-[#d1d5db] rounded-full justify-center">
                     <button
                       type="button"
                       onClick={handleDecrement}
-                      className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-l-full transition-colors cursor-pointer"
+                      className="p-3 text-[var(--co-brand,var(--color-brand-primary))] hover:bg-[var(--co-brand,var(--color-brand-primary))] hover:text-[var(--co-brand-fg,#ffffff)] rounded-l-full transition-colors cursor-pointer"
                       aria-label="Decrease quantity"
                     >
                       <MinusIcon className="w-4 h-4" />
                     </button>
-                    <span className="px-4 py-2 text-sm text-[var(--color-brand-primary)] font-semibold tabular-nums">
+                    <span className="px-4 py-2 text-sm text-[var(--co-brand,var(--color-brand-primary))] font-semibold tabular-nums">
                       {totalQuantity}
                     </span>
                     <button
                       type="button"
                       onClick={handleIncrement}
-                      className="p-3 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white rounded-r-full transition-colors cursor-pointer"
+                      className="p-3 text-[var(--co-brand,var(--color-brand-primary))] hover:bg-[var(--co-brand,var(--color-brand-primary))] hover:text-[var(--co-brand-fg,#ffffff)] rounded-r-full transition-colors cursor-pointer"
                       aria-label="Increase quantity"
                     >
                       <PlusIcon className="w-4 h-4" />
@@ -1134,18 +1190,18 @@ export function MainProductSection({
                 <OS2CanvasButton
                   id={ctaId}
                   canvas={canvas}
-                  defaultText={hasOptions ? "Select Options" : "Add To Cart"}
+                  defaultText={hasOptions ? "Select Options" : "Add to Bag"}
                   supportsLink={false}
                   defaultIconName="shopping-cart"
                   icon={<ShoppingCartIcon className="w-5 h-5 shrink-0" />}
                   iconPosition="left"
                   onLiveClick={handleAddToCart}
-                  className="w-full py-4 rounded-[var(--radius-storefront,12px)] text-sm flex items-center justify-center gap-3 shadow-sm transition-[opacity,transform] duration-150"
+                  className="w-full py-4 rounded-[var(--co-radius,var(--radius-storefront,12px))] text-sm flex items-center justify-center gap-3 shadow-sm transition-[opacity,transform] duration-150"
                   style={{
                     display: "block",
                     width: "100%",
-                    backgroundColor: "var(--color-brand-primary)",
-                    color: "#ffffff",
+                    backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                    color: "var(--co-brand-fg, #ffffff)",
                     fontFamily: "var(--font-body, inherit)",
                     fontWeight: "600",
                   }}
@@ -1153,6 +1209,17 @@ export function MainProductSection({
                   minWidth={140}
                   maxWidth={600}
                 />
+              )}
+
+              {(!outOfStock || isDesignMode) && (
+                <button
+                  type="button"
+                  disabled={!isDesignMode && outOfStock}
+                  onClick={handleBuyNow}
+                  className="w-full min-h-[44px] py-3.5 px-5 rounded-[var(--co-radius,var(--radius-storefront,12px))] border border-[var(--co-brand-border,var(--color-brand-primary))] bg-[var(--co-surface,#ffffff)] text-[var(--co-ink,#0f0e0d)] hover:bg-[var(--co-brand-surface,#f8fafc)] text-sm font-semibold active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Buy Now
+                </button>
               )}
             </div>
 
@@ -1209,7 +1276,7 @@ export function MainProductSection({
               as="h2"
               defaultText="Recommended Items"
               wrapperClassName="mb-6"
-              className="text-lg font-bold text-[var(--brand-text,#1f2937)] block"
+              className="text-lg font-semibold text-[var(--brand-text,#1f2937)] block"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
               resizable={true}
               minWidth={150}
@@ -1224,27 +1291,11 @@ export function MainProductSection({
                   product={rec}
                   storeSlug={storeSlug}
                   isDesignMode={isDesignMode}
-                  onOpenOptions={
-                    !isDesignMode ? (p) => setOptionModalProduct(p) : undefined
-                  }
                 />
               ))}
             </div>
           </div>
         </div>
-      )}
-
-      {!isDesignMode && optionModalProduct && (
-        <OptionModal
-          onClose={() => setOptionModalProduct(null)}
-          options={optionModalProduct.options}
-          basePrice={
-            Number(
-              optionModalProduct.discount_price ?? optionModalProduct.price,
-            ) || effectivePrice
-          }
-          product={optionModalProduct}
-        />
       )}
 
       {!isDesignMode && (
@@ -1299,7 +1350,7 @@ export function RichTextSection({
           canvas={canvas}
           as="h2"
           defaultText={headingDefault}
-          className="text-2xl @md:text-3xl font-bold text-[var(--brand-text,#1f2937)] tracking-tight block"
+          className="text-2xl @md:text-3xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight block"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
           resizable={true}
           minWidth={160}
@@ -1326,12 +1377,10 @@ export function RichTextSection({
               storeSlug={storeSlug}
               defaultIconName="arrow-right"
               iconPosition="right"
-              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-full text-white shadow-sm"
+              className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-full shadow-sm"
               style={{
-                color: "#ffffff",
-                backgroundColor: "var(--brand-primary, #f97316)",
-                backgroundImage:
-                  "linear-gradient(to right, var(--brand-primary, #f97316), color-mix(in srgb, var(--brand-primary, #f97316) 86%, #000000))",
+                color: "var(--co-brand-fg, #ffffff)",
+                backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
                 fontFamily: "var(--font-body, inherit)",
                 fontWeight: "600",
               }}

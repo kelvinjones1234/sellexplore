@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { findOrCreateCustomer } from "@/src/lib/customers";
 import {
@@ -25,6 +26,7 @@ import {
   scheduleOrderWhatsAppAlert,
 } from "@/src/lib/orders/notifications";
 import { scheduleWholesaleOrderStockSync } from "@/src/lib/wholesale/sync-scheduler";
+import { formatPhoneNumberForWhatsApp } from "@/src/lib/whatsapp";
 import type {
   CouponData,
   OrderItemInput,
@@ -343,6 +345,7 @@ export async function createOrderAction(payload: {
           discount: String(existing.discount),
           deliveryFee: String(existing.deliveryFee),
           total: String(existing.total),
+          statusToken: signScopedToken("order-status", existing.id),
         };
       }
     }
@@ -478,6 +481,7 @@ export async function createOrderAction(payload: {
       invoiceUrl: invoice
         ? buildBuyerInvoiceUrl(invoice.id, getStoreUrl(store.slug))
         : null,
+      statusToken: signScopedToken("order-status", order.id),
     };
   } catch (error) {
     console.error("createOrder", error);
@@ -752,21 +756,188 @@ export interface CheckoutOrderStatusSnapshot {
   reference: string | null;
   status: string;
   paymentStatus: string;
+  paymentMethod: string;
   currency: string;
+  subtotal: string;
+  discount: string;
+  deliveryFee: string;
   total: string;
+  storeId: string;
   storeName: string;
   storeSlug: string;
+  whatsappPhone: string | null;
   invoiceUrl: string | null;
   paidAt: string | null;
   paymentReference?: string | null;
   attemptStatus?: string | null;
   channel?: string | null;
+  items: CheckoutOrderReceiptItem[];
+  delivery: CheckoutOrderDeliveryDetails | null;
+}
+
+export interface CheckoutOrderReceiptItem {
+  id: string;
+  productName: string;
+  option: string | null;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+  image: string | null;
+}
+
+export interface CheckoutOrderDeliveryDetails {
+  customerName: string;
+  customerPhone: string;
+  address: string;
+  deliveryAreaLabel: string | null;
+  recipientType: string;
+  orderNotes: string | null;
+}
+
+function extractStoreWhatsAppDigits(
+  socialLinks: unknown,
+  storePhone: string | null | undefined,
+): string | null {
+  const socialObj =
+    socialLinks && typeof socialLinks === "object" && !Array.isArray(socialLinks)
+      ? (socialLinks as Record<string, unknown>)
+      : null;
+  const socialRaw =
+    typeof socialObj?.whatsapp === "string" ? socialObj.whatsapp.trim() : "";
+  const candidate = socialRaw || (storePhone ?? "").trim();
+  if (!candidate) return null;
+  const normalized = formatPhoneNumberForWhatsApp(candidate);
+  return normalized.length >= 7 ? normalized : null;
+}
+
+const ORDER_STATUS_SELECT = {
+  id: true,
+  reference: true,
+  status: true,
+  paymentStatus: true,
+  paymentMethod: true,
+  currency: true,
+  subtotal: true,
+  discount: true,
+  deliveryFee: true,
+  total: true,
+  paidAt: true,
+  recipientType: true,
+  orderNotes: true,
+  store: {
+    select: {
+      id: true,
+      store_name: true,
+      slug: true,
+      phone: true,
+      socialLinks: true,
+    },
+  },
+  customer: {
+    select: {
+      name: true,
+      phone: true,
+      address: true,
+    },
+  },
+  deliveryArea: {
+    select: {
+      location: true,
+    },
+  },
+  items: {
+    select: {
+      id: true,
+      option: true,
+      quantity: true,
+      price: true,
+      discountPrice: true,
+      product: {
+        select: {
+          name: true,
+          images: {
+            orderBy: [{ isThumbnail: "desc" }, { order: "asc" }],
+            take: 1,
+            select: { url: true },
+          },
+        },
+      },
+    },
+  },
+  invoice: { select: { id: true } },
+} satisfies Prisma.OrderSelect;
+
+type OrderStatusQueryRow = Prisma.OrderGetPayload<{
+  select: typeof ORDER_STATUS_SELECT;
+}>;
+
+function mapOrderToStatusSnapshot(
+  order: OrderStatusQueryRow,
+  latestAttempt: {
+    reference: string;
+    status: string;
+    channel: string | null;
+  } | null,
+): CheckoutOrderStatusSnapshot {
+  const receiptItems: CheckoutOrderReceiptItem[] = order.items.map((item) => {
+    const effectiveDecimal = item.discountPrice
+      ? item.discountPrice.toString()
+      : item.price.toString();
+    const unitMinor = decimalToMinorUnits(effectiveDecimal);
+    return {
+      id: item.id,
+      productName: item.product.name,
+      option: item.option,
+      quantity: item.quantity,
+      unitPrice: minorUnitsToDecimal(unitMinor),
+      lineTotal: minorUnitsToDecimal(unitMinor * item.quantity),
+      image: item.product.images[0]?.url ?? null,
+    };
+  });
+
+  return {
+    orderId: order.id,
+    reference: order.reference,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    paymentMethod: order.paymentMethod,
+    currency: order.currency,
+    subtotal: order.subtotal.toFixed(2),
+    discount: order.discount.toFixed(2),
+    deliveryFee: order.deliveryFee.toFixed(2),
+    total: order.total.toFixed(2),
+    storeId: order.store.id,
+    storeName: order.store.store_name,
+    storeSlug: order.store.slug,
+    whatsappPhone: extractStoreWhatsAppDigits(
+      order.store.socialLinks,
+      order.store.phone,
+    ),
+    invoiceUrl: order.invoice
+      ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
+      : null,
+    paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    paymentReference: latestAttempt?.reference ?? null,
+    attemptStatus: latestAttempt?.status ?? null,
+    channel: latestAttempt?.channel ?? null,
+    items: receiptItems,
+    delivery: order.customer
+      ? {
+          customerName: order.customer.name,
+          customerPhone: order.customer.phone,
+          address: order.customer.address,
+          deliveryAreaLabel: order.deliveryArea?.location ?? null,
+          recipientType: order.recipientType,
+          orderNotes: order.orderNotes ?? null,
+        }
+      : null,
+  };
 }
 
 /**
  * Strictly read-only status check used by the display-only storefront
- * `/checkout/status` page. Never marks an order as paid from return URLs;
- * only reads the state recorded by the Paystack webhook.
+ * `/checkout/status` and `/order/[orderRef]` pages. Never marks an order as
+ * paid from return URLs; only reads authoritative database state.
  */
 export async function getCheckoutOrderStatusAction(
   storeSlug: string,
@@ -784,15 +955,7 @@ export async function getCheckoutOrderStatusAction(
     const order = await prisma.order.findFirst({
       where: { id: orderId, store: { slug: storeSlug } },
       select: {
-        id: true,
-        reference: true,
-        status: true,
-        paymentStatus: true,
-        currency: true,
-        total: true,
-        paidAt: true,
-        store: { select: { store_name: true, slug: true } },
-        invoice: { select: { id: true } },
+        ...ORDER_STATUS_SELECT,
         paymentAttempts: {
           orderBy: { createdAt: "desc" },
           take: 1,
@@ -809,23 +972,7 @@ export async function getCheckoutOrderStatusAction(
 
     return {
       success: true,
-      order: {
-        orderId: order.id,
-        reference: order.reference,
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-        currency: order.currency,
-        total: order.total.toFixed(2),
-        storeName: order.store.store_name,
-        storeSlug: order.store.slug,
-        invoiceUrl: order.invoice
-          ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
-          : null,
-        paidAt: order.paidAt ? order.paidAt.toISOString() : null,
-        paymentReference: latestAttempt?.reference ?? null,
-        attemptStatus: latestAttempt?.status ?? null,
-        channel: latestAttempt?.channel ?? null,
-      },
+      order: mapOrderToStatusSnapshot(order, latestAttempt),
     };
   } catch (error) {
     console.error("getCheckoutOrderStatusAction", error);
@@ -863,17 +1010,7 @@ export async function getCheckoutOrderStatusByReferenceAction(
         status: true,
         channel: true,
         order: {
-          select: {
-            id: true,
-            reference: true,
-            status: true,
-            paymentStatus: true,
-            currency: true,
-            total: true,
-            paidAt: true,
-            store: { select: { store_name: true, slug: true } },
-            invoice: { select: { id: true } },
-          },
+          select: ORDER_STATUS_SELECT,
         },
       },
     });
@@ -888,26 +1025,69 @@ export async function getCheckoutOrderStatusByReferenceAction(
     return {
       success: true,
       token,
-      order: {
-        orderId: order.id,
-        reference: order.reference,
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-        currency: order.currency,
-        total: order.total.toFixed(2),
-        storeName: order.store.store_name,
-        storeSlug: order.store.slug,
-        invoiceUrl: order.invoice
-          ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
-          : null,
-        paidAt: order.paidAt ? order.paidAt.toISOString() : null,
-        paymentReference: attempt.reference,
-        attemptStatus: attempt.status,
+      order: mapOrderToStatusSnapshot(order, {
+        reference: attempt.reference,
+        status: attempt.status,
         channel: attempt.channel,
-      },
+      }),
     };
   } catch (error) {
     console.error("getCheckoutOrderStatusByReferenceAction", error);
+    return {
+      success: false,
+      error: errorMessage(error, "Could not load order status."),
+    };
+  }
+}
+
+/**
+ * Strictly read-only, token-verified lookup for `/[store]/order/[orderRef]`.
+ * Matches by `Order.reference` or `Order.id` within the store and verifies
+ * `verifyScopedToken("order-status", order.id, token)` before returning any
+ * order or customer delivery details.
+ */
+export async function getCheckoutOrderStatusByOrderRefAction(
+  storeSlug: string,
+  orderRef: string,
+  token: string,
+): Promise<
+  | { success: true; order: CheckoutOrderStatusSnapshot; token: string }
+  | { success: false; error: string }
+> {
+  try {
+    const trimmedRef = (orderRef ?? "").trim();
+    if (!storeSlug || !trimmedRef || trimmedRef.length > 128 || !token) {
+      return { success: false, error: "Order not found." };
+    }
+
+    const order = await prisma.order.findFirst({
+      where: {
+        store: { slug: storeSlug },
+        OR: [{ reference: trimmedRef }, { id: trimmedRef }],
+      },
+      select: {
+        ...ORDER_STATUS_SELECT,
+        paymentAttempts: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { reference: true, status: true, channel: true },
+        },
+      },
+    });
+
+    if (!order || !verifyScopedToken("order-status", order.id, token)) {
+      return { success: false, error: "Order not found." };
+    }
+
+    const latestAttempt = order.paymentAttempts[0] ?? null;
+
+    return {
+      success: true,
+      token,
+      order: mapOrderToStatusSnapshot(order, latestAttempt),
+    };
+  } catch (error) {
+    console.error("getCheckoutOrderStatusByOrderRefAction", error);
     return {
       success: false,
       error: errorMessage(error, "Could not load order status."),

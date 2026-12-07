@@ -8,10 +8,13 @@ import {
   ShoppingBagIcon,
   ShoppingCartIcon,
 } from "@/src/components/icons";
-import { useOptionalCart } from "@/src/context/cart-context";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import {
+  buildCartItemFromProduct,
+  type CheckoutProductInput,
+} from "@/src/lib/checkout/cart-engine";
 import { buildProductPath } from "@/src/lib/site";
-import { useOptionalQuickView } from "@/src/storefront-core/quick-view-context";
 import type { UIProduct } from "@/src/storefront-core/catalog";
 import type { Product, ProductOption } from "@/src/storefront-core/product";
 
@@ -22,8 +25,6 @@ interface ProductCardProps {
   storeSlug?: string;
   accentColor?: string;
   isDesignMode?: boolean;
-  onOpenDetail?: (p: Product) => void;
-  onOpenOptions?: (p: Product) => void;
 }
 
 const ProductCard = memo(function ProductCard({
@@ -31,11 +32,8 @@ const ProductCard = memo(function ProductCard({
   storeSlug,
   accentColor,
   isDesignMode = false,
-  onOpenDetail,
-  onOpenOptions,
 }: ProductCardProps) {
-  const cartCtx = useOptionalCart();
-  const quickViewCtx = useOptionalQuickView();
+  const checkout = useOptionalStorefrontCheckout();
   const resolveHref = useStorefrontHref(storeSlug);
 
   const norm = useMemo(() => {
@@ -73,7 +71,7 @@ const ProductCard = memo(function ProductCard({
     };
   }, [product]);
 
-  const richProduct: Product = useMemo(
+  const checkoutProduct: CheckoutProductInput = useMemo(
     () => ({
       id: norm.id,
       slug: norm.slug || undefined,
@@ -81,9 +79,9 @@ const ProductCard = memo(function ProductCard({
       price: norm.price,
       discount_price: norm.discount,
       quantity: norm.quantity,
+      image: norm.thumbnail,
       images: norm.images,
       options: norm.options,
-      category: norm.category,
     }),
     [norm],
   );
@@ -98,89 +96,75 @@ const ProductCard = memo(function ProductCard({
     : 0;
   const finalPrice = norm.discount ?? norm.price;
   const hasOptions = norm.options.length > 0;
+  const isSoldOut = !norm.available || norm.quantity <= 0;
 
-  const cartItems = cartCtx?.cart;
+  const checkoutItems = checkout?.items;
   const cartLines = useMemo(
-    () => (cartItems ?? []).filter((item) => item.id === norm.id),
-    [cartItems, norm.id],
+    () => (checkoutItems ?? []).filter((item) => item.productId === norm.id),
+    [checkoutItems, norm.id],
   );
   const totalQuantity = cartLines.reduce((sum, item) => sum + item.quantity, 0);
 
-  const handleOpenDetail = useCallback(() => {
-    if (isDesignMode) return;
-    if (onOpenDetail) onOpenDetail(richProduct);
-    else quickViewCtx?.openDetail(richProduct);
-  }, [isDesignMode, onOpenDetail, quickViewCtx, richProduct]);
-
-  const handleOpenOptions = useCallback(() => {
-    if (isDesignMode) return;
-    if (onOpenOptions) onOpenOptions(richProduct);
-    else handleOpenDetail();
-  }, [isDesignMode, onOpenOptions, richProduct, handleOpenDetail]);
+  const handleOpenQuickVariant = useCallback(() => {
+    if (isDesignMode || !checkout) return;
+    checkout.openQuickVariant(checkoutProduct, "add_to_cart");
+  }, [isDesignMode, checkout, checkoutProduct]);
 
   const handleAdd = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
+    if (isDesignMode || !checkout || isSoldOut) return;
     if (hasOptions) {
-      handleOpenOptions();
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
       return;
     }
     if (norm.price <= 0) return;
-    cartCtx.addToCart({
-      id: norm.id,
-      name: norm.name,
-      price: norm.price,
-      discount_price: norm.discount,
-      selectedOption: "default",
-      quantity: 1,
-      image: norm.thumbnail,
-    });
-  }, [isDesignMode, cartCtx, hasOptions, handleOpenOptions, norm]);
+    checkout.addItem(buildCartItemFromProduct(checkoutProduct, null, 1));
+  }, [isDesignMode, checkout, isSoldOut, hasOptions, checkoutProduct, norm.price]);
 
   const handleDecrease = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
+    if (isDesignMode || !checkout) return;
     if (cartLines.length > 1 || hasOptions) {
-      handleOpenOptions();
-    } else if (cartLines.length > 0) {
-      cartCtx.updateQuantity(cartLines[0].cartItemId, cartLines[0].quantity - 1);
+      handleOpenQuickVariant();
+    } else if (cartLines[0]) {
+      checkout.updateQty(cartLines[0].lineKey, cartLines[0].quantity - 1);
     }
-  }, [isDesignMode, cartCtx, cartLines, hasOptions, handleOpenOptions]);
+  }, [isDesignMode, checkout, cartLines, hasOptions, handleOpenQuickVariant]);
 
   const handleIncrease = useCallback(() => {
-    if (isDesignMode || !cartCtx) return;
+    if (isDesignMode || !checkout) return;
     if (hasOptions) {
-      handleOpenOptions();
-    } else if (cartLines.length > 0) {
-      cartCtx.updateQuantity(cartLines[0].cartItemId, cartLines[0].quantity + 1);
+      handleOpenQuickVariant();
+    } else if (cartLines[0]) {
+      checkout.updateQty(cartLines[0].lineKey, cartLines[0].quantity + 1);
     } else {
       handleAdd();
     }
-  }, [isDesignMode, cartCtx, hasOptions, cartLines, handleOpenOptions, handleAdd]);
+  }, [isDesignMode, checkout, hasOptions, cartLines, handleOpenQuickVariant, handleAdd]);
 
   const accent =
-    accentColor || "var(--brand-primary, var(--color-brand-primary, #f97316))";
+    accentColor || "var(--co-brand, var(--brand-primary, var(--color-brand-primary, #f97316)))";
 
   return (
     <div className="group bg-[var(--color-bg-primary,#ffffff)] rounded-[var(--radius-storefront,24px)] border border-[var(--color-border-default,#e5e7eb)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
       {/* Discount Badge */}
       {hasDiscount && (
-        <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger,#ef4444)] text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-sm">
+        <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger,#ef4444)] text-white text-[10px] font-semibold tabular-nums px-2 py-1 rounded-full shadow-sm">
           -{discountPercent.toFixed(0)}%
         </div>
       )}
 
       {/* Image */}
       {isDesignMode ? (
-        <div className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-default overflow-hidden">
+        <div className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-default overflow-hidden">
           <img
             src={norm.thumbnail}
             alt={norm.name}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
         </div>
-      ) : productHref && !onOpenDetail ? (
+      ) : productHref ? (
         <Link
           href={productHref}
-          className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -188,7 +172,7 @@ const ProductCard = memo(function ProductCard({
             alt={norm.name}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
-          {!norm.available && (
+          {isSoldOut && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
               <span className="text-white text-xs font-semibold tracking-wide">
                 Sold out
@@ -199,8 +183,8 @@ const ProductCard = memo(function ProductCard({
       ) : (
         <button
           type="button"
-          onClick={handleOpenDetail}
-          className="block w-full relative h-32 @sm:h-40 bg-gradient-to-br from-[var(--color-brand-primary)]/20 to-[var(--color-brand-primary)]/5 cursor-pointer overflow-hidden"
+          onClick={handleOpenQuickVariant}
+          className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -208,7 +192,7 @@ const ProductCard = memo(function ProductCard({
             alt={norm.name}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
-          {!norm.available && (
+          {isSoldOut && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
               <span className="text-white text-xs font-semibold tracking-wide">
                 Sold out
@@ -222,15 +206,15 @@ const ProductCard = memo(function ProductCard({
       <div className="py-3 @sm:py-5 px-2 @sm:px-4">
         {isDesignMode ? (
           <h3
-            className="block w-full text-left font-bold text-[var(--color-text-primary,#1f2937)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-default transition-colors group-hover:text-[var(--color-brand-primary)]"
+            className="block w-full text-left font-semibold text-[var(--color-text-primary,#1f2937)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-default transition-colors group-hover:text-[var(--color-brand-primary)]"
             title={norm.name}
           >
             {norm.name}
           </h3>
-        ) : productHref && !onOpenDetail ? (
+        ) : productHref ? (
           <Link
             href={productHref}
-            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            className="block w-full text-left font-semibold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
             title={norm.name}
           >
             {norm.name}
@@ -238,8 +222,8 @@ const ProductCard = memo(function ProductCard({
         ) : (
           <button
             type="button"
-            onClick={handleOpenDetail}
-            className="block w-full text-left font-bold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
+            onClick={handleOpenQuickVariant}
+            className="block w-full text-left font-semibold text-[var(--color-text-primary)] text-xs @sm:text-sm mb-2 line-clamp-1 cursor-pointer hover:text-[var(--color-brand-primary)] transition-colors"
             title={norm.name}
           >
             {norm.name}
@@ -249,71 +233,75 @@ const ProductCard = memo(function ProductCard({
         <div className="space-y-1 @sm:space-y-2 mb-3">
           <div className="flex items-center gap-1">
             <ShoppingBagIcon className="w-2.5 h-2.5" style={{ color: accent }} />
-            <span className="font-bold text-xs truncate" style={{ color: accent }}>
+            <span className="font-semibold text-xs truncate" style={{ color: accent }}>
               {norm.category?.name || "Collection"}
             </span>
           </div>
         </div>
 
-        <div className="flex text-xs items-end justify-between">
-          <div className="flex flex-col">
+        <div className="flex text-xs items-end justify-between gap-2 min-w-0">
+          <div className="flex flex-col min-w-0 tabular-nums">
             {hasDiscount ? (
               <>
                 <span className="text-[10px] text-[var(--color-text-muted,#9ca3af)] line-through">
                   ₦{norm.price.toLocaleString()}
                 </span>
-                <span className="font-bold text-[var(--color-text-primary,#1f2937)] text-xs">
+                <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs">
                   ₦{finalPrice.toLocaleString()}
                 </span>
               </>
             ) : (
-              <span className="font-bold text-[var(--color-text-primary,#1f2937)] text-xs">
+              <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs">
                 ₦{norm.price.toLocaleString()}
               </span>
             )}
           </div>
 
           {isDesignMode ? (
-            <div className="flex items-center gap-1 bg-[var(--color-brand-primary)] rounded-full px-2 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1">
-              <span className="text-[var(--color-on-brand,#ffffff)] font-medium text-[10px]">
+            <div className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full px-2 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1 shrink-0">
+              <span className="font-medium text-[10px]">
                 Add
               </span>
-              <ShoppingCartIcon className="text-[var(--color-on-brand,#ffffff)] w-3 h-3" />
+              <ShoppingCartIcon className="w-3 h-3" />
             </div>
+          ) : isSoldOut ? (
+            <span className="inline-flex items-center rounded-full bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] px-2 py-1 text-[10px] font-medium shrink-0">
+              Sold out
+            </span>
           ) : totalQuantity === 0 ? (
             hasOptions ? (
               <button
                 type="button"
-                onClick={handleOpenOptions}
-                className="text-[var(--color-on-brand,#ffffff)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
+                onClick={handleOpenQuickVariant}
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
                 aria-label="Select options"
               >
-                <span className="inline font-medium text-[10px]">Select</span>
+                <span className="inline font-semibold text-[10px]">Select</span>
                 <ShoppingCartIcon className="w-3 h-3" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleAdd}
-                className="text-[var(--color-on-brand,#ffffff)] bg-[var(--color-brand-primary)] rounded-full py-1 px-2 transition-transform group-hover:translate-x-1 cursor-pointer flex items-center gap-1 border-none shadow-md"
-                aria-label="Add to cart"
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
+                aria-label="Add to bag"
               >
-                <span className="inline font-medium text-[10px]">Add</span>
+                <span className="inline font-semibold text-[10px]">Add</span>
                 <ShoppingCartIcon className="w-3 h-3" />
               </button>
             )
           ) : hasOptions ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-1"
+              className="flex items-center gap-1 shrink-0"
             >
-              <span className="text-[10px] font-semibold text-[var(--color-brand-primary)]">
+              <span className="text-[10px] font-semibold tabular-nums text-[var(--co-brand,var(--color-brand-primary))]">
                 {totalQuantity}
               </span>
               <button
                 type="button"
-                onClick={handleOpenOptions}
-                className="text-[var(--color-on-brand,#ffffff)] bg-[var(--color-brand-primary)] rounded-full p-1.5 transition-transform hover:scale-110 cursor-pointer border-none shadow-md"
+                onClick={handleOpenQuickVariant}
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full p-1.5 transition-transform hover:scale-110 active:scale-[0.96] cursor-pointer border border-[var(--co-brand-border,transparent)] shadow-md"
                 aria-label="Manage options"
               >
                 <ShoppingCartIcon className="w-3 h-3" />
@@ -322,23 +310,23 @@ const ProductCard = memo(function ProductCard({
           ) : (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-1 bg-[var(--color-brand-primary)] rounded-full px-1.5 py-1 shadow-md"
+              className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full px-1.5 py-1 shadow-md shrink-0"
             >
               <button
                 type="button"
                 onClick={handleDecrease}
-                className="text-[var(--color-on-brand,#ffffff)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
+                className="hover:bg-[var(--co-brand-hover)] rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Decrease quantity"
               >
                 <MinusIcon className="w-2.5 h-2.5" />
               </button>
-              <span className="text-[var(--color-on-brand,#ffffff)] font-semibold text-[10px] min-w-[16px] text-center select-none">
+              <span className="font-semibold text-[10px] min-w-[16px] text-center select-none tabular-nums">
                 {totalQuantity}
               </span>
               <button
                 type="button"
                 onClick={handleIncrease}
-                className="text-[var(--color-on-brand,#ffffff)] hover:bg-white/20 rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
+                className="hover:bg-[var(--co-brand-hover)] rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Increase quantity"
               >
                 <PlusIcon className="w-2.5 h-2.5" />

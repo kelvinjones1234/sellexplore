@@ -3,10 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MenuIcon, SearchIcon, XIcon } from "@/src/components/icons";
-import { useOptionalCart } from "@/src/context/cart-context";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
-import { useOptionalCartDrawer } from "@/src/storefront-core/cart-drawer-context";
 import {
   canvasToLayoutShape,
   OS2CanvasButton,
@@ -163,15 +162,15 @@ const Logo: React.FC<{
           display="inline-block"
           resizable={false}
           movable={false}
-          className="font-heading text-lg font-bold tracking-tight whitespace-nowrap"
+          className="font-heading text-lg font-semibold tracking-tight whitespace-nowrap"
           style={{
             display: "inline-block",
             whiteSpace: "nowrap",
             color: textColor,
             fontFamily: "var(--font-heading, inherit)",
-            fontWeight: "700",
+            fontWeight: "600",
           }}
-          defaults={{ fontWeight: "700" }}
+          defaults={{ fontWeight: "600" }}
         />
       ) : null}
     </>
@@ -197,11 +196,11 @@ const CartButton: React.FC<{
   cartIconId: string;
   canvas?: OS2CanvasLayoutOverlay;
 }> = ({ count = 0, cartIconId, canvas }) => {
-  const cartDrawer = useOptionalCartDrawer();
+  const checkout = useOptionalStorefrontCheckout();
   return (
     <button
       type="button"
-      onClick={() => cartDrawer?.openCart()}
+      onClick={() => checkout?.openCart()}
       className="relative ml-1 rounded-lg inline-flex items-center justify-center hover:text-[var(--color-brand-primary)] transition-colors cursor-pointer"
       aria-label="Open cart"
     >
@@ -217,7 +216,13 @@ const CartButton: React.FC<{
         resizable={false}
       />
       {count > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[var(--color-brand-secondary)] text-white text-[10px] font-bold rounded-full flex items-center justify-center pointer-events-none">
+        <span
+          className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-semibold tabular-nums rounded-full flex items-center justify-center pointer-events-none"
+          style={{
+            backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+            color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
+          }}
+        >
           {count}
         </span>
       )}
@@ -250,7 +255,7 @@ const MobileNavbar: React.FC<{
       }`}
     >
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/45"
         onClick={toggleMenu}
       />
       <div
@@ -470,10 +475,10 @@ const Nav: React.FC<{
                   iconPosition="right"
                   movable={false}
                   resizable={false}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0"
                   style={{
-                    backgroundColor: "var(--color-brand-primary, #f97316)",
-                    color: "#ffffff",
+                    backgroundColor: "var(--co-brand, var(--color-brand-primary, #f97316))",
+                    color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
                     fontFamily: "var(--font-body, inherit)",
                     fontWeight: "600",
                   }}
@@ -533,10 +538,10 @@ const Nav: React.FC<{
                   iconPosition="right"
                   movable={false}
                   resizable={false}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0"
                   style={{
-                    backgroundColor: "var(--color-brand-primary, #f97316)",
-                    color: "#ffffff",
+                    backgroundColor: "var(--co-brand, var(--color-brand-primary, #f97316))",
+                    color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
                     fontFamily: "var(--font-body, inherit)",
                     fontWeight: "600",
                   }}
@@ -607,7 +612,7 @@ export function HeaderNavbarSection({
 }: OS2SectionRenderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const cartCtx = useOptionalCart();
+  const checkout = useOptionalStorefrontCheckout();
   const {
     selectedTarget,
     hoveredTarget,
@@ -652,7 +657,7 @@ export function HeaderNavbarSection({
   const showCart = settings.showCart !== false;
   const showCta = settings.showCta === true;
 
-  const cartCount = isDesignMode ? 0 : (cartCtx?.getCartItemCount() ?? 0);
+  const cartCount = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
   const storeName = storeData.store_name || "My Store";
   const logoUrl = storeData.logo || undefined;
   const navItems: NavItem[] =

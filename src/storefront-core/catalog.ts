@@ -12,6 +12,7 @@ import type {
   StoreCatalogProduct,
 } from "@/src/actions/store-catalog.actions";
 import { slugify } from "@/src/lib/slugify";
+import { flattenOptions } from "./product";
 import type { UIProduct, UICategory, UIBanner } from "./storefront.types";
 interface RawProductImage {
   url: string;
@@ -71,6 +72,7 @@ export const mapProduct = (product: StoreCatalogProduct): UIProduct => ({
   quantity: product.quantity,
   available: product.availability,
   incoming: "all",
+  options: flattenOptions(product.options),
 });
 
 export const mapCategory = (category: StoreCatalogCategory): UICategory => ({

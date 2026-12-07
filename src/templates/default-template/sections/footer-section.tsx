@@ -129,12 +129,12 @@ export function FooterSection({
               canvas={canvas}
               as="h3"
               defaultText={brandName}
-              className="text-xl font-bold text-[var(--brand-text,#1f2937)] block"
+              className="text-xl font-semibold text-[var(--brand-text,#1f2937)] block"
               style={{
                 color: "var(--brand-text, #1f2937)",
                 fontFamily: "var(--font-heading, inherit)",
               }}
-              defaults={{ fontWeight: "700" }}
+              defaults={{ fontWeight: "600" }}
               resizable={true}
               minWidth={100}
               maxWidth={360}

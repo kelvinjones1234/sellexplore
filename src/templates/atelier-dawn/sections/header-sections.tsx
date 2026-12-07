@@ -4,9 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MenuIcon, XIcon } from "@/src/components/icons";
 import { RegistryIcon } from "@/src/builder/registry-icon";
-import { useOptionalCart } from "@/src/context/cart-context";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
-import { useOptionalCartDrawer } from "@/src/storefront-core/cart-drawer-context";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import {
   OS2EditableButton,
@@ -169,8 +168,7 @@ export function HeaderNavbarSection({
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor, onSelectTarget } = useOS2Editor();
   const resolveHref = useStorefrontHref(storeSlug);
-  const cart = useOptionalCart();
-  const cartDrawer = useOptionalCartDrawer();
+  const checkout = useOptionalStorefrontCheckout();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const sticky = settings.sticky !== false;
@@ -220,7 +218,7 @@ export function HeaderNavbarSection({
       ? settings.brandText.trim()
       : storeName;
   const logoUrl = typeof storeData.logo === "string" ? storeData.logo : "";
-  const count = cart ? cart.getCartItemCount() : 0;
+  const count = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
 
   const navItems =
     navigation.length > 0
@@ -251,7 +249,7 @@ export function HeaderNavbarSection({
 
   return (
     <header
-      className={`${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-black/10 backdrop-blur-md`}
+      className={`${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-black/10`}
       style={{
         backgroundColor,
         color: textColor,
@@ -363,13 +361,14 @@ export function HeaderNavbarSection({
               type="button"
               onClick={() => {
                 if (!isDesignMode) {
-                  cartDrawer?.openCart();
+                  checkout?.openCart();
                 }
               }}
               aria-label="Open cart"
-              className="inline-flex items-center gap-2 h-10 px-3.5 text-xs font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 h-10 px-3.5 text-xs font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
               style={{
-                backgroundColor: "var(--brand-primary, #bc5633)",
+                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
                 borderRadius: cartButtonRadius,
               }}
             >

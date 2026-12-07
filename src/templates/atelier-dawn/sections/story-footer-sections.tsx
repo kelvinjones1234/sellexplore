@@ -116,9 +116,10 @@ export function ImageWithTextSection({
                 scope={scope}
                 sectionId={sectionId}
                 labelSettingKey="ctaLabel"
-                className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                 style={{
-                  backgroundColor: "var(--brand-primary, #bc5633)",
+                  backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                  color: "var(--co-brand-fg, #ffffff)",
                   borderRadius: "var(--brand-radius, 0.75rem)",
                 }}
               />
@@ -197,9 +198,10 @@ export function RichTextSection({
               scope={scope}
               sectionId={sectionId}
               labelSettingKey="ctaLabel"
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
               style={{
-                backgroundColor: "var(--brand-primary, #bc5633)",
+                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                color: "var(--co-brand-fg, #ffffff)",
                 borderRadius: "var(--brand-radius, 0.75rem)",
               }}
             />
@@ -332,8 +334,11 @@ export function TrustStripSection({
           >
             {block.style?.iconName ? (
               <div
-                className="w-7 h-7 rounded-full flex items-center justify-center mb-2 text-white"
-                style={{ backgroundColor: "var(--brand-primary, #bc5633)" }}
+                className="w-7 h-7 rounded-full flex items-center justify-center mb-2"
+                style={{
+                  backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                  color: "var(--co-brand-fg, #ffffff)",
+                }}
               >
                 <RegistryIcon name={block.style.iconName} className="w-3.5 h-3.5" strokeWidth={1.8} />
               </div>

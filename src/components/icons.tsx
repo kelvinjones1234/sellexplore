@@ -643,6 +643,21 @@ export const FilesIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
+export const PrinterIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <path
+      d="M7.25 3.75C7.25 2.7835 8.0335 2 9 2H15C15.9665 2 16.75 2.7835 16.75 3.75V6.5H7.25V3.75Z"
+      fill="currentColor"
+    />
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.5 7.5H18.5C20.433 7.5 22 9.067 22 11V15.5C22 17.1569 20.6569 18.5 19 18.5H17.5V20C17.5 21.1046 16.6046 22 15.5 22H8.5C7.39543 22 6.5 21.1046 6.5 20V18.5H5C3.34315 18.5 2 17.1569 2 15.5V11C2 9.067 3.567 7.5 5.5 7.5ZM17.5 10.75C16.9477 10.75 16.5 11.1977 16.5 11.75C16.5 12.3023 16.9477 12.75 17.5 12.75C18.0523 12.75 18.5 12.3023 18.5 11.75C18.5 11.1977 18.0523 10.75 17.5 10.75ZM8.5 14.75V20H15.5V14.75H8.5Z"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
 export const LayersIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     {/* Top solid rounded diamond */}

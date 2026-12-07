@@ -94,11 +94,10 @@ export type ApprovedWholesalerCheckResult =
     };
 
 /**
- * Pure check determining whether a store subscription qualifies for unlimited
- * reseller cloning and live stock/price sync. Only active, expiring-soon, or
- * manually-overridden GROW/PRO plans qualify.
+ * Pure check determining whether a store has an active paid reseller plan
+ * (GROW or PRO) for unlimited cloned products.
  */
-export function hasActiveWholesaleLiveSyncPlan(
+export function isActivePaidWholesalePlan(
   store: WholesaleStoreSubscriptionInput,
 ): boolean {
   if (store.plan !== "GROW" && store.plan !== "PRO") {
@@ -120,6 +119,21 @@ export function hasActiveWholesaleLiveSyncPlan(
 }
 
 /**
+ * Pure check determining whether a store subscription qualifies for automatic
+ * wholesale live stock/price sync. Only active, expiring-soon, or
+ * manually-overridden PRO plans qualify.
+ */
+export function hasActiveWholesaleLiveSyncPlan(
+  store: WholesaleStoreSubscriptionInput,
+): boolean {
+  if (store.plan !== "PRO") {
+    return false;
+  }
+
+  return isActivePaidWholesalePlan(store);
+}
+
+/**
  * Computes explicit reseller capabilities and UI gating payload for a store.
  */
 export function evaluateWholesaleResellerAccess(params: {
@@ -134,9 +148,10 @@ export function evaluateWholesaleResellerAccess(params: {
   );
   const rawPlan = params.store.plan;
   const isApprovedWholesaler = params.store.isApprovedWholesaler === true;
+  const hasPaidPlan = isActivePaidWholesalePlan(params.store);
   const qualifiesForLiveSync = hasActiveWholesaleLiveSyncPlan(params.store);
 
-  if (qualifiesForLiveSync) {
+  if (hasPaidPlan) {
     return {
       planTier: rawPlan,
       rawPlan,
@@ -144,10 +159,12 @@ export function evaluateWholesaleResellerAccess(params: {
       maxClonedProducts: null,
       currentClonedCount: safeCount,
       remainingClonedSlots: null,
-      canAutoSync: true,
-      canAutoSyncStock: true,
-      canAutoSyncPrice: true,
-      lockedFeatures: [],
+      canAutoSync: qualifiesForLiveSync,
+      canAutoSyncStock: qualifiesForLiveSync,
+      canAutoSyncPrice: qualifiesForLiveSync,
+      lockedFeatures: qualifiesForLiveSync
+        ? []
+        : ["AUTO_SYNC_STOCK", "AUTO_SYNC_PRICE"],
       canCloneMore: true,
       upgradeUrl: WHOLESALE_UPGRADE_URL,
     };
@@ -195,7 +212,7 @@ export function evaluateWholesalerAccess(
 
 /**
  * Enforces plan-level lock on `autoSyncStock` and `autoSyncPrice`:
- * FREE-tier (or expired GROW/PRO) stores are locked to one-time snapshots.
+ * FREE and GROW (or expired PRO) stores are locked to manual snapshots.
  */
 export function enforceResellerSyncFlags(
   access: Pick<WholesaleResellerAccess, "canAutoSync">,

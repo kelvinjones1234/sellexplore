@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   CheckCircle2Icon,
   EyeIcon,
   EyeOffIcon,
@@ -119,7 +118,6 @@ function ResetPasswordForm() {
           className="mt-6 w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
         >
           <span>Request a new link</span>
-          <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
         </Link>
       </div>
     );
@@ -303,10 +301,7 @@ function ResetPasswordForm() {
                 <span>Updating password...</span>
               </>
             ) : (
-              <>
-                <span>Reset password</span>
-                <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
-              </>
+              <span>Reset password</span>
             )}
           </button>
         </div>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   BanknoteIcon,
   CheckCircle2Icon,
   LayersIcon,
@@ -650,11 +649,6 @@ export default function AdminWholesaleHubClient({
                       className="dash-btn-primary shadow-none flex-1 min-h-[44px] px-4 inline-flex items-center justify-center gap-1.5"
                     >
                       <span>Manage</span>
-                      <ArrowRightIcon
-                        className="w-3.5 h-3.5 shrink-0"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
                     </Link>
 
                     {w.ownerWhatsappUrl ? (
@@ -816,11 +810,6 @@ export default function AdminWholesaleHubClient({
                               className="dash-btn-primary shadow-none min-h-[36px] px-3.5 text-[12px] inline-flex items-center gap-1.5"
                             >
                               <span>Manage</span>
-                              <ArrowRightIcon
-                                className="w-3.5 h-3.5 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
                             </Link>
                           </div>
                         </td>

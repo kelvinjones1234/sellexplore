@@ -8,7 +8,6 @@ import React, {
 } from "react";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   CameraIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -614,10 +613,6 @@ export default function StoreSettingsPage() {
                 className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Update store details</span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
             </div>
 
@@ -637,10 +632,6 @@ export default function StoreSettingsPage() {
                 className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Manage subscription</span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
             </div>
           </section>

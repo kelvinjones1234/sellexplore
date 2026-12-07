@@ -165,7 +165,7 @@ export const PLAN_FEATURE_COMPARISON: readonly PlanComparisonRow[] = [
     grow: "Included",
     pro: "Included",
   },
-  { label: "Wholesale auto-sync", grow: "Included", pro: "Included + staff" },
+  { label: "Wholesale auto-sync", grow: "—", pro: "Included" },
   {
     label: "Analytics & CSV export",
     grow: "Standard",

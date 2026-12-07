@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   InstagramIcon,
   LinkedinIcon,
   TwitterIcon,
@@ -51,10 +50,6 @@ const GeneralFooter = () => {
                 className="inline-flex items-center justify-center gap-1.5 h-12 sm:h-[52px] px-6 rounded-full bg-white text-[#BC5633] type-body font-semibold hover:bg-[#FFF3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#BC5633] active:scale-[0.96] transition-[transform,background-color] group"
               >
                 <span>Start selling free</span>
-                <ArrowRightIcon
-                  className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  strokeWidth={1.75}
-                />
               </Link>
               <Link
                 href="/explore"

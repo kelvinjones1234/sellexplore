@@ -1,7 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRightIcon } from "@/src/components/icons";
 import FloatingNavHeader from "./components/floating-nav-header";
 import GeneralFooter from "./components/general-footer";
 
@@ -22,7 +21,6 @@ export default function GeneralLayout({
           <span className="hidden sm:inline text-[10px] sm:text-[11px] tracking-[-0.017em] text-white/70">
             Live in 5 minutes
           </span>
-          <ArrowRightIcon className="w-3 h-3 shrink-0" strokeWidth={1.75} />
         </Link>
       </div>
 

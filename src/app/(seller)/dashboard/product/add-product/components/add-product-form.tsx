@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRightIcon,
   CheckIcon,
   InfoIcon,
   PlusIcon,
@@ -725,9 +724,6 @@ const SelectionView: React.FC<SelectionViewProps> = ({
           <span>
             {isUploadingAny ? "Uploading images..." : "Continue to details"}
           </span>
-          {!isUploadingAny && (
-            <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
-          )}
         </button>
       </div>
     )}

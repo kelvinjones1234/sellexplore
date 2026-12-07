@@ -5,25 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  CalendarIcon,
   CheckCircle2Icon,
   CheckIcon,
   CopyIcon,
-  CreditCardIcon,
   DownloadIcon,
-  FileTextIcon,
   ImageIcon,
   InfoIcon,
   LinkIcon,
   MailIcon,
-  MapPinIcon,
   MessageCircleIcon,
   PackageIcon,
   PhoneIcon,
   RefreshCwIcon,
-  TagIcon,
-  TruckIcon,
-  UserIcon,
   XCircleIcon,
 } from "@/src/components/icons";
 import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
@@ -36,7 +29,10 @@ import {
 } from "@/src/actions/order.actions";
 import { useToast } from "@/src/context/toast-context";
 import type { OrderDetail } from "@/src/app/(seller)/dashboard/order/order.types";
-import { buildWhatsAppShareUrl, buildWhatsAppOrderPaymentMessage } from "@/src/lib/whatsapp";
+import {
+  buildWhatsAppOrderPaymentMessage,
+  buildWhatsAppShareUrl,
+} from "@/src/lib/whatsapp";
 import WholesaleFulfillmentCard from "./wholesale-fulfillment-card";
 
 interface OrderDetailPageProps {
@@ -53,65 +49,49 @@ type CopyKey =
   | "reference"
   | "paymentLink";
 
-const ORDER_STATUS_META: Record<
-  string,
-  { label: string; dot: string; badge: string }
-> = {
+const ORDER_STATUS_META: Record<string, { label: string; badge: string }> = {
   processing: {
     label: "Processing",
-    dot: "bg-[#BC5633]",
-    badge: "bg-[#faf0ec] text-[#BC5633] border border-[#e8c2b3]",
+    badge: "bg-[#BC5633] text-white",
   },
   pending: {
     label: "Pending",
-    dot: "bg-[#d97706]",
-    badge: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
+    badge: "bg-[#b45309] text-white",
   },
   fulfilled: {
     label: "Fulfilled",
-    dot: "bg-[#16794f]",
-    badge: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
+    badge: "bg-[#16794f] text-white",
   },
   cancelled: {
     label: "Cancelled",
-    dot: "bg-[#c83232]",
-    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+    badge: "bg-[#c83232] text-white",
   },
   abandoned: {
     label: "Abandoned",
-    dot: "bg-[#787574]",
-    badge: "bg-[#f2f4f5] text-[#6e6a68] border border-[#d9d9d9]",
+    badge: "bg-[#332f2d] text-white",
   },
 };
 
-const PAYMENT_STATUS_META: Record<
-  string,
-  { label: string; dot: string; badge: string }
-> = {
+const PAYMENT_STATUS_META: Record<string, { label: string; badge: string }> = {
   paid: {
     label: "Paid",
-    dot: "bg-[#16794f]",
-    badge: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
+    badge: "bg-[#16794f] text-white",
   },
   refunded: {
     label: "Refunded",
-    dot: "bg-[#787574]",
-    badge: "bg-[#f2f4f5] text-[#6e6a68] border border-[#d9d9d9]",
+    badge: "bg-[#332f2d] text-white",
   },
   disputed: {
     label: "Disputed",
-    dot: "bg-[#c83232]",
-    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+    badge: "bg-[#c83232] text-white",
   },
   failed: {
-    label: "Payment Failed",
-    dot: "bg-[#c83232]",
-    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+    label: "Failed",
+    badge: "bg-[#c83232] text-white",
   },
   pending: {
     label: "Unpaid",
-    dot: "bg-[#c83232]",
-    badge: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
+    badge: "bg-[#c83232] text-white",
   },
 };
 
@@ -165,7 +145,9 @@ function formatPaymentProviderLabel(
   if (normalized === "cash_on_delivery" || normalized === "pod") {
     return "Pay on Delivery";
   }
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1).replace(/_/g, " ");
+  return (
+    normalized.charAt(0).toUpperCase() + normalized.slice(1).replace(/_/g, " ")
+  );
 }
 
 function formatRecipientType(value: string | null | undefined): string {
@@ -180,47 +162,6 @@ function getInitials(name: string | null | undefined): string {
   const parts = clean.split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-interface DetailRowProps {
-  icon: React.ComponentType<
-    React.SVGProps<SVGSVGElement> & { strokeWidth?: number | string }
-  >;
-  label: string;
-  value: React.ReactNode;
-  tabular?: boolean;
-  action?: React.ReactNode;
-}
-
-function DetailRow({
-  icon: Icon,
-  label,
-  value,
-  tabular = false,
-  action,
-}: DetailRowProps) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0 min-w-0">
-      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-        <Icon
-          className="w-4 h-4 text-[#787574] mt-0.5 shrink-0"
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-[11.5px] font-medium text-[#6e6a68]">{label}</p>
-          <div
-            className={`text-[13.5px] font-medium text-[#0f0e0d] mt-0.5 break-words ${
-              tabular ? "tabular-nums" : ""
-            }`}
-          >
-            {value}
-          </div>
-        </div>
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
-  );
 }
 
 const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
@@ -299,7 +240,11 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
           setCopiedKey((prev) => (prev === key ? null : prev));
         }, 2000);
       } catch {
-        showToast("Copy failed", `Could not copy ${label.toLowerCase()}`, "error");
+        showToast(
+          "Copy failed",
+          `Could not copy ${label.toLowerCase()}`,
+          "error",
+        );
       }
     },
     [showToast],
@@ -378,7 +323,7 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
     return (
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-8 md:py-14">
         <div className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
-          <div className="w-11 h-11 rounded-full bg-[#fdeeee] border border-[#f3c2be] text-[#b42318] flex items-center justify-center mx-auto">
+          <div className="w-11 h-11 rounded-full bg-[#c83232] text-white flex items-center justify-center mx-auto">
             <AlertCircleIcon className="w-5 h-5" strokeWidth={1.75} />
           </div>
           <div className="space-y-1">
@@ -451,10 +396,10 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
       : null;
 
   const actionContextCopy = isPod
-    ? "Pay on Delivery order. Confirm item availability with the customer and mark fulfilled once dispatched or delivered."
+    ? "Pay on Delivery order — confirm availability with the customer and mark fulfilled once dispatched."
     : isPaid
-      ? "Payment is confirmed. Pack the items and mark this order fulfilled once handed over for delivery."
-      : "Awaiting online payment. You can share the payment link below or confirm fulfillment once settled.";
+      ? "Payment confirmed — pack the items and mark this order fulfilled once handed over for delivery."
+      : "Awaiting online payment — share the payment link below or mark fulfilled once settled.";
 
   return (
     <div
@@ -470,67 +415,35 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
         backHref="/dashboard/order"
         backLabel="Back to orders"
         stackActionsOnMobile
-        meta={
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${orderStatus.badge}`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${orderStatus.dot}`}
-                aria-hidden="true"
-              />
-              {orderStatus.label}
-            </span>
-
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${paymentStatus.badge}`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${paymentStatus.dot}`}
-                aria-hidden="true"
-              />
-              {paymentStatus.label}
-            </span>
-
-            <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
-                isPod
-                  ? "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]"
-                  : "bg-[#f8f9fa] text-[#332f2d] border border-[#ebebeb]"
-              }`}
-            >
-              {providerLabel}
-            </span>
-
-            <span className="inline-flex items-center gap-1 text-[12px] text-[#6e6a68] tabular-nums">
-              <CalendarIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-              <span>{formatLagosDateTime(order.createdAt)}</span>
-            </span>
-          </div>
-        }
         actions={
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
             <button
               type="button"
               onClick={() => void copyToClipboard(orderLink, "Order link", "link")}
-              className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 inline-flex items-center justify-center gap-1.5"
+              className="dash-btn-secondary h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-[12.5px] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
             >
               {copiedKey === "link" ? (
                 <CheckIcon
-                  className="w-3.5 h-3.5 text-[#116341]"
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#16794f] shrink-0"
                   strokeWidth={2}
                 />
               ) : (
-                <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <CopyIcon
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                  strokeWidth={1.75}
+                />
               )}
               <span>{copiedKey === "link" ? "Copied" : "Copy link"}</span>
             </button>
 
             <a
               href={`/api/orders/${encodeURIComponent(order.id)}/invoice/pdf`}
-              className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 inline-flex items-center justify-center gap-1.5"
+              className="dash-btn-secondary h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-[12.5px] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
             >
-              <DownloadIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <DownloadIcon
+                className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                strokeWidth={1.75}
+              />
               <span>Invoice PDF</span>
             </a>
 
@@ -542,9 +455,12 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
                   setIsRefundModalOpen(true);
                 }}
                 disabled={actionLoading !== null}
-                className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232]"
+                className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[#ffffff] border border-[#d9d9d9] text-[#c83232] hover:bg-[#f2f4f5] text-[11px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
               >
-                <XCircleIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <XCircleIcon
+                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                  strokeWidth={1.75}
+                />
                 <span>Refund</span>
               </button>
             )}
@@ -552,67 +468,91 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
         }
       />
 
-      {/* Fulfillment Action Banner (when Processing) */}
-      {needsAction && (
-        <section
-          aria-label="Order fulfillment actions"
-          className="rounded-[20px] bg-[#ffffff] border border-[#e8c2b3] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-[12px] bg-[#faf0ec] border border-[#e8c2b3] text-[#BC5633] flex items-center justify-center shrink-0">
-              <PackageIcon className="w-5 h-5" strokeWidth={1.75} />
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <p className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#0f0e0d]">
-                Ready to fulfill this order?
-              </p>
-              <p className="text-[12.5px] text-[#6e6a68] leading-[1.45]">
+      {/* Hero Order Command Strip */}
+      <section
+        aria-label="Order summary and fulfillment status"
+        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+      >
+        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <p className="dash-overline">Order Total</p>
+            <p className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-[1.1] text-[#0f0e0d] tabular-nums">
+              {formatCurrency(order.total, currency)}
+            </p>
+            <p className="text-[12.5px] text-[#6e6a68] tabular-nums">
+              {order.items.length} {order.items.length === 1 ? "item" : "items"} ·{" "}
+              {totalUnits} {totalUnits === 1 ? "unit" : "units"} · {providerLabel}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <span
+              className={`inline-flex items-center px-3 py-1 rounded-full text-[12px] font-medium ${orderStatus.badge}`}
+            >
+              {orderStatus.label}
+            </span>
+            <span
+              className={`inline-flex items-center px-3 py-1 rounded-full text-[12px] font-medium ${paymentStatus.badge}`}
+            >
+              {paymentStatus.label}
+            </span>
+          </div>
+        </div>
+
+        {needsAction && (
+          <div className="hidden md:flex items-center justify-between gap-4 px-5 py-3.5 bg-[#f8f9fa] border-t border-[#ebebeb]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <PackageIcon
+                className="w-4 h-4 text-[#BC5633] shrink-0"
+                strokeWidth={1.75}
+              />
+              <p className="text-[13px] text-[#332f2d] truncate">
                 {actionContextCopy}
               </p>
             </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setCancelModalError(null);
+                  setIsCancelModalOpen(true);
+                }}
+                disabled={actionLoading !== null}
+                className="min-h-[40px] px-4 rounded-full bg-[#ffffff] border border-[#d9d9d9] text-[#c83232] hover:bg-[#f2f4f5] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+              >
+                <XCircleIcon className="w-4 h-4" strokeWidth={1.75} />
+                <span>Cancel order</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleMarkFulfilled()}
+                disabled={actionLoading !== null}
+                className="dash-btn-primary shadow-none min-h-[40px] px-5 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <CheckCircle2Icon className="w-4 h-4" strokeWidth={1.75} />
+                <span>
+                  {actionLoading === "fulfill" ? "Updating..." : "Mark fulfilled"}
+                </span>
+              </button>
+            </div>
           </div>
+        )}
+      </section>
 
-          <div className="hidden md:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setCancelModalError(null);
-                setIsCancelModalOpen(true);
-              }}
-              disabled={actionLoading !== null}
-              className="min-h-[40px] px-4 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232]"
-            >
-              <XCircleIcon className="w-4 h-4" strokeWidth={1.75} />
-              <span>Cancel order</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleMarkFulfilled()}
-              disabled={actionLoading !== null}
-              className="dash-btn-primary shadow-none min-h-[40px] px-5 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
-            >
-              <CheckCircle2Icon className="w-4 h-4" strokeWidth={1.75} />
-              <span>
-                {actionLoading === "fulfill" ? "Updating..." : "Mark fulfilled"}
-              </span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Main Asymmetric Split */}
+      {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start min-w-0">
         {/* Left Primary Column */}
-        <div className="lg:col-span-8 space-y-4 md:space-y-5 min-w-0">
-          {/* Order Items & Receipt Card */}
+        <div className="lg:col-span-7 space-y-4 md:space-y-5 min-w-0">
+          {/* Items & Financial Breakdown */}
           <section
             aria-label="Order items and totals"
             className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
           >
-            <div className="px-4 sm:px-5 py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
               <h2 className="dash-section-title">Order Items</h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#f8f9fa] border border-[#ebebeb] text-[11.5px] font-medium text-[#6e6a68] tabular-nums">
+              <span className="text-[12px] font-medium text-[#6e6a68] tabular-nums">
                 {totalUnits} {totalUnits === 1 ? "unit" : "units"} ·{" "}
                 {order.items.length}{" "}
                 {order.items.length === 1 ? "item" : "items"}
@@ -638,7 +578,7 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
                     key={item.id}
                     className="px-4 sm:px-5 py-3.5 flex items-start gap-3.5 min-w-0"
                   >
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-[12px] bg-[#f2f4f5] border border-[#ebebeb] overflow-hidden flex items-center justify-center shrink-0">
                       {showImage ? (
                         <img
                           src={imageUrl}
@@ -671,7 +611,7 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
                       </div>
 
                       {item.option && item.option !== "default" && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f8f9fa] border border-[#ebebeb] text-[11px] font-medium text-[#332f2d]">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#f2f4f5] text-[11px] font-medium text-[#332f2d]">
                           {item.option}
                         </span>
                       )}
@@ -690,7 +630,6 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
               })}
             </div>
 
-            {/* Integrated Financial Summary */}
             <div className="bg-[#f8f9fa] border-t border-[#ebebeb] px-4 sm:px-5 py-4 space-y-2">
               <div className="flex items-center justify-between gap-3 text-[13px] text-[#332f2d]">
                 <span>Subtotal</span>
@@ -700,7 +639,7 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
               </div>
 
               {hasDiscount && (
-                <div className="flex items-center justify-between gap-3 text-[13px] text-[#116341]">
+                <div className="flex items-center justify-between gap-3 text-[13px] text-[#16794f]">
                   <span>
                     Discount{order.coupon ? ` (${order.coupon.code})` : ""}
                   </span>
@@ -725,31 +664,12 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
               </div>
 
               <div className="pt-2.5 mt-1 border-t border-[#ebebeb] flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[14px] font-semibold text-[#0f0e0d]">
-                    Total
-                  </p>
-                  {order.paidAt && (
-                    <p className="text-[11.5px] text-[#6e6a68] tabular-nums mt-0.5">
-                      Paid {formatLagosDateTime(order.paidAt)}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span
-                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${paymentStatus.badge}`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${paymentStatus.dot}`}
-                      aria-hidden="true"
-                    />
-                    {paymentStatus.label}
-                  </span>
-                  <span className="text-[17px] sm:text-[19px] font-semibold tracking-[-0.025em] text-[#0f0e0d] tabular-nums">
-                    {formatCurrency(order.total, currency)}
-                  </span>
-                </div>
+                <span className="text-[14px] font-semibold text-[#0f0e0d]">
+                  Total
+                </span>
+                <span className="text-[16px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#0f0e0d] tabular-nums">
+                  {formatCurrency(order.total, currency)}
+                </span>
               </div>
             </div>
           </section>
@@ -782,304 +702,333 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
           )}
         </div>
 
-        {/* Right Dossier Column */}
-        <aside className="lg:col-span-4 space-y-4 md:space-y-5 min-w-0 lg:sticky lg:top-6">
-          {/* Customer Card */}
-          <section
-            aria-label="Customer details"
-            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-4 min-w-0"
-          >
-            <p className="dash-overline">Customer</p>
+        {/* Right Unified Dossier Card */}
+        <aside className="lg:col-span-5 min-w-0 lg:sticky lg:top-6">
+          <div className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] divide-y divide-[#ebebeb] min-w-0">
+            {/* Section 1: Customer */}
+            <section aria-label="Customer details" className="p-4 sm:p-5 space-y-3.5">
+              <p className="dash-overline">Customer</p>
 
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className="w-10 h-10 rounded-full bg-[#faf0ec] border border-[#e8c2b3] text-[#BC5633] text-[13px] font-semibold flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                {getInitials(order.customer?.name)}
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-10 h-10 rounded-full bg-[#0f0e0d] text-white text-[13px] font-semibold flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  {getInitials(order.customer?.name)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14.5px] font-semibold text-[#0f0e0d] truncate">
+                    {order.customer?.name || "Guest Customer"}
+                  </p>
+                  <p className="text-[13px] text-[#6e6a68] tabular-nums truncate">
+                    {order.customer?.phone || "No phone provided"}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14.5px] font-semibold text-[#0f0e0d] truncate">
-                  {order.customer?.name || "Guest Customer"}
-                </p>
-                <p className="text-[12.5px] text-[#6e6a68] tabular-nums truncate">
-                  {order.customer?.phone || "No phone provided"}
-                </p>
-              </div>
-            </div>
 
-            {order.customer?.email && (
-              <div className="pt-1 border-t border-[#ebebeb]">
-                <DetailRow
-                  icon={MailIcon}
-                  label="Email"
-                  value={
-                    <span className="truncate block">{order.customer.email}</span>
-                  }
-                  action={
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyToClipboard(
-                          order.customer!.email!,
-                          "Customer email",
-                          "email",
-                        )
-                      }
-                      aria-label="Copy customer email"
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-                    >
-                      {copiedKey === "email" ? (
-                        <CheckIcon
-                          className="w-3.5 h-3.5 text-[#116341]"
-                          strokeWidth={2}
-                        />
-                      ) : (
-                        <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      )}
-                    </button>
-                  }
-                />
-              </div>
-            )}
-
-            {order.customer?.phone && (
-              <div className="flex items-center gap-2 pt-0.5">
-                {customerWhatsAppHref && (
-                  <a
-                    href={customerWhatsAppHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
-                  >
-                    <MessageCircleIcon
-                      className="w-4 h-4 text-[#116341] shrink-0"
+              {order.customer?.email && (
+                <div className="flex items-center justify-between gap-2 pt-1 text-[13px] text-[#332f2d] min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MailIcon
+                      className="w-3.5 h-3.5 text-[#787574] shrink-0"
                       strokeWidth={1.75}
                     />
-                    <span>WhatsApp</span>
-                  </a>
-                )}
-
-                <a
-                  href={`tel:${order.customer.phone}`}
-                  className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
-                >
-                  <PhoneIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                  <span>Call</span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyToClipboard(
-                      order.customer!.phone,
-                      "Phone number",
-                      "phone",
-                    )
-                  }
-                  aria-label="Copy phone number"
-                  title="Copy phone number"
-                  className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[#332f2d] inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
-                >
-                  {copiedKey === "phone" ? (
-                    <CheckIcon
-                      className="w-4 h-4 text-[#116341]"
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    <CopyIcon className="w-4 h-4" strokeWidth={1.75} />
-                  )}
-                </button>
-              </div>
-            )}
-          </section>
-
-          {/* Delivery Card */}
-          <section
-            aria-label="Delivery details"
-            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3 min-w-0"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="dash-overline">Delivery</p>
-              {order.customer?.address && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyToClipboard(
-                      order.customer!.address!,
-                      "Delivery address",
-                      "address",
-                    )
-                  }
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828] transition-colors"
-                >
-                  {copiedKey === "address" ? (
-                    <>
-                      <CheckIcon
-                        className="w-3.5 h-3.5 text-[#116341]"
-                        strokeWidth={2}
-                      />
-                      <span className="text-[#116341]">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      <span>Copy address</span>
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-
-            <div className="divide-y divide-[#ebebeb]">
-              <DetailRow
-                icon={MapPinIcon}
-                label="Delivery Area"
-                value={order.deliveryArea?.location || "Not specified"}
-              />
-              <DetailRow
-                icon={TruckIcon}
-                label="Address"
-                value={order.customer?.address || "Not specified"}
-              />
-              <DetailRow
-                icon={UserIcon}
-                label="Delivery Type"
-                value={formatRecipientType(order.recipientType)}
-              />
-            </div>
-          </section>
-
-          {/* Payment & Invoice Card */}
-          <section
-            aria-label="Payment and invoice details"
-            className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3.5 min-w-0"
-          >
-            <p className="dash-overline">Payment &amp; Invoice</p>
-
-            <div className="divide-y divide-[#ebebeb]">
-              <DetailRow
-                icon={CreditCardIcon}
-                label="Method"
-                value={providerLabel}
-              />
-
-              {order.reference && (
-                <DetailRow
-                  icon={TagIcon}
-                  label="Reference"
-                  value={order.reference}
-                  tabular
-                  action={
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyToClipboard(
-                          order.reference!,
-                          "Reference",
-                          "reference",
-                        )
-                      }
-                      aria-label="Copy order reference"
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-                    >
-                      {copiedKey === "reference" ? (
-                        <CheckIcon
-                          className="w-3.5 h-3.5 text-[#116341]"
-                          strokeWidth={2}
-                        />
-                      ) : (
-                        <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      )}
-                    </button>
-                  }
-                />
-              )}
-
-              {order.coupon && (
-                <DetailRow
-                  icon={TagIcon}
-                  label="Coupon"
-                  value={
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#faf0ec] border border-[#e8c2b3] text-[12px] font-medium text-[#BC5633]">
-                      {order.coupon.code}
-                    </span>
-                  }
-                />
-              )}
-
-              {order.invoice && (
-                <DetailRow
-                  icon={FileTextIcon}
-                  label="Invoice"
-                  value={
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <Link
-                        href={`/dashboard/order/invoices/${encodeURIComponent(order.invoice.id)}`}
-                        className="text-[13.5px] font-medium text-[#BC5633] hover:text-[#A34828] hover:underline tabular-nums"
-                      >
-                        #{order.invoice.number}
-                      </Link>
-                      <span className="text-[11.5px] font-medium text-[#6e6a68] capitalize">
-                        {order.invoice.status}
-                      </span>
-                    </div>
-                  }
-                />
-              )}
-            </div>
-
-            {order.paymentLink && (
-              <div className="rounded-[14px] bg-[#f8f9fa] border border-[#ebebeb] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-[#332f2d]">
-                    Customer payment link
-                  </span>
+                    <span className="truncate">{order.customer.email}</span>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
                       void copyToClipboard(
-                        order.paymentLink!,
-                        "Payment link",
-                        "paymentLink",
+                        order.customer!.email!,
+                        "Customer email",
+                        "email",
                       )
                     }
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828]"
+                    aria-label="Copy customer email"
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] shrink-0 transition-colors"
                   >
-                    {copiedKey === "paymentLink" ? (
-                      <>
-                        <CheckIcon
-                          className="w-3.5 h-3.5 text-[#116341]"
-                          strokeWidth={2}
-                        />
-                        <span className="text-[#116341]">Copied</span>
-                      </>
+                    {copiedKey === "email" ? (
+                      <CheckIcon
+                        className="w-3.5 h-3.5 text-[#16794f]"
+                        strokeWidth={2}
+                      />
                     ) : (
-                      <>
-                        <LinkIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        <span>Copy link</span>
-                      </>
+                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                     )}
                   </button>
                 </div>
+              )}
 
-                {whatsappPaymentHref && (
+              {order.customer?.phone && (
+                <div className="flex items-center gap-2 pt-0.5">
+                  {customerWhatsAppHref && (
+                    <a
+                      href={customerWhatsAppHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#16794f] hover:bg-[#126341] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16794f]"
+                    >
+                      <MessageCircleIcon
+                        className="w-4 h-4 shrink-0"
+                        strokeWidth={1.75}
+                      />
+                      <span>WhatsApp</span>
+                    </a>
+                  )}
+
                   <a
-                    href={whatsappPaymentHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150"
+                    href={`tel:${order.customer.phone}`}
+                    className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
                   >
-                    <MessageCircleIcon
-                      className="w-4 h-4 text-[#116341] shrink-0"
-                      strokeWidth={1.75}
-                    />
-                    <span>Send payment link on WhatsApp</span>
+                    <PhoneIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>Call</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyToClipboard(
+                        order.customer!.phone,
+                        "Phone number",
+                        "phone",
+                      )
+                    }
+                    aria-label="Copy phone number"
+                    title="Copy phone number"
+                    className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[#332f2d] inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+                  >
+                    {copiedKey === "phone" ? (
+                      <CheckIcon
+                        className="w-4 h-4 text-[#16794f]"
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <CopyIcon className="w-4 h-4" strokeWidth={1.75} />
+                    )}
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Delivery */}
+            <section aria-label="Delivery details" className="p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="dash-overline">Delivery</p>
+                {order.customer?.address && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyToClipboard(
+                        order.customer!.address!,
+                        "Delivery address",
+                        "address",
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828] transition-colors"
+                  >
+                    {copiedKey === "address" ? (
+                      <>
+                        <CheckIcon
+                          className="w-3.5 h-3.5 text-[#16794f]"
+                          strokeWidth={2}
+                        />
+                        <span className="text-[#16794f]">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Copy address</span>
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
-            )}
-          </section>
+
+              <div className="grid grid-cols-2 gap-3 min-w-0">
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-[#6e6a68]">
+                    Delivery Area
+                  </p>
+                  <p className="text-[13.5px] font-medium text-[#0f0e0d] mt-0.5 break-words">
+                    {order.deliveryArea?.location || "Not specified"}
+                  </p>
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-[#6e6a68]">
+                    Delivery Type
+                  </p>
+                  <p className="text-[13.5px] font-medium text-[#0f0e0d] mt-0.5">
+                    {formatRecipientType(order.recipientType)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-[11.5px] font-medium text-[#6e6a68]">
+                  Address
+                </p>
+                <p className="text-[13.5px] font-medium text-[#0f0e0d] mt-0.5 leading-[1.45] break-words">
+                  {order.customer?.address || "Not specified"}
+                </p>
+              </div>
+            </section>
+
+            {/* Section 3: Payment & Invoice */}
+            <section
+              aria-label="Payment and invoice details"
+              className="p-4 sm:p-5 space-y-3"
+            >
+              <p className="dash-overline">Payment &amp; Invoice</p>
+
+              <dl className="space-y-2.5 text-[13px]">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-[#6e6a68]">Placed</dt>
+                  <dd className="font-medium text-[#0f0e0d] tabular-nums text-right">
+                    {formatLagosDateTime(order.createdAt)}
+                  </dd>
+                </div>
+
+                {order.paidAt && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-[#6e6a68]">Paid</dt>
+                    <dd className="font-medium text-[#0f0e0d] tabular-nums text-right">
+                      {formatLagosDateTime(order.paidAt)}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-[#6e6a68]">Method</dt>
+                  <dd className="font-medium text-[#0f0e0d] text-right">
+                    {providerLabel}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-[#6e6a68]">Status</dt>
+                  <dd>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${paymentStatus.badge}`}
+                    >
+                      {paymentStatus.label}
+                    </span>
+                  </dd>
+                </div>
+
+                {order.reference && (
+                  <div className="flex items-center justify-between gap-3 min-w-0">
+                    <dt className="text-[#6e6a68] shrink-0">Reference</dt>
+                    <dd className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-medium text-[#0f0e0d] tabular-nums truncate">
+                        {order.reference}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyToClipboard(
+                            order.reference!,
+                            "Reference",
+                            "reference",
+                          )
+                        }
+                        aria-label="Copy order reference"
+                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] shrink-0 transition-colors"
+                      >
+                        {copiedKey === "reference" ? (
+                          <CheckIcon
+                            className="w-3.5 h-3.5 text-[#16794f]"
+                            strokeWidth={2}
+                          />
+                        ) : (
+                          <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        )}
+                      </button>
+                    </dd>
+                  </div>
+                )}
+
+                {order.coupon && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-[#6e6a68]">Coupon</dt>
+                    <dd>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[#0f0e0d] text-white text-[11.5px] font-medium">
+                        {order.coupon.code}
+                      </span>
+                    </dd>
+                  </div>
+                )}
+
+                {order.invoice && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-[#6e6a68]">Invoice</dt>
+                    <dd className="flex items-center gap-2 tabular-nums">
+                      <Link
+                        href={`/dashboard/order/invoices/${encodeURIComponent(order.invoice.id)}`}
+                        className="font-medium text-[#BC5633] hover:text-[#A34828] hover:underline"
+                      >
+                        #{order.invoice.number}
+                      </Link>
+                      <span className="text-[11.5px] text-[#6e6a68] capitalize">
+                        · {order.invoice.status}
+                      </span>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              {order.paymentLink && (
+                <div className="rounded-[14px] bg-[#f8f9fa] border border-[#ebebeb] p-3.5 space-y-2.5 mt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[#332f2d]">
+                      Customer payment link
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyToClipboard(
+                          order.paymentLink!,
+                          "Payment link",
+                          "paymentLink",
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-[12px] font-medium text-[#BC5633] hover:text-[#A34828]"
+                    >
+                      {copiedKey === "paymentLink" ? (
+                        <>
+                          <CheckIcon
+                            className="w-3.5 h-3.5 text-[#16794f]"
+                            strokeWidth={2}
+                          />
+                          <span className="text-[#16794f]">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <LinkIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          <span>Copy link</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {whatsappPaymentHref && (
+                    <a
+                      href={whatsappPaymentHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#16794f] hover:bg-[#126341] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150"
+                    >
+                      <MessageCircleIcon
+                        className="w-4 h-4 shrink-0"
+                        strokeWidth={1.75}
+                      />
+                      <span>Send payment link on WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
         </aside>
       </div>
 
@@ -1097,7 +1046,7 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
                 setIsCancelModalOpen(true);
               }}
               disabled={actionLoading !== null}
-              className="flex-1 min-h-[44px] px-3.5 rounded-full bg-[#ffffff] border border-[#f3c2be] text-[#b42318] hover:bg-[#fdeeee] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50"
+              className="flex-1 min-h-[44px] px-3.5 rounded-full bg-[#f2f4f5] hover:bg-[#e5e7eb] text-[#c83232] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50"
             >
               <XCircleIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>Cancel</span>

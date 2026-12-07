@@ -443,7 +443,7 @@ const CartPage: React.FC = () => {
                       >
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-[8px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[12.5px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[12.5px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
                               {customerName.charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">

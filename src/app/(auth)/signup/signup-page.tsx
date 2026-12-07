@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   CheckCircle2Icon,
   EyeIcon,
   EyeOffIcon,

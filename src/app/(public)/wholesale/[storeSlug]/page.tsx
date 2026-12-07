@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, StoreIcon } from "@/src/components/icons";
+import { StoreIcon } from "@/src/components/icons";
 import { getServerAuthSession } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import {
@@ -127,7 +127,6 @@ export default async function PublicCloneCatalogPage({
               className="dash-btn-primary !shadow-none flex-1 min-h-[42px] px-4 inline-flex items-center justify-center gap-1.5"
             >
               <span>Browse stores</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
             <Link
               href="/"

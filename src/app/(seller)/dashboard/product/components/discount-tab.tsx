@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRightIcon, PercentIcon } from "@/src/components/icons";
+import { PercentIcon } from "@/src/components/icons";
 import { CatalogEmptyState } from "./catalog-primitives";
 
 interface DiscountsTabProps {
@@ -30,7 +30,6 @@ const DiscountsTab: React.FC<DiscountsTabProps> = ({ onNavigateTab }) => {
               className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
             >
               <span>Manage coupons</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </button>
           </div>
         )

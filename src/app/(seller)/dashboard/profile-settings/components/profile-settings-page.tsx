@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
   EyeIcon,
@@ -619,10 +618,6 @@ export default function ProfileSettingsPage({
                   />
                   <span>Store settings</span>
                 </span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
 
               <Link
@@ -636,10 +631,6 @@ export default function ProfileSettingsPage({
                   />
                   <span>Store details &amp; socials</span>
                 </span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
 
               <Link
@@ -653,10 +644,6 @@ export default function ProfileSettingsPage({
                   />
                   <span>Launch checklist</span>
                 </span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
             </div>
           </section>

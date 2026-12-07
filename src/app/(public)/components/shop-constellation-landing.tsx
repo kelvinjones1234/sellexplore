@@ -555,10 +555,6 @@ export default function ShopConstellationLanding({
 
                   <span className="inline-flex items-center justify-between sm:justify-center gap-2 w-full sm:w-auto min-h-[40px] rounded-full bg-[#f2f4f5] group-hover:bg-[var(--shop-accent)] text-black group-hover:text-white px-4 py-2 text-[13px] font-semibold tracking-[-0.014em] shrink-0 transition-[background-color,color] duration-150">
                     <span>{banner.cta_label || "Explore"}</span>
-                    <ArrowRightIcon
-                      className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                      strokeWidth={2}
-                    />
                   </span>
                 </div>
               </Link>
@@ -860,7 +856,7 @@ export default function ShopConstellationLanding({
                   )}
                 </div>
                 <span className="text-[13px] font-semibold text-[var(--shop-accent)] shrink-0">
-                  {banner.cta_label || "View"} →
+                  {banner.cta_label || "View"}
                 </span>
               </Link>
             ))}

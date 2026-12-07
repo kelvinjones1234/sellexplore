@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
+import { MinusIcon, PlusIcon, TagIcon, Trash2Icon } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import { CalculatedCartItem, CouponData } from "./checkout.types";
 import { formatNaira } from "../product";
@@ -199,7 +199,6 @@ export default function CartReviewStep({
           className="w-full py-3.5 bg-[var(--color-brand-primary)] text-[var(--color-on-brand)] rounded-xl font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-lg"
         >
           Checkout Now
-          <ArrowRightIcon className="w-[18px] h-[18px]" />
         </button>
       </div>
     </div>

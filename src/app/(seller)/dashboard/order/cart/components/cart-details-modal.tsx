@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon } from "@/src/components/icons";
 import { CatalogModal } from "@/src/app/(seller)/dashboard/product/components/catalog-primitives";
 import CustomerInformationModal from "@/src/app/(seller)/dashboard/order/customers/components/customer-information-modal";
 import { OrderListItem } from "@/src/app/(seller)/dashboard/order/order.types";
@@ -102,7 +101,6 @@ const CartDetailsModal: React.FC<CartDetailsModalProps> = ({
               className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5"
             >
               <span>View order</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </Link>
           </>
         }
@@ -111,7 +109,7 @@ const CartDetailsModal: React.FC<CartDetailsModalProps> = ({
           {/* Customer card */}
           <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink)] shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink)] shrink-0">
                 {customerInitial}
               </div>
               <div className="min-w-0">

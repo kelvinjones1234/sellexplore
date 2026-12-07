@@ -3,7 +3,6 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@/src/components/icons";
@@ -168,10 +167,6 @@ export default function ExploreMidBannersCarousel({
               <div className="mt-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white text-black px-4 py-2 text-[12.5px] font-semibold group-hover:bg-white/95 transition-[background-color,transform] duration-150">
                   <span>{banner.cta_label || "Shop now"}</span>
-                  <ArrowRightIcon
-                    className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                    strokeWidth={2.2}
-                  />
                 </span>
               </div>
             </div>

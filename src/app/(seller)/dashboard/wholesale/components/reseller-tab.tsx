@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   BadgeCheckIcon,
   CheckCircle2Icon,
   ClockIcon,
@@ -363,7 +362,7 @@ export default function ResellerTab({
                 </p>
 
                 <p className="dash-body-sm">
-                  Upgrade to GROW or PRO for unlimited imported products and live supplier stock &amp; price sync.
+                  Upgrade to GROW for unlimited imported products, or PRO for live supplier stock &amp; price sync.
                 </p>
               </div>
 
@@ -432,7 +431,6 @@ export default function ResellerTab({
                 className="dash-btn-primary !shadow-none h-10 px-5 inline-flex items-center gap-2"
               >
                 <span>Browse stores</span>
-                <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
               </Link>
             }
           />
@@ -562,7 +560,6 @@ export default function ResellerTab({
                         className="inline-flex items-center gap-1 font-semibold text-[var(--dash-brand)] hover:underline shrink-0"
                       >
                         <span>Upgrade Plan</span>
-                        <ArrowRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>
                     )}
                   </div>
@@ -691,7 +688,7 @@ export default function ResellerTab({
                     ) : (
                       <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px] text-[var(--dash-ink-tertiary)]">
                         <span>
-                          Automatic stock &amp; price sync requires a GROW or PRO plan.
+                          Automatic stock &amp; price sync requires a PRO plan.
                         </span>
                         <Link
                           href={access.upgradeUrl}

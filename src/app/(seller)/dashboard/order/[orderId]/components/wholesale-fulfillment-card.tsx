@@ -48,7 +48,7 @@ export default function WholesaleFulfillmentCard({
           </p>
         </div>
 
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#faf0ec] border border-[#e8c2b3] text-[11px] font-medium text-[#BC5633] tabular-nums shrink-0">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#BC5633] text-[11px] font-medium text-white tabular-nums shrink-0">
           {groups.length} {groups.length === 1 ? "supplier" : "suppliers"}
         </span>
       </div>

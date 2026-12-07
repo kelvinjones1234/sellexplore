@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   BadgeCheckIcon,
   CheckCircle2Icon,
   CheckIcon,
@@ -587,10 +586,7 @@ export default function WholesaleImportClient({
                   <span>Verifying code...</span>
                 </>
               ) : (
-                <>
-                  <span>Unlock catalog</span>
-                  <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
-                </>
+                <span>Unlock catalog</span>
               )}
             </button>
           </form>
@@ -701,10 +697,6 @@ export default function WholesaleImportClient({
                         className="dash-btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center justify-center gap-1.5"
                       >
                         <span>Upgrade to Grow or Pro</span>
-                        <ArrowRightIcon
-                          className="w-3.5 h-3.5"
-                          aria-hidden="true"
-                        />
                       </Link>
                     </div>
                   )}
@@ -926,7 +918,7 @@ export default function WholesaleImportClient({
                     disabled={isCloning}
                   />
 
-                  {/* GROW / PRO Auto-Sync Price Option */}
+                  {/* PRO Auto-Sync Price Option */}
                   {viewer.authState === "has_store" &&
                     viewer.access.canAutoSync && (
                       <label className="min-h-[44px] flex items-center justify-between gap-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-2.5 cursor-pointer">
@@ -964,10 +956,6 @@ export default function WholesaleImportClient({
                           className="dash-btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center gap-1.5"
                         >
                           <span>Upgrade Plan</span>
-                          <ArrowRightIcon
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />
                         </Link>
                       )}
                     </div>
@@ -981,10 +969,6 @@ export default function WholesaleImportClient({
                         className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
                       >
                         <span>Create Free Store &amp; Import</span>
-                        <ArrowRightIcon
-                          className="w-4 h-4"
-                          aria-hidden="true"
-                        />
                       </Link>
                       <Link
                         href={`/signin?callbackUrl=${encodeURIComponent(currentCloneUrl)}`}
@@ -999,7 +983,6 @@ export default function WholesaleImportClient({
                       className="dash-btn-primary !shadow-none w-full min-h-[46px] px-5 inline-flex items-center justify-center gap-2"
                     >
                       <span>Set Up Your Store &amp; Import</span>
-                      <ArrowRightIcon className="w-4 h-4" aria-hidden="true" />
                     </Link>
                   ) : canResellerClone ? (
                     isFreeViewer &&
@@ -1032,19 +1015,13 @@ export default function WholesaleImportClient({
                             <span>Importing products...</span>
                           </>
                         ) : (
-                          <>
-                            <span className="tabular-nums truncate">
-                              {newTargetsCount > 0
-                                ? `Import ${newTargetsCount} Product${newTargetsCount === 1 ? "" : "s"} to ${viewer.storeName}`
-                                : existingTargetsCount > 0
-                                  ? "All Selected Products Already in Store"
-                                  : "Select Products to Import"}
-                            </span>
-                            <ArrowRightIcon
-                              className="w-4 h-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                          </>
+                          <span className="tabular-nums truncate">
+                            {newTargetsCount > 0
+                              ? `Import ${newTargetsCount} Product${newTargetsCount === 1 ? "" : "s"} to ${viewer.storeName}`
+                              : existingTargetsCount > 0
+                                ? "All Selected Products Already in Store"
+                                : "Select Products to Import"}
+                          </span>
                         )}
                       </button>
                     )

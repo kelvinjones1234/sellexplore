@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   PlusIcon,
   SearchIcon,
   Trash2Icon,
@@ -607,7 +606,7 @@ const DeliveryAreasPage = () => {
                             (isDeleting && deleteModal.target?.id === area.id)
                           }
                           aria-label={`Remove ${area.location || `Zone ${zoneIndex}`}`}
-                          className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] disabled:opacity-50"
+                          className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] disabled:opacity-50"
                         >
                           <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
                         </button>
@@ -739,10 +738,6 @@ const DeliveryAreasPage = () => {
                 className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>Store details</span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
 
               <Link
@@ -750,10 +745,6 @@ const DeliveryAreasPage = () => {
                 className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span>All store settings</span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
             </div>
           </section>

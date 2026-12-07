@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   ArrowUpRightIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -490,10 +489,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                       className="dash-btn-secondary shadow-none h-8 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <span>Go to Dashboard</span>
-                      <ArrowRightIcon
-                        className="w-3.5 h-3.5"
-                        strokeWidth={1.75}
-                      />
                     </Link>
                   </div>
                 )}
@@ -548,10 +543,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                       className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--dash-ink)] hover:text-[var(--dash-brand)] transition-colors duration-150"
                     >
                       <span>{item.linkLabel}</span>
-                      <ArrowRightIcon
-                        className="w-3.5 h-3.5"
-                        strokeWidth={1.75}
-                      />
                     </Link>
                   </div>
                 ))}
@@ -621,10 +612,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                   />
                   <span>Configure store settings</span>
                 </span>
-                <ArrowRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </Link>
 
               <a

@@ -545,44 +545,81 @@ describe("wholesale server-side plan gating", () => {
     assert.equal(maxed.remainingClonedSlots, 0);
   });
 
-  it("grants unlimited clones & live sync to active/expiring/manual GROW & PRO stores and downgrades expired/canceled plans", () => {
-    for (const plan of ["GROW", "PRO"] as const) {
-      const active = evaluateWholesaleResellerAccess({
-        store: { plan, planStatus: "ACTIVE", planExpiresAt: futureDate },
-        currentClonedCount: 120,
-      });
-      assert.equal(active.planTier, plan);
-      assert.equal(active.maxClonedProducts, null);
-      assert.equal(active.remainingClonedSlots, null);
-      assert.equal(active.canAutoSync, true);
-      assert.equal(active.canAutoSyncStock, true);
-      assert.equal(active.canAutoSyncPrice, true);
-      assert.deepEqual(active.lockedFeatures, []);
-      assert.deepEqual(
-        enforceResellerSyncFlags(active, {
-          autoSyncStock: true,
-          autoSyncPrice: false,
-        }),
-        { autoSyncStock: true, autoSyncPrice: false, clamped: false },
-      );
+  it("grants unlimited clones to GROW & PRO, restricts live sync to PRO, and downgrades expired/canceled plans", () => {
+    const growActive = evaluateWholesaleResellerAccess({
+      store: { plan: "GROW", planStatus: "ACTIVE", planExpiresAt: futureDate },
+      currentClonedCount: 120,
+    });
+    assert.equal(growActive.planTier, "GROW");
+    assert.equal(growActive.maxClonedProducts, null);
+    assert.equal(growActive.remainingClonedSlots, null);
+    assert.equal(growActive.canCloneMore, true);
+    assert.equal(growActive.canAutoSync, false);
+    assert.equal(growActive.canAutoSyncStock, false);
+    assert.equal(growActive.canAutoSyncPrice, false);
+    assert.deepEqual(growActive.lockedFeatures, [
+      "AUTO_SYNC_STOCK",
+      "AUTO_SYNC_PRICE",
+    ]);
+    assert.deepEqual(
+      enforceResellerSyncFlags(growActive, {
+        autoSyncStock: true,
+        autoSyncPrice: true,
+      }),
+      { autoSyncStock: false, autoSyncPrice: false, clamped: true },
+    );
+    assert.equal(
+      hasActiveWholesaleLiveSyncPlan({
+        plan: "GROW",
+        planStatus: "ACTIVE",
+        planExpiresAt: soonDate,
+      }),
+      false,
+    );
+    assert.equal(
+      hasActiveWholesaleLiveSyncPlan({
+        plan: "GROW",
+        planStatus: "MANUAL_OVERRIDE",
+        planExpiresAt: futureDate,
+      }),
+      false,
+    );
 
-      assert.equal(
-        hasActiveWholesaleLiveSyncPlan({
-          plan,
-          planStatus: "ACTIVE",
-          planExpiresAt: soonDate,
-        }),
-        true,
-      );
-      assert.equal(
-        hasActiveWholesaleLiveSyncPlan({
-          plan,
-          planStatus: "MANUAL_OVERRIDE",
-          planExpiresAt: futureDate,
-        }),
-        true,
-      );
-    }
+    const active = evaluateWholesaleResellerAccess({
+      store: { plan: "PRO", planStatus: "ACTIVE", planExpiresAt: futureDate },
+      currentClonedCount: 120,
+    });
+    assert.equal(active.planTier, "PRO");
+    assert.equal(active.maxClonedProducts, null);
+    assert.equal(active.remainingClonedSlots, null);
+    assert.equal(active.canAutoSync, true);
+    assert.equal(active.canAutoSyncStock, true);
+    assert.equal(active.canAutoSyncPrice, true);
+    assert.deepEqual(active.lockedFeatures, []);
+    assert.deepEqual(
+      enforceResellerSyncFlags(active, {
+        autoSyncStock: true,
+        autoSyncPrice: false,
+      }),
+      { autoSyncStock: true, autoSyncPrice: false, clamped: false },
+    );
+
+    assert.equal(
+      hasActiveWholesaleLiveSyncPlan({
+        plan: "PRO",
+        planStatus: "ACTIVE",
+        planExpiresAt: soonDate,
+      }),
+      true,
+    );
+    assert.equal(
+      hasActiveWholesaleLiveSyncPlan({
+        plan: "PRO",
+        planStatus: "MANUAL_OVERRIDE",
+        planExpiresAt: futureDate,
+      }),
+      true,
+    );
 
     // Expired, canceled, and past-due GROW/PRO must downgrade to FREE caps
     for (const bad of [
@@ -1416,7 +1453,7 @@ describe("idempotent chunked wholesale catalog clone service", () => {
           id: "reseller-grow",
           slug: "grow-shop",
           store_name: "Grow Shop",
-          plan: "GROW",
+          plan: "PRO",
           planStatus: "ACTIVE",
           planExpiresAt: new Date(Date.now() + 30 * 86_400_000),
           isWholesaleSource: false,
@@ -2031,7 +2068,7 @@ describe("live wholesale stock & price sync engine", () => {
           id: "reseller-grow",
           slug: "grow-shop",
           store_name: "Grow Shop",
-          plan: "GROW",
+          plan: "PRO",
           planStatus: "ACTIVE",
           planExpiresAt: future,
           isWholesaleSource: false,
@@ -2769,7 +2806,7 @@ describe("admin-controlled wholesaler approval enforcement", () => {
           id: "unapproved-reseller",
           slug: "unapproved-reseller",
           store_name: "Unapproved Reseller",
-          plan: "GROW",
+          plan: "PRO",
           planStatus: "ACTIVE",
           planExpiresAt: future,
           isApprovedWholesaler: false,

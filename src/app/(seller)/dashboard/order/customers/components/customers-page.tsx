@@ -470,7 +470,7 @@ const CustomersPage: React.FC = () => {
                       type="button"
                       onClick={() => openEditModal(customer)}
                       aria-label={`Edit ${customer.name}`}
-                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                     >
                       <EditIcon className="w-4 h-4" strokeWidth={1.6} />
                     </button>
@@ -478,7 +478,7 @@ const CustomersPage: React.FC = () => {
                       type="button"
                       onClick={() => openDeleteModal(customer)}
                       aria-label={`Delete ${customer.name}`}
-                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                     >
                       <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
                     </button>
@@ -529,7 +529,7 @@ const CustomersPage: React.FC = () => {
                     >
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-[8px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[12.5px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[12.5px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
                             {(customer.name || "?").charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
@@ -572,7 +572,7 @@ const CustomersPage: React.FC = () => {
                             type="button"
                             onClick={() => openEditModal(customer)}
                             aria-label={`Edit ${customer.name}`}
-                            className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                           >
                             <EditIcon className="w-4 h-4" strokeWidth={1.6} />
                           </button>
@@ -580,7 +580,7 @@ const CustomersPage: React.FC = () => {
                             type="button"
                             onClick={() => openDeleteModal(customer)}
                             aria-label={`Delete ${customer.name}`}
-                            className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
                           >
                             <Trash2Icon className="w-4 h-4" strokeWidth={1.6} />
                           </button>

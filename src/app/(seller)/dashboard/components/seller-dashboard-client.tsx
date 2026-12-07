@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   BanknoteIcon,
   ChevronRightIcon,
   PackageIcon,
@@ -488,7 +487,6 @@ export default function SellerDashboardClient({
               className="text-[12.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors inline-flex items-center gap-1"
             >
               <span>All orders</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </Link>
           </div>
 
@@ -570,7 +568,6 @@ export default function SellerDashboardClient({
               className="text-[12.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors inline-flex items-center gap-1"
             >
               <span>Catalog</span>
-              <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </Link>
           </div>
 

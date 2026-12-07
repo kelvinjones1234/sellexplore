@@ -5,14 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangleIcon,
-  ArrowRightIcon,
-  CheckCircle2Icon,
   CheckIcon,
   CreditCardIcon,
   ExternalLinkIcon,
   Loader2Icon,
   RefreshCwIcon,
-  ShieldCheckIcon,
   XIcon,
 } from "@/src/components/icons";
 import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
@@ -41,8 +38,6 @@ interface SubscriptionPageProps {
   configuredProducts: Record<PaidPlanTier, Record<BillingInterval, boolean>>;
 }
 
-type PlanId = "FREE" | PaidPlanTier;
-
 function formatLagosDate(iso: string | null): string {
   if (!iso) return "No renewal scheduled";
   const d = new Date(iso);
@@ -55,20 +50,9 @@ function formatLagosDate(iso: string | null): string {
   }).format(d);
 }
 
-function getTierBadgeClasses(planTier: PlanId): string {
-  if (planTier === "PRO") {
-    return "bg-[#BC5633] text-white border border-[#BC5633]";
-  }
-  if (planTier === "GROW") {
-    return "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]";
-  }
-  return "bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9]";
-}
-
 function getStatusBadgeInfo(billing: StoreBillingSummary): {
   label: string;
   classes: string;
-  isHealthy: boolean;
 } {
   if (
     billing.subscriptionStatus === "PAST_DUE" ||
@@ -76,22 +60,19 @@ function getStatusBadgeInfo(billing: StoreBillingSummary): {
   ) {
     return {
       label: "Past Due",
-      classes: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
-      isHealthy: false,
+      classes: "bg-[#c83232] text-white",
     };
   }
   if (billing.subscriptionStatus === "UNPAID") {
     return {
       label: "Unpaid",
-      classes: "bg-[#fdeeee] text-[#b42318] border border-[#f3c2be]",
-      isHealthy: false,
+      classes: "bg-[#c83232] text-white",
     };
   }
   if (billing.cancelAtPeriodEnd && billing.planTier !== "FREE") {
     return {
       label: "Canceling",
-      classes: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
-      isHealthy: false,
+      classes: "bg-[#b45309] text-white",
     };
   }
   if (
@@ -100,28 +81,24 @@ function getStatusBadgeInfo(billing: StoreBillingSummary): {
   ) {
     return {
       label: "Canceled",
-      classes: "bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9]",
-      isHealthy: false,
+      classes: "bg-[#332f2d] text-white",
     };
   }
   if (billing.planStatus === "MANUAL_OVERRIDE") {
     return {
       label: "Manual Override",
-      classes: "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]",
-      isHealthy: true,
+      classes: "bg-[#0f0e0d] text-white",
     };
   }
   if (billing.subscriptionStatus === "TRIALING") {
     return {
       label: "Trialing",
-      classes: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
-      isHealthy: true,
+      classes: "bg-[#16794f] text-white",
     };
   }
   return {
     label: "Active",
-    classes: "bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9]",
-    isHealthy: true,
+    classes: "bg-[#16794f] text-white",
   };
 }
 
@@ -160,7 +137,6 @@ export default function SubscriptionPage({
     }
   }, []);
 
-  // Poll Bachs-updated DB state briefly after returning from checkout=success
   useEffect(() => {
     if (returnNotice !== "success") return;
     if (pollCount >= 10) return;
@@ -257,34 +233,34 @@ export default function SubscriptionPage({
   const intervalMeta = BILLING_INTERVAL_META[selectedInterval];
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-4 md:space-y-5 min-w-0">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-5 md:space-y-6 min-w-0">
       <DashboardPageHeader
         title="Subscription"
-        subtitle="Manage your store plan, invoices, and billing powered by Bachs."
+        subtitle="Manage your store plan, billing cycle, and invoices."
       />
 
-      {/* High-Visibility PAST_DUE / Payment Action Required Banner */}
+      {/* Past Due Alert */}
       {isPastDueAlert && (
         <section
           role="alert"
-          className="rounded-[16px] bg-[#fff4f2] border border-[#c83232] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0"
+          className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0"
         >
           <div className="flex items-start gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-[#c83232] text-white flex items-center justify-center shrink-0">
               <AlertTriangleIcon className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
+              <h2 className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#0f0e0d]">
                 Payment past due — action required
               </h2>
-              <p className="text-xs sm:text-sm text-[#332f2d] mt-1 tabular-nums text-pretty">
+              <p className="text-[13px] text-[#6e6a68] mt-0.5 tabular-nums leading-[1.45]">
                 {billing.graceAccess
                   ? `Your ${billing.planTier} features remain active during your grace period, but renewal failed.`
                   : "Your latest subscription renewal could not be completed."}{" "}
                 {billing.currentPeriodEnd
-                  ? `Next check / period end: ${formattedRenewal} (WAT).`
+                  ? `Period end: ${formattedRenewal} (WAT).`
                   : ""}{" "}
-                Update your payment method to prevent automatic downgrade to Free.
+                Update your payment method to avoid automatic downgrade to Free.
               </p>
             </div>
           </div>
@@ -293,7 +269,7 @@ export default function SubscriptionPage({
             type="button"
             onClick={handleOpenPortal}
             disabled={portalBusy || !billing.hasBillingPortal}
-            className="w-full sm:w-auto h-11 min-h-[44px] px-5 rounded-full bg-[#c83232] hover:bg-[#a62626] text-white text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232] focus-visible:ring-offset-2"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 rounded-full bg-[#c83232] hover:bg-[#a62626] text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c83232] focus-visible:ring-offset-2"
           >
             {portalBusy ? (
               <Loader2Icon
@@ -310,45 +286,44 @@ export default function SubscriptionPage({
         </section>
       )}
 
-      {/* Return State Banners */}
+      {/* Checkout Return Banners */}
       {returnNotice === "success" && (
         <section
           role="status"
-          className="rounded-[16px] bg-[#ecf7f1] border border-[#b7dfc9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
+          className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
         >
           <div className="flex items-start gap-3 min-w-0">
-            <CheckCircle2Icon
-              className="w-5 h-5 text-[#116341] shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
+            <div className="w-9 h-9 rounded-full bg-[#16794f] text-white flex items-center justify-center shrink-0">
+              <CheckIcon className="w-4 h-4" strokeWidth={2} />
+            </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#0f0e0d]">
-                Checkout completed — syncing your Bachs subscription
+              <p className="text-[14px] font-semibold text-[#0f0e0d]">
+                Checkout completed — syncing your subscription
               </p>
-              <p className="text-xs text-[#116341] mt-0.5">
-                Your plan updates automatically as soon as Bachs confirms
-                payment.
+              <p className="text-[12.5px] text-[#6e6a68] mt-0.5">
+                Your plan updates automatically as soon as payment is confirmed.
               </p>
             </div>
           </div>
+
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={refreshBillingStatus}
               disabled={refreshing}
-              className="h-10 min-h-[40px] px-4 rounded-full bg-[#ffffff] border border-[#b7dfc9] text-[#116341] text-xs font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150"
+              className="dash-btn-secondary h-9 px-3.5 inline-flex items-center justify-center gap-1.5"
             >
               <RefreshCwIcon
                 className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
                 strokeWidth={1.75}
               />
-              <span>{refreshing ? "Syncing..." : "Refresh Status"}</span>
+              <span>{refreshing ? "Syncing..." : "Refresh"}</span>
             </button>
             <button
               type="button"
               onClick={dismissReturnNotice}
               aria-label="Dismiss notice"
-              className="w-10 h-10 min-h-[40px] rounded-full bg-[#ffffff] border border-[#b7dfc9] text-[#116341] inline-flex items-center justify-center"
+              className="w-9 h-9 rounded-full bg-[#f2f4f5] hover:bg-[#e5e7eb] text-[#332f2d] inline-flex items-center justify-center transition-colors"
             >
               <XIcon className="w-4 h-4" strokeWidth={1.75} />
             </button>
@@ -359,9 +334,9 @@ export default function SubscriptionPage({
       {returnNotice === "cancelled" && (
         <section
           role="status"
-          className="rounded-[16px] bg-[#ffffff] border border-[#d9d9d9] p-4 flex items-center justify-between gap-3 min-w-0"
+          className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 flex items-center justify-between gap-3 min-w-0"
         >
-          <p className="text-sm text-[#332f2d] min-w-0">
+          <p className="text-[13.5px] text-[#332f2d] min-w-0">
             Subscription checkout was cancelled. No changes were made to your
             current plan.
           </p>
@@ -369,86 +344,72 @@ export default function SubscriptionPage({
             type="button"
             onClick={dismissReturnNotice}
             aria-label="Dismiss notice"
-            className="w-10 h-10 min-h-[40px] rounded-full bg-[#f2f4f5] border border-[#d9d9d9] text-[#332f2d] inline-flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-full bg-[#f2f4f5] hover:bg-[#e5e7eb] text-[#332f2d] inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <XIcon className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </section>
       )}
 
-      {/* Current Plan Summary */}
-      <section className="rounded-[16px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-4 min-w-0">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="min-w-0 space-y-2">
+      {/* Active Plan Overview */}
+      <section
+        aria-label="Current plan overview"
+        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+      >
+        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#787574]">
-                Current tier
-              </span>
+              <span className="dash-overline">Current Plan</span>
               <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getTierBadgeClasses(
-                  billing.planTier,
-                )}`}
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${statusBadge.classes}`}
               >
-                {billing.planTier}
+                {statusBadge.label}
               </span>
               {billing.billingInterval && billing.planTier !== "FREE" && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9] tabular-nums">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#0f0e0d] text-white tabular-nums">
                   {formatBillingIntervalLabel(billing.billingInterval)}
                 </span>
               )}
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${statusBadge.classes}`}
-              >
-                {statusBadge.isHealthy && (
-                  <CheckCircle2Icon className="w-3 h-3 shrink-0" />
-                )}
-                <span>{statusBadge.label}</span>
-              </span>
             </div>
 
-            <div className="flex items-baseline gap-2.5 flex-wrap">
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-[-0.03em] text-[#0f0e0d]">
-                {activePlanSummary.name} Plan
-              </h2>
-              <span className="text-xs text-[#787574]">Powered by Bachs</span>
-            </div>
+            <h2 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] leading-[1.15] text-[#0f0e0d]">
+              {activePlanSummary.name} Plan
+            </h2>
 
-            <p className="text-sm text-[#787574]">
+            <p className="text-[13px] text-[#6e6a68] max-w-xl">
               {activePlanSummary.description}
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          {billing.hasBillingPortal && (
             <button
               type="button"
               onClick={handleOpenPortal}
-              disabled={portalBusy || !billing.hasBillingPortal}
-              className="h-11 min-h-[44px] px-5 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] text-sm font-medium inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2"
+              disabled={portalBusy}
+              className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
             >
               {portalBusy ? (
                 <Loader2Icon
-                  className="w-4 h-4 animate-spin shrink-0"
+                  className="w-3.5 h-3.5 animate-spin shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <ExternalLinkIcon
-                  className="w-4 h-4 shrink-0"
+                  className="w-3.5 h-3.5 shrink-0"
                   strokeWidth={1.75}
                 />
               )}
               <span>
-                {portalBusy
-                  ? "Opening Portal..."
-                  : "Manage Billing & Invoices"}
+                {portalBusy ? "Opening Portal..." : "Manage Billing & Invoices"}
               </span>
             </button>
-          </div>
+          )}
         </div>
 
-        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-3 border-t border-[#ebebeb]">
-          <div className="rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] p-3 min-w-0">
-            <dt className="text-xs text-[#787574]">Next renewal date (WAT)</dt>
-            <dd className="mt-1 text-sm font-medium text-[#0f0e0d] tabular-nums">
+        <dl className="px-4 sm:px-5 py-3.5 bg-[#f8f9fa] border-t border-[#ebebeb] grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12.5px]">
+          <div className="min-w-0">
+            <dt className="text-[#6e6a68]">Next renewal (WAT)</dt>
+            <dd className="font-medium text-[#0f0e0d] tabular-nums mt-0.5">
               {billing.planTier === "FREE"
                 ? "No recurring charge"
                 : billing.cancelAtPeriodEnd
@@ -457,48 +418,44 @@ export default function SubscriptionPage({
             </dd>
           </div>
 
-          <div className="rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] p-3 min-w-0">
-            <dt className="text-xs text-[#787574]">Billing provider</dt>
-            <dd className="mt-1 text-sm font-medium text-[#0f0e0d] truncate">
+          <div className="min-w-0">
+            <dt className="text-[#6e6a68]">Billing portal</dt>
+            <dd className="font-medium text-[#0f0e0d] mt-0.5 truncate">
               {billing.hasBillingPortal
                 ? "Bachs Subscription Portal"
-                : "No card on file yet"}
+                : "Activates on Grow or Pro"}
             </dd>
           </div>
 
-          <div className="rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] p-3 min-w-0 sm:col-span-2 lg:col-span-1">
-            <dt className="text-xs text-[#787574]">Storefront payments</dt>
-            <dd className="mt-1 text-sm font-medium text-[#0f0e0d]">
-              Paystack Direct Split (T+1)
+          <div className="min-w-0">
+            <dt className="text-[#6e6a68]">Storefront payouts</dt>
+            <dd className="mt-0.5">
+              <Link
+                href="/dashboard/payments"
+                className="font-medium text-[#BC5633] hover:text-[#A34828] hover:underline"
+              >
+                Paystack Direct Split (T+1)
+              </Link>
             </dd>
           </div>
         </dl>
-
-        {!billing.hasBillingPortal && (
-          <p className="text-xs text-[#787574]">
-            Invoices and card management in the Bachs Customer Portal become
-            available after you start a Grow or Pro subscription.
-          </p>
-        )}
       </section>
 
-      {/* Paid Plans Grid (Grow & Pro across 3 Months / 6 Months / 1 Year) */}
-      <section className="space-y-3.5 min-w-0">
+      {/* Plans & Billing Cycle */}
+      <section aria-label="Available plans" className="space-y-4 min-w-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
-              Choose your plan
-            </h2>
-            <p className="text-xs sm:text-sm text-[#787574] mt-0.5">
-              Grow or Pro across 3 months, 6 months, or 1 year. Save up to 25%
-              on annual billing.
+            <h2 className="dash-section-title">Upgrade your store</h2>
+            <p className="dash-body-sm mt-0.5">
+              Save up to 25% with longer billing cycles. Switch or cancel
+              anytime.
             </p>
           </div>
 
           <div
             role="group"
             aria-label="Billing duration"
-            className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#ffffff] border border-[#d9d9d9] p-1 self-start shrink-0"
+            className="inline-flex items-center rounded-full bg-[#ffffff] border border-[#ebebeb] p-1 w-full md:w-auto shrink-0"
           >
             {BILLING_INTERVALS.map((interval) => {
               const meta = BILLING_INTERVAL_META[interval];
@@ -509,7 +466,7 @@ export default function SubscriptionPage({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedInterval(interval)}
-                  className={`h-10 min-h-[40px] px-3.5 sm:px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-1 cursor-pointer ${
+                  className={`flex-1 md:flex-initial h-9 px-3 sm:px-4 rounded-full text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] cursor-pointer ${
                     isSelected
                       ? "bg-[#BC5633] text-white"
                       : "text-[#332f2d] hover:bg-[#f2f4f5]"
@@ -521,7 +478,7 @@ export default function SubscriptionPage({
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium tabular-nums ${
                         isSelected
                           ? "bg-[#A34828] text-white"
-                          : "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]"
+                          : "bg-[#16794f] text-white"
                       }`}
                     >
                       {meta.savingsLabel}
@@ -533,7 +490,7 @@ export default function SubscriptionPage({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {PAID_PLANS.map((plan) => {
             const isCurrentTier = plan.id === billing.planTier;
             const isSameInterval =
@@ -548,31 +505,25 @@ export default function SubscriptionPage({
             return (
               <article
                 key={plan.id}
-                className={`rounded-[16px] bg-[#ffffff] p-4 sm:p-5 flex flex-col min-w-0 ${
-                  isFocal
-                    ? "border border-[#BC5633]"
-                    : isCurrentTier
-                      ? "border border-[#0f0e0d]"
-                      : "border border-[#ebebeb]"
-                }`}
+                className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-5 sm:p-6 flex flex-col min-w-0"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
+                    <h3 className="text-[18px] font-semibold tracking-[-0.025em] text-[#0f0e0d]">
                       {plan.name}
                     </h3>
-                    <p className="text-xs text-[#787574] mt-0.5">
+                    <p className="text-[12.5px] text-[#6e6a68] mt-0.5">
                       {plan.description}
                     </p>
                   </div>
 
                   {isCurrentTier ? (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9] shrink-0">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#16794f] text-white shrink-0">
                       Current
                     </span>
                   ) : (
                     plan.highlighted && (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7] shrink-0">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#BC5633] text-white shrink-0">
                         Recommended
                       </span>
                     )
@@ -581,14 +532,14 @@ export default function SubscriptionPage({
 
                 <div className="mt-4">
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-2xl sm:text-[28px] font-semibold tracking-[-0.03em] text-[#0f0e0d] tabular-nums">
+                    <span className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.035em] leading-[1.1] text-[#0f0e0d] tabular-nums">
                       {priceSpec.priceFormatted}
                     </span>
-                    <span className="text-xs text-[#787574]">
+                    <span className="text-[12.5px] text-[#6e6a68]">
                       / {intervalMeta.periodLabel}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[#787574] tabular-nums">
+                  <p className="mt-1 text-[12px] text-[#6e6a68] tabular-nums">
                     {priceSpec.monthlyEquivalentFormatted} ·{" "}
                     {intervalMeta.billedText}
                     {intervalMeta.savingsLabel
@@ -597,19 +548,18 @@ export default function SubscriptionPage({
                   </p>
                 </div>
 
-                <ul className="flex-1 space-y-2.5 my-4 pt-4 border-t border-[#ebebeb]">
+                <ul className="flex-1 space-y-2.5 my-5 pt-5 border-t border-[#ebebeb]">
                   {plan.features.map((feature) => (
                     <li
                       key={feature}
-                      className="flex items-start gap-2.5 text-sm text-[#332f2d]"
+                      className="flex items-start gap-2.5 text-[13.5px] text-[#332f2d]"
                     >
-                      <span
+                      <CheckIcon
+                        className="w-4 h-4 text-[#16794f] mt-0.5 shrink-0"
+                        strokeWidth={2}
                         aria-hidden="true"
-                        className="w-4 h-4 rounded-full bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] flex items-center justify-center mt-0.5 shrink-0"
-                      >
-                        <CheckIcon className="w-2.5 h-2.5" strokeWidth={2} />
-                      </span>
-                      <span className="min-w-0">{feature}</span>
+                      />
+                      <span className="min-w-0 leading-[1.4]">{feature}</span>
                     </li>
                   ))}
                 </ul>
@@ -618,9 +568,9 @@ export default function SubscriptionPage({
                   <button
                     type="button"
                     disabled
-                    className="w-full h-11 min-h-[44px] px-4 rounded-full bg-[#f2f4f5] border border-[#ebebeb] text-[#787574] text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-default"
+                    className="w-full min-h-[44px] px-4 rounded-full bg-[#f2f4f5] text-[#6e6a68] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-default"
                   >
-                    <CheckIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <CheckIcon className="w-4 h-4 shrink-0" strokeWidth={2} />
                     <span>Current Plan</span>
                   </button>
                 ) : (
@@ -629,7 +579,7 @@ export default function SubscriptionPage({
                     onClick={() => handleStartUpgrade(plan.id)}
                     disabled={checkoutBusyPlan !== null}
                     data-configured={isConfigured ? "true" : "false"}
-                    className={`w-full h-11 min-h-[44px] px-4 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2 cursor-pointer ${
+                    className={`w-full min-h-[44px] px-4 rounded-full text-[13.5px] font-medium inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2 cursor-pointer ${
                       isFocal
                         ? "bg-[#BC5633] hover:bg-[#A34828] text-white"
                         : "bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d]"
@@ -641,20 +591,14 @@ export default function SubscriptionPage({
                           className="w-4 h-4 animate-spin shrink-0"
                           strokeWidth={1.75}
                         />
-                        <span>Opening Bachs Checkout...</span>
+                        <span>Opening Checkout...</span>
                       </>
                     ) : (
-                      <>
-                        <span>
-                          {isCurrentTier
-                            ? `Switch ${plan.name} to ${intervalMeta.label}`
-                            : `Upgrade to ${plan.name} · ${intervalMeta.label}`}
-                        </span>
-                        <ArrowRightIcon
-                          className="w-4 h-4 shrink-0"
-                          strokeWidth={1.75}
-                        />
-                      </>
+                      <span>
+                        {isCurrentTier
+                          ? `Switch ${plan.name} to ${intervalMeta.label}`
+                          : `Upgrade to ${plan.name} · ${intervalMeta.label}`}
+                      </span>
                     )}
                   </button>
                 )}
@@ -664,30 +608,37 @@ export default function SubscriptionPage({
         </div>
       </section>
 
-      {/* Concise 2-Plan Feature Comparison */}
-      <section className="rounded-[16px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3 min-w-0">
-        <h2 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
-          Grow vs Pro comparison
-        </h2>
+      {/* Feature Comparison */}
+      <section
+        aria-label="Plan feature comparison"
+        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+      >
+        <div className="px-4 sm:px-5 py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
+          <h2 className="dash-section-title">Compare Plans</h2>
+          <span className="text-[12px] text-[#6e6a68]">Grow vs Pro</span>
+        </div>
 
         {/* Mobile Stacked Comparison */}
-        <div className="md:hidden divide-y divide-[#ebebeb]">
+        <div className="md:hidden divide-y divide-[#ebebeb] px-4">
           {PLAN_FEATURE_COMPARISON.map((row) => (
-            <div
-              key={row.label}
-              className="py-3 first:pt-1 last:pb-1 space-y-1.5"
-            >
-              <p className="text-sm font-medium text-[#0f0e0d]">{row.label}</p>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2.5 py-1.5 min-w-0">
-                  <span className="block text-[10px] text-[#787574]">Grow</span>
-                  <span className="font-medium text-[#0f0e0d] tabular-nums truncate block">
+            <div key={row.label} className="py-3.5 space-y-2">
+              <p className="text-[13.5px] font-medium text-[#0f0e0d]">
+                {row.label}
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-[12px]">
+                <div className="rounded-[10px] bg-[#f8f9fa] border border-[#ebebeb] px-3 py-2 min-w-0">
+                  <span className="block text-[10.5px] text-[#6e6a68]">
+                    Grow
+                  </span>
+                  <span className="font-medium text-[#0f0e0d] tabular-nums truncate block mt-0.5">
                     {row.grow}
                   </span>
                 </div>
-                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2.5 py-1.5 min-w-0">
-                  <span className="block text-[10px] text-[#787574]">Pro</span>
-                  <span className="font-medium text-[#0f0e0d] tabular-nums truncate block">
+                <div className="rounded-[10px] bg-[#f8f9fa] border border-[#ebebeb] px-3 py-2 min-w-0">
+                  <span className="block text-[10.5px] text-[#6e6a68]">
+                    Pro
+                  </span>
+                  <span className="font-medium text-[#0f0e0d] tabular-nums truncate block mt-0.5">
                     {row.pro}
                   </span>
                 </div>
@@ -698,24 +649,24 @@ export default function SubscriptionPage({
 
         {/* Desktop Table */}
         <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="w-full text-left text-[13.5px] border-collapse">
             <thead>
-              <tr className="border-b border-[#ebebeb] text-xs text-[#787574]">
-                <th className="py-2.5 pr-4 font-medium">Feature</th>
-                <th className="py-2.5 px-3 font-medium">Grow</th>
-                <th className="py-2.5 pl-3 font-medium">Pro</th>
+              <tr className="bg-[#f8f9fa] border-b border-[#ebebeb] text-[12px] text-[#6e6a68]">
+                <th className="py-3 px-5 font-medium">Feature</th>
+                <th className="py-3 px-4 font-medium">Grow</th>
+                <th className="py-3 px-5 font-medium">Pro</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebebeb]">
               {PLAN_FEATURE_COMPARISON.map((row) => (
                 <tr key={row.label}>
-                  <td className="py-2.5 pr-4 font-medium text-[#0f0e0d]">
+                  <td className="py-3 px-5 font-medium text-[#0f0e0d]">
                     {row.label}
                   </td>
-                  <td className="py-2.5 px-3 text-[#332f2d] tabular-nums">
+                  <td className="py-3 px-4 text-[#332f2d] tabular-nums">
                     {row.grow}
                   </td>
-                  <td className="py-2.5 pl-3 text-[#332f2d] tabular-nums">
+                  <td className="py-3 px-5 text-[#332f2d] tabular-nums">
                     {row.pro}
                   </td>
                 </tr>
@@ -723,32 +674,6 @@ export default function SubscriptionPage({
             </tbody>
           </table>
         </div>
-      </section>
-
-      {/* Bank & Payouts Cross-Link */}
-      <section className="rounded-[16px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 min-w-0">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-[12px] bg-[#f8f9fa] border border-[#ebebeb] text-[#0f0e0d] flex items-center justify-center shrink-0">
-            <ShieldCheckIcon className="w-5 h-5" strokeWidth={1.75} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[#0f0e0d]">
-              Storefront payouts &amp; bank setup
-            </h2>
-            <p className="text-xs sm:text-sm text-[#787574] mt-0.5">
-              Connect your Nigerian bank account for automatic T+1 Paystack
-              order settlements.
-            </p>
-          </div>
-        </div>
-
-        <Link
-          href="/dashboard/payments"
-          className="h-11 min-h-[44px] px-4 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] text-sm font-medium w-full sm:w-auto inline-flex items-center justify-center gap-2 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2"
-        >
-          <span>Bank &amp; Payouts</span>
-          <ArrowRightIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-        </Link>
       </section>
     </div>
   );

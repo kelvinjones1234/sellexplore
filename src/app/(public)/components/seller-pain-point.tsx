@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowRightIcon,
   CheckCircle2Icon,
   StarIcon,
   StoreIcon,
@@ -289,10 +288,6 @@ export default function SellerPainPoint() {
               className="inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[-0.015em] text-ink hover:text-[var(--color-brand-primary)] active:scale-[0.96] transition-[color,transform] self-start group/link"
             >
               <span>Explore featured stores</span>
-              <ArrowRightIcon
-                className="w-3.5 h-3.5 transition-transform duration-150 group-hover/link:translate-x-0.5"
-                strokeWidth={1.75}
-              />
             </Link>
           </div>
         </motion.article>

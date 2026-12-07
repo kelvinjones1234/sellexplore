@@ -8,7 +8,6 @@ import FloatingLabelSelect from "@/src/components/floating-label-select";
 import PageLoader from "@/src/components/page-loader";
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   EditIcon,
   PlusIcon,
   SearchIcon,
@@ -427,7 +426,6 @@ export default function AdPoolsClient({
                       className="h-9 px-3.5 rounded-lg text-[12.5px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] hover:opacity-90 inline-flex items-center gap-1.5"
                     >
                       Manage Pool
-                      <ArrowRightIcon className="w-3.5 h-3.5" />
                     </Link>
                   </div>
                 </article>

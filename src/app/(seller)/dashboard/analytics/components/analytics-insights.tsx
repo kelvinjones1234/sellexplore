@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  ArrowRightIcon,
   ArrowUpRightIcon,
   CheckCircle2Icon,
   CheckIcon,
@@ -193,7 +192,6 @@ export function NextActionStrip({
                 className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[38px] px-3.5 inline-flex items-center justify-center gap-1.5 self-start"
               >
                 <span>Review unpaid orders</span>
-                <ArrowRightIcon className="w-3.5 h-3.5 shrink-0" />
               </a>
             );
           } else if (action.kind === "LOW_STOCK" && action.productId) {
@@ -227,7 +225,6 @@ export function NextActionStrip({
             ctaControl = (
               <a href="#product-performance" className={ACTION_SECONDARY_LINK}>
                 <span>Review products</span>
-                <ArrowRightIcon className="w-3.5 h-3.5 shrink-0" />
               </a>
             );
           } else if (action.kind === "TOP_CONVERTING_CHANNEL") {

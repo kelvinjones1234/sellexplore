@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRightIcon,
   ArrowUpRightIcon,
   BadgeCheckIcon,
   ShieldCheckIcon,
@@ -105,7 +104,6 @@ function AuditLogSection({
           className="text-[12.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors inline-flex items-center gap-1"
         >
           <span>{linkLabel}</span>
-          <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
         </Link>
       </div>
 
@@ -427,7 +425,6 @@ export default function UserDetailClient({
                   className="text-[12.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors inline-flex items-center gap-1 shrink-0"
                 >
                   <span>Manage store</span>
-                  <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </Link>
               </div>
             </>

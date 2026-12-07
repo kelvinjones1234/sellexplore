@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 
 import {
   AlertCircleIcon,
-  ArrowRightIcon,
   Loader2Icon,
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
@@ -126,10 +125,7 @@ function RecoveryRequestForm() {
                 <span>Sending reset link...</span>
               </>
             ) : (
-              <>
-                <span>Send reset link</span>
-                <ArrowRightIcon className="w-4 h-4" strokeWidth={1.75} />
-              </>
+              <span>Send reset link</span>
             )}
           </button>
         </div>

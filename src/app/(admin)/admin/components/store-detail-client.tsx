@@ -7,7 +7,6 @@ import { syncConnectedStoreAction } from "@/src/actions/admin.actions";
 import { setStoreWholesalerStatusAction } from "@/src/actions/admin-wholesale.actions";
 import {
   AlertTriangleIcon,
-  ArrowRightIcon,
   ArrowUpRightIcon,
   BadgeCheckIcon,
   LayersIcon,
@@ -454,7 +453,6 @@ export default function StoreDetailClient({
             className="text-[12.5px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)] transition-colors inline-flex items-center gap-1"
           >
             <span>All store logs</span>
-            <ArrowRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
           </Link>
         </div>
 

@@ -43,12 +43,19 @@ import {
   resetBachsClientForTests,
 } from "@/src/lib/payments/bachs/client";
 import {
+  BILLING_INTERVALS,
+  BILLING_INTERVAL_META,
+  PAID_PLANS,
+  PAID_PLAN_CATALOG,
+} from "@/src/lib/payments/plans";
+import {
   BachsSubscriptionServiceError,
   buildValidatedSubscriptionReturnUrls,
   createBillingPortalForStore,
   createSubscriptionCheckoutForStore,
   getStoreBillingSummary,
   handleBachsWebhookDelivery,
+  normalizeSubscriptionPlanKey,
   type BachsSubStoreRecord,
   type BachsSubscriptionRecord,
   type BachsSubscriptionsDbClient,
@@ -150,7 +157,9 @@ describe("payments/config", () => {
       BACHS_PUBLIC_APP_URL: "https://sellexplore.shop/",
       BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID: "prod_grow_q",
       BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID: "prod_pro_q",
-      BACHS_PLAN_GROW_MONTHLY_PRODUCT_ID: "prod_grow_m",
+      BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID: "prod_grow_6m",
+      BACHS_PLAN_PRO_BIANNUAL_PRODUCT_ID: "prod_pro_6m",
+      BACHS_PLAN_GROW_YEARLY_PRODUCT_ID: "prod_grow_1y",
       PAYSTACK_SECRET_KEY: "sk_test_paystack_123",
     };
 
@@ -159,15 +168,39 @@ describe("payments/config", () => {
     assert.equal(bachs.publicAppUrl, "https://sellexplore.shop");
     assert.equal(resolveBachsPlanProductId("GROW", "quarterly", env), "prod_grow_q");
     assert.equal(resolveBachsPlanProductId("PRO", "quarterly", env), "prod_pro_q");
-    assert.equal(resolveBachsPlanProductId("GROW", "monthly", env), "prod_grow_m");
+    assert.equal(resolveBachsPlanProductId("GROW", "biannual", env), "prod_grow_6m");
+    assert.equal(resolveBachsPlanProductId("PRO", "biannual", env), "prod_pro_6m");
+    assert.equal(resolveBachsPlanProductId("GROW", "yearly", env), "prod_grow_1y");
     assert.throws(
-      () => resolveBachsPlanProductId("PRO", "monthly", env),
+      () => resolveBachsPlanProductId("PRO", "yearly", env),
       PaymentConfigError,
     );
     assert.deepEqual(resolvePlanFromBachsProductId("prod_pro_q", env), {
       planTier: "PRO",
       interval: "quarterly",
     });
+    assert.deepEqual(resolvePlanFromBachsProductId("prod_grow_6m", env), {
+      planTier: "GROW",
+      interval: "biannual",
+    });
+    assert.deepEqual(resolvePlanFromBachsProductId("prod_grow_1y", env), {
+      planTier: "GROW",
+      interval: "yearly",
+    });
+    assert.equal(resolvePlanFromBachsProductId("prod_unknown", env), null);
+
+    // Shared catalog assertions: Grow & Pro across 3 Months, 6 Months, 1 Year
+    assert.deepEqual(BILLING_INTERVALS, ["quarterly", "biannual", "yearly"]);
+    assert.equal(BILLING_INTERVAL_META.quarterly.label, "3 Months");
+    assert.equal(BILLING_INTERVAL_META.biannual.label, "6 Months");
+    assert.equal(BILLING_INTERVAL_META.yearly.label, "1 Year");
+    assert.equal(PAID_PLANS.length, 2);
+    assert.equal(PAID_PLAN_CATALOG.GROW.prices.quarterly.priceFormatted, "₦6,000");
+    assert.equal(PAID_PLAN_CATALOG.GROW.prices.biannual.priceFormatted, "₦10,000");
+    assert.equal(PAID_PLAN_CATALOG.GROW.prices.yearly.priceFormatted, "₦18,000");
+    assert.equal(PAID_PLAN_CATALOG.PRO.prices.quarterly.priceFormatted, "₦12,000");
+    assert.equal(PAID_PLAN_CATALOG.PRO.prices.biannual.priceFormatted, "₦20,000");
+    assert.equal(PAID_PLAN_CATALOG.PRO.prices.yearly.priceFormatted, "₦36,000");
 
     const paystack = getPaystackConfig(env);
     assert.equal(paystack.platformPercentageCharge, 0);
@@ -711,9 +744,69 @@ describe("Bachs SaaS Subscriptions Engine & Webhook Idempotency", () => {
     BACHS_PUBLIC_APP_URL: "https://sellexplore.shop",
     BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID: "prod_grow_q",
     BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID: "prod_pro_q",
-    BACHS_PLAN_GROW_MONTHLY_PRODUCT_ID: "prod_grow_m",
-    BACHS_PLAN_PRO_MONTHLY_PRODUCT_ID: "prod_pro_m",
+    BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID: "prod_grow_6m",
+    BACHS_PLAN_PRO_BIANNUAL_PRODUCT_ID: "prod_pro_6m",
+    BACHS_PLAN_GROW_YEARLY_PRODUCT_ID: "prod_grow_1y",
+    BACHS_PLAN_PRO_YEARLY_PRODUCT_ID: "prod_pro_1y",
   };
+
+  it("normalizes Grow & Pro plan keys across 3-month, 6-month, and 1-year intervals", () => {
+    assert.deepEqual(normalizeSubscriptionPlanKey("GROW_QUARTERLY"), {
+      planTier: "GROW",
+      interval: "quarterly",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("PRO_QUARTERLY"), {
+      planTier: "PRO",
+      interval: "quarterly",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("GROW_BIANNUAL"), {
+      planTier: "GROW",
+      interval: "biannual",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("PRO_BIANNUAL"), {
+      planTier: "PRO",
+      interval: "biannual",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("GROW_YEARLY"), {
+      planTier: "GROW",
+      interval: "yearly",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("PRO_YEARLY"), {
+      planTier: "PRO",
+      interval: "yearly",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("GROW", "biannual", testEnv), {
+      planTier: "GROW",
+      interval: "biannual",
+    });
+    assert.deepEqual(normalizeSubscriptionPlanKey("PRO", "yearly", testEnv), {
+      planTier: "PRO",
+      interval: "yearly",
+    });
+    assert.deepEqual(
+      normalizeSubscriptionPlanKey("GROW", undefined, {
+        BACHS_PLAN_GROW_YEARLY_PRODUCT_ID: "prod_grow_1y",
+      }),
+      { planTier: "GROW", interval: "yearly" },
+    );
+    assert.deepEqual(
+      normalizeSubscriptionPlanKey("PRO", undefined, {
+        BACHS_PLAN_PRO_BIANNUAL_PRODUCT_ID: "prod_pro_6m",
+        BACHS_PLAN_PRO_YEARLY_PRODUCT_ID: "prod_pro_1y",
+      }),
+      { planTier: "PRO", interval: "biannual" },
+    );
+    assert.throws(
+      () => normalizeSubscriptionPlanKey("STARTER"),
+      (err: unknown) =>
+        err instanceof BachsSubscriptionServiceError && err.code === "INVALID_PLAN_KEY",
+    );
+    assert.throws(
+      () => normalizeSubscriptionPlanKey("GROW", undefined, {}),
+      (err: unknown) =>
+        err instanceof BachsSubscriptionServiceError && err.code === "PLAN_NOT_CONFIGURED",
+    );
+  });
 
   it("rejects open-redirect return paths and creates checkout without premature plan elevation", async () => {
     assert.throws(
@@ -772,6 +865,63 @@ describe("Bachs SaaS Subscriptions Engine & Webhook Idempotency", () => {
     });
     // Webhooks are the sole source of truth: store remains FREE after checkout creation
     assert.equal(stores.get("store_1")?.plan, "FREE");
+
+    // 6-Month (biannual) and 1-Year (yearly) checkouts resolve exact product IDs
+    const growBiannual = await createSubscriptionCheckoutForStore(
+      { storeId: "store_1", planKey: "GROW", interval: "biannual" },
+      {
+        db,
+        env: testEnv,
+        createCheckout: async (payload) => {
+          capturedCheckoutInput = payload as unknown as Record<string, unknown>;
+          return {
+            checkout_id: "chk_sub_6m",
+            checkout_url: "https://checkout.bachs.io/chk_sub_6m",
+            status: "open",
+            expires_at: "2026-12-08T00:00:00Z",
+            created_at: "2026-12-07T08:00:00Z",
+            reference: payload.reference,
+          };
+        },
+      },
+    );
+    assert.equal(growBiannual.planTier, "GROW");
+    assert.equal(growBiannual.interval, "biannual");
+    assert.equal(growBiannual.productId, "prod_grow_6m");
+    assert.deepEqual((capturedCheckoutInput as Record<string, unknown> | null)?.metadata, {
+      kind: "subscription",
+      storeId: "store_1",
+      planKey: "GROW",
+      interval: "biannual",
+    });
+
+    const proYearly = await createSubscriptionCheckoutForStore(
+      { storeId: "store_1", planKey: "PRO", interval: "yearly" },
+      {
+        db,
+        env: testEnv,
+        createCheckout: async (payload) => {
+          capturedCheckoutInput = payload as unknown as Record<string, unknown>;
+          return {
+            checkout_id: "chk_sub_1y",
+            checkout_url: "https://checkout.bachs.io/chk_sub_1y",
+            status: "open",
+            expires_at: "2026-12-08T00:00:00Z",
+            created_at: "2026-12-07T08:00:00Z",
+            reference: payload.reference,
+          };
+        },
+      },
+    );
+    assert.equal(proYearly.planTier, "PRO");
+    assert.equal(proYearly.interval, "yearly");
+    assert.equal(proYearly.productId, "prod_pro_1y");
+    assert.deepEqual((capturedCheckoutInput as Record<string, unknown> | null)?.metadata, {
+      kind: "subscription",
+      storeId: "store_1",
+      planKey: "PRO",
+      interval: "yearly",
+    });
   });
 
   it("handles webhook idempotency and active -> past_due (grace) -> canceled (FREE) without deleting products", async () => {
@@ -863,9 +1013,10 @@ describe("Bachs SaaS Subscriptions Engine & Webhook Idempotency", () => {
     assert.equal(stores.get("store_1")?.plan, "PRO");
     assert.equal(stores.get("store_1")?.planStatus, "PAST_DUE");
 
-    const summaryPastDue = await getStoreBillingSummary("store_1", { db });
+    const summaryPastDue = await getStoreBillingSummary("store_1", { db, env: testEnv });
     assert.equal(summaryPastDue.paymentActionRequired, true);
     assert.equal(summaryPastDue.graceAccess, true);
+    assert.equal(summaryPastDue.billingInterval, "quarterly");
     assert.equal(summaryPastDue.lastInvoiceId, "inv_failed_1");
 
     // Subscription canceled -> clean downgrade to FREE without deleting products/clones

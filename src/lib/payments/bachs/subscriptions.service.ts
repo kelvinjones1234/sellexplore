@@ -27,6 +27,7 @@ import {
   type BillingInterval,
   type PaidPlanTier,
 } from "../config";
+import { isBillingInterval } from "../plans";
 import { buildBachsWebhookDedupeKey } from "./webhook-verify";
 
 export type StoreSubscriptionStatusValue =
@@ -41,8 +42,10 @@ export type SubscriptionPlanKey =
   | "PRO"
   | "GROW_QUARTERLY"
   | "PRO_QUARTERLY"
-  | "GROW_MONTHLY"
-  | "PRO_MONTHLY";
+  | "GROW_BIANNUAL"
+  | "PRO_BIANNUAL"
+  | "GROW_YEARLY"
+  | "PRO_YEARLY";
 
 export type BachsSubscriptionErrorCode =
   | "STORE_NOT_FOUND"
@@ -91,6 +94,7 @@ export interface StoreBillingSummary {
   planTier: StorePlanValue;
   planStatus: StorePlanStatusValue;
   subscriptionStatus: StoreSubscriptionStatusValue | null;
+  billingInterval: BillingInterval | null;
   paymentActionRequired: boolean;
   graceAccess: boolean;
   cancelAtPeriodEnd: boolean;
@@ -313,11 +317,17 @@ export function normalizeSubscriptionPlanKey(
   if (normalized === "PRO_QUARTERLY") {
     return { planTier: "PRO", interval: "quarterly" };
   }
-  if (normalized === "GROW_MONTHLY") {
-    return { planTier: "GROW", interval: "monthly" };
+  if (normalized === "GROW_BIANNUAL") {
+    return { planTier: "GROW", interval: "biannual" };
   }
-  if (normalized === "PRO_MONTHLY") {
-    return { planTier: "PRO", interval: "monthly" };
+  if (normalized === "PRO_BIANNUAL") {
+    return { planTier: "PRO", interval: "biannual" };
+  }
+  if (normalized === "GROW_YEARLY") {
+    return { planTier: "GROW", interval: "yearly" };
+  }
+  if (normalized === "PRO_YEARLY") {
+    return { planTier: "PRO", interval: "yearly" };
   }
 
   if (normalized !== "GROW" && normalized !== "PRO") {
@@ -328,17 +338,19 @@ export function normalizeSubscriptionPlanKey(
   }
 
   const planTier = normalized as PaidPlanTier;
-  if (interval === "quarterly" || interval === "monthly") {
+  if (isBillingInterval(interval)) {
     return { planTier, interval };
   }
 
   const ids = getBachsPlanProductIds(env);
   if (planTier === "GROW") {
     if (ids.growQuarterly) return { planTier: "GROW", interval: "quarterly" };
-    if (ids.growMonthly) return { planTier: "GROW", interval: "monthly" };
+    if (ids.growBiannual) return { planTier: "GROW", interval: "biannual" };
+    if (ids.growYearly) return { planTier: "GROW", interval: "yearly" };
   } else {
     if (ids.proQuarterly) return { planTier: "PRO", interval: "quarterly" };
-    if (ids.proMonthly) return { planTier: "PRO", interval: "monthly" };
+    if (ids.proBiannual) return { planTier: "PRO", interval: "biannual" };
+    if (ids.proYearly) return { planTier: "PRO", interval: "yearly" };
   }
 
   throw new BachsSubscriptionServiceError(
@@ -649,6 +661,9 @@ export async function getStoreBillingSummary(
   }
 
   const sub = store.subscription;
+  const resolvedProduct = sub?.bachsProductId
+    ? resolvePlanFromBachsProductId(sub.bachsProductId, deps?.env)
+    : null;
   const flags = deriveBillingFlags({
     planTier: store.plan,
     planStatus: store.planStatus,
@@ -660,6 +675,7 @@ export async function getStoreBillingSummary(
     planTier: store.plan,
     planStatus: store.planStatus,
     subscriptionStatus: sub?.status ?? null,
+    billingInterval: resolvedProduct?.interval ?? null,
     paymentActionRequired: flags.paymentActionRequired,
     graceAccess: flags.graceAccess,
     cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,

@@ -23,88 +23,25 @@ import {
   getStoreBillingStatusAction,
 } from "@/src/actions/billing.actions";
 import type { StoreBillingSummary } from "@/src/lib/payments/bachs/subscriptions.service";
+import {
+  BILLING_INTERVALS,
+  BILLING_INTERVAL_META,
+  FREE_PLAN_SUMMARY,
+  PAID_PLANS,
+  PAID_PLAN_CATALOG,
+  PLAN_FEATURE_COMPARISON,
+  formatBillingIntervalLabel,
+  type BillingInterval,
+  type PaidPlanTier,
+} from "@/src/lib/payments/plans";
 
 interface SubscriptionPageProps {
   initialBilling: StoreBillingSummary;
   checkoutReturn: "success" | "cancelled" | null;
-  availableIntervals: {
-    monthly: boolean;
-    quarterly: boolean;
-  };
+  configuredProducts: Record<PaidPlanTier, Record<BillingInterval, boolean>>;
 }
 
-type PlanId = "FREE" | "GROW" | "PRO";
-
-interface PlanDefinition {
-  id: PlanId;
-  name: string;
-  monthlyPrice: string;
-  quarterlyPrice: string;
-  description: string;
-  features: string[];
-  highlighted?: boolean;
-}
-
-const PLANS: PlanDefinition[] = [
-  {
-    id: "FREE",
-    name: "Free",
-    monthlyPrice: "₦0",
-    quarterlyPrice: "₦0",
-    description: "Everything you need to start selling.",
-    features: [
-      "Up to 25 products",
-      "Direct online payments via Paystack (T+1)",
-      "Basic storefront",
-      "Order & customer management",
-    ],
-  },
-  {
-    id: "GROW",
-    name: "Grow",
-    monthlyPrice: "₦2,500",
-    quarterlyPrice: "₦6,750",
-    description: "For stores ready to scale up.",
-    highlighted: true,
-    features: [
-      "Unlimited products",
-      "Advanced storefront themes",
-      "Invoices & delivery area zones",
-      "Priority email support",
-    ],
-  },
-  {
-    id: "PRO",
-    name: "Pro",
-    monthlyPrice: "₦5,000",
-    quarterlyPrice: "₦13,500",
-    description: "Maximum power for high-volume sellers.",
-    features: [
-      "Everything in Grow",
-      "Wholesale auto-sync & staff",
-      "Advanced store analytics",
-      "Custom domain support",
-    ],
-  },
-];
-
-const FEATURE_COMPARISON: Array<{
-  label: string;
-  free: string;
-  grow: string;
-  pro: string;
-}> = [
-  { label: "Products", free: "25", grow: "Unlimited", pro: "Unlimited" },
-  {
-    label: "Paystack T+1 payouts",
-    free: "Included",
-    grow: "Included",
-    pro: "Included",
-  },
-  { label: "Pro themes", free: "—", grow: "Included", pro: "Included" },
-  { label: "Analytics & export", free: "Basic", grow: "Standard", pro: "Full" },
-  { label: "Custom domain", free: "—", grow: "—", pro: "Included" },
-];
+type PlanId = "FREE" | PaidPlanTier;
 
 function formatLagosDate(iso: string | null): string {
   if (!iso) return "No renewal scheduled";
@@ -191,7 +128,7 @@ function getStatusBadgeInfo(billing: StoreBillingSummary): {
 export default function SubscriptionPage({
   initialBilling,
   checkoutReturn,
-  availableIntervals,
+  configuredProducts,
 }: SubscriptionPageProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -200,18 +137,14 @@ export default function SubscriptionPage({
   const [returnNotice, setReturnNotice] = useState<
     "success" | "cancelled" | null
   >(checkoutReturn);
-  const [selectedInterval, setSelectedInterval] = useState<
-    "monthly" | "quarterly"
-  >(availableIntervals.quarterly ? "quarterly" : "monthly");
-  const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<
-    "GROW" | "PRO" | null
-  >(null);
+  const [selectedInterval, setSelectedInterval] = useState<BillingInterval>(
+    initialBilling.billingInterval ?? "quarterly",
+  );
+  const [checkoutBusyPlan, setCheckoutBusyPlan] =
+    useState<PaidPlanTier | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pollCount, setPollCount] = useState(0);
-
-  const showIntervalToggle =
-    availableIntervals.monthly && availableIntervals.quarterly;
 
   const refreshBillingStatus = useCallback(async () => {
     setRefreshing(true);
@@ -279,12 +212,12 @@ export default function SubscriptionPage({
     }
   };
 
-  const handleStartUpgrade = async (planId: "GROW" | "PRO") => {
+  const handleStartUpgrade = async (planId: PaidPlanTier) => {
     setCheckoutBusyPlan(planId);
     try {
       const res = await createSubscriptionCheckoutAction({
         planKey: planId,
-        ...(showIntervalToggle ? { interval: selectedInterval } : {}),
+        interval: selectedInterval,
         returnPath: "/dashboard/subscription",
       });
 
@@ -311,14 +244,17 @@ export default function SubscriptionPage({
     billing.planStatus === "PAST_DUE" ||
     billing.paymentActionRequired;
   const formattedRenewal = formatLagosDate(billing.currentPeriodEnd);
-  const activePlanDef =
-    PLANS.find((p) => p.id === billing.planTier) ?? PLANS[0];
-  const focalPlanId: PlanId | null =
+  const activePlanSummary =
+    billing.planTier === "FREE"
+      ? FREE_PLAN_SUMMARY
+      : PAID_PLAN_CATALOG[billing.planTier];
+  const focalPlanId: PaidPlanTier | null =
     billing.planTier === "FREE"
       ? "GROW"
       : billing.planTier === "GROW"
         ? "PRO"
         : null;
+  const intervalMeta = BILLING_INTERVAL_META[selectedInterval];
 
   return (
     <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-4 md:space-y-5 min-w-0">
@@ -455,6 +391,11 @@ export default function SubscriptionPage({
               >
                 {billing.planTier}
               </span>
+              {billing.billingInterval && billing.planTier !== "FREE" && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#f2f4f5] text-[#332f2d] border border-[#d9d9d9] tabular-nums">
+                  {formatBillingIntervalLabel(billing.billingInterval)}
+                </span>
+              )}
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${statusBadge.classes}`}
               >
@@ -467,13 +408,13 @@ export default function SubscriptionPage({
 
             <div className="flex items-baseline gap-2.5 flex-wrap">
               <h2 className="text-xl sm:text-2xl font-semibold tracking-[-0.03em] text-[#0f0e0d]">
-                {activePlanDef.name} Plan
+                {activePlanSummary.name} Plan
               </h2>
               <span className="text-xs text-[#787574]">Powered by Bachs</span>
             </div>
 
             <p className="text-sm text-[#787574]">
-              {activePlanDef.description}
+              {activePlanSummary.description}
             </p>
           </div>
 
@@ -541,73 +482,68 @@ export default function SubscriptionPage({
         )}
       </section>
 
-      {/* Plans Grid */}
+      {/* Paid Plans Grid (Grow & Pro across 3 Months / 6 Months / 1 Year) */}
       <section className="space-y-3.5 min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
-              Available plans
+              Choose your plan
             </h2>
             <p className="text-xs sm:text-sm text-[#787574] mt-0.5">
-              Upgrade anytime in Naira. Cancel or switch cards in the Bachs
-              portal.
+              Grow or Pro across 3 months, 6 months, or 1 year. Save up to 25%
+              on annual billing.
             </p>
           </div>
 
-          {showIntervalToggle && (
-            <div
-              role="group"
-              aria-label="Billing interval"
-              className="inline-flex rounded-full bg-[#ffffff] border border-[#d9d9d9] p-1 self-start shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => setSelectedInterval("monthly")}
-                className={`h-9 min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors duration-150 ${
-                  selectedInterval === "monthly"
-                    ? "bg-[#BC5633] text-white"
-                    : "text-[#332f2d] hover:bg-[#f2f4f5]"
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedInterval("quarterly")}
-                className={`h-9 min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors duration-150 ${
-                  selectedInterval === "quarterly"
-                    ? "bg-[#BC5633] text-white"
-                    : "text-[#332f2d] hover:bg-[#f2f4f5]"
-                }`}
-              >
-                Quarterly
-              </button>
-            </div>
-          )}
+          <div
+            role="group"
+            aria-label="Billing duration"
+            className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#ffffff] border border-[#d9d9d9] p-1 self-start shrink-0"
+          >
+            {BILLING_INTERVALS.map((interval) => {
+              const meta = BILLING_INTERVAL_META[interval];
+              const isSelected = selectedInterval === interval;
+              return (
+                <button
+                  key={interval}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedInterval(interval)}
+                  className={`h-10 min-h-[40px] px-3.5 sm:px-4 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-1 cursor-pointer ${
+                    isSelected
+                      ? "bg-[#BC5633] text-white"
+                      : "text-[#332f2d] hover:bg-[#f2f4f5]"
+                  }`}
+                >
+                  <span>{meta.label}</span>
+                  {meta.savingsLabel && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium tabular-nums ${
+                        isSelected
+                          ? "bg-[#A34828] text-white"
+                          : "bg-[#fdf6e7] text-[#854d0e] border border-[#ebd5a7]"
+                      }`}
+                    >
+                      {meta.savingsLabel}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-stretch">
-          {PLANS.map((plan) => {
-            const isCurrent = plan.id === billing.planTier;
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
+          {PAID_PLANS.map((plan) => {
+            const isCurrentTier = plan.id === billing.planTier;
+            const isSameInterval =
+              isCurrentTier &&
+              (billing.billingInterval === null ||
+                billing.billingInterval === selectedInterval);
             const isFocal = focalPlanId === plan.id;
             const isLoadingThis = checkoutBusyPlan === plan.id;
-            const effectiveInterval = showIntervalToggle
-              ? selectedInterval
-              : availableIntervals.quarterly
-                ? "quarterly"
-                : "monthly";
-            const priceText =
-              plan.id === "FREE"
-                ? plan.monthlyPrice
-                : effectiveInterval === "quarterly"
-                  ? plan.quarterlyPrice
-                  : plan.monthlyPrice;
-            const periodText =
-              plan.id === "FREE"
-                ? "forever"
-                : effectiveInterval === "quarterly"
-                  ? "per quarter"
-                  : "per month";
+            const priceSpec = plan.prices[selectedInterval];
+            const isConfigured = configuredProducts[plan.id][selectedInterval];
 
             return (
               <article
@@ -615,7 +551,7 @@ export default function SubscriptionPage({
                 className={`rounded-[16px] bg-[#ffffff] p-4 sm:p-5 flex flex-col min-w-0 ${
                   isFocal
                     ? "border border-[#BC5633]"
-                    : isCurrent
+                    : isCurrentTier
                       ? "border border-[#0f0e0d]"
                       : "border border-[#ebebeb]"
                 }`}
@@ -630,7 +566,7 @@ export default function SubscriptionPage({
                     </p>
                   </div>
 
-                  {isCurrent ? (
+                  {isCurrentTier ? (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ecf7f1] text-[#116341] border border-[#b7dfc9] shrink-0">
                       Current
                     </span>
@@ -643,11 +579,22 @@ export default function SubscriptionPage({
                   )}
                 </div>
 
-                <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-2xl font-semibold tracking-[-0.03em] text-[#0f0e0d] tabular-nums">
-                    {priceText}
-                  </span>
-                  <span className="text-xs text-[#787574]">/ {periodText}</span>
+                <div className="mt-4">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-2xl sm:text-[28px] font-semibold tracking-[-0.03em] text-[#0f0e0d] tabular-nums">
+                      {priceSpec.priceFormatted}
+                    </span>
+                    <span className="text-xs text-[#787574]">
+                      / {intervalMeta.periodLabel}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#787574] tabular-nums">
+                    {priceSpec.monthlyEquivalentFormatted} ·{" "}
+                    {intervalMeta.billedText}
+                    {intervalMeta.savingsLabel
+                      ? ` · ${intervalMeta.savingsLabel}`
+                      : ""}
+                  </p>
                 </div>
 
                 <ul className="flex-1 space-y-2.5 my-4 pt-4 border-t border-[#ebebeb]">
@@ -667,7 +614,7 @@ export default function SubscriptionPage({
                   ))}
                 </ul>
 
-                {isCurrent ? (
+                {isSameInterval ? (
                   <button
                     type="button"
                     disabled
@@ -676,25 +623,13 @@ export default function SubscriptionPage({
                     <CheckIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                     <span>Current Plan</span>
                   </button>
-                ) : plan.id === "FREE" ? (
-                  <button
-                    type="button"
-                    onClick={handleOpenPortal}
-                    disabled={portalBusy || !billing.hasBillingPortal}
-                    className="w-full h-11 min-h-[44px] px-4 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] text-sm font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2"
-                  >
-                    <span>
-                      {billing.hasBillingPortal
-                        ? "Manage / Downgrade in Portal"
-                        : "Included Free Tier"}
-                    </span>
-                  </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => handleStartUpgrade(plan.id as "GROW" | "PRO")}
+                    onClick={() => handleStartUpgrade(plan.id)}
                     disabled={checkoutBusyPlan !== null}
-                    className={`w-full h-11 min-h-[44px] px-4 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2 ${
+                    data-configured={isConfigured ? "true" : "false"}
+                    className={`w-full h-11 min-h-[44px] px-4 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2 cursor-pointer ${
                       isFocal
                         ? "bg-[#BC5633] hover:bg-[#A34828] text-white"
                         : "bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d]"
@@ -710,7 +645,11 @@ export default function SubscriptionPage({
                       </>
                     ) : (
                       <>
-                        <span>Upgrade Plan — {plan.name}</span>
+                        <span>
+                          {isCurrentTier
+                            ? `Switch ${plan.name} to ${intervalMeta.label}`
+                            : `Upgrade to ${plan.name} · ${intervalMeta.label}`}
+                        </span>
                         <ArrowRightIcon
                           className="w-4 h-4 shrink-0"
                           strokeWidth={1.75}
@@ -725,31 +664,28 @@ export default function SubscriptionPage({
         </div>
       </section>
 
-      {/* Concise Feature Comparison */}
+      {/* Concise 2-Plan Feature Comparison */}
       <section className="rounded-[16px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-3 min-w-0">
         <h2 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d]">
-          Plan comparison
+          Grow vs Pro comparison
         </h2>
 
         {/* Mobile Stacked Comparison */}
         <div className="md:hidden divide-y divide-[#ebebeb]">
-          {FEATURE_COMPARISON.map((row) => (
-            <div key={row.label} className="py-3 first:pt-1 last:pb-1 space-y-1.5">
+          {PLAN_FEATURE_COMPARISON.map((row) => (
+            <div
+              key={row.label}
+              className="py-3 first:pt-1 last:pb-1 space-y-1.5"
+            >
               <p className="text-sm font-medium text-[#0f0e0d]">{row.label}</p>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2 py-1.5 min-w-0">
-                  <span className="block text-[10px] text-[#787574]">Free</span>
-                  <span className="font-medium text-[#0f0e0d] tabular-nums truncate block">
-                    {row.free}
-                  </span>
-                </div>
-                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2 py-1.5 min-w-0">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2.5 py-1.5 min-w-0">
                   <span className="block text-[10px] text-[#787574]">Grow</span>
                   <span className="font-medium text-[#0f0e0d] tabular-nums truncate block">
                     {row.grow}
                   </span>
                 </div>
-                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2 py-1.5 min-w-0">
+                <div className="rounded-[8px] bg-[#f8f9fa] border border-[#ebebeb] px-2.5 py-1.5 min-w-0">
                   <span className="block text-[10px] text-[#787574]">Pro</span>
                   <span className="font-medium text-[#0f0e0d] tabular-nums truncate block">
                     {row.pro}
@@ -766,19 +702,15 @@ export default function SubscriptionPage({
             <thead>
               <tr className="border-b border-[#ebebeb] text-xs text-[#787574]">
                 <th className="py-2.5 pr-4 font-medium">Feature</th>
-                <th className="py-2.5 px-3 font-medium">Free</th>
                 <th className="py-2.5 px-3 font-medium">Grow</th>
                 <th className="py-2.5 pl-3 font-medium">Pro</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebebeb]">
-              {FEATURE_COMPARISON.map((row) => (
+              {PLAN_FEATURE_COMPARISON.map((row) => (
                 <tr key={row.label}>
                   <td className="py-2.5 pr-4 font-medium text-[#0f0e0d]">
                     {row.label}
-                  </td>
-                  <td className="py-2.5 px-3 text-[#332f2d] tabular-nums">
-                    {row.free}
                   </td>
                   <td className="py-2.5 px-3 text-[#332f2d] tabular-nums">
                     {row.grow}

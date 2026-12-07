@@ -37,7 +37,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "How much does SellExplore cost?",
     answer:
-      "You can start with a free trial to set up your storefront. Paid plans start with Starter from ₦1,500 per month (billed yearly) for up to 50 products, and Pro from ₦3,000 per month (billed yearly) with full storefront customization, bulk order management, up to 200 products, and sales analytics.",
+      "You can start on the free tier to set up your storefront and test your catalog. Paid plans offer Grow (₦6,000 for 3 months, ₦10,000 for 6 months, or ₦18,000 for 1 year) and Pro (₦12,000 for 3 months, ₦20,000 for 6 months, or ₦36,000 for 1 year) — saving up to 25% when you choose 1-year billing.",
   },
 ];
 

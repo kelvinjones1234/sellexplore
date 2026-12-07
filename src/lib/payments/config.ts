@@ -4,9 +4,10 @@
 //   - Bachs (bachs.io) for SellExplore SaaS Subscriptions & Customer Portal
 //   - Paystack (Starter Business + Subaccounts) for Vendor Storefront Order Splits
 
+import type { BillingInterval, PaidPlanTier } from "./plans";
+export type { BillingInterval, PaidPlanTier };
+
 export type BachsEnvironment = "sandbox" | "production";
-export type PaidPlanTier = "GROW" | "PRO";
-export type BillingInterval = "quarterly" | "monthly";
 
 export class PaymentConfigError extends Error {
   readonly code: string;
@@ -36,8 +37,10 @@ const LOOPBACK_IPV4_RE = /^127(?:\.\d{1,3}){3}$/;
 export interface BachsPlanProductIds {
   growQuarterly: string | null;
   proQuarterly: string | null;
-  growMonthly: string | null;
-  proMonthly: string | null;
+  growBiannual: string | null;
+  proBiannual: string | null;
+  growYearly: string | null;
+  proYearly: string | null;
 }
 
 export interface BachsConfig {
@@ -127,8 +130,10 @@ export function getBachsPlanProductIds(
   return {
     growQuarterly: readTrimmed(env, "BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID") || null,
     proQuarterly: readTrimmed(env, "BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID") || null,
-    growMonthly: readTrimmed(env, "BACHS_PLAN_GROW_MONTHLY_PRODUCT_ID") || null,
-    proMonthly: readTrimmed(env, "BACHS_PLAN_PRO_MONTHLY_PRODUCT_ID") || null,
+    growBiannual: readTrimmed(env, "BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID") || null,
+    proBiannual: readTrimmed(env, "BACHS_PLAN_PRO_BIANNUAL_PRODUCT_ID") || null,
+    growYearly: readTrimmed(env, "BACHS_PLAN_GROW_YEARLY_PRODUCT_ID") || null,
+    proYearly: readTrimmed(env, "BACHS_PLAN_PRO_YEARLY_PRODUCT_ID") || null,
   };
 }
 
@@ -179,9 +184,13 @@ export function resolveBachsPlanProductId(
         id: ids.growQuarterly,
         key: "BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID",
       },
-      monthly: {
-        id: ids.growMonthly,
-        key: "BACHS_PLAN_GROW_MONTHLY_PRODUCT_ID",
+      biannual: {
+        id: ids.growBiannual,
+        key: "BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID",
+      },
+      yearly: {
+        id: ids.growYearly,
+        key: "BACHS_PLAN_GROW_YEARLY_PRODUCT_ID",
       },
     },
     PRO: {
@@ -189,9 +198,13 @@ export function resolveBachsPlanProductId(
         id: ids.proQuarterly,
         key: "BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID",
       },
-      monthly: {
-        id: ids.proMonthly,
-        key: "BACHS_PLAN_PRO_MONTHLY_PRODUCT_ID",
+      biannual: {
+        id: ids.proBiannual,
+        key: "BACHS_PLAN_PRO_BIANNUAL_PRODUCT_ID",
+      },
+      yearly: {
+        id: ids.proYearly,
+        key: "BACHS_PLAN_PRO_YEARLY_PRODUCT_ID",
       },
     },
   };
@@ -219,11 +232,17 @@ export function resolvePlanFromBachsProductId(
   if (ids.proQuarterly && target === ids.proQuarterly) {
     return { planTier: "PRO", interval: "quarterly" };
   }
-  if (ids.growMonthly && target === ids.growMonthly) {
-    return { planTier: "GROW", interval: "monthly" };
+  if (ids.growBiannual && target === ids.growBiannual) {
+    return { planTier: "GROW", interval: "biannual" };
   }
-  if (ids.proMonthly && target === ids.proMonthly) {
-    return { planTier: "PRO", interval: "monthly" };
+  if (ids.proBiannual && target === ids.proBiannual) {
+    return { planTier: "PRO", interval: "biannual" };
+  }
+  if (ids.growYearly && target === ids.growYearly) {
+    return { planTier: "GROW", interval: "yearly" };
+  }
+  if (ids.proYearly && target === ids.proYearly) {
+    return { planTier: "PRO", interval: "yearly" };
   }
   return null;
 }

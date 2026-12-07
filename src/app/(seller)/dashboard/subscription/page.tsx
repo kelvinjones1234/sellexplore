@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
 import { getBachsPlanProductIds } from "@/src/lib/payments/config";
+import type { BillingInterval, PaidPlanTier } from "@/src/lib/payments/plans";
 import { getStoreBillingSummary } from "@/src/lib/payments/bachs/subscriptions.service";
 import SubscriptionPage from "./components/subscription-page";
 
@@ -57,9 +58,20 @@ export default async function Subscription({
   ]);
 
   const productIds = getBachsPlanProductIds();
-  const availableIntervals = {
-    monthly: Boolean(productIds.growMonthly || productIds.proMonthly),
-    quarterly: Boolean(productIds.growQuarterly || productIds.proQuarterly),
+  const configuredProducts: Record<
+    PaidPlanTier,
+    Record<BillingInterval, boolean>
+  > = {
+    GROW: {
+      quarterly: Boolean(productIds.growQuarterly),
+      biannual: Boolean(productIds.growBiannual),
+      yearly: Boolean(productIds.growYearly),
+    },
+    PRO: {
+      quarterly: Boolean(productIds.proQuarterly),
+      biannual: Boolean(productIds.proBiannual),
+      yearly: Boolean(productIds.proYearly),
+    },
   };
 
   const checkoutReturn =
@@ -73,7 +85,7 @@ export default async function Subscription({
     <SubscriptionPage
       initialBilling={billing}
       checkoutReturn={checkoutReturn}
-      availableIntervals={availableIntervals}
+      configuredProducts={configuredProducts}
     />
   );
 }

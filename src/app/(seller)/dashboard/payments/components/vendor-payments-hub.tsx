@@ -305,8 +305,8 @@ export default function VendorPaymentsHub({
 
         <ul className="space-y-3 text-[12.5px] leading-[1.45] text-[#332f2d]">
           <li className="flex items-start gap-2.5">
-            <span className="w-6 flex items-center justify-center shrink-0 mt-0.5 text-[#116341]">
-              <ShieldCheckIcon className="w-[22px] h-[22px]" strokeWidth={1.75} />
+            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#116341]">
+              <ShieldCheckIcon className="w-6 h-6" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
               <p className="font-medium text-[#0f0e0d]">
@@ -319,7 +319,7 @@ export default function VendorPaymentsHub({
           </li>
 
           <li className="flex items-start gap-2.5">
-            <span className="w-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
+            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
               <ClockIcon className="w-5 h-5" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">
@@ -334,7 +334,7 @@ export default function VendorPaymentsHub({
           </li>
 
           <li className="flex items-start gap-2.5">
-            <span className="w-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
+            <span className="w-6 h-6 flex items-center justify-center shrink-0 mt-0.5 text-[#0f0e0d]">
               <BanknoteIcon className="w-5 h-5" strokeWidth={1.75} />
             </span>
             <div className="min-w-0">

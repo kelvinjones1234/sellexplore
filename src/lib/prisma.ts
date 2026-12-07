@@ -92,7 +92,11 @@ const cachedPrisma =
   "adminAuditLog" in globalForPrisma.prisma &&
   "storeAnalyticsEvent" in globalForPrisma.prisma &&
   "storeAnalyticsDailyDedupe" in globalForPrisma.prisma &&
-  "wholesaleResellerLink" in globalForPrisma.prisma
+  "wholesaleResellerLink" in globalForPrisma.prisma &&
+  "paymentWebhookEvent" in globalForPrisma.prisma &&
+  "storeSubscription" in globalForPrisma.prisma &&
+  "storePaystackSubaccount" in globalForPrisma.prisma &&
+  "orderPaymentAttempt" in globalForPrisma.prisma
     ? globalForPrisma.prisma
     : undefined;
 

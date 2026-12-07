@@ -92,8 +92,8 @@ const workspaceLinks: NavItem[] = [
     icon: BarChart3Icon,
   },
   {
-    href: "/dashboard/payment",
-    label: "Payouts & Earnings",
+    href: "/dashboard/payments",
+    label: "Bank & Payouts",
     icon: BanknoteIcon,
   },
 ];

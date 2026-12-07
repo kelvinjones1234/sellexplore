@@ -2,6 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { getCachedStoreDeliveryAreas } from "@/src/lib/cache/queries";
+import { formatPhoneNumberForWhatsApp } from "@/src/lib/whatsapp";
 import {
   flattenOptions,
   type RawOption,
@@ -111,15 +112,38 @@ export async function refreshCartPricesAction(
   }
 }
 
+function extractWhatsAppDigits(
+  socialLinks: unknown,
+  storePhone: string | null | undefined,
+): string | null {
+  const socialObj =
+    socialLinks && typeof socialLinks === "object" && !Array.isArray(socialLinks)
+      ? (socialLinks as Record<string, unknown>)
+      : null;
+  const socialRaw =
+    typeof socialObj?.whatsapp === "string" ? socialObj.whatsapp.trim() : "";
+  const candidate = socialRaw || (storePhone ?? "").trim();
+  if (!candidate) return null;
+  const normalized = formatPhoneNumberForWhatsApp(candidate);
+  return normalized.length >= 7 ? normalized : null;
+}
+
 export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
   try {
     const store = await prisma.store.findUnique({
       where: { slug: storeSlug },
       select: {
         id: true,
+        store_name: true,
+        phone: true,
+        socialLinks: true,
         suspendedAt: true,
-        bachsAccountId: true,
-        bachsChargesEnabled: true,
+        paystackSubaccount: {
+          select: {
+            subaccountCode: true,
+            isActive: true,
+          },
+        },
       },
     });
 
@@ -130,6 +154,8 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
       return {
         success: false as const,
         onlinePaymentsEnabled: false,
+        storeName: store.store_name,
+        whatsappPhone: null,
         areas: [],
         error: "This store is currently unavailable.",
       };
@@ -140,8 +166,11 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
     return {
       success: true as const,
       onlinePaymentsEnabled: Boolean(
-        store.bachsAccountId && store.bachsChargesEnabled,
+        store.paystackSubaccount?.isActive &&
+          store.paystackSubaccount.subaccountCode,
       ),
+      storeName: store.store_name,
+      whatsappPhone: extractWhatsAppDigits(store.socialLinks, store.phone),
       areas: areas.map((area) => ({
         id: area.id,
         label: area.location,
@@ -153,6 +182,8 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
     return {
       success: false as const,
       onlinePaymentsEnabled: false,
+      storeName: null,
+      whatsappPhone: null,
       areas: [],
       error: "Failed to load checkout options.",
     };

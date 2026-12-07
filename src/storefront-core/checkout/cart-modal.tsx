@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2Icon, Loader2Icon, XIcon } from "@/src/components/icons";
+import { CheckCircle2Icon, XIcon } from "@/src/components/icons";
 import { useCart, CartItem } from "@/src/context/cart-context";
 import {
   linkOrderAttribution,
@@ -16,9 +16,9 @@ import {
 } from "@/src/actions/public-store.actions";
 import {
   applyCouponAction,
-  createBachsCheckoutAction,
   createCheckoutCustomerAction,
   createOrderAction,
+  createPaystackCheckoutAction,
 } from "@/src/actions/checkout.actions";
 import {
   CalculatedCartItem,
@@ -73,8 +73,10 @@ export default function CartModal({
   const [delivery, setDelivery] = useState<DeliveryForm>(EMPTY_DELIVERY);
   const [orderNotes, setOrderNotes] = useState("");
   const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethodOption>("online");
-  const [onlinePaymentsEnabled, setOnlinePaymentsEnabled] = useState(true);
+    useState<PaymentMethodOption>("cash_on_delivery");
+  const [onlinePaymentsEnabled, setOnlinePaymentsEnabled] = useState(false);
+  const [storeName, setStoreName] = useState<string | null>(null);
+  const [whatsappPhone, setWhatsappPhone] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
   const [coupon, setCoupon] = useState<CouponData | null>(null);
@@ -106,12 +108,14 @@ export default function CartModal({
       try {
         const res = await getPublicStoreCheckoutConfigAction(storeSlug);
         if (!cancelled) {
+          setStoreName(res.storeName ?? null);
+          setWhatsappPhone(res.whatsappPhone ?? null);
           if (res.success) {
             setDeliveryAreas(res.areas);
             setOnlinePaymentsEnabled(res.onlinePaymentsEnabled);
-            if (!res.onlinePaymentsEnabled) {
-              setPaymentMethod("cash_on_delivery");
-            }
+            setPaymentMethod(
+              res.onlinePaymentsEnabled ? "online" : "cash_on_delivery",
+            );
           } else {
             setDeliveryAreas([]);
             setOnlinePaymentsEnabled(false);
@@ -121,6 +125,8 @@ export default function CartModal({
       } catch {
         if (!cancelled) {
           setDeliveryAreas([]);
+          setOnlinePaymentsEnabled(false);
+          setPaymentMethod("cash_on_delivery");
         }
       }
     };
@@ -220,6 +226,7 @@ export default function CartModal({
     delivery.recipientType === "home" && selectedArea ? selectedArea.fee : 0;
   const total = Math.max(0, subtotal - discount) + deliveryFee;
   const deliveryLoading = deliveryAreas === null;
+  const configLoading = deliveryAreas === null;
 
   const applyCoupon = async () => {
     setCouponLoading(true);
@@ -264,11 +271,10 @@ export default function CartModal({
       discountPrice: i.discount_price,
     }));
 
-  // Hosted Bachs Connect Direct Charge redirect flow:
-  // Creates the pending Order + Payment row, generates a Bachs Checkout
-  // Session acting as the vendor (X-Account-Id), and redirects the buyer to
-  // the hosted Bachs checkout URL. Payment confirmation is driven strictly by
-  // the Bachs webhook.
+  // Hosted Paystack Split Checkout flow:
+  // Creates the pending Order + Payment row, initializes a Paystack transaction
+  // split to the store's active subaccount, and redirects the buyer to Paystack.
+  // Payment confirmation is driven strictly by the Paystack webhook.
   const handlePayOnline = async () => {
     if (!customerId) {
       setError("Missing customer information.");
@@ -277,7 +283,7 @@ export default function CartModal({
     setBusy(true);
     setError("");
     try {
-      const res = await createBachsCheckoutAction({
+      const res = await createPaystackCheckoutAction({
         storeSlug,
         items: buildItemsPayload(),
         customerId,
@@ -291,6 +297,10 @@ export default function CartModal({
       });
 
       if (!res.success) {
+        if (res.code === "STORE_ONLINE_PAYMENTS_NOT_CONFIGURED") {
+          setOnlinePaymentsEnabled(false);
+          setPaymentMethod("cash_on_delivery");
+        }
         throw new Error(res.error);
       }
 
@@ -345,25 +355,32 @@ export default function CartModal({
     step === "review" ? 0 : step === "purchase" ? 1 : step === "extra" ? 2 : 3;
 
   return (
-    <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div
-        className="bg-[var(--color-bg-surface)] rounded-3xl w-full max-w-lg mx-auto shadow-xl max-h-[80vh] flex flex-col animate-in fade-in-0 zoom-in-95 relative overflow-hidden"
+        className="fixed inset-0 bg-[#0f0e0d] opacity-40"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={STEP_LABELS[step]}
+        className="relative z-10 bg-[#ffffff] border border-[#ebebeb] rounded-t-[20px] sm:rounded-[24px] w-full max-w-lg mx-auto max-h-[88dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border-default)]">
-          <div>
-            <h2 className="text-base font-semibold">{STEP_LABELS[step]}</h2>
-            <div className="flex gap-1.5 mt-1.5">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#ebebeb] shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-[-0.02em] text-[#0f0e0d] truncate">
+              {STEP_LABELS[step]}
+            </h2>
+            <div className="flex gap-1.5 mt-1.5" aria-hidden="true">
               {[0, 1, 2, 3].map((i) => (
                 <span
                   key={i}
-                  className={`h-1 rounded-full transition-[width,background-color] ${
+                  className={`h-1 rounded-full transition-[width,background-color] duration-150 ${
                     i <= stepIndex
-                      ? "w-6 bg-[var(--color-brand-primary)]"
-                      : "w-3 bg-[var(--color-border-strong)]"
+                      ? "w-6 bg-[#BC5633]"
+                      : "w-3 bg-[#d9d9d9]"
                   }`}
                 />
               ))}
@@ -372,38 +389,40 @@ export default function CartModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-[var(--color-bg-secondary)] border border-[var(--color-border-strong)]"
+            className="w-11 h-11 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] inline-flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2"
             aria-label="Close cart"
           >
-            <XIcon className="w-[18px] h-[18px]" />
+            <XIcon className="w-[18px] h-[18px]" strokeWidth={1.6} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] min-w-0">
           {successOrder ? (
-            <div className="flex flex-col items-center py-8 text-center">
-              <CheckCircle2Icon className="text-emerald-600 mb-4 w-14 h-14" />
-              <h3 className="text-lg font-semibold">
+            <div className="flex flex-col items-center py-6 text-center min-w-0">
+              <div className="w-14 h-14 rounded-full bg-[#ecf7f1] border border-[#b7dfc9] text-[#116341] flex items-center justify-center mb-4">
+                <CheckCircle2Icon className="w-7 h-7" strokeWidth={1.75} />
+              </div>
+              <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#0f0e0d]">
                 Order placed successfully!
               </h3>
               {successOrder.paymentMethod === "cash_on_delivery" && (
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                <p className="text-sm text-[#787574] mt-1 tabular-nums">
                   You&apos;ll pay {formatNaira(Number(successOrder.total))} on
                   delivery.
                 </p>
               )}
               {successOrder.reference && (
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1 tabular-nums">
+                <p className="text-sm text-[#787574] mt-1 tabular-nums break-all">
                   Reference: {successOrder.reference}
                 </p>
               )}
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1 tabular-nums">
+              <p className="text-sm font-medium text-[#0f0e0d] mt-1 tabular-nums">
                 Total: {formatNaira(Number(successOrder.total))}
               </p>
               {successOrder.invoiceUrl && (
                 <a
                   href={successOrder.invoiceUrl}
-                  className="mt-3 text-sm font-medium text-[var(--color-brand-primary)] underline-offset-2 hover:underline"
+                  className="mt-3 min-h-[40px] px-4 inline-flex items-center justify-center text-sm font-medium text-[#BC5633] underline-offset-2 hover:underline"
                 >
                   View invoice
                 </a>
@@ -411,7 +430,7 @@ export default function CartModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-6 px-6 py-3 rounded-xl font-semibold text-white bg-[var(--color-brand-primary)] hover:opacity-90 active:scale-[0.96] transition-[opacity,transform]"
+                className="mt-4 w-full sm:w-auto h-11 min-h-[44px] px-6 rounded-full font-medium text-white bg-[#BC5633] hover:bg-[#A34828] active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633] focus-visible:ring-offset-2"
               >
                 Continue shopping
               </button>
@@ -482,6 +501,12 @@ export default function CartModal({
                   total={total}
                   customer={customer}
                   orderNotes={orderNotes}
+                  items={calculatedItems}
+                  delivery={delivery}
+                  deliveryAreaLabel={selectedArea?.label ?? null}
+                  storeName={storeName}
+                  whatsappPhone={whatsappPhone}
+                  configLoading={configLoading}
                   paymentMethod={paymentMethod}
                   onlinePaymentsEnabled={onlinePaymentsEnabled}
                   submitting={busy}
@@ -496,20 +521,21 @@ export default function CartModal({
         </div>
 
         {notice && (
-          <div className="px-5 pb-1">
-            <p className="text-xs text-amber-600 text-center">{notice}</p>
+          <div className="px-4 sm:px-5 pb-2 shrink-0">
+            <p className="rounded-[10px] bg-[#fdf6e7] border border-[#ebd5a7] px-3 py-2 text-xs text-[#854d0e] text-center">
+              {notice}
+            </p>
           </div>
         )}
 
         {error && (
-          <div className="px-5 pb-3">
-            <p className="text-sm text-red-500 text-center">{error}</p>
-          </div>
-        )}
-
-        {busy && (
-          <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-10">
-            <Loader2Icon className="animate-spin text-[var(--color-brand-primary)] w-7 h-7" />
+          <div className="px-4 sm:px-5 pb-3 shrink-0">
+            <p
+              role="alert"
+              className="rounded-[10px] bg-[#fdeeee] border border-[#f3c2be] px-3 py-2 text-xs text-[#b42318] text-center"
+            >
+              {error}
+            </p>
           </div>
         )}
       </div>

@@ -183,8 +183,12 @@ export async function getOrderByIdAction(orderId: string) {
           select: {
             slug: true,
             store_name: true,
-            bachsAccountId: true,
-            bachsChargesEnabled: true,
+            paystackSubaccount: {
+              select: {
+                subaccountCode: true,
+                isActive: true,
+              },
+            },
           },
         },
         customer: true,
@@ -228,7 +232,10 @@ export async function getOrderByIdAction(orderId: string) {
       order.paymentStatus !== "refunded" &&
       order.status !== "cancelled" &&
       order.status !== "abandoned" &&
-      Boolean(order.store.bachsAccountId && order.store.bachsChargesEnabled);
+      Boolean(
+        order.store.paystackSubaccount?.isActive &&
+          order.store.paystackSubaccount.subaccountCode,
+      );
 
     const paymentLink = canSendPaymentLink
       ? buildOrderPaymentUrl(

@@ -198,6 +198,9 @@ model Store {
 
   payments             Payment[]
   payoutLogs           PayoutLog[]
+  subscription         StoreSubscription?
+  paystackSubaccount   StorePaystackSubaccount?
+  orderPaymentAttempts OrderPaymentAttempt[]
   setupProgress        StoreSetupProgress?
   productSlugHistory   ProductSlugHistory[]
   adPoolParticipations AdPoolParticipant[]
@@ -766,8 +769,9 @@ model Order {
   couponId String?
   coupon   Coupon? @relation(fields: [couponId], references: [id])
 
-  items   OrderItem[]
-  payment Payment?
+  items           OrderItem[]
+  payment         Payment?
+  paymentAttempts OrderPaymentAttempt[]
 
   invoice Invoice?
 
@@ -1174,4 +1178,125 @@ model WholesaleResellerLink {
   @@index([wholesalerStoreId, status])
   @@index([resellerStoreId, status])
   @@map("wholesale_reseller_links")
+}
+
+// ─── HYBRID PAYMENTS: Bachs SaaS Subscriptions + Paystack Subaccount Split Orders ───
+enum PaymentWebhookProvider {
+  BACHS
+  PAYSTACK
+}
+
+enum PaymentWebhookStatus {
+  PROCESSING
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum StoreSubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  UNPAID
+  CANCELED
+}
+
+enum OrderPaymentAttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  ABANDONED
+  REFUND_PENDING
+  REFUNDED
+  DISPUTED
+}
+
+model PaymentWebhookEvent {
+  id           String                 @id @default(cuid())
+  provider     PaymentWebhookProvider
+  dedupeKey    String                 @unique @map("dedupe_key")
+  eventType    String                 @map("event_type")
+  payload      Json
+  status       PaymentWebhookStatus   @default(PROCESSING)
+  errorMessage String?                @map("error_message")
+  processedAt  DateTime?              @map("processed_at")
+  createdAt    DateTime               @default(now()) @map("created_at")
+
+  @@index([provider, eventType])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("payment_webhook_events")
+}
+
+model StoreSubscription {
+  id                  String                  @id @default(cuid())
+  storeId             String                  @unique @map("store_id")
+  store               Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  bachsCustomerId     String?                 @map("bachs_customer_id")
+  bachsSubscriptionId String?                 @unique @map("bachs_subscription_id")
+  bachsProductId      String?                 @map("bachs_product_id")
+  planTier            StorePlan               @default(FREE) @map("plan_tier")
+  status              StoreSubscriptionStatus @default(ACTIVE)
+  currentPeriodStart  DateTime?               @map("current_period_start")
+  currentPeriodEnd    DateTime?               @map("current_period_end")
+  cancelAtPeriodEnd   Boolean                 @default(false) @map("cancel_at_period_end")
+  lastInvoiceId       String?                 @map("last_invoice_id")
+  createdAt           DateTime                @default(now()) @map("created_at")
+  updatedAt           DateTime                @updatedAt @map("updated_at")
+
+  @@index([bachsCustomerId])
+  @@index([status])
+  @@index([currentPeriodEnd])
+  @@map("store_subscriptions")
+}
+
+model StorePaystackSubaccount {
+  id               String    @id @default(cuid())
+  storeId          String    @unique @map("store_id")
+  store            Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  subaccountCode   String    @unique @map("subaccount_code")
+  businessName     String    @map("business_name")
+  bankCode         String    @map("bank_code")
+  bankName         String    @map("bank_name")
+  accountNumber    String    @map("account_number")
+  accountName      String    @map("account_name")
+  percentageCharge Decimal   @default(0) @map("percentage_charge") @db.Decimal(5, 2)
+  isActive         Boolean   @default(true) @map("is_active")
+  isVerified       Boolean   @default(false) @map("is_verified")
+  lastSyncedAt     DateTime? @map("last_synced_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([isActive, isVerified])
+  @@map("store_paystack_subaccounts")
+}
+
+model OrderPaymentAttempt {
+  id                    String                    @id @default(cuid())
+  orderId               String                    @map("order_id")
+  order                 Order                     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  storeId               String                    @map("store_id")
+  store                 Store                     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  provider              String                    @default("PAYSTACK")
+  reference             String                    @unique
+  accessCode            String?                   @map("access_code")
+  authorizationUrl      String?                   @map("authorization_url")
+  subaccountCode        String?                   @map("subaccount_code")
+  grossAmount           Decimal                   @map("gross_amount") @db.Decimal(12, 2)
+  platformFeeAmount     Decimal                   @default(0) @map("platform_fee_amount") @db.Decimal(12, 2)
+  gatewayFeeAmount      Decimal?                  @map("gateway_fee_amount") @db.Decimal(12, 2)
+  vendorNetAmount       Decimal?                  @map("vendor_net_amount") @db.Decimal(12, 2)
+  feeBearer             String                    @default("subaccount") @map("fee_bearer")
+  currency              String                    @default("NGN")
+  status                OrderPaymentAttemptStatus @default(PENDING)
+  paystackTransactionId String?                   @map("paystack_transaction_id")
+  channel               String?
+  paidAt                DateTime?                 @map("paid_at")
+  createdAt             DateTime                  @default(now()) @map("created_at")
+  updatedAt             DateTime                  @updatedAt @map("updated_at")
+
+  @@index([orderId, createdAt(sort: Desc)])
+  @@index([storeId, status, createdAt(sort: Desc)])
+  @@index([subaccountCode])
+  @@index([paystackTransactionId])
+  @@map("order_payment_attempts")
 }

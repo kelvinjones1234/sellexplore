@@ -288,6 +288,8 @@ export async function transitionOrderStatus(
 
 export interface PaymentConfirmationInput {
   orderId: string;
+  paymentProvider?: "bachs" | "paystack";
+  platformFeeDecimal?: string;
   bachsPaymentId?: string | null;
   bachsCheckoutSessionId?: string | null;
   amountDecimal?: string;
@@ -373,7 +375,7 @@ export async function confirmPaymentSuccessInTx(
     data: {
       paymentStatus: "paid",
       status: "processing",
-      paymentProvider: "bachs",
+      paymentProvider: input.paymentProvider ?? "bachs",
       ...(input.bachsPaymentId ? { bachsPaymentId: input.bachsPaymentId } : {}),
       ...(input.bachsCheckoutSessionId
         ? { bachsCheckoutSessionId: input.bachsCheckoutSessionId }
@@ -435,6 +437,9 @@ export async function confirmPaymentSuccessInTx(
         ? { bachsCheckoutSessionId: input.bachsCheckoutSessionId }
         : {}),
       ...(input.amountDecimal ? { amount: input.amountDecimal } : {}),
+      ...(input.platformFeeDecimal
+        ? { platformFeeAmount: input.platformFeeDecimal }
+        : {}),
       ...(input.currency ? { currency: input.currency } : {}),
     },
     create: {
@@ -446,7 +451,7 @@ export async function confirmPaymentSuccessInTx(
       paymentStatus: "paid",
       currency: input.currency ?? order.currency ?? "NGN",
       amount: input.amountDecimal ?? order.total.toString(),
-      platformFeeAmount: "0.00",
+      platformFeeAmount: input.platformFeeDecimal ?? "0.00",
       paidAt,
     },
   });

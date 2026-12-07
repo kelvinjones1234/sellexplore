@@ -15,12 +15,11 @@ import {
   getStoreUrl,
 } from "@/src/lib/site";
 import { getPlatformFeePercent } from "@/src/lib/platform";
-import { createDirectChargeCheckoutSession } from "@/src/lib/bachs/client";
+import { computePlatformFeeDecimal, decimalToMinorUnits, minorUnitsToDecimal } from "@/src/lib/bachs/money";
 import {
-  computePlatformFeeDecimal,
-  decimalToMinorUnits,
-  minorUnitsToDecimal,
-} from "@/src/lib/bachs/money";
+  createPaystackOrderCheckout,
+  PaystackOrderError,
+} from "@/src/lib/payments/paystack/orders.service";
 import {
   dispatchWhatsAppOrderAlert,
   scheduleOrderWhatsAppAlert,
@@ -46,6 +45,14 @@ async function getStoreForCheckout(storeSlug: string) {
       bachsAccountId: true,
       bachsChargesEnabled: true,
       bachsOnboardingStatus: true,
+      paystackSubaccount: {
+        select: {
+          subaccountCode: true,
+          percentageCharge: true,
+          isActive: true,
+          isVerified: true,
+        },
+      },
       owner: { select: { notifications: true, phone: true } },
     },
   });
@@ -478,12 +485,12 @@ export async function createOrderAction(payload: {
 }
 
 /**
- * Direct Charge Checkout (Bachs Connect):
- * Verifies the vendor has `bachsChargesEnabled === true`, persists the pending
- * Order + Payment row, creates a Bachs Checkout Session acting as the vendor
- * (`X-Account-Id: store.bachsAccountId`), and returns the hosted checkout URL.
+ * Paystack Split Order Checkout:
+ * Verifies the vendor has an active `StorePaystackSubaccount`, persists the
+ * pending Order, initializes a Paystack split transaction via
+ * `createPaystackOrderCheckout`, and returns the hosted authorization URL.
  */
-export async function createBachsCheckoutAction(payload: {
+export async function createPaystackCheckoutAction(payload: {
   storeSlug: string;
   items: OrderItemInput[];
   customerId: string;
@@ -497,16 +504,19 @@ export async function createBachsCheckoutAction(payload: {
       orderId: string;
       checkoutUrl: string;
       statusUrl: string;
+      reference: string;
+      accessCode: string;
     }
-  | { success: false; error: string }
+  | { success: false; error: string; code?: string }
 > {
   try {
     const store = await getStoreForCheckout(payload.storeSlug);
-    if (!store.bachsAccountId || !store.bachsChargesEnabled) {
+    if (!store.paystackSubaccount?.isActive || !store.paystackSubaccount.subaccountCode) {
       return {
         success: false,
+        code: "STORE_ONLINE_PAYMENTS_NOT_CONFIGURED",
         error:
-          "Online payments are not active for this store yet. Please choose Pay on delivery or contact the seller.",
+          "Online payments are not active for this store yet. Please choose Pay on delivery or WhatsApp checkout.",
       };
     }
 
@@ -521,6 +531,7 @@ export async function createBachsCheckoutAction(payload: {
     if (prepared.totalMinor <= 0) {
       return {
         success: false,
+        code: "INVALID_ORDER_AMOUNT",
         error: "Order total must be greater than zero for online payment.",
       };
     }
@@ -537,7 +548,7 @@ export async function createBachsCheckoutAction(payload: {
           reference,
           status: "pending",
           paymentStatus: "pending",
-          paymentProvider: "bachs",
+          paymentProvider: "paystack",
           paymentMethod: "online",
           currency: "NGN",
           recipientType: payload.recipientType || "home",
@@ -572,48 +583,30 @@ export async function createBachsCheckoutAction(payload: {
     invalidateVendorAnalytics(store.id, { source: "action" });
 
     const statusToken = signScopedToken("order-status", order.id);
-    const successUrl = buildOrderStatusUrl(store.slug, order.id, statusToken);
-    const cancelUrl = buildOrderStatusUrl(store.slug, order.id, statusToken, {
-      cancelled: true,
-    });
+    const statusUrl = buildOrderStatusUrl(store.slug, order.id, statusToken);
 
-    const session = await createDirectChargeCheckoutSession({
-      accountId: store.bachsAccountId,
-      amountDecimal: prepared.total,
-      currency: "NGN",
-      customerEmail:
-        prepared.customer.email || store.contactEmail || undefined,
-      successUrl,
-      cancelUrl,
-      metadata: {
-        order_id: order.id,
-        tenant_id: store.id,
-        store_slug: store.slug,
-        reference,
-      },
-      platformFeeDecimal,
-      idempotencyKey: `checkout-${order.id}`,
+    const splitInit = await createPaystackOrderCheckout({
+      orderId: order.id,
+      callbackUrl: statusUrl,
     });
-
-    await prisma.$transaction([
-      prisma.order.update({
-        where: { id: order.id },
-        data: { bachsCheckoutSessionId: session.id },
-      }),
-      prisma.payment.update({
-        where: { orderId: order.id },
-        data: { bachsCheckoutSessionId: session.id },
-      }),
-    ]);
 
     return {
       success: true,
       orderId: order.id,
-      checkoutUrl: session.checkoutUrl,
-      statusUrl: successUrl,
+      checkoutUrl: splitInit.authorizationUrl,
+      statusUrl,
+      reference: splitInit.reference,
+      accessCode: splitInit.accessCode,
     };
   } catch (error) {
-    console.error("createBachsCheckoutAction", error);
+    console.error("createPaystackCheckoutAction", error);
+    if (error instanceof PaystackOrderError) {
+      return {
+        success: false,
+        code: error.code,
+        error: error.message,
+      };
+    }
     return {
       success: false,
       error: errorMessage(error, "Could not start online checkout."),
@@ -622,14 +615,41 @@ export async function createBachsCheckoutAction(payload: {
 }
 
 /**
- * Generates a fresh Bachs hosted checkout session for an existing unpaid
+ * Backward-compatible alias preserving existing storefront imports while routing
+ * online order checkout through Paystack Subaccounts.
+ */
+export async function createBachsCheckoutAction(payload: {
+  storeSlug: string;
+  items: OrderItemInput[];
+  customerId: string;
+  deliveryAreaId?: string;
+  couponId?: string;
+  recipientType?: string;
+  orderNotes?: string;
+}): Promise<
+  | {
+      success: true;
+      orderId: string;
+      checkoutUrl: string;
+      statusUrl: string;
+    }
+  | { success: false; error: string; code?: string }
+> {
+  return createPaystackCheckoutAction(payload);
+}
+
+/**
+ * Generates a fresh Paystack split checkout session for an existing unpaid
  * online order (used by WhatsApp payment links and retry buttons).
  */
 export async function retryOrderCheckoutAction(
   storeSlug: string,
   orderId: string,
   token: string,
-): Promise<{ success: true; checkoutUrl: string } | { success: false; error: string }> {
+): Promise<
+  | { success: true; checkoutUrl: string; reference?: string }
+  | { success: false; error: string; code?: string }
+> {
   try {
     const validToken =
       verifyScopedToken("order-status", orderId, token) ||
@@ -641,7 +661,6 @@ export async function retryOrderCheckoutAction(
     const order = await prisma.order.findFirst({
       where: { id: orderId, store: { slug: storeSlug } },
       include: {
-        customer: { select: { email: true } },
         items: {
           select: {
             product: { select: { adminUnlistedAt: true } },
@@ -651,10 +670,13 @@ export async function retryOrderCheckoutAction(
           select: {
             id: true,
             slug: true,
-            contactEmail: true,
             suspendedAt: true,
-            bachsAccountId: true,
-            bachsChargesEnabled: true,
+            paystackSubaccount: {
+              select: {
+                subaccountCode: true,
+                isActive: true,
+              },
+            },
           },
         },
       },
@@ -676,82 +698,47 @@ export async function retryOrderCheckoutAction(
     if (order.status === "cancelled" || order.status === "abandoned") {
       return { success: false, error: "This order is no longer active." };
     }
-    if (!order.store.bachsAccountId || !order.store.bachsChargesEnabled) {
+    if (
+      !order.store.paystackSubaccount?.isActive ||
+      !order.store.paystackSubaccount.subaccountCode
+    ) {
       return {
         success: false,
+        code: "STORE_ONLINE_PAYMENTS_NOT_CONFIGURED",
         error: "Online payments are currently unavailable for this store.",
       };
     }
 
-    const totalDecimal = order.total.toFixed(2);
-    const platformFeeDecimal = computePlatformFeeDecimal(
-      totalDecimal,
-      getPlatformFeePercent(),
-    );
     const statusToken = signScopedToken("order-status", order.id);
-    const successUrl = buildOrderStatusUrl(
+    const statusUrl = buildOrderStatusUrl(
       order.store.slug,
       order.id,
       statusToken,
-    );
-    const cancelUrl = buildOrderStatusUrl(
-      order.store.slug,
-      order.id,
-      statusToken,
-      { cancelled: true },
     );
 
-    const session = await createDirectChargeCheckoutSession({
-      accountId: order.store.bachsAccountId,
-      amountDecimal: totalDecimal,
-      currency: order.currency || "NGN",
-      customerEmail:
-        order.customer.email || order.store.contactEmail || undefined,
-      successUrl,
-      cancelUrl,
-      metadata: {
-        order_id: order.id,
-        tenant_id: order.store.id,
-        store_slug: order.store.slug,
-        reference: order.reference || order.id,
-      },
-      platformFeeDecimal,
-      idempotencyKey: `checkout-${order.id}-${Date.now()}`,
+    const splitInit = await createPaystackOrderCheckout({
+      orderId: order.id,
+      callbackUrl: statusUrl,
     });
-
-    await prisma.$transaction([
-      prisma.order.update({
-        where: { id: order.id },
-        data: {
-          bachsCheckoutSessionId: session.id,
-          paymentStatus: "pending",
-        },
-      }),
-      prisma.payment.upsert({
-        where: { orderId: order.id },
-        update: {
-          bachsCheckoutSessionId: session.id,
-          paymentStatus: "pending",
-        },
-        create: {
-          orderId: order.id,
-          storeId: order.store.id,
-          bachsCheckoutSessionId: session.id,
-          paymentStatus: "pending",
-          currency: order.currency || "NGN",
-          amount: totalDecimal,
-          platformFeeAmount: platformFeeDecimal,
-        },
-      }),
-    ]);
 
     // Retry flips the payment back to "pending"; keep the recovery/ghost-buyer
     // view in step with it.
     invalidateVendorAnalytics(order.store.id, { source: "action" });
 
-    return { success: true, checkoutUrl: session.checkoutUrl };
+    return {
+      success: true,
+      checkoutUrl: splitInit.authorizationUrl,
+      reference: splitInit.reference,
+    };
   } catch (error) {
     console.error("retryOrderCheckoutAction", error);
+    if (error instanceof PaystackOrderError) {
+      return {
+        success: false,
+        code: error.code,
+        error: error.message,
+      };
+    }
     return {
       success: false,
       error: errorMessage(error, "Could not create checkout link."),
@@ -770,12 +757,15 @@ export interface CheckoutOrderStatusSnapshot {
   storeSlug: string;
   invoiceUrl: string | null;
   paidAt: string | null;
+  paymentReference?: string | null;
+  attemptStatus?: string | null;
+  channel?: string | null;
 }
 
 /**
  * Strictly read-only status check used by the display-only storefront
  * `/checkout/status` page. Never marks an order as paid from return URLs;
- * only reads the state recorded by the Bachs webhook.
+ * only reads the state recorded by the Paystack webhook.
  */
 export async function getCheckoutOrderStatusAction(
   storeSlug: string,
@@ -802,12 +792,19 @@ export async function getCheckoutOrderStatusAction(
         paidAt: true,
         store: { select: { store_name: true, slug: true } },
         invoice: { select: { id: true } },
+        paymentAttempts: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { reference: true, status: true, channel: true },
+        },
       },
     });
 
     if (!order) {
       return { success: false, error: "Order not found." };
     }
+
+    const latestAttempt = order.paymentAttempts[0] ?? null;
 
     return {
       success: true,
@@ -824,10 +821,92 @@ export async function getCheckoutOrderStatusAction(
           ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
           : null,
         paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+        paymentReference: latestAttempt?.reference ?? null,
+        attemptStatus: latestAttempt?.status ?? null,
+        channel: latestAttempt?.channel ?? null,
       },
     };
   } catch (error) {
     console.error("getCheckoutOrderStatusAction", error);
+    return {
+      success: false,
+      error: errorMessage(error, "Could not load order status."),
+    };
+  }
+}
+
+/**
+ * Strictly read-only lookup for Paystack `?reference=...` return URLs.
+ * Never marks an order as paid from URL query params; reads authoritative DB state.
+ */
+export async function getCheckoutOrderStatusByReferenceAction(
+  storeSlug: string,
+  reference: string,
+): Promise<
+  | { success: true; order: CheckoutOrderStatusSnapshot; token: string }
+  | { success: false; error: string }
+> {
+  try {
+    const trimmedRef = (reference ?? "").trim();
+    if (!storeSlug || !trimmedRef || trimmedRef.length > 128) {
+      return { success: false, error: "Order not found." };
+    }
+
+    const attempt = await prisma.orderPaymentAttempt.findFirst({
+      where: {
+        reference: trimmedRef,
+        store: { slug: storeSlug },
+      },
+      select: {
+        reference: true,
+        status: true,
+        channel: true,
+        order: {
+          select: {
+            id: true,
+            reference: true,
+            status: true,
+            paymentStatus: true,
+            currency: true,
+            total: true,
+            paidAt: true,
+            store: { select: { store_name: true, slug: true } },
+            invoice: { select: { id: true } },
+          },
+        },
+      },
+    });
+
+    if (!attempt?.order) {
+      return { success: false, error: "Order not found." };
+    }
+
+    const order = attempt.order;
+    const token = signScopedToken("order-status", order.id);
+
+    return {
+      success: true,
+      token,
+      order: {
+        orderId: order.id,
+        reference: order.reference,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        currency: order.currency,
+        total: order.total.toFixed(2),
+        storeName: order.store.store_name,
+        storeSlug: order.store.slug,
+        invoiceUrl: order.invoice
+          ? buildBuyerInvoiceUrl(order.invoice.id, getStoreUrl(order.store.slug))
+          : null,
+        paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+        paymentReference: attempt.reference,
+        attemptStatus: attempt.status,
+        channel: attempt.channel,
+      },
+    };
+  } catch (error) {
+    console.error("getCheckoutOrderStatusByReferenceAction", error);
     return {
       success: false,
       error: errorMessage(error, "Could not load order status."),

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   BarChart3Icon,
+  CreditCardIcon,
   ExploreGridIcon,
   FileTextIcon,
   LayersIcon,
@@ -57,6 +58,11 @@ export const ADMIN_PLATFORM_LINKS: AdminNavItem[] = [
     icon: RefreshCwIcon,
   },
   {
+    href: "/admin/payments",
+    label: "Payments",
+    icon: CreditCardIcon,
+  },
+  {
     href: "/admin/ad-pools",
     label: "Ad Pools",
     icon: TrendingUpIcon,
@@ -91,6 +97,10 @@ export const ADMIN_ROUTE_TITLES: Array<{
   {
     match: (p) => p.startsWith("/admin/subscriptions"),
     title: "Subscriptions",
+  },
+  {
+    match: (p) => p.startsWith("/admin/payments"),
+    title: "Payments",
   },
   {
     match: (p) => p.startsWith("/admin/ad-pools"),

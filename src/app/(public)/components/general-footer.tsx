@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
   InstagramIcon,
   LinkedinIcon,
+  PlayIcon,
   TwitterIcon,
 } from "@/src/components/icons";
+import { useToast } from "@/src/context/toast-context";
 
 const PRODUCT_LINKS = [
   "Store Links",
@@ -27,10 +28,12 @@ const LEARN_LINKS = [
 ];
 
 const GeneralFooter = () => {
+  const { showToast } = useToast();
+
   return (
     <footer className="relative w-full overflow-hidden bg-[var(--color-brand-primary)] text-white">
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:pl-24 lg:pr-8">
-        {/* Hero: copy and CTAs on the left, storefront image on the right */}
+        {/* Hero: copy and CTAs on the left, video preview on the right */}
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-10 sm:pt-16 lg:pt-20 pb-10 sm:pb-16 border-b border-white/25">
           <div className="lg:col-span-6">
             <div className="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 mb-5 type-caption font-medium">
@@ -61,15 +64,34 @@ const GeneralFooter = () => {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] rounded-[20px] md:rounded-[28px] overflow-hidden ring-1 ring-inset ring-black/10 bg-white/10">
-              <Image
-                src="/image1.jpg"
-                alt="Curated SellExplore storefront catalog"
-                fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover object-[50%_20%]"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                showToast(
+                  "Walkthrough video",
+                  "Our product walkthrough video is coming soon.",
+                  "info",
+                )
+              }
+              aria-label="Product walkthrough video — coming soon"
+              className="group relative w-full aspect-[4/3] sm:aspect-[16/10] rounded-[20px] md:rounded-[28px] overflow-hidden bg-[var(--color-hero-dark-orange)] flex flex-col items-center justify-center gap-3.5 sm:gap-4 p-6 text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-brand-primary)]"
+            >
+              <span className="inline-flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-white text-[var(--color-brand-primary)] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105 group-active:scale-[0.96] motion-reduce:transform-none">
+                <PlayIcon
+                  className="w-5 h-5 sm:w-6 sm:h-6 translate-x-[1.5px]"
+                  aria-hidden="true"
+                />
+              </span>
+
+              <span className="flex flex-col items-center gap-1">
+                <span className="text-[14px] sm:text-[15px] font-semibold leading-[1.3] tracking-[-0.02em] text-white">
+                  Coming soon
+                </span>
+                <span className="text-[12px] sm:text-[13px] font-normal leading-[1.4] tracking-[-0.014em] text-[#E5CFC6]">
+                  Product walkthrough video
+                </span>
+              </span>
+            </button>
           </div>
         </div>
 

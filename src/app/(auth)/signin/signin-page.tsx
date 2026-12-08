@@ -38,10 +38,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const safeCallback = sanitizeCallbackUrl(
-    searchParams.get("callbackUrl"),
-    "",
-  );
+  const safeCallback = sanitizeCallbackUrl(searchParams.get("callbackUrl"), "");
 
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState<SigninFieldErrors>({});
@@ -170,7 +167,8 @@ function LoginForm() {
         "Welcome back!",
         destination.startsWith("/onboarding")
           ? "Please complete your store setup to continue."
-          : destination.startsWith("/wholesale/") || destination.startsWith("/clone/")
+          : destination.startsWith("/wholesale/") ||
+              destination.startsWith("/clone/")
             ? "Returning you to the wholesale catalog..."
             : "Redirecting to dashboard...",
         "success",
@@ -292,19 +290,11 @@ function LoginForm() {
           >
             {isLoading ? (
               <>
-                <Loader2Icon
-                  className="w-4 h-4 animate-spin"
-                  strokeWidth={1.75}
-                />
                 <span>Signing in...</span>
               </>
             ) : (
               <>
                 <span>Sign in</span>
-                <ChevronRightIcon
-                  className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150"
-                  strokeWidth={2}
-                />
               </>
             )}
           </button>

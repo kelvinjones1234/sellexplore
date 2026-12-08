@@ -611,7 +611,7 @@ export default function SubscriptionPage({
       {/* Feature Comparison */}
       <section
         aria-label="Plan feature comparison"
-        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+        className="rounded-[20px] bg-[#ffffff] overflow-hidden min-w-0"
       >
         <div className="px-4 sm:px-5 py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
           <h2 className="dash-section-title">Compare Plans</h2>

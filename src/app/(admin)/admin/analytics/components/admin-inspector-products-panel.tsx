@@ -133,7 +133,7 @@ export function AdminInspectorProductsPanel({
     <section
       id="product-performance"
       aria-label="Product performance matrix"
-      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
+      className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
         <div className="min-w-0 space-y-0.5">

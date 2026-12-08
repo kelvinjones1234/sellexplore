@@ -354,7 +354,7 @@ export default function SubscriptionPage({
       {/* Active Plan Overview */}
       <section
         aria-label="Current plan overview"
-        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0"
+        className="rounded-[20px] bg-[#ffffff] overflow-hidden min-w-0 border border-[#ebebeb]"
       >
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
@@ -505,7 +505,7 @@ export default function SubscriptionPage({
             return (
               <article
                 key={plan.id}
-                className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-5 sm:p-6 flex flex-col min-w-0"
+                className="rounded-[20px] bg-[#ffffff] p-5 sm:p-6 flex flex-col min-w-0"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

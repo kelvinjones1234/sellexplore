@@ -158,7 +158,7 @@ export default function AnalyticsTrendChart({
     <section
       id="performance-trend"
       aria-label="Performance trend"
-      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-3.5 min-w-0"
+      className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-3.5 min-w-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
         <h2 className="dash-section-title">Performance trend</h2>

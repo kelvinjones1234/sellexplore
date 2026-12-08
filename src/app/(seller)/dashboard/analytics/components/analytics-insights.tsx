@@ -324,7 +324,7 @@ export function RecoveryCard({ data }: { data: AnalyticsRecoveryPayload }) {
     <section
       id="recovery-card"
       aria-label="Unpaid checkout recovery"
-      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
+      className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 min-w-0">
         <div className="min-w-0 space-y-1">

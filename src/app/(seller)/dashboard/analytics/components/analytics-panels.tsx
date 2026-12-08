@@ -123,7 +123,7 @@ function Panel({
   return (
     <section
       id={id}
-      className={`${id ? "scroll-mt-20 " : ""}dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0`}
+      className={`${id ? "scroll-mt-20 " : ""}dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
         <div className="min-w-0 space-y-0.5">
@@ -176,7 +176,7 @@ export function LockedTrafficPanel() {
     <section
       id="channel-attribution"
       aria-label="Channel and UTM attribution locked"
-      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
+      className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 min-w-0">
         <div className="flex items-start gap-3 min-w-0">

@@ -44,7 +44,7 @@ export default function OrderDetailLoading() {
 
       {/* Main 2-Column Split: 7-col Items + 5-col Unified Dossier */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-        <div className="lg:col-span-7 rounded-[20px] bg-[#ffffff] border border-[#ebebeb] overflow-hidden min-w-0">
+        <div className="lg:col-span-7 rounded-[20px] bg-[#ffffff] overflow-hidden min-w-0">
           <div className="px-4 sm:px-5 py-4 border-b border-[#ebebeb] flex items-center justify-between gap-2">
             <div className={`h-5 w-28 rounded ${pulse}`} />
             <div className={`h-4 w-24 rounded ${pulse}`} />

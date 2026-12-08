@@ -433,7 +433,7 @@ export default function BankSubaccountCard({
     return (
       <section
         aria-label="Settlement bank destination"
-        className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
+        className="rounded-[20px] bg-[#ffffff] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
       >
         <div className="space-y-3.5 min-w-0">
           {/* Card Header */}
@@ -590,7 +590,7 @@ export default function BankSubaccountCard({
   return (
     <section
       aria-label="Connect Nigerian payout bank"
-      className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-4 min-w-0"
+      className="rounded-[20px] bg-[#ffffff] p-4 sm:p-5 space-y-4 min-w-0"
     >
       {/* Setup Header + Stepper */}
       <div className="space-y-3 min-w-0">

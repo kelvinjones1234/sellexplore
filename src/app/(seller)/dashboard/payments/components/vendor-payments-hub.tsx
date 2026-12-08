@@ -209,7 +209,7 @@ export default function VendorPaymentsHub({
   const earningsHeroCard = (
     <section
       aria-label="Online sales and settlement summary"
-      className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
+      className="rounded-[20px] bg-[#ffffff] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
     >
       <div className="space-y-3 min-w-0">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -291,7 +291,7 @@ export default function VendorPaymentsHub({
   const trustCompanionCard = (
     <section
       aria-label="How T+1 settlements work"
-      className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
+      className="rounded-[20px] bg-[#ffffff] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full min-w-0"
     >
       <div className="space-y-3.5 min-w-0">
         <div>
@@ -447,7 +447,7 @@ export default function VendorPaymentsHub({
       </div>
 
       {/* Bottom Band: Online Order Settlements Ledger */}
-      <section className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] p-4 sm:p-5 space-y-4 min-w-0">
+      <section className="rounded-[20px] bg-[#ffffff] p-4 sm:p-5 space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="min-w-0">
             <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#0f0e0d] truncate">

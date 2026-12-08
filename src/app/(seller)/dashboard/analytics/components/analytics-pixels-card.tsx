@@ -93,7 +93,7 @@ export function MarketingPixelsCard({
       <section
         id="ad-pixels"
         aria-label="Ad Pixels"
-        className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0"
+        className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0"
       >
         <div className="flex items-start gap-3 min-w-0">
           <span className="w-10 h-10 rounded-[12px] border border-[#d6d4d2] bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] shrink-0">
@@ -197,7 +197,7 @@ export function MarketingPixelsCard({
     <section
       id="ad-pixels"
       aria-label="Ad Pixels"
-      className="scroll-mt-20 dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-3.5 min-w-0"
+      className="scroll-mt-20 dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-3.5 min-w-0"
     >
       <button
         type="button"

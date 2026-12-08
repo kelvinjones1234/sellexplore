@@ -169,7 +169,7 @@ export function AdminStoreInspectorClient({
       {/* Admin Inspector Header Banner */}
       <section
         aria-label="Inspected store summary and admin controls"
-        className="dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
+        className="dash-card shadow-none bg-[var(--dash-surface)] p-4 md:p-5 space-y-4 min-w-0"
       >
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3.5 min-w-0">
           <div className="flex items-start gap-3 min-w-0 flex-1">

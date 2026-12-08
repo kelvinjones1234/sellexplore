@@ -88,7 +88,7 @@ function AnalyticsKpiCard({
   const displayedValue =
     showExact && canInspectExact && exactValue ? exactValue : compactValue;
 
-  const cardSurface = `dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] flex flex-col justify-between min-w-0 ${
+  const cardSurface = `dash-card shadow-none bg-[var(--dash-surface)] flex flex-col justify-between min-w-0 ${
     hero ? "col-span-2 p-4 sm:p-5 gap-3" : "p-3 sm:p-4 gap-2.5"
   }`;
 

@@ -254,7 +254,7 @@ const ProductActions = ({
           <div
             ref={menuElRef}
             role="menu"
-            className={`fixed z-[70] w-[204px] bg-[var(--dash-surface)] rounded-[12px] shadow-none border border-[var(--dash-border)] p-1.5 transition-[opacity,transform] duration-150 ease-out origin-top-right ${
+            className={`fixed z-[70] w-[204px] bg-[var(--dash-surface)] rounded-[12px] shadow-none p-1.5 transition-[opacity,transform] duration-150 ease-out origin-top-right ${
               isExiting ? "opacity-0 scale-95" : "opacity-100 scale-100"
             }`}
             style={{ top: menuPosition.top, left: menuPosition.left }}

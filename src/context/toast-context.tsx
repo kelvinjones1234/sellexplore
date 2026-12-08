@@ -32,7 +32,7 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
-const TOAST_DURATION_MS = 4500;
+const TOAST_DURATION_MS = 2000;
 const MAX_VISIBLE_TOASTS = 3;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 

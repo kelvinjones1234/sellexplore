@@ -87,7 +87,7 @@ export default function OrderDetailLoading() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 rounded-[20px] bg-[#ffffff] border border-[#ebebeb] divide-y divide-[#ebebeb] min-w-0">
+        <div className="lg:col-span-5 rounded-[20px] bg-[#ffffff] divide-y divide-[#ebebeb] min-w-0">
           <div className="p-4 sm:p-5 space-y-3.5">
             <div className={`h-3 w-20 rounded ${pulse}`} />
             <div className="flex items-center gap-3">

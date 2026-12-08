@@ -704,69 +704,140 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
 
         {/* Right Unified Dossier Card */}
         <aside className="lg:col-span-5 min-w-0 lg:sticky lg:top-6">
-          <div className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] divide-y divide-[#ebebeb] min-w-0">
+          <div className="rounded-[20px] bg-[#ffffff] divide-y divide-[#ebebeb] min-w-0">
             {/* Section 1: Customer */}
             <section aria-label="Customer details" className="p-4 sm:p-5 space-y-3.5">
               <p className="dash-overline">Customer</p>
 
+              {/* Identity */}
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-10 h-10 rounded-full bg-[#0f0e0d] text-white text-[13px] font-semibold flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-full bg-[var(--dash-ink)] text-white text-[13px] font-semibold flex items-center justify-center shrink-0 tracking-[-0.01em]"
                   aria-hidden="true"
                 >
                   {getInitials(order.customer?.name)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14.5px] font-semibold text-[#0f0e0d] truncate">
+                  <p className="text-[15px] font-semibold tracking-[-0.015em] leading-[1.3] text-[var(--dash-ink)] break-words">
                     {order.customer?.name || "Guest Customer"}
                   </p>
-                  <p className="text-[13px] text-[#6e6a68] tabular-nums truncate">
-                    {order.customer?.phone || "No phone provided"}
-                  </p>
+                  {!order.customer?.phone && !order.customer?.email && (
+                    <p className="text-[12.5px] text-[var(--dash-ink-tertiary)] mt-0.5">
+                      No contact details provided
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {order.customer?.email && (
-                <div className="flex items-center justify-between gap-2 pt-1 text-[13px] text-[#332f2d] min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <MailIcon
-                      className="w-3.5 h-3.5 text-[#787574] shrink-0"
-                      strokeWidth={1.75}
-                    />
-                    <span className="truncate">{order.customer.email}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyToClipboard(
-                        order.customer!.email!,
-                        "Customer email",
-                        "email",
-                      )
-                    }
-                    aria-label="Copy customer email"
-                    className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#6e6a68] hover:text-[#0f0e0d] hover:bg-[#f2f4f5] shrink-0 transition-colors"
-                  >
-                    {copiedKey === "email" ? (
-                      <CheckIcon
-                        className="w-3.5 h-3.5 text-[#16794f]"
-                        strokeWidth={2}
-                      />
-                    ) : (
-                      <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    )}
-                  </button>
+              {/* Contact Details */}
+              {(order.customer?.phone || order.customer?.email) && (
+                <div className="rounded-[14px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] divide-y divide-[var(--dash-border)] min-w-0">
+                  {[
+                    order.customer?.phone
+                      ? {
+                          key: "phone" as const,
+                          value: order.customer.phone,
+                          toastLabel: "Phone number",
+                          ariaLabel: "Copy phone number",
+                          tabular: true,
+                          icon: (
+                            <PhoneIcon
+                              className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0"
+                              aria-hidden="true"
+                            />
+                          ),
+                        }
+                      : null,
+                    order.customer?.email
+                      ? {
+                          key: "email" as const,
+                          value: order.customer.email,
+                          toastLabel: "Customer email",
+                          ariaLabel: "Copy customer email",
+                          tabular: false,
+                          icon: (
+                            <MailIcon
+                              className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0"
+                              aria-hidden="true"
+                            />
+                          ),
+                        }
+                      : null,
+                  ]
+                    .filter(
+                      (row): row is NonNullable<typeof row> => row !== null,
+                    )
+                    .map((row) => {
+                      const isCopied = copiedKey === row.key;
+                      return (
+                        <div
+                          key={row.key}
+                          className="flex items-center justify-between gap-2 pl-3.5 pr-1 py-1 min-w-0"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            {row.icon}
+                            <span
+                              title={row.value}
+                              className={`text-[13px] truncate ${
+                                row.tabular
+                                  ? "font-medium text-[var(--dash-ink)] tabular-nums"
+                                  : "text-[var(--dash-ink-secondary)]"
+                              }`}
+                            >
+                              {row.value}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyToClipboard(
+                                row.value,
+                                row.toastLabel,
+                                row.key,
+                              )
+                            }
+                            aria-label={row.ariaLabel}
+                            className="min-h-[44px] sm:min-h-[34px] px-2.5 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] hover:bg-[var(--dash-surface-inset)] text-[12px] font-medium text-[var(--dash-ink-secondary)] inline-flex items-center justify-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                          >
+                            {isCopied ? (
+                              <>
+                                <CheckIcon
+                                  className="w-3.5 h-3.5 text-[var(--dash-success)] shrink-0"
+                                  strokeWidth={2}
+                                />
+                                <span className="text-[var(--dash-success)]">
+                                  Copied
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <CopyIcon
+                                  className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0"
+                                  strokeWidth={1.75}
+                                />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               )}
 
+              {/* Primary Contact Actions */}
               {order.customer?.phone && (
-                <div className="flex items-center gap-2 pt-0.5">
+                <div
+                  className={`grid gap-2 ${
+                    customerWhatsAppHref ? "grid-cols-2" : "grid-cols-1"
+                  }`}
+                >
                   {customerWhatsAppHref && (
                     <a
                       href={customerWhatsAppHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#16794f] hover:bg-[#126341] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16794f]"
+                      className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[var(--dash-success)] hover:bg-[#126341] text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-surface)] focus-visible:ring-[var(--dash-success)]"
                     >
                       <MessageCircleIcon
                         className="w-4 h-4 shrink-0"
@@ -778,34 +849,11 @@ const OrderDetailPage: React.FC<OrderDetailPageProps> = ({
 
                   <a
                     href={`tel:${order.customer.phone}`}
-                    className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[13px] font-medium text-[#0f0e0d] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
+                    className="dash-btn-secondary min-h-[44px] sm:min-h-[38px] px-3.5 text-[13px] inline-flex items-center justify-center gap-1.5"
                   >
                     <PhoneIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                     <span>Call</span>
                   </a>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyToClipboard(
-                        order.customer!.phone,
-                        "Phone number",
-                        "phone",
-                      )
-                    }
-                    aria-label="Copy phone number"
-                    title="Copy phone number"
-                    className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-full bg-[#ffffff] border border-[#d9d9d9] hover:bg-[#f2f4f5] text-[#332f2d] inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BC5633]"
-                  >
-                    {copiedKey === "phone" ? (
-                      <CheckIcon
-                        className="w-4 h-4 text-[#16794f]"
-                        strokeWidth={2}
-                      />
-                    ) : (
-                      <CopyIcon className="w-4 h-4" strokeWidth={1.75} />
-                    )}
-                  </button>
                 </div>
               )}
             </section>

@@ -559,7 +559,7 @@ const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
 
         {/* Right Unified Dossier Card */}
         <aside className="lg:col-span-5 min-w-0 lg:sticky lg:top-6">
-          <div className="rounded-[20px] bg-[#ffffff] border border-[#ebebeb] divide-y divide-[#ebebeb] min-w-0">
+          <div className="rounded-[20px] bg-[#ffffff] divide-y divide-[#ebebeb] min-w-0">
             {/* Section 1: Billed To */}
             <section aria-label="Billed to" className="p-4 sm:p-5 space-y-3.5">
               <p className="dash-overline">Billed To</p>

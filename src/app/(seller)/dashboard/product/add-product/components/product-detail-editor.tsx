@@ -119,9 +119,14 @@ const ProductDetailEditor: React.FC<ProductDetailEditorProps> = ({
           type="button"
           onClick={() => setIsRemoveConfirmOpen(true)}
           aria-label="Remove product draft"
-          className="inline-flex items-center gap-1.5 h-9 px-3 text-[12.5px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,transform] duration-150 shrink-0"
+          title="Remove product draft"
+          className="relative shrink-0 inline-flex items-center justify-center sm:gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:ps-3.5 sm:pe-4 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[13px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] hover:border-[var(--dash-danger-border)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-canvas)] after:content-[''] after:absolute after:-inset-1 sm:after:inset-0"
         >
-          <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
+          <Trash2Icon
+            aria-hidden="true"
+            className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"
+            strokeWidth={1.75}
+          />
           <span className="hidden sm:inline">Remove</span>
         </button>
       </section>

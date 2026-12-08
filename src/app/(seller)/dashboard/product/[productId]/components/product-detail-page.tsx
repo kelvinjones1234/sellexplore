@@ -56,6 +56,14 @@ function formatDate(date: string | Date) {
   });
 }
 
+function formatShortDate(date: string | Date) {
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function parseOption(raw: string): { name: string; price: string | null } {
   if (!raw.includes(":")) return { name: raw, price: null };
   const [name, price] = raw.split(":");
@@ -353,34 +361,23 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 space-y-4 md:space-y-5 space-y-4 md:space-y-5">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 md:py-7 space-y-4 md:space-y-5">
       <DashboardPageHeader
         title={product.name}
         backHref="/dashboard/product"
         backLabel="Back to products"
-        stackActionsOnMobile
+        mobileInlineActions
         meta={
-          <div className="flex items-center gap-2 flex-wrap">
-            {product.category?.name && (
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--dash-ink-secondary)] bg-[var(--dash-surface)] border border-[var(--dash-border)] rounded-full px-2.5 py-0.5">
-                <TagIcon
-                  className="w-3 h-3 text-[var(--dash-brand)]"
-                  strokeWidth={1.75}
-                />
-                {product.category.name}
-              </span>
-            )}
-
+          <div className="flex items-center gap-x-2.5 gap-y-1.5 flex-wrap">
             <span
               className={`inline-flex items-center gap-1.5 text-[12px] font-medium rounded-full px-2.5 py-0.5 ${
-                isAdminUnlisted
-                  ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]"
-                  : isAvailable
-                    ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]"
-                    : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger)]/20"
+                isAvailable
+                  ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)]"
+                  : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]"
               }`}
             >
               <span
+                aria-hidden="true"
                 className={`w-1.5 h-1.5 rounded-full ${
                   isAvailable
                     ? "bg-[var(--dash-success)]"
@@ -394,9 +391,36 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
                   : "Unavailable"}
             </span>
 
-            <span className="text-[12px] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1">
-              <CalendarIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-              Added {formatDate(product.createdAt)}
+            {product.category?.name && (
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--dash-ink-secondary)]">
+                <TagIcon
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)] shrink-0"
+                  strokeWidth={1.75}
+                />
+                <span>{product.category.name}</span>
+              </span>
+            )}
+
+            {product.category?.name && (
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline text-[var(--dash-ink-muted)] select-none"
+              >
+                ·
+              </span>
+            )}
+
+            <span
+              title={`Added ${formatDate(product.createdAt)}`}
+              className="text-[12.5px] text-[var(--dash-ink-tertiary)] inline-flex items-center gap-1.5 tabular-nums"
+            >
+              <CalendarIcon
+                aria-hidden="true"
+                className="w-3.5 h-3.5 text-[var(--dash-ink-muted)] shrink-0"
+                strokeWidth={1.6}
+              />
+              <span>Added {formatShortDate(product.createdAt)}</span>
             </span>
           </div>
         }
@@ -405,10 +429,16 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
             <button
               type="button"
               onClick={() => setIsEditModalOpen(true)}
-              className="dash-btn-secondary h-9 px-4 inline-flex items-center gap-1.5"
+              aria-label="Edit product"
+              title="Edit product"
+              className="dash-btn-primary shadow-none relative w-9 h-9 sm:w-auto sm:h-9 sm:ps-3.5 sm:pe-4 inline-flex items-center justify-center sm:gap-1.5 whitespace-nowrap after:content-[''] after:absolute after:-inset-1 sm:after:inset-0"
             >
-              <EditIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Edit</span>
+              <EditIcon
+                aria-hidden="true"
+                className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"
+                strokeWidth={1.75}
+              />
+              <span className="hidden sm:inline">Edit</span>
             </button>
             <button
               type="button"
@@ -416,10 +446,16 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
                 setDeleteError(null);
                 setIsDeleteModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[13px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] active:scale-[0.96] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)]"
+              aria-label="Delete product"
+              title="Delete product"
+              className="relative inline-flex items-center justify-center sm:gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:ps-3.5 sm:pe-4 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] text-[13px] font-medium text-[var(--dash-danger)] hover:bg-[var(--dash-danger-soft)] hover:border-[var(--dash-danger-border)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-canvas)] after:content-[''] after:absolute after:-inset-1 sm:after:inset-0"
             >
-              <Trash2Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Delete</span>
+              <Trash2Icon
+                aria-hidden="true"
+                className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"
+                strokeWidth={1.75}
+              />
+              <span className="hidden sm:inline">Delete</span>
             </button>
           </>
         }
@@ -632,7 +668,7 @@ const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
                   <span>Low stock</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium bg-[var(--dash-success-soft)] text-[var(--dash-success)]">
                   <CheckCircle2Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
                   <span>In stock</span>
                 </span>

@@ -123,6 +123,15 @@
   --color-brand-wash: #e8c2b3;
   --color-slate-ink: #332f2d;
   --color-ash-veil: #665a54;
+  --color-hero-dark-orange: #542211;
+  --color-terracotta-blush: #f3ddd2;
+  --color-terracotta-muted: #9a4d33;
+  --color-warm-sand: #efe4dd;
+  --color-warm-stone: #e7e2df;
+  --color-espresso-scrim: #3e170a;
+  --color-obsidian-scrim: #1b1715;
+  --scale-scrim-warm: linear-gradient(180deg, transparent 34%, rgba(62, 23, 10, 0.80) 68%, #3e170a 100%);
+  --scale-scrim-obsidian: linear-gradient(180deg, transparent 34%, rgba(27, 23, 21, 0.82) 68%, #1b1715 100%);
 
   --font-gt-standard: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-system-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -547,4 +556,8 @@ html:has(.admin-dash) {
 
   background-color: var(--shop-canvas);
   color: var(--shop-ink);
+}
+
+.public-shell:has(.landing-hero-band) .public-mobile-brand {
+  background-color: var(--color-hero-dark-orange);
 }

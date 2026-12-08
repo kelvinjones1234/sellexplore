@@ -5,31 +5,27 @@ import OrangePattern from "./components/orange-pattern";
 import FeatureSlider from "./components/feature-slider";
 import SellerPainPoint from "./components/seller-pain-point";
 import HowItWorks from "./components/how-it-works";
+import WalkthroughSection from "@/src/components/landing/WalkthroughSection";
+import WholesaleSyncSection from "@/src/components/landing/WholesaleSyncSection";
 
 const HomePage = () => {
   return (
-    <div className="space-y-12 sm:space-y-24 lg:space-y-32 pb-12 sm:pb-24 lg:pb-32">
-      <section className="hero-section section">
-        <HeroSection />
-      </section>
-      <section>
-        <FeatureSlider />
-      </section>
-      <section className="seller-pain-point">
-        <SellerPainPoint />
-      </section>
-      <section>
-        <HowItWorks />
-      </section>
-      <section id="pricing" className="scroll-mt-8">
-        <Pricing />
-      </section>
-      <section id="faq" className="scroll-mt-8">
-        <FaqSection />
-      </section>
-      <section>
-        <OrangePattern />
-      </section>
+    <div>
+      <div className="landing-hero-band bg-[var(--color-hero-dark-orange)] text-white lg:-ml-24 lg:pl-24 pb-6 sm:pb-10">
+        <section className="hero-section section">
+          <HeroSection />
+        </section>
+        <section className="mt-6 sm:mt-10">
+          <FeatureSlider />
+        </section>
+      </div>
+      <WalkthroughSection />
+      <SellerPainPoint />
+      <HowItWorks />
+      <WholesaleSyncSection />
+      <Pricing />
+      <FaqSection />
+      <OrangePattern />
     </div>
   );
 };

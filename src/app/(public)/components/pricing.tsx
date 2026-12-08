@@ -17,21 +17,30 @@ const Pricing = () => {
   const intervalMeta = BILLING_INTERVAL_META[billingCycle];
 
   return (
-    <section className="max-w-[960px] mx-auto px-3 sm:px-6 lg:px-8">
-      <div className="text-center mb-6 sm:mb-8">
-        <h2 className="text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] font-semibold tracking-[-0.04em] leading-[1.15] text-ink">
-          Simple pricing. Save up to{" "}
-          <span className="text-[var(--color-brand-primary)]">25%</span>{" "}
-          on 1-year plans.
-        </h2>
-      </div>
+    <section
+      id="pricing"
+      className="!mt-0 scroll-mt-8 relative lg:-ml-24 lg:pl-24 py-14 sm:py-20 md:py-[96px]"
+      style={{ backgroundColor: "var(--color-warm-stone)" }}
+    >
+      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="text-center mb-7 sm:mb-9">
+          <h2 className="type-display max-w-[920px] mx-auto uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance">
+            Simple pricing.{" "}
+            <span className="block text-[var(--color-brand-primary)]">
+              Save up to 25%.
+            </span>
+          </h2>
+          <p className="mt-3 text-[14px] sm:text-[15px] tracking-[-0.015em] text-[var(--color-slate-ink)]">
+            Available on 1-year plans. Switch billing cycles anytime.
+          </p>
+        </div>
 
       {/* Billing Cycle Toggle */}
       <div className="flex justify-center">
         <div
           role="group"
           aria-label="Billing duration"
-          className="pill-control p-1 inline-flex flex-wrap items-center justify-center gap-1"
+          className="pill-control p-1 w-full max-w-[380px] sm:w-auto sm:max-w-none grid grid-cols-3 sm:inline-flex items-center gap-1"
         >
           {BILLING_INTERVALS.map((cycle) => {
             const meta = BILLING_INTERVAL_META[cycle];
@@ -42,16 +51,16 @@ const Pricing = () => {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setBillingCycle(cycle)}
-                className={`min-h-[40px] px-3.5 sm:px-5 py-1.5 rounded-full text-[12px] sm:text-[13px] font-medium tracking-[-0.014em] inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-1 cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-[40px] px-2 sm:px-5 py-1.5 rounded-full text-[12px] sm:text-[13px] font-medium tracking-[-0.014em] inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-1 cursor-pointer ${
                   isSelected
-                    ? "bg-ink text-white"
+                    ? "bg-[var(--color-hero-dark-orange)] text-white"
                     : "text-[var(--color-muted-gray)] hover:text-ink"
                 }`}
               >
-                <span>{meta.label}</span>
+                <span className="leading-tight">{meta.label}</span>
                 {meta.savingsLabel && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium tabular-nums ${
+                    className={`px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] leading-none font-medium tabular-nums ${
                       isSelected
                         ? "bg-[var(--color-brand-primary)] text-white"
                         : "bg-[var(--color-brand-wash)]/55 text-[var(--color-brand-primary)]"
@@ -134,6 +143,7 @@ const Pricing = () => {
             </div>
           );
         })}
+      </div>
       </div>
     </section>
   );

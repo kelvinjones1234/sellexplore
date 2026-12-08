@@ -4,20 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
   CheckCircle2Icon,
-  StarIcon,
+  CheckIcon,
+  PackageIcon,
   StoreIcon,
+  TrendingUpIcon,
 } from "@/src/components/icons";
 
-const WEEKLY_BARS = [
-  { height: "36%", peak: false },
-  { height: "52%", peak: false },
-  { height: "44%", peak: false },
-  { height: "68%", peak: false },
-  { height: "60%", peak: false },
-  { height: "84%", peak: "soft" as const },
-  { height: "100%", peak: "full" as const },
-];
+const CARD_IMAGE_TRANSITION =
+  "object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100";
 
 export default function SellerPainPoint() {
   const prefersReducedMotion = useReducedMotion();
@@ -28,7 +25,7 @@ export default function SellerPainPoint() {
       : {
           initial: { opacity: 0, y: 12 },
           whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 0.2 },
+          viewport: { once: true, amount: 0.15 },
           transition: {
             duration: 0.38,
             delay,
@@ -37,260 +34,223 @@ export default function SellerPainPoint() {
         };
 
   return (
-    <section className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
-      {/* Editorial Section Header */}
-      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-7 sm:mb-10">
-        <div>
-          <h2 className="text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] font-bold tracking-[-0.04em] leading-[1.15] text-ink">
-            Everything you need to{" "}
-            <span className="block text-[var(--color-brand-primary)]">
-              sell and scale
-            </span>
-          </h2>
-        </div>
-
-        <p className="max-w-[380px] text-[14px] font-normal tracking-[-0.015em] leading-[1.5] text-[var(--color-muted-gray)] text-pretty">
-          Storefront, payments, orders, and discovery — in one workspace.
-        </p>
-      </div>
-
-      {/* 12-Column Asymmetric Diagonal Mosaic on lg+, Balanced 2-Col on md */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 sm:gap-5">
-        {/* Card 01 (7 cols on lg+) — Editorial Split Showcase */}
-        <motion.article
-          {...motionProps(0)}
-          className="group md:col-span-2 lg:col-span-7 bg-[#FFF3EE] rounded-[20px] md:rounded-[28px] p-2 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+    <section
+      id="scale"
+      aria-labelledby="scale-heading"
+      className="seller-pain-point lg:-ml-24 lg:pl-24 py-14 sm:py-20 md:py-[96px]"
+      style={{ backgroundColor: "var(--color-terracotta-blush)" }}
+    >
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 sm:gap-10 md:gap-12 px-3 sm:px-6 lg:px-8">
+        <h2
+          id="scale-heading"
+          className="type-display max-w-[920px] uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
         >
-          <div className="lg:col-span-6 p-3.5 sm:p-5 flex flex-col justify-between gap-5">
-            <div>
-              <div className="flex items-center gap-2.5 text-[11px] font-medium tracking-[-0.01em] text-[#332f2d] mb-3">
-                <span className="tabular-nums text-ink font-semibold">01</span>
-                <span aria-hidden="true" className="h-px flex-1 bg-[#ebebeb]" />
-                <span>Storefront &amp; Ads</span>
-              </div>
+          Everything you need{" "}
+          <span className="block text-[var(--color-terracotta-muted)]">
+            to sell and scale.
+          </span>
+        </h2>
 
-              <h3 className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.03em] leading-[1.2] text-ink text-balance">
-                Sell beyond your DMs
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+          {/* Card 01 (Tall Left) — Storefront & Ads */}
+          <motion.article
+            {...motionProps(0)}
+            className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[420px] sm:min-h-[460px] lg:h-[580px] outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
+          >
+            <Image
+              src="/image1.jpg"
+              alt="Nigerian merchant managing her SellExplore storefront on her phone"
+              fill
+              sizes="(max-width: 1024px) 100vw, 33vw"
+              className={`${CARD_IMAGE_TRANSITION} object-[50%_18%]`}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: "var(--scale-scrim-warm)" }}
+            />
+
+            <div className="absolute inset-x-4 sm:inset-x-5 top-[53%] sm:top-[55%] z-10 flex items-center gap-3.5 rounded-[16px] md:rounded-[18px] bg-white/90 px-4 py-3.5 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.14)] text-[var(--color-hero-dark-orange)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-primary)] text-white">
+                <StoreIcon aria-hidden="true" className="h-[18px] w-[18px]" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--color-terracotta-muted)]">
+                  Storefront &amp; Ads
+                </span>
+                <span className="truncate text-[14px] sm:text-[15px] font-semibold tracking-[-0.02em] leading-snug text-[var(--color-hero-dark-orange)]">
+                  sellexplore.com/your-brand
+                </span>
+              </span>
+              <CheckIcon
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-[var(--color-brand-primary)]"
+              />
+            </div>
+
+            <div className="relative z-10 mt-auto flex flex-col gap-2 p-5 sm:p-7 text-white">
+              <span className="text-[11px] font-medium tracking-[0.08em] text-white/75 tabular-nums">
+                01
+              </span>
+              <h3 className="text-[26px] sm:text-[32px] font-semibold leading-[1.0] tracking-[-0.035em] text-white text-balance">
+                Sell beyond
+                <br />
+                your DMs.
               </h3>
-              <p className="mt-2.5 text-[13.5px] sm:text-[14px] leading-[1.5] tracking-[-0.015em] text-[#332f2d] text-pretty">
+              <p className="max-w-[300px] text-[13px] sm:text-[13.5px] leading-[1.52] tracking-[-0.014em] text-white/85 text-pretty">
                 Launch a storefront in minutes, link ads straight to checkout,
                 and get featured on Explore.
               </p>
             </div>
+          </motion.article>
 
-            <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-medium tracking-[-0.015em] text-[#332f2d] self-start max-w-full">
-              <StoreIcon
-                className="w-3.5 h-3.5 text-[var(--color-brand-primary)] shrink-0"
-                strokeWidth={1.75}
-              />
-              <span className="truncate">sellexplore.com/your-brand</span>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 relative min-h-[220px] sm:min-h-[260px] lg:min-h-[290px] rounded-[14px] md:rounded-[20px] overflow-hidden ring-1 ring-inset ring-black/10 bg-[#f2f4f5]">
-            <Image
-              src="/image1.jpg"
-              alt="Curated SellExplore storefront catalog"
-              fill
-              sizes="(max-width: 1024px) 100vw, 35vw"
-              className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
-            />
-            <div className="absolute bottom-3 left-3 max-w-[calc(100%-24px)] bg-white/90 backdrop-blur-md rounded-full px-3 py-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[-0.015em] text-ink tabular-nums">
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[var(--color-brand-primary)] shrink-0"
-              />
-              <span className="truncate">164 orders · Store &amp; Ads</span>
-            </div>
-          </div>
-        </motion.article>
-
-        {/* Card 02 (5 cols on lg+) — Full-Bleed Obsidian Gallery Tile */}
-        <motion.article
-          {...motionProps(0.06)}
-          className="group md:col-span-1 lg:col-span-5 rounded-[20px] md:rounded-[28px] overflow-hidden bg-[#332f2d] relative min-h-[300px] sm:min-h-[320px] flex flex-col justify-between p-5 sm:p-6"
-        >
-          <Image
-            src="/image3.jpg"
-            alt="Real-time order and inventory management"
-            fill
-            sizes="(max-width: 1024px) 100vw, 40vw"
-            className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(10,10,10,0.92) 0%, rgba(10,10,10,0.48) 52%, rgba(10,10,10,0.2) 100%)",
-            }}
-          />
-
-          <div className="relative z-10 flex items-center justify-between">
-            <span className="bg-white/15 backdrop-blur-md ring-1 ring-inset ring-white/25 rounded-full px-3 py-1 text-[11px] font-medium tracking-[-0.01em] text-white tabular-nums">
-              02 · Live Orders
-            </span>
-          </div>
-
-          <div className="relative z-10">
-            <h3 className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.03em] leading-[1.2] text-white text-balance">
-              Orders and stock, always synced
-            </h3>
-            <p className="mt-1.5 text-[13.5px] leading-[1.48] tracking-[-0.014em] text-white/80 text-pretty">
-              Stock updates automatically on checkout while customer orders and
-              delivery details stay organized.
-            </p>
-
-            <div className="mt-4 rounded-[14px] bg-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold tracking-[-0.015em] text-ink tabular-nums truncate">
-                Order #2048 · Lagos
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#16794f] shrink-0">
-                <CheckCircle2Icon className="w-3.5 h-3.5" strokeWidth={2} />
-                <span>Paid</span>
-              </span>
-            </div>
-          </div>
-        </motion.article>
-
-        {/* Card 03 (5 cols on lg+) — Tactile Settlement Studio Card */}
-        <motion.article
-          {...motionProps(0.1)}
-          className="group md:col-span-1 lg:col-span-5 bg-[#FFF1F4] rounded-[20px] md:rounded-[28px] p-5 sm:p-6 flex flex-col justify-between gap-5"
-        >
-          <div>
-            <div className="flex items-center gap-2.5 text-[11px] font-medium tracking-[-0.01em] text-[#332f2d] mb-3">
-              <span className="tabular-nums text-ink font-semibold">03</span>
-              <span aria-hidden="true" className="h-px flex-1 bg-[#ebebeb]" />
-              <span>Payments</span>
-            </div>
-
-            <h3 className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.03em] leading-[1.2] text-ink text-balance">
-              Get paid without chasing receipts
-            </h3>
-            <p className="mt-2 text-[13.5px] leading-[1.5] tracking-[-0.015em] text-[#332f2d] text-pretty">
-              Accept cards, transfers, and payment links — verified
-              automatically and settled directly to your payout account.
-            </p>
-          </div>
-
-          {/* Recessed Receipt & Photography Vignette */}
-          <div className="rounded-[16px] md:rounded-[20px] bg-white/60 p-2.5 space-y-2.5">
-            <div className="rounded-[12px] md:rounded-[14px] bg-white p-3.5 ring-1 ring-black/[0.04]">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-medium text-[#6e6a68] tabular-nums">
-                  Invoice #SE-892
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#eef8f3] px-2 py-0.5 text-[10.5px] font-semibold text-[#16794f]">
-                  <CheckCircle2Icon className="w-3 h-3" strokeWidth={2} />
-                  <span>Verified</span>
-                </span>
-              </div>
-              <p className="text-[22px] font-semibold tracking-[-0.035em] leading-none text-ink tabular-nums">
-                ₦148,500
-              </p>
-              <p className="mt-1.5 text-[11px] text-[#787574]">
-                Instant settlement · Auto-verified
-              </p>
-            </div>
-
-            <div className="relative h-20 w-full rounded-[10px] md:rounded-[12px] overflow-hidden ring-1 ring-inset ring-black/10 bg-white">
+          {/* Column 2 (Stacked Pair) — Live Orders & Payments */}
+          <div className="flex flex-col gap-4 sm:gap-5 lg:h-[580px] lg:gap-6">
+            {/* Card 02 (Top Stacked) — Live Orders & Stock */}
+            <motion.article
+              {...motionProps(0.08)}
+              className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[260px] lg:min-h-0 lg:flex-1 outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
+            >
               <Image
-                src="/image4.jpg"
-                alt="Seamless merchant checkout and invoicing"
+                src="/image3.jpg"
+                alt="Merchant syncing live customer orders and stock on a tablet"
                 fill
-                sizes="(max-width: 1024px) 100vw, 30vw"
-                className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
+                sizes="(max-width: 1024px) 100vw, 33vw"
+                className={`${CARD_IMAGE_TRANSITION} object-[50%_20%]`}
               />
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    "linear-gradient(to top, rgba(0,0,0,0.68) 0%, transparent 75%)",
-                }}
+                style={{ background: "var(--scale-scrim-warm)" }}
               />
-              <span className="absolute bottom-2 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-white/90 backdrop-blur-sm px-2.5 py-0.5 text-[10.5px] font-medium tracking-[-0.01em] text-ink">
-                Card · Transfer · Invoices
-              </span>
-            </div>
-          </div>
-        </motion.article>
 
-        {/* Card 04 (7 cols on lg+) — Editorial Insights & Explore Discovery */}
-        <motion.article
-          {...motionProps(0.14)}
-          className="group md:col-span-2 lg:col-span-7 bg-[#E2FFF3] rounded-[20px] md:rounded-[28px] p-2 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
-        >
-          <div className="lg:col-span-5 relative min-h-[210px] sm:min-h-[250px] lg:min-h-[290px] rounded-[14px] md:rounded-[20px] overflow-hidden ring-1 ring-inset ring-black/10 bg-[#f2f4f5]">
+              <span className="absolute left-4 top-4 sm:left-5 sm:top-5 z-10 inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-2 text-[11px] font-medium tracking-[-0.01em] backdrop-blur-md text-[var(--color-hero-dark-orange)] shadow-[0_2px_10px_rgba(0,0,0,0.10)] tabular-nums">
+                <PackageIcon
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand-primary)]"
+                />
+                <span>Order #2048 · Stock synced</span>
+              </span>
+
+              <div className="relative z-10 mt-auto flex flex-col gap-1.5 p-5 sm:p-7 text-white">
+                <span className="text-[11px] font-medium tracking-[0.08em] text-white/75 tabular-nums">
+                  02
+                </span>
+                <h3 className="text-[22px] sm:text-[26px] font-semibold leading-[1.02] tracking-[-0.035em] text-white text-balance">
+                  Orders and stock, synced.
+                </h3>
+                <p className="max-w-[300px] text-[13px] leading-[1.52] tracking-[-0.014em] text-white/85 text-pretty">
+                  Stock updates automatically on checkout while customer orders
+                  and delivery details stay organized.
+                </p>
+              </div>
+            </motion.article>
+
+            {/* Card 03 (Bottom Stacked) — Payments & Settlements */}
+            <motion.article
+              {...motionProps(0.14)}
+              className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[260px] lg:min-h-0 lg:flex-1 outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
+            >
+              <Image
+                src="/image4.jpg"
+                alt="Customer completing a seamless online card payment"
+                fill
+                sizes="(max-width: 1024px) 100vw, 33vw"
+                className={`${CARD_IMAGE_TRANSITION} object-center`}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{ background: "var(--scale-scrim-warm)" }}
+              />
+
+              <span className="absolute left-4 top-4 sm:left-5 sm:top-5 z-10 inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-2 text-[11px] font-medium tracking-[-0.01em] backdrop-blur-md text-[var(--color-hero-dark-orange)] shadow-[0_2px_10px_rgba(0,0,0,0.10)] tabular-nums">
+                <CheckCircle2Icon
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand-primary)]"
+                />
+                <span>₦148,500 · Auto-verified</span>
+              </span>
+
+              <div className="relative z-10 mt-auto flex flex-col gap-1.5 p-5 sm:p-7 text-white">
+                <span className="text-[11px] font-medium tracking-[0.08em] text-white/75 tabular-nums">
+                  03
+                </span>
+                <h3 className="text-[22px] sm:text-[26px] font-semibold leading-[1.02] tracking-[-0.035em] text-white text-balance">
+                  Get paid without
+                  <br />
+                  chasing receipts.
+                </h3>
+                <p className="max-w-[300px] text-[13px] leading-[1.52] tracking-[-0.014em] text-white/85 text-pretty">
+                  Accept cards, transfers, and payment links — verified
+                  automatically and settled to your bank.
+                </p>
+              </div>
+            </motion.article>
+          </div>
+
+          {/* Card 04 (Tall Right) — Analytics & Explore */}
+          <motion.article
+            {...motionProps(0.2)}
+            className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[420px] sm:min-h-[460px] lg:h-[580px] outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-obsidian-scrim)]"
+          >
             <Image
               src="/image6.jpg"
-              alt="Featured stores and product insights on Explore"
+              alt="Business owner reviewing store performance and analytics"
               fill
-              sizes="(max-width: 1024px) 100vw, 30vw"
-              className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
+              sizes="(max-width: 1024px) 100vw, 33vw"
+              className={`${CARD_IMAGE_TRANSITION} object-[58%_45%]`}
             />
-            <div className="absolute bottom-3 left-3 max-w-[calc(100%-24px)] bg-white/90 backdrop-blur-md rounded-full px-3 py-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[-0.015em] text-ink">
-              <StarIcon
-                className="w-3 h-3 text-[var(--color-brand-primary)] fill-current shrink-0"
-                strokeWidth={1.5}
-              />
-              <span className="truncate">Featured on Explore</span>
-            </div>
-          </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: "var(--scale-scrim-obsidian)" }}
+            />
 
-          <div className="lg:col-span-7 p-3.5 sm:p-5 flex flex-col justify-between gap-5">
-            <div>
-              <div className="flex items-center gap-2.5 text-[11px] font-medium tracking-[-0.01em] text-[#332f2d] mb-3">
-                <span className="tabular-nums text-ink font-semibold">04</span>
-                <span aria-hidden="true" className="h-px flex-1 bg-[#ebebeb]" />
-                <span>Analytics &amp; Explore</span>
-              </div>
-
-              <h3 className="text-[18px] sm:text-[20px] font-semibold tracking-[-0.03em] leading-[1.2] text-ink text-balance">
-                See what sells. Scale it.
-              </h3>
-              <p className="mt-2 text-[13.5px] sm:text-[14px] leading-[1.5] tracking-[-0.015em] text-[#332f2d] text-pretty">
-                Track top products, store visits, and conversions at a glance.
-              </p>
-            </div>
-
-            {/* Minimalist Sculptural Bar Rhythm Box */}
-            <div className="rounded-[16px] bg-white/70 border border-black/[0.05] p-3.5 sm:p-4">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[12px] font-medium tracking-[-0.01em] text-[#332f2d]">
-                  Weekly conversion
+            <div className="absolute inset-x-5 sm:inset-x-6 top-[14%] sm:top-[16%] z-10 flex flex-col items-center gap-1.5 rounded-full bg-white/90 px-5 py-3.5 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.18)] text-[var(--color-hero-dark-orange)]">
+              <span className="flex items-center gap-4 sm:gap-5">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-brand-primary)] text-white">
+                  <TrendingUpIcon aria-hidden="true" className="h-5 w-5" />
                 </span>
-                <span className="text-[12px] font-semibold tracking-[-0.01em] text-[var(--color-brand-primary)] tabular-nums">
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="h-4 w-4 text-[var(--color-hero-dark-orange)]"
+                />
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-hero-dark-orange)] text-[13px] font-semibold tracking-[-0.02em] text-white tabular-nums">
                   +34%
                 </span>
-              </div>
-
-              <div className="h-14 flex items-end gap-2" aria-hidden="true">
-                {WEEKLY_BARS.map((bar, idx) => (
-                  <div
-                    key={idx}
-                    style={{ height: bar.height }}
-                    className={`flex-1 rounded-full transition-transform duration-300 group-hover:scale-y-[1.04] origin-bottom ${
-                      bar.peak === "full"
-                        ? "bg-[var(--color-brand-primary)]"
-                        : bar.peak === "soft"
-                          ? "bg-[var(--color-brand-primary)] opacity-70"
-                          : "bg-[#d3d8d1]"
-                    }`}
-                  />
-                ))}
-              </div>
+              </span>
+              <span className="text-[10.5px] font-medium tracking-[-0.01em] text-[var(--color-slate-ink)]">
+                Weekly conversion
+              </span>
             </div>
 
-            <Link
-              href="/explore"
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[-0.015em] text-ink hover:text-[var(--color-brand-primary)] active:scale-[0.96] transition-[color,transform] self-start group/link"
-            >
-              <span>Explore featured stores</span>
-            </Link>
-          </div>
-        </motion.article>
+            <div className="relative z-10 mt-auto flex flex-col gap-2 p-5 sm:p-7 text-white">
+              <span className="text-[11px] font-medium tracking-[0.08em] text-white/75 tabular-nums">
+                04
+              </span>
+              <h3 className="text-[26px] sm:text-[32px] font-semibold leading-[1.0] tracking-[-0.035em] text-white text-balance">
+                See what sells.
+                <br />
+                Scale it.
+              </h3>
+              <p className="max-w-[300px] text-[13px] sm:text-[13.5px] leading-[1.52] tracking-[-0.014em] text-white/85 text-pretty">
+                Track top products, store visits, and conversions — and get
+                discovered on Explore.
+              </p>
+              <Link
+                href="/explore"
+                className="group/link mt-1 inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full bg-white/15 pl-4 pr-3.5 text-[12.5px] font-medium tracking-[-0.015em] text-white backdrop-blur-md ring-1 ring-inset ring-white/25 hover:bg-white/25 active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-obsidian-scrim)]"
+              >
+                <span>Explore featured stores</span>
+                <ArrowUpRightIcon
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
+                />
+              </Link>
+            </div>
+          </motion.article>
+        </div>
       </div>
     </section>
   );

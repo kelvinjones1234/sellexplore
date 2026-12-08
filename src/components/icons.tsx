@@ -756,6 +756,20 @@ export const PlayIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
+export const PauseIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="6" y="4.5" width="4.25" height="15" rx="1.75" fill="currentColor" />
+    <rect
+      x="13.75"
+      y="4.5"
+      width="4.25"
+      height="15"
+      rx="1.75"
+      fill="currentColor"
+    />
+  </SoftIcon>
+);
+
 export const InstagramIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <path

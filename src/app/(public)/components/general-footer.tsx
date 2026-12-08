@@ -28,7 +28,7 @@ const LEARN_LINKS = [
 
 const GeneralFooter = () => {
   return (
-    <footer className="relative w-full overflow-hidden bg-[#BC5633] text-white">
+    <footer className="relative w-full overflow-hidden bg-[var(--color-brand-primary)] text-white">
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:pl-24 lg:pr-8">
         {/* Hero: copy and CTAs on the left, storefront image on the right */}
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-10 sm:pt-16 lg:pt-20 pb-10 sm:pb-16 border-b border-white/25">
@@ -36,10 +36,10 @@ const GeneralFooter = () => {
             <div className="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 mb-5 type-caption font-medium">
               Store · Ads · Payments · Explore
             </div>
-            <h2 className="type-heading-lg text-white max-w-[500px]">
+            <h2 className="type-display uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-white max-w-[540px] text-balance">
               Your store is ready in minutes.
             </h2>
-            <p className="type-body mt-4 max-w-[440px] text-white">
+            <p className="type-body mt-4 max-w-[440px] text-white/90">
               Launch your store, run ads, accept payments, and track orders —
               all in one place.
             </p>
@@ -47,13 +47,13 @@ const GeneralFooter = () => {
             <div className="mt-7 sm:mt-9 flex flex-col sm:flex-row gap-3">
               <Link
                 href="/signup"
-                className="inline-flex items-center justify-center gap-1.5 h-12 sm:h-[52px] px-6 rounded-full bg-white text-[#BC5633] type-body font-semibold hover:bg-[#FFF3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#BC5633] active:scale-[0.96] transition-[transform,background-color] group"
+                className="inline-flex items-center justify-center gap-1.5 h-12 sm:h-[52px] px-6 rounded-full bg-white text-[var(--color-brand-primary)] type-body font-semibold hover:bg-[#FFF3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-brand-primary)] active:scale-[0.96] transition-[transform,background-color] group"
               >
                 <span>Start selling free</span>
               </Link>
               <Link
                 href="/explore"
-                className="inline-flex items-center justify-center h-12 sm:h-[52px] px-6 rounded-full border border-white/60 text-white type-body font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#BC5633] active:scale-[0.96] transition-[transform,background-color]"
+                className="inline-flex items-center justify-center h-12 sm:h-[52px] px-6 rounded-full border border-white/60 text-white type-body font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-brand-primary)] active:scale-[0.96] transition-[transform,background-color]"
               >
                 Browse Explore
               </Link>
@@ -67,7 +67,7 @@ const GeneralFooter = () => {
                 alt="Curated SellExplore storefront catalog"
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
+                className="object-cover object-[50%_20%]"
               />
             </div>
           </div>
@@ -127,23 +127,23 @@ const GeneralFooter = () => {
             <a
               href="#"
               aria-label="Twitter"
-              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+              className="w-10 h-10 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-[background-color,transform]"
             >
-              <TwitterIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <TwitterIcon className="w-4 h-4" strokeWidth={1.5} />
             </a>
             <a
               href="#"
               aria-label="Instagram"
-              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+              className="w-10 h-10 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-[background-color,transform]"
             >
-              <InstagramIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <InstagramIcon className="w-4 h-4" strokeWidth={1.5} />
             </a>
             <a
               href="#"
               aria-label="LinkedIn"
-              className="w-8 h-8 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+              className="w-10 h-10 rounded-full border border-white/50 flex items-center justify-center text-white hover:bg-white/15 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-[background-color,transform]"
             >
-              <LinkedinIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <LinkedinIcon className="w-4 h-4" strokeWidth={1.5} />
             </a>
           </div>
         </div>

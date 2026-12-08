@@ -8,7 +8,7 @@ export default function GeneralLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="surface-canvas font-inter min-h-screen flex flex-col overflow-x-clip">
+    <div className="public-shell surface-canvas font-inter min-h-screen flex flex-col overflow-x-clip">
       {/* Top Utility Banner */}
       <div className="relative z-40 h-9 sm:h-10 bg-black text-white w-full px-3 flex items-center justify-center shrink-0">
         <Link
@@ -25,7 +25,7 @@ export default function GeneralLayout({
       </div>
 
       {/* Mobile & Tablet Top Brand Logo (desktop lg+ renders logo in left floating rail) */}
-      <div className="lg:hidden px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
+      <div className="public-mobile-brand lg:hidden px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
         <Link
           href="/"
           aria-label="SellExplore Home"

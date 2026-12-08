@@ -49,28 +49,31 @@ export default function FaqSection() {
 
   return (
     <section
+      id="faq"
       aria-labelledby="faq-section-heading"
-      className="max-w-[800px] mx-auto px-3 sm:px-6 lg:px-8"
+      className="!mt-0 scroll-mt-8 relative lg:-ml-24 lg:pl-24 py-14 sm:py-20 md:py-[96px]"
+      style={{ backgroundColor: "var(--color-canvas-mist)" }}
     >
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.3 }}
-        transition={{ duration: 0.36, ease: EASE_OUT }}
-        className="mb-8 sm:mb-10 lg:mb-12"
-      >
-        <h2
-          id="faq-section-heading"
-          className="text-[clamp(1.625rem,1.25rem+1.5vw,2.5rem)] font-semibold tracking-[-0.04em] leading-[1.12] text-ink"
+      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.36, ease: EASE_OUT }}
+          className="mb-8 sm:mb-10 lg:mb-12 text-center"
         >
-          <span className="block">Got Questions?</span>
-          <span className="block text-[var(--color-brand-primary)]">
-            We&apos;ve Got Answers
-          </span>
-        </h2>
-      </motion.div>
+          <h2
+            id="faq-section-heading"
+            className="type-display max-w-[920px] mx-auto uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
+          >
+            <span className="block">Got Questions?</span>
+            <span className="block text-[var(--color-brand-primary)]">
+              We&apos;ve Got Answers
+            </span>
+          </h2>
+        </motion.div>
 
-      <div className="w-full flex flex-col gap-3 sm:gap-4 items-stretch">
+      <div className="w-full max-w-[840px] mx-auto flex flex-col gap-3 sm:gap-4 items-stretch">
         {FAQ_ITEMS.map((item, index) => {
           const isOpen = openIndex === index;
           const headingId = `faq-heading-${index}`;
@@ -87,10 +90,7 @@ export default function FaqSection() {
                 delay: prefersReducedMotion ? 0 : index * 0.05,
                 ease: EASE_OUT,
               }}
-              className={`rounded-[18px] sm:rounded-[20px] bg-white border transition-colors duration-200 ${
-                isOpen
-                  ? "border-[var(--color-brand-primary)]/30"
-                  : "border-[var(--color-faint-border)] hover:border-black/15"
+              className={`rounded-[18px] sm:rounded-[20px] bg-white transition-colors duration-200 
               }`}
             >
               <button
@@ -195,6 +195,7 @@ export default function FaqSection() {
           support@sellexplore.shop
         </a>
       </p>
+      </div>
     </section>
   );
 }

@@ -369,17 +369,18 @@ export default function HowItWorks() {
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 relative"
+      className="!mt-0 relative overflow-x-clip lg:-ml-24 lg:pl-24 py-14 sm:py-20 md:py-[96px]"
+      style={{ backgroundColor: "var(--color-warm-sand)" }}
     >
-      <div className="inline-flex items-center gap-1.5 mb-6 sm:mb-8">
-        <h2 className="text-[clamp(1.5rem,1.2rem+1.2vw,2.25rem)] font-bold tracking-[-0.04em] leading-[1.15] text-ink">
-          Built for what <br />
-          <span className="text-[var(--color-brand-primary)]">
-            you sell
-          </span>
-        </h2>
-        
-      </div>
+      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="mb-8 sm:mb-10 md:mb-12">
+          <h2 className="type-display max-w-[920px] uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance">
+            Built for what{" "}
+            <span className="block text-[var(--color-brand-primary)]">
+              you sell
+            </span>
+          </h2>
+        </div>
 
       {/* MOBILE CAROUSEL (< 768px): Peeking center-stage cards with clean flex flow */}
       <div className="md:hidden">
@@ -736,6 +737,7 @@ export default function HowItWorks() {
             </AnimatePresence>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

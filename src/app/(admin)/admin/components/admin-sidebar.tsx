@@ -207,7 +207,7 @@ export function AdminNavContent({
 
 export function AdminBrandHeader() {
   return (
-    <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] min-w-0 flex-1">
+    <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] min-w-0 flex-1">
       <div className="h-9 w-9 flex items-center justify-center shrink-0 overflow-hidden">
         <Image
           src="/favicon.png"

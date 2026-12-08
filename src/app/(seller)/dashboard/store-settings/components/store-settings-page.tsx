@@ -330,9 +330,18 @@ export default function StoreSettingsPage() {
             </div>
           )}
 
-          <label className="absolute bottom-3 right-3 h-8 px-3.5 rounded-full bg-[var(--dash-surface)]/95 backdrop-blur-sm border border-[var(--dash-border-strong)] text-[var(--dash-ink)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--dash-surface)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer">
-            <CameraIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-            <span>
+          <label
+            title={
+              isUploadingCover
+                ? "Uploading..."
+                : coverImage
+                  ? "Change cover"
+                  : "Upload cover"
+            }
+            className="absolute bottom-3 right-3 size-10 rounded-full bg-white shadow-sm border border-[var(--dash-border-strong)] text-[var(--dash-ink)] inline-flex items-center justify-center hover:bg-neutral-50 active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+          >
+            <CameraIcon className="w-4 h-4" strokeWidth={1.6} />
+            <span className="sr-only">
               {isUploadingCover
                 ? "Uploading..."
                 : coverImage

@@ -130,7 +130,7 @@ export function SellerStoreHeader({
   storeLogo,
 }: SellerStoreHeaderProps) {
   return (
-    <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] min-w-0 flex-1">
+    <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] min-w-0 flex-1">
       {storeLogo ? (
         <div className="h-9 w-9 rounded-full bg-[var(--dash-surface)] ring-1 ring-black/10 overflow-hidden flex items-center justify-center p-1.5 shrink-0">
           <img

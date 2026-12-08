@@ -379,9 +379,9 @@ html:has(.admin-dash) {
 
   .dash-card {
     background-color: var(--dash-surface);
-    border: 1px solid var(--dash-border);
+    /* border: 1px solid var(--dash-border); */
     border-radius: var(--dash-radius-card);
-    box-shadow: var(--dash-shadow-card);
+    /* box-shadow: var(--dash-shadow-card); */
   }
 
   .dash-title {

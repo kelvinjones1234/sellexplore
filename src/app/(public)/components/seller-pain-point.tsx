@@ -93,9 +93,7 @@ export default function SellerPainPoint() {
                 01
               </span>
               <h3 className="text-[26px] sm:text-[32px] font-semibold leading-[1.0] tracking-[-0.035em] text-white text-balance">
-                Sell beyond
-                <br />
-                your DMs.
+                Sell beyond your DMs.
               </h3>
               <p className="max-w-[300px] text-[13px] sm:text-[13.5px] leading-[1.52] tracking-[-0.014em] text-white/85 text-pretty">
                 Launch a storefront in minutes, link ads straight to checkout,

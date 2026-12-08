@@ -57,7 +57,7 @@ const DashboardNavbar = ({
 
   return (
     <>
-      <header className="relative z-30 h-14 px-3 sm:px-6 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] shrink-0 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 h-14 px-3 sm:px-6 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] shrink-0 flex items-center justify-between gap-3">
         {/* Left: Mobile drawer button + contextual route title */}
         <div className="flex items-center gap-2 min-w-0">
           <button

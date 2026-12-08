@@ -52,7 +52,7 @@ export default async function DashboardLayout({
   const isSuspended = Boolean(store.suspendedAt);
 
   return (
-    <div className="dash-shell flex h-screen overflow-hidden">
+    <div className="dash-shell flex min-h-[100dvh] md:h-[100dvh] md:overflow-hidden">
       <SessionSync />
       {/* Sidebar */}
       <div className="hidden md:flex w-[240px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border)]">
@@ -63,7 +63,7 @@ export default async function DashboardLayout({
       </div>
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[var(--dash-canvas)]">
+      <main className="flex-1 flex flex-col min-w-0 overflow-x-clip md:overflow-hidden bg-[var(--dash-canvas)]">
         <DashboardNavbar
           storeName={store.store_name}
           storeSlug={store.slug}
@@ -93,7 +93,7 @@ export default async function DashboardLayout({
             </div>
           </div>
         )}
-        <div className="flex-1 overflow-auto">{children}</div>
+        <div className="flex-1 min-w-0 md:overflow-y-auto">{children}</div>
       </main>
     </div>
   );

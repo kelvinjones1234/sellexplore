@@ -78,7 +78,7 @@ export default function AuthFloatingNav() {
     <div className="lg:sticky lg:top-0 lg:z-50 lg:h-screen lg:w-0 lg:overflow-visible lg:shrink-0">
       <header
         data-testid="AuthHeaderWrapper"
-        className="pointer-events-none fixed bottom-0 z-50 flex items-center justify-center max-lg:inset-x-0 max-sm:rounded-t-[28px] max-sm:bg-white/95 max-sm:backdrop-blur-md max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-4px_24px_rgba(0,0,0,0.12)] max-sm:ring-1 max-sm:ring-black/[0.04] sm:bottom-[max(16px,env(safe-area-inset-bottom))] lg:static lg:h-full lg:w-[96px] lg:flex-col lg:items-start lg:justify-start lg:gap-4 lg:overflow-visible lg:p-5"
+        className="pointer-events-none fixed bottom-0 z-50 flex items-center justify-center max-lg:inset-x-0 max-sm:rounded-t-[28px] max-sm:bg-white max-sm:pb-[env(safe-area-inset-bottom)] max-sm:border-t max-sm:border-black/[0.08] sm:bottom-[max(16px,env(safe-area-inset-bottom))] lg:static lg:h-full lg:w-[96px] lg:flex-col lg:items-start lg:justify-start lg:gap-4 lg:overflow-visible lg:p-5"
       >
         {/* Top Brand Mark (desktop lg+ only) */}
         <div className="flex flex-1 max-lg:hidden">
@@ -100,11 +100,11 @@ export default function AuthFloatingNav() {
           </Link>
         </div>
 
-        {/* Middle Minimal Floating Pill / Mobile Dock */}
+        {/* Middle Main Floating Pill / Mobile Dock (matches FloatingNavHeader) */}
         <div className="flex flex-1 items-center sm:justify-center">
           <nav
             aria-label="Authentication navigation"
-            className="pointer-events-auto flex shrink-0 items-center rounded-full max-sm:flex-1 max-sm:px-2 max-sm:py-1 sm:bg-white/80 sm:shadow-[0_4px_24px_rgba(0,0,0,0.12),inset_0_0_8px_1px_rgba(255,255,255,0.9)] sm:ring-1 sm:ring-black/[0.04] sm:backdrop-blur-md lg:flex-col"
+            className="pointer-events-auto flex shrink-0 items-center rounded-full max-sm:flex-1 max-sm:px-2 max-sm:py-1 sm:bg-white/80 sm:border sm:border-black/[0.08] sm:backdrop-blur-md lg:flex-col"
           >
             {items.map((item) => (
               <div key={item.key} className={navItemWrapperClass}>
@@ -126,7 +126,9 @@ export default function AuthFloatingNav() {
                 </Link>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-1 -z-10 rounded-full transition-opacity duration-150"
+                  className={`pointer-events-none absolute inset-1 -z-10 rounded-full bg-black/[0.05] transition-opacity duration-150 ${
+                    item.active ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                  }`}
                 />
 
                 <TooltipPill label={item.tooltip} />

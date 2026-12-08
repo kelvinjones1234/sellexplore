@@ -1054,6 +1054,60 @@ export async function getCachedExploreFallback(options: {
   };
 }
 
+const EXPLORE_STORE_CARD_SELECT = {
+  id: true,
+  store_name: true,
+  slug: true,
+  logo: true,
+  location: true,
+  niche: { select: { name: true, description: true } },
+  products: {
+    where: {
+      availability: true,
+      adminUnlistedAt: null,
+      images: { some: {} },
+    },
+    select: {
+      images: {
+        orderBy: [{ isThumbnail: "desc" as const }, { order: "asc" as const }],
+        take: 1,
+        select: { url: true },
+      },
+    },
+    orderBy: { createdAt: "desc" as const },
+    take: 4,
+  },
+  _count: {
+    select: {
+      products: { where: { availability: true, adminUnlistedAt: null } },
+    },
+  },
+};
+
+function mapExploreStoreRow(row: {
+  id: string;
+  store_name: string;
+  slug: string;
+  logo: string | null;
+  location: string;
+  niche: { name: string; description: string };
+  products: { images: { url: string }[] }[];
+  _count: { products: number };
+}): ExploreStore {
+  return {
+    id: row.id,
+    store_name: row.store_name,
+    slug: row.slug,
+    logo: resolveImageUrl(row.logo),
+    location: row.location,
+    niche: formatNiche(row.niche),
+    products_count: row._count.products,
+    swatches: row.products
+      .map((p) => resolveImageUrl(p.images[0]?.url))
+      .filter((u): u is string => Boolean(u)),
+  };
+}
+
 export async function getCachedExploreAllStores(): Promise<AllStoresData> {
   "use cache";
   cacheLife("max");
@@ -1067,41 +1121,27 @@ export async function getCachedExploreAllStores(): Promise<AllStoresData> {
       suspendedAt: null,
       OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
     },
-    select: {
-      id: true,
-      store_name: true,
-      slug: true,
-      logo: true,
-      location: true,
-      niche: { select: { name: true, description: true } },
-      _count: {
-        select: {
-          products: { where: { availability: true, adminUnlistedAt: null } },
-        },
-      },
-    },
+    select: EXPLORE_STORE_CARD_SELECT,
     orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { store_name: "asc" }],
     take: 60,
   });
 
   return {
     totalStores: rows.length,
-    stores: rows.map((row) => ({
-      id: row.id,
-      store_name: row.store_name,
-      slug: row.slug,
-      logo: resolveImageUrl(row.logo),
-      location: row.location,
-      niche: formatNiche(row.niche),
-      products_count: row._count.products,
-    })),
+    stores: rows.map(mapExploreStoreRow),
   };
 }
 
 export async function getCachedExploreStoresByNiche(
   nicheSlug: string,
   location?: string,
-): Promise<{ success: boolean; stores: ExploreStore[]; error?: string }> {
+): Promise<{
+  success: boolean;
+  stores: ExploreStore[];
+  nicheName?: string;
+  nicheDescription?: string | null;
+  error?: string;
+}> {
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
@@ -1134,34 +1174,16 @@ export async function getCachedExploreStoresByNiche(
           }
         : {}),
     },
-    select: {
-      id: true,
-      store_name: true,
-      slug: true,
-      logo: true,
-      location: true,
-      niche: { select: { name: true, description: true } },
-      _count: {
-        select: {
-          products: { where: { availability: true, adminUnlistedAt: null } },
-        },
-      },
-    },
+    select: EXPLORE_STORE_CARD_SELECT,
     orderBy: [{ featuredOrder: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
     take: 60,
   });
 
   return {
     success: true,
-    stores: rows.map((row) => ({
-      id: row.id,
-      store_name: row.store_name,
-      slug: row.slug,
-      logo: resolveImageUrl(row.logo),
-      location: row.location,
-      niche: formatNiche(row.niche),
-      products_count: row._count.products,
-    })),
+    nicheName: niche.name,
+    nicheDescription: niche.description,
+    stores: rows.map(mapExploreStoreRow),
   };
 }
 

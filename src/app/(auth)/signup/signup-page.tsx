@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
+  ChevronRightIcon,
   EyeIcon,
   EyeOffIcon,
   Loader2Icon,
@@ -157,10 +158,10 @@ function SignupForm() {
   return (
     <div>
       <div>
-        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-black text-balance">
+        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-[var(--color-hero-dark-orange)] text-balance">
           Create your account
         </h1>
-        <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[#6e6a68] text-pretty">
+        <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[var(--color-slate-ink)]/80 text-pretty">
           Launch your free storefront in under 5 minutes.
         </p>
       </div>
@@ -194,6 +195,7 @@ function SignupForm() {
           onChange={handleChange}
           placeholder="Full Name"
           error={fieldErrors.fullName}
+          className="!text-[16px] sm:!text-sm"
         />
 
         <FloatingLabelInput
@@ -206,6 +208,7 @@ function SignupForm() {
           onChange={handleChange}
           placeholder="Email Address"
           error={fieldErrors.email}
+          className="!text-[16px] sm:!text-sm"
         />
 
         <div>
@@ -220,7 +223,7 @@ function SignupForm() {
               onChange={handleChange}
               placeholder="Secure Password"
               error={fieldErrors.password}
-              className="pr-12"
+              className="pr-12 !text-[16px] sm:!text-sm"
             />
             <button
               type="button"
@@ -228,7 +231,7 @@ function SignupForm() {
               disabled={isLoading}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute right-1.5 top-6 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-[#6e6a68] hover:text-black active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
+              className="absolute right-1.5 top-6 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-muted-gray)] hover:text-[var(--color-hero-dark-orange)] active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
             >
               <span className="relative w-[18px] h-[18px]">
                 <EyeIcon
@@ -261,11 +264,11 @@ function SignupForm() {
                 <span>Password strength looks good</span>
               </span>
             ) : (
-              <span className="text-[#6e6a68]">
+              <span className="text-[var(--color-slate-ink)]/75">
                 At least {PASSWORD_MIN_LENGTH} characters
               </span>
             )}
-            <span className="tabular-nums text-[#787574]">
+            <span className="tabular-nums text-[var(--color-muted-gray)]">
               {Math.min(formData.password.length, PASSWORD_MIN_LENGTH)}/
               {PASSWORD_MIN_LENGTH}
             </span>
@@ -276,9 +279,9 @@ function SignupForm() {
           <button
             type="submit"
             disabled={isLoading || !isHydrated}
-            className="w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            className="btn-brand-pill group w-full h-12 text-[14px] font-medium tracking-[-0.015em] hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
-            {isLoading && (
+            {isLoading ? (
               <>
                 <Loader2Icon
                   className="w-4 h-4 animate-spin"
@@ -286,13 +289,21 @@ function SignupForm() {
                 />
                 <span>Creating account...</span>
               </>
+            ) : (
+              <>
+                <span>Create free account</span>
+                <ChevronRightIcon
+                  className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150"
+                  strokeWidth={2}
+                />
+              </>
             )}
           </button>
         </div>
       </form>
 
-      <div className="mt-6 pt-5 border-t border-[#ebebeb] text-center">
-        <p className="text-[13px] font-normal tracking-[-0.01em] text-[#6e6a68]">
+      <div className="mt-6 pt-5 border-t border-[var(--color-faint-border)] text-center">
+        <p className="text-[13px] font-normal tracking-[-0.01em] text-[var(--color-slate-ink)]/80">
           Already selling on SellExplore?{" "}
           <Link
             href={
@@ -300,7 +311,7 @@ function SignupForm() {
                 ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
                 : "/signin"
             }
-            className="font-medium text-black hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
+            className="font-semibold text-[var(--color-hero-dark-orange)] hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
           >
             Sign in
           </Link>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   getAllStoresAction,
   type AllStoresData,
@@ -5,6 +6,12 @@ import {
 import StoreDirectoryPage from "./components/store-directory-page";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "All Stores — SellExplore",
+  description:
+    "Browse verified independent storefronts on SellExplore by name, city, or category.",
+};
 
 export default async function StoresPage() {
   let data: AllStoresData = {

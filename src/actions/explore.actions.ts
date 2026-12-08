@@ -93,6 +93,8 @@ export interface StoresByNicheInput {
 export async function getStoresByNicheAction(input: StoresByNicheInput): Promise<{
   success: boolean;
   stores: ExploreStore[];
+  nicheName?: string;
+  nicheDescription?: string | null;
   error?: string;
 }> {
   try {

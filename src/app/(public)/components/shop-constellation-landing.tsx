@@ -118,7 +118,10 @@ export default function ShopConstellationLanding({
   );
 
   const constellationCards = featuredProducts.slice(0, config.maxHeroProducts);
-  const popularProducts = featuredProducts.slice(0, config.maxSpotlightProducts);
+  const popularProducts = featuredProducts.slice(
+    0,
+    config.maxSpotlightProducts,
+  );
   const visibleStores = featuredStores.slice(0, config.maxFeaturedStores);
 
   const leadDepartment = useMemo(() => {
@@ -257,7 +260,10 @@ export default function ShopConstellationLanding({
                         return (
                           <Link
                             key={product.id}
-                            href={getProductUrl(product.store_slug, product.slug)}
+                            href={getProductUrl(
+                              product.store_slug,
+                              product.slug,
+                            )}
                             className={`w-[144px] shrink-0 snap-start rounded-[20px] bg-white shadow-[var(--shop-shadow-card)] p-1.5 pb-2.5 transition-transform active:scale-[0.96] ${mobileOffset}`}
                           >
                             <div className="aspect-square w-full rounded-[14px] overflow-hidden bg-[#f2f4f5] ring-1 ring-inset ring-black/10 flex items-center justify-center">
@@ -319,7 +325,8 @@ export default function ShopConstellationLanding({
                     {config.heroSubheadline}
                   </p>
                 )}
-                {(config.heroPrimaryCtaLabel || config.heroSecondaryCtaLabel) && (
+                {(config.heroPrimaryCtaLabel ||
+                  config.heroSecondaryCtaLabel) && (
                   <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
                     {config.heroPrimaryCtaLabel && config.heroPrimaryCtaUrl && (
                       <Link
@@ -372,9 +379,7 @@ export default function ShopConstellationLanding({
                   type="button"
                   onClick={() => setActivePill("all")}
                   className={`rounded-full bg-white border py-1.5 pl-2 pr-4 inline-flex items-center gap-2 text-[14px] sm:text-[16px] font-normal tracking-[-0.031em] leading-[1.33] text-black shadow-[var(--shop-shadow-pill)] hover:shadow-[var(--shop-shadow-card)] transition-[transform,box-shadow,border-color] active:scale-[0.96] cursor-pointer ${
-                    activePill === "all"
-                      ? "border-black"
-                      : "border-[#ebebeb]"
+                    activePill === "all" ? "border-black" : "border-[#ebebeb]"
                   }`}
                 >
                   <span className="w-7 h-7 rounded-full bg-[#f2f4f5] flex items-center justify-center text-black">
@@ -414,9 +419,7 @@ export default function ShopConstellationLanding({
                   type="button"
                   onClick={() => setActivePill("deals")}
                   className={`rounded-full bg-white border py-1.5 pl-2 pr-4 inline-flex items-center gap-2 text-[14px] sm:text-[16px] font-normal tracking-[-0.031em] leading-[1.33] text-black shadow-[var(--shop-shadow-pill)] hover:shadow-[var(--shop-shadow-card)] transition-[transform,box-shadow,border-color] active:scale-[0.96] cursor-pointer ${
-                    activePill === "deals"
-                      ? "border-black"
-                      : "border-[#ebebeb]"
+                    activePill === "deals" ? "border-black" : "border-[#ebebeb]"
                   }`}
                 >
                   <span className="w-7 h-7 rounded-full bg-[#f2f4f5] flex items-center justify-center text-[var(--shop-accent)]">
@@ -486,7 +489,9 @@ export default function ShopConstellationLanding({
                             {product.name}
                           </p>
                           <div className="mt-1 flex items-center justify-between gap-2 text-[12px] tracking-[-0.017em] text-[#787574]">
-                            <span className="truncate">{product.store_name}</span>
+                            <span className="truncate">
+                              {product.store_name}
+                            </span>
                             <span className="text-black font-medium tabular-nums shrink-0">
                               {formatNaira(
                                 product.has_discount && product.discount_price
@@ -567,19 +572,16 @@ export default function ShopConstellationLanding({
           return null;
         }
         return (
-          <section key={key} id="featured-stores" className="mt-16 scroll-mt-8 relative">
-            <Link
-              href="/explore/stores"
-              className="inline-flex items-center gap-1.5 mb-6 group"
-            >
+          <section
+            key={key}
+            id="featured-stores"
+            className="mt-16 scroll-mt-8 relative"
+          >
+            <div className="inline-flex items-center gap-1.5 mb-6 group">
               <h2 className="text-[20px] font-semibold tracking-[-0.05em] leading-[1.2] text-black">
                 {setting.heading}
               </h2>
-              <ChevronRightIcon
-                className="w-4 h-4 text-black transition-transform group-hover:translate-x-0.5"
-                strokeWidth={2}
-              />
-            </Link>
+            </div>
 
             {visibleStores.length === 0 ? (
               <div className="rounded-[28px] bg-white shadow-[var(--shop-shadow-card)] p-8 text-center">
@@ -686,18 +688,11 @@ export default function ShopConstellationLanding({
 
         return (
           <section key={key} className="mt-16 sm:mt-20">
-            <Link
-              href={`/explore/${leadDepartment.slug}`}
-              className="inline-flex items-center gap-1.5 mb-6 group"
-            >
+            <div className="inline-flex items-center gap-1.5 mb-6 group">
               <h2 className="text-[20px] font-semibold tracking-[-0.05em] leading-[1.2] text-black">
                 {leadDeptName}
               </h2>
-              <ChevronRightIcon
-                className="w-4 h-4 text-black transition-transform group-hover:translate-x-0.5"
-                strokeWidth={2}
-              />
-            </Link>
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
               <Link
@@ -757,19 +752,16 @@ export default function ShopConstellationLanding({
           return null;
         }
         return (
-          <section key={key} id="popular" className="mt-16 sm:mt-20 scroll-mt-8">
-            <Link
-              href="/explore"
-              className="inline-flex items-center gap-1.5 mb-6 group"
-            >
+          <section
+            key={key}
+            id="popular"
+            className="mt-16 sm:mt-20 scroll-mt-8"
+          >
+            <div className="inline-flex items-center gap-1.5 mb-6 group">
               <h2 className="text-[20px] font-semibold tracking-[-0.05em] leading-[1.2] text-black">
                 {setting.heading}
               </h2>
-              <ChevronRightIcon
-                className="w-4 h-4 text-black transition-transform group-hover:translate-x-0.5"
-                strokeWidth={2}
-              />
-            </Link>
+            </div>
 
             {popularProducts.length === 0 ? (
               <div className="rounded-[28px] bg-white shadow-[var(--shop-shadow-card)] p-8 text-center">
@@ -862,18 +854,11 @@ export default function ShopConstellationLanding({
             ))}
 
             <div>
-              <Link
-                href="/explore"
-                className="inline-flex items-center gap-1.5 mb-6 group"
-              >
+              <div className="inline-flex items-center gap-1.5 mb-6 group">
                 <h2 className="text-[20px] font-semibold tracking-[-0.05em] leading-[1.2] text-black">
                   {setting.heading}
                 </h2>
-                <ChevronRightIcon
-                  className="w-4 h-4 text-black transition-transform group-hover:translate-x-0.5"
-                  strokeWidth={2}
-                />
-              </Link>
+              </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {niches.map((dept) => {

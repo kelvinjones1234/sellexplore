@@ -236,7 +236,7 @@ export default function WalkthroughSection({
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,296px)_auto_1fr] gap-8 sm:gap-10 xl:gap-12 items-center">
           {/* LEFT (lg) / SECOND (mobile): Step Switcher + Copy + Pause Control */}
           <div className="order-2 lg:order-1 max-w-[420px] lg:max-w-none mx-auto lg:mx-0 w-full min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-brand-primary)] mb-4">
+            <p className="text-[11px] font-semibold uppercase text-center tracking-[0.14em] text-[var(--color-brand-primary)] mb-4">
               How SellExplore works
             </p>
 
@@ -288,27 +288,29 @@ export default function WalkthroughSection({
               {activeStep.copy}
             </p>
 
-            <button
-              type="button"
-              onClick={() => setIsPaused((p) => !p)}
-              aria-pressed={effectivelyPaused}
-              className="inline-flex items-center gap-2 min-h-[44px] px-1 text-[13px] font-medium text-ink border-b border-[var(--color-cool-stone)] hover:border-ink active:scale-[0.96] transition-[color,border-color,transform] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] rounded-sm"
-            >
-              {effectivelyPaused ? (
-                <PlayIcon
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 text-[var(--color-brand-primary)]"
-                />
-              ) : (
-                <PauseIcon
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 text-[var(--color-brand-primary)]"
-                />
-              )}
-              <span>
-                {effectivelyPaused ? "Play walkthrough" : "Pause walkthrough"}
-              </span>
-            </button>
+            <div className="flex justify-center lg:justify-start">
+              <button
+                type="button"
+                onClick={() => setIsPaused((p) => !p)}
+                aria-pressed={effectivelyPaused}
+                className="inline-flex items-center gap-2 min-h-[44px] px-1 text-[13px] font-medium text-ink border-b border-[var(--color-cool-stone)] hover:border-ink active:scale-[0.96] transition-[color,border-color,transform] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] rounded-sm"
+              >
+                {effectivelyPaused ? (
+                  <PlayIcon
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--color-brand-primary)]"
+                  />
+                ) : (
+                  <PauseIcon
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--color-brand-primary)]"
+                  />
+                )}
+                <span>
+                  {effectivelyPaused ? "Play walkthrough" : "Pause walkthrough"}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* CENTER (lg) / THIRD (mobile): Scaled 390x844 iPhone Mockup */}

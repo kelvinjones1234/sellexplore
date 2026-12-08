@@ -196,19 +196,6 @@ function LoginForm() {
         </p>
       </div>
 
-      {fieldErrors.form && (
-        <div
-          role="alert"
-          className="mt-5 rounded-[14px] bg-[#fef2f2] border border-[#c83232]/20 px-3.5 py-2.5 flex items-start gap-2 text-[13px] font-medium tracking-[-0.01em] text-[#c83232]"
-        >
-          <AlertCircleIcon
-            className="w-4 h-4 shrink-0 mt-0.5"
-            strokeWidth={1.75}
-          />
-          <span>{fieldErrors.form}</span>
-        </div>
-      )}
-
       <form
         method="post"
         onSubmit={handleSubmit}

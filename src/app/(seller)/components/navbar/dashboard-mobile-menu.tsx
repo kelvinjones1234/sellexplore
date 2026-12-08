@@ -55,7 +55,9 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
     <div
       aria-hidden={!isOpen}
       className={`fixed inset-0 z-[100] md:hidden transition-[opacity,visibility] duration-200 ${
-        isOpen ? "visible opacity-100" : "invisible opacity-0 pointer-events-none"
+        isOpen
+          ? "visible opacity-100"
+          : "invisible opacity-0 pointer-events-none"
       }`}
     >
       {/* Backdrop */}
@@ -77,15 +79,6 @@ const MobileNavbar: React.FC<MobileNavbarProps> = ({
           {/* Header */}
           <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-[var(--dash-border)] shrink-0">
             <SellerStoreHeader storeName={storeName} storeLogo={storeLogo} />
-
-            <button
-              type="button"
-              onClick={toggleMenu}
-              aria-label="Close navigation menu"
-              className="inline-flex items-center justify-center w-11 h-11 rounded-[10px] text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
-            >
-              <XIcon className="w-5 h-5" strokeWidth={1.6} />
-            </button>
           </div>
 
           {/* Navigation Links */}

@@ -373,8 +373,8 @@ export default function HowItWorks() {
       style={{ backgroundColor: "var(--color-warm-sand)" }}
     >
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="mb-8 sm:mb-10 md:mb-12">
-          <h2 className="type-display max-w-[920px] uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance">
+        <div className="mb-8 sm:mb-10 md:mb-12 text-center md:text-left">
+          <h2 className="type-display max-w-[920px] mx-auto md:mx-0 uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance">
             Built for what{" "}
             <span className="block text-[var(--color-brand-primary)]">
               you sell

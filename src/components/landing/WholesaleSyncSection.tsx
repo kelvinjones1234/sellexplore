@@ -113,11 +113,11 @@ export default function WholesaleSyncSection() {
     >
       <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
         {/* Header + Role Switcher */}
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-9 sm:mb-12">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-9 sm:mb-12 text-center md:text-left">
           <div>
             <h2
               id="wholesale-sync-heading"
-              className="type-display max-w-[760px] uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
+              className="type-display max-w-[760px] mx-auto md:mx-0 uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
             >
               Publish once.{" "}
               <span className="block text-[var(--color-brand-primary)]">
@@ -125,7 +125,7 @@ export default function WholesaleSyncSection() {
               </span>
               <span className="block">Sell faster.</span>
             </h2>
-            <p className="mt-4 type-body-lg text-[var(--color-slate-ink)] max-w-[540px]">
+            <p className="mt-4 type-body-lg text-[var(--color-slate-ink)] max-w-[540px] mx-auto md:mx-0">
               Wholesalers publish live inventory once. Retailers import in one
               tap with automated pricing and real-time stock sync.
             </p>
@@ -134,7 +134,7 @@ export default function WholesaleSyncSection() {
           <div
             role="group"
             aria-label="Choose wholesale workflow view"
-            className="pill-control p-1 inline-grid grid-cols-2 w-full max-w-[320px] sm:w-auto sm:inline-flex items-center gap-1 shrink-0 self-start md:self-end"
+            className="pill-control p-1 inline-grid grid-cols-2 w-full max-w-[320px] sm:w-auto sm:inline-flex items-center gap-1 shrink-0 self-center md:self-end"
           >
             {(
               [
@@ -192,7 +192,7 @@ export default function WholesaleSyncSection() {
                   ))}
                 </ol>
 
-                <div className="mt-6 sm:mt-7">
+                <div className="mt-6 sm:mt-7 justify-center md:justify-start flex">
                   <Link
                     href={activeContent.ctaHref}
                     className="btn-brand-pill min-h-[46px] ps-6 pe-5 text-[14px] font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"

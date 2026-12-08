@@ -875,7 +875,7 @@ export default function WalkthroughSection({
           </div>
 
           {/* RIGHT (lg) / FIRST (mobile): Editorial 3-Word Cadence + CTA */}
-          <div className="order-1 lg:order-3 text-left min-w-0">
+          <div className="order-1 lg:order-3 text-center lg:text-left min-w-0">
             <h2 className="type-display uppercase font-extrabold text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] leading-[0.94] tracking-[-0.045em] mb-5">
               <span className="block text-[var(--color-hero-dark-orange)]">
                 Share.
@@ -888,7 +888,7 @@ export default function WalkthroughSection({
               </span>
             </h2>
 
-            <p className="type-body-lg text-[var(--color-slate-ink)] max-w-[380px] mb-7">
+            <p className="type-body-lg text-[var(--color-slate-ink)] max-w-[380px] mx-auto lg:mx-0 mb-7">
               Stop flooding chats with product photos. Share one store link,
               get instant WhatsApp order alerts when buyers pay, and fulfill
               orders straight from your dashboard.

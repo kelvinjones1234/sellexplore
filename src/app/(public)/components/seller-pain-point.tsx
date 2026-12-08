@@ -43,7 +43,7 @@ export default function SellerPainPoint() {
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8 sm:gap-10 md:gap-12 px-3 sm:px-6 lg:px-8">
         <h2
           id="scale-heading"
-          className="type-display max-w-[920px] uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
+          className="type-display max-w-[920px] mx-auto md:mx-0 text-center md:text-left uppercase text-[clamp(1.75rem,1rem+3.5vw,3.75rem)] font-extrabold leading-[0.94] tracking-[-0.045em] text-[var(--color-hero-dark-orange)] text-balance"
         >
           Everything you need{" "}
           <span className="block text-[var(--color-terracotta-muted)]">

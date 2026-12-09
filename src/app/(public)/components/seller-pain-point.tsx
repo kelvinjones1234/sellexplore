@@ -199,7 +199,7 @@ export default function SellerPainPoint() {
               style={{ background: "var(--scale-scrim-obsidian)" }}
             />
 
-            <div className="absolute inset-x-5 sm:inset-x-6 top-[14%] sm:top-[16%] z-10 flex flex-col items-center gap-1.5 rounded-full bg-white/90 px-5 py-3.5 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.18)] text-[var(--color-hero-dark-orange)]">
+            <div className="absolute inset-x-5 sm:inset-x-6 top-[25%] sm:top-[35%] z-10 flex flex-col items-center gap-1.5 rounded-full bg-white/90 px-5 py-3.5 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.18)] text-[var(--color-hero-dark-orange)]">
               <span className="flex items-center gap-4 sm:gap-5">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-brand-primary)] text-white">
                   <TrendingUpIcon aria-hidden="true" className="h-5 w-5" />

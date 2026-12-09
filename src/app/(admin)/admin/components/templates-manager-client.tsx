@@ -67,7 +67,8 @@ function buildTemplatesUrl(
   const params = new URLSearchParams();
   if (tab === "categories") params.set("tab", "categories");
   if (query.q) params.set("q", query.q);
-  if (query.status && query.status !== "all") params.set("status", query.status);
+  if (query.status && query.status !== "all")
+    params.set("status", query.status);
   if (query.tier && query.tier !== "all") params.set("tier", query.tier);
   if (query.categoryId && query.categoryId !== "all") {
     params.set("categoryId", query.categoryId);
@@ -80,7 +81,8 @@ function buildTemplatesUrl(
 function buildTemplatesApiQuery(query: InitialTemplatesQuery): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
-  if (query.status && query.status !== "all") params.set("status", query.status);
+  if (query.status && query.status !== "all")
+    params.set("status", query.status);
   if (query.tier && query.tier !== "all") params.set("tier", query.tier);
   if (query.categoryId && query.categoryId !== "all") {
     params.set("categoryId", query.categoryId);
@@ -234,7 +236,9 @@ export default function TemplatesManagerClient({
       }
 
       showToast(
-        payload.template.isActive ? "Template activated" : "Template deactivated",
+        payload.template.isActive
+          ? "Template activated"
+          : "Template deactivated",
         `"${tpl.name}" is now ${payload.template.isActive ? "visible" : "hidden"} in the seller gallery.`,
         "success",
       );
@@ -292,9 +296,9 @@ export default function TemplatesManagerClient({
 
   const hasActiveFilters = Boolean(
     query.q ||
-      query.status !== "all" ||
-      query.tier !== "all" ||
-      query.categoryId !== "all",
+    query.status !== "all" ||
+    query.tier !== "all" ||
+    query.categoryId !== "all",
   );
 
   const summaryCards = [
@@ -359,7 +363,7 @@ export default function TemplatesManagerClient({
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="dash-page-title">Templates</h1>
+          <h1 className="dash-title truncate">Templates</h1>
           <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-0.5">
             Curate code-driven storefront bundles, categories, thumbnails, and
             Pro access tiers.
@@ -431,9 +435,7 @@ export default function TemplatesManagerClient({
               {card.label}
             </p>
             <p
-              className={`dash-metric mt-1 ${
-                card.active ? "!text-white" : ""
-              }`}
+              className={`dash-metric mt-1 ${card.active ? "!text-white" : ""}`}
             >
               {card.value}
             </p>
@@ -472,8 +474,8 @@ export default function TemplatesManagerClient({
                 </div>
                 <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
                   These code bundles are registered in{" "}
-                  <span className="font-mono">TEMPLATE_MANIFESTS</span> and ready
-                  to publish to sellers.
+                  <span className="font-mono">TEMPLATE_MANIFESTS</span> and
+                  ready to publish to sellers.
                 </p>
               </div>
             </div>
@@ -797,7 +799,9 @@ export default function TemplatesManagerClient({
                                       : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
                                   }`}
                                 >
-                                  {tpl.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                                  {tpl.engineVersion === 2
+                                    ? "OS 2.0"
+                                    : "Classic"}
                                 </span>
                                 <span
                                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
@@ -1074,7 +1078,9 @@ export default function TemplatesManagerClient({
           <div>
             {data.categories.length === 0 ? (
               <div className="py-14 px-4 text-center flex flex-col items-center justify-center">
-                <h2 className="dash-section-title">No template categories yet</h2>
+                <h2 className="dash-section-title">
+                  No template categories yet
+                </h2>
                 <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-1 max-w-sm">
                   Group your storefront templates by industry or style (e.g.
                   Fashion, Electronics, Beauty).

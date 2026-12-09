@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { MenuIcon, XIcon } from "@/src/components/icons";
+import { MenuIcon } from "@/src/components/icons";
 import type { AdminActor } from "@/src/lib/admin/auth";
 import AdminRoleBadge from "./admin-role-badge";
 import {
@@ -51,7 +51,7 @@ export default function AdminShell({ actor, children }: AdminShellProps) {
   }, [isMobileMenuOpen]);
 
   return (
-    <div className="dash-shell admin-dash flex h-screen overflow-hidden">
+    <div className="dash-shell admin-dash flex h-[100dvh] overflow-hidden">
       {/* Desktop Sidebar */}
       <div className="hidden md:flex w-[240px] shrink-0 bg-[var(--dash-surface)] border-r border-[var(--dash-border)]">
         <aside className="flex flex-col h-full w-full bg-[var(--dash-surface)]">
@@ -142,7 +142,6 @@ export default function AdminShell({ actor, children }: AdminShellProps) {
                       {actor.email}
                     </p>
                   </div>
-                  <AdminRoleBadge role={actor.role} />
                 </div>
 
                 <AdminNavContent

@@ -509,7 +509,7 @@ export default function SubscriptionsClient({
                               type="button"
                               onClick={(e) => handleOpenMenu(e, item)}
                               aria-label={`Actions for ${item.storeName}`}
-                              className="w-9 h-9 rounded-lg inline-flex items-center justify-center border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+                              className="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                             >
                               <MoreHorizontalIcon className="w-4 h-4" />
                             </button>

@@ -362,13 +362,35 @@ export default function WalkthroughSection({
                           9:41
                         </span>
                         <span className="flex items-center gap-[6px]">
-                          <svg width="18" height="12" viewBox="0 0 19 12" fill="#000000">
-                            <rect x="0" y="7.5" width="3.2" height="4.5" rx="1" />
-                            <rect x="5" y="5.5" width="3.2" height="6.5" rx="1" />
+                          <svg
+                            width="18"
+                            height="12"
+                            viewBox="0 0 19 12"
+                            fill="#000000"
+                          >
+                            <rect
+                              x="0"
+                              y="7.5"
+                              width="3.2"
+                              height="4.5"
+                              rx="1"
+                            />
+                            <rect
+                              x="5"
+                              y="5.5"
+                              width="3.2"
+                              height="6.5"
+                              rx="1"
+                            />
                             <rect x="10" y="3" width="3.2" height="9" rx="1" />
                             <rect x="15" y="0" width="3.2" height="12" rx="1" />
                           </svg>
-                          <svg width="16" height="12" viewBox="0 0 17 12.2" fill="#000000">
+                          <svg
+                            width="16"
+                            height="12"
+                            viewBox="0 0 17 12.2"
+                            fill="#000000"
+                          >
                             <path d="M8.5 2.5c2.3 0 4.5.9 6.1 2.4.1.1.3.1.4 0l1.2-1.2c.1-.1.1-.3 0-.4C14.2 1.3 11.4.1 8.5.1S2.8 1.3.8 3.3c-.1.1-.1.3 0 .4L2 4.9c.1.1.3.1.4 0 1.6-1.5 3.8-2.4 6.1-2.4Zm0 3.9c1.3 0 2.5.5 3.4 1.3.1.1.3.1.4 0l1.2-1.2c.1-.1.1-.3 0-.4-1.3-1.2-3.1-1.9-5-1.9s-3.7.7-5 1.9c-.1.1-.1.3 0 .4l1.2 1.2c.1.1.3.1.4 0 .9-.8 2.1-1.3 3.4-1.3Zm2.3 2.6c.1-.1.1-.3 0-.4-.6-.5-1.4-.8-2.3-.8s-1.7.3-2.3.8c-.1.1-.1.3 0 .4l2.1 2.1c.1.1.3.1.4 0L10.8 9Z" />
                           </svg>
                           <svg width="26" height="13" viewBox="0 0 27 13">
@@ -859,14 +881,6 @@ export default function WalkthroughSection({
                           </span>
                         </div>
 
-                        <p className="mt-[8px] flex items-center justify-center gap-[4px] text-center text-[10.5px] leading-[14px] text-[#54656F]">
-                          <LockIcon className="h-[10.5px] w-[10.5px] shrink-0" />
-                          <span>
-                            Instant WhatsApp order alerts · Powered by
-                            SellExplore
-                          </span>
-                        </p>
-
                         <span className="mx-auto mt-[10px] block h-[5px] w-[134px] rounded-full bg-[#111B21]/20" />
                       </div>
                     )}
@@ -885,15 +899,13 @@ export default function WalkthroughSection({
               <span className="block text-[var(--color-brand-primary)]">
                 Checkout.
               </span>
-              <span className="block text-[var(--dash-warning)]">
-                Settled.
-              </span>
+              <span className="block text-[var(--dash-warning)]">Settled.</span>
             </h2>
 
             <p className="type-body-lg text-[var(--color-slate-ink)] max-w-[380px] mx-auto lg:mx-0 mb-7">
-              Stop flooding chats with product photos. Share one store link,
-              get instant WhatsApp order alerts when buyers pay, and fulfill
-              orders straight from your dashboard.
+              Stop flooding chats with product photos. Share one store link, get
+              instant WhatsApp order alerts when buyers pay, and fulfill orders
+              straight from your dashboard.
             </p>
 
             <Link

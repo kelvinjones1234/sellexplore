@@ -30,11 +30,11 @@ export function AdminHealthStrip({
   return (
     <section
       aria-label="Ingestion and pixel health snapshot"
-      className="dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] p-3.5 sm:p-4 min-w-0"
+      className="dash-card shadow-none border border-[#ebebeb] bg-[var(--dash-surface)] overflow-hidden min-w-0"
     >
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 min-w-0">
         {/* 24h Ingestion */}
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-1 p-3.5 sm:p-4 border-r border-b border-[#ebebeb] lg:border-b-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <ZapIcon className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0" />
             <span className="dash-caption truncate">24h Events</span>
@@ -48,7 +48,7 @@ export function AdminHealthStrip({
         </div>
 
         {/* Store Tracking Adoption */}
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-1 p-3.5 sm:p-4 border-b border-[#ebebeb] lg:border-b-0 lg:border-r">
           <div className="flex items-center gap-1.5 min-w-0">
             <CheckCircle2Icon className="w-3.5 h-3.5 text-[var(--dash-success)] shrink-0" />
             <span className="dash-caption truncate">Tracking Active</span>
@@ -63,7 +63,7 @@ export function AdminHealthStrip({
         </div>
 
         {/* Pixel Adoption */}
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0 space-y-1.5 p-3.5 sm:p-4 border-r border-[#ebebeb] lg:border-r">
           <div className="flex items-center justify-between gap-1 min-w-0">
             <span className="dash-caption truncate">Ad Pixels</span>
             {health.pixels.misconfiguredPixelStoreCount > 0 && (
@@ -87,7 +87,7 @@ export function AdminHealthStrip({
         </div>
 
         {/* Platform Recoverable Unpaid Total */}
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 space-y-1 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 min-w-0">
             <BanknoteIcon className="w-3.5 h-3.5 text-[var(--dash-warning)] shrink-0" />
             <span className="dash-caption truncate">Unpaid Recoverable</span>

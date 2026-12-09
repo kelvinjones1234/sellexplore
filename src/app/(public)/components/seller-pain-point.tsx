@@ -58,7 +58,7 @@ export default function SellerPainPoint() {
             className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[420px] sm:min-h-[460px] lg:h-[580px] outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
           >
             <Image
-              src="/image1.jpg"
+              src="/images/lpimg2.webp"
               alt="Nigerian merchant managing her SellExplore storefront on her phone"
               fill
               sizes="(max-width: 1024px) 100vw, 33vw"
@@ -110,7 +110,7 @@ export default function SellerPainPoint() {
               className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[260px] lg:min-h-0 lg:flex-1 outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
             >
               <Image
-                src="/image3.jpg"
+                src="/images/lpimg1.webp"
                 alt="Merchant syncing live customer orders and stock on a tablet"
                 fill
                 sizes="(max-width: 1024px) 100vw, 33vw"
@@ -150,7 +150,7 @@ export default function SellerPainPoint() {
               className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[260px] lg:min-h-0 lg:flex-1 outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-espresso-scrim)]"
             >
               <Image
-                src="/image4.jpg"
+                src="/images/lpimg3.webp"
                 alt="Customer completing a seamless online card payment"
                 fill
                 sizes="(max-width: 1024px) 100vw, 33vw"
@@ -162,13 +162,7 @@ export default function SellerPainPoint() {
                 style={{ background: "var(--scale-scrim-warm)" }}
               />
 
-              <span className="absolute left-4 top-4 sm:left-5 sm:top-5 z-10 inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-2 text-[11px] font-medium tracking-[-0.01em] backdrop-blur-md text-[var(--color-hero-dark-orange)] shadow-[0_2px_10px_rgba(0,0,0,0.10)] tabular-nums">
-                <CheckCircle2Icon
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand-primary)]"
-                />
-                <span>₦148,500 · Auto-verified</span>
-              </span>
+             
 
               <div className="relative z-10 mt-auto flex flex-col gap-1.5 p-5 sm:p-7 text-white">
                 <span className="text-[11px] font-medium tracking-[0.08em] text-white/75 tabular-nums">
@@ -193,11 +187,11 @@ export default function SellerPainPoint() {
             className="group relative flex overflow-hidden rounded-[20px] md:rounded-[28px] min-h-[420px] sm:min-h-[460px] lg:h-[580px] outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--color-obsidian-scrim)]"
           >
             <Image
-              src="/image6.jpg"
+              src="/images/lpimg4.webp"
               alt="Business owner reviewing store performance and analytics"
               fill
               sizes="(max-width: 1024px) 100vw, 33vw"
-              className={`${CARD_IMAGE_TRANSITION} object-[58%_45%]`}
+              className={`${CARD_IMAGE_TRANSITION} object-[58%_90%]`}
             />
             <div
               aria-hidden="true"

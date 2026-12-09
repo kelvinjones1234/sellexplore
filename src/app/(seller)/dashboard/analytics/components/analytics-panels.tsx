@@ -194,7 +194,7 @@ export function LockedTrafficPanel() {
 
         <Link
           href={SUBSCRIPTION_HREF}
-          className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 self-start"
+          className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
         >
           <span>Upgrade to Grow</span>
           <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
@@ -636,7 +636,7 @@ export function ProductsPanel({
   locked: Set<AnalyticsFeatureKey>;
 }) {
   const [filter, setFilter] = useState<ProductFilter>("all");
-  const [sort, setSort] = useState<ProductSort>("revenue");
+  const [sort, setSort] = useState<ProductSort | "">("");
   const [showAllMobile, setShowAllMobile] = useState(false);
   const showFlags = !locked.has("opportunity_flags");
 
@@ -668,7 +668,8 @@ export function ProductsPanel({
         const bRank = b.opportunityFlag ? 1 : 0;
         if (bRank !== aRank) return bRank - aRank;
       }
-      return b[sort] - a[sort] || b.revenue - a.revenue || b.views - a.views;
+      const key: ProductSort = sort || "revenue";
+      return b[key] - a[key] || b.revenue - a.revenue || b.views - a.views;
     });
   }, [filter, items, showFlags, sort]);
 
@@ -693,7 +694,7 @@ export function ProductsPanel({
         <div
           role="group"
           aria-label="Filter products"
-          className="inline-flex items-center p-1 rounded-full bg-[var(--dash-surface-subtle)] border border-[#ebebeb] overflow-x-auto no-scrollbar max-w-full"
+          className="flex sm:inline-flex items-center p-1 rounded-full bg-[var(--dash-surface-subtle)] border border-[#ebebeb] overflow-x-auto no-scrollbar max-w-full w-full sm:w-auto"
         >
           {(
             [
@@ -732,19 +733,36 @@ export function ProductsPanel({
           })}
         </div>
 
-        <label className="flex items-center gap-2 shrink-0">
-          <span className="dash-caption">Sort</span>
+        <label className="relative flex w-full sm:w-auto shrink-0">
+          <span className="sr-only">Sort products</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as ProductSort)}
-            className="min-h-[44px] sm:min-h-[38px] rounded-full border border-[#d6d4d2] bg-[var(--dash-surface)] px-3 text-[16px] sm:text-[12px] text-[var(--dash-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] appearance-none rounded-full border border-[#d6d4d2] bg-[var(--dash-surface)] pl-4 pr-9 text-[16px] sm:text-[12px] text-[var(--dash-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
           >
+            <option value="" disabled>
+              Sort
+            </option>
             {PRODUCT_SORTS.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
               </option>
             ))}
           </select>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]"
+          >
+            <path
+              d="M6 9l6 6 6-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </label>
       </div>
 
@@ -841,7 +859,7 @@ export function ProductsPanel({
                         href={`/dashboard/product/${p.productId}`}
                         aria-label={`Edit ${p.name}`}
                         title={`Edit ${p.name}`}
-                        className="w-11 h-11 rounded-[10px] border border-[#d6d4d2] bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                        className="w-11 h-11 rounded-full bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                       >
                         <EditIcon className="w-4 h-4 shrink-0" />
                       </Link>

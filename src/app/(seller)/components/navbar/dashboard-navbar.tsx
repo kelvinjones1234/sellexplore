@@ -59,15 +59,15 @@ const DashboardNavbar = ({
     <>
       <header className="sticky top-0 z-30 h-14 px-3 sm:px-6 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] shrink-0 flex items-center justify-between gap-3">
         {/* Left: Mobile drawer button + contextual route title */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-6 min-w-0">
           <button
             type="button"
             onClick={toggleMobileMenu}
             aria-label="Open navigation menu"
             aria-expanded={isMobileMenuOpen}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 -ml-1.5 rounded-[10px] text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+            className="md:hidden inline-flex items-center justify-center -ml-1.5 text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
           >
-            <MenuIcon className="w-5 h-5" strokeWidth={1.6} />
+            <MenuIcon className="w-6 h-6" strokeWidth={2} />
           </button>
 
           <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] truncate">

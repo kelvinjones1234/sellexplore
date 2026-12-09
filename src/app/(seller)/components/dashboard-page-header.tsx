@@ -130,7 +130,7 @@ export default function DashboardPageHeader({
       </div>
 
       {actions && (
-        <div className="flex items-center gap-2 shrink-0">{actions}</div>
+        <div className="flex items-center justify-between gap-2 shrink-0">{actions}</div>
       )}
     </section>
   );

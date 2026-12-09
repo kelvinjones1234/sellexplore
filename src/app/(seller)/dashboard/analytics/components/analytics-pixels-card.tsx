@@ -112,7 +112,7 @@ export function MarketingPixelsCard({
 
         <Link
           href={SUBSCRIPTION_HREF}
-          className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
+          className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-[40px] px-4 inline-flex items-center justify-center gap-1.5 w-full sm:w-auto shrink-0"
         >
           <span>Upgrade to Grow</span>
           <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />

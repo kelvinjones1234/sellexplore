@@ -345,10 +345,6 @@ const CartPage: React.FC = () => {
                     onClick={() => openDetails(order)}
                     className="w-full flex items-center gap-3 px-3.5 py-3.5 text-left hover:bg-[var(--dash-surface-subtle)] active:scale-[0.99] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]"
                   >
-                    <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
-                      {customerName.charAt(0).toUpperCase()}
-                    </div>
-
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">

@@ -253,7 +253,10 @@ const CustomersPage: React.FC = () => {
     });
   }, [customers, activeSegment, searchTerm]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredCustomers.length / pageSize),
+  );
   const safePage = Math.min(currentPage, totalPages);
   const paginatedCustomers = filteredCustomers.slice(
     (safePage - 1) * pageSize,
@@ -442,9 +445,6 @@ const CustomersPage: React.FC = () => {
                     }}
                     className="flex items-center gap-3 flex-1 min-w-0 text-left rounded-[10px] active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
                   >
-                    <div className="w-10 h-10 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center text-[13px] font-semibold text-[var(--dash-ink-secondary)] shrink-0">
-                      {(customer.name || "?").charAt(0).toUpperCase()}
-                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[var(--dash-ink)] truncate">
                         {customer.name}

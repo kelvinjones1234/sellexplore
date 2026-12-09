@@ -72,9 +72,9 @@ export default function AnalyticsDashboardClient({
       {/* Sticky section quick-jump rail */}
       <nav
         aria-label="Analytics sections"
-        className="sticky top-14 md:top-0 z-20 -mx-3 px-3 sm:-mx-6 sm:px-6 py-2 bg-[var(--dash-canvas)] border-b border-[#ebebeb]"
+        className="sticky top-14 md:top-0 z-20 -mx-3 sm:-mx-6 py-2 bg-[var(--dash-canvas)] border-b border-[#ebebeb]"
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 sm:px-6">
           <a href="#summary-kpis" className={JUMP_LINK_CLASS}>
             <span>Summary</span>
           </a>

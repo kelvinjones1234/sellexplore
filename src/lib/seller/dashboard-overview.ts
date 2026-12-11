@@ -45,10 +45,17 @@ export interface SellerAttentionData {
   activeDeliveryAreas: number;
   maintenanceMode: boolean;
   suspendedAt: string | null;
-  bachsOnboardingStatus: string;
-  bachsChargesEnabled: boolean;
-  bachsPayoutsEnabled: boolean;
+  paystackPayoutStatus: PaystackPayoutStatus;
   totalActionableCount: number;
+}
+
+export type PaystackPayoutStatus = "not_connected" | "pending" | "active";
+
+function resolvePaystackPayoutStatus(
+  subaccount: { isActive: boolean; isVerified: boolean } | null | undefined,
+): PaystackPayoutStatus {
+  if (!subaccount) return "not_connected";
+  return subaccount.isActive && subaccount.isVerified ? "active" : "pending";
 }
 
 export interface RecentOrderItem {
@@ -93,9 +100,7 @@ export interface SellerDashboardData {
     plan: "FREE" | "GROW" | "PRO";
     planStatus: string;
     planExpiresAt: string | null;
-    bachsOnboardingStatus: string;
-    bachsChargesEnabled: boolean;
-    bachsPayoutsEnabled: boolean;
+    paystackPayoutStatus: PaystackPayoutStatus;
   };
   setup: {
     completedCount: number;
@@ -413,9 +418,7 @@ export async function getSellerDashboardData(params: {
     plan: true,
     planStatus: true,
     planExpiresAt: true,
-    bachsOnboardingStatus: true,
-    bachsChargesEnabled: true,
-    bachsPayoutsEnabled: true,
+    paystackSubaccount: { select: { isActive: true, isVerified: true } },
     socialLinks: true,
     setupProgress: {
       select: { email_verified: true, community_joined: true },
@@ -680,8 +683,10 @@ export async function getSellerDashboardData(params: {
   );
   const emailVerified = store.setupProgress?.email_verified ?? false;
   const productUploaded = catalogTotal >= 2;
-  const identityVerified =
-    store.bachsChargesEnabled && store.bachsOnboardingStatus === "active";
+  const paystackPayoutStatus = resolvePaystackPayoutStatus(
+    store.paystackSubaccount,
+  );
+  const identityVerified = paystackPayoutStatus === "active";
   const notificationEnabled = hasNotifications(user.notifications);
   const addedSocials = hasSocialLinks(store.socialLinks);
   const joinedCommunity = store.setupProgress?.community_joined ?? false;
@@ -705,7 +710,7 @@ export async function getSellerDashboardData(params: {
       href: "/dashboard/product/add-product",
     };
   } else if (!identityVerified) {
-    nextStep = { label: "Set up Payouts", href: "/dashboard/payment" };
+    nextStep = { label: "Set up Payouts", href: "/dashboard/payments" };
   } else if (!notificationEnabled) {
     nextStep = {
       label: "Enable Notifications",
@@ -729,16 +734,12 @@ export async function getSellerDashboardData(params: {
   }
 
   // Action center count
-  const bachsReady =
-    store.bachsOnboardingStatus === "active" &&
-    store.bachsChargesEnabled &&
-    store.bachsPayoutsEnabled;
 
   const actionableFlags = [
     pendingAllCount > 0,
     processingAllCount > 0,
     failedPayoutsCount > 0,
-    !bachsReady,
+    !identityVerified,
     outOfStockCount > 0,
     lowStockCount > 0,
     catalogAdminUnlisted > 0,
@@ -767,9 +768,7 @@ export async function getSellerDashboardData(params: {
       planExpiresAt: store.planExpiresAt
         ? store.planExpiresAt.toISOString()
         : null,
-      bachsOnboardingStatus: store.bachsOnboardingStatus,
-      bachsChargesEnabled: store.bachsChargesEnabled,
-      bachsPayoutsEnabled: store.bachsPayoutsEnabled,
+      paystackPayoutStatus,
     },
     setup: {
       completedCount,
@@ -818,9 +817,7 @@ export async function getSellerDashboardData(params: {
       activeDeliveryAreas,
       maintenanceMode: store.maintenanceMode,
       suspendedAt: store.suspendedAt ? store.suspendedAt.toISOString() : null,
-      bachsOnboardingStatus: store.bachsOnboardingStatus,
-      bachsChargesEnabled: store.bachsChargesEnabled,
-      bachsPayoutsEnabled: store.bachsPayoutsEnabled,
+      paystackPayoutStatus,
       totalActionableCount,
     },
     recentOrders: recentOrdersRaw.map((order) => ({

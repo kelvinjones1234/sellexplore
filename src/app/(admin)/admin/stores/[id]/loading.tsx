@@ -33,7 +33,7 @@ export default function AdminStoreDetailLoading() {
         ))}
       </section>
 
-      {/* Profile + Bachs cards */}
+      {/* Profile + payout cards */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="dash-card p-4 sm:p-5 space-y-3">
           <div className={`h-5 w-32 rounded ${pulse}`} />

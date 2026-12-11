@@ -45,7 +45,7 @@ const FAQS: FAQItem[] = [
     id: "what-is-sellexplore",
     question: "What is SellExplore?",
     answer:
-      "SellExplore gives you a ready-to-share online storefront with built-in Bachs checkout, order tracking, and invoicing—no coding needed.",
+      "SellExplore gives you a ready-to-share online storefront with built-in Paystack checkout, order tracking, and invoicing—no coding needed.",
   },
   {
     id: "cost",
@@ -92,8 +92,8 @@ const HOW_IT_WORKS_STEPS = [
     step: "03",
     title: "Collect payouts",
     description:
-      "Customers check out online and funds settle directly to your Bachs account.",
-    href: "/dashboard/payment",
+      "Customers check out online and funds settle directly to your bank account via Paystack.",
+    href: "/dashboard/payments",
     linkLabel: "Payment setup",
   },
 ];
@@ -229,10 +229,10 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
       id: "verify-identity",
       title: "Set up Payouts",
       description:
-        "Complete Bachs onboarding and link your Nigerian bank account to accept online payments",
+        "Link your Nigerian bank account to accept online payments",
       status: data.identity_verified ? "completed" : "pending",
       action: "Set up Payouts",
-      onClick: () => router.push("/dashboard/payment"),
+      onClick: () => router.push("/dashboard/payments"),
     },
     {
       id: "enable-notifications",
@@ -442,9 +442,9 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                   return (
                     <div
                       key={item.id}
-                      className="rounded-[10px] p-3 sm:p-3.5 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="rounded-[10px] p-3 sm:p-3.5 hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150 flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex flex-1 items-start gap-3 min-w-0">
                         <div className="w-7 h-7 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[var(--dash-ink-tertiary)] flex items-center justify-center text-[12px] font-medium tabular-nums shrink-0 mt-0.5">
                           {index + 1}
                         </div>
@@ -461,7 +461,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                           type="button"
                           onClick={item.onClick}
                           disabled={isJoining}
-                          className="dash-btn-secondary shadow-none h-8 px-3.5 text-[12.5px] inline-flex items-center justify-center gap-1.5 self-start sm:self-auto shrink-0 disabled:opacity-60"
+                          className="dash-btn-secondary shadow-none h-8 px-3.5 text-[12.5px] inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
                         >
                           {isJoining ? (
                             <span>Joining...</span>

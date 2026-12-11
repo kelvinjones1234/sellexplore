@@ -1,4 +1,5 @@
 import { prisma } from "@/src/lib/prisma";
+import { derivePayoutStatus } from "@/src/lib/admin/payout-status";
 import {
   queryAdminAuditLogs,
   type AdminAuditLogDTO,
@@ -78,7 +79,7 @@ export interface AttentionConnectedAccountItem {
   storeName: string;
   slug: string;
   contactEmail: string | null;
-  bachsAccountId: string | null;
+  payoutAccountCode: string | null;
   onboardingStatus: string;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
@@ -137,8 +138,8 @@ export interface RecentStoreSignupItem {
   suspendedAt: string | null;
   isVerified: boolean;
   adminFeatured: boolean;
-  bachsConnected: boolean;
-  bachsOnboardingStatus: string;
+  payoutConnected: boolean;
+  payoutStatus: string;
   createdAt: string;
 }
 
@@ -508,40 +509,26 @@ async function fetchAttention(): Promise<NeedsAttentionData> {
     failedOrDisputedPayments,
     failedPayouts,
   ] = await Promise.all([
-    prisma.store.groupBy({
-      by: ["bachsOnboardingStatus"],
-      where: { bachsAccountId: { not: null } },
-      _count: { _all: true },
+    prisma.storePaystackSubaccount.findMany({
+      select: { isActive: true, isVerified: true },
     }),
-    prisma.store.count({
-      where: { bachsAccountId: { not: null }, bachsChargesEnabled: false },
-    }),
-    prisma.store.count({
-      where: { bachsAccountId: { not: null }, bachsPayoutsEnabled: false },
-    }),
+    prisma.storePaystackSubaccount.count({ where: { isActive: false } }),
+    prisma.storePaystackSubaccount.count({ where: { isVerified: false } }),
     prisma.store.findMany({
       where: {
-        bachsAccountId: { not: null },
-        OR: [
-          {
-            bachsOnboardingStatus: {
-              in: ["restricted", "pending", "not_started"],
-            },
-          },
-          { bachsChargesEnabled: false },
-          { bachsPayoutsEnabled: false },
-        ],
+        paystackSubaccount: {
+          is: { OR: [{ isActive: false }, { isVerified: false }] },
+        },
       },
       select: {
         id: true,
         store_name: true,
         slug: true,
         contactEmail: true,
-        bachsAccountId: true,
-        bachsOnboardingStatus: true,
-        bachsChargesEnabled: true,
-        bachsPayoutsEnabled: true,
         updatedAt: true,
+        paystackSubaccount: {
+          select: { subaccountCode: true, isActive: true, isVerified: true },
+        },
       },
       orderBy: [{ updatedAt: "desc" }],
       take: 12,
@@ -587,12 +574,12 @@ async function fetchAttention(): Promise<NeedsAttentionData> {
   let notStarted = 0;
 
   for (const row of connectedStatusGroups) {
-    const count = row._count._all;
-    totalConnected += count;
-    if (row.bachsOnboardingStatus === "active") active += count;
-    else if (row.bachsOnboardingStatus === "pending") pending += count;
-    else if (row.bachsOnboardingStatus === "restricted") restricted += count;
-    else notStarted += count;
+    totalConnected += 1;
+    const status = derivePayoutStatus(row);
+    if (status === "active") active += 1;
+    else if (status === "pending") pending += 1;
+    else if (status === "restricted") restricted += 1;
+    else notStarted += 1;
   }
 
   const priorityRank = (status: string): number => {
@@ -605,8 +592,8 @@ async function fetchAttention(): Promise<NeedsAttentionData> {
   const sortedAttentionStores = [...attentionStores]
     .sort(
       (a, b) =>
-        priorityRank(a.bachsOnboardingStatus) -
-        priorityRank(b.bachsOnboardingStatus),
+        priorityRank(derivePayoutStatus(a.paystackSubaccount)) -
+        priorityRank(derivePayoutStatus(b.paystackSubaccount)),
     )
     .slice(0, 6);
 
@@ -633,10 +620,10 @@ async function fetchAttention(): Promise<NeedsAttentionData> {
         storeName: s.store_name,
         slug: s.slug,
         contactEmail: s.contactEmail,
-        bachsAccountId: s.bachsAccountId,
-        onboardingStatus: s.bachsOnboardingStatus,
-        chargesEnabled: s.bachsChargesEnabled,
-        payoutsEnabled: s.bachsPayoutsEnabled,
+        payoutAccountCode: s.paystackSubaccount?.subaccountCode ?? null,
+        onboardingStatus: derivePayoutStatus(s.paystackSubaccount),
+        chargesEnabled: s.paystackSubaccount?.isActive ?? false,
+        payoutsEnabled: s.paystackSubaccount?.isVerified ?? false,
         updatedAt: s.updatedAt.toISOString(),
       })),
     },
@@ -680,8 +667,9 @@ async function fetchRecentStores(): Promise<RecentStoreSignupItem[]> {
       suspendedAt: true,
       isVerified: true,
       adminFeatured: true,
-      bachsAccountId: true,
-      bachsOnboardingStatus: true,
+      paystackSubaccount: {
+        select: { subaccountCode: true, isActive: true, isVerified: true },
+      },
       createdAt: true,
       owner: {
         select: {
@@ -702,8 +690,8 @@ async function fetchRecentStores(): Promise<RecentStoreSignupItem[]> {
     suspendedAt: s.suspendedAt ? s.suspendedAt.toISOString() : null,
     isVerified: s.isVerified,
     adminFeatured: s.adminFeatured,
-    bachsConnected: Boolean(s.bachsAccountId),
-    bachsOnboardingStatus: s.bachsOnboardingStatus,
+    payoutConnected: Boolean(s.paystackSubaccount),
+    payoutStatus: derivePayoutStatus(s.paystackSubaccount),
     createdAt: s.createdAt.toISOString(),
   }));
 }

@@ -13,30 +13,18 @@ interface StoreActionCenterProps {
   data: SellerAttentionData;
 }
 
-function getBachsBadge(data: SellerAttentionData): {
+function getPayoutBadge(data: SellerAttentionData): {
   label: string;
   classes: string;
   summary: string;
 } {
-  const status = data.bachsOnboardingStatus.toLowerCase();
-  if (
-    status === "active" &&
-    data.bachsChargesEnabled &&
-    data.bachsPayoutsEnabled
-  ) {
+  const status = data.paystackPayoutStatus;
+  if (status === "active") {
     return {
       label: "Active",
       classes:
         "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
-      summary: "Online checkout and bank payouts enabled",
-    };
-  }
-  if (status === "restricted") {
-    return {
-      label: "Restricted",
-      classes:
-        "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
-      summary: "Action required to restore payouts",
+      summary: "Online checkout and bank settlements enabled",
     };
   }
   if (status === "pending") {
@@ -44,14 +32,14 @@ function getBachsBadge(data: SellerAttentionData): {
       label: "Pending",
       classes:
         "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-transparent",
-      summary: "Verification in progress — check payout status",
+      summary: "Bank account verification in progress",
     };
   }
   return {
     label: "Not connected",
     classes:
       "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]",
-    summary: "Connect your bank account to accept card & transfer payments",
+    summary: "Add your bank account to accept card & transfer payments",
   };
 }
 
@@ -59,7 +47,7 @@ function getBachsBadge(data: SellerAttentionData): {
  * Operational action queue for the seller dashboard.
  */
 export default function StoreActionCenter({ data }: StoreActionCenterProps) {
-  const bachs = getBachsBadge(data);
+  const payout = getPayoutBadge(data);
 
   const queueItems: Array<{
     key: string;
@@ -94,7 +82,7 @@ export default function StoreActionCenter({ data }: StoreActionCenterProps) {
       key: "failed-payouts",
       title: `${data.failedPayouts} failed ${data.failedPayouts === 1 ? "payout" : "payouts"}`,
       description: "Check destination bank details and retry",
-      href: "/dashboard/payment",
+      href: "/dashboard/payments",
       tone: "danger",
     });
   }
@@ -172,9 +160,9 @@ export default function StoreActionCenter({ data }: StoreActionCenterProps) {
         </p>
       </div>
 
-      {/* Bachs Connect Payouts Strip */}
+      {/* Paystack Payouts Strip */}
       <Link
-        href="/dashboard/payment"
+        href="/dashboard/payments"
         className="p-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-between gap-3 hover:bg-[var(--dash-surface-inset)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -184,16 +172,16 @@ export default function StoreActionCenter({ data }: StoreActionCenterProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
-                Bachs Payouts
+                Payouts (Paystack)
               </p>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${bachs.classes}`}
+                className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium border ${payout.classes}`}
               >
-                {bachs.label}
+                {payout.label}
               </span>
             </div>
             <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] truncate mt-0.5">
-              {bachs.summary}
+              {payout.summary}
             </p>
           </div>
         </div>

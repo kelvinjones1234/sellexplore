@@ -88,9 +88,9 @@ const SETTINGS_OPTIONS: SettingOption[] = [
     illustration: "/illustrations/payment.svg",
     title: "Payouts & Earnings",
     description:
-      "Manage your Bachs Connect account, linked Nigerian banks, and direct payouts.",
+      "Manage your payout bank account and Paystack settlements.",
     action: "Payout settings",
-    link: "/dashboard/payment",
+    link: "/dashboard/payments",
   },
   {
     illustration: "/illustrations/location.svg",

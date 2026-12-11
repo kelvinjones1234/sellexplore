@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/src/lib/auth";
 import {
@@ -9,21 +8,21 @@ import {
   ADMIN_AUDIT_TARGETS,
   logAdminAction,
 } from "@/src/lib/admin/audit";
+import { syncSubaccountVerificationStatus } from "@/src/lib/payments/paystack/subaccounts.service";
 import {
-  deriveBachsAccountState,
-  getConnectedAccount,
-} from "@/src/lib/bachs/client";
-import type { BachsCapabilitiesMap } from "@/src/lib/bachs/bachs.types";
+  adminPayoutSubaccountSelect,
+  derivePayoutStatus,
+} from "@/src/lib/admin/payout-status";
 
 export interface ConnectedStoreAccountDTO {
   storeId: string;
   storeName: string;
   slug: string;
   contactEmail: string | null;
-  bachsAccountId: string | null;
-  bachsOnboardingStatus: string;
-  bachsChargesEnabled: boolean;
-  bachsPayoutsEnabled: boolean;
+  payoutAccountCode: string | null;
+  payoutStatus: string;
+  payoutActive: boolean;
+  payoutVerified: boolean;
   updatedAt: string;
 }
 
@@ -33,16 +32,13 @@ export async function getConnectedStoresAction(): Promise<
   await requireAdmin(["SUPER_ADMIN", "MODERATOR"]);
 
   const stores = await prisma.store.findMany({
-    where: { bachsAccountId: { not: null } },
+    where: { paystackSubaccount: { isNot: null } },
     select: {
       id: true,
       store_name: true,
       slug: true,
       contactEmail: true,
-      bachsAccountId: true,
-      bachsOnboardingStatus: true,
-      bachsChargesEnabled: true,
-      bachsPayoutsEnabled: true,
+      paystackSubaccount: adminPayoutSubaccountSelect,
       updatedAt: true,
     },
     orderBy: { updatedAt: "desc" },
@@ -53,14 +49,15 @@ export async function getConnectedStoresAction(): Promise<
     storeName: s.store_name,
     slug: s.slug,
     contactEmail: s.contactEmail,
-    bachsAccountId: s.bachsAccountId,
-    bachsOnboardingStatus: s.bachsOnboardingStatus,
-    bachsChargesEnabled: s.bachsChargesEnabled,
-    bachsPayoutsEnabled: s.bachsPayoutsEnabled,
+    payoutAccountCode: s.paystackSubaccount?.subaccountCode ?? null,
+    payoutStatus: derivePayoutStatus(s.paystackSubaccount),
+    payoutActive: s.paystackSubaccount?.isActive ?? false,
+    payoutVerified: s.paystackSubaccount?.isVerified ?? false,
     updatedAt: s.updatedAt.toISOString(),
   }));
 }
 
+/** Re-syncs a store's Paystack subaccount verification state (admin only). */
 export async function syncConnectedStoreAction(storeId: string): Promise<void> {
   const actor = await requireAdmin(["SUPER_ADMIN"]);
 
@@ -69,53 +66,24 @@ export async function syncConnectedStoreAction(storeId: string): Promise<void> {
     select: {
       id: true,
       store_name: true,
-      bachsAccountId: true,
-      bachsCapabilities: true,
-      bachsOnboardingStatus: true,
-      bachsChargesEnabled: true,
-      bachsPayoutsEnabled: true,
+      paystackSubaccount: adminPayoutSubaccountSelect,
     },
   });
-  if (!store?.bachsAccountId) return;
+  if (!store?.paystackSubaccount) return;
 
-  const remote = await getConnectedAccount(store.bachsAccountId);
-  const existingCaps =
-    store.bachsCapabilities &&
-    typeof store.bachsCapabilities === "object" &&
-    !Array.isArray(store.bachsCapabilities)
-      ? (store.bachsCapabilities as BachsCapabilitiesMap)
-      : undefined;
-
-  const derived = deriveBachsAccountState(remote, existingCaps);
-
-  await prisma.store.update({
-    where: { id: store.id },
-    data: {
-      bachsCapabilities: derived.capabilities as Prisma.InputJsonValue,
-      bachsChargesEnabled: derived.chargesEnabled,
-      bachsPayoutsEnabled: derived.payoutsEnabled,
-      bachsOnboardingStatus: derived.onboardingStatus,
-    },
-  });
+  const before = store.paystackSubaccount;
+  const after = await syncSubaccountVerificationStatus(store.id);
 
   await logAdminAction({
     actorId: actor.id,
-    action: ADMIN_AUDIT_ACTIONS.BACHS_ACCOUNT_SYNCED,
+    action: ADMIN_AUDIT_ACTIONS.PAYSTACK_SUBACCOUNT_SYNCED,
     targetType: ADMIN_AUDIT_TARGETS.STORE,
     targetId: store.id,
     metadata: {
       storeName: store.store_name,
-      bachsAccountId: store.bachsAccountId,
-      before: {
-        onboardingStatus: store.bachsOnboardingStatus,
-        chargesEnabled: store.bachsChargesEnabled,
-        payoutsEnabled: store.bachsPayoutsEnabled,
-      },
-      after: {
-        onboardingStatus: derived.onboardingStatus,
-        chargesEnabled: derived.chargesEnabled,
-        payoutsEnabled: derived.payoutsEnabled,
-      },
+      subaccountCode: before.subaccountCode,
+      before: { isActive: before.isActive, isVerified: before.isVerified },
+      after: { isActive: after.isActive, isVerified: after.isVerified },
     },
   });
 

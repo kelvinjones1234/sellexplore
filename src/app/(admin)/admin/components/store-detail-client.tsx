@@ -21,7 +21,7 @@ import SuspendStoreModal from "./suspend-store-modal";
 interface StoreDetailClientProps {
   store: AdminStoreDetailDTO;
   canVerify: boolean;
-  canSyncBachs: boolean;
+  canSyncPayouts: boolean;
 }
 
 function formatDateTime(iso: string): string {
@@ -40,7 +40,7 @@ function formatDateTime(iso: string): string {
 export default function StoreDetailClient({
   store,
   canVerify,
-  canSyncBachs,
+  canSyncPayouts,
 }: StoreDetailClientProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -141,20 +141,20 @@ export default function StoreDetailClient({
     }
   };
 
-  const handleSyncBachs = () => {
+  const handleSyncPayouts = () => {
     startSyncTransition(async () => {
       try {
         await syncConnectedStoreAction(store.id);
         showToast(
           "Account synced",
-          `Updated Bachs capability status for ${store.storeName}.`,
+          `Updated Paystack subaccount status for ${store.storeName}.`,
           "success",
         );
         router.refresh();
       } catch (err) {
         showToast(
           "Sync failed",
-          err instanceof Error ? err.message : "Unable to sync Bachs account.",
+          err instanceof Error ? err.message : "Unable to sync Paystack subaccount.",
           "error",
         );
       }
@@ -372,13 +372,13 @@ export default function StoreDetailClient({
         <div className="dash-card p-4 sm:p-5 space-y-3 flex flex-col justify-between">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="dash-section-title">Bachs Connected Account</h2>
+              <h2 className="dash-section-title">Paystack Payout Account</h2>
 
-              {canSyncBachs && store.bachsAccountId && (
+              {canSyncPayouts && store.payoutAccountCode && (
                 <button
                   type="button"
                   disabled={isSyncPending}
-                  onClick={handleSyncBachs}
+                  onClick={handleSyncPayouts}
                   className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3 text-[12px] disabled:opacity-60"
                 >
                   <RefreshCwIcon
@@ -387,47 +387,47 @@ export default function StoreDetailClient({
                     }`}
                     strokeWidth={1.75}
                   />
-                  <span>{isSyncPending ? "Syncing..." : "Sync from Bachs"}</span>
+                  <span>{isSyncPending ? "Syncing..." : "Sync from Paystack"}</span>
                 </button>
               )}
             </div>
 
-            {!store.bachsAccountId ? (
+            {!store.payoutAccountCode ? (
               <p className="dash-body-sm">
-                This store has not initiated Bachs Connect onboarding yet.
+                This store has not added a bank account for Paystack payouts yet.
               </p>
             ) : (
               <div className="space-y-3">
                 <div>
                   <p className="dash-overline">Account ID</p>
                   <p className="mt-1 font-mono text-[12.5px] text-[var(--dash-ink)] break-all">
-                    {store.bachsAccountId}
+                    {store.payoutAccountCode}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border border-[var(--dash-border-strong)]">
-                    Status: {store.bachsOnboardingStatus.replaceAll("_", " ")}
+                    Status: {store.payoutStatus.replaceAll("_", " ")}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                      store.bachsChargesEnabled
+                      store.payoutActive
                         ? "bg-[var(--dash-success)] text-white border-transparent"
                         : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
                     }`}
                   >
-                    {store.bachsChargesEnabled
+                    {store.payoutActive
                       ? "Charges enabled"
                       : "Charges off"}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                      store.bachsPayoutsEnabled
+                      store.payoutVerified
                         ? "bg-[var(--dash-success)] text-white border-transparent"
                         : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]"
                     }`}
                   >
-                    {store.bachsPayoutsEnabled
+                    {store.payoutVerified
                       ? "Payouts enabled"
                       : "Payouts off"}
                   </span>

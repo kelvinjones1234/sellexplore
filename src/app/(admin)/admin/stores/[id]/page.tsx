@@ -22,7 +22,7 @@ export default async function AdminStoreDetailPage({
     <StoreDetailClient
       store={store}
       canVerify={actor.role === "SUPER_ADMIN"}
-      canSyncBachs={actor.role === "SUPER_ADMIN"}
+      canSyncPayouts={actor.role === "SUPER_ADMIN"}
     />
   );
 }

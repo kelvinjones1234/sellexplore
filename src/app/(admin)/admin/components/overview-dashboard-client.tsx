@@ -23,7 +23,7 @@ import NeedsAttentionPanel from "./needs-attention-panel";
 
 interface OverviewDashboardClientProps {
   initialData: AdminOverviewData;
-  canSyncBachs: boolean;
+  canSyncPayouts: boolean;
 }
 
 const RANGE_OPTIONS: Array<{ value: OverviewRange; label: string; long: string }> =
@@ -130,7 +130,7 @@ function WidgetErrorCard({
 
 export default function OverviewDashboardClient({
   initialData,
-  canSyncBachs,
+  canSyncPayouts,
 }: OverviewDashboardClientProps) {
   const router = useRouter();
   const [data, setData] = useState<AdminOverviewData>(initialData);
@@ -437,7 +437,7 @@ export default function OverviewDashboardClient({
           {data.attention.ok ? (
             <NeedsAttentionPanel
               data={data.attention.data}
-              canSyncBachs={canSyncBachs}
+              canSyncPayouts={canSyncPayouts}
               onSynced={() => void loadOverview(range, false)}
             />
           ) : (

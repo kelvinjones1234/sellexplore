@@ -16,7 +16,7 @@ import { getStoreUrl } from "@/src/lib/site";
 
 interface NeedsAttentionPanelProps {
   data: NeedsAttentionData;
-  canSyncBachs: boolean;
+  canSyncPayouts: boolean;
   onSynced?: () => void;
 }
 
@@ -29,7 +29,7 @@ function statusPillClasses(status: string): string {
 
 export default function NeedsAttentionPanel({
   data,
-  canSyncBachs,
+  canSyncPayouts,
   onSynced,
 }: NeedsAttentionPanelProps) {
   const { showToast } = useToast();
@@ -43,7 +43,7 @@ export default function NeedsAttentionPanel({
         await syncConnectedStoreAction(storeId);
         showToast(
           "Account synced",
-          `Refreshed Bachs capability status for ${storeName}.`,
+          `Refreshed Paystack subaccount status for ${storeName}.`,
           "success",
         );
         onSynced?.();
@@ -52,7 +52,7 @@ export default function NeedsAttentionPanel({
           "Sync failed",
           error instanceof Error
             ? error.message
-            : "Unable to sync store from Bachs.",
+            : "Unable to sync store from Paystack.",
           "error",
         );
       } finally {
@@ -109,7 +109,7 @@ export default function NeedsAttentionPanel({
           </div>
           <div className="min-w-0">
             <p className="text-[12.5px] font-medium text-[var(--dash-ink)] truncate">
-              Bachs Connect Health
+              Paystack Payout Health
             </p>
             <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] tabular-nums truncate">
               {connectedAccounts.active} active of{" "}
@@ -141,7 +141,7 @@ export default function NeedsAttentionPanel({
           />
           <p className="dash-item-title">Everything looks healthy</p>
           <p className="dash-body-sm mt-1">
-            No restricted Bachs accounts, maintenance stores, or failed payouts
+            No restricted payout accounts, maintenance stores, or failed payouts
             need review.
           </p>
         </div>
@@ -235,7 +235,7 @@ export default function NeedsAttentionPanel({
                   </p>
                 </div>
 
-                {canSyncBachs ? (
+                {canSyncPayouts ? (
                   <button
                     type="button"
                     disabled={syncingThis}

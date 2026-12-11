@@ -400,9 +400,9 @@ export default function UserDetailClient({
                   </span>
 
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]">
-                    Bachs:{" "}
-                    {user.store.bachsAccountId
-                      ? user.store.bachsOnboardingStatus.replaceAll("_", " ")
+                    Payouts:{" "}
+                    {user.store.payoutAccountCode
+                      ? user.store.payoutStatus.replaceAll("_", " ")
                       : "Not connected"}
                   </span>
                 </div>

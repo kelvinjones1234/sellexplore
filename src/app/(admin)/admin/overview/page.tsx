@@ -30,7 +30,7 @@ export default async function AdminOverviewPage({
   return (
     <OverviewDashboardClient
       initialData={initialData}
-      canSyncBachs={actor.role === "SUPER_ADMIN"}
+      canSyncPayouts={actor.role === "SUPER_ADMIN"}
     />
   );
 }

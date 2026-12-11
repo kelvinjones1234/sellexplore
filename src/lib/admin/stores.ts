@@ -1,4 +1,8 @@
 import { Prisma, StorePlan } from "@prisma/client";
+import {
+  adminPayoutSubaccountSelect,
+  derivePayoutStatus,
+} from "@/src/lib/admin/payout-status";
 import { prisma } from "@/src/lib/prisma";
 import type { AdminAuditLogDTO } from "@/src/lib/admin/audit";
 import type { UserRole } from "@/src/lib/auth/roles";
@@ -53,10 +57,10 @@ export interface AdminStoreListItem {
   isWholesaleSource: boolean;
   productsCount: number;
   ordersCount: number;
-  bachsAccountId: string | null;
-  bachsOnboardingStatus: string;
-  bachsChargesEnabled: boolean;
-  bachsPayoutsEnabled: boolean;
+  payoutAccountCode: string | null;
+  payoutStatus: string;
+  payoutActive: boolean;
+  payoutVerified: boolean;
   owner: {
     id: string;
     name: string;
@@ -212,10 +216,7 @@ export async function queryAdminStores(
         adminFeatured: true,
         isApprovedWholesaler: true,
         isWholesaleSource: true,
-        bachsAccountId: true,
-        bachsOnboardingStatus: true,
-        bachsChargesEnabled: true,
-        bachsPayoutsEnabled: true,
+        paystackSubaccount: adminPayoutSubaccountSelect,
         createdAt: true,
         owner: {
           select: {
@@ -256,10 +257,10 @@ export async function queryAdminStores(
       isWholesaleSource: row.isWholesaleSource,
       productsCount: row._count.products,
       ordersCount: row._count.orders,
-      bachsAccountId: row.bachsAccountId,
-      bachsOnboardingStatus: row.bachsOnboardingStatus,
-      bachsChargesEnabled: row.bachsChargesEnabled,
-      bachsPayoutsEnabled: row.bachsPayoutsEnabled,
+      payoutAccountCode: row.paystackSubaccount?.subaccountCode ?? null,
+      payoutStatus: derivePayoutStatus(row.paystackSubaccount),
+      payoutActive: row.paystackSubaccount?.isActive ?? false,
+      payoutVerified: row.paystackSubaccount?.isVerified ?? false,
       owner: row.owner,
       createdAt: row.createdAt.toISOString(),
     })),
@@ -306,10 +307,7 @@ export async function getAdminStoreDetail(
         adminFeatured: true,
         isApprovedWholesaler: true,
         isWholesaleSource: true,
-        bachsAccountId: true,
-        bachsOnboardingStatus: true,
-        bachsChargesEnabled: true,
-        bachsPayoutsEnabled: true,
+        paystackSubaccount: adminPayoutSubaccountSelect,
         createdAt: true,
         updatedAt: true,
         niche: {
@@ -388,10 +386,10 @@ export async function getAdminStoreDetail(
     ordersCount: store._count.orders,
     customersCount: store._count.customers,
     categoriesCount: store._count.categories,
-    bachsAccountId: store.bachsAccountId,
-    bachsOnboardingStatus: store.bachsOnboardingStatus,
-    bachsChargesEnabled: store.bachsChargesEnabled,
-    bachsPayoutsEnabled: store.bachsPayoutsEnabled,
+    payoutAccountCode: store.paystackSubaccount?.subaccountCode ?? null,
+    payoutStatus: derivePayoutStatus(store.paystackSubaccount),
+    payoutActive: store.paystackSubaccount?.isActive ?? false,
+    payoutVerified: store.paystackSubaccount?.isVerified ?? false,
     niche: store.niche,
     owner: store.owner,
     createdAt: store.createdAt.toISOString(),

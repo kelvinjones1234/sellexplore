@@ -1,4 +1,8 @@
 import { Prisma, Role, StorePlan } from "@prisma/client";
+import {
+  adminPayoutSubaccountSelect,
+  derivePayoutStatus,
+} from "@/src/lib/admin/payout-status";
 import { prisma } from "@/src/lib/prisma";
 import type { AdminAuditLogDTO } from "@/src/lib/admin/audit";
 import {
@@ -80,8 +84,8 @@ export interface QueryAdminUsersResult {
 export interface AdminUserDetailStore extends AdminUserStoreSummary {
   location: string;
   nicheName: string;
-  bachsAccountId: string | null;
-  bachsOnboardingStatus: string;
+  payoutAccountCode: string | null;
+  payoutStatus: string;
   customersCount: number;
   createdAt: string;
 }
@@ -367,8 +371,7 @@ export async function getAdminUserDetail(
             maintenanceMode: true,
             suspendedAt: true,
             isVerified: true,
-            bachsAccountId: true,
-            bachsOnboardingStatus: true,
+            paystackSubaccount: adminPayoutSubaccountSelect,
             createdAt: true,
             niche: {
               select: { name: true },
@@ -437,8 +440,9 @@ export async function getAdminUserDetail(
           customersCount: user.store._count.customers,
           location: user.store.location,
           nicheName: user.store.niche.name,
-          bachsAccountId: user.store.bachsAccountId,
-          bachsOnboardingStatus: user.store.bachsOnboardingStatus,
+          payoutAccountCode:
+            user.store.paystackSubaccount?.subaccountCode ?? null,
+          payoutStatus: derivePayoutStatus(user.store.paystackSubaccount),
           createdAt: user.store.createdAt.toISOString(),
         }
       : null,

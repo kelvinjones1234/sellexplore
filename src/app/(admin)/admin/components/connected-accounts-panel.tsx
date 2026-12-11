@@ -39,7 +39,7 @@ function SyncStoreButton({
         await syncConnectedStoreAction(storeId);
         showToast(
           "Account synced",
-          `Updated Bachs capability status for ${storeName}.`,
+          `Updated Paystack subaccount status for ${storeName}.`,
           "success",
         );
       } catch (error) {
@@ -47,7 +47,7 @@ function SyncStoreButton({
           "Sync failed",
           error instanceof Error
             ? error.message
-            : "Unable to sync store from Bachs.",
+            : "Unable to sync store from Paystack.",
           "error",
         );
       }
@@ -65,7 +65,7 @@ function SyncStoreButton({
         className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`}
         strokeWidth={1.75}
       />
-      <span>{isPending ? "Syncing..." : "Sync from Bachs"}</span>
+      <span>{isPending ? "Syncing..." : "Sync from Paystack"}</span>
     </button>
   );
 }
@@ -82,7 +82,7 @@ export default function ConnectedAccountsPanel({
         </div>
         <p className="dash-item-title">No connected payment accounts</p>
         <p className="dash-body-sm mt-1">
-          Stores that connect Bachs Connect onboarding will appear here.
+          Stores with a Paystack payout subaccount will appear here.
         </p>
       </div>
     );
@@ -106,10 +106,10 @@ export default function ConnectedAccountsPanel({
 
               <p className="dash-body-sm mt-0.5 truncate">
                 {store.contactEmail || "No contact email"}
-                {store.bachsAccountId ? (
+                {store.payoutAccountCode ? (
                   <span className="font-mono text-[11.5px] text-[var(--dash-ink-tertiary)]">
                     {" "}
-                    · {store.bachsAccountId}
+                    · {store.payoutAccountCode}
                   </span>
                 ) : null}
               </p>
@@ -117,30 +117,30 @@ export default function ConnectedAccountsPanel({
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize ${getStatusPillStyle(
-                    store.bachsOnboardingStatus,
+                    store.payoutStatus,
                   )}`}
                 >
-                  {store.bachsOnboardingStatus.replaceAll("_", " ")}
+                  {store.payoutStatus.replaceAll("_", " ")}
                 </span>
 
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                    store.bachsChargesEnabled
+                    store.payoutActive
                       ? "bg-[var(--dash-success)] text-white border-transparent"
                       : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-transparent"
                   }`}
                 >
-                  {store.bachsChargesEnabled ? "Charges enabled" : "Charges off"}
+                  {store.payoutActive ? "Charges enabled" : "Charges off"}
                 </span>
 
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                    store.bachsPayoutsEnabled
+                    store.payoutVerified
                       ? "bg-[var(--dash-success)] text-white border-transparent"
                       : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-tertiary)] border-transparent"
                   }`}
                 >
-                  {store.bachsPayoutsEnabled ? "Payouts enabled" : "Payouts off"}
+                  {store.payoutVerified ? "Payouts enabled" : "Payouts off"}
                 </span>
               </div>
             </div>

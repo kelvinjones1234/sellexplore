@@ -96,31 +96,31 @@ function getStatusBadge(status: ComputedStoreStatus): {
   };
 }
 
-function getBachsStatusBadge(store: AdminStoreListItem): {
+function getPayoutStatusBadge(store: AdminStoreListItem): {
   label: string;
   classes: string;
 } {
-  if (!store.bachsAccountId) {
+  if (!store.payoutAccountCode) {
     return {
       label: "Not connected",
       classes:
         "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)]",
     };
   }
-  if (store.bachsOnboardingStatus === "active") {
+  if (store.payoutStatus === "active") {
     return {
       label: "Active",
       classes: "bg-[var(--dash-success)] text-white border-transparent",
     };
   }
-  if (store.bachsOnboardingStatus === "restricted") {
+  if (store.payoutStatus === "restricted") {
     return {
       label: "Restricted",
       classes: "bg-[var(--dash-danger)] text-white border-transparent",
     };
   }
   return {
-    label: store.bachsOnboardingStatus.replaceAll("_", " "),
+    label: store.payoutStatus.replaceAll("_", " "),
     classes: "bg-[var(--dash-warning)] text-white border-transparent",
   };
 }
@@ -562,7 +562,7 @@ export default function StoresDirectoryClient({
                 <tbody className="divide-y divide-[var(--dash-border)]">
                   {data.items.map((store) => {
                     const statusBadge = getStatusBadge(store.status);
-                    const bachsBadge = getBachsStatusBadge(store);
+                    const payoutBadge = getPayoutStatusBadge(store);
                     const isBusy = pendingActionId === store.id;
 
                     return (
@@ -643,9 +643,9 @@ export default function StoresDirectoryClient({
 
                         <td className="px-4 py-3 align-top whitespace-nowrap">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize border ${bachsBadge.classes}`}
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize border ${payoutBadge.classes}`}
                           >
-                            {bachsBadge.label}
+                            {payoutBadge.label}
                           </span>
                         </td>
 
@@ -684,7 +684,7 @@ export default function StoresDirectoryClient({
           <div className="lg:hidden space-y-2.5">
             {data.items.map((store) => {
               const statusBadge = getStatusBadge(store.status);
-              const bachsBadge = getBachsStatusBadge(store);
+              const payoutBadge = getPayoutStatusBadge(store);
               const isBusy = pendingActionId === store.id;
 
               return (
@@ -748,9 +748,9 @@ export default function StoresDirectoryClient({
                       <span>{store.productsCount} products</span>
                       <span>·</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium capitalize border ${bachsBadge.classes}`}
+                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium capitalize border ${payoutBadge.classes}`}
                       >
-                        Bachs: {bachsBadge.label}
+                        Payouts: {payoutBadge.label}
                       </span>
                     </div>
                   </div>

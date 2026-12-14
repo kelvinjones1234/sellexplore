@@ -301,7 +301,7 @@ export function GeneralSettingsTab({
             <p className="dash-overline">Visitor banner preview</p>
             <p className="text-[13px] text-[var(--dash-ink-secondary)]">
               <span className="font-semibold text-[var(--dash-ink)]">
-                {form.platformName.trim() || "SellExplore"}:
+                {form.platformName.trim() || "Riff"}:
               </span>{" "}
               {previewNotice}
             </p>

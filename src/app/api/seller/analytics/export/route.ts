@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   const csv = buildProductsCsv(result.data.products.items);
   const { range } = result.data;
   const dateStamp = range.to.slice(0, 10).replace(/[^0-9-]/g, "");
-  const filename = `sellexplore-products-${range.effective}-${dateStamp}.csv`;
+  const filename = `riffcommerce-products-${range.effective}-${dateStamp}.csv`;
 
   return new Response(csv, {
     status: 200,

@@ -1,11 +1,11 @@
-# SellExplore — Design System & Style Reference
-> Floating shopping constellation on white marble, anchored by SellExplore Orange and native-feeling mobile density
+# Riff — Design System & Style Reference
+> Floating shopping constellation on white marble, anchored by Riff Orange and native-feeling mobile density
 
 **Theme:** light (light-mode only)
 
 Source measurements are normalized for desktop (`>= 768px`) and tuned for compact, native-app density on mobile (`< 768px`).
 
-SellExplore runs on a white-canvas discovery model where products float as large, heavily-rounded image cards instead of grid-locked thumbnails. The interface is pillow-soft: `20–28px` radii on desktop (`14–20px` on mobile), pill-shaped controls, and compact `Inter` / `GT Standard` typography with tight negative tracking that pulls text into crisp shapes. A single vivid **SellExplore Orange (`#BC5633`)** is the system's only saturated accent — it appears in the wordmark, the circular search submit, and as a tinted shadow on that same button. The rest of the palette is warm-neutral: white surfaces, a faint cool-gray canvas, hairline borders, and near-black text. Density stays compact (`12px` gaps on desktop, `8–10px` on mobile), while hero and category bands breathe cleanly (`64–80px` vertical rhythm on desktop, `28–36px` on mobile), making commerce feel browsable and native on every screen.
+Riff runs on a white-canvas discovery model where products float as large, heavily-rounded image cards instead of grid-locked thumbnails. The interface is pillow-soft: `20–28px` radii on desktop (`14–20px` on mobile), pill-shaped controls, and compact `Inter` / `GT Standard` typography with tight negative tracking that pulls text into crisp shapes. A single vivid **Riff Orange (`#BC5633`)** is the system's only saturated accent — it appears in the wordmark, the circular search submit, and as a tinted shadow on that same button. The rest of the palette is warm-neutral: white surfaces, a faint cool-gray canvas, hairline borders, and near-black text. Density stays compact (`12px` gaps on desktop, `8–10px` on mobile), while hero and category bands breathe cleanly (`64–80px` vertical rhythm on desktop, `28–36px` on mobile), making commerce feel browsable and native on every screen.
 
 ---
 
@@ -206,7 +206,7 @@ Row of 3–4 small product images at `48px` square (`36px` mobile) with `12px` (
 ### Do
 - Use **light mode only** (`#f2f4f5` canvas, `#ffffff` surfaces, `#000000` ink, `#ebebeb` borders).
 - Use `28px` desktop / `20px` mobile radius for product cards and `9999px` for all pills, inputs, and category chips.
-- Set **SellExplore Brand Orange (`#BC5633`)** exclusively on primary action focal points (search submit button, wordmark dot/accent, primary CTA) so it stays singular and unmistakable.
+- Set **Riff Brand Orange (`#BC5633`)** exclusively on primary action focal points (search submit button, wordmark dot/accent, primary CTA) so it stays singular and unmistakable.
 - Tint the search submit button's shadow with Brand Orange (`rgba(188, 86, 51, 0.34)`).
 - Pair elevated cards with the dual-layer soft shadow (`0 4px 6px -1px + 0 2px 4px -2px at 10% black`) and skip borders on elevated cards.
 - Keep mobile screens native: `12px` gutters, `8–10px` gaps, `28–36px` section rhythm, and crisp `11–13px` card typography.
@@ -236,7 +236,7 @@ Row of 3–4 small product images at `48px` square (`36px` mobile) with `12px` (
 
 ## Imagery
 
-Photography is the dominant visual: clean product photography on neutral/white backdrops, `1:1` crops, and lifestyle imagery with warm earth-tone palettes (tans, terracotta, sage, ivory). Product images carry all visual color while the UI remains crisp warm-neutral + SellExplore Orange. Icons are minimal mono stroke SVGs (`1.5px` stroke weight).
+Photography is the dominant visual: clean product photography on neutral/white backdrops, `1:1` crops, and lifestyle imagery with warm earth-tone palettes (tans, terracotta, sage, ivory). Product images carry all visual color while the UI remains crisp warm-neutral + Riff Orange. Icons are minimal mono stroke SVGs (`1.5px` stroke weight).
 
 ---
 

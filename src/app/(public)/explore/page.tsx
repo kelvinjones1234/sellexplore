@@ -25,8 +25,7 @@ function resolveExploreTitle(rawTitle?: string | null): Metadata["title"] {
   const trimmed = rawTitle?.trim();
   if (
     !trimmed ||
-    trimmed === DEFAULT_EXPLORE_CONFIG.seoTitle ||
-    trimmed.toLowerCase().includes("sellexplore")
+    trimmed === DEFAULT_EXPLORE_CONFIG.seoTitle
   ) {
     return DEFAULT_EXPLORE_SEO_TITLE;
   }
@@ -37,8 +36,7 @@ function resolveExploreDescription(rawDesc?: string | null): string {
   const trimmed = rawDesc?.trim();
   if (
     !trimmed ||
-    trimmed === DEFAULT_EXPLORE_CONFIG.seoDescription ||
-    trimmed.toLowerCase().includes("sellexplore")
+    trimmed === DEFAULT_EXPLORE_CONFIG.seoDescription
   ) {
     return DEFAULT_EXPLORE_SEO_DESCRIPTION;
   }

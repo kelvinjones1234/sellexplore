@@ -3,7 +3,7 @@
 /** @type {import('tailwindcss').Config} */
 
 /**
- * Sellexplore Tailwind Configuration — Merged (FIXED)
+ * Riff Tailwind Configuration — Merged (FIXED)
  *
  * Previous version replaced theme.spacing/fontSize/colors/fontFamily/screens
  * wholesale, which silently deletes every default Tailwind key not listed —

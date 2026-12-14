@@ -722,7 +722,7 @@ function mapPromotableStoreRow(
     ownerPhone: contactPhone,
     ownerWhatsappUrl: buildAdminWhatsAppUrl(
       contactPhone,
-      `Hi ${row.owner.name}, regarding wholesale onboarding for ${row.store_name} on SellExplore.`,
+      `Hi ${row.owner.name}, regarding wholesale onboarding for ${row.store_name} on Riff.`,
     ),
   };
 }
@@ -972,7 +972,7 @@ export async function executeGetAdminWholesaleOverview(
       ownerPhone: contactPhone,
       ownerWhatsappUrl: buildAdminWhatsAppUrl(
         contactPhone,
-        `Hi ${row.owner.name}, regarding ${row.store_name}'s wholesale catalog on SellExplore.`,
+        `Hi ${row.owner.name}, regarding ${row.store_name}'s wholesale catalog on Riff.`,
       ),
       eligibleProductsCount: eligibleProductCountByStore.get(row.id) ?? 0,
       totalOriginalProductsCount: originalProductCountByStore.get(row.id) ?? 0,
@@ -1340,7 +1340,7 @@ export async function executeGetAdminWholesalerDetail(
       ownerPhone: resellerPhone,
       ownerWhatsappUrl: buildAdminWhatsAppUrl(
         resellerPhone,
-        `Hi ${link.resellerStore.owner.name}, regarding ${link.resellerStore.store_name}'s wholesale connection with ${store.store_name} on SellExplore.`,
+        `Hi ${link.resellerStore.owner.name}, regarding ${link.resellerStore.store_name}'s wholesale connection with ${store.store_name} on Riff.`,
       ),
       clonedProductsCount,
       markupType: link.markupType,
@@ -1401,7 +1401,7 @@ export async function executeGetAdminWholesalerDetail(
         phone: ownerContactPhone,
         whatsappUrl: buildAdminWhatsAppUrl(
           ownerContactPhone,
-          `Hi ${store.owner.name}, regarding ${store.store_name}'s wholesale catalog on SellExplore.`,
+          `Hi ${store.owner.name}, regarding ${store.store_name}'s wholesale catalog on Riff.`,
         ),
       },
       createdAt: store.createdAt.toISOString(),

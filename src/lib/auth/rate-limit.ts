@@ -9,20 +9,20 @@ const MAX_BUCKETS = 10_000;
 const SWEEP_INTERVAL_MS = 60_000;
 
 const globalState = globalThis as typeof globalThis & {
-  __sellexploreAuthRateLimitBuckets?: Map<string, BucketEntry>;
-  __sellexploreAuthRateLimitLastSweep?: number;
+  __riffcommerceAuthRateLimitBuckets?: Map<string, BucketEntry>;
+  __riffcommerceAuthRateLimitLastSweep?: number;
 };
 
 const buckets: Map<string, BucketEntry> =
-  globalState.__sellexploreAuthRateLimitBuckets ??
-  (globalState.__sellexploreAuthRateLimitBuckets = new Map<string, BucketEntry>());
+  globalState.__riffcommerceAuthRateLimitBuckets ??
+  (globalState.__riffcommerceAuthRateLimitBuckets = new Map<string, BucketEntry>());
 
 function sweepStaleBuckets(now: number): void {
-  const lastSweepAt = globalState.__sellexploreAuthRateLimitLastSweep ?? 0;
+  const lastSweepAt = globalState.__riffcommerceAuthRateLimitLastSweep ?? 0;
   if (now - lastSweepAt < SWEEP_INTERVAL_MS && buckets.size < MAX_BUCKETS) {
     return;
   }
-  globalState.__sellexploreAuthRateLimitLastSweep = now;
+  globalState.__riffcommerceAuthRateLimitLastSweep = now;
 
   for (const [k, entry] of buckets) {
     if (entry.expiresAt <= now) {

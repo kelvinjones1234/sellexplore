@@ -15,7 +15,7 @@ import type { NextBestAction } from "@/src/lib/analytics/insights";
 import type { AnalyticsRecoveryPayload } from "@/src/lib/analytics/shared";
 
 const SUBSCRIPTION_HREF = "/dashboard/subscription";
-const DISMISSED_STORAGE_KEY = "sellexplore:analytics:dismissed-actions";
+const DISMISSED_STORAGE_KEY = "riffcommerce:analytics:dismissed-actions";
 const INITIAL_RECOVERY_VISIBLE = 3;
 const dismissedListeners = new Set<() => void>();
 

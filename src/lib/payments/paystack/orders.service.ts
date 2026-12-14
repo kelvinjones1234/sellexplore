@@ -641,7 +641,7 @@ export async function createPaystackOrderCheckout(
   const buyerEmail =
     order.customer.email?.trim() ||
     order.store.contactEmail?.trim() ||
-    `buyer+${order.id}@sellexplore.shop`;
+    `buyer+${order.id}@riff.shop`;
 
   const initializeTx =
     deps?.initializeTransaction ??

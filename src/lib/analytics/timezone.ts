@@ -1,5 +1,5 @@
 // Single shared Africa/Lagos (WAT, fixed UTC+1, no DST) timezone helper for
-// SellExplore Vendor Analytics. Pure and dependency-free so it can be shared
+// Riff Vendor Analytics. Pure and dependency-free so it can be shared
 // by POST /api/analytics/collect writes, dashboard queries, order reconciliation,
 // and the lightweight storefront tracker.
 

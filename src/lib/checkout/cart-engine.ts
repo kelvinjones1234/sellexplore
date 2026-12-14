@@ -75,7 +75,7 @@ export interface CartMutationResult {
   warningMessage: string | null;
 }
 
-export const CHECKOUT_CART_STORAGE_PREFIX = "sellexplore:checkout:cart:";
+export const CHECKOUT_CART_STORAGE_PREFIX = "riffcommerce:checkout:cart:";
 
 /**
  * Returns the store-scoped `localStorage` key for a given `storeId`.

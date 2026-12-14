@@ -82,7 +82,7 @@ const CATEGORIES = [
 
 const SHOWCASE_STORES = [
   {
-    ownerEmail: "eko-atelier@showcase.sellexplore.ng",
+    ownerEmail: "eko-atelier@showcase.riff.shop",
     ownerName: "Adaeze Okafor",
     store_name: "Eko Atelier",
     slug: "eko-atelier",
@@ -131,7 +131,7 @@ const SHOWCASE_STORES = [
     ],
   },
   {
-    ownerEmail: "lumina-skin@showcase.sellexplore.ng",
+    ownerEmail: "lumina-skin@showcase.riff.shop",
     ownerName: "Zainab Bello",
     store_name: "Lumina Skin",
     slug: "lumina-skin",
@@ -179,7 +179,7 @@ const SHOWCASE_STORES = [
     ],
   },
   {
-    ownerEmail: "pulse-gadgets@showcase.sellexplore.ng",
+    ownerEmail: "pulse-gadgets@showcase.riff.shop",
     ownerName: "Chidi Nwosu",
     store_name: "Pulse Gadgets",
     slug: "pulse-gadgets",
@@ -227,7 +227,7 @@ const SHOWCASE_STORES = [
     ],
   },
   {
-    ownerEmail: "savanna-pantry@showcase.sellexplore.ng",
+    ownerEmail: "savanna-pantry@showcase.riff.shop",
     ownerName: "Tunde Adeyemi",
     store_name: "Savanna Pantry",
     slug: "savanna-pantry",
@@ -296,7 +296,7 @@ const SEEDED_BANNERS = [
     file_url:
       "https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?w=1600&h=640&fit=crop&auto=format",
     caption: "Weekend Curated Deals",
-    subcaption: "Discover limited markdowns from verified SellExplore merchants.",
+    subcaption: "Discover limited markdowns from verified Riff merchants.",
     ctaLabel: "Shop spotlight deals",
     link: "/explore#popular",
     placement: "MID_PAGE",
@@ -308,7 +308,7 @@ const SEEDED_BANNERS = [
 async function main() {
   const placeholderPassword = crypto
     .createHash("sha256")
-    .update(`sellexplore-showcase-${Date.now()}-${Math.random()}`)
+    .update(`riffcommerce-showcase-${Date.now()}-${Math.random()}`)
     .digest("hex");
 
   // 1. Default ExploreConfig singleton
@@ -329,7 +329,7 @@ async function main() {
         "seller_cta",
       ],
       sections: {
-        hero: { enabled: true, heading: "sellexplore", limit: 5 },
+        hero: { enabled: true, heading: "riff", limit: 5 },
         top_banners: { enabled: true, heading: "Announcements" },
         featured_stores: {
           enabled: true,
@@ -350,7 +350,7 @@ async function main() {
         categories_grid: { enabled: true, heading: "Explore by category" },
         seller_cta: {
           enabled: true,
-          heading: "Bring your products to SellExplore",
+          heading: "Bring your products to Riff",
         },
       },
     },

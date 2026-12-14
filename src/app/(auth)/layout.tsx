@@ -25,7 +25,7 @@ export default function AuthLayout({
           className="inline-flex items-center gap-1.5 text-white hover:opacity-85 transition-opacity"
         >
           <span className="text-[11px] sm:text-[12px] font-normal tracking-[-0.017em] leading-[1.2]">
-            SellExplore
+            Riff
           </span>
           <span className="text-[10px] sm:text-[11px] tracking-[-0.017em] text-white/70">
             · Live storefront in 5 minutes
@@ -37,12 +37,12 @@ export default function AuthLayout({
       <div className="lg:hidden bg-[var(--color-hero-dark-orange)] px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
         <Link
           href="/"
-          aria-label="SellExplore Home"
+          aria-label="Riff Home"
           className="inline-flex items-center gap-2 rounded-full py-0.5 active:scale-[0.96] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <Image
             src="/favicon.png"
-            alt="SellExplore"
+            alt="Riff"
             width={28}
             height={28}
             priority

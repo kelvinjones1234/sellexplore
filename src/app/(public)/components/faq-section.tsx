@@ -10,32 +10,32 @@ interface FaqItem {
 
 const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "What is SellExplore?",
+    question: "What is Riff?",
     answer:
-      "SellExplore is an all-in-one commerce platform built to run your business day-to-day. It powers your online storefront, takes orders, collects payments, tracks inventory, sends invoices, and helps new buyers discover your brand on Explore.",
+      "Riff is an all-in-one commerce platform built to run your business day-to-day. It powers your online storefront, takes orders, collects payments, tracks inventory, sends invoices, and helps new buyers discover your brand on Explore.",
   },
   {
-    question: "Is SellExplore a marketplace like Jumia?",
+    question: "Is Riff a marketplace like Jumia?",
     answer:
-      "Your online store on SellExplore (yourbrand.sellexplore.shop) belongs completely to you for selling directly to your customers, while our Explore directory optionally connects your catalog with shoppers actively looking to buy.",
+      "Your online store on Riff (yourbrand.riff.shop) belongs completely to you for selling directly to your customers, while our Explore directory optionally connects your catalog with shoppers actively looking to buy.",
   },
   {
-    question: "Who can use SellExplore?",
+    question: "Who can use Riff?",
     answer:
       "Anyone selling physical products online or in person who wants a simpler way to manage orders and payments — across fashion, food and groceries, beauty and personal care, electronics, home decor, and more.",
   },
   {
     question: "How do I get paid?",
     answer:
-      "SellExplore integrates with Paystack so your customers can pay seamlessly via card, bank transfer, or USSD at checkout. Each order is split automatically and your share settles directly into your linked Nigerian bank account.",
+      "Riff integrates with Paystack so your customers can pay seamlessly via card, bank transfer, or USSD at checkout. Each order is split automatically and your share settles directly into your linked Nigerian bank account.",
   },
   {
     question: "Do I need a registered business to start?",
     answer:
-      "No. You do not need a registered business to open a store on SellExplore. You can launch your storefront in under five minutes, upload your products, configure delivery zones, and start sharing your store link right away.",
+      "No. You do not need a registered business to open a store on Riff. You can launch your storefront in under five minutes, upload your products, configure delivery zones, and start sharing your store link right away.",
   },
   {
-    question: "How much does SellExplore cost?",
+    question: "How much does Riff cost?",
     answer:
       "You can start on the free tier to set up your storefront and test your catalog. Paid plans offer Grow (₦6,000 for 3 months, ₦10,000 for 6 months, or ₦18,000 for 1 year) and Pro (₦12,000 for 3 months, ₦20,000 for 6 months, or ₦36,000 for 1 year) — saving up to 25% when you choose 1-year billing.",
   },
@@ -189,10 +189,10 @@ export default function FaqSection() {
       <p className="mt-8 sm:mt-10 text-center text-[14px] sm:text-[15px] font-medium tracking-[-0.015em] text-ink">
         Still have questions? Email us at{" "}
         <a
-          href="mailto:support@sellexplore.shop"
+          href="mailto:support@riff.shop"
           className="text-[var(--color-brand-primary)] hover:text-[var(--color-brand-hover)] underline-offset-4 hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] rounded-sm"
         >
-          support@sellexplore.shop
+          support@riff.shop
         </a>
       </p>
       </div>

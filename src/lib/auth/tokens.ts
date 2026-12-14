@@ -24,12 +24,12 @@ interface ExpiringTokenPayload {
 }
 
 const globalTokenState = globalThis as typeof globalThis & {
-  __sellexploreConsumedJtis?: Map<string, number>;
+  __riffcommerceConsumedJtis?: Map<string, number>;
 };
 
 const consumedJtis: Map<string, number> =
-  globalTokenState.__sellexploreConsumedJtis ??
-  (globalTokenState.__sellexploreConsumedJtis = new Map<string, number>());
+  globalTokenState.__riffcommerceConsumedJtis ??
+  (globalTokenState.__riffcommerceConsumedJtis = new Map<string, number>());
 
 function assertValidScope(scope: string): void {
   if (!SCOPE_REGEX.test(scope)) {
@@ -79,7 +79,7 @@ export function safeCompareSecret(
 /** Derive an isolated purpose-bound 32-byte key from a master secret. */
 export function deriveTokenKey(purpose: string, masterSecret: string): Buffer {
   return createHmac("sha256", masterSecret)
-    .update(`sellexplore:kdf:v1:${purpose}`)
+    .update(`riffcommerce:kdf:v1:${purpose}`)
     .digest();
 }
 

@@ -1,6 +1,6 @@
 // src/lib/payments/plans.ts
 //
-// Client-safe single source of truth for SellExplore paid plans (GROW, PRO)
+// Client-safe single source of truth for Riff paid plans (GROW, PRO)
 // across 3-month (quarterly), 6-month (biannual), and 1-year (yearly) billing.
 // Zero server-only or Next.js imports so server services, client UIs, and
 // Node `--experimental-strip-types` unit tests can all import directly.

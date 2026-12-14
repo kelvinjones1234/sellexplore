@@ -1203,7 +1203,7 @@ export const ATELIER_DAWN_MANIFEST: TemplateManifestV2 = {
     {
       id: "editorial-light",
       name: "Editorial Light",
-      description: "Crisp white marble canvas with SellExplore Orange",
+      description: "Crisp white marble canvas with Riff Orange",
       settingsData: {
         primaryColor: "#BC5633",
         secondaryColor: "#787574",

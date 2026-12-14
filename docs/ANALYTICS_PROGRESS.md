@@ -1,4 +1,4 @@
-# SellExplore Vendor Analytics — Audit & Upgrade Plan
+# Riff Vendor Analytics — Audit & Upgrade Plan
 
 Status: All Phases (1, 2, 3A, 3B) complete and verified. Pending production DB rollout: apply `prisma/migrations/20261206130000_harden_analytics_and_pixels/migration.sql` to production Supabase PostgreSQL.
 

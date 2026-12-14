@@ -129,7 +129,7 @@ export default async function proxy(req: NextRequest) {
   const isLocal = process.env.NODE_ENV === "development";
   const baseDomain =
     process.env.NEXT_PUBLIC_SITE_DOMAIN ||
-    (isLocal ? "localhost:3000" : "sellexplore.shop");
+    (isLocal ? "localhost:3000" : "riff.shop");
 
   if (
     hostname !== baseDomain &&
@@ -157,7 +157,7 @@ export default async function proxy(req: NextRequest) {
       );
     }
 
-    // Defensive guard against double-prefixed links like store.sellexplore.shop/store/...
+    // Defensive guard against double-prefixed links like store.riff.shop/store/...
     if (
       url.pathname === `/${subdomain}` ||
       url.pathname.startsWith(`/${subdomain}/`)

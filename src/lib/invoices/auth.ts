@@ -1,6 +1,6 @@
 // src/lib/invoices/auth.ts
 //
-// Signed access tokens for buyer invoice access. Sellexplore checkouts are
+// Signed access tokens for buyer invoice access. Riff checkouts are
 // guest-based (no buyer accounts), so a customer can only reach their own
 // invoice through a URL signed with a server-side HMAC secret bound to the
 // invoice id. Token values are never guessable/enumerable and a random

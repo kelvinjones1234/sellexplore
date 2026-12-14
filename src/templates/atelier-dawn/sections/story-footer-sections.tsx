@@ -484,7 +484,7 @@ export function FooterColumnsSection({
         <span>
           © {new Date().getFullYear()} {storeName}. All rights reserved.
         </span>
-        <span>Powered by SellExplore</span>
+        <span>Powered by Riff</span>
       </div>
     </footer>
   );

@@ -110,7 +110,7 @@ export function validateCloneEligibility(
     return {
       eligible: false,
       code: "WHOLESALER_NOT_APPROVED",
-      reason: "This store is not an approved wholesaler on SellExplore.",
+      reason: "This store is not an approved wholesaler on Riff.",
     };
   }
 

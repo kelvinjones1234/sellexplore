@@ -603,7 +603,7 @@ export const InvoiceDocument = ({ invoice }: { invoice: InvoiceData }) => {
         </View>
 
         <Text style={styles.attribution} fixed>
-          Storefront by SellExplore
+          Storefront by Riff
         </Text>
       </Page>
     </Document>

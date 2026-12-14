@@ -279,7 +279,7 @@ export default function GrowthChart({ data, rangeLabel }: GrowthChartProps) {
               />
             )}
 
-            {/* Stores Line (SellExplore Orange) */}
+            {/* Stores Line (Riff Orange) */}
             {showStores && (
               <path
                 d={buildSmoothLinePath(storeCoords)}

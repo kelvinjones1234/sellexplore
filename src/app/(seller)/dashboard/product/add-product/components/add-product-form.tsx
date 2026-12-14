@@ -34,7 +34,7 @@ interface SelectionViewProps {
   isUploadingAny: boolean;
 }
 
-const DRAFT_KEY = "sellexplore:add-product-draft";
+const DRAFT_KEY = "riffcommerce:add-product-draft";
 
 type DraftStep = "selection" | "details";
 

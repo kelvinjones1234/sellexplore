@@ -38,7 +38,7 @@ const StoreByNiche = ({
       searchPlaceholder={`Search ${inferredName.toLowerCase()} stores or cities...`}
       filterMode="location"
       emptyHeading={`No ${inferredName.toLowerCase()} stores yet`}
-      emptyDescription="Check back soon or browse all active storefronts across SellExplore."
+      emptyDescription="Check back soon or browse all active storefronts across Riff."
       secondaryLink={{ href: "/explore/stores", label: "All stores" }}
     />
   );

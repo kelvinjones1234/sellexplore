@@ -29,7 +29,7 @@ function buildDailyVisitorHash(params: {
   const salt =
     process.env.ANALYTICS_HASH_SALT ||
     process.env.NEXTAUTH_SECRET ||
-    "sellexplore-analytics-salt";
+    "riffcommerce-analytics-salt";
   return crypto
     .createHash("sha256")
     .update(

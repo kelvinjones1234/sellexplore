@@ -23,7 +23,7 @@ import type {
 } from "@/src/templates/os2.types";
 import { isOS2Manifest } from "@/src/templates/template.types";
 
-const MIME_TREE_SECTION = "application/x-sellexplore-tree-section";
+const MIME_TREE_SECTION = "application/x-riffcommerce-tree-section";
 
 interface SectionsLayersPanelProps {
   activePage: string;

@@ -1,6 +1,6 @@
 # Adding a New Storefront Template
 
-SellExplore separates shared e-commerce infrastructure (`src/storefront-core/`), pure metadata/schema manifests (`src/templates/manifests.ts`), lazy public bundles (`src/templates/storefront-registry.ts`), and lazy builder bundles (`src/templates/canvas-registry.ts`).
+Riff separates shared e-commerce infrastructure (`src/storefront-core/`), pure metadata/schema manifests (`src/templates/manifests.ts`), lazy public bundles (`src/templates/storefront-registry.ts`), and lazy builder bundles (`src/templates/canvas-registry.ts`).
 
 Follow this checklist when adding a new template under `src/templates/<slug>/`:
 

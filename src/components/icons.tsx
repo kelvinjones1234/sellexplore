@@ -7,7 +7,7 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
 export type LucideIcon = (props: IconProps) => React.JSX.Element;
 
 /**
- * SellExplore Soft-Solid Icon System
+ * Riff Soft-Solid Icon System
  * ─────────────────────────────────────────────────────────────
  * Matches the pillowy, soft-solid floating menu icons used on the
  * landing and explore pages (`FloatingNavHeader`):

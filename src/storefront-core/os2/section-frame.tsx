@@ -11,10 +11,10 @@ import {
 import type { OS2Scope } from "@/src/templates/os2.types";
 import { useOS2Editor } from "./editor-context";
 
-const MIME_SECTION = "application/x-sellexplore-section";
-const MIME_BLOCK = "application/x-sellexplore-block";
-const MIME_NEW_SECTION = "application/x-sellexplore-new-section";
-const MIME_MEDIA = "application/x-sellexplore-media";
+const MIME_SECTION = "application/x-riffcommerce-section";
+const MIME_BLOCK = "application/x-riffcommerce-block";
+const MIME_NEW_SECTION = "application/x-riffcommerce-new-section";
+const MIME_MEDIA = "application/x-riffcommerce-media";
 
 interface SectionFrameProps {
   sectionId: string;

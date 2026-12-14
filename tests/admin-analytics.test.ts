@@ -56,7 +56,7 @@ function makeFullFreeStorePayload(): VendorAnalyticsPayload {
     primaryItemName: "Product 1",
     createdAt: "2026-12-06T10:00:00.000Z",
     minutesUnpaid: 45,
-    paymentUrl: `https://sellexplore.shop/free-shop/pay/ord_rec_${idx + 1}?token=signed`,
+    paymentUrl: `https://riff.shop/free-shop/pay/ord_rec_${idx + 1}?token=signed`,
     whatsappUrl: `https://wa.me/234801234567${idx}?text=hello`,
   }));
 

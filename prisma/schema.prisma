@@ -122,7 +122,7 @@ model PlatformSettings {
   id String @id @default("global")
 
   // Brand & support
-  platformName    String  @default("SellExplore") @map("platform_name")
+  platformName    String  @default("Riff") @map("platform_name")
   supportEmail    String? @map("support_email")
   supportWhatsapp String? @map("support_whatsapp")
   termsUrl        String? @map("terms_url")
@@ -935,7 +935,7 @@ model ExploreConfig {
   id String @id @default("default")
 
   heroBadge             String? @map("hero_badge")
-  heroHeadline          String  @default("sellexplore") @map("hero_headline")
+  heroHeadline          String  @default("riff") @map("hero_headline")
   heroSubheadline       String? @map("hero_subheadline")
   heroSearchPlaceholder String  @default("What are you shopping for today?") @map("hero_search_placeholder")
   heroPrimaryCtaLabel   String? @map("hero_primary_cta_label")
@@ -946,7 +946,7 @@ model ExploreConfig {
 
   editorialCategorySlug   String? @map("editorial_category_slug")
   editorialSubtitle       String  @default("Independent Nigerian brands") @map("editorial_subtitle")
-  sellerCtaTitle          String  @default("Bring your products to SellExplore") @map("seller_cta_title")
+  sellerCtaTitle          String  @default("Bring your products to Riff") @map("seller_cta_title")
   sellerCtaSubtitle       String  @default("Launch a clean storefront in minutes, accept direct online payments, and get discovered by shoppers nationwide.") @map("seller_cta_subtitle")
   sellerCtaPrimaryLabel   String  @default("Start selling free") @map("seller_cta_primary_label")
   sellerCtaPrimaryUrl     String  @default("/signup") @map("seller_cta_primary_url")
@@ -963,8 +963,8 @@ model ExploreConfig {
   autoBackfillProducts Boolean @default(true) @map("auto_backfill_products")
   hideEmptySections    Boolean @default(false) @map("hide_empty_sections")
 
-  seoTitle       String  @default("Explore Marketplace | SellExplore") @map("seo_title")
-  seoDescription String  @default("Discover independent Nigerian brands, curated stores, and trending products on SellExplore.") @map("seo_description")
+  seoTitle       String  @default("Explore Marketplace | Riff") @map("seo_title")
+  seoDescription String  @default("Discover independent Nigerian brands, curated stores, and trending products on Riff.") @map("seo_description")
   seoOgImageUrl  String? @map("seo_og_image_url")
 
   updatedById String? @map("updated_by_id")

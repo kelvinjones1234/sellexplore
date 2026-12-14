@@ -1,5 +1,5 @@
 // Pure shared constants, DTO types, formatting helpers, and mathematical
-// derivations for SellExplore Vendor Analytics. Safe for client & server use.
+// derivations for Riff Vendor Analytics. Safe for client & server use.
 
 import { computeDeltaPct } from "./format";
 import type { NextBestAction } from "./insights";

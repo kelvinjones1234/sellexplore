@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /**
- * Sellexplore Design System — Merged Token Layer
+ * Riff Design System — Merged Token Layer
  * Base: your existing project tokens.css
- * Added from SELLEXPLORE_DESIGN_SYSTEM.md (Sections 10, 10A, 11):
+ * Added from DESIGN.md (Sections 10, 10A, 11):
  *   - radius scale, elevation scale, 8pt spacing scale
  *   - --color-row-hover, --color-secondary-text (mapped to your --color-text-muted)
  *   - focus ring + pressed-scale tokens for States 3 & 4 (Section 13)

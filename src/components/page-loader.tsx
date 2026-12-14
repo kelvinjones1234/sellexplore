@@ -26,7 +26,7 @@ const PageLoader: React.FC<LoaderProps> = ({
         <div className="relative w-12 h-12">
           <Image
             src="/favicon.png"
-            alt="SellExplore loading"
+            alt="Riff loading"
             fill
             sizes="48px"
             className="object-contain animate-fade-pulse"

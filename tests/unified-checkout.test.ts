@@ -243,7 +243,7 @@ describe("checkout validation — Nigerian phone normalization & adaptive errors
     assert.ok(validateField("email", "ada@gmail")?.includes("domain"));
     assert.ok(validateField("email", "adagmail.com")?.includes("'@'"));
     assert.ok(validateField("email", "ada @gmail.com")?.includes("spaces"));
-    assert.equal(validateField("email", "ada@sellexplore.com"), null);
+    assert.equal(validateField("email", "ada@riff.shop"), null);
 
     // Address adaptive messages
     assert.ok(validateField("address", "")?.includes("street address"));

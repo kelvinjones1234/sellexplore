@@ -788,7 +788,7 @@ export function UnifiedOrderConfirmation({
         {/* Subtle Trust Footer */}
         <footer className="mt-8 pt-4 flex items-center justify-center gap-1.5 text-[12px] text-[#71717A]">
           <ShieldCheckIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>Storefront by SellExplore</span>
+          <span>Storefront by Riff</span>
         </footer>
       </main>
     </div>

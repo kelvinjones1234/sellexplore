@@ -19,7 +19,7 @@ const PRODUCT_LINKS = [
 ];
 
 const LEARN_LINKS = [
-  "Why SellExplore",
+  "Why Riff",
   "About",
   "Pricing",
   "Blog",
@@ -99,7 +99,7 @@ const GeneralFooter = () => {
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-8 py-10 sm:py-14 type-body">
           <div className="col-span-2 lg:col-span-6">
             <h3 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.05em] text-white mb-2.5">
-              sellexplore
+              riff
               <span className="text-[var(--color-brand-wash)]">.</span>
             </h3>
             <p className="type-body-sm text-white max-w-xs">
@@ -144,7 +144,7 @@ const GeneralFooter = () => {
 
         {/* Bottom bar (bottom padding clears the mobile and tablet floating nav) */}
         <div className="border-t border-white/25 pt-5 pb-24 lg:pb-6 flex flex-col sm:flex-row items-center justify-between gap-3 type-caption text-white">
-          <p>© 2026 SellExplore Inc.</p>
+          <p>© 2026 Riff Commerce.</p>
           <div className="flex items-center gap-2.5">
             <a
               href="#"

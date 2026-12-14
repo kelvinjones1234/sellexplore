@@ -14,7 +14,7 @@ import type {
 } from "@/src/templates/os2.types";
 
 /**
- * The standard 5 page keys every template in SellExplore must support.
+ * The standard 5 page keys every template in Riff must support.
  */
 export type StandardPageKey =
   | "home"

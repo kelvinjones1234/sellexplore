@@ -84,13 +84,13 @@ export default function AuthFloatingNav() {
         <div className="flex flex-1 max-lg:hidden">
           <Link
             href="/"
-            aria-label="SellExplore Home"
+            aria-label="Riff Home"
             className="group pointer-events-auto block size-14 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
             <span className="grid size-full place-items-center rounded-[inherit]">
               <Image
                 src="/favicon.png"
-                alt="SellExplore"
+                alt="Riff"
                 width={32}
                 height={32}
                 priority

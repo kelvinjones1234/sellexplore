@@ -47,8 +47,8 @@ function transporter(): Transporter | null {
 }
 
 export function emailFrom(): string {
-  const domain = process.env.NEXT_PUBLIC_SITE_DOMAIN || "sellexplore.shop";
-  return process.env.EMAIL_FROM || `Sellexplore <no-reply@${domain}>`;
+  const domain = process.env.NEXT_PUBLIC_SITE_DOMAIN || "riff.shop";
+  return process.env.EMAIL_FROM || `Riff <no-reply@${domain}>`;
 }
 
 export interface SendMailInput {

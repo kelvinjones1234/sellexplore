@@ -59,7 +59,7 @@ export default function SellerPainPoint() {
           >
             <Image
               src="/images/lpimg2.webp"
-              alt="Nigerian merchant managing her SellExplore storefront on her phone"
+              alt="Nigerian merchant managing her Riff storefront on her phone"
               fill
               sizes="(max-width: 1024px) 100vw, 33vw"
               className={`${CARD_IMAGE_TRANSITION} object-[50%_18%]`}
@@ -79,7 +79,7 @@ export default function SellerPainPoint() {
                   Storefront &amp; Ads
                 </span>
                 <span className="truncate text-[14px] sm:text-[15px] font-semibold tracking-[-0.02em] leading-snug text-[var(--color-hero-dark-orange)]">
-                  sellexplore.com/your-brand
+                  riff.shop/your-brand
                 </span>
               </span>
               <CheckIcon

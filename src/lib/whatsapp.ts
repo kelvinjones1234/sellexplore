@@ -22,7 +22,7 @@ export function formatPhoneNumberForWhatsApp(
 }
 
 /**
- * Builds a buyer-facing WhatsApp order message including the SellExplore
+ * Builds a buyer-facing WhatsApp order message including the Riff
  * payment link for quick order settlement over chat.
  */
 export function buildWhatsAppOrderPaymentMessage(params: {

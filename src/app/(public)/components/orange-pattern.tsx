@@ -18,7 +18,7 @@ const OrangePattern = () => {
               </span>
             </h2>
             <p className="mt-3 sm:mt-4 type-body-lg max-w-[500px] text-[var(--color-slate-ink)]">
-              Keep selling on WhatsApp, Instagram, and X — while SellExplore
+              Keep selling on WhatsApp, Instagram, and X — while Riff
               handles orders, payments, and stock.
             </p>
           </div>
@@ -37,7 +37,7 @@ const OrangePattern = () => {
           <div className="col-start-2 row-start-2 justify-self-end md:col-span-5 md:col-start-8 md:row-start-1 md:row-span-2 md:justify-self-center flex justify-center">
             <Image
               src="/patternimage.png"
-              alt="SellExplore brand pattern"
+              alt="Riff brand pattern"
               height={280}
               width={280}
               className="object-contain w-[100px] sm:w-[132px] md:w-full md:max-w-[260px] h-auto"

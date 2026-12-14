@@ -529,7 +529,7 @@ function createFixture() {
   const adminActor: AdminWholesaleActor = {
     id: "admin-1",
     name: "Super Admin",
-    email: "admin@sellexplore.shop",
+    email: "admin@riff.shop",
     role: "SUPER_ADMIN",
   };
 
@@ -540,7 +540,7 @@ function createFixture() {
       {
         id: "admin-1",
         name: "Super Admin",
-        email: "admin@sellexplore.shop",
+        email: "admin@riff.shop",
         phone: null,
       },
       {

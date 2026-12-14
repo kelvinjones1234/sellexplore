@@ -37,21 +37,21 @@ const STEPS: readonly StepConfig[] = [
     id: 1,
     num: "01",
     label: "Share one link",
-    copy: "Skip posting 30 product photos on WhatsApp Status or replying “hm?” in DMs. Share one SellExplore link with live prices, sizes, and stock.",
+    copy: "Skip posting 30 product photos on WhatsApp Status or replying “hm?” in DMs. Share one Riff link with live prices, sizes, and stock.",
     durationMs: 3800,
   },
   {
     id: 2,
     num: "02",
     label: "Get order alerts",
-    copy: "The moment a customer orders, SellExplore sends your official WhatsApp alert with every item and delivery detail — tap View Order to open it.",
+    copy: "The moment a customer orders, Riff sends your official WhatsApp alert with every item and delivery detail — tap View Order to open it.",
     durationMs: 4400,
   },
   {
     id: 3,
     num: "03",
     label: "Fulfill in dashboard",
-    copy: "View Order opens straight into your SellExplore dashboard where payment is verified, stock is synced, and you mark the order fulfilled in one tap.",
+    copy: "View Order opens straight into your Riff dashboard where payment is verified, stock is synced, and you mark the order fulfilled in one tap.",
     durationMs: 4400,
   },
 ];
@@ -63,7 +63,7 @@ const CATALOG_THUMBS = [
 ] as const;
 
 const ORDER_TEMPLATE_FIELDS = [
-  { label: "Order Reference", value: "#SE-4092", tabular: true },
+  { label: "Order Reference", value: "#RF-4092", tabular: true },
   { label: "Order Total", value: "₦32,000", tabular: true },
   {
     label: "Payment Status",
@@ -112,7 +112,7 @@ function WhatsAppTicks() {
 }
 
 /**
- * Interactive 3-column SellExplore walkthrough ("Share. Checkout. Settled.")
+ * Interactive 3-column Riff walkthrough ("Share. Checkout. Settled.")
  * matching the official WhatsApp `store_new_order_alert` template and seller dashboard flow.
  */
 export default function WalkthroughSection({
@@ -237,10 +237,10 @@ export default function WalkthroughSection({
           {/* LEFT (lg) / SECOND (mobile): Step Switcher + Copy + Pause Control */}
           <div className="order-2 lg:order-1 max-w-[420px] lg:max-w-none mx-auto lg:mx-0 w-full min-w-0">
             <p className="text-[11px] font-semibold uppercase text-center tracking-[0.14em] text-[var(--color-brand-primary)] mb-4">
-              How SellExplore works
+              How Riff works
             </p>
 
-            <ol className="grid gap-3 mb-6" aria-label="How SellExplore works">
+            <ol className="grid gap-3 mb-6" aria-label="How Riff works">
               {STEPS.map((item) => {
                 const isActive = item.id === step;
                 return (
@@ -317,7 +317,7 @@ export default function WalkthroughSection({
           <div className="order-3 flex justify-center lg:order-2">
             <div
               role="img"
-              aria-label={`SellExplore flow: ${activeStep.label}`}
+              aria-label={`Riff flow: ${activeStep.label}`}
               className="w-[300px] rounded-[8.5%/3.9%] p-[2.6%] shadow-[0_20px_48px_-16px_rgba(84,34,17,0.18)] ring-1 ring-inset ring-black/[0.07] [--phone-scale:0.729] sm:w-[340px] sm:[--phone-scale:0.826] xl:w-[368px] xl:[--phone-scale:0.894]"
               style={{ backgroundColor: "var(--color-brand-wash)" }}
             >
@@ -435,7 +435,7 @@ export default function WalkthroughSection({
                           <div className="flex min-w-0 flex-1 items-center justify-center gap-[5px] rounded-full bg-[#f2f4f5] px-[10px] py-[6px] text-[11.5px] font-medium text-[#332f2d]">
                             <LockIcon className="h-[11px] w-[11px] shrink-0 text-[#16794f]" />
                             <span className="truncate">
-                              sellexplore.shop/dashboard/order/SE-4092
+                              riff.shop/dashboard/order/RF-4092
                             </span>
                           </div>
                         </div>
@@ -487,7 +487,7 @@ export default function WalkthroughSection({
                               <span className="flex min-w-0 flex-1 flex-col">
                                 <span className="flex items-center gap-[4px]">
                                   <span className="truncate text-[15px] font-semibold leading-[19px] text-[#111B21]">
-                                    SellExplore
+                                    Riff
                                   </span>
                                   <BadgeCheckIcon className="h-[15px] w-[15px] shrink-0 text-[#16794f]" />
                                 </span>
@@ -534,7 +534,7 @@ export default function WalkthroughSection({
                           <div className="flex items-center justify-between gap-[8px]">
                             <div>
                               <p className="text-[18px] font-semibold leading-tight tracking-[-0.03em] text-[#0f0e0d] tabular-nums">
-                                Order #SE-4092
+                                Order #RF-4092
                               </p>
                               <p className="text-[11.5px] text-[#6e6a68] tabular-nums">
                                 Placed today · 10:15 AM
@@ -722,7 +722,7 @@ export default function WalkthroughSection({
                               <div className="ml-auto w-[92%] overflow-hidden rounded-[18px] border border-black/[0.08] bg-white shadow-[0_4px_14px_rgba(0,0,0,0.08)]">
                                 <div className="flex items-center justify-between bg-[var(--color-hero-dark-orange)] px-[13px] py-[8px] text-white">
                                   <span className="text-[12px] font-semibold">
-                                    zainab.sellexplore.shop
+                                    zainab.riff.shop
                                   </span>
                                   <span className="text-[11px] font-medium text-[var(--color-brand-wash)] tabular-nums">
                                     24 items live
@@ -790,7 +790,7 @@ export default function WalkthroughSection({
                               }}
                               className="flex flex-col gap-[10px]"
                             >
-                              {/* Official SellExplore `store_new_order_alert` Template */}
+                              {/* Official Riff `store_new_order_alert` Template */}
                               <div className="w-full max-w-[96%] self-start overflow-hidden rounded-[16px] rounded-tl-[4px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.09)]">
                                 <div className="px-[14px] pb-[10px] pt-[12px] text-[13.5px] leading-[19px] text-[#111B21]">
                                   <p className="mb-[6px] text-[15px] font-bold text-[#111B21]">
@@ -830,7 +830,7 @@ export default function WalkthroughSection({
                                   </div>
 
                                   <p className="mt-[10px]">
-                                    Open your SellExplore dashboard below to
+                                    Open your Riff dashboard below to
                                     confirm availability and fulfill this order.
                                   </p>
 

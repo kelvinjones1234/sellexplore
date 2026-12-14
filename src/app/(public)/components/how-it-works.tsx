@@ -365,7 +365,7 @@ export default function HowItWorks() {
 
   return (
     <section
-      aria-label="What you can sell on SellExplore"
+      aria-label="What you can sell on Riff"
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}

@@ -1,6 +1,6 @@
 # WhatsApp order alerts — setup guide
 
-When a customer places an order, SellExplore automatically sends the store owner a WhatsApp order alert via the Meta WhatsApp Cloud API using the **`store_new_order_alert`** utility template.
+When a customer places an order, Riff automatically sends the store owner a WhatsApp order alert via the Meta WhatsApp Cloud API using the **`store_new_order_alert`** utility template.
 
 ## How it works
 
@@ -51,7 +51,7 @@ Set `WHATSAPP_CLOUD_ENABLED="true"` in `.env` and Vercel Production Environment 
 
 In **WhatsApp → Configuration → Webhook**:
 
-- Callback URL: `https://<your-domain>/api/webhooks/whatsapp` (e.g. `https://sellexplore.shop/api/webhooks/whatsapp`)
+- Callback URL: `https://<your-domain>/api/webhooks/whatsapp` (e.g. `https://riff.shop/api/webhooks/whatsapp`)
 - Verify token: the exact value of `WHATSAPP_VERIFY_TOKEN`
 - Subscribe to the `messages` field.
 
@@ -76,11 +76,11 @@ In **WABA → Message templates**, create the utility template matching `src/lib
   Ordered Items: {{6}}
   Delivery Address: {{7}}
 
-  Open your SellExplore dashboard below to confirm availability and fulfill this order.
+  Open your Riff dashboard below to confirm availability and fulfill this order.
   ```
 - **Button**: one dynamic URL button:
   ```text
-  https://sellexplore.shop/dashboard/order/{{1}}
+  https://riff.shop/dashboard/order/{{1}}
   ```
   (`{{1}}` receives `order.id`.)
 

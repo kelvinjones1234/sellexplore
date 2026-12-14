@@ -78,7 +78,7 @@ import {
 } from "@/src/storefront-core/analytics/pixels";
 import { CACHE_TAGS } from "@/src/lib/cache/tags";
 
-const SITE = "sellexplore.shop";
+const SITE = "riff.shop";
 
 describe("traffic source classification", () => {
   it("maps explicit pooled-ads UTMs to POOLED_ADS", () => {
@@ -594,7 +594,7 @@ function buildPayload(productCount: number, recoveryCount = 0): VendorAnalyticsP
     primaryItemName: "Item",
     createdAt: "2026-12-04T12:00:00.000Z",
     minutesUnpaid: 30,
-    paymentUrl: `https://sellexplore.shop/pay/ord_${i}`,
+    paymentUrl: `https://riff.shop/pay/ord_${i}`,
     whatsappUrl: "https://wa.me/2348012345678?text=hi",
   }));
   return {

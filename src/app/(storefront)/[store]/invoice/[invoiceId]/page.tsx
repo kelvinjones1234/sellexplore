@@ -478,7 +478,7 @@ export default async function BuyerInvoicePage({
         {/* Subtle Trust Footer */}
         <footer className="print:hidden mt-6 pt-2 flex items-center justify-center gap-1.5 text-[12px] text-[#71717A]">
           <ShieldCheckIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>Storefront by SellExplore</span>
+          <span>Storefront by Riff</span>
         </footer>
       </main>
     </div>

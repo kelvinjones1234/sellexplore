@@ -32,8 +32,8 @@ export const RATE_LIMITS = {
   resetIp: { max: 10, windowMs: 15 * 60_000 },
 } as const;
 
-const DEV_AUTH_SECRET = "sellexplore-dev-auth-secret-do-not-use-in-prod";
-const DEV_INVOICE_SECRET = "sellexplore-invoice-access-v1";
+const DEV_AUTH_SECRET = "riffcommerce-dev-auth-secret-do-not-use-in-prod";
+const DEV_INVOICE_SECRET = "riffcommerce-invoice-access-v1";
 
 function pushUniqueSecret(list: string[], candidate: string | undefined): void {
   const trimmed = candidate?.trim();
@@ -91,7 +91,7 @@ export function getAppBaseUrl(): string {
     process.env.NEXTAUTH_URL ||
     (process.env.NODE_ENV === "development"
       ? "http://localhost:3000"
-      : "https://sellexplore.shop");
+      : "https://riff.shop");
 
   return configured.replace(/\/+$/, "");
 }

@@ -187,32 +187,32 @@ interface CachedResolvedAccountEntry {
 }
 
 const globalForBanks = globalThis as typeof globalThis & {
-  __sellexplorePaystackBanksCache?: CachedBanksEntry;
-  __sellexplorePaystackResolveCache?: Map<string, CachedResolvedAccountEntry>;
-  __sellexplorePaystackResolveInFlight?: Map<
+  __riffcommercePaystackBanksCache?: CachedBanksEntry;
+  __riffcommercePaystackResolveCache?: Map<string, CachedResolvedAccountEntry>;
+  __riffcommercePaystackResolveInFlight?: Map<
     string,
     Promise<ResolveVendorBankAccountResult>
   >;
 };
 
 export function resetNigerianBanksCacheForTests(): void {
-  globalForBanks.__sellexplorePaystackBanksCache = undefined;
-  globalForBanks.__sellexplorePaystackResolveCache?.clear();
-  globalForBanks.__sellexplorePaystackResolveInFlight?.clear();
+  globalForBanks.__riffcommercePaystackBanksCache = undefined;
+  globalForBanks.__riffcommercePaystackResolveCache?.clear();
+  globalForBanks.__riffcommercePaystackResolveInFlight?.clear();
 }
 
 function getResolveCache(): Map<string, CachedResolvedAccountEntry> {
-  if (!globalForBanks.__sellexplorePaystackResolveCache) {
-    globalForBanks.__sellexplorePaystackResolveCache = new Map();
+  if (!globalForBanks.__riffcommercePaystackResolveCache) {
+    globalForBanks.__riffcommercePaystackResolveCache = new Map();
   }
-  return globalForBanks.__sellexplorePaystackResolveCache;
+  return globalForBanks.__riffcommercePaystackResolveCache;
 }
 
 function getResolveInFlight(): Map<string, Promise<ResolveVendorBankAccountResult>> {
-  if (!globalForBanks.__sellexplorePaystackResolveInFlight) {
-    globalForBanks.__sellexplorePaystackResolveInFlight = new Map();
+  if (!globalForBanks.__riffcommercePaystackResolveInFlight) {
+    globalForBanks.__riffcommercePaystackResolveInFlight = new Map();
   }
-  return globalForBanks.__sellexplorePaystackResolveInFlight;
+  return globalForBanks.__riffcommercePaystackResolveInFlight;
 }
 
 function setCachedResolvedAccount(
@@ -347,7 +347,7 @@ export async function listCachedNigerianBanks(
   deps?: PaystackSubaccountsDeps,
 ): Promise<PaystackBankOption[]> {
   const nowMs = (deps?.now ?? (() => new Date()))().getTime();
-  const cached = globalForBanks.__sellexplorePaystackBanksCache;
+  const cached = globalForBanks.__riffcommercePaystackBanksCache;
   if (cached && cached.expiresAt > nowMs) {
     return cached.banks;
   }
@@ -384,7 +384,7 @@ export async function listCachedNigerianBanks(
     a.name.localeCompare(b.name),
   );
 
-  globalForBanks.__sellexplorePaystackBanksCache = {
+  globalForBanks.__riffcommercePaystackBanksCache = {
     banks,
     expiresAt: nowMs + NIGERIAN_BANKS_CACHE_TTL_MS,
   };
@@ -582,14 +582,14 @@ export async function upsertVendorPaystackSubaccount(
 
   if (collision) {
     throw new PaystackSubaccountServiceError(
-      "This bank account is already connected to another SellExplore store. Please use your own store's payout bank account.",
+      "This bank account is already connected to another Riff store. Please use your own store's payout bank account.",
       "DUPLICATE_BANK_ACCOUNT",
     );
   }
 
   const percentageCharge = getPaystackPlatformPercentageCharge(deps?.env);
   const existing = store.paystackSubaccount;
-  const businessName = store.store_name.trim() || "SellExplore Store";
+  const businessName = store.store_name.trim() || "Riff Store";
   const contactEmail = store.contactEmail?.trim() || store.owner.email?.trim();
   const contactPhone = store.phone?.trim() || store.owner.phone?.trim();
   const contactName = store.owner.name?.trim();

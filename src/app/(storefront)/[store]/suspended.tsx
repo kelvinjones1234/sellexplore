@@ -21,7 +21,7 @@ export default function StoreSuspendedPage({
 
         <p className="mt-2 text-[14px] leading-[1.5] text-[#6e6a68]">
           <span className="font-medium text-[#0f0e0d]">{storeName}</span> is
-          currently unavailable on SellExplore.
+          currently unavailable on Riff.
         </p>
 
         <div className="mt-6">

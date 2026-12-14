@@ -791,7 +791,7 @@ export const ${constPrefix}_MANIFEST: TemplateManifestV2 = {
     {
       id: "editorial-light",
       name: "Editorial Light",
-      description: "Crisp white surface with SellExplore Orange",
+      description: "Crisp white surface with Riff Orange",
       settingsData: {
         primaryColor: "#BC5633",
         secondaryColor: "#787574",

@@ -1,5 +1,5 @@
 // Pure, dependency-free domain types, RBAC guards, platform aggregators, and
-// store signal classifiers for the SellExplore Admin Analytics Engine.
+// store signal classifiers for the Riff Admin Analytics Engine.
 // Safe for both server runtime and Node unit tests (zero Next.js/Prisma imports).
 
 import {
@@ -616,7 +616,7 @@ export function buildOwnerWhatsappUrl(
   if (digits.length < 7) return null;
   return buildWhatsAppShareUrl(
     phone,
-    `Hi ${storeName} team, reaching out from SellExplore Admin Support.`,
+    `Hi ${storeName} team, reaching out from Riff Admin Support.`,
   );
 }
 

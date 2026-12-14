@@ -21,7 +21,7 @@ interface CliArgs {
 
 function printUsage(): void {
   console.log(`
-SellExplore Safe Admin Promotion Script
+Riff Safe Admin Promotion Script
 
 Usage:
   npm run admin:promote -- --email <user-email> [--role SUPER_ADMIN|MODERATOR|SELLER|USER] [--reason "..."] [--dry-run]

@@ -201,7 +201,7 @@ function ensureMetaPixel(win: PixelWindow, pixelId: string): void {
     win._fbq ??= fn;
   }
   appendScriptOnce(
-    "sellexplore-meta-pixel",
+    "riffcommerce-meta-pixel",
     "https://connect.facebook.net/en_US/fbevents.js",
   );
   if (!initializedMetaIds.has(pixelId)) {
@@ -261,7 +261,7 @@ function ensureTikTokPixel(win: PixelWindow, pixelId: string): void {
       queue._o ??= {};
       queue._o[id] = {};
       appendScriptOnce(
-        `sellexplore-tiktok-pixel-${id}`,
+        `riffcommerce-tiktok-pixel-${id}`,
         `https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=${encodeURIComponent(id)}&lib=ttq`,
       );
     };
@@ -282,7 +282,7 @@ function ensureGa4Pixel(win: PixelWindow, measurementId: string): void {
     win.gtag("js", new Date());
   }
   appendScriptOnce(
-    `sellexplore-ga4-${measurementId}`,
+    `riffcommerce-ga4-${measurementId}`,
     `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`,
   );
   if (!initializedGa4Ids.has(measurementId)) {

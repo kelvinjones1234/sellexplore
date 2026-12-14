@@ -345,7 +345,7 @@ describe("existing wa.me buyer/share helpers", () => {
       storeName: "Kemi Styles",
       orderRef: "SEX123",
       totalFormatted: "₦10,000",
-      paymentUrl: "https://kemi.sellexplore.shop/pay/ord1?token=abc",
+      paymentUrl: "https://kemi.riff.shop/pay/ord1?token=abc",
       customerName: "Amina",
     });
     const shareUrl = buildWhatsAppShareUrl("08031234567", msg);
@@ -354,7 +354,7 @@ describe("existing wa.me buyer/share helpers", () => {
     const productUrl = buildProductWhatsAppShareUrl({
       productName: "Adire Gown",
       storeName: "Kemi Styles",
-      productUrl: "https://kemi.sellexplore.shop/p/adire-gown",
+      productUrl: "https://kemi.riff.shop/p/adire-gown",
       priceFormatted: "₦15,000",
     });
     assert.equal(productUrl.startsWith("https://wa.me/?text="), true);

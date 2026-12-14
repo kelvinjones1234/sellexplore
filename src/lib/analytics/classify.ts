@@ -92,7 +92,7 @@ export function extractReferrerDomain(
 }
 
 /**
- * Classifies first-touch attribution into SellExplore's canonical channels.
+ * Classifies first-touch attribution into Riff's canonical channels.
  */
 export function classifyTrafficSource(input: {
   utmSource?: string | null;
@@ -106,13 +106,14 @@ export function classifyTrafficSource(input: {
   const utmMedium = (input.utmMedium ?? "").trim().toLowerCase();
   const utmCampaign = (input.utmCampaign ?? "").trim().toLowerCase();
 
-  // 1. Pooled Ads (explicit UTM tags used by SellExplore AdPool campaigns)
+  // 1. Pooled Ads (explicit UTM tags used by Riff AdPool campaigns)
   if (
     utmSource === "ad_pool" ||
     utmSource === "adpool" ||
     utmSource === "pooled_ads" ||
     utmSource === "pooled-ads" ||
-    utmSource === "sellexplore_ads" ||
+    utmSource === "riff_ads" ||
+    utmSource === "riffcommerce_ads" ||
     utmMedium === "ad_pool" ||
     utmMedium === "pooled_ads" ||
     utmCampaign.startsWith("adpool") ||
@@ -121,9 +122,10 @@ export function classifyTrafficSource(input: {
     return "POOLED_ADS";
   }
 
-  // 2. SellExplore Explore marketplace
+  // 2. Riff Explore marketplace
   if (
-    utmSource === "sellexplore" ||
+    utmSource === "riff" ||
+    utmSource === "riffcommerce" ||
     utmSource === "explore" ||
     utmSource === "marketplace" ||
     utmMedium === "explore"
@@ -164,7 +166,7 @@ export function classifyTrafficSource(input: {
   }
 
   const normalizedSite = stripPort(
-    input.siteDomain || process.env.NEXT_PUBLIC_SITE_DOMAIN || "sellexplore.shop",
+    input.siteDomain || process.env.NEXT_PUBLIC_SITE_DOMAIN || "riff.shop",
   ).replace(/^www\./, "");
   const storeSlug = (input.storeSlug ?? "").trim().toLowerCase();
 
@@ -174,8 +176,7 @@ export function classifyTrafficSource(input: {
 
   if (
     domain === normalizedSite ||
-    domain === "sellexplore.shop" ||
-    domain === "sellexplore.com"
+    domain === "riff.shop"
   ) {
     return "EXPLORE";
   }
@@ -227,7 +228,7 @@ export function extractStoreSlugFromHost(
   const baseDomain = (
     siteDomain ||
     process.env.NEXT_PUBLIC_SITE_DOMAIN ||
-    (process.env.NODE_ENV === "development" ? "localhost:3000" : "sellexplore.shop")
+    (process.env.NODE_ENV === "development" ? "localhost:3000" : "riff.shop")
   )
     .trim()
     .toLowerCase();

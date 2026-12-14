@@ -77,11 +77,11 @@ export async function requestPasswordRecoveryAction(email: string) {
 
     const delivered = await sendMail({
       to: normalized,
-      subject: "Reset your Sellexplore password",
+      subject: "Reset your Riff password",
       text: `We received a request to reset your password.\n\nOpen this link to choose a new one (valid for 1 hour):\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-          <h2 style="color: #0f0e0d;">Reset your Sellexplore password</h2>
+          <h2 style="color: #0f0e0d;">Reset your Riff password</h2>
           <p style="color: #332f2d;">We received a request to reset your password. Tap the button below to choose a new one. This link expires in 1 hour.</p>
           <p style="margin: 24px 0;">
             <a href="${resetUrl}" style="background:#BC5633;color:#ffffff;padding:12px 24px;border-radius:9999px;text-decoration:none;font-weight:600;">Reset password</a>

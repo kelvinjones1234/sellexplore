@@ -1,4 +1,4 @@
-# SellExplore Multi-Tenant Database Audit Report
+# Riff Multi-Tenant Database Audit Report
 
 **Date:** 2026-11-26  
 **Stack:** Next.js App Router, Prisma ORM + `@prisma/adapter-pg`, PostgreSQL (`pg.Pool`)  
@@ -8,7 +8,7 @@
 
 ## Executive Summary & Implementation Status
 
-The SellExplore database schema (`prisma/schema.prisma`, 20 models, 35 migrations) and server data-access layer (`src/actions/*`, `src/app/api/*`, `src/lib/*`, and App Router server components) enforce multi-tenancy primarily in application code via `storeId` filtering. Most authenticated seller queries correctly call `getAuthStoreId()` / `requireAuthStore()`, and **0 SQL injection vulnerabilities** were found across the repository (only 1 parameterized `$queryRaw` query exists in `src/lib/invoices/invoice-number.ts`).
+The Riff database schema (`prisma/schema.prisma`, 20 models, 35 migrations) and server data-access layer (`src/actions/*`, `src/app/api/*`, `src/lib/*`, and App Router server components) enforce multi-tenancy primarily in application code via `storeId` filtering. Most authenticated seller queries correctly call `getAuthStoreId()` / `requireAuthStore()`, and **0 SQL injection vulnerabilities** were found across the repository (only 1 parameterized `$queryRaw` query exists in `src/lib/invoices/invoice-number.ts`).
 
 However, the audit uncovered significant **Critical** and **High** risks in payment/order concurrency, cross-tenant checkout linking, KYC cryptography, PostgreSQL connection pooling & TLS verification, storefront over-fetching/draft leakage, missing tenant-first composite indexes, and schema-level cascade rules.
 

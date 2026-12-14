@@ -435,7 +435,7 @@ export default function UserDetailClient({
               </div>
               <p className="dash-item-title">No storefront linked</p>
               <p className="dash-body-sm mt-1 max-w-xs">
-                This user account does not currently own a store on SellExplore.
+                This user account does not currently own a store on Riff.
               </p>
             </div>
           )}

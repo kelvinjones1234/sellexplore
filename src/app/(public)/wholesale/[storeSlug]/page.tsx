@@ -143,7 +143,7 @@ export default async function PublicCloneCatalogPage({
 
     const descriptionByReason = {
       not_found:
-        "We could not find a supplier with that link. Double-check the URL or explore active stores on SellExplore.",
+        "We could not find a supplier with that link. Double-check the URL or explore active stores on Riff.",
       suspended:
         "This wholesale catalog is currently suspended and cannot be imported.",
       maintenance:

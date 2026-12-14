@@ -1,7 +1,7 @@
-# SellExplore Dashboard Design System
+# Riff Dashboard Design System
 
 Adapted from `DESIGN.md` for operational merchant workflows across `/dashboard/*`.
-Light-mode only, warm-neutral marble surfaces, tight negative tracking, `400 / 500 / 600` weight grades (never `700+`), and singular **SellExplore Orange (`#BC5633`)**.
+Light-mode only, warm-neutral marble surfaces, tight negative tracking, `400 / 500 / 600` weight grades (never `700+`), and singular **Riff Orange (`#BC5633`)**.
 
 ---
 
@@ -81,7 +81,7 @@ Light-mode only, warm-neutral marble surfaces, tight negative tracking, `400 / 5
   - `.dash-btn-primary`: Primary terracotta pill CTA (`#BC5633`), `active:scale-[0.96]`, terracotta shadow, crisp focus ring. Reserve for the page's singular primary action.
   - `.dash-btn-secondary`: Crisp white pill button with `--dash-border-strong`, `active:scale-[0.96]`, calm secondary actions and topbar `"View store"`.
 - **Icons:** Strictly SVG icons from `src/components/icons.tsx` (`1.5px–1.75px` stroke, `currentColor`). Never use emojis as UI icons.
-- **Loading States:** Every dashboard page or route loader (`loading.tsx` and client loading fallbacks) must use the pulsing SellExplore logo loader (`PageLoader` from `@/src/components/PageLoader`) instead of skeleton placeholders.
+- **Loading States:** Every dashboard page or route loader (`loading.tsx` and client loading fallbacks) must use the pulsing Riff logo loader (`PageLoader` from `@/src/components/PageLoader`) instead of skeleton placeholders.
 - **Transitions:** Never use `transition-all`. Specify exact properties (`transition-colors`, `transition-transform`, `transition-[background-color,transform]`).
 
 ---

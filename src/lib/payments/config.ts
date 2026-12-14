@@ -1,7 +1,7 @@
 // src/lib/payments/config.ts
 //
-// Server-only environment configuration loader for SellExplore's Hybrid Payment Engine:
-//   - Bachs (bachs.io) for SellExplore SaaS Subscriptions & Customer Portal
+// Server-only environment configuration loader for Riff's Hybrid Payment Engine:
+//   - Bachs (bachs.io) for Riff SaaS Subscriptions & Customer Portal
 //   - Paystack (Starter Business + Subaccounts) for Vendor Storefront Order Splits
 
 import type { BillingInterval, PaidPlanTier } from "./plans";

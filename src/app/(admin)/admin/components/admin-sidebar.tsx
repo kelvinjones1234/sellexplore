@@ -211,7 +211,7 @@ export function AdminBrandHeader() {
       <div className="h-9 w-9 flex items-center justify-center shrink-0 overflow-hidden">
         <Image
           src="/favicon.png"
-          alt="SellExplore logo"
+          alt="Riff logo"
           width={30}
           height={30}
           className="h-8 w-8 object-contain"
@@ -219,7 +219,7 @@ export function AdminBrandHeader() {
       </div>
       <div className="min-w-0">
         <p className="text-[13.5px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] truncate">
-          SellExplore
+          Riff
         </p>
         <p className="text-[11px] font-normal text-[var(--dash-ink-tertiary)] truncate">
           Admin Console

@@ -121,14 +121,14 @@ export default function ExploreSeoTab({
 
           <div className="p-4 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1.5">
             <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] truncate">
-              sellexplore.com/explore
+              riff.shop/explore
             </p>
             <p className="text-[15px] font-semibold text-[#1a0dab] leading-snug line-clamp-2">
-              {seoTitle || "Explore Marketplace | SellExplore"}
+              {seoTitle || "Explore Marketplace | Riff"}
             </p>
             <p className="text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed line-clamp-3">
               {seoDescription ||
-                "Discover independent Nigerian brands, curated stores, and trending products on SellExplore."}
+                "Discover independent Nigerian brands, curated stores, and trending products on Riff."}
             </p>
           </div>
 

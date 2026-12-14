@@ -89,7 +89,7 @@ export type PlatformSettingsDefaults = Omit<
 
 export const DEFAULT_PLATFORM_SETTINGS: Readonly<PlatformSettingsDefaults> =
   Object.freeze({
-    platformName: "SellExplore",
+    platformName: "Riff",
     supportEmail: null,
     supportWhatsapp: null,
     termsUrl: null,

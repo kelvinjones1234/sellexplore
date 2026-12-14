@@ -108,7 +108,7 @@ export default function FloatingNavHeader() {
               <span className="relative grid place-items-center">
                 <Image
                   src="/favicon.png"
-                  alt="SellExplore"
+                  alt="Riff"
                   width={32}
                   height={32}
                   priority

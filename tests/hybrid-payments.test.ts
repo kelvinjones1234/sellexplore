@@ -126,7 +126,7 @@ describe("payments/config", () => {
       "https://127.0.0.1:3000",
       "https://0.0.0.0:3000",
       "https://[::1]:3000",
-      "http://sellexplore.shop",
+      "http://riff.shop",
       "",
       "not-a-url",
     ];
@@ -140,12 +140,12 @@ describe("payments/config", () => {
     }
 
     assert.equal(
-      validatePublicAppUrl("https://sellexplore.shop/"),
-      "https://sellexplore.shop",
+      validatePublicAppUrl("https://riff.shop/"),
+      "https://riff.shop",
     );
     assert.equal(
-      validatePublicAppUrl("https://staging.sellexplore.shop/app/"),
-      "https://staging.sellexplore.shop/app",
+      validatePublicAppUrl("https://staging.riff.shop/app/"),
+      "https://staging.riff.shop/app",
     );
   });
 
@@ -154,7 +154,7 @@ describe("payments/config", () => {
       BACHS_ENV: "sandbox",
       BACHS_API_KEY: "sk_sandbox_test_123",
       BACHS_WEBHOOK_SECRET: "whsec_bachs_123",
-      BACHS_PUBLIC_APP_URL: "https://sellexplore.shop/",
+      BACHS_PUBLIC_APP_URL: "https://riff.shop/",
       BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID: "prod_grow_q",
       BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID: "prod_pro_q",
       BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID: "prod_grow_6m",
@@ -165,7 +165,7 @@ describe("payments/config", () => {
 
     const bachs = getBachsConfig(env);
     assert.equal(bachs.env, "sandbox");
-    assert.equal(bachs.publicAppUrl, "https://sellexplore.shop");
+    assert.equal(bachs.publicAppUrl, "https://riff.shop");
     assert.equal(resolveBachsPlanProductId("GROW", "quarterly", env), "prod_grow_q");
     assert.equal(resolveBachsPlanProductId("PRO", "quarterly", env), "prod_pro_q");
     assert.equal(resolveBachsPlanProductId("GROW", "biannual", env), "prod_grow_6m");
@@ -741,7 +741,7 @@ describe("Bachs SaaS Subscriptions Engine & Webhook Idempotency", () => {
     BACHS_ENV: "sandbox",
     BACHS_API_KEY: "sk_sandbox_test_123",
     BACHS_WEBHOOK_SECRET: "whsec_bachs_test",
-    BACHS_PUBLIC_APP_URL: "https://sellexplore.shop",
+    BACHS_PUBLIC_APP_URL: "https://riff.shop",
     BACHS_PLAN_GROW_QUARTERLY_PRODUCT_ID: "prod_grow_q",
     BACHS_PLAN_PRO_QUARTERLY_PRODUCT_ID: "prod_pro_q",
     BACHS_PLAN_GROW_BIANNUAL_PRODUCT_ID: "prod_grow_6m",
@@ -810,12 +810,12 @@ describe("Bachs SaaS Subscriptions Engine & Webhook Idempotency", () => {
 
   it("rejects open-redirect return paths and creates checkout without premature plan elevation", async () => {
     assert.throws(
-      () => buildValidatedSubscriptionReturnUrls("https://sellexplore.shop", "//evil.com"),
+      () => buildValidatedSubscriptionReturnUrls("https://riff.shop", "//evil.com"),
       (err: unknown) =>
         err instanceof BachsSubscriptionServiceError && err.code === "INVALID_RETURN_PATH",
     );
     assert.throws(
-      () => buildValidatedSubscriptionReturnUrls("https://sellexplore.shop", "https://evil.com/cb"),
+      () => buildValidatedSubscriptionReturnUrls("https://riff.shop", "https://evil.com/cb"),
       (err: unknown) =>
         err instanceof BachsSubscriptionServiceError && err.code === "INVALID_RETURN_PATH",
     );
@@ -1140,18 +1140,18 @@ describe("Paystack Vendor Subaccounts Engine", () => {
       id: "store_a",
       store_name: "Store A",
       slug: "store-a",
-      contactEmail: "a@sellexplore.shop",
+      contactEmail: "a@riff.shop",
       phone: null,
-      owner: { name: "Owner A", email: "a@sellexplore.shop", phone: null },
+      owner: { name: "Owner A", email: "a@riff.shop", phone: null },
       paystackSubaccount: null,
     });
     stores.set("store_b", {
       id: "store_b",
       store_name: "Store B",
       slug: "store-b",
-      contactEmail: "b@sellexplore.shop",
+      contactEmail: "b@riff.shop",
       phone: null,
-      owner: { name: "Owner B", email: "b@sellexplore.shop", phone: null },
+      owner: { name: "Owner B", email: "b@riff.shop", phone: null },
       paystackSubaccount: null,
     });
 
@@ -1373,9 +1373,9 @@ describe("Paystack Vendor Subaccounts Engine", () => {
       id: "store_upd",
       store_name: "Store Upd",
       slug: "store-upd",
-      contactEmail: "u@sellexplore.shop",
+      contactEmail: "u@riff.shop",
       phone: null,
-      owner: { name: "Owner U", email: "u@sellexplore.shop", phone: null },
+      owner: { name: "Owner U", email: "u@riff.shop", phone: null },
       paystackSubaccount: null,
     });
     subaccounts.set("store_upd", {
@@ -1708,7 +1708,7 @@ describe("Paystack Split Checkout, Verification, Refunds & Disputes", () => {
     const init = await createPaystackOrderCheckout(
       {
         orderId: "ord_1",
-        callbackUrl: "https://lagos-luxe.sellexplore.shop/checkout/status?order=ord_1",
+        callbackUrl: "https://lagos-luxe.riff.shop/checkout/status?order=ord_1",
       },
       {
         db,
@@ -2288,7 +2288,7 @@ describe("Admin Hybrid Payments RBAC & Operations", () => {
                 createdAt: now,
                 updatedAt: now,
                 store: { store_name: "Verified Shop" },
-                order: { reference: "SE-1042", paymentStatus: "disputed" },
+                order: { reference: "RF-1042", paymentStatus: "disputed" },
               },
             ];
           }
@@ -2361,7 +2361,7 @@ describe("Admin Hybrid Payments RBAC & Operations", () => {
     assert.equal(overview.subscriptions.items[0]?.whatsappPhone, "08033334444");
     assert.equal(overview.subaccounts.items[0]?.isVerified, false);
     assert.equal(overview.subaccounts.items[0]?.whatsappPhone, "+2348055556666");
-    assert.equal(overview.disputes.items[0]?.orderReference, "SE-1042");
+    assert.equal(overview.disputes.items[0]?.orderReference, "RF-1042");
     assert.equal(overview.recentWebhooks.length, 2);
   });
 });

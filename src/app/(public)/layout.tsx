@@ -83,12 +83,12 @@ export default async function GeneralLayout({
       <div className="public-mobile-brand lg:hidden px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
         <Link
           href="/"
-          aria-label="SellExplore Home"
+          aria-label="Riff Home"
           className="inline-flex items-center gap-2 rounded-full py-0.5 active:scale-[0.96] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
         >
           <Image
             src="/favicon.png"
-            alt="SellExplore"
+            alt="Riff"
             width={28}
             height={28}
             priority

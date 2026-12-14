@@ -42,14 +42,14 @@ interface FAQItem {
 
 const FAQS: FAQItem[] = [
   {
-    id: "what-is-sellexplore",
-    question: "What is SellExplore?",
+    id: "what-is-riff",
+    question: "What is Riff?",
     answer:
-      "SellExplore gives you a ready-to-share online storefront with built-in Paystack checkout, order tracking, and invoicing—no coding needed.",
+      "Riff gives you a ready-to-share online storefront with built-in Paystack checkout, order tracking, and invoicing—no coding needed.",
   },
   {
     id: "cost",
-    question: "How much does SellExplore cost?",
+    question: "How much does Riff cost?",
     answer:
       "You can create your store and list products for free. Upgrade anytime from Subscription when you need higher limits or extra tools.",
   },
@@ -67,9 +67,9 @@ const FAQS: FAQItem[] = [
   },
   {
     id: "mobile-app",
-    question: "Does SellExplore have a mobile app?",
+    question: "Does Riff have a mobile app?",
     answer:
-      "SellExplore runs natively in your mobile browser with responsive controls—just add it to your home screen for one-tap access.",
+      "Riff runs natively in your mobile browser with responsive controls—just add it to your home screen for one-tap access.",
   },
 ];
 
@@ -278,7 +278,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
         title={
           data.user_name
             ? `Welcome, ${data.user_name}`
-            : "Welcome to SellExplore"
+            : "Welcome to Riff"
         }
         subtitle="Complete setup to publish your store and accept payouts."
       />
@@ -496,7 +496,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
             )}
           </section>
 
-          {/* How SellExplore Works (Collapsible, starts collapsed) */}
+          {/* How Riff Works (Collapsible, starts collapsed) */}
           <section className="dash-card shadow-none overflow-hidden">
             <button
               type="button"
@@ -509,7 +509,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                   <LayersIcon className="w-4 h-4" strokeWidth={1.6} />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="dash-section-title">How SellExplore works</h2>
+                  <h2 className="dash-section-title">How Riff works</h2>
                   <p className="dash-body-sm mt-0.5 truncate">
                     3-step overview from catalog to payout
                   </p>
@@ -615,7 +615,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
               </Link>
 
               <a
-                href="mailto:support@sellexplore.com?subject=SellExplore%20Merchant%20Support"
+                href="mailto:support@riff.shop?subject=Riff%20Merchant%20Support"
                 className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[13px] font-medium text-[var(--dash-ink)] active:scale-[0.98] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
               >
                 <span className="inline-flex items-center gap-2">

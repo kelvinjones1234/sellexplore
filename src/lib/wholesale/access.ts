@@ -15,7 +15,7 @@ export const FREE_MAX_CLONED_PRODUCTS = 5;
 export const WHOLESALE_UPGRADE_URL = "/dashboard/subscription";
 export const WHOLESALER_NOT_APPROVED_CODE = "WHOLESALER_NOT_APPROVED";
 export const WHOLESALER_NOT_APPROVED_ERROR =
-  "Your store is not approved as a wholesaler. Contact SellExplore support to request wholesaler approval.";
+  "Your store is not approved as a wholesaler. Contact Riff support to request wholesaler approval.";
 
 export const WHOLESALE_LOCKED_FEATURES = [
   "UNLIMITED_CLONED_PRODUCTS",

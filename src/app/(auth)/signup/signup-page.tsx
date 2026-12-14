@@ -291,7 +291,7 @@ function SignupForm() {
 
       <div className="mt-6 pt-5 border-t border-[var(--color-faint-border)] text-center">
         <p className="text-[13px] font-normal tracking-[-0.01em] text-[var(--color-slate-ink)]/80">
-          Already selling on SellExplore?{" "}
+          Already selling on Riff?{" "}
           <Link
             href={
               safeCallback

@@ -600,7 +600,7 @@ export default function WholesalerTab({
               </span>
             </div>
             <p className="dash-body-sm">
-              Allow verified SellExplore stores to import eligible products and receive live stock updates.
+              Allow verified Riff stores to import eligible products and receive live stock updates.
             </p>
           </div>
 

@@ -1,4 +1,4 @@
-Design and implement an end-to-end, production-ready **Wholesaler-to-Reseller 1-Click Catalog Clone & Live Stock Sync** system (Path A) for SellExplore.
+Design and implement an end-to-end, production-ready **Wholesaler-to-Reseller 1-Click Catalog Clone & Live Stock Sync** system (Path A) for Riff.
 
 **CRITICAL PRODUCT PRIORITY — MOBILE-FIRST DESIGN:** Wholesalers and resellers run their businesses almost exclusively on smartphones (`360px–430px` screens). Every new route, modal, and card must be engineered mobile-first for effortless one-handed use and zero horizontal overflow.
 

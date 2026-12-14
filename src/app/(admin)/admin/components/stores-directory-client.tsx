@@ -521,7 +521,7 @@ export default function StoresDirectoryClient({
           <p className="dash-body-sm mt-1">
             {hasActiveFilters
               ? "Adjust your search or status, plan, and verification filters."
-              : "Stores created on SellExplore will appear here."}
+              : "Stores created on Riff will appear here."}
           </p>
           {hasActiveFilters && (
             <button

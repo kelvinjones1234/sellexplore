@@ -667,7 +667,7 @@ export default function AdminPaymentsHubClient({
                   const isSyncing = syncingStoreId === item.storeId;
                   const waHref = buildFounderWhatsAppLink(
                     item.whatsappPhone,
-                    `Hi ${item.ownerName || item.storeName}, we're checking your SellExplore Paystack payout bank setup (${item.bankName} · ${item.accountNumber}).`,
+                    `Hi ${item.ownerName || item.storeName}, we're checking your Riff Paystack payout bank setup (${item.bankName} · ${item.accountNumber}).`,
                   );
 
                   return (
@@ -798,7 +798,7 @@ export default function AdminPaymentsHubClient({
                       const isSyncing = syncingStoreId === item.storeId;
                       const waHref = buildFounderWhatsAppLink(
                         item.whatsappPhone,
-                        `Hi ${item.ownerName || item.storeName}, we're checking your SellExplore Paystack payout bank setup (${item.bankName} · ${item.accountNumber}).`,
+                        `Hi ${item.ownerName || item.storeName}, we're checking your Riff Paystack payout bank setup (${item.bankName} · ${item.accountNumber}).`,
                       );
 
                       return (
@@ -929,8 +929,8 @@ export default function AdminPaymentsHubClient({
                   );
                   const followUpMsg =
                     sub.status === "PAST_DUE"
-                      ? `Hi ${sub.ownerName || sub.storeName}, your SellExplore ${sub.planTier} subscription payment is past due. Please update your card in Dashboard → Subscription so your store keeps all ${sub.planTier} features.`
-                      : `Hi ${sub.ownerName || sub.storeName}, checking in on your SellExplore ${sub.planTier} subscription.`;
+                      ? `Hi ${sub.ownerName || sub.storeName}, your Riff ${sub.planTier} subscription payment is past due. Please update your card in Dashboard → Subscription so your store keeps all ${sub.planTier} features.`
+                      : `Hi ${sub.ownerName || sub.storeName}, checking in on your Riff ${sub.planTier} subscription.`;
                   const waHref = buildFounderWhatsAppLink(
                     sub.whatsappPhone,
                     followUpMsg,
@@ -1046,8 +1046,8 @@ export default function AdminPaymentsHubClient({
                       );
                       const followUpMsg =
                         sub.status === "PAST_DUE"
-                          ? `Hi ${sub.ownerName || sub.storeName}, your SellExplore ${sub.planTier} subscription payment is past due. Please update your card in Dashboard → Subscription so your store keeps all ${sub.planTier} features.`
-                          : `Hi ${sub.ownerName || sub.storeName}, checking in on your SellExplore ${sub.planTier} subscription.`;
+                          ? `Hi ${sub.ownerName || sub.storeName}, your Riff ${sub.planTier} subscription payment is past due. Please update your card in Dashboard → Subscription so your store keeps all ${sub.planTier} features.`
+                          : `Hi ${sub.ownerName || sub.storeName}, checking in on your Riff ${sub.planTier} subscription.`;
                       const waHref = buildFounderWhatsAppLink(
                         sub.whatsappPhone,
                         followUpMsg,

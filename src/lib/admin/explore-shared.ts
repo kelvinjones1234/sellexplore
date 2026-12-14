@@ -128,7 +128,7 @@ export const DEFAULT_EXPLORE_SECTIONS: Record<
   ExploreSectionKey,
   ExploreSectionSetting
 > = {
-  hero: { enabled: true, heading: "sellexplore", limit: 5 },
+  hero: { enabled: true, heading: "riff", limit: 5 },
   top_banners: { enabled: true, heading: "Announcements" },
   featured_stores: { enabled: true, heading: "Featured stores", limit: 8 },
   mid_banners: { enabled: true, heading: "Featured campaigns" },
@@ -141,14 +141,14 @@ export const DEFAULT_EXPLORE_SECTIONS: Record<
   categories_grid: { enabled: true, heading: "Explore by category" },
   seller_cta: {
     enabled: true,
-    heading: "Bring your products to SellExplore",
+    heading: "Bring your products to Riff",
   },
 };
 
 export const DEFAULT_EXPLORE_CONFIG: ExploreConfigDTO = {
   id: "default",
   heroBadge: null,
-  heroHeadline: "sellexplore",
+  heroHeadline: "riff",
   heroSubheadline: null,
   heroSearchPlaceholder: "What are you shopping for today?",
   heroPrimaryCtaLabel: null,
@@ -158,7 +158,7 @@ export const DEFAULT_EXPLORE_CONFIG: ExploreConfigDTO = {
   heroMediaUrl: null,
   editorialCategorySlug: null,
   editorialSubtitle: "Independent Nigerian brands",
-  sellerCtaTitle: "Bring your products to SellExplore",
+  sellerCtaTitle: "Bring your products to Riff",
   sellerCtaSubtitle:
     "Launch a clean storefront in minutes, accept direct online payments, and get discovered by shoppers nationwide.",
   sellerCtaPrimaryLabel: "Start selling free",
@@ -182,9 +182,9 @@ export const DEFAULT_EXPLORE_CONFIG: ExploreConfigDTO = {
   autoBackfillStores: true,
   autoBackfillProducts: true,
   hideEmptySections: false,
-  seoTitle: "Explore Marketplace | SellExplore",
+  seoTitle: "Explore Marketplace | Riff",
   seoDescription:
-    "Discover independent Nigerian brands, curated stores, and trending products on SellExplore.",
+    "Discover independent Nigerian brands, curated stores, and trending products on Riff.",
   seoOgImageUrl: null,
   updatedAt: null,
 };

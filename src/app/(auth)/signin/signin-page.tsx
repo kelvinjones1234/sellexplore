@@ -192,7 +192,7 @@ function LoginForm() {
           Welcome back
         </h1>
         <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[var(--color-slate-ink)]/80 text-pretty">
-          Sign in to manage your SellExplore storefront.
+          Sign in to manage your Riff storefront.
         </p>
       </div>
 
@@ -290,7 +290,7 @@ function LoginForm() {
 
       <div className="mt-6 pt-5 border-t border-[var(--color-faint-border)] text-center">
         <p className="text-[13px] font-normal tracking-[-0.01em] text-[var(--color-slate-ink)]/80">
-          New to SellExplore?{" "}
+          New to Riff?{" "}
           <Link
             href={
               safeCallback

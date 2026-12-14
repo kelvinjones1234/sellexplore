@@ -1,6 +1,6 @@
 # Hybrid Payment Engine Execution Plan
 
-Status: Phase 3B complete (Hybrid Payment Engine — Backend, Storefront, Seller Billing/Payouts, Admin Operations Hub & Cutover Ready). Target architecture: Bachs (`bachs.io`) for SellExplore SaaS subscriptions (`GROW`/`PRO` + Customer Portal) and Paystack (Starter Business + Subaccounts) for vendor storefront order payments (T+1 auto-split settlements, refunds, disputes).
+Status: Phase 3B complete (Hybrid Payment Engine — Backend, Storefront, Seller Billing/Payouts, Admin Operations Hub & Cutover Ready). Target architecture: Bachs (`bachs.io`) for Riff SaaS subscriptions (`GROW`/`PRO` + Customer Portal) and Paystack (Starter Business + Subaccounts) for vendor storefront order payments (T+1 auto-split settlements, refunds, disputes).
 
 ## Codebase Audit Facts
 

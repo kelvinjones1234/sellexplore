@@ -24,12 +24,12 @@ interface CacheEntry {
 const MAX_CACHE_ENTRIES = 2_000;
 
 const globalCacheState = globalThis as typeof globalThis & {
-  __sellexploreAuthSnapshotCache?: Map<string, CacheEntry>;
+  __riffcommerceAuthSnapshotCache?: Map<string, CacheEntry>;
 };
 
 const snapshotCache: Map<string, CacheEntry> =
-  globalCacheState.__sellexploreAuthSnapshotCache ??
-  (globalCacheState.__sellexploreAuthSnapshotCache = new Map<
+  globalCacheState.__riffcommerceAuthSnapshotCache ??
+  (globalCacheState.__riffcommerceAuthSnapshotCache = new Map<
     string,
     CacheEntry
   >());

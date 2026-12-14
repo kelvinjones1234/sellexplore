@@ -312,7 +312,7 @@ export default function SalesTrendChart({
               strokeLinejoin="round"
             />
 
-            {/* Revenue Line (SellExplore Orange) */}
+            {/* Revenue Line (Riff Orange) */}
             <path
               d={buildSmoothLinePath(revenueCoords)}
               fill="none"

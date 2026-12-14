@@ -527,7 +527,7 @@ export default function UsersDirectoryClient({
           <p className="dash-body-sm mt-1">
             {hasActiveFilters
               ? "Adjust your search or role and storefront filters."
-              : "Registered accounts on SellExplore will appear here."}
+              : "Registered accounts on Riff will appear here."}
           </p>
           {hasActiveFilters && (
             <button

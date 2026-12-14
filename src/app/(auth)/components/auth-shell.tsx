@@ -49,9 +49,9 @@ const EDITORIAL_COPY: Record<AuthVariant, EditorialSpec> = {
       "Manage products, instant checkout links, and deliveries from one calm workspace.",
     imageSrc: "/image1.jpg",
     imageAlt:
-      "Nigerian merchant managing her SellExplore storefront on her phone",
+      "Nigerian merchant managing her Riff storefront on her phone",
     badgeTag: "Storefront & Orders",
-    badgeLabel: "sellexplore.com/eko-atelier",
+    badgeLabel: "riff.shop/eko-atelier",
     cardCaption: "Paystack T+1 payouts · 1-tap WhatsApp checkout",
   },
   signup: {
@@ -64,9 +64,9 @@ const EDITORIAL_COPY: Record<AuthVariant, EditorialSpec> = {
     subtitle:
       "Turn your catalog or a wholesaler’s live stock into a fast storefront found on Google.",
     imageSrc: "/image3.jpg",
-    imageAlt: "Merchant syncing live customer orders and stock on SellExplore",
+    imageAlt: "Merchant syncing live customer orders and stock on Riff",
     badgeTag: "Storefront & Ads",
-    badgeLabel: "sellexplore.com/your-brand",
+    badgeLabel: "riff.shop/your-brand",
     cardCaption: "Live in 5 minutes · Free to launch",
   },
   "recovery-request": {
@@ -79,7 +79,7 @@ const EDITORIAL_COPY: Record<AuthVariant, EditorialSpec> = {
     subtitle:
       "Request a secure, single-use reset link and return to managing your orders right away.",
     imageSrc: "/image4.jpg",
-    imageAlt: "SellExplore merchant managing store deliveries",
+    imageAlt: "Riff merchant managing store deliveries",
     badgeTag: "Protected Access",
     badgeLabel: "Single-use reset link",
     cardCaption: "Valid for 1 hour · Encrypted delivery",
@@ -94,7 +94,7 @@ const EDITORIAL_COPY: Record<AuthVariant, EditorialSpec> = {
     subtitle:
       "Choose a strong password for your seller account and pick up right where you left off.",
     imageSrc: "/image6.jpg",
-    imageAlt: "SellExplore storefront product display",
+    imageAlt: "Riff storefront product display",
     badgeTag: "Protected Access",
     badgeLabel: "Encrypted update",
     cardCaption: "Instant studio access · Zero downtime",
@@ -143,7 +143,7 @@ export default function AuthShell({ variant, children }: AuthShellProps) {
           {/* Left Editorial Showcase Panel (Desktop lg+) — echoes landing Hero + SellerPainPoint */}
           <motion.aside
             {...fadeProps(0)}
-            aria-label="SellExplore merchant showcase"
+            aria-label="Riff merchant showcase"
             className="hidden lg:flex lg:col-span-6 flex-col justify-between rounded-[28px] bg-[var(--color-hero-dark-orange)] text-white p-8 xl:p-10 shadow-[var(--shadow-card)] overflow-hidden"
           >
             <div>
@@ -271,7 +271,7 @@ export default function AuthShell({ variant, children }: AuthShellProps) {
                     className="w-3.5 h-3.5 shrink-0 text-[var(--color-brand-primary)]"
                     strokeWidth={1.6}
                   />
-                  <span>Protected merchant access · SellExplore</span>
+                  <span>Protected merchant access · Riff</span>
                 </p>
               </div>
             </div>

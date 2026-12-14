@@ -1,5 +1,5 @@
 // Pure, dependency-free formatting, delta, CSV-sanitization, and ad-pixel
-// validation helpers for SellExplore Vendor Analytics.
+// validation helpers for Riff Vendor Analytics.
 
 export const META_PIXEL_ID_REGEX = /^\d{10,20}$/;
 export const TIKTOK_PIXEL_ID_REGEX = /^[A-Za-z0-9]{10,30}$/;

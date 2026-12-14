@@ -63,7 +63,7 @@ export default function WholesaleHubClient({
         subtitle={
           isApprovedWholesaler
             ? "Supply resellers with your catalog or manage suppliers you resell."
-            : "Manage cloned catalogs from approved SellExplore wholesalers."
+            : "Manage cloned catalogs from approved Riff wholesalers."
         }
         stackActionsOnMobile
         actions={
@@ -189,10 +189,10 @@ export default function WholesaleHubClient({
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <h2 className="dash-item-title">
-                    Supply Resellers on SellExplore?
+                    Supply Resellers on Riff?
                   </h2>
                   <p className="dash-body-sm">
-                    Wholesaler access is vetted and approved by SellExplore. Request approval to let resellers clone your products with live stock sync.
+                    Wholesaler access is vetted and approved by Riff. Request approval to let resellers clone your products with live stock sync.
                   </p>
                 </div>
               </div>

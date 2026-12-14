@@ -1,6 +1,6 @@
 // src/lib/payments/bachs/client.ts
 //
-// Singleton @bachs/sdk server client for SellExplore SaaS Subscriptions & Customer Portal.
+// Singleton @bachs/sdk server client for Riff SaaS Subscriptions & Customer Portal.
 
 import {
   Bachs,
@@ -30,7 +30,7 @@ interface CachedBachsClient {
 }
 
 const globalForBachs = globalThis as typeof globalThis & {
-  __sellexploreBachsSdkClient?: CachedBachsClient;
+  __riffcommerceBachsSdkClient?: CachedBachsClient;
 };
 
 export function getBachsClient(overrides?: {
@@ -53,8 +53,8 @@ export function getBachsClient(overrides?: {
   const baseURL = overrides?.baseURL;
   const cacheKey = `${environment}:${apiKey}:${baseURL ?? ""}:${timeoutMs}`;
 
-  if (globalForBachs.__sellexploreBachsSdkClient?.cacheKey === cacheKey) {
-    return globalForBachs.__sellexploreBachsSdkClient.client;
+  if (globalForBachs.__riffcommerceBachsSdkClient?.cacheKey === cacheKey) {
+    return globalForBachs.__riffcommerceBachsSdkClient.client;
   }
 
   const client = new Bachs({
@@ -65,12 +65,12 @@ export function getBachsClient(overrides?: {
     maxRetries: 2,
   });
 
-  globalForBachs.__sellexploreBachsSdkClient = { cacheKey, client };
+  globalForBachs.__riffcommerceBachsSdkClient = { cacheKey, client };
   return client;
 }
 
 export function resetBachsClientForTests(): void {
-  globalForBachs.__sellexploreBachsSdkClient = undefined;
+  globalForBachs.__riffcommerceBachsSdkClient = undefined;
 }
 
 export interface CreateBachsSubscriptionCheckoutInput {

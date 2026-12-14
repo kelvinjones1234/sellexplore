@@ -2300,16 +2300,16 @@ describe("wholesale format helpers", () => {
 
     const basic = buildWholesalerCatalogShareMessage({
       storeName: "Lagos Silk Hub",
-      cloneUrl: "https://sellexplore.shop/wholesale/lagos-silk-hub",
+      cloneUrl: "https://riff.shop/wholesale/lagos-silk-hub",
     });
     assert.match(basic, /Import Lagos Silk Hub's wholesale catalog/);
     assert.match(basic, /60 seconds/);
-    assert.match(basic, /https:\/\/sellexplore\.shop\/wholesale\/lagos-silk-hub/);
+    assert.match(basic, /https:\/\/riff\.shop\/wholesale\/lagos-silk-hub/);
     assert.doesNotMatch(basic, /Invite code:/);
 
     const withExtras = buildWholesalerCatalogShareMessage({
       storeName: "Lagos Silk Hub",
-      cloneUrl: "https://sellexplore.shop/wholesale/lagos-silk-hub",
+      cloneUrl: "https://riff.shop/wholesale/lagos-silk-hub",
       wholesaleCode: "VIP2026",
       wholesaleNote: "Min 3 pieces. Dispatch before 3pm.",
     });

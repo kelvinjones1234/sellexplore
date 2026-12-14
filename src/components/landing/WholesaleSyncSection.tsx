@@ -382,7 +382,7 @@ export default function WholesaleSyncSection() {
                     <CheckIcon aria-hidden="true" className="w-4 h-4" />
                     <span>
                       {role === "retailer"
-                        ? "Imported 48 items to sellexplore.shop/zainab"
+                        ? "Imported 48 items to riff.shop/zainab"
                         : "Synced across 214 retailer storefronts"}
                     </span>
                   </>

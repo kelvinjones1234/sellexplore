@@ -145,7 +145,7 @@ export function TagChipInput({
               <span
                 key={`locked-${chip}`}
                 title="System-reserved (locked)"
-                className="bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border border-[var(--dash-border-strong)] rounded-full px-2.5 py-1 text-[12px] font-medium inline-flex items-center gap-1.5"
+                className="bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] rounded-full px-2.5 py-1 text-[12px] font-medium inline-flex items-center gap-1.5"
               >
                 <LockIcon className="w-3 h-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{chip}</span>
@@ -163,7 +163,7 @@ export function TagChipInput({
         )}
 
         {values.length === 0 ? (
-          <p className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3 py-2.5 text-[12.5px] text-[var(--dash-ink-tertiary)]">
+          <p className="rounded-[12px] bg-[var(--dash-surface-subtle)] px-3.5 py-2.5 text-[12.5px] text-[var(--dash-ink-tertiary)]">
             No custom entries added yet — type above or paste a comma-separated list.
           </p>
         ) : (
@@ -171,7 +171,7 @@ export function TagChipInput({
             {values.map((chip) => (
               <span
                 key={chip}
-                className="bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border border-[var(--dash-border-strong)] rounded-full pl-3 pr-1 py-0.5 text-[12px] font-medium inline-flex items-center gap-1"
+                className="bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)] rounded-full pl-3 pr-1 py-0.5 text-[12px] font-medium inline-flex items-center gap-1"
               >
                 <span>{chip}</span>
                 <button
@@ -179,7 +179,7 @@ export function TagChipInput({
                   onClick={() => removeChip(chip)}
                   disabled={disabled}
                   aria-label={`Remove ${chip}`}
-                  className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-45"
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--color-terracotta-muted)] hover:text-[var(--color-hero-dark-orange)] hover:bg-[var(--color-terracotta-blush)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer disabled:opacity-45"
                 >
                   <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>

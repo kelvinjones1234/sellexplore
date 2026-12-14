@@ -45,10 +45,10 @@ export function ToggleRow({
         {icon && (
           <span
             aria-hidden="true"
-            className={`w-9 h-9 rounded-[10px] border inline-flex items-center justify-center shrink-0 mt-0.5 ${
+            className={`w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0 mt-0.5 ${
               danger && checked
-                ? "bg-[var(--dash-danger-soft)] border-[var(--dash-danger-border)] text-[var(--dash-danger)]"
-                : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
+                ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]"
+                : "bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)]"
             }`}
           >
             {icon}

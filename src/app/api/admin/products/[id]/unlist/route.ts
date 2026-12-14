@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { handleAdminApiError, requireAdmin } from "@/src/lib/auth";
+import { getAppBaseUrl } from "@/src/lib/auth/config";
 import { invalidateProduct } from "@/src/lib/cache/invalidate";
+import { sendVendorStatusEmail } from "@/src/lib/email/notifications";
 import {
   ADMIN_AUDIT_ACTIONS,
   ADMIN_AUDIT_TARGETS,
@@ -71,7 +73,14 @@ export async function POST(
         featuredUntil: true,
         adminUnlistedAt: true,
         adminUnlistedReason: true,
-        store: { select: { slug: true, store_name: true } },
+        store: {
+          select: {
+            slug: true,
+            store_name: true,
+            contactEmail: true,
+            owner: { select: { name: true, email: true } },
+          },
+        },
       },
     });
 
@@ -140,6 +149,39 @@ export async function POST(
       },
       headers: req.headers,
     });
+
+    const recipientEmail =
+      product.store.owner.email?.trim() || product.store.contactEmail?.trim();
+    if (recipientEmail) {
+      try {
+        const emailResult = await sendVendorStatusEmail({
+          to: recipientEmail,
+          toName: product.store.owner.name,
+          vendorName: product.store.owner.name,
+          storeName: product.store.store_name,
+          status: "FLAGGED",
+          reason: `Product "${product.name}" was unlisted by moderation: ${reason}`,
+          actionUrl: `${getAppBaseUrl()}/dashboard/product`,
+          actorId: actor.id,
+          metadata: {
+            storeId: product.storeId,
+            productId: product.id,
+            action: "PRODUCT_UNLISTED",
+          },
+        });
+        if (!emailResult.ok) {
+          console.error(
+            "[admin/products/unlist] status email failed:",
+            emailResult.error,
+          );
+        }
+      } catch (emailErr: unknown) {
+        console.error(
+          "[admin/products/unlist] status email error:",
+          emailErr instanceof Error ? emailErr.message : "unknown",
+        );
+      }
+    }
 
     return NextResponse.json(
       {

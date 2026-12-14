@@ -75,17 +75,29 @@ type EditablePlatformKey = Exclude<
   keyof PlatformSettings,
   "id" | "createdAt" | "updatedAt" | "updatedById"
 >;
-export type PlatformSettingsPatch = Partial<Pick<PlatformSettings, EditablePlatformKey>>;
+export type PlatformSettingsPatch = Partial<{
+  [K in EditablePlatformKey]: Prisma.JsonValue extends PlatformSettings[K]
+    ? Prisma.InputJsonValue
+    : PlatformSettings[K];
+}>;
 
 function valuesEqual(a: unknown, b: unknown): boolean {
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+  if (
+    Array.isArray(a) ||
+    Array.isArray(b) ||
+    (a !== null && typeof a === "object") ||
+    (b !== null && typeof b === "object")
+  ) {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   }
   return a === b;
 }
 
-function diffKeys<T extends object>(before: T, patch: Partial<T>): (keyof T)[] {
-  return (Object.keys(patch) as (keyof T)[]).filter(
+function diffKeys<T extends object, K extends keyof T = keyof T>(
+  before: T,
+  patch: Partial<Record<K, unknown>>,
+): K[] {
+  return (Object.keys(patch) as K[]).filter(
     (key) => patch[key] !== undefined && !valuesEqual(before[key], patch[key]),
   );
 }
@@ -131,7 +143,10 @@ export async function updatePlatformSettingsSection(
 ): Promise<UpdateResult<PlatformSettingsDTO>> {
   return prisma.$transaction(async (tx) => {
     const before = await lockPlatformSettings(tx);
-    const changedKeys = diffKeys(before, input.patch);
+    const changedKeys = diffKeys<PlatformSettings, EditablePlatformKey>(
+      before,
+      input.patch,
+    );
 
     if (changedKeys.length === 0) {
       return { changed: false, changedKeys: [], value: serializePlatformSettings(before) };

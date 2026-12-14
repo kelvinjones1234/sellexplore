@@ -133,7 +133,7 @@ function DangerConfirmModalContent({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] rounded-[16px] shadow-[var(--shadow-lg)] w-full max-w-md overflow-hidden"
+        className="bg-[var(--dash-surface)] rounded-[16px] w-full max-w-md overflow-hidden"
       >
         <div className="bg-[var(--dash-danger-soft)] border-b border-[var(--dash-danger-border)] px-5 py-4 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">

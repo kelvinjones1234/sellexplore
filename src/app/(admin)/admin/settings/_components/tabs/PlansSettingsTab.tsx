@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import { CheckCircle2Icon, CrownIcon, Loader2Icon } from "@/src/components/icons";
 import { updatePlanConfigAction } from "../../actions";
@@ -12,7 +13,6 @@ import { ToggleRow } from "../ToggleRow";
 export interface PlansSettingsTabProps {
   plans: PlanConfigDTO[];
   onPlanChange: (next: PlanConfigDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 interface PlanFormState {
@@ -63,12 +63,11 @@ const INVALID_NUM = Symbol("INVALID_NUM");
 function PlanTierCard({
   plan,
   onPlanChange,
-  onNotify,
 }: {
   plan: PlanConfigDTO;
   onPlanChange: (next: PlanConfigDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }) {
+  const { showToast } = useToast();
   const baseId = useId();
   const isFree = plan.tier === "FREE";
 
@@ -149,7 +148,11 @@ function PlanTierCard({
       maxWholesaleClones === INVALID_NUM
     ) {
       setFieldErrors(localErrors);
-      onNotify("error", `Please fix validation errors on ${plan.tier}.`);
+      showToast(
+        "Invalid plan fields",
+        `Please fix validation errors on ${plan.tier}.`,
+        "error",
+      );
       return;
     }
 
@@ -172,19 +175,26 @@ function PlanTierCard({
 
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        onNotify("error", res.error);
+        showToast("Could not update plan", res.error, "error");
         return;
       }
 
       setForm(toFormState(res.data.plan));
       onPlanChange(res.data.plan);
       setJustSaved(true);
-      onNotify(
-        "success",
-        res.data.changed
-          ? `${res.data.plan.displayName} plan updated.`
-          : `No changes on ${res.data.plan.displayName}.`,
-      );
+      if (res.data.changed) {
+        showToast(
+          `${res.data.plan.displayName} plan updated`,
+          "Plan pricing and limits saved.",
+          "success",
+        );
+      } else {
+        showToast(
+          "No changes",
+          `No changes on ${res.data.plan.displayName}.`,
+          "info",
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -207,15 +217,15 @@ function PlanTierCard({
       action={
         <div className="flex items-center gap-2">
           {quarterlySavingsPct > 0 && (
-            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border border-[var(--dash-brand-border)] tabular-nums">
+            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-[var(--color-terracotta-blush)] text-[var(--color-hero-dark-orange)] tabular-nums">
               Save {quarterlySavingsPct}% qtr
             </span>
           )}
           <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border tabular-nums ${
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
               form.isActive
-                ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border-strong)]"
+                ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)]"
+                : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)]"
             }`}
           >
             {form.isActive ? "Active" : "Inactive"}
@@ -388,7 +398,7 @@ function PlanTierCard({
           </p>
         </div>
 
-        <div className="md:col-span-5 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] px-3.5 py-1 divide-y divide-[var(--dash-border)] min-w-0">
+        <div className="md:col-span-5 rounded-[14px] bg-[var(--dash-surface-subtle)] px-4 py-1 divide-y divide-[var(--dash-border)] min-w-0">
           <ToggleRow
             label="Custom Domain"
             description="Allow storefront custom domain binding."
@@ -430,7 +440,6 @@ function PlanTierCard({
 export function PlansSettingsTab({
   plans,
   onPlanChange,
-  onNotify,
 }: PlansSettingsTabProps) {
   return (
     <div className="space-y-4">
@@ -438,11 +447,13 @@ export function PlansSettingsTab({
         {plans.map((plan) => (
           <div
             key={`summary-${plan.tier}`}
-            className="rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3.5 space-y-1.5"
+            className="rounded-[16px] bg-[var(--dash-surface)] p-4 space-y-1.5"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="dash-item-title">{plan.displayName}</span>
-              <span className="dash-overline tabular-nums">{plan.tier}</span>
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold tracking-[0.04em] bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)] tabular-nums">
+                {plan.tier}
+              </span>
             </div>
             <p className="text-[16px] font-semibold text-[var(--dash-ink)] tabular-nums">
               {formatKobo(plan.monthlyPriceKobo)}
@@ -464,7 +475,6 @@ export function PlansSettingsTab({
             key={plan.tier}
             plan={plan}
             onPlanChange={onPlanChange}
-            onNotify={onNotify}
           />
         ))}
       </div>

@@ -12,6 +12,7 @@ import {
   verifyPassword,
 } from "@/src/lib/auth/password";
 import { signPasswordRotationToken } from "@/src/lib/auth/tokens";
+import { sendSecurityAlertEmail } from "@/src/lib/email/notifications";
 import { normalizeSellerNotifications } from "@/src/lib/whatsapp/cloud-order-alert";
 
 // ----------------------------------------------------------------------
@@ -181,7 +182,7 @@ export async function changePasswordAction(input: {
     const userId = await getAuthUserId();
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, password: true },
+      select: { id: true, email: true, name: true, password: true },
     });
     if (!user) {
       throw new Error("Account not found.");
@@ -208,6 +209,29 @@ export async function changePasswordAction(input: {
       select: { id: true },
     });
     invalidateUserAuthCache(user.id);
+
+    try {
+      const alertResult = await sendSecurityAlertEmail({
+        to: user.email,
+        toName: user.name,
+        recipientName: user.name,
+        eventTitle: "Your Riff password was changed",
+        occurredAt: new Date(),
+        actorId: user.id,
+        metadata: { source: "password_change" },
+      });
+      if (!alertResult.ok) {
+        console.error(
+          "[profile/changePassword] security alert email failed:",
+          alertResult.error,
+        );
+      }
+    } catch (emailErr: unknown) {
+      console.error(
+        "[profile/changePassword] security alert email error:",
+        emailErr instanceof Error ? emailErr.message : "unknown",
+      );
+    }
 
     const sessionRotationToken = signPasswordRotationToken(
       user.id,

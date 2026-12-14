@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import PageLoader from "@/src/components/page-loader";
@@ -117,6 +118,7 @@ export default function AuditLogsClient({
   initialQuery,
 }: AuditLogsClientProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const isHydrated = useSyncExternalStore(
     subscribeHydration,
     () => true,
@@ -283,11 +285,20 @@ export default function AuditLogsClient({
         JSON.stringify(entry.metadata, null, 2),
       );
       setCopiedId(entry.id);
+      showToast(
+        "Metadata copied",
+        "Audit log metadata copied to clipboard.",
+        "success",
+      );
       window.setTimeout(() => {
         setCopiedId((current) => (current === entry.id ? null : current));
       }, 1800);
     } catch {
-      // Clipboard API unavailable
+      showToast(
+        "Copy failed",
+        "Could not copy metadata to clipboard.",
+        "error",
+      );
     }
   };
 

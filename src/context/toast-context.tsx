@@ -127,7 +127,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-label="Notifications"
-        className="fixed top-[max(12px,env(safe-area-inset-top))] inset-x-3 md:top-auto md:bottom-6 md:left-auto md:right-6 md:inset-x-auto z-[100] flex flex-col items-center md:items-end gap-2 pointer-events-none"
+        className="fixed top-[max(12px,env(safe-area-inset-top))] inset-x-3 md:top-auto md:bottom-6 md:left-auto md:right-6 md:inset-x-auto z-[120] flex flex-col items-center md:items-end gap-2 pointer-events-none"
       >
         <AnimatePresence initial={false} mode="popLayout">
           {toasts.map((toast) => (

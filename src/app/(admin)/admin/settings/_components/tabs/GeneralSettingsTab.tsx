@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelTextarea from "@/src/components/floating-label-textarea";
 import {
@@ -26,7 +27,6 @@ import { ToggleRow } from "../ToggleRow";
 export interface GeneralSettingsTabProps {
   settings: PlatformSettingsDTO;
   onSettingsChange: (next: PlatformSettingsDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 interface GeneralFormState {
@@ -65,8 +65,8 @@ function normNullable(value: string): string | null {
 export function GeneralSettingsTab({
   settings,
   onSettingsChange,
-  onNotify,
 }: GeneralSettingsTabProps) {
+  const { showToast } = useToast();
   const baseId = useId();
   const [form, setForm] = useState<GeneralFormState>(() => toFormState(settings));
   const [fieldErrors, setFieldErrors] = useState<AdminSettingsFieldErrors>({});
@@ -109,16 +109,25 @@ export function GeneralSettingsTab({
 
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        onNotify("error", res.error);
+        showToast("Could not save settings", res.error, "error");
         return;
       }
 
       setForm(toFormState(res.data.settings));
       onSettingsChange(res.data.settings);
-      onNotify(
-        "success",
-        res.data.changed ? "General settings saved." : "No changes to save.",
-      );
+      if (res.data.changed) {
+        showToast(
+          "General settings saved",
+          "Platform identity and legal links updated.",
+          "success",
+        );
+      } else {
+        showToast(
+          "No changes",
+          "General settings are already up to date.",
+          "info",
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -174,7 +183,11 @@ export function GeneralSettingsTab({
 
       onSettingsChange(res.data.settings);
       setPendingSwitch(null);
-      onNotify("success", "Kill switch state updated and logged.");
+      showToast(
+        "Kill switch updated",
+        "Kill switch state updated and logged.",
+        "success",
+      );
     } finally {
       setIsTogglingSwitch(false);
     }
@@ -297,10 +310,12 @@ export function GeneralSettingsTab({
             </div>
           </div>
 
-          <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 space-y-1">
-            <p className="dash-overline">Visitor banner preview</p>
-            <p className="text-[13px] text-[var(--dash-ink-secondary)]">
-              <span className="font-semibold text-[var(--dash-ink)]">
+          <div className="rounded-[12px] bg-[var(--color-warm-sand)] p-4 space-y-1">
+            <p className="dash-overline text-[var(--color-hero-dark-orange)]">
+              Visitor banner preview
+            </p>
+            <p className="text-[13px] text-[var(--color-slate-ink)]">
+              <span className="font-semibold text-[var(--color-hero-dark-orange)]">
                 {form.platformName.trim() || "Riff"}:
               </span>{" "}
               {previewNotice}
@@ -332,10 +347,10 @@ export function GeneralSettingsTab({
             disabled={isTogglingSwitch}
             badge={
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                   settings.allowNewSignups
-                    ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]"
-                    : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
+                    ? "bg-[var(--dash-success-soft)] text-[var(--dash-success)]"
+                    : "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]"
                 }`}
               >
                 {settings.allowNewSignups ? "Open" : "Paused"}
@@ -353,10 +368,10 @@ export function GeneralSettingsTab({
             danger
             badge={
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                   settings.maintenanceMode
-                    ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]"
-                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border-[var(--dash-border-strong)]"
+                    ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]"
+                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)]"
                 }`}
               >
                 {settings.maintenanceMode ? "Active" : "Off"}

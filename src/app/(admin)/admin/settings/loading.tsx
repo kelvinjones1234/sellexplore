@@ -22,7 +22,7 @@ export default function AdminSettingsLoading() {
         {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3 space-y-2"
+            className="rounded-[14px] bg-[var(--dash-surface)] p-3.5 space-y-2"
           >
             <div className={`h-3 w-20 rounded ${pulse}`} />
             <div className={`h-4 w-24 rounded ${pulse}`} />
@@ -40,14 +40,14 @@ export default function AdminSettingsLoading() {
 
       {/* Desktop rail + main cards */}
       <div className="grid grid-cols-1 lg:grid-cols-[244px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
-        <div className="hidden lg:block rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3 space-y-2">
+        <div className="hidden lg:block rounded-[18px] bg-[var(--dash-surface)] p-3 space-y-2">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div key={idx} className={`h-10 w-full rounded-[10px] ${pulse}`} />
           ))}
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-4">
+          <div className="rounded-[18px] bg-[var(--dash-surface)] p-5 space-y-4">
             <div className={`h-5 w-48 rounded ${pulse}`} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className={`h-11 rounded-[10px] ${pulse}`} />
@@ -57,7 +57,7 @@ export default function AdminSettingsLoading() {
             </div>
           </div>
 
-          <div className="rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 space-y-3">
+          <div className="rounded-[18px] bg-[var(--dash-surface)] p-5 space-y-3">
             <div className={`h-5 w-40 rounded ${pulse}`} />
             <div className={`h-24 w-full rounded-[10px] ${pulse}`} />
           </div>

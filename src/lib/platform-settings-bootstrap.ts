@@ -27,6 +27,9 @@ export async function ensurePlatformSettingsRow(
     create: {
       id: PLATFORM_SETTINGS_ID,
       ...DEFAULT_PLATFORM_SETTINGS,
+      announcementBarItems: DEFAULT_PLATFORM_SETTINGS.announcementBarItems.map(
+        (item) => ({ ...item }),
+      ),
       reservedSlugs: [...DEFAULT_PLATFORM_SETTINGS.reservedSlugs],
       bannedKeywords: [...DEFAULT_PLATFORM_SETTINGS.bannedKeywords],
     },

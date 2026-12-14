@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import {
   CreditCardIcon,
@@ -25,7 +26,6 @@ export interface PaymentsSettingsTabProps {
   settings: PlatformSettingsDTO;
   envHealth: PaymentEnvHealth | null;
   onSettingsChange: (next: PlatformSettingsDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 interface PaymentsFormState {
@@ -66,15 +66,13 @@ function HealthBadge({
   label: string;
 }) {
   const toneClasses: Record<"success" | "warning" | "danger", string> = {
-    success:
-      "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border-[var(--dash-success-border)]",
-    warning: "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border-[#e7d3a3]",
-    danger:
-      "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border-[var(--dash-danger-border)]",
+    success: "bg-[var(--dash-success-soft)] text-[var(--dash-success)]",
+    warning: "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)]",
+    danger: "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]",
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-medium border shrink-0 ${toneClasses[tone]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-medium shrink-0 ${toneClasses[tone]}`}
     >
       {label}
     </span>
@@ -94,8 +92,8 @@ export function PaymentsSettingsTab({
   settings,
   envHealth,
   onSettingsChange,
-  onNotify,
 }: PaymentsSettingsTabProps) {
+  const { showToast } = useToast();
   const baseId = useId();
   const [form, setForm] = useState<PaymentsFormState>(() => toFormState(settings));
   const [sampleOrderKobo, setSampleOrderKobo] = useState<number>(5_000_000);
@@ -156,7 +154,11 @@ export function PaymentsSettingsTab({
     }
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      onNotify("error", "Please fix the highlighted payment fields.");
+      showToast(
+        "Invalid payment fields",
+        "Please fix the highlighted payment fields.",
+        "error",
+      );
       return;
     }
 
@@ -172,16 +174,25 @@ export function PaymentsSettingsTab({
 
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        onNotify("error", res.error);
+        showToast("Could not save settings", res.error, "error");
         return;
       }
 
       setForm(toFormState(res.data.settings));
       onSettingsChange(res.data.settings);
-      onNotify(
-        "success",
-        res.data.changed ? "Payment settings saved." : "No changes to save.",
-      );
+      if (res.data.changed) {
+        showToast(
+          "Payment settings saved",
+          "Fees, thresholds, and checkout rails updated.",
+          "success",
+        );
+      } else {
+        showToast(
+          "No changes",
+          "Payment settings are already up to date.",
+          "info",
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -209,11 +220,14 @@ export function PaymentsSettingsTab({
 
       onSettingsChange(res.data.settings);
       setPendingPaystackNext(null);
-      onNotify(
-        "success",
+      showToast(
+        res.data.settings.enablePaystackCheckout
+          ? "Paystack enabled"
+          : "Paystack disabled",
         res.data.settings.enablePaystackCheckout
           ? "Paystack online checkout enabled."
           : "Paystack online checkout disabled.",
+        "success",
       );
     } finally {
       setIsTogglingPaystack(false);
@@ -241,7 +255,7 @@ export function PaymentsSettingsTab({
         }
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="dash-item-title">Paystack Key</p>
               <p className="dash-caption mt-0.5 truncate">
@@ -253,7 +267,7 @@ export function PaymentsSettingsTab({
             <HealthBadge tone={paystackBadge.tone} label={paystackBadge.label} />
           </div>
 
-          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="dash-item-title">Webhook Secret</p>
               <p className="dash-caption mt-0.5 truncate">Paystack signatures</p>
@@ -264,7 +278,7 @@ export function PaymentsSettingsTab({
             />
           </div>
 
-          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="dash-item-title">WhatsApp Cloud</p>
               <p className="dash-caption mt-0.5 truncate">Order alerts</p>
@@ -275,7 +289,7 @@ export function PaymentsSettingsTab({
             />
           </div>
 
-          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex items-center justify-between gap-2">
+          <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-3.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="dash-item-title">Bachs Billing</p>
               <p className="dash-caption mt-0.5 truncate">Plan subscriptions</p>
@@ -357,11 +371,13 @@ export function PaymentsSettingsTab({
         </div>
 
         {/* Interactive Fee Simulator */}
-        <div className="mt-4 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-4 space-y-3">
+        <div className="mt-4 rounded-[14px] bg-[var(--color-warm-sand)] p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <p className="dash-overline">Live Fee Simulator</p>
-              <p className="text-[12.5px] text-[var(--dash-ink-secondary)] mt-0.5">
+              <p className="dash-overline text-[var(--color-hero-dark-orange)]">
+                Live Fee Simulator
+              </p>
+              <p className="text-[12.5px] text-[var(--color-slate-ink)] mt-0.5">
                 Preview split math across order sizes.
               </p>
             </div>
@@ -373,10 +389,10 @@ export function PaymentsSettingsTab({
                     key={preset.kobo}
                     type="button"
                     onClick={() => setSampleOrderKobo(preset.kobo)}
-                    className={`min-h-[36px] px-3 rounded-full text-[12px] font-medium border tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer ${
+                    className={`min-h-[36px] px-3.5 rounded-full text-[12px] font-medium tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer ${
                       selected
-                        ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                        : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
+                        ? "bg-[var(--color-hero-dark-orange)] text-white"
+                        : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:text-[var(--color-hero-dark-orange)]"
                     }`}
                   >
                     {preset.label}
@@ -387,13 +403,13 @@ export function PaymentsSettingsTab({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">Order total</p>
               <p className="text-[15px] font-semibold text-[var(--dash-ink)] tabular-nums mt-0.5">
                 {formatKobo(sampleOrderKobo)}
               </p>
             </div>
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">
                 Platform fee ({preview.bps} bps{preview.capApplied ? " · capped" : ""})
               </p>
@@ -401,7 +417,7 @@ export function PaymentsSettingsTab({
                 {formatKobo(preview.effectiveFeeKobo)}
               </p>
             </div>
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">Seller receives</p>
               <p className="text-[15px] font-semibold text-[var(--dash-success)] tabular-nums mt-0.5">
                 {formatKobo(preview.sellerNetKobo)}
@@ -439,7 +455,7 @@ export function PaymentsSettingsTab({
             disabled={isTogglingPaystack}
             danger={!settings.enablePaystackCheckout}
             badge={
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]">
+              <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]">
                 Kill switch
               </span>
             }

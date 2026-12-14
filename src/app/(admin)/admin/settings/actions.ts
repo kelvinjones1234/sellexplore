@@ -14,6 +14,7 @@
 //   SUPER_ADMIN → every action
 //   MODERATOR   → updateModerationTrustAction, getAuditLogsAction (moderation only)
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { requireAdmin, isAuthError, type AdminActor } from "@/src/lib/auth";
@@ -43,6 +44,7 @@ import type {
 } from "@/src/lib/platform-settings-shared";
 import {
   adminRoleUpdateSchema,
+  announcementBarSettingsSchema,
   auditLogQuerySchema,
   exploreWholesaleSchema,
   generalSettingsSchema,
@@ -53,6 +55,7 @@ import {
   toFieldErrors,
   type AdminRoleUpdateInput,
   type AdminSettingsActionResult,
+  type AnnouncementBarSettingsInput,
   type AuditLogQueryInput,
   type ExploreWholesaleInput,
   type GeneralSettingsInput,
@@ -133,6 +136,7 @@ function validate<S extends z.ZodType>(
 function revalidateSettings(): void {
   invalidatePlatformSettings({ source: "action" });
   revalidatePath(SETTINGS_PATH);
+  revalidatePath("/", "layout");
 }
 
 function settingsData(result: UpdateResult<PlatformSettingsDTO>): SettingsMutationData {
@@ -175,6 +179,38 @@ export async function updateGeneralSettingsAction(
     return await runSectionUpdate(actor, "general", patch, reason);
   } catch (error) {
     return toFailure(error, "updateGeneralSettingsAction");
+  }
+}
+
+// ─── Announcement Bar ───
+
+export async function updateAnnouncementBarAction(
+  input: AnnouncementBarSettingsInput,
+): Promise<AdminSettingsActionResult<SettingsMutationData>> {
+  try {
+    const actor = await requireAdmin(["SUPER_ADMIN"]);
+    const parsed = validate(announcementBarSettingsSchema, input);
+    if (!parsed.ok) return parsed;
+    const {
+      reason,
+      announcementBarEnabled,
+      announcementBarIntervalSec,
+      announcementBarItems,
+    } = parsed.data;
+
+    return await runSectionUpdate(
+      actor,
+      "announcements",
+      {
+        announcementBarEnabled,
+        announcementBarIntervalSec,
+        announcementBarItems:
+          announcementBarItems as unknown as Prisma.InputJsonValue,
+      },
+      reason,
+    );
+  } catch (error) {
+    return toFailure(error, "updateAnnouncementBarAction");
   }
 }
 

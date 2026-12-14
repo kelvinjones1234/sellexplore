@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import {
@@ -27,7 +28,6 @@ export interface AccessAuditTabProps {
   auditLogs: SettingsAuditLogPage;
   onRosterChange: (next: AdminRosterMember[]) => void;
   onAuditLogsChange: (next: SettingsAuditLogPage) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 interface PendingRoleChange {
@@ -45,6 +45,7 @@ const ROLE_OPTIONS: { value: AssignableRole; label: string }[] = [
 const SECTION_FILTERS: { value: SettingsSection | null; label: string }[] = [
   { value: null, label: "All" },
   { value: "general", label: "General" },
+  { value: "announcements", label: "Banner" },
   { value: "kill_switches", label: "Kill Switches" },
   { value: "payments", label: "Payments" },
   { value: "plans", label: "Plans" },
@@ -55,6 +56,7 @@ const SECTION_FILTERS: { value: SettingsSection | null; label: string }[] = [
 
 const SECTION_LABEL_MAP: Record<SettingsSection, string> = {
   general: "General",
+  announcements: "Announcement Bar",
   kill_switches: "Kill Switches",
   payments: "Payments",
   plans: "Plans",
@@ -80,9 +82,21 @@ function formatDiffValue(value: unknown): string {
   if (typeof value === "number") return value.toLocaleString("en-US");
   if (Array.isArray(value)) {
     if (value.length === 0) return "Empty (0)";
+    const summarize = (entry: unknown): string => {
+      if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+        const obj = entry as Record<string, unknown>;
+        if (typeof obj.text === "string") {
+          return obj.isActive === false
+            ? `${obj.text} (paused)`
+            : obj.text;
+        }
+        return JSON.stringify(obj);
+      }
+      return String(entry);
+    };
     return value.length <= 4
-      ? value.map(String).join(", ")
-      : `${value.slice(0, 3).map(String).join(", ")} +${value.length - 3} more`;
+      ? value.map(summarize).join(", ")
+      : `${value.slice(0, 3).map(summarize).join(", ")} +${value.length - 3} more`;
   }
   if (typeof value === "string") return value === "" ? "Empty" : value;
   return String(value);
@@ -136,8 +150,8 @@ export function AccessAuditTab({
   auditLogs,
   onRosterChange,
   onAuditLogsChange,
-  onNotify,
 }: AccessAuditTabProps) {
+  const { showToast } = useToast();
   const [pendingRole, setPendingRole] = useState<PendingRoleChange | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
@@ -165,7 +179,7 @@ export function AccessAuditTab({
         q: q.trim() || null,
       });
       if (!res.ok) {
-        onNotify("error", res.error);
+        showToast("Could not load audit logs", res.error, "error");
         return;
       }
       onAuditLogsChange(res.data);
@@ -201,9 +215,10 @@ export function AccessAuditTab({
         ),
       );
       setPendingRole(null);
-      onNotify(
-        "success",
+      showToast(
+        "Role updated",
         `${updatedUser.name} updated to ${updatedUser.role.replace("_", " ")}.`,
+        "success",
       );
       void fetchLogs(1, sectionFilter, activeQuery);
     } finally {
@@ -233,7 +248,7 @@ export function AccessAuditTab({
         title="Admin Roster"
         description="Manage privileged console accounts. Role changes require an audit reason and CONFIRM."
         action={
-          <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-medium bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] tabular-nums">
+          <span className="inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-medium bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)] tabular-nums">
             {superAdminCount} Super · {moderatorCount} Mod
           </span>
         }
@@ -257,10 +272,10 @@ export function AccessAuditTab({
                   <div className="flex items-start gap-3 min-w-0">
                     <span
                       aria-hidden="true"
-                      className={`w-9 h-9 rounded-full border text-[12px] font-semibold inline-flex items-center justify-center shrink-0 ${
+                      className={`w-9 h-9 rounded-full text-[12px] font-semibold inline-flex items-center justify-center shrink-0 ${
                         member.role === "SUPER_ADMIN"
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand-border)]"
-                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border-[var(--dash-border-strong)]"
+                          ? "bg-[var(--color-terracotta-blush)] text-[var(--color-hero-dark-orange)]"
+                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)]"
                       }`}
                     >
                       {initials}
@@ -270,7 +285,7 @@ export function AccessAuditTab({
                         <p className="dash-item-title truncate">{member.name}</p>
                         <RoleBadge role={member.role} />
                         {isSelf && (
-                          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)] border border-[var(--dash-border)]">
+                          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-tertiary)]">
                             You
                           </span>
                         )}
@@ -396,10 +411,10 @@ export function AccessAuditTab({
                   key={filter.label}
                   type="button"
                   onClick={() => handleSectionSelect(filter.value)}
-                  className={`min-h-[44px] shrink-0 snap-start px-3.5 rounded-full text-[12px] font-medium border active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer ${
+                  className={`min-h-[44px] shrink-0 snap-start px-4 rounded-full text-[12px] font-medium active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer ${
                     active
-                      ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface)]"
+                      ? "bg-[var(--color-hero-dark-orange)] text-white"
+                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:bg-[var(--color-warm-sand)] hover:text-[var(--color-hero-dark-orange)]"
                   }`}
                 >
                   {filter.label}
@@ -457,7 +472,7 @@ export function AccessAuditTab({
           </form>
 
           {auditLogs.items.length === 0 ? (
-            <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-6 text-center">
+            <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-6 text-center">
               <p className="dash-item-title">No audit entries match this filter</p>
               <p className="dash-body-sm mt-1">
                 Settings mutations will appear here automatically.
@@ -488,7 +503,7 @@ export function AccessAuditTab({
                             {item.action}
                           </span>
                           {item.section && (
-                            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border border-[var(--dash-border)]">
+                            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)]">
                               {SECTION_LABEL_MAP[item.section] ?? item.section}
                             </span>
                           )}
@@ -533,7 +548,7 @@ export function AccessAuditTab({
                     </div>
 
                     {hasDiff && isExpanded && (
-                      <div className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3 divide-y divide-[var(--dash-border)]">
+                      <div className="rounded-[12px] bg-[var(--dash-surface-subtle)] p-3.5 divide-y divide-[var(--dash-border)]">
                         {diffKeys.map((key) => {
                           const beforeVal = item.beforeState?.[key];
                           const afterVal = item.afterState?.[key];

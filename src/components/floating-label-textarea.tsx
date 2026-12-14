@@ -73,7 +73,7 @@ const FloatingLabelTextarea: React.FC<FloatingLabelTextareaProps> = ({
         </label>
       </div>
       {error && (
-        <p className="mt-1 text-xs text-[var(--color-danger)]">{error}</p>
+        <p className="mt-1 text-[11px] leading-[1.3] tracking-[-0.01em] text-[var(--color-danger)]">{error}</p>
       )}
     </div>
   );

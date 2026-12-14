@@ -13,8 +13,8 @@ export interface SettingsCardProps {
 }
 
 /**
- * Solid white section card for `/admin/settings`.
- * Supports a `danger` variant with solid danger-soft header and danger border.
+ * Borderless solid white section card for `/admin/settings`.
+ * Uses tonal surface shifts and landing-palette warm sand accents instead of borders.
  */
 export function SettingsCard({
   title,
@@ -35,27 +35,21 @@ export function SettingsCard({
 
   return (
     <section
-      className={`bg-[var(--dash-surface)] rounded-[14px] md:rounded-[16px] border ${
-        isDanger
-          ? "border-[var(--dash-danger-border)]"
-          : "border-[var(--dash-border)]"
-      } ${className}`.trim()}
+      className={`bg-[var(--dash-surface)] rounded-[16px] md:rounded-[20px] overflow-hidden ${className}`.trim()}
     >
       <header
-        className={`rounded-t-[13px] md:rounded-t-[15px] px-4 py-3.5 sm:px-5 sm:py-4 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-          isDanger
-            ? "border-[var(--dash-danger-border)] bg-[var(--dash-danger-soft)]"
-            : "border-[var(--dash-border)]"
+        className={`px-5 pt-5 pb-3.5 sm:px-6 sm:pt-5 sm:pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+          isDanger ? "bg-[var(--dash-danger-soft)]" : ""
         }`}
       >
         <div className="flex items-start gap-3 min-w-0">
           {resolvedIcon && (
             <span
               aria-hidden="true"
-              className={`w-8 h-8 rounded-[9px] border inline-flex items-center justify-center shrink-0 mt-0.5 ${
+              className={`w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0 mt-0.5 ${
                 isDanger
-                  ? "bg-[var(--dash-surface)] border-[var(--dash-danger-border)] text-[var(--dash-danger)]"
-                  : "bg-[var(--dash-surface-subtle)] border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
+                  ? "bg-[var(--dash-surface)] text-[var(--dash-danger)]"
+                  : "bg-[var(--color-warm-sand)] text-[var(--color-hero-dark-orange)]"
               }`}
             >
               {resolvedIcon}
@@ -82,10 +76,10 @@ export function SettingsCard({
         )}
       </header>
 
-      <div className="p-4 sm:p-5">{children}</div>
+      <div className="px-5 pb-5 pt-1 sm:px-6 sm:pb-6 sm:pt-2">{children}</div>
 
       {footer && (
-        <footer className="rounded-b-[13px] md:rounded-b-[15px] px-4 py-3 sm:px-5 border-t border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
+        <footer className="px-5 py-3.5 sm:px-6 bg-[var(--dash-surface-subtle)]">
           {footer}
         </footer>
       )}

@@ -76,6 +76,7 @@ model User {
 
   store               Store?
   passwordResetTokens PasswordResetToken[]
+  authActionTokens    AuthActionToken[]
   adminAuditLogs      AdminAuditLog[]      @relation("AdminAuditActor")
   suspendedStores     Store[]              @relation("StoreSuspendedBy")
   unlistedProducts    Product[]            @relation("ProductAdminUnlistedBy")
@@ -127,6 +128,11 @@ model PlatformSettings {
   supportWhatsapp String? @map("support_whatsapp")
   termsUrl        String? @map("terms_url")
   privacyUrl      String? @map("privacy_url")
+
+  // Top utility announcement bar (rendered in (public)/layout.tsx)
+  announcementBarEnabled     Boolean @default(true) @map("announcement_bar_enabled")
+  announcementBarIntervalSec Int     @default(5) @map("announcement_bar_interval_sec")
+  announcementBarItems       Json    @default("[{\"id\":\"default-launch-store\",\"text\":\"Launch your free store\",\"subtext\":\"Live in 5 minutes\",\"href\":\"/signup\",\"isActive\":true}]") @map("announcement_bar_items")
 
   // Kill switches
   maintenanceMode        Boolean @default(false) @map("maintenance_mode")
@@ -1379,4 +1385,69 @@ model OrderPaymentAttempt {
   @@index([subaccountCode])
   @@index([paystackTransactionId])
   @@map("order_payment_attempts")
+}
+
+// ─── TRANSACTIONAL EMAIL INFRASTRUCTURE ───
+enum EmailCategory {
+  AUTH
+  SECURITY
+  ADMIN_VENDOR
+  BILLING
+  MODERATION
+  SYSTEM
+}
+
+enum EmailPriority {
+  P0_CRITICAL
+  P1_HIGH
+  P2_NORMAL
+}
+
+enum EmailStatus {
+  SENT
+  FAILED
+  SKIPPED_QUOTA
+}
+
+enum AuthActionTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+model EmailLog {
+  id                String        @id @default(cuid())
+  category          EmailCategory
+  templateKey       String        @map("template_key")
+  priority          EmailPriority
+  recipientEmail    String        @map("recipient_email")
+  subject           String
+  status            EmailStatus
+  provider          String        @default("brevo")
+  providerMessageId String?       @map("provider_message_id")
+  errorMessage      String?       @map("error_message")
+  actorId           String?       @map("actor_id")
+  // NEVER store raw OTPs, tokens, or secrets in metadata.
+  metadata          Json?
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([recipientEmail])
+  @@map("email_logs")
+}
+
+model AuthActionToken {
+  id         String              @id @default(cuid())
+  userId     String              @map("user_id")
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       AuthActionTokenType
+  tokenHash  String              @unique @map("token_hash")
+  expiresAt  DateTime            @map("expires_at")
+  consumedAt DateTime?           @map("consumed_at")
+  createdAt  DateTime            @default(now()) @map("created_at")
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("auth_action_tokens")
 }

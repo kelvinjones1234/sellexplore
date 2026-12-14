@@ -96,7 +96,7 @@ const FloatingLabelInput = forwardRef<HTMLInputElement, FloatingLabelInputProps>
           </label>
         </div>
         {error && (
-          <p className="text-[var(--color-danger)] text-sm mt-1">{error}</p>
+          <p className="text-[var(--color-danger)] text-[11px] leading-[1.3] tracking-[-0.01em] mt-1">{error}</p>
         )}
       </div>
     );

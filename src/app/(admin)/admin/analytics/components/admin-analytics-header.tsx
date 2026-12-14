@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { useToast } from "@/src/context/toast-context";
 import { refreshAdminAnalyticsAction } from "@/src/actions/admin-analytics.actions";
 import { ClockIcon, RefreshCwIcon } from "@/src/components/icons";
 import type {
@@ -60,10 +61,10 @@ export function AdminAnalyticsHeader({
   sortBy,
 }: AdminAnalyticsHeaderProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isRouterRefreshing, startTransition] = useTransition();
   const [isActionRefreshing, setIsActionRefreshing] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => {
     const parsed = Date.parse(generatedAt);
     return Number.isFinite(parsed) ? parsed : 0;
@@ -87,18 +88,26 @@ export function AdminAnalyticsHeader({
   const handleRefresh = async () => {
     if (isRefreshing) return;
     setIsActionRefreshing(true);
-    setStatusMessage(null);
     try {
       const result = await refreshAdminAnalyticsAction();
       if (result.success) {
         setLastRefreshedAt(result.refreshedAt);
         setNowMs(Date.now());
+        showToast(
+          "Analytics refreshed",
+          "Live platform metrics are up to date.",
+          "success",
+        );
         startTransition(() => router.refresh());
       } else {
-        setStatusMessage(result.error);
+        showToast("Refresh failed", result.error, "error");
       }
     } catch {
-      setStatusMessage("Unable to refresh analytics cache right now.");
+      showToast(
+        "Refresh failed",
+        "Unable to refresh analytics cache right now.",
+        "error",
+      );
     } finally {
       setIsActionRefreshing(false);
     }
@@ -134,12 +143,6 @@ export function AdminAnalyticsHeader({
               </span>
             </span>
           </div>
-
-          {statusMessage && (
-            <p className="text-[11.5px] text-[var(--dash-danger)] truncate">
-              {statusMessage}
-            </p>
-          )}
         </div>
 
         <button

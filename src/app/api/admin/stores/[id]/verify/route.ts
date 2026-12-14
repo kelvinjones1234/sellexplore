@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { handleAdminApiError, requireAdmin } from "@/src/lib/auth";
+import { getAppBaseUrl } from "@/src/lib/auth/config";
 import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
+import { sendVendorStatusEmail } from "@/src/lib/email/notifications";
 import {
   ADMIN_AUDIT_ACTIONS,
   ADMIN_AUDIT_TARGETS,
@@ -56,8 +58,10 @@ export async function PATCH(
         id: true,
         store_name: true,
         slug: true,
+        contactEmail: true,
         isVerified: true,
         verifiedAt: true,
+        owner: { select: { name: true, email: true } },
       },
     });
 
@@ -91,8 +95,10 @@ export async function PATCH(
         id: true,
         store_name: true,
         slug: true,
+        contactEmail: true,
         isVerified: true,
         verifiedAt: true,
+        owner: { select: { name: true, email: true } },
       },
     });
 
@@ -121,6 +127,35 @@ export async function PATCH(
       },
       headers: req.headers,
     });
+
+    if (verified) {
+      const recipientEmail = store.owner.email?.trim() || store.contactEmail?.trim();
+      if (recipientEmail) {
+        try {
+          const emailResult = await sendVendorStatusEmail({
+            to: recipientEmail,
+            toName: store.owner.name,
+            vendorName: store.owner.name,
+            storeName: store.store_name,
+            status: "APPROVED",
+            actionUrl: `${getAppBaseUrl()}/dashboard`,
+            actorId: actor.id,
+            metadata: { storeId: store.id, action: "STORE_VERIFIED" },
+          });
+          if (!emailResult.ok) {
+            console.error(
+              "[admin/stores/verify] status email failed:",
+              emailResult.error,
+            );
+          }
+        } catch (emailErr: unknown) {
+          console.error(
+            "[admin/stores/verify] status email error:",
+            emailErr instanceof Error ? emailErr.message : "unknown",
+          );
+        }
+      }
+    }
 
     return NextResponse.json(
       {

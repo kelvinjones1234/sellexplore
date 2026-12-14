@@ -9,6 +9,9 @@
 
 import { z } from "zod";
 import {
+  MAX_ANNOUNCEMENT_BAR_INTERVAL_SEC,
+  MAX_ANNOUNCEMENT_BAR_ITEMS,
+  MIN_ANNOUNCEMENT_BAR_INTERVAL_SEC,
   PLAN_TIERS,
   SETTINGS_SECTIONS,
 } from "@/src/lib/platform-settings-shared";
@@ -210,6 +213,90 @@ export const generalSettingsSchema = z.object({
 });
 export type GeneralSettingsInput = z.input<typeof generalSettingsSchema>;
 export type GeneralSettingsValues = z.output<typeof generalSettingsSchema>;
+
+// ─── Announcement bar tab ───
+
+export const announcementBarItemSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .transform(stripControlChars)
+    .pipe(
+      z
+        .string()
+        .min(1, "Item ID is required.")
+        .max(64, "Item ID must be 64 characters or fewer."),
+    ),
+  text: z
+    .string()
+    .trim()
+    .transform(stripControlChars)
+    .pipe(
+      z
+        .string()
+        .min(2, "Message text must be at least 2 characters.")
+        .max(90, "Message text must be 90 characters or fewer.")
+        .refine((value) => !/[<>]/.test(value), {
+          message: "Message text cannot contain HTML.",
+        }),
+    ),
+  subtext: nullable(
+    z
+      .string()
+      .trim()
+      .transform(stripControlChars)
+      .pipe(
+        z
+          .string()
+          .max(60, "Supporting text must be 60 characters or fewer.")
+          .refine((value) => !/[<>]/.test(value), {
+            message: "Supporting text cannot contain HTML.",
+          }),
+      ),
+  ),
+  href: nullable(safeLinkField),
+  isActive: z.boolean(),
+});
+
+export const announcementBarSettingsSchema = z.object({
+  announcementBarEnabled: z.boolean({
+    error: "Announcement bar visibility must be true or false.",
+  }),
+  announcementBarIntervalSec: intField(
+    "Rotation interval",
+    MIN_ANNOUNCEMENT_BAR_INTERVAL_SEC,
+    MAX_ANNOUNCEMENT_BAR_INTERVAL_SEC,
+  ),
+  announcementBarItems: z
+    .array(announcementBarItemSchema)
+    .max(
+      MAX_ANNOUNCEMENT_BAR_ITEMS,
+      `At most ${MAX_ANNOUNCEMENT_BAR_ITEMS} announcements can be configured.`,
+    )
+    .superRefine((items, ctx) => {
+      const seen = new Set<string>();
+      for (let i = 0; i < items.length; i += 1) {
+        const id = items[i].id;
+        if (seen.has(id)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [i, "id"],
+            message: "Announcement item IDs must be unique.",
+          });
+        }
+        seen.add(id);
+      }
+    }),
+  reason: optionalReasonField,
+});
+
+export type AnnouncementBarItemInput = z.input<typeof announcementBarItemSchema>;
+export type AnnouncementBarSettingsInput = z.input<
+  typeof announcementBarSettingsSchema
+>;
+export type AnnouncementBarSettingsValues = z.output<
+  typeof announcementBarSettingsSchema
+>;
 
 // ─── Kill switches ───
 

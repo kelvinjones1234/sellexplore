@@ -17,7 +17,8 @@ export interface StickySaveBarProps {
 
 /**
  * Sticky bottom save bar shown only while the active settings form is dirty.
- * Uses solid `#130e30` surface with mobile-first 44px thumb-balanced buttons.
+ * Uses solid landing-palette `--color-hero-dark-orange` (`#542211`) surface
+ * with mobile-first 44px thumb-balanced buttons.
  */
 export function StickySaveBar({
   isDirty,
@@ -36,16 +37,16 @@ export function StickySaveBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="sticky bottom-3 z-30 mt-4 rounded-[14px] bg-[#130e30] text-white border border-[#2a2352] shadow-[0_10px_28px_rgba(19,14,48,0.22)] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-[transform,opacity] duration-150 ease-out"
+      className="sticky bottom-3 z-30 mt-4 rounded-[16px] bg-[var(--color-hero-dark-orange)] text-white px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-[transform,opacity] duration-150 ease-out"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <span
           aria-hidden="true"
-          className="w-2 h-2 rounded-full bg-[var(--dash-brand)] shrink-0"
+          className="w-2 h-2 rounded-full bg-[var(--color-brand-wash)] shrink-0"
         />
         <p className="text-[13px] font-medium text-white truncate">{message}</p>
         {typeof changeCount === "number" && changeCount > 0 && (
-          <span className="inline-flex items-center rounded-full bg-[#241d4d] text-white text-[11px] font-medium px-2 py-0.5 tabular-nums shrink-0">
+          <span className="inline-flex items-center rounded-full bg-[var(--color-espresso-scrim)] text-[var(--color-terracotta-blush)] text-[11px] font-medium px-2.5 py-0.5 tabular-nums shrink-0">
             {changeCount} {changeCount === 1 ? "field" : "fields"}
           </span>
         )}
@@ -56,7 +57,7 @@ export function StickySaveBar({
           type="button"
           onClick={onDiscard}
           disabled={isSaving || disabled}
-          className="min-h-[44px] px-4 rounded-full bg-[#241d4d] text-white text-[13px] font-medium hover:bg-[#312866] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="min-h-[44px] px-4 rounded-full bg-[var(--color-espresso-scrim)] text-[var(--color-terracotta-blush)] text-[13px] font-medium hover:bg-[#2b1007] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {discardLabel}
         </button>

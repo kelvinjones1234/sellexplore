@@ -10,10 +10,12 @@ import {
 } from "@/src/lib/platform-settings";
 import { querySettingsAuditLogs } from "@/src/lib/admin/platform-settings.service";
 import {
-  AdminSettingsShell,
   SETTINGS_TAB_KEYS,
-  type AdminRosterMember,
   type SettingsTabKey,
+} from "@/src/lib/platform-settings-shared";
+import {
+  AdminSettingsShell,
+  type AdminRosterMember,
 } from "./_components/AdminSettingsShell";
 
 export const dynamic = "force-dynamic";

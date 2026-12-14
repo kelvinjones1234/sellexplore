@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import { ExploreGridIcon, LayersIcon } from "@/src/components/icons";
 import { updateExploreWholesaleAction } from "../../actions";
@@ -13,7 +14,6 @@ import { ToggleRow } from "../ToggleRow";
 export interface ExploreWholesaleTabProps {
   settings: PlatformSettingsDTO;
   onSettingsChange: (next: PlatformSettingsDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 interface ExploreWholesaleFormState {
@@ -46,8 +46,8 @@ function parseIntField(raw: string): number {
 export function ExploreWholesaleTab({
   settings,
   onSettingsChange,
-  onNotify,
 }: ExploreWholesaleTabProps) {
+  const { showToast } = useToast();
   const baseId = useId();
   const [form, setForm] = useState<ExploreWholesaleFormState>(() =>
     toFormState(settings),
@@ -104,7 +104,11 @@ export function ExploreWholesaleTab({
     }
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      onNotify("error", "Please fix the highlighted Explore & Wholesale fields.");
+      showToast(
+        "Invalid settings",
+        "Please fix the highlighted Explore & Wholesale fields.",
+        "error",
+      );
       return;
     }
 
@@ -121,18 +125,25 @@ export function ExploreWholesaleTab({
 
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        onNotify("error", res.error);
+        showToast("Could not save settings", res.error, "error");
         return;
       }
 
       setForm(toFormState(res.data.settings));
       onSettingsChange(res.data.settings);
-      onNotify(
-        "success",
-        res.data.changed
-          ? "Explore & Wholesale settings saved."
-          : "No changes to save.",
-      );
+      if (res.data.changed) {
+        showToast(
+          "Explore & Wholesale saved",
+          "Directory and wholesale cloning rules updated.",
+          "success",
+        );
+      } else {
+        showToast(
+          "No changes",
+          "Explore & Wholesale settings are already up to date.",
+          "info",
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -219,7 +230,7 @@ export function ExploreWholesaleTab({
           </div>
 
           {!form.enableWholesaleCloning && (
-            <div className="rounded-[10px] bg-[var(--dash-warning-soft)] border border-[#e7d3a3] text-[var(--dash-warning)] px-3.5 py-2.5 text-[12.5px]">
+            <div className="rounded-[12px] bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] px-3.5 py-2.5 text-[12.5px]">
               Wholesale cloning is switched off. Existing reseller catalogs remain live,
               but new clones are blocked.
             </div>
@@ -245,20 +256,20 @@ export function ExploreWholesaleTab({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5">
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-[14px] bg-[var(--color-warm-sand)] p-3.5">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">Wholesale base</p>
               <p className="text-[14px] font-semibold text-[var(--dash-ink)] tabular-nums mt-0.5">
                 ₦10,000
               </p>
             </div>
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">Max markup</p>
               <p className="text-[14px] font-semibold text-[var(--dash-ink)] tabular-nums mt-0.5">
                 +{preview.pct}%
               </p>
             </div>
-            <div className="rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-3">
+            <div className="rounded-[12px] bg-[var(--dash-surface)] p-3.5">
               <p className="dash-caption">Max retail price</p>
               <p className="text-[14px] font-semibold text-[var(--dash-brand)] tabular-nums mt-0.5">
                 {formatKobo(preview.maxRetailKobo)}

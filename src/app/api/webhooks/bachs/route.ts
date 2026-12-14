@@ -4,7 +4,10 @@
 // Verifies X-Bachs-Signature-V2 on raw body bytes and deduplicates atomically via
 // PaymentWebhookEvent (`dedupeKey = "bachs:" + event.id`).
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { getAppBaseUrl } from "@/src/lib/auth/config";
+import { sendPlanExpiryEmail } from "@/src/lib/email/notifications";
+import { prisma } from "@/src/lib/prisma";
 import { getBachsWebhookSecret } from "@/src/lib/payments/config";
 import { constructBachsWebhookEvent } from "@/src/lib/payments/bachs/webhook-verify";
 import { handleBachsWebhookDelivery } from "@/src/lib/payments/bachs/subscriptions.service";
@@ -48,6 +51,77 @@ export async function POST(req: NextRequest) {
         { error: outcome.reason ?? "Webhook processing failed" },
         { status: 500 },
       );
+    }
+
+    if (
+      outcome.status === "processed" &&
+      outcome.storeId &&
+      (outcome.subscriptionStatus === "PAST_DUE" ||
+        outcome.subscriptionStatus === "UNPAID" ||
+        outcome.subscriptionStatus === "CANCELED")
+    ) {
+      const storeId = outcome.storeId;
+      const subscriptionStatus = outcome.subscriptionStatus;
+      const planTier = outcome.planTier;
+      const eventId = outcome.eventId;
+      const eventType = outcome.eventType;
+
+      after(async () => {
+        try {
+          const store = await prisma.store.findUnique({
+            where: { id: storeId },
+            select: {
+              id: true,
+              store_name: true,
+              contactEmail: true,
+              plan: true,
+              planExpiresAt: true,
+              owner: { select: { name: true, email: true } },
+            },
+          });
+          if (!store) return;
+
+          const recipientEmail =
+            store.owner.email?.trim() || store.contactEmail?.trim();
+          if (!recipientEmail) return;
+
+          const daysRemaining =
+            subscriptionStatus === "PAST_DUE" && store.planExpiresAt
+              ? Math.max(
+                  0,
+                  Math.ceil(
+                    (store.planExpiresAt.getTime() - Date.now()) / 86_400_000,
+                  ),
+                )
+              : 0;
+
+          const emailResult = await sendPlanExpiryEmail({
+            to: recipientEmail,
+            toName: store.owner.name,
+            vendorName: store.owner.name,
+            planName: planTier ?? store.plan,
+            daysRemaining,
+            billingUrl: `${getAppBaseUrl()}/dashboard/subscription`,
+            metadata: {
+              storeId: store.id,
+              eventId,
+              eventType,
+              subscriptionStatus,
+            },
+          });
+          if (!emailResult.ok) {
+            console.error(
+              "[webhooks/bachs] plan alert email failed:",
+              emailResult.error,
+            );
+          }
+        } catch (emailErr: unknown) {
+          console.error(
+            "[webhooks/bachs] plan alert email error:",
+            emailErr instanceof Error ? emailErr.message : "unknown",
+          );
+        }
+      });
     }
 
     return NextResponse.json({

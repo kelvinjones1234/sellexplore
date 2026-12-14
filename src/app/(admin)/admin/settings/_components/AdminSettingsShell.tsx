@@ -1,46 +1,37 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
-  AlertCircleIcon,
   AlertTriangleIcon,
-  CheckCircle2Icon,
+  BellIcon,
   CreditCardIcon,
   CrownIcon,
   ExploreGridIcon,
-  InfoIcon,
   SettingsIcon,
   ShieldCheckIcon,
   UsersIcon,
-  XIcon,
 } from "@/src/components/icons";
 import type { AdminActor } from "@/src/lib/auth";
 import type { PaymentEnvHealth } from "@/src/lib/platform-settings";
 import {
   formatKobo,
+  SETTINGS_TAB_KEYS,
   type PlanConfigDTO,
   type PlatformSettingsDTO,
+  type SettingsTabKey,
 } from "@/src/lib/platform-settings-shared";
 import type { SettingsAuditLogPage } from "@/src/lib/admin/platform-settings.service";
 import type { AssignableRole } from "@/src/lib/validations/admin-settings";
 import AdminPageHeader from "../../components/admin-page-header";
 import { AccessAuditTab } from "./tabs/AccessAuditTab";
+import { AnnouncementBarTab } from "./tabs/AnnouncementBarTab";
 import { ExploreWholesaleTab } from "./tabs/ExploreWholesaleTab";
 import { GeneralSettingsTab } from "./tabs/GeneralSettingsTab";
 import { ModerationTrustTab } from "./tabs/ModerationTrustTab";
 import { PaymentsSettingsTab } from "./tabs/PaymentsSettingsTab";
 import { PlansSettingsTab } from "./tabs/PlansSettingsTab";
 
-export const SETTINGS_TAB_KEYS = [
-  "general",
-  "payments",
-  "plans",
-  "explore",
-  "moderation",
-  "access",
-] as const;
-
-export type SettingsTabKey = (typeof SETTINGS_TAB_KEYS)[number];
+export { SETTINGS_TAB_KEYS, type SettingsTabKey };
 
 export interface AdminRosterMember {
   id: string;
@@ -48,12 +39,6 @@ export interface AdminRosterMember {
   email: string;
   role: AssignableRole;
   createdAt: string;
-}
-
-export interface SettingsToast {
-  id: number;
-  tone: "success" | "error" | "info";
-  message: string;
 }
 
 export interface AdminSettingsShellProps {
@@ -84,6 +69,14 @@ const SETTINGS_TABS: readonly TabDefinition[] = [
     label: "General & Kill Switches",
     shortLabel: "General",
     icon: SettingsIcon,
+    superAdminOnly: true,
+  },
+  {
+    key: "announcements",
+    group: "platform",
+    label: "Announcement Bar",
+    shortLabel: "Banner",
+    icon: BellIcon,
     superAdminOnly: true,
   },
   {
@@ -152,7 +145,7 @@ function StatusTile({
     <button
       type="button"
       onClick={onClick}
-      className="min-w-[156px] shrink-0 md:min-w-0 snap-start rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border)] px-3.5 py-2.5 text-left hover:border-[var(--dash-border-strong)] active:scale-[0.98] transition-[border-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+      className="min-w-[160px] shrink-0 md:min-w-0 snap-start rounded-[14px] bg-[var(--dash-surface)] px-4 py-3 text-left hover:bg-[var(--color-warm-sand)]/55 active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="dash-overline truncate">{label}</span>
@@ -173,8 +166,7 @@ function StatusTile({
 
 /**
  * Client shell for `/admin/settings` featuring a live status strip, sticky
- * mobile pill tabs, grouped desktop navigation rail, `?tab=` URL sync, and
- * floating solid feedback toast.
+ * mobile pill tabs, grouped desktop navigation rail, and `?tab=` URL sync.
  */
 export function AdminSettingsShell({
   actor,
@@ -202,16 +194,8 @@ export function AdminSettingsShell({
   const [plans, setPlans] = useState<PlanConfigDTO[]>(initialPlans);
   const [roster, setRoster] = useState<AdminRosterMember[]>(adminRoster);
   const [auditLogs, setAuditLogs] = useState<SettingsAuditLogPage>(initialAuditLogs);
-  const [toast, setToast] = useState<SettingsToast | null>(null);
   const mobileTabRefs = useRef<Partial<Record<SettingsTabKey, HTMLButtonElement | null>>>(
     {},
-  );
-
-  const notify = useCallback(
-    (tone: SettingsToast["tone"], message: string) => {
-      setToast({ id: Date.now(), tone, message });
-    },
-    [],
   );
 
   const handlePlanChange = useCallback((updatedPlan: PlanConfigDTO) => {
@@ -219,14 +203,6 @@ export function AdminSettingsShell({
       prev.map((plan) => (plan.tier === updatedPlan.tier ? updatedPlan : plan)),
     );
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => {
-      setToast((current) => (current?.id === toast.id ? null : current));
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const handleSelectTab = useCallback((nextTab: SettingsTabKey) => {
     setActiveTab(nextTab);
@@ -273,14 +249,6 @@ export function AdminSettingsShell({
         ? "Test Mode"
         : "Key Missing";
 
-  const toastStyles: Record<SettingsToast["tone"], string> = {
-    success:
-      "bg-[var(--dash-success-soft)] border-[var(--dash-success-border)] text-[var(--dash-success)]",
-    error:
-      "bg-[var(--dash-danger-soft)] border-[var(--dash-danger-border)] text-[var(--dash-danger)]",
-    info: "bg-[var(--dash-surface)] border-[var(--dash-border-strong)] text-[var(--dash-ink)]",
-  };
-
   const renderDesktopGroup = (title: string, items: TabDefinition[]) => {
     if (items.length === 0) return null;
     return (
@@ -298,10 +266,10 @@ export function AdminSettingsShell({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectTab(tab.key)}
-                className={`min-h-[44px] w-full rounded-[10px] px-3 text-[13px] font-medium flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                className={`min-h-[44px] w-full rounded-[11px] px-3 text-[13px] font-medium flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   isActive
-                    ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)]"
-                    : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--color-hero-dark-orange)] text-white"
+                    : "text-[var(--dash-ink-secondary)] hover:bg-[var(--color-warm-sand)]/55 hover:text-[var(--color-hero-dark-orange)]"
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -311,7 +279,9 @@ export function AdminSettingsShell({
                 {hasWarn && (
                   <span
                     aria-label="Attention needed"
-                    className="w-2 h-2 rounded-full bg-[var(--dash-danger)] shrink-0"
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      isActive ? "bg-[var(--color-brand-wash)]" : "bg-[var(--dash-danger)]"
+                    }`}
                   />
                 )}
               </button>
@@ -330,15 +300,15 @@ export function AdminSettingsShell({
         actions={
           <div className="flex items-center gap-2">
             {settings.updatedAt && (
-              <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium bg-[var(--dash-surface)] border border-[var(--dash-border)] text-[var(--dash-ink-tertiary)] tabular-nums">
+              <span className="hidden sm:inline-flex items-center rounded-full px-3 py-1 text-[11px] font-medium bg-[var(--dash-surface)] text-[var(--dash-ink-tertiary)] tabular-nums">
                 Updated {settings.updatedAt.slice(0, 10)}
               </span>
             )}
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium border ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium ${
                 settings.maintenanceMode
-                  ? "bg-[var(--dash-danger-soft)] border-[var(--dash-danger-border)] text-[var(--dash-danger)]"
-                  : "bg-[var(--dash-success-soft)] border-[var(--dash-success-border)] text-[var(--dash-success)]"
+                  ? "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)]"
+                  : "bg-[var(--dash-success-soft)] text-[var(--dash-success)]"
               }`}
             >
               <span
@@ -358,7 +328,7 @@ export function AdminSettingsShell({
       {settings.isFallback && (
         <div
           role="status"
-          className="rounded-[12px] bg-[var(--dash-warning-soft)] border border-[#e7d3a3] text-[var(--dash-warning)] px-4 py-3 text-[13px] flex items-start gap-2.5"
+          className="rounded-[14px] bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] px-4 py-3 text-[13px] flex items-start gap-2.5"
         >
           <AlertTriangleIcon
             className="w-4 h-4 shrink-0 mt-0.5"
@@ -422,7 +392,7 @@ export function AdminSettingsShell({
       )}
 
       {/* Sticky Mobile Horizontal Pill Tabs (<lg) */}
-      <div className="lg:hidden sticky top-0 z-20 -mx-3 px-3 py-2 sm:-mx-6 sm:px-6 bg-[var(--dash-canvas)] border-b border-[var(--dash-border)]">
+      <div className="lg:hidden sticky top-0 z-20 -mx-3 px-3 py-2 sm:-mx-6 sm:px-6 bg-[var(--dash-canvas)]/95 backdrop-blur-sm">
         <div
           role="tablist"
           aria-label="Settings sections"
@@ -442,10 +412,10 @@ export function AdminSettingsShell({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectTab(tab.key)}
-                className={`min-h-[44px] shrink-0 snap-start px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-2 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
+                className={`min-h-[44px] shrink-0 snap-start px-4 rounded-full text-[13px] font-medium inline-flex items-center gap-2 active:scale-[0.96] transition-[background-color,color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   isActive
-                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
+                    ? "bg-[var(--color-hero-dark-orange)] text-white"
+                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] hover:bg-[var(--color-warm-sand)]/70 hover:text-[var(--color-hero-dark-orange)]"
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" strokeWidth={1.65} aria-hidden="true" />
@@ -466,7 +436,7 @@ export function AdminSettingsShell({
 
       {/* Desktop Rail + Tab Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-[244px_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
-        <aside className="hidden lg:block sticky top-4 rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] p-2">
+        <aside className="hidden lg:block sticky top-4 rounded-[18px] bg-[var(--dash-surface)] p-2.5">
           <div role="tablist" aria-orientation="vertical" className="space-y-3">
             {renderDesktopGroup("Platform", platformGroupTabs)}
             {renderDesktopGroup("Operations", operationsGroupTabs)}
@@ -478,7 +448,13 @@ export function AdminSettingsShell({
             <GeneralSettingsTab
               settings={settings}
               onSettingsChange={setSettings}
-              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "announcements" && (
+            <AnnouncementBarTab
+              settings={settings}
+              onSettingsChange={setSettings}
             />
           )}
 
@@ -487,7 +463,6 @@ export function AdminSettingsShell({
               settings={settings}
               envHealth={envHealth}
               onSettingsChange={setSettings}
-              onNotify={notify}
             />
           )}
 
@@ -495,7 +470,6 @@ export function AdminSettingsShell({
             <PlansSettingsTab
               plans={plans}
               onPlanChange={handlePlanChange}
-              onNotify={notify}
             />
           )}
 
@@ -503,7 +477,6 @@ export function AdminSettingsShell({
             <ExploreWholesaleTab
               settings={settings}
               onSettingsChange={setSettings}
-              onNotify={notify}
             />
           )}
 
@@ -511,7 +484,6 @@ export function AdminSettingsShell({
             <ModerationTrustTab
               settings={settings}
               onSettingsChange={setSettings}
-              onNotify={notify}
             />
           )}
 
@@ -522,40 +494,10 @@ export function AdminSettingsShell({
               auditLogs={auditLogs}
               onRosterChange={setRoster}
               onAuditLogsChange={setAuditLogs}
-              onNotify={notify}
             />
           )}
         </div>
       </div>
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[360px] z-40 rounded-[12px] border shadow-[var(--shadow-md)] px-4 py-2.5 text-[13px] flex items-center justify-between gap-3 ${toastStyles[toast.tone]}`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            {toast.tone === "success" && (
-              <CheckCircle2Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-            )}
-            {toast.tone === "error" && (
-              <AlertCircleIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-            )}
-            {toast.tone === "info" && (
-              <InfoIcon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-            )}
-            <span className="font-medium truncate">{toast.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
-            className="min-h-[44px] min-w-[44px] -mr-2 rounded-full inline-flex items-center justify-center hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
-          >
-            <XIcon className="w-4 h-4" strokeWidth={1.75} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

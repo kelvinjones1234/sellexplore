@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useToast } from "@/src/context/toast-context";
 import {
   clearStoreBrokenPixelAction,
   refreshStoreAnalyticsCacheAction,
@@ -83,12 +84,9 @@ export function AdminStoreInspectorClient({
   inspection: AdminStoreAnalyticsInspection;
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isRouterPending, startTransition] = useTransition();
   const [isPurgingCache, setIsPurgingCache] = useState(false);
-  const [cacheNotice, setCacheNotice] = useState<{
-    tone: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const [confirmClearProvider, setConfirmClearProvider] =
     useState<AdminPixelProvider | null>(null);
@@ -97,10 +95,6 @@ export function AdminStoreInspectorClient({
   const [clearedProviders, setClearedProviders] = useState<
     Set<AdminPixelProvider>
   >(() => new Set());
-  const [pixelNotice, setPixelNotice] = useState<{
-    tone: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const { store, pixels, analytics } = inspection;
   const isPurging = isPurgingCache || isRouterPending;
@@ -115,23 +109,24 @@ export function AdminStoreInspectorClient({
   const handlePurgeCache = async () => {
     if (isPurging) return;
     setIsPurgingCache(true);
-    setCacheNotice(null);
     try {
       const result = await refreshStoreAnalyticsCacheAction(store.id);
       if (result.success) {
-        setCacheNotice({
-          tone: "success",
-          text: `Purged ${result.tag} cache — refreshing live metrics.`,
-        });
+        showToast(
+          "Cache purged",
+          `Purged ${result.tag} cache — refreshing live metrics.`,
+          "success",
+        );
         startTransition(() => router.refresh());
       } else {
-        setCacheNotice({ tone: "error", text: result.error });
+        showToast("Cache purge failed", result.error, "error");
       }
     } catch {
-      setCacheNotice({
-        tone: "error",
-        text: "Failed to purge store analytics cache.",
-      });
+      showToast(
+        "Cache purge failed",
+        "Failed to purge store analytics cache.",
+        "error",
+      );
     } finally {
       setIsPurgingCache(false);
     }
@@ -140,25 +135,26 @@ export function AdminStoreInspectorClient({
   const handleClearPixel = async (provider: AdminPixelProvider) => {
     if (clearingProvider) return;
     setClearingProvider(provider);
-    setPixelNotice(null);
     try {
       const result = await clearStoreBrokenPixelAction(store.id, provider);
       if (result.success) {
         setClearedProviders((prev) => new Set(prev).add(provider));
         setConfirmClearProvider(null);
-        setPixelNotice({
-          tone: "success",
-          text: `Cleared ${provider.toUpperCase()} pixel and invalidated storefront cache (audit logged).`,
-        });
+        showToast(
+          "Pixel cleared",
+          `Cleared ${provider.toUpperCase()} pixel and invalidated storefront cache (audit logged).`,
+          "success",
+        );
         startTransition(() => router.refresh());
       } else {
-        setPixelNotice({ tone: "error", text: result.error });
+        showToast("Could not clear pixel", result.error, "error");
       }
     } catch {
-      setPixelNotice({
-        tone: "error",
-        text: "Could not clear pixel configuration right now.",
-      });
+      showToast(
+        "Could not clear pixel",
+        "Could not clear pixel configuration right now.",
+        "error",
+      );
     } finally {
       setClearingProvider(null);
     }
@@ -265,19 +261,6 @@ export function AdminStoreInspectorClient({
           </div>
         </div>
 
-        {cacheNotice && (
-          <p
-            role="status"
-            className={`text-[12px] font-medium rounded-[10px] border px-3 py-2 ${
-              cacheNotice.tone === "success"
-                ? "border-[#b8dccb] bg-[var(--dash-surface-subtle)] text-[var(--dash-success)]"
-                : "border-[#eabcbc] bg-[var(--dash-surface-subtle)] text-[var(--dash-danger)]"
-            }`}
-          >
-            {cacheNotice.text}
-          </p>
-        )}
-
         {/* Configured Pixel IDs + Safe Clear Controls */}
         <div className="pt-3 border-t border-[#ebebeb] space-y-2.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
@@ -380,19 +363,6 @@ export function AdminStoreInspectorClient({
               );
             })}
           </div>
-
-          {pixelNotice && (
-            <p
-              role="status"
-              className={`text-[12px] font-medium rounded-[10px] border px-3 py-2 ${
-                pixelNotice.tone === "success"
-                  ? "border-[#b8dccb] bg-[var(--dash-surface-subtle)] text-[var(--dash-success)]"
-                  : "border-[#eabcbc] bg-[var(--dash-surface-subtle)] text-[var(--dash-danger)]"
-              }`}
-            >
-              {pixelNotice.text}
-            </p>
-          )}
         </div>
       </section>
 

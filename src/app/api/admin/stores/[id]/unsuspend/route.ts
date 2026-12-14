@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { handleAdminApiError, requireAdmin } from "@/src/lib/auth";
+import { getAppBaseUrl } from "@/src/lib/auth/config";
 import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
+import { sendVendorStatusEmail } from "@/src/lib/email/notifications";
 import {
   ADMIN_AUDIT_ACTIONS,
   ADMIN_AUDIT_TARGETS,
@@ -32,9 +34,11 @@ export async function POST(
         id: true,
         store_name: true,
         slug: true,
+        contactEmail: true,
         suspendedAt: true,
         suspendedReason: true,
         suspendedById: true,
+        owner: { select: { name: true, email: true } },
       },
     });
 
@@ -100,6 +104,33 @@ export async function POST(
       },
       headers: req.headers,
     });
+
+    const recipientEmail = store.owner.email?.trim() || store.contactEmail?.trim();
+    if (recipientEmail) {
+      try {
+        const emailResult = await sendVendorStatusEmail({
+          to: recipientEmail,
+          toName: store.owner.name,
+          vendorName: store.owner.name,
+          storeName: store.store_name,
+          status: "REINSTATED",
+          actionUrl: `${getAppBaseUrl()}/dashboard`,
+          actorId: actor.id,
+          metadata: { storeId: store.id, action: "STORE_UNSUSPENDED" },
+        });
+        if (!emailResult.ok) {
+          console.error(
+            "[admin/stores/unsuspend] status email failed:",
+            emailResult.error,
+          );
+        }
+      } catch (emailErr: unknown) {
+        console.error(
+          "[admin/stores/unsuspend] status email error:",
+          emailErr instanceof Error ? emailErr.message : "unknown",
+        );
+      }
+    }
 
     return NextResponse.json(
       {

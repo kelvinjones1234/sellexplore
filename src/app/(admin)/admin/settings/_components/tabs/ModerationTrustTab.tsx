@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useState } from "react";
+import { useToast } from "@/src/context/toast-context";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import {
   AlertCircleIcon,
@@ -23,7 +24,6 @@ import { TagChipInput } from "../TagChipInput";
 export interface ModerationTrustTabProps {
   settings: PlatformSettingsDTO;
   onSettingsChange: (next: PlatformSettingsDTO) => void;
-  onNotify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
 const LOCKED_RESERVED_SLUGS = ["admin", "api", "explore", "login", "signup"] as const;
@@ -64,8 +64,8 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
 export function ModerationTrustTab({
   settings,
   onSettingsChange,
-  onNotify,
 }: ModerationTrustTabProps) {
+  const { showToast } = useToast();
   const baseId = useId();
   const [form, setForm] = useState<ModerationFormState>(() => toFormState(settings));
   const [fieldErrors, setFieldErrors] = useState<AdminSettingsFieldErrors>({});
@@ -101,7 +101,11 @@ export function ModerationTrustTab({
       setFieldErrors({
         autoFlagReportThreshold: ["Enter a whole number between 1 and 20."],
       });
-      onNotify("error", "Please enter a valid auto-flag threshold.");
+      showToast(
+        "Invalid threshold",
+        "Please enter a valid auto-flag threshold.",
+        "error",
+      );
       return;
     }
 
@@ -117,16 +121,25 @@ export function ModerationTrustTab({
 
       if (!res.ok) {
         setFieldErrors(res.fieldErrors ?? {});
-        onNotify("error", res.error);
+        showToast("Could not save settings", res.error, "error");
         return;
       }
 
       setForm(toFormState(res.data.settings));
       onSettingsChange(res.data.settings);
-      onNotify(
-        "success",
-        res.data.changed ? "Moderation & Trust settings saved." : "No changes to save.",
-      );
+      if (res.data.changed) {
+        showToast(
+          "Moderation settings saved",
+          "Trust thresholds, reserved slugs, and keywords updated.",
+          "success",
+        );
+      } else {
+        showToast(
+          "No changes",
+          "Moderation & Trust settings are already up to date.",
+          "info",
+        );
+      }
     } finally {
       setIsSaving(false);
     }

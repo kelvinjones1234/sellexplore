@@ -9,6 +9,7 @@ import {
 import { getPlatformSettings } from "@/src/lib/platform-settings";
 import FloatingNavHeader from "./components/floating-nav-header";
 import GeneralFooter from "./components/general-footer";
+import TopAnnouncementBar from "./components/top-announcement-bar";
 
 export default async function GeneralLayout({
   children,
@@ -65,19 +66,11 @@ export default async function GeneralLayout({
   return (
     <div className="public-shell surface-canvas font-inter min-h-screen flex flex-col overflow-x-clip">
       {/* Top Utility Banner */}
-      <div className="relative z-40 h-9 sm:h-10 bg-black text-white w-full px-3 flex items-center justify-center shrink-0">
-        <Link
-          href="/signup"
-          className="inline-flex items-center gap-1.5 text-white hover:opacity-85 transition-opacity"
-        >
-          <span className="text-[11px] sm:text-[12px] font-normal tracking-[-0.017em] leading-[1.2]">
-            Launch your free store
-          </span>
-          <span className="hidden sm:inline text-[10px] sm:text-[11px] tracking-[-0.017em] text-white/70">
-            Live in 5 minutes
-          </span>
-        </Link>
-      </div>
+      <TopAnnouncementBar
+        enabled={platformSettings.announcementBarEnabled}
+        intervalSec={platformSettings.announcementBarIntervalSec}
+        items={platformSettings.announcementBarItems}
+      />
 
       {/* Mobile & Tablet Top Brand Logo (desktop lg+ renders logo in left floating rail) */}
       <div className="public-mobile-brand lg:hidden px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">

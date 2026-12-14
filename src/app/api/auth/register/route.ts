@@ -11,6 +11,7 @@ import {
   validateFullName,
   validatePassword,
 } from "@/src/lib/auth/validation";
+import { issueAndSendEmailVerification } from "@/src/lib/email/verification";
 
 export async function POST(req: NextRequest) {
   try {
@@ -112,15 +113,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await prisma.user.create({
+    const createdUser = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
         name: nameCheck.value,
         notifications: { new_order: true },
       },
-      select: { id: true },
+      select: { id: true, email: true, name: true },
     });
+
+    try {
+      const verifyResult = await issueAndSendEmailVerification({
+        userId: createdUser.id,
+        email: createdUser.email,
+        recipientName: createdUser.name,
+        source: "signup",
+      });
+      if (!verifyResult.ok) {
+        console.error(
+          "[auth/register] verification email failed:",
+          verifyResult.error,
+        );
+      }
+    } catch (emailErr: unknown) {
+      console.error(
+        "[auth/register] verification email error:",
+        emailErr instanceof Error ? emailErr.message : "unknown",
+      );
+    }
 
     return NextResponse.json(
       {

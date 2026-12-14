@@ -15,6 +15,7 @@ import {
   LayoutTemplateIcon,
   LockIcon,
   LogOutIcon,
+  MailIcon,
   PackageIcon,
   RefreshCwIcon,
   TrendingUpIcon,
@@ -70,6 +71,7 @@ export const ADMIN_PLATFORM_LINKS: AdminNavItem[] = [
 ];
 
 export const ADMIN_GOVERNANCE_LINKS: AdminNavItem[] = [
+  { href: "/admin/notifications", label: "Notifications", icon: MailIcon },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: FileTextIcon },
   {
     href: "/admin/settings",
@@ -106,6 +108,7 @@ export const ADMIN_ROUTE_TITLES: Array<{
     match: (p) => p.startsWith("/admin/ad-pools"),
     title: "Niche Ad Pools",
   },
+  { match: (p) => p.startsWith("/admin/notifications"), title: "Notifications" },
   { match: (p) => p.startsWith("/admin/audit-logs"), title: "Audit Logs" },
   { match: (p) => p.startsWith("/admin/settings"), title: "Settings" },
 ];

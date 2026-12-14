@@ -6,6 +6,10 @@
 // transactions via GET /transaction/verify/{reference} before granting value.
 
 import { after, NextRequest, NextResponse } from "next/server";
+import { getAppBaseUrl } from "@/src/lib/auth/config";
+import { sendModerationAlertEmail } from "@/src/lib/email/notifications";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
+import { prisma } from "@/src/lib/prisma";
 import { getPaystackConfig } from "@/src/lib/payments/config";
 import { handlePaystackWebhookDelivery } from "@/src/lib/payments/paystack/orders.service";
 import { verifyPaystackWebhookSignature } from "@/src/lib/payments/paystack/webhook-verify";
@@ -74,6 +78,90 @@ export async function POST(req: NextRequest) {
         { error: outcome.reason ?? "Webhook processing failed" },
         { status: 500 },
       );
+    }
+
+    if (outcome.status === "processed" && outcome.disputeMeta) {
+      const dispute = outcome.disputeMeta;
+
+      after(async () => {
+        try {
+          const [store, disputedCount, platformSettings] = await Promise.all([
+            prisma.store.findUnique({
+              where: { id: dispute.storeId },
+              select: {
+                id: true,
+                store_name: true,
+                contactEmail: true,
+                owner: { select: { name: true, email: true } },
+              },
+            }),
+            prisma.orderPaymentAttempt.count({
+              where: { storeId: dispute.storeId, status: "DISPUTED" },
+            }),
+            getPlatformSettings(),
+          ]);
+
+          if (!store) return;
+
+          const reportCount = Math.max(1, disputedCount);
+          const ownerEmail =
+            store.owner.email?.trim() || store.contactEmail?.trim();
+
+          if (ownerEmail) {
+            const ownerRes = await sendModerationAlertEmail({
+              to: ownerEmail,
+              toName: store.owner.name,
+              recipientName: store.owner.name,
+              storeName: store.store_name,
+              reportCount,
+              adminOrStoreUrl: `${getAppBaseUrl()}/dashboard/orders`,
+              metadata: {
+                storeId: dispute.storeId,
+                orderId: dispute.orderId,
+                disputeId: dispute.disputeId,
+                priority: dispute.priority,
+                audience: "vendor",
+              },
+            });
+            if (!ownerRes.ok) {
+              console.error(
+                "[webhooks/paystack] vendor dispute alert email failed:",
+                ownerRes.error,
+              );
+            }
+          }
+
+          const opsEmail = platformSettings.reportNotificationEmail?.trim();
+          if (opsEmail && opsEmail.toLowerCase() !== ownerEmail?.toLowerCase()) {
+            const opsRes = await sendModerationAlertEmail({
+              to: opsEmail,
+              toName: "Riff Moderation Team",
+              recipientName: "Riff Moderation Team",
+              storeName: store.store_name,
+              reportCount,
+              adminOrStoreUrl: `${getAppBaseUrl()}/admin/stores/${dispute.storeId}`,
+              metadata: {
+                storeId: dispute.storeId,
+                orderId: dispute.orderId,
+                disputeId: dispute.disputeId,
+                priority: dispute.priority,
+                audience: "admin",
+              },
+            });
+            if (!opsRes.ok) {
+              console.error(
+                "[webhooks/paystack] admin dispute alert email failed:",
+                opsRes.error,
+              );
+            }
+          }
+        } catch (emailErr: unknown) {
+          console.error(
+            "[webhooks/paystack] dispute alert email error:",
+            emailErr instanceof Error ? emailErr.message : "unknown",
+          );
+        }
+      });
     }
 
     return NextResponse.json({

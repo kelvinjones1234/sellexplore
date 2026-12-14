@@ -6,6 +6,7 @@ import { getAuthStoreId } from "@/src/lib/auth";
 import { invalidateProduct } from "@/src/lib/cache/invalidate";
 import { errorMessage } from "@/src/lib/error-message";
 import { makeUniqueProductSlug } from "@/src/lib/product-slug";
+import { getPlanConfig } from "@/src/lib/platform-settings";
 import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 
 // --- NEW REAL TEMPLATE ACTION ---
@@ -78,6 +79,20 @@ export async function createProductsAction(productsPayload: CreateProductInput[]
     }
     if (productsPayload.length > 50) {
       throw new Error("You can add up to 50 products in a single batch.");
+    }
+
+    const store = await prisma.store.findUnique({
+      where: { id: storeId },
+      select: { plan: true },
+    });
+    const planConfig = await getPlanConfig(store?.plan ?? "FREE");
+    if (planConfig.maxProducts !== null) {
+      const existingCount = await prisma.product.count({ where: { storeId } });
+      if (existingCount + productsPayload.length > planConfig.maxProducts) {
+        throw new Error(
+          `Your ${planConfig.displayName} plan allows up to ${planConfig.maxProducts} products. Upgrade your plan to add more.`,
+        );
+      }
     }
 
     // Validate every product server-side before writing anything.

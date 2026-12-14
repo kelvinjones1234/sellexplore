@@ -5,6 +5,7 @@ interface MaintenancePageProps {
   logo: string | null;
   contactEmail: string | null;
   phone: string | null;
+  message?: string | null;
   themeStyles: Record<string, string>;
 }
 
@@ -13,6 +14,7 @@ export default function MaintenancePage({
   logo,
   contactEmail,
   phone,
+  message,
   themeStyles,
 }: MaintenancePageProps) {
   const contact = contactEmail || phone;
@@ -47,10 +49,16 @@ export default function MaintenancePage({
         </h1>
 
         <p className="mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-          <span className="font-medium text-[var(--color-text-primary)]">
-            {storeName}
-          </span>{" "}
-          is temporarily undergoing maintenance. Please check back shortly.
+          {message ? (
+            message
+          ) : (
+            <>
+              <span className="font-medium text-[var(--color-text-primary)]">
+                {storeName}
+              </span>{" "}
+              is temporarily undergoing maintenance. Please check back shortly.
+            </>
+          )}
         </p>
 
         {contact && (

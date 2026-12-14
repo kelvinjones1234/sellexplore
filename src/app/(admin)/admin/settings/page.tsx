@@ -1,31 +1,98 @@
+import React from "react";
 import { requireAdminPage } from "@/src/lib/auth";
-import { SettingsIcon } from "@/src/components/icons";
-import AdminPageHeader from "../components/admin-page-header";
-import AdminRoleBadge from "../components/admin-role-badge";
+import { prisma } from "@/src/lib/prisma";
+import {
+  getPaymentEnvHealth,
+  getPlanConfigs,
+  getPlanConfigsUncached,
+  getPlatformSettings,
+  getPlatformSettingsUncached,
+} from "@/src/lib/platform-settings";
+import { querySettingsAuditLogs } from "@/src/lib/admin/platform-settings.service";
+import {
+  AdminSettingsShell,
+  SETTINGS_TAB_KEYS,
+  type AdminRosterMember,
+  type SettingsTabKey,
+} from "./_components/AdminSettingsShell";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSettingsPage() {
-  const actor = await requireAdminPage(["SUPER_ADMIN"]);
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function parseTabParam(
+  rawTab: string | string[] | undefined,
+  isSuperAdmin: boolean,
+): SettingsTabKey {
+  if (!isSuperAdmin) return "moderation";
+  const value = Array.isArray(rawTab) ? rawTab[0] : rawTab;
+  if (value && (SETTINGS_TAB_KEYS as readonly string[]).includes(value)) {
+    return value as SettingsTabKey;
+  }
+  return "general";
+}
+
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const actor = await requireAdminPage(["SUPER_ADMIN", "MODERATOR"]);
+  const resolvedSearchParams = await searchParams;
+  const isSuperAdmin = actor.role === "SUPER_ADMIN";
+  const initialTab = parseTabParam(resolvedSearchParams.tab, isSuperAdmin);
+
+  const [settings, plans, envHealth, adminRoster, initialAuditLogs] =
+    await Promise.all([
+      getPlatformSettingsUncached().catch(() => getPlatformSettings()),
+      isSuperAdmin
+        ? getPlanConfigsUncached().catch(() => getPlanConfigs())
+        : Promise.resolve([]),
+      isSuperAdmin
+        ? Promise.resolve(getPaymentEnvHealth())
+        : Promise.resolve(null),
+      isSuperAdmin
+        ? prisma.user
+            .findMany({
+              where: { role: { in: ["SUPER_ADMIN", "MODERATOR"] } },
+              orderBy: [{ role: "desc" }, { createdAt: "asc" }],
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                createdAt: true,
+              },
+            })
+            .then((rows): AdminRosterMember[] =>
+              rows.map((row) => ({
+                id: row.id,
+                name: row.name,
+                email: row.email,
+                role: row.role,
+                createdAt: row.createdAt.toISOString(),
+              })),
+            )
+            .catch((): AdminRosterMember[] => [])
+        : Promise.resolve<AdminRosterMember[]>([]),
+      querySettingsAuditLogs(
+        { page: 1, pageSize: 20 },
+        { restrictToSections: isSuperAdmin ? undefined : ["moderation"] },
+      ).catch(() => ({
+        items: [],
+        pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+      })),
+    ]);
 
   return (
-    <div className="space-y-4">
-      <AdminPageHeader
-        title="Platform Settings"
-        subtitle="Global platform configuration and privileged access controls."
-        actions={<AdminRoleBadge role={actor.role} />}
-      />
-
-      <div className="dash-card p-8 text-center">
-        <div className="w-10 h-10 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] flex items-center justify-center mx-auto mb-3 text-[var(--dash-ink-tertiary)]">
-          <SettingsIcon className="w-5 h-5" strokeWidth={1.6} />
-        </div>
-        <p className="dash-item-title">Super Admin Settings</p>
-        <p className="dash-body-sm mt-1 max-w-md mx-auto">
-          Restricted to SUPER_ADMIN accounts. Feature flags, admin role
-          assignments, and system configuration will live here.
-        </p>
-      </div>
-    </div>
+    <AdminSettingsShell
+      actor={actor}
+      initialTab={initialTab}
+      initialSettings={settings}
+      initialPlans={plans}
+      envHealth={envHealth}
+      adminRoster={adminRoster}
+      initialAuditLogs={initialAuditLogs}
+    />
   );
 }

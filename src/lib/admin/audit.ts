@@ -55,6 +55,9 @@ export const ADMIN_AUDIT_ACTIONS = {
     "WHOLESALE_RESELLER_LINK_STATUS_UPDATED",
   WHOLESALER_CATALOG_FORCE_SYNCED: "WHOLESALER_CATALOG_FORCE_SYNCED",
   SETTINGS_UPDATED: "SETTINGS_UPDATED",
+  PLATFORM_SETTINGS_UPDATED: "PLATFORM_SETTINGS_UPDATED",
+  KILL_SWITCH_TOGGLED: "KILL_SWITCH_TOGGLED",
+  PLAN_CONFIG_UPDATED: "PLAN_CONFIG_UPDATED",
 } as const;
 
 export const ADMIN_AUDIT_TARGETS = {
@@ -74,6 +77,8 @@ export const ADMIN_AUDIT_TARGETS = {
   ORDER: "ORDER",
   PAYMENT_WEBHOOK: "PAYMENT_WEBHOOK",
   SYSTEM: "SYSTEM",
+  PLATFORM_SETTINGS: "PLATFORM_SETTINGS",
+  PLAN_CONFIG: "PLAN_CONFIG",
 } as const;
 
 export type AdminAuditHeaderSource =
@@ -90,6 +95,19 @@ export interface LogAdminActionInput {
   headers?: AdminAuditHeaderSource;
   ipAddress?: string | null;
   userAgent?: string | null;
+  // ─── /admin/settings extensions (all optional; legacy callers unaffected) ───
+  actorEmail?: string | null;
+  section?: string | null;
+  reason?: string | null;
+  beforeState?: Record<string, unknown> | null;
+  afterState?: Record<string, unknown> | null;
+  /** Pass a `prisma.$transaction` client to write atomically with the change. */
+  client?: Prisma.TransactionClient;
+}
+
+export interface AdminRequestContext {
+  ipAddress: string | null;
+  userAgent: string | null;
 }
 
 export interface AdminAuditLogDTO {
@@ -207,6 +225,28 @@ function parseDateFilter(
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function sanitizeOptionalJson(
+  value: Record<string, unknown> | null | undefined,
+): Prisma.InputJsonValue | undefined {
+  if (value === null || value === undefined) return undefined;
+  return sanitizeMetadata(value);
+}
+
+/**
+ * Resolves IP / User-Agent from the current request once, so callers can read
+ * it BEFORE opening a transaction and pass it into `logAdminAction`.
+ */
+export async function resolveAdminRequestContext(
+  headers?: AdminAuditHeaderSource,
+): Promise<AdminRequestContext> {
+  const headerSource = await resolveHeaderSource(headers);
+  const extractedIp = headerSource ? getClientIp(headerSource) : "unknown";
+  return {
+    ipAddress: extractedIp !== "unknown" ? extractedIp : null,
+    userAgent: sanitizeUserAgent(readHeaderValue(headerSource, "user-agent")),
+  };
+}
+
 /**
  * Strictly append-only audit logger for administrative actions.
  * Extracts IP address and User-Agent automatically when request headers are
@@ -227,7 +267,8 @@ export async function logAdminAction(input: LogAdminActionInput) {
       ? sanitizeUserAgent(input.userAgent)
       : sanitizeUserAgent(readHeaderValue(headerSource, "user-agent"));
 
-  return prisma.adminAuditLog.create({
+  const client = input.client ?? prisma;
+  return client.adminAuditLog.create({
     data: {
       actorId: input.actorId,
       action: input.action.trim(),
@@ -236,6 +277,11 @@ export async function logAdminAction(input: LogAdminActionInput) {
       metadata: sanitizeMetadata(input.metadata),
       ipAddress,
       userAgent,
+      actorEmail: input.actorEmail?.trim() || null,
+      section: input.section?.trim() || null,
+      reason: input.reason?.trim() || null,
+      beforeState: sanitizeOptionalJson(input.beforeState),
+      afterState: sanitizeOptionalJson(input.afterState),
     },
   });
 }

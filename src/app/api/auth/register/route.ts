@@ -1,6 +1,7 @@
 // src/app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
 import { RATE_LIMITS } from "@/src/lib/auth/config";
 import { hashPassword } from "@/src/lib/auth/password";
 import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
@@ -28,6 +29,17 @@ export async function POST(req: NextRequest) {
           status: 429,
           headers: { "Retry-After": String(rate.retryAfterSeconds) },
         },
+      );
+    }
+
+    const platformSettings = await getPlatformSettings();
+    if (!platformSettings.allowNewSignups) {
+      return NextResponse.json(
+        {
+          message:
+            "New registrations are temporarily paused. Please try again later.",
+        },
+        { status: 503 },
       );
     }
 

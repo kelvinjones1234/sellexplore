@@ -135,6 +135,7 @@ export function estimatePaystackNgnFeeKobo(amountKobo: number): number {
 export interface ComputePaystackSplitInput {
   grossKobo: number;
   platformPercentageCharge: number;
+  platformFeeCapKobo?: number;
   minOrderKobo?: number;
 }
 
@@ -164,6 +165,7 @@ export function computePaystackSplit(
   const {
     grossKobo,
     platformPercentageCharge,
+    platformFeeCapKobo,
     minOrderKobo = PAYSTACK_MIN_ORDER_KOBO,
   } = input;
 
@@ -195,7 +197,13 @@ export function computePaystackSplit(
 
   // Basis-point integer arithmetic (1% = 100 bps, 100% = 10,000 bps)
   const scaledBps = Math.round(platformPercentageCharge * 100);
-  const platformShareKobo = Math.floor((grossKobo * scaledBps + 5_000) / 10_000);
+  const rawPlatformShareKobo = Math.floor((grossKobo * scaledBps + 5_000) / 10_000);
+  const platformShareKobo =
+    typeof platformFeeCapKobo === "number" &&
+    Number.isInteger(platformFeeCapKobo) &&
+    platformFeeCapKobo > 0
+      ? Math.min(rawPlatformShareKobo, platformFeeCapKobo)
+      : rawPlatformShareKobo;
   const subaccountShareKobo = grossKobo - platformShareKobo;
 
   const canSubaccountBearFee = subaccountShareKobo > estimatedFeeKobo;

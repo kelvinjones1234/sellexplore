@@ -1,12 +1,67 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import {
+  getServerAuthSession,
+  hasSessionCookie,
+  isAdminRole,
+} from "@/src/lib/auth";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
 import FloatingNavHeader from "./components/floating-nav-header";
 import GeneralFooter from "./components/general-footer";
 
-export default function GeneralLayout({
+export default async function GeneralLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const platformSettings = await getPlatformSettings();
+
+  if (platformSettings.maintenanceMode) {
+    const hasCookie = await hasSessionCookie();
+    const session = hasCookie ? await getServerAuthSession() : null;
+    if (!isAdminRole(session?.user?.role)) {
+      return (
+        <div className="public-shell surface-canvas font-inter min-h-screen flex items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md rounded-[20px] bg-[var(--color-pure-white)] border border-[var(--color-faint-border)] p-6 sm:p-8 text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-[var(--color-canvas-mist)] border border-[var(--color-faint-border)] flex items-center justify-center mx-auto">
+              <Image
+                src="/favicon.png"
+                alt={platformSettings.platformName}
+                width={28}
+                height={28}
+                className="w-7 h-7 object-contain"
+              />
+            </div>
+            <h1 className="text-[20px] font-semibold tracking-[-0.03em] text-[var(--color-ink-black)]">
+              {platformSettings.platformName} is under maintenance
+            </h1>
+            <p className="text-[14px] leading-relaxed text-[var(--color-muted-gray)]">
+              {platformSettings.maintenanceMessage ||
+                "We are performing scheduled upgrades and will be back shortly."}
+            </p>
+            {platformSettings.supportEmail && (
+              <p className="text-[12px] text-[var(--color-muted-gray)]">
+                Need help? Contact{" "}
+                <a
+                  href={`mailto:${platformSettings.supportEmail}`}
+                  className="font-medium text-[var(--color-brand-primary)] underline"
+                >
+                  {platformSettings.supportEmail}
+                </a>
+              </p>
+            )}
+            <div className="pt-2">
+              <Link
+                href="/signin"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-full bg-[var(--color-canvas-mist)] border border-[var(--color-faint-border)] text-[13px] font-medium text-[var(--color-ink-black)] hover:bg-[#e8eaec] transition-colors duration-150"
+              >
+                Admin sign in
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+  }
   return (
     <div className="public-shell surface-canvas font-inter min-h-screen flex flex-col overflow-x-clip">
       {/* Top Utility Banner */}

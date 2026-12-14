@@ -9,6 +9,7 @@
     "lint": "eslint",
     "admin:promote": "node --experimental-strip-types scripts/promote-admin.ts",
     "themes:backfill": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/backfill-store-themes.ts",
+    "settings:bootstrap": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/bootstrap-platform-settings.ts",
     "analytics:prune": "node --experimental-strip-types scripts/prune-analytics-events.ts",
     "new:template": "node scripts/new-template.mjs"
   },
@@ -28,6 +29,7 @@
     "pg": "^8.22.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "zod": "^4.6.7",
     "zundo": "^2.3.0",
     "zustand": "^5.0.14"
   },

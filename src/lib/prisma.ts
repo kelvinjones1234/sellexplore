@@ -96,7 +96,9 @@ const cachedPrisma =
   "paymentWebhookEvent" in globalForPrisma.prisma &&
   "storeSubscription" in globalForPrisma.prisma &&
   "storePaystackSubaccount" in globalForPrisma.prisma &&
-  "orderPaymentAttempt" in globalForPrisma.prisma
+  "orderPaymentAttempt" in globalForPrisma.prisma &&
+  "platformSettings" in globalForPrisma.prisma &&
+  "planConfig" in globalForPrisma.prisma
     ? globalForPrisma.prisma
     : undefined;
 

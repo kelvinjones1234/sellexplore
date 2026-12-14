@@ -106,8 +106,14 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "undefined",
 ]);
 
-export function isReservedSlug(slug: string): boolean {
-  return RESERVED_SLUGS.has(slug.trim().toLowerCase());
+export function isReservedSlug(
+  slug: string,
+  extraReservedSlugs?: readonly string[],
+): boolean {
+  const normalized = slug.trim().toLowerCase();
+  if (RESERVED_SLUGS.has(normalized)) return true;
+  if (!extraReservedSlugs || extraReservedSlugs.length === 0) return false;
+  return extraReservedSlugs.some((s) => s.trim().toLowerCase() === normalized);
 }
 
 export interface SlugifyOptions {
@@ -200,6 +206,7 @@ const DNS_SUBDOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 
 export function validateStoreSlug(
   raw: string,
+  extraReservedSlugs?: readonly string[],
 ): { valid: true; slug: string } | { valid: false; error: string } {
   const slug = slugify(raw, { maxLength: 63, fallback: "" });
 
@@ -219,7 +226,7 @@ export function validateStoreSlug(
     };
   }
 
-  if (isReservedSlug(slug)) {
+  if (isReservedSlug(slug, extraReservedSlugs)) {
     return {
       valid: false,
       error: `"${slug}" is a reserved system name. Please choose a different store name.`,

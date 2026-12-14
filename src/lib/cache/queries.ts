@@ -25,6 +25,10 @@ import type {
 import { CACHE_TAGS } from "./tags";
 import { normalizeExploreConfig } from "@/src/lib/admin/explore-shared";
 import {
+  DEFAULT_PLATFORM_SETTINGS,
+  PLATFORM_SETTINGS_ID,
+} from "@/src/lib/platform-settings-shared";
+import {
   computeSubscriptionStatus,
   type StorePlanStatusValue,
   type StorePlanValue,
@@ -607,12 +611,65 @@ export async function getCachedStoreDeliveryAreas(
 /**
  * Public Explore homepage feed (curated stores, niches, featured products, banners).
  */
+interface ExplorePlatformRules {
+  hideEmptyStores: boolean;
+  minProductsForExplore: number;
+  inactiveStoreHideDays: number;
+}
+
+async function readExplorePlatformRules(): Promise<ExplorePlatformRules> {
+  try {
+    const row = await prisma.platformSettings.findUnique({
+      where: { id: PLATFORM_SETTINGS_ID },
+      select: {
+        hideEmptyStores: true,
+        minProductsForExplore: true,
+        inactiveStoreHideDays: true,
+      },
+    });
+    if (!row) {
+      return {
+        hideEmptyStores: DEFAULT_PLATFORM_SETTINGS.hideEmptyStores,
+        minProductsForExplore: DEFAULT_PLATFORM_SETTINGS.minProductsForExplore,
+        inactiveStoreHideDays: DEFAULT_PLATFORM_SETTINGS.inactiveStoreHideDays,
+      };
+    }
+    return row;
+  } catch {
+    return {
+      hideEmptyStores: DEFAULT_PLATFORM_SETTINGS.hideEmptyStores,
+      minProductsForExplore: DEFAULT_PLATFORM_SETTINGS.minProductsForExplore,
+      inactiveStoreHideDays: DEFAULT_PLATFORM_SETTINGS.inactiveStoreHideDays,
+    };
+  }
+}
+
+function getInactiveCutoffDate(days: number, now: Date): Date | null {
+  return days > 0 ? new Date(now.getTime() - days * 86_400_000) : null;
+}
+
+function shouldIncludeStoreInExplore(
+  productCount: number,
+  rules: ExplorePlatformRules,
+): boolean {
+  if (!rules.hideEmptyStores && rules.minProductsForExplore <= 1) {
+    return true;
+  }
+  return productCount >= Math.max(1, rules.minProductsForExplore);
+}
+
 export async function getCachedExploreFeed(): Promise<ExplorePageData> {
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
+  cacheTag(CACHE_TAGS.platformSettings());
 
   const now = new Date();
+  const rules = await readExplorePlatformRules();
+  const inactiveCutoff = getInactiveCutoffDate(rules.inactiveStoreHideDays, now);
+  const storeActivityFilter = inactiveCutoff
+    ? { updatedAt: { gte: inactiveCutoff } }
+    : {};
 
   const [
     configRow,
@@ -654,7 +711,13 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         description: true,
         _count: {
           select: {
-            stores: { where: { maintenanceMode: false, suspendedAt: null } },
+            stores: {
+              where: {
+                maintenanceMode: false,
+                suspendedAt: null,
+                ...storeActivityFilter,
+              },
+            },
           },
         },
       },
@@ -666,6 +729,7 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         isFeatured: true,
         maintenanceMode: false,
         suspendedAt: null,
+        ...storeActivityFilter,
         OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
       },
       select: {
@@ -768,7 +832,9 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
     configRow as unknown as Record<string, unknown> | null,
   );
 
-  let combinedStoreRows = featuredStoreRows;
+  let combinedStoreRows = featuredStoreRows.filter((row) =>
+    shouldIncludeStoreInExplore(row._count.products, rules),
+  );
   if (
     config.autoBackfillStores &&
     combinedStoreRows.length < config.maxFeaturedStores
@@ -778,6 +844,7 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
       where: {
         maintenanceMode: false,
         suspendedAt: null,
+        ...storeActivityFilter,
         id: { notIn: combinedStoreRows.map((s) => s.id) },
       },
       select: {
@@ -810,9 +877,12 @@ export async function getCachedExploreFeed(): Promise<ExplorePageData> {
         },
       },
       orderBy: { createdAt: "desc" },
-      take: needed,
+      take: needed * 2,
     });
-    combinedStoreRows = [...combinedStoreRows, ...backfillStores];
+    const eligibleBackfill = backfillStores
+      .filter((row) => shouldIncludeStoreInExplore(row._count.products, rules))
+      .slice(0, needed);
+    combinedStoreRows = [...combinedStoreRows, ...eligibleBackfill];
   }
 
   const productPoolTarget = Math.max(
@@ -963,11 +1033,23 @@ export async function getCachedExploreFallback(options: {
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
+  cacheTag(CACHE_TAGS.platformSettings());
+
+  const now = new Date();
+  const rules = await readExplorePlatformRules();
+  const inactiveCutoff = getInactiveCutoffDate(rules.inactiveStoreHideDays, now);
+  const storeActivityFilter = inactiveCutoff
+    ? { updatedAt: { gte: inactiveCutoff } }
+    : {};
 
   const [storeRows, productRows] = await Promise.all([
     options.needStores
       ? prisma.store.findMany({
-          where: { maintenanceMode: false, suspendedAt: null },
+          where: {
+            maintenanceMode: false,
+            suspendedAt: null,
+            ...storeActivityFilter,
+          },
           select: {
             id: true,
             store_name: true,
@@ -975,10 +1057,14 @@ export async function getCachedExploreFallback(options: {
             logo: true,
             location: true,
             niche: { select: { name: true, description: true } },
-            _count: { select: { products: true } },
+            _count: {
+              select: {
+                products: { where: { availability: true, adminUnlistedAt: null } },
+              },
+            },
           },
           orderBy: { createdAt: "desc" },
-          take: 8,
+          take: 16,
         })
       : Promise.resolve([]),
     options.needProducts
@@ -1012,15 +1098,18 @@ export async function getCachedExploreFallback(options: {
   ]);
 
   return {
-    recentStores: storeRows.map((row) => ({
-      id: row.id,
-      store_name: row.store_name,
-      slug: row.slug,
-      logo: resolveImageUrl(row.logo),
-      location: row.location,
-      niche: formatNiche(row.niche),
-      products_count: row._count.products,
-    })),
+    recentStores: storeRows
+      .filter((row) => shouldIncludeStoreInExplore(row._count.products, rules))
+      .slice(0, 8)
+      .map((row) => ({
+        id: row.id,
+        store_name: row.store_name,
+        slug: row.slug,
+        logo: resolveImageUrl(row.logo),
+        location: row.location,
+        niche: formatNiche(row.niche),
+        products_count: row._count.products,
+      })),
     recentProducts: productRows.map((product) => {
       const thumbnail =
         product.images.find((img) => img.isThumbnail)?.url ||
@@ -1112,13 +1201,17 @@ export async function getCachedExploreAllStores(): Promise<AllStoresData> {
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
+  cacheTag(CACHE_TAGS.platformSettings());
 
   const now = new Date();
+  const rules = await readExplorePlatformRules();
+  const inactiveCutoff = getInactiveCutoffDate(rules.inactiveStoreHideDays, now);
   const rows = await prisma.store.findMany({
     where: {
       isFeatured: true,
       maintenanceMode: false,
       suspendedAt: null,
+      ...(inactiveCutoff ? { updatedAt: { gte: inactiveCutoff } } : {}),
       OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
     },
     select: EXPLORE_STORE_CARD_SELECT,
@@ -1126,9 +1219,13 @@ export async function getCachedExploreAllStores(): Promise<AllStoresData> {
     take: 60,
   });
 
+  const filteredRows = rows.filter((row) =>
+    shouldIncludeStoreInExplore(row._count.products, rules),
+  );
+
   return {
-    totalStores: rows.length,
-    stores: rows.map(mapExploreStoreRow),
+    totalStores: filteredRows.length,
+    stores: filteredRows.map(mapExploreStoreRow),
   };
 }
 
@@ -1145,11 +1242,15 @@ export async function getCachedExploreStoresByNiche(
   "use cache";
   cacheLife("max");
   cacheTag(CACHE_TAGS.exploreFeed());
+  cacheTag(CACHE_TAGS.platformSettings());
 
-  const niches = await prisma.niche.findMany({
-    select: { id: true, name: true, description: true },
-    take: 50,
-  });
+  const [niches, rules] = await Promise.all([
+    prisma.niche.findMany({
+      select: { id: true, name: true, description: true },
+      take: 50,
+    }),
+    readExplorePlatformRules(),
+  ]);
 
   const niche = niches.find((row) => slugify(row.name) === nicheSlug);
   if (!niche) {
@@ -1157,6 +1258,7 @@ export async function getCachedExploreStoresByNiche(
   }
 
   const now = new Date();
+  const inactiveCutoff = getInactiveCutoffDate(rules.inactiveStoreHideDays, now);
   const normalizedLocation = location?.trim() || undefined;
   const rows = await prisma.store.findMany({
     where: {
@@ -1164,6 +1266,7 @@ export async function getCachedExploreStoresByNiche(
       isFeatured: true,
       maintenanceMode: false,
       suspendedAt: null,
+      ...(inactiveCutoff ? { updatedAt: { gte: inactiveCutoff } } : {}),
       OR: [{ featuredUntil: null }, { featuredUntil: { gt: now } }],
       ...(normalizedLocation
         ? {
@@ -1179,11 +1282,15 @@ export async function getCachedExploreStoresByNiche(
     take: 60,
   });
 
+  const filteredRows = rows.filter((row) =>
+    shouldIncludeStoreInExplore(row._count.products, rules),
+  );
+
   return {
     success: true,
     nicheName: niche.name,
     nicheDescription: niche.description,
-    stores: rows.map(mapExploreStoreRow),
+    stores: filteredRows.map(mapExploreStoreRow),
   };
 }
 

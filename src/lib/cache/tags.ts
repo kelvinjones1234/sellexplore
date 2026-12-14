@@ -34,4 +34,6 @@ export const CACHE_TAGS = {
   adminWholesale: () => "admin:wholesale",
   /** Active registered system storefront templates. */
   platformTemplates: () => "platform:templates",
+  /** Global PlatformSettings singleton + PlanConfig rows (/admin/settings). */
+  platformSettings: () => "platform-settings",
 } as const;

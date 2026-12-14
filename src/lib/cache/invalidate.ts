@@ -167,3 +167,10 @@ export function invalidateTemplates(
 ): void {
   purgeTags([CACHE_TAGS.platformTemplates()], options?.source ?? "action");
 }
+
+/** PlatformSettings singleton + PlanConfig rows (/admin/settings writes). */
+export function invalidatePlatformSettings(
+  options?: { source?: InvalidationSource },
+): void {
+  purgeTags([CACHE_TAGS.platformSettings()], options?.source ?? "action");
+}

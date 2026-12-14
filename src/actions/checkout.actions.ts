@@ -15,8 +15,8 @@ import {
   buildOrderStatusUrl,
   getStoreUrl,
 } from "@/src/lib/site";
-import { getPlatformFeePercent } from "@/src/lib/platform";
-import { computePlatformFeeDecimal, decimalToMinorUnits, minorUnitsToDecimal } from "@/src/lib/bachs/money";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
+import { decimalToMinorUnits, minorUnitsToDecimal } from "@/src/lib/bachs/money";
 import {
   createPaystackOrderCheckout,
   PaystackOrderError,
@@ -515,7 +515,18 @@ export async function createPaystackCheckoutAction(payload: {
   | { success: false; error: string; code?: string }
 > {
   try {
-    const store = await getStoreForCheckout(payload.storeSlug);
+    const [store, platformSettings] = await Promise.all([
+      getStoreForCheckout(payload.storeSlug),
+      getPlatformSettings(),
+    ]);
+    if (!platformSettings.enablePaystackCheckout) {
+      return {
+        success: false,
+        code: "PAYSTACK_CHECKOUT_DISABLED",
+        error:
+          "Online payments are temporarily unavailable. Please choose Pay on delivery or WhatsApp checkout.",
+      };
+    }
     if (!store.paystackSubaccount?.isActive || !store.paystackSubaccount.subaccountCode) {
       return {
         success: false,
@@ -541,10 +552,14 @@ export async function createPaystackCheckoutAction(payload: {
       };
     }
 
-    const platformFeeDecimal = computePlatformFeeDecimal(
-      prepared.total,
-      getPlatformFeePercent(),
+    const rawFeeKobo = Math.floor(
+      (prepared.totalMinor * platformSettings.platformFeeBps + 5_000) / 10_000,
     );
+    const effectiveFeeKobo =
+      platformSettings.platformFeeCapKobo > 0
+        ? Math.min(rawFeeKobo, platformSettings.platformFeeCapKobo)
+        : rawFeeKobo;
+    const platformFeeDecimal = minorUnitsToDecimal(effectiveFeeKobo);
     const reference = generateOrderReference();
 
     const order = await prisma.$transaction(async (tx) => {
@@ -593,6 +608,8 @@ export async function createPaystackCheckoutAction(payload: {
     const splitInit = await createPaystackOrderCheckout({
       orderId: order.id,
       callbackUrl: statusUrl,
+      platformFeeBps: platformSettings.platformFeeBps,
+      platformFeeCapKobo: platformSettings.platformFeeCapKobo,
     });
 
     return {
@@ -663,29 +680,40 @@ export async function retryOrderCheckoutAction(
       return { success: false, error: "Invalid payment link." };
     }
 
-    const order = await prisma.order.findFirst({
-      where: { id: orderId, store: { slug: storeSlug } },
-      include: {
-        items: {
-          select: {
-            product: { select: { adminUnlistedAt: true } },
+    const [order, platformSettings] = await Promise.all([
+      prisma.order.findFirst({
+        where: { id: orderId, store: { slug: storeSlug } },
+        include: {
+          items: {
+            select: {
+              product: { select: { adminUnlistedAt: true } },
+            },
           },
-        },
-        store: {
-          select: {
-            id: true,
-            slug: true,
-            suspendedAt: true,
-            paystackSubaccount: {
-              select: {
-                subaccountCode: true,
-                isActive: true,
+          store: {
+            select: {
+              id: true,
+              slug: true,
+              suspendedAt: true,
+              paystackSubaccount: {
+                select: {
+                  subaccountCode: true,
+                  isActive: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      getPlatformSettings(),
+    ]);
+
+    if (!platformSettings.enablePaystackCheckout) {
+      return {
+        success: false,
+        code: "PAYSTACK_CHECKOUT_DISABLED",
+        error: "Online payments are temporarily unavailable.",
+      };
+    }
 
     if (!order) return { success: false, error: "Order not found." };
     if (order.store.suspendedAt) {
@@ -724,6 +752,8 @@ export async function retryOrderCheckoutAction(
     const splitInit = await createPaystackOrderCheckout({
       orderId: order.id,
       callbackUrl: statusUrl,
+      platformFeeBps: platformSettings.platformFeeBps,
+      platformFeeCapKobo: platformSettings.platformFeeCapKobo,
     });
 
     // Retry flips the payment back to "pending"; keep the recovery/ghost-buyer

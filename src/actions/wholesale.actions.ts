@@ -14,6 +14,7 @@ import {
   assertStoreNotSuspended,
   StoreSuspendedError,
 } from "@/src/lib/store-suspension";
+import { getPlanConfig, getPlatformSettings } from "@/src/lib/platform-settings";
 import {
   evaluateWholesalerAccess,
   getWholesaleResellerAccess,
@@ -512,6 +513,52 @@ export async function unlockWholesaleCatalogAction(input: {
 export async function cloneWholesaleCatalogAction(
   input: CloneWholesaleCatalogInput,
 ): Promise<CloneWholesaleCatalogResult> {
+  const platformSettings = await getPlatformSettings();
+  if (!platformSettings.enableWholesaleCloning) {
+    return {
+      success: false,
+      code: "WHOLESALE_CLONING_DISABLED",
+      error: "Wholesale catalog cloning is currently disabled by platform administrators.",
+    };
+  }
+
+  if (
+    input.markupType === "PERCENT" &&
+    Number(input.markupValue) > platformSettings.maxWholesaleMarkupPct
+  ) {
+    return {
+      success: false,
+      code: "INVALID_MARKUP_VALUE",
+      error: `Markup percentage cannot exceed the platform cap of ${platformSettings.maxWholesaleMarkupPct}%.`,
+    };
+  }
+
+  const auth = await requireAuthStore();
+  if (auth.success) {
+    const [store, currentClonedCount] = await Promise.all([
+      prisma.store.findUnique({
+        where: { id: auth.store.id },
+        select: { plan: true },
+      }),
+      prisma.product.count({
+        where: { storeId: auth.store.id, sourceProductId: { not: null } },
+      }),
+    ]);
+    const planConfig = await getPlanConfig(store?.plan ?? "FREE");
+    if (
+      planConfig.maxWholesaleClones !== null &&
+      currentClonedCount >= planConfig.maxWholesaleClones
+    ) {
+      return {
+        success: false,
+        code: "FREE_CLONE_LIMIT_REACHED",
+        error: `Your ${planConfig.displayName} plan allows up to ${planConfig.maxWholesaleClones} cloned wholesale products.`,
+        requiresUpgrade: true,
+        upgradeUrl: "/dashboard/subscription",
+      };
+    }
+  }
+
   const result = await cloneWholesaleCatalog({
     ...input,
     invalidationSource: "action",

@@ -23,7 +23,12 @@ import {
 import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
 import { StorefrontCheckoutShell } from "@/src/components/checkout/StorefrontCheckoutShell";
 import { isStoreOwner, pickDraftOrLive } from "@/src/lib/preview";
-import { hasSessionCookie } from "@/src/lib/auth/session";
+import {
+  getServerAuthSession,
+  hasSessionCookie,
+  isAdminRole,
+} from "@/src/lib/auth";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
 import { migrateGlobalTemplate } from "@/src/lib/schema-version";
 import { getStoreCanonicalUrl } from "@/src/lib/site";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
@@ -90,7 +95,33 @@ export default async function PublicStoreLayout({
   params,
 }: StoreLayoutProps) {
   const resolvedParams = await params;
-  const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
+  const [storeShell, platformSettings] = await Promise.all([
+    getCachedStoreShellBySlug(resolvedParams.store),
+    getPlatformSettings(),
+  ]);
+
+  if (platformSettings.maintenanceMode) {
+    const hasCookie = await hasSessionCookie();
+    const session = hasCookie ? await getServerAuthSession() : null;
+    if (!isAdminRole(session?.user?.role)) {
+      return (
+        <MaintenancePage
+          storeName={platformSettings.platformName}
+          logo={null}
+          contactEmail={platformSettings.supportEmail}
+          phone={platformSettings.supportWhatsapp}
+          message={platformSettings.maintenanceMessage}
+          themeStyles={{
+            "--color-bg-primary": "#ffffff",
+            "--color-text-primary": "#1f2937",
+            "--color-text-secondary": "#4b5563",
+            "--color-text-muted": "#9ca3af",
+            "--color-brand-primary": "#BC5633",
+          }}
+        />
+      );
+    }
+  }
 
   if (!storeShell) notFound();
 

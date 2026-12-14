@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getAuthUserId } from "@/src/lib/auth";
 import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
 import { invalidateStoreShell } from "@/src/lib/cache/invalidate";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
 import { validateStoreSlug } from "@/src/lib/slugs";
 
 interface CreateStoreInput {
@@ -53,7 +54,11 @@ export async function createStoreAction(
       };
     }
 
-    const slugValidation = validateStoreSlug(input.slug || input.storeName);
+    const platformSettings = await getPlatformSettings();
+    const slugValidation = validateStoreSlug(
+      input.slug || input.storeName,
+      platformSettings.reservedSlugs,
+    );
     if (!slugValidation.valid) {
       return {
         success: false,

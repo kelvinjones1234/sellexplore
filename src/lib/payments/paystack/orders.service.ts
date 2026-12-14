@@ -68,6 +68,8 @@ export interface CreatePaystackOrderCheckoutInput {
   orderId: string;
   callbackUrl?: string;
   channels?: PaystackInitializeTransactionInput["channels"];
+  platformFeeBps?: number;
+  platformFeeCapKobo?: number;
 }
 
 export interface CreatePaystackOrderCheckoutResult {
@@ -587,10 +589,12 @@ export async function createPaystackOrderCheckout(
   }
 
   const configuredPct =
-    subaccount.percentageCharge !== null &&
-    subaccount.percentageCharge !== undefined
-      ? Number(subaccount.percentageCharge)
-      : getPaystackPlatformPercentageCharge(deps?.env);
+    typeof input.platformFeeBps === "number" && Number.isFinite(input.platformFeeBps)
+      ? input.platformFeeBps / 100
+      : subaccount.percentageCharge !== null &&
+          subaccount.percentageCharge !== undefined
+        ? Number(subaccount.percentageCharge)
+        : getPaystackPlatformPercentageCharge(deps?.env);
 
   let split: ReturnType<typeof computePaystackSplit>;
   try {
@@ -599,6 +603,7 @@ export async function createPaystackOrderCheckout(
       platformPercentageCharge: Number.isFinite(configuredPct)
         ? configuredPct
         : getPaystackPlatformPercentageCharge(deps?.env),
+      platformFeeCapKobo: input.platformFeeCapKobo,
     });
   } catch (err) {
     if (

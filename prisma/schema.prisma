@@ -94,11 +94,91 @@ model AdminAuditLog {
   userAgent  String?  @map("user_agent")
   createdAt  DateTime @default(now()) @map("created_at")
 
+  // ─── /admin/settings audit extensions (additive, all nullable) ───
+  // Snapshot of the actor's email at write time (survives later email changes).
+  actorEmail  String? @map("actor_email")
+  // Settings section key, e.g. "general" | "kill_switches" | "fees" | "plans"
+  // | "explore_wholesale" | "moderation". Null for legacy non-settings rows.
+  section     String?
+  // Mandatory human reason for sensitive settings changes (enforced in app code).
+  reason      String?
+  beforeState Json?   @map("before_state")
+  afterState  Json?   @map("after_state")
+
   @@index([actorId])
   @@index([action])
   @@index([targetType, targetId])
   @@index([createdAt(sort: Desc)])
+  @@index([section, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
   @@map("admin_audit_logs")
+}
+
+// ─── ADMIN: Platform Settings singleton (id = "global") ───
+// Runtime-tunable platform configuration managed from /admin/settings.
+// Money is stored as integer kobo; percentages as integer basis points / whole
+// percents. Never use floats here.
+model PlatformSettings {
+  id String @id @default("global")
+
+  // Brand & support
+  platformName    String  @default("SellExplore") @map("platform_name")
+  supportEmail    String? @map("support_email")
+  supportWhatsapp String? @map("support_whatsapp")
+  termsUrl        String? @map("terms_url")
+  privacyUrl      String? @map("privacy_url")
+
+  // Kill switches
+  maintenanceMode        Boolean @default(false) @map("maintenance_mode")
+  maintenanceMessage     String? @map("maintenance_message")
+  allowNewSignups        Boolean @default(true) @map("allow_new_signups")
+  enablePaystackCheckout Boolean @default(true) @map("enable_paystack_checkout")
+  enableWhatsappCheckout Boolean @default(true) @map("enable_whatsapp_checkout")
+  enableWholesaleCloning Boolean @default(true) @map("enable_wholesale_cloning")
+
+  // Fees (integers only). 100 bps = 1%. Cap/min of 0 = disabled.
+  platformFeeBps     Int @default(0) @map("platform_fee_bps")
+  platformFeeCapKobo Int @default(0) @map("platform_fee_cap_kobo")
+  minPayoutKobo      Int @default(0) @map("min_payout_kobo")
+
+  // Explore & wholesale
+  hideEmptyStores       Boolean @default(false) @map("hide_empty_stores")
+  minProductsForExplore Int     @default(1) @map("min_products_for_explore")
+  inactiveStoreHideDays Int     @default(0) @map("inactive_store_hide_days") // 0 = disabled
+  maxWholesaleMarkupPct Int     @default(1000) @map("max_wholesale_markup_pct")
+
+  // Moderation
+  autoFlagReportThreshold Int      @default(5) @map("auto_flag_report_threshold")
+  reportNotificationEmail String?  @map("report_notification_email")
+  reservedSlugs           String[] @default([]) @map("reserved_slugs")
+  bannedKeywords          String[] @default([]) @map("banned_keywords")
+
+  // Metadata
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedById String?  @map("updated_by_id")
+
+  @@map("platform_settings")
+}
+
+// ─── ADMIN: Per-tier plan configuration (keyed by existing StorePlan enum) ───
+model PlanConfig {
+  tier StorePlan @id
+
+  displayName        String  @map("display_name")
+  monthlyPriceKobo   Int     @default(0) @map("monthly_price_kobo")
+  quarterlyPriceKobo Int     @default(0) @map("quarterly_price_kobo")
+  maxProducts        Int?    @map("max_products") // null = unlimited
+  maxWholesaleClones Int?    @map("max_wholesale_clones") // null = unlimited
+  allowCustomDomain  Boolean @default(false) @map("allow_custom_domain")
+  allowAnalytics     Boolean @default(false) @map("allow_analytics")
+  gracePeriodDays    Int     @default(0) @map("grace_period_days")
+  isActive           Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("plan_configs")
 }
 
 model PasswordResetToken {

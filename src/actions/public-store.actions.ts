@@ -2,6 +2,7 @@
 
 import { prisma } from "@/src/lib/prisma";
 import { getCachedStoreDeliveryAreas } from "@/src/lib/cache/queries";
+import { getPlatformSettings } from "@/src/lib/platform-settings";
 import { formatPhoneNumberForWhatsApp } from "@/src/lib/whatsapp";
 import {
   flattenOptions,
@@ -161,16 +162,22 @@ export async function getPublicStoreCheckoutConfigAction(storeSlug: string) {
       };
     }
 
-    const areas = await getCachedStoreDeliveryAreas(store.id);
+    const [areas, platformSettings] = await Promise.all([
+      getCachedStoreDeliveryAreas(store.id),
+      getPlatformSettings(),
+    ]);
 
     return {
       success: true as const,
       onlinePaymentsEnabled: Boolean(
-        store.paystackSubaccount?.isActive &&
+        platformSettings.enablePaystackCheckout &&
+          store.paystackSubaccount?.isActive &&
           store.paystackSubaccount.subaccountCode,
       ),
       storeName: store.store_name,
-      whatsappPhone: extractWhatsAppDigits(store.socialLinks, store.phone),
+      whatsappPhone: platformSettings.enableWhatsappCheckout
+        ? extractWhatsAppDigits(store.socialLinks, store.phone)
+        : null,
       areas: areas.map((area) => ({
         id: area.id,
         label: area.location,

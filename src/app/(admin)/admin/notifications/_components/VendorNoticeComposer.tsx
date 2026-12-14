@@ -54,12 +54,12 @@ const SEGMENT_META: Array<{
 
 function getVendorStatusClasses(status: AdminVendorOption["status"]): string {
   if (status === "ACTIVE") {
-    return "bg-[var(--dash-success-soft)] text-[var(--dash-success)] border border-[var(--dash-success-border)]";
+    return "text-[var(--dash-success)]";
   }
   if (status === "FLAGGED") {
-    return "bg-[var(--dash-warning-soft)] text-[var(--dash-warning)] border border-[var(--dash-border-strong)]";
+    return "text-[var(--dash-warning)]";
   }
-  return "bg-[var(--dash-danger-soft)] text-[var(--dash-danger)] border border-[var(--dash-danger-border)]";
+  return "text-[var(--dash-danger)]";
 }
 
 function getMonogram(label: string): string {
@@ -286,7 +286,7 @@ export function VendorNoticeComposer({
                         {selectedVendor.storeName}
                       </span>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10.5px] font-semibold leading-none ${getVendorStatusClasses(
+                        className={`shrink-0 px-2 py-0.5 text-[10.5px] font-semibold leading-none ${getVendorStatusClasses(
                           selectedVendor.status,
                         )}`}
                       >

@@ -276,7 +276,7 @@ export default function VerifyEmailClient({
           {feedbackMessage && (
             <div
               role="status"
-              className="rounded-[12px] bg-[var(--dash-success-soft)] border border-[#c3dfd2] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-success)]"
+              className="rounded-[12px] bg-[var(--dash-success-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-success)]"
             >
               <CheckCircle2Icon
                 className="w-4 h-4 shrink-0 mt-0.5"
@@ -289,7 +289,7 @@ export default function VerifyEmailClient({
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-[12px] bg-[var(--dash-danger-soft)] border border-[#f2c8c8] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
+              className="rounded-[12px] bg-[var(--dash-danger-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
             >
               <AlertCircleIcon
                 className="w-4 h-4 shrink-0 mt-0.5"
@@ -387,7 +387,7 @@ export default function VerifyEmailClient({
         {sendFailedNotice && (
           <div
             role="alert"
-            className="rounded-[12px] bg-[var(--dash-danger-soft)] border border-[#f2c8c8] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
+            className="rounded-[12px] bg-[var(--dash-danger-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
           >
             <AlertCircleIcon
               className="w-4 h-4 shrink-0 mt-0.5"
@@ -416,7 +416,7 @@ export default function VerifyEmailClient({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-[12px] bg-[var(--dash-danger-soft)] border border-[#f2c8c8] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
+            className="rounded-[12px] bg-[var(--dash-danger-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
           >
             <AlertCircleIcon
               className="w-4 h-4 shrink-0 mt-0.5"

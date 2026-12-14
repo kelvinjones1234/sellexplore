@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
-import { getServerAuthSession, isAdminRole } from "@/src/lib/auth";
+import {
+  getServerAuthSession,
+  isAdminRole,
+  isUserEmailVerified,
+} from "@/src/lib/auth";
 import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
 import SigninPage from "./signin-page";
 
@@ -40,10 +44,15 @@ export default async function SigninRoutePage({
       if (isAdminRole(session.user.role)) {
         redirect("/admin/overview");
       }
-      if (session.user.hasStore) {
-        redirect(safeCallback || "/dashboard");
+      const isVerified =
+        Boolean(session.user.emailVerified) ||
+        (await isUserEmailVerified(session.user.id));
+      if (isVerified) {
+        if (session.user.hasStore) {
+          redirect(safeCallback || "/dashboard");
+        }
+        redirect(buildOnboardingDestination(safeCallback));
       }
-      redirect(buildOnboardingDestination(safeCallback));
     }
   }
 

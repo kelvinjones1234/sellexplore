@@ -149,6 +149,16 @@ export default async function proxy(req: NextRequest) {
       return withHeaders();
     }
 
+    // Extensionless social preview routes live at root (/opengraph-image, /twitter-image).
+    if (
+      url.pathname === "/opengraph-image" ||
+      url.pathname.startsWith("/opengraph-image/") ||
+      url.pathname === "/twitter-image" ||
+      url.pathname.startsWith("/twitter-image/")
+    ) {
+      return withHeaders();
+    }
+
     if (isApexOnlyPath(url.pathname)) {
       return NextResponse.redirect(
         new URL(

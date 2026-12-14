@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CheckIcon, GlobeIcon, StoreIcon } from "@/src/components/icons";
+import { RiffLogo } from "@/src/components/riff-logo";
 
 export type OnboardingStep = 1 | 2 | 3;
 
@@ -40,13 +41,8 @@ export function OnboardingMobileHeader({
     <header className="lg:hidden bg-white px-4 pt-3.5 pb-3.5 shrink-0">
       <div className="max-w-[520px] mx-auto">
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-full bg-[var(--color-brand-primary)] text-white flex items-center justify-center shrink-0">
-              <StoreIcon className="w-3.5 h-3.5" strokeWidth={1.85} />
-            </span>
-            <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)]">
-              Riff
-            </span>
+          <div className="inline-flex items-center gap-2.5 min-w-0">
+            <RiffLogo variant="orange" size="sm" priority />
             <span
               aria-hidden="true"
               className="w-1 h-1 rounded-full bg-[var(--dash-ink-muted)] shrink-0"
@@ -113,11 +109,9 @@ export function OnboardingDesktopRail({
       <div>
         <div className="flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-full bg-[var(--color-brand-primary)] text-white flex items-center justify-center shrink-0">
-              <StoreIcon className="w-4 h-4" strokeWidth={1.8} />
-            </span>
-            <span className="text-[12.5px] font-semibold uppercase tracking-[0.1em] text-[#E5CFC6] truncate">
-              Riff Merchant Studio
+            <RiffLogo variant="white" size="md" priority />
+            <span className="text-[11.5px] font-semibold uppercase tracking-[0.09em] text-[#E5CFC6] truncate">
+              Merchant Studio
             </span>
           </div>
           <span className="px-3 py-1 rounded-full bg-[#3e170a] text-[#E5CFC6] text-[12px] font-medium tabular-nums shrink-0">

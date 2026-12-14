@@ -5,6 +5,8 @@
 // Pure TypeScript (no Prisma or Next.js runtime dependencies) so it can be
 // imported safely by Server Components, Route Handlers, and unit tests.
 
+import { RIFF_BRAND_ASSETS } from "../brand/logo";
+
 export const DEFAULT_SITE_URL = "https://riff.shop";
 export const SITE_NAME = "Riff";
 export const LEGAL_NAME = "Riff Commerce";
@@ -67,7 +69,12 @@ export const SITE_DOMAIN = resolveSiteDomain(
   process.env.NEXT_PUBLIC_SITE_DOMAIN,
 );
 
-export const SITE_LOGO_URL = `${SITE_URL}/favicon.png`;
+export const SITE_LOGO_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.logoSchemaPng}`;
+export const SITE_LOGO_ORANGE_SVG_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.logoOrangeSvg}`;
+export const SITE_LOGO_WHITE_SVG_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.logoWhiteSvg}`;
+export const SITE_LOGO_ORANGE_PNG_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.logoOrangePng}`;
+export const SITE_LOGO_WHITE_PNG_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.logoWhitePng}`;
+export const SITE_ICON_URL = `${SITE_URL}${RIFF_BRAND_ASSETS.icon512}`;
 
 export const NOINDEX_ROBOTS = {
   index: false,

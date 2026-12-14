@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -1411,7 +1412,8 @@ export function UnifiedCheckoutFlow({
         {/* Subtle Trust Footer */}
         <footer className="mt-10 pt-4 flex items-center justify-center gap-1.5 text-[12px] text-[#71717A]">
           <ShieldCheckIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>Storefront by Riff</span>
+          <span>Storefront by</span>
+          <RiffLogo variant="orange" className="h-[18px] w-auto" alt="Riff" />
         </footer>
       </main>
 

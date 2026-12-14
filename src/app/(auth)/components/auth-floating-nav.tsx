@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ExploreGridIcon, HomeIcon, UserIcon } from "@/src/components/icons";
+import { RiffLogo } from "@/src/components/riff-logo";
 
 function TooltipPill({ label }: { label: string }) {
   return (
@@ -85,18 +85,13 @@ export default function AuthFloatingNav() {
           <Link
             href="/"
             aria-label="Riff Home"
-            className="group pointer-events-auto block size-14 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            className="group pointer-events-auto flex size-14 items-center justify-center rounded-[20px] active:scale-[0.96] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
-            <span className="grid size-full place-items-center rounded-[inherit]">
-              <Image
-                src="/favicon.png"
-                alt="Riff"
-                width={32}
-                height={32}
-                priority
-                className="w-8 h-8 object-contain transition-transform duration-200 group-hover:scale-105"
-              />
-            </span>
+            <RiffLogo
+              variant="orange"
+              className="w-11 h-auto transition-transform duration-200 group-hover:scale-105"
+              priority
+            />
           </Link>
         </div>
 

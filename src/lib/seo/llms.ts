@@ -3,6 +3,7 @@
 // Pure Markdown formatters and response headers for `/llms.txt` and
 // `/[store]/llms.txt` (AI agent context maps).
 
+import { RIFF_BRAND_ASSETS, RIFF_BRAND_COLORS } from "../brand/logo";
 import {
   canonicalUrl,
   DEFAULT_CURRENCY,
@@ -115,6 +116,16 @@ export function buildPlatformLlmsTxt({
     `- [Explore Marketplace](${canonicalUrl("/explore", baseUrl)}): Discover verified Nigerian stores and products`,
     `- [Pricing](${canonicalUrl("/pricing", baseUrl)}): Free, Grow, and Pro storefront plans`,
     `- [Sitemap](${canonicalUrl("/sitemap.xml", baseUrl)}): Dynamic XML index of active storefronts and products`,
+    "",
+    "## Brand & Media Assets",
+    `- [Official Orange Logo (SVG, 405x310, for light backgrounds)](${canonicalUrl(RIFF_BRAND_ASSETS.logoOrangeSvg, baseUrl)})`,
+    `- [Official White Logo (SVG, 405x310, for dark or orange backgrounds)](${canonicalUrl(RIFF_BRAND_ASSETS.logoWhiteSvg, baseUrl)})`,
+    `- [Official Orange Logo (PNG, 810x620, transparent)](${canonicalUrl(RIFF_BRAND_ASSETS.logoOrangePng, baseUrl)})`,
+    `- [Official White Logo (PNG, 810x620, transparent)](${canonicalUrl(RIFF_BRAND_ASSETS.logoWhitePng, baseUrl)})`,
+    `- [Square Brand Logo (PNG, 800x800, Schema.org & avatars)](${canonicalUrl(RIFF_BRAND_ASSETS.logoSchemaPng, baseUrl)})`,
+    `- [App Icon (PNG, 512x512, white mark on ${RIFF_BRAND_COLORS.orange})](${canonicalUrl(RIFF_BRAND_ASSETS.icon512, baseUrl)})`,
+    `- [Social Share Card (PNG, 1200x630)](${canonicalUrl(RIFF_BRAND_ASSETS.ogImage, baseUrl)})`,
+    `- Brand Palette: Primary Orange ${RIFF_BRAND_COLORS.orange}, Hero Dark Orange ${RIFF_BRAND_COLORS.darkHero}, Canvas ${RIFF_BRAND_COLORS.canvas}`,
   ];
 
   if (categories.length > 0) {

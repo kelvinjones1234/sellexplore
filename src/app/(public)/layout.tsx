@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   getServerAuthSession,
   hasSessionCookie,
@@ -9,6 +9,7 @@ import {
 import { getPlatformSettings } from "@/src/lib/platform-settings";
 import FloatingNavHeader from "./components/floating-nav-header";
 import GeneralFooter from "./components/general-footer";
+import PublicMobileBrand from "./components/public-mobile-brand";
 import TopAnnouncementBar from "./components/top-announcement-bar";
 
 export default async function GeneralLayout({
@@ -23,13 +24,12 @@ export default async function GeneralLayout({
       return (
         <div className="public-shell surface-canvas font-inter min-h-screen flex items-center justify-center px-4 py-12">
           <div className="w-full max-w-md rounded-[20px] bg-[var(--color-pure-white)] border border-[var(--color-faint-border)] p-6 sm:p-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-[var(--color-canvas-mist)] border border-[var(--color-faint-border)] flex items-center justify-center mx-auto">
-              <Image
-                src="/favicon.png"
+            <div className="flex items-center justify-center mx-auto">
+              <RiffLogo
+                variant="orange"
+                size="xl"
                 alt={platformSettings.platformName}
-                width={28}
-                height={28}
-                className="w-7 h-7 object-contain"
+                priority
               />
             </div>
             <h1 className="text-[20px] font-semibold tracking-[-0.03em] text-[var(--color-ink-black)]">
@@ -74,21 +74,7 @@ export default async function GeneralLayout({
 
       {/* Mobile & Tablet Top Brand Logo (desktop lg+ renders logo in left floating rail) */}
       <div className="public-mobile-brand lg:hidden px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
-        <Link
-          href="/"
-          aria-label="Riff Home"
-          className="inline-flex items-center gap-2 rounded-full py-0.5 active:scale-[0.96] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-        >
-          <Image
-            src="/favicon.png"
-            alt="Riff"
-            width={28}
-            height={28}
-            priority
-            className="w-7 h-7 object-contain shrink-0"
-          />
-          
-        </Link>
+        <PublicMobileBrand />
       </div>
 
       {/* Responsive Floating Navigation Header + Shared Main Shell */}

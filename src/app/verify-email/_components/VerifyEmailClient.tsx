@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import FloatingLabelInput from "@/src/components/floating-label-input";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
@@ -47,19 +47,9 @@ function VerifyShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/"
           aria-label="Riff Home"
-          className="min-h-[44px] px-2 inline-flex items-center gap-2 rounded-full active:scale-[0.96] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+          className="min-h-[44px] min-w-[44px] px-2 inline-flex items-center justify-center rounded-full active:scale-[0.96] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
         >
-          <Image
-            src="/favicon.png"
-            alt="Riff"
-            width={28}
-            height={28}
-            priority
-            className="w-7 h-7 object-contain shrink-0"
-          />
-          <span className="text-[19px] font-semibold tracking-[-0.04em] leading-none text-[var(--color-hero-dark-orange)]">
-            Riff<span className="text-[var(--color-brand-primary)]">.</span>
-          </span>
+          <RiffLogo variant="orange" size="lg" priority />
         </Link>
       </header>
 

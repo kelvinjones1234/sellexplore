@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   InstagramIcon,
   LinkedinIcon,
@@ -98,10 +99,13 @@ const GeneralFooter = () => {
         {/* Footer directory */}
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-8 py-10 sm:py-14 type-body">
           <div className="col-span-2 lg:col-span-6">
-            <h3 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.05em] text-white mb-2.5">
-              riff
-              <span className="text-[var(--color-brand-wash)]">.</span>
-            </h3>
+            <Link
+              href="/"
+              aria-label="Riff Home"
+              className="inline-flex items-center mb-3 rounded-[12px] p-1 -ml-1 active:scale-[0.96] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-brand-primary)]"
+            >
+              <RiffLogo variant="white" size="xl" />
+            </Link>
             <p className="type-body-sm text-white max-w-xs">
               Sell online, manage orders, and get paid faster.
             </p>

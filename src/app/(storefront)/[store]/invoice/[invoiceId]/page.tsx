@@ -9,6 +9,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   ArrowLeftIcon,
   MailIcon,
@@ -478,7 +479,8 @@ export default async function BuyerInvoicePage({
         {/* Subtle Trust Footer */}
         <footer className="print:hidden mt-6 pt-2 flex items-center justify-center gap-1.5 text-[12px] text-[#71717A]">
           <ShieldCheckIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>Storefront by Riff</span>
+          <span>Storefront by</span>
+          <RiffLogo variant="orange" className="h-[18px] w-auto" alt="Riff" />
         </footer>
       </main>
     </div>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   ArrowRightIcon,
   BadgeCheckIcon,
@@ -466,13 +467,11 @@ export default function WalkthroughSection({
                             </>
                           ) : (
                             <>
-                              <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-[7px] outline outline-1 -outline-offset-1 outline-black/10">
-                                <Image
-                                  src="/favicon.png"
-                                  alt=""
-                                  width={26}
-                                  height={26}
-                                  className="h-full w-full object-contain"
+                              <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center">
+                                <RiffLogo
+                                  variant="orange"
+                                  decorative
+                                  className="w-[34px] h-auto"
                                 />
                               </span>
                               <span className="flex min-w-0 flex-1 flex-col">

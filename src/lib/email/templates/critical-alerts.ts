@@ -1,11 +1,13 @@
 import {
   EMAIL_BRAND_TOKENS,
+  EMAIL_FONT_STACK,
   buildTextFooter,
   escapeHtml,
+  extractGreetingName,
   formatParagraphs,
   renderBaseEmailLayout,
   renderCalloutBox,
-  renderDetailRows,
+  renderGreeting,
   safeUrl,
   sanitizeHeaderText,
   type RenderedEmailTemplate,
@@ -49,33 +51,33 @@ export function buildPayoutStatusTemplate(
   const formattedAmount = formatAmountNgn(input.amountNgn);
   const safeAmount = escapeHtml(formattedAmount);
   const trimmedReason = input.reason?.trim() || "";
+  const firstName = extractGreetingName(input.vendorName);
   const isPaid = input.status === "PAID";
   const footerNote =
     "You received this billing alert regarding payout activity on your Riff vendor account.";
 
   const detailRows = [
-    { label: "Amount", value: formattedAmount },
     { label: "Reference", value: rawReference },
     { label: "Status", value: isPaid ? "Paid" : "Failed" },
   ];
 
   const leadParagraph = isPaid
-    ? `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Your payout of <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};">${safeAmount}</strong> has been sent to your settlement account.</p>`
-    : `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Your payout of <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};">${safeAmount}</strong> failed. Review your payout details and retry.</p>`;
+    ? `<p style="margin:0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.6;">Your payout of <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};font-weight:600;">${safeAmount}</strong> has been sent to your settlement bank account.</p>`
+    : `<p style="margin:0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.6;">Your payout of <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};font-weight:600;">${safeAmount}</strong> could not be completed. Review your bank details below so we can retry settlement.</p>`;
+
+  const bodyHtml = [renderGreeting(input.vendorName), leadParagraph]
+    .filter(Boolean)
+    .join("\n");
 
   const failedCallout = !isPaid
     ? renderCalloutBox({
-        title: "Why this failed",
+        title: "Why this payout failed",
         tone: "danger",
         bodyHtml: trimmedReason
           ? formatParagraphs(trimmedReason)
-          : `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:14px;line-height:1.5;">Check your bank payout details in the dashboard so we can retry settlement.</p>`,
+          : `<p style="margin:0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:14px;line-height:1.55;">Check your bank payout details in the dashboard so we can retry settlement.</p>`,
       })
-    : "";
-
-  const bodyHtml = isPaid
-    ? leadParagraph
-    : [leadParagraph, renderDetailRows(detailRows), failedCallout].join("\n");
+    : undefined;
 
   const heading = isPaid ? "Payout sent" : "Payout failed";
   const ctaLabel = isPaid ? "View payouts" : "Update payout settings";
@@ -88,8 +90,17 @@ export function buildPayoutStatusTemplate(
     heading,
     badgeText: isPaid ? "Payout Paid" : "Payout Failed",
     badgeTone: isPaid ? "success" : "danger",
+    metricHero: {
+      label: "Payout amount",
+      value: formattedAmount,
+      caption: isPaid
+        ? "Sent to your settlement account"
+        : "Settlement unsuccessful — action needed",
+      tone: isPaid ? "success" : "danger",
+    },
     bodyHtml,
-    detailRows: isPaid ? detailRows : undefined,
+    detailRows,
+    afterDetailsHtml: failedCallout,
     ctaLabel,
     ctaUrl: input.dashboardUrl,
     showFallbackUrl: false,
@@ -100,9 +111,10 @@ export function buildPayoutStatusTemplate(
   const textLines = [
     heading,
     "",
+    ...(firstName ? [`Hi ${firstName},`, ""] : []),
     isPaid
-      ? `Your payout of ${formattedAmount} has been sent to your settlement account.`
-      : `Your payout of ${formattedAmount} failed. Review your payout details and retry.`,
+      ? `Your payout of ${formattedAmount} has been sent to your settlement bank account.`
+      : `Your payout of ${formattedAmount} could not be completed. Review your bank details and retry.`,
     "",
     `Amount: ${formattedAmount}`,
     `Reference: ${rawReference}`,
@@ -132,6 +144,7 @@ export function buildPlanExpiryTemplate(
   const rawPlanName = sanitizeHeaderText(input.planName) || "Riff";
   const days = Math.floor(input.daysRemaining);
   const isUrgent = days <= 1;
+  const firstName = extractGreetingName(input.vendorName);
   const footerNote =
     "You received this billing notice because you manage an active subscription on Riff.";
 
@@ -139,35 +152,52 @@ export function buildPlanExpiryTemplate(
   let heading: string;
   let summary: string;
   let expiryLabel: string;
+  let heroValue: string;
 
   if (days <= 0) {
     subject = `Action required: ${rawPlanName} plan expired`;
     heading = "Subscription renewal required";
-    summary = `Your ${rawPlanName} subscription expires today or has expired. Renew now to avoid storefront disruption.`;
+    summary = `Your ${rawPlanName} subscription expires today or has expired. Renew now to keep your storefront active without disruption.`;
     expiryLabel = "Today / expired";
+    heroValue = "Expired";
   } else if (days === 1) {
     subject = `Reminder: ${rawPlanName} plan expires in 1 day`;
     heading = "Your plan expires in 1 day";
     summary = `Your ${rawPlanName} subscription expires in 1 day. Renew now to keep your storefront active.`;
     expiryLabel = "In 1 day";
+    heroValue = "1 day left";
   } else {
     subject = `Reminder: ${rawPlanName} plan expires in ${days} days`;
     heading = `Your plan expires in ${days} days`;
     summary = `Your ${rawPlanName} subscription expires in ${days} days. Renew ahead of time to avoid interruption.`;
     expiryLabel = `In ${days} days`;
+    heroValue = `${days} days left`;
   }
 
-  const bodyHtml = `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">${escapeHtml(summary)}</p>`;
+  const bodyHtml = [
+    renderGreeting(input.vendorName),
+    `<p style="margin:0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.6;">${escapeHtml(summary)}</p>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const htmlContent = renderBaseEmailLayout({
     preheader: subject,
     heading,
     badgeText: isUrgent ? "Urgent Renewal" : "Plan Expiring",
     badgeTone: isUrgent ? "danger" : "warning",
+    metricHero: {
+      label: `${rawPlanName} plan`,
+      value: heroValue,
+      caption: isUrgent
+        ? "Renew immediately to avoid storefront downtime"
+        : "Renew ahead of time to keep selling uninterrupted",
+      tone: isUrgent ? "danger" : "warning",
+    },
     bodyHtml,
     detailRows: [
       { label: "Plan", value: rawPlanName },
-      { label: "Renewal", value: expiryLabel },
+      { label: "Renewal window", value: expiryLabel },
     ],
     ctaLabel: "Renew subscription",
     ctaUrl: input.billingUrl,
@@ -179,10 +209,11 @@ export function buildPlanExpiryTemplate(
   const textContent = [
     heading,
     "",
+    ...(firstName ? [`Hi ${firstName},`, ""] : []),
     summary,
     "",
     `Plan: ${rawPlanName}`,
-    `Renewal: ${expiryLabel}`,
+    `Renewal window: ${expiryLabel}`,
     ...(validBillingUrl ? ["", "Renew subscription:", validBillingUrl] : []),
     "",
     buildTextFooter(footerNote),
@@ -205,15 +236,21 @@ export function buildModerationReportAlertTemplate(
   const safeCount = Math.max(1, Math.floor(input.reportCount));
   const reportNoun = safeCount === 1 ? "report" : "reports";
   const safeStoreName = escapeHtml(rawStoreName);
+  const firstName = extractGreetingName(input.recipientName);
   const footerNote =
     "You received this moderation alert because a store on Riff crossed a buyer-report threshold.";
 
-  const bodyHtml = `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;"><strong>${safeStoreName}</strong> has reached ${safeCount} buyer ${reportNoun} and requires moderation review.</p>`;
+  const bodyHtml = [
+    renderGreeting(input.recipientName),
+    `<p style="margin:0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.6;"><strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};font-weight:600;">${safeStoreName}</strong> has reached ${safeCount} buyer ${reportNoun} and requires moderation review.</p>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const subject = `Moderation alert: ${rawStoreName} (${safeCount} ${reportNoun})`;
 
   const htmlContent = renderBaseEmailLayout({
-    preheader: `${rawStoreName} has ${safeCount} ${reportNoun} pending review.`,
+    preheader: `${rawStoreName} has ${safeCount} ${reportNoun} pending moderation review.`,
     heading: "Moderation report alert",
     badgeText: "Moderation Alert",
     badgeTone: "danger",
@@ -221,6 +258,7 @@ export function buildModerationReportAlertTemplate(
     detailRows: [
       { label: "Store", value: rawStoreName },
       { label: "Active reports", value: String(safeCount) },
+      { label: "Action needed", value: "Moderation review" },
     ],
     ctaLabel: "Review reports",
     ctaUrl: input.adminOrStoreUrl,
@@ -232,10 +270,12 @@ export function buildModerationReportAlertTemplate(
   const textContent = [
     "Moderation report alert",
     "",
+    ...(firstName ? [`Hi ${firstName},`, ""] : []),
     `${rawStoreName} has reached ${safeCount} buyer ${reportNoun} and requires moderation review.`,
     "",
     `Store: ${rawStoreName}`,
     `Active reports: ${safeCount}`,
+    `Action needed: Moderation review`,
     ...(validAdminOrStoreUrl ? ["", "Review reports:", validAdminOrStoreUrl] : []),
     "",
     buildTextFooter(footerNote),

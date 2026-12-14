@@ -137,6 +137,14 @@ describe("JSON-LD builders & XSS-safe serialization", () => {
     assert.equal(org["@type"], "Organization");
     assert.equal(org.name, "Riff Commerce");
     assert.equal(org.url, "https://riff.shop/");
+    assert.deepEqual(org.logo, {
+      "@type": "ImageObject",
+      url: "https://riff.shop/logo-schema.png",
+      contentUrl: "https://riff.shop/logo-schema.png",
+      width: 800,
+      height: 800,
+      caption: "Riff Commerce Logo",
+    });
     assert.deepEqual(org.sameAs, ["https://instagram.com/riffcommerce"]);
     assert.equal(
       (org.contactPoint as Record<string, unknown>)["@type"],
@@ -149,6 +157,19 @@ describe("JSON-LD builders & XSS-safe serialization", () => {
 
     const website = buildWebSiteJsonLd({ url: "https://riff.shop/" });
     assert.equal(website["@type"], "WebSite");
+    assert.deepEqual(website.publisher, {
+      "@type": "Organization",
+      name: "Riff Commerce",
+      url: "https://riff.shop/",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://riff.shop/logo-schema.png",
+        contentUrl: "https://riff.shop/logo-schema.png",
+        width: 800,
+        height: 800,
+        caption: "Riff Commerce Logo",
+      },
+    });
     const action = website.potentialAction as Record<string, unknown>;
     assert.equal(action["@type"], "SearchAction");
     assert.equal(
@@ -404,6 +425,14 @@ describe("Sitemap helpers & llms.txt formatters", () => {
     });
 
     assert.equal(platformMd.includes("# Riff Commerce"), true);
+    assert.equal(platformMd.includes("## Brand & Media Assets"), true);
+    assert.equal(platformMd.includes("https://riff.shop/logo-orange.svg"), true);
+    assert.equal(platformMd.includes("https://riff.shop/logo-white.svg"), true);
+    assert.equal(platformMd.includes("https://riff.shop/logo-orange.png"), true);
+    assert.equal(platformMd.includes("https://riff.shop/logo-white.png"), true);
+    assert.equal(platformMd.includes("https://riff.shop/logo-schema.png"), true);
+    assert.equal(platformMd.includes("https://riff.shop/icon-512.png"), true);
+    assert.equal(platformMd.includes("https://riff.shop/opengraph-image"), true);
     assert.equal(platformMd.includes("https://riff.shop/explore"), true);
     assert.equal(platformMd.includes("https://riff.shop/pricing"), true);
     assert.equal(platformMd.includes("18 products"), true);

@@ -11,7 +11,8 @@
     "themes:backfill": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/backfill-store-themes.ts",
     "settings:bootstrap": "node --experimental-strip-types --import ./scripts/test-loader.mjs scripts/bootstrap-platform-settings.ts",
     "analytics:prune": "node --experimental-strip-types scripts/prune-analytics-events.ts",
-    "new:template": "node scripts/new-template.mjs"
+    "new:template": "node scripts/new-template.mjs",
+    "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1095.0",

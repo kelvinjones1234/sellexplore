@@ -7,6 +7,10 @@ import { Providers } from "../context/providers";
 import { ToastProvider } from "../context/toast-context";
 
 import {
+  RIFF_BRAND_ASSETS,
+  RIFF_BRAND_COLORS,
+} from "../lib/brand/logo";
+import {
   canonicalUrl,
   INDEX_ROBOTS,
   SITE_NAME,
@@ -14,7 +18,6 @@ import {
 } from "../lib/seo/config";
 import {
   buildFallbackOgImage,
-  DEFAULT_OG_IMAGE_PATH,
   ROOT_META_DESCRIPTION,
   ROOT_TITLE_DEFAULT,
   ROOT_TITLE_TEMPLATE,
@@ -44,6 +47,23 @@ export const metadata: Metadata = {
   description: ROOT_META_DESCRIPTION,
   applicationName: SITE_NAME,
   robots: INDEX_ROBOTS,
+  icons: {
+    icon: [
+      { url: RIFF_BRAND_ASSETS.iconSvg, type: "image/svg+xml" },
+      { url: RIFF_BRAND_ASSETS.favicon48, sizes: "48x48", type: "image/png" },
+      { url: RIFF_BRAND_ASSETS.favicon32, sizes: "32x32", type: "image/png" },
+      { url: RIFF_BRAND_ASSETS.favicon16, sizes: "16x16", type: "image/png" },
+      { url: RIFF_BRAND_ASSETS.icon192, sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: [RIFF_BRAND_ASSETS.faviconIco],
+    apple: [
+      {
+        url: RIFF_BRAND_ASSETS.appleTouchIcon,
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
@@ -51,13 +71,20 @@ export const metadata: Metadata = {
     url: canonicalUrl("/"),
     title: ROOT_TITLE_DEFAULT,
     description: ROOT_META_DESCRIPTION,
-    images: [defaultOgImage],
+    images: [{ ...defaultOgImage, type: "image/png" }],
   },
   twitter: {
     card: "summary_large_image",
     title: ROOT_TITLE_DEFAULT,
     description: ROOT_META_DESCRIPTION,
-    images: [canonicalUrl(DEFAULT_OG_IMAGE_PATH)],
+    images: [
+      {
+        url: canonicalUrl(RIFF_BRAND_ASSETS.twitterImage),
+        width: 1200,
+        height: 630,
+        alt: ROOT_TITLE_DEFAULT,
+      },
+    ],
   },
   ...(verification ? { verification } : {}),
 };
@@ -70,7 +97,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#130e30",
+  themeColor: RIFF_BRAND_COLORS.orange,
   width: "device-width",
   initialScale: 1,
 };

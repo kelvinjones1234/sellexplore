@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RiffLogo } from "@/src/components/riff-logo";
 import { signOut } from "next-auth/react";
 import {
   BarChart3Icon,
@@ -210,16 +210,13 @@ export function AdminNavContent({
 
 export function AdminBrandHeader() {
   return (
-    <div className="flex items-center gap-2.5 p-2 rounded-[10px] bg-[var(--dash-surface-subtle)] min-w-0 flex-1">
-      <div className="h-9 w-9 flex items-center justify-center shrink-0 overflow-hidden">
-        <Image
-          src="/favicon.png"
-          alt="Riff logo"
-          width={30}
-          height={30}
-          className="h-8 w-8 object-contain"
-        />
-      </div>
+    <div className="flex items-center gap-2.5 px-1.5 py-1.5 min-w-0 flex-1">
+      <RiffLogo
+        variant="orange"
+        className="h-7 w-auto shrink-0"
+        alt="Riff logo"
+        priority
+      />
       <div className="min-w-0">
         <p className="text-[13.5px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)] truncate">
           Riff

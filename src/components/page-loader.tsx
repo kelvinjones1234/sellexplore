@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
+import { RiffLogo } from "@/src/components/riff-logo";
 
 interface LoaderProps {
   message?: string;
@@ -23,16 +23,13 @@ const PageLoader: React.FC<LoaderProps> = ({
       className={`${heightClass} bg-[var(--dash-canvas)] flex items-center justify-center ${className}`.trim()}
     >
       <div className="flex flex-col items-center gap-4">
-        <div className="relative w-12 h-12">
-          <Image
-            src="/favicon.png"
-            alt="Riff loading"
-            fill
-            sizes="48px"
-            className="object-contain animate-fade-pulse"
-            priority
-          />
-        </div>
+        <RiffLogo
+          variant="orange"
+          size="xl"
+          alt="Riff loading"
+          priority
+          className="animate-fade-pulse"
+        />
 
         <span className="text-[13px] font-medium tracking-[-0.01em] text-[var(--dash-ink-tertiary)]">
           {message}

@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { RiffLogo } from "@/src/components/riff-logo";
 import {
   ExploreGridIcon,
   HomeIcon,
@@ -63,6 +64,7 @@ const navItemWrapperClass =
 export default function FloatingNavHeader() {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const logoLinkRef = useRef<HTMLAnchorElement>(null);
 
   const userInitial = session?.user?.name
     ? session.user.name.trim().charAt(0).toUpperCase()
@@ -74,6 +76,56 @@ export default function FloatingNavHeader() {
   const accountLabel = session?.user ? "Seller Dashboard" : "Sign in";
 
   const isHome = pathname === "/";
+  const [useWhiteLogo, setUseWhiteLogo] = useState(isHome);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const updateLogoContrast = () => {
+      rafId = 0;
+      const linkEl = logoLinkRef.current;
+      if (!linkEl) return;
+
+      const rect = linkEl.getBoundingClientRect();
+      if (rect.height === 0) {
+        setUseWhiteLogo(pathname === "/");
+        return;
+      }
+
+      const midY = rect.top + rect.height / 2;
+      const darkBands = document.querySelectorAll<HTMLElement>(
+        ".landing-hero-band, footer",
+      );
+
+      let overDarkBand = false;
+      for (const band of darkBands) {
+        const bandRect = band.getBoundingClientRect();
+        if (bandRect.top <= midY && bandRect.bottom >= midY) {
+          overDarkBand = true;
+          break;
+        }
+      }
+
+      setUseWhiteLogo(overDarkBand);
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateLogoContrast);
+    };
+
+    updateLogoContrast();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [pathname]);
   const isExplore =
     pathname === "/explore" ||
     (pathname.startsWith("/explore/") && !pathname.startsWith("/explore/stores"));
@@ -89,32 +141,29 @@ export default function FloatingNavHeader() {
         {/* Top Brand Mark (desktop lg+ only) */}
         <div className="flex flex-1 max-lg:hidden">
           <Link
+            ref={logoLinkRef}
             href="/"
-            aria-label="Home"
+            aria-label="Riff Home"
             data-testid="ShopLogoLink"
-            className="group pointer-events-auto block size-14"
+            className="group pointer-events-auto flex size-14 items-center justify-center rounded-[20px] active:scale-[0.96] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
-            <span className="grid size-full place-items-center rounded-[inherit] [&>*]:[grid-area:1/1]">
-              <span
-                aria-hidden="true"
-                data-testid="ShopLogoPill"
-                className="size-full duration-200 group-hover:opacity-0"
+            <span className="relative grid place-items-center [&>*]:[grid-area:1/1]">
+              <RiffLogo
+                variant="orange"
+                decorative
+                className={`w-11 h-auto transition-[opacity,transform] duration-150 group-hover:scale-105 ${
+                  useWhiteLogo ? "opacity-0" : "opacity-100"
+                }`}
+                priority
               />
-              <span
-                aria-hidden="true"
-                data-testid="ShopLogoAppIcon"
-                className="size-full duration-200"
+              <RiffLogo
+                variant="white"
+                decorative
+                className={`w-11 h-auto transition-[opacity,transform] duration-150 group-hover:scale-105 ${
+                  useWhiteLogo ? "opacity-100" : "opacity-0"
+                }`}
+                priority
               />
-              <span className="relative grid place-items-center">
-                <Image
-                  src="/favicon.png"
-                  alt="Riff"
-                  width={32}
-                  height={32}
-                  priority
-                  className="w-8 h-8 object-contain transition-transform duration-200 group-hover:scale-105"
-                />
-              </span>
             </span>
           </Link>
         </div>

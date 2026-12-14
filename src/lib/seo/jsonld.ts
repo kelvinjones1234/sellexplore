@@ -217,11 +217,24 @@ function parseConfiguredSameAs(): string[] {
   return cleanUrlList(raw.split(","));
 }
 
+function buildDefaultLogoImageObject(): JsonLdObject {
+  return {
+    "@type": "ImageObject",
+    url: SITE_LOGO_URL,
+    contentUrl: SITE_LOGO_URL,
+    width: 800,
+    height: 800,
+    caption: `${LEGAL_NAME} Logo`,
+  };
+}
+
 export function buildOrganizationJsonLd(
   options: OrganizationJsonLdOptions = {},
 ): JsonLdObject {
   const url = canonicalUrl("/", options.url ?? SITE_URL);
-  const logo = cleanText(options.logo) ?? SITE_LOGO_URL;
+  const explicitLogo = cleanText(options.logo);
+  const logo: string | JsonLdObject =
+    explicitLogo ?? buildDefaultLogoImageObject();
   const sameAs =
     options.sameAs !== undefined
       ? cleanUrlList(options.sameAs)
@@ -250,6 +263,7 @@ export function buildOrganizationJsonLd(
     alternateName: cleanText(options.alternateName) ?? SITE_NAME,
     url,
     logo,
+    image: explicitLogo ?? SITE_LOGO_URL,
     sameAs,
     contactPoint,
   };
@@ -263,13 +277,21 @@ export function buildWebSiteJsonLd(
   const urlTemplate = searchPath.startsWith("http")
     ? searchPath
     : `${baseUrl}${searchPath.startsWith("/") ? searchPath : `/${searchPath}`}`;
+  const siteUrl = canonicalUrl("/", baseUrl);
+  const name = cleanText(options.name) ?? LEGAL_NAME;
 
   return {
     "@context": SCHEMA_CONTEXT,
     "@type": "WebSite",
-    name: cleanText(options.name) ?? LEGAL_NAME,
+    name,
     alternateName: cleanText(options.alternateName) ?? SITE_NAME,
-    url: canonicalUrl("/", baseUrl),
+    url: siteUrl,
+    publisher: {
+      "@type": "Organization",
+      name,
+      url: siteUrl,
+      logo: buildDefaultLogoImageObject(),
+    },
     potentialAction: {
       "@type": "SearchAction",
       target: {

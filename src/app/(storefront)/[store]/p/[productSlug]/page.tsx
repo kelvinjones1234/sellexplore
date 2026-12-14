@@ -20,11 +20,7 @@ import {
   type PublicStoreProduct,
 } from "@/src/lib/data-fetchers";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
-import {
-  flattenOptions,
-  formatNaira,
-  Product,
-} from "@/src/storefront-core/product";
+import { flattenOptions, Product } from "@/src/storefront-core/product";
 import {
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
@@ -37,9 +33,27 @@ import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
 import {
   buildProductPath,
   getPreviewProductPath,
-  getProductCanonicalUrl,
   resolveStorefrontPath,
 } from "@/src/lib/site";
+import { JsonLd } from "@/src/components/seo/JsonLd";
+import {
+  canonicalUrl,
+  categoryCanonicalUrl,
+  INDEX_ROBOTS,
+  NOINDEX_ROBOTS,
+  productCanonicalUrl,
+  SITE_NAME,
+  storeCanonicalUrl,
+} from "@/src/lib/seo/config";
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+} from "@/src/lib/seo/jsonld";
+import {
+  buildFallbackOgImage,
+  buildProductMetaDescription,
+  buildProductMetaTitle,
+} from "@/src/lib/seo/metadata";
 import ProductUnavailablePage from "./unavailable";
 
 interface ProductPageProps {
@@ -68,17 +82,30 @@ const mapProductForUI = (dbProduct: PublicStoreProduct): Product => {
   };
 };
 
+function getOrderedProductImageUrls(
+  images: { url: string; isThumbnail?: boolean }[],
+): string[] {
+  const primary = images.find((img) => img.isThumbnail)?.url;
+  const urls = images
+    .map((img) => img.url?.trim())
+    .filter((url): url is string => Boolean(url));
+  if (!primary) return urls;
+  return [primary, ...urls.filter((url) => url !== primary)];
+}
+
 export async function generateMetadata({
   params,
   searchParams,
 }: ProductPageProps): Promise<Metadata> {
-  const resolvedParams = await params;
-  const resolvedSearchParams = await searchParams;
+  const [resolvedParams, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const store = await getCachedStoreShellBySlug(resolvedParams.store);
   if (!store || store.suspendedAt) {
     return {
       title: store?.suspendedAt ? "Store Unavailable" : undefined,
-      robots: { index: false, follow: false },
+      robots: NOINDEX_ROBOTS,
     };
   }
 
@@ -94,62 +121,63 @@ export async function generateMetadata({
   if (result.status === "unavailable") {
     return {
       title: "Product Unavailable",
-      description: "This product is currently unavailable on SellExplore.",
-      robots: { index: false, follow: false },
+      description: `This product is currently unavailable on ${SITE_NAME}.`,
+      robots: NOINDEX_ROBOTS,
     };
   }
 
   if (result.status !== "found") {
-    return { robots: { index: false, follow: false } };
+    return { robots: NOINDEX_ROBOTS };
   }
 
   const { product } = result;
   if (!product.availability && !isDraftPreview) {
-    return { robots: { index: false, follow: false } };
+    return { robots: NOINDEX_ROBOTS };
   }
 
-  const effectivePrice = product.discountPrice ?? product.price;
-  const priceLabel = Number.isFinite(effectivePrice)
-    ? formatNaira(effectivePrice)
-    : "";
-  const canonicalUrl = getProductCanonicalUrl(store.slug, product.slug);
-  const title = `${product.name} | ${store.store_name}`;
-  const rawDesc = product.description?.trim();
-  const description = rawDesc
-    ? rawDesc.slice(0, 160)
-    : `Buy ${product.name}${priceLabel ? ` for ${priceLabel}` : ""} from ${store.store_name} on SellExplore.`;
+  const canonical = productCanonicalUrl(store.slug, product.slug);
+  const title = buildProductMetaTitle({
+    productName: product.name,
+    price: product.price,
+    discountPrice: product.discountPrice,
+    storeName: store.store_name,
+  });
+  const description = buildProductMetaDescription({
+    name: product.name,
+    description: product.description,
+    price: product.price,
+    discountPrice: product.discountPrice,
+    storeName: store.store_name,
+    categoryName: product.category?.name,
+    location: store.location,
+  });
 
-  const thumbnail =
-    product.images.find((img) => img.isThumbnail)?.url ??
-    product.images[0]?.url ??
-    store.logo ??
-    undefined;
-  const ogImages = product.images.length
-    ? product.images.map((img) => ({ url: img.url, alt: product.name }))
-    : thumbnail
-      ? [{ url: thumbnail, alt: store.store_name }]
-      : [];
+  const orderedImages = getOrderedProductImageUrls(product.images);
+  const ogImages =
+    orderedImages.length > 0
+      ? orderedImages.map((url) => ({ url, alt: product.name }))
+      : [buildFallbackOgImage(`${product.name} — ${store.store_name}`)];
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
-      canonical: canonicalUrl,
+      canonical,
     },
     robots:
       isDraftPreview || store.maintenanceMode
-        ? { index: false, follow: false }
-        : { index: true, follow: true },
+        ? NOINDEX_ROBOTS
+        : INDEX_ROBOTS,
     openGraph: {
       type: "website",
       title,
       description,
-      url: canonicalUrl,
+      url: canonical,
       siteName: store.store_name,
       images: ogImages,
     },
     twitter: {
-      card: ogImages.length > 0 ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title,
       description,
       images: ogImages.map((img) => img.url),
@@ -233,33 +261,55 @@ export default async function StoreProductPage({
       ? draftDesign.draftTemplateId || draftDesign.templateId
       : design.templateId) || DEFAULT_TEMPLATE_ID;
 
-  const canonicalUrl = getProductCanonicalUrl(store.slug, productData.slug);
-  const effectivePrice = productData.discountPrice ?? productData.price;
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: productData.name,
-    description: productData.description || undefined,
-    image: productData.images.map((img) => img.url),
-    url: canonicalUrl,
-    category: productData.category?.name || undefined,
-    offers: {
-      "@type": "Offer",
-      url: canonicalUrl,
-      priceCurrency: "NGN",
-      price: Number.isFinite(effectivePrice)
-        ? effectivePrice.toFixed(2)
-        : undefined,
-      availability:
-        productData.availability && productData.quantity > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      seller: {
-        "@type": "Organization",
-        name: store.store_name,
-      },
+  const canonicalProductUrl = productCanonicalUrl(store.slug, productData.slug);
+  const orderedImages = getOrderedProductImageUrls(productData.images);
+  const variants = formattedProductData.options
+    .filter((opt) => opt.name.trim().length > 0)
+    .map((opt) => ({
+      id: opt.id,
+      name: opt.name,
+      price: opt.price > 0 ? opt.price : undefined,
+      availability: productData.availability,
+      quantity: productData.quantity,
+    }));
+
+  const productJsonLd = buildProductJsonLd({
+    store: {
+      slug: store.slug,
+      name: store.store_name,
+      url: storeCanonicalUrl(store.slug),
     },
-  };
+    product: {
+      id: productData.id,
+      slug: productData.slug,
+      name: productData.name,
+      description: productData.description,
+      price: productData.price,
+      discountPrice: productData.discountPrice,
+      availability: productData.availability,
+      quantity: productData.quantity,
+      images: orderedImages,
+      categoryName: productData.category?.name,
+      url: canonicalProductUrl,
+    },
+    variants,
+  });
+
+  const breadcrumbItems = [
+    { name: "Home", url: canonicalUrl("/") },
+    { name: "Explore", url: canonicalUrl("/explore") },
+    { name: store.store_name, url: storeCanonicalUrl(store.slug) },
+    ...(productData.category
+      ? [
+          {
+            name: productData.category.name,
+            url: categoryCanonicalUrl(store.slug, productData.category.slug),
+          },
+        ]
+      : []),
+    { name: productData.name, url: canonicalProductUrl },
+  ];
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(breadcrumbItems);
 
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) {
@@ -292,12 +342,8 @@ export default async function StoreProductPage({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd id="product-jsonld" data={productJsonLd} />
+      <JsonLd id="product-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
         templateId={activeTemplateId}

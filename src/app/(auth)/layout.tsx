@@ -1,7 +1,17 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
+import { NOINDEX_ROBOTS, SITE_NAME } from "@/src/lib/seo/config";
 import AuthFloatingNav from "./components/auth-floating-nav";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Account",
+    template: `%s | ${SITE_NAME}`,
+  },
+  robots: NOINDEX_ROBOTS,
+};
 
 export default function AuthLayout({
   children,

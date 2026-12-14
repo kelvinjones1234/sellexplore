@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import { requireAdminPage } from "@/src/lib/auth";
+import { NOINDEX_ROBOTS, SITE_NAME } from "@/src/lib/seo/config";
 import SessionSync from "@/src/components/session-sync";
 import AdminShell from "./components/admin-shell";
 
 export const metadata: Metadata = {
   title: {
     default: "Admin Console",
-    template: "%s | SellExplore Admin",
+    template: `%s | ${SITE_NAME} Admin`,
   },
-  robots: {
-    index: false,
-    follow: false,
-  },
+  robots: NOINDEX_ROBOTS,
 };
 
 export default async function AdminLayout({

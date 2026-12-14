@@ -6,25 +6,60 @@ import { Inter, DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "../context/providers";
 import { ToastProvider } from "../context/toast-context";
 
-import { getApexUrl } from "../lib/site";
+import {
+  canonicalUrl,
+  INDEX_ROBOTS,
+  SITE_NAME,
+  SITE_URL,
+} from "../lib/seo/config";
+import {
+  buildFallbackOgImage,
+  DEFAULT_OG_IMAGE_PATH,
+  ROOT_META_DESCRIPTION,
+  ROOT_TITLE_DEFAULT,
+  ROOT_TITLE_TEMPLATE,
+} from "../lib/seo/metadata";
+
+const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const bingVerification = process.env.BING_SITE_VERIFICATION?.trim();
+
+const verification: Metadata["verification"] | undefined =
+  googleVerification || bingVerification
+    ? {
+        ...(googleVerification ? { google: googleVerification } : {}),
+        ...(bingVerification
+          ? { other: { "msvalidate.01": bingVerification } }
+          : {}),
+      }
+    : undefined;
+
+const defaultOgImage = buildFallbackOgImage(ROOT_TITLE_DEFAULT);
 
 export const metadata: Metadata = {
-  metadataBase: new URL(getApexUrl()),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "SellExplore | Sell Online Without a Website",
-    template: "%s | SellExplore",
+    default: ROOT_TITLE_DEFAULT,
+    template: ROOT_TITLE_TEMPLATE,
   },
-  description:
-    "Create a free online store in minutes. Sell to customers across Nigeria with payment links, order tracking, and built-in delivery.",
-  applicationName: "SellExplore",
-  robots: { index: true, follow: true },
+  description: ROOT_META_DESCRIPTION,
+  applicationName: SITE_NAME,
+  robots: INDEX_ROBOTS,
   openGraph: {
     type: "website",
-    siteName: "SellExplore",
-    title: "SellExplore | Sell Online Without a Website",
-    description:
-      "Create a free online store in minutes. Sell to customers across Nigeria with payment links, order tracking, and built-in delivery.",
+    siteName: SITE_NAME,
+    locale: "en_NG",
+    url: canonicalUrl("/"),
+    title: ROOT_TITLE_DEFAULT,
+    description: ROOT_META_DESCRIPTION,
+    images: [defaultOgImage],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: ROOT_TITLE_DEFAULT,
+    description: ROOT_META_DESCRIPTION,
+    images: [canonicalUrl(DEFAULT_OG_IMAGE_PATH)],
+  },
+  ...(verification ? { verification } : {}),
 };
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -35,6 +70,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
+  themeColor: "#130e30",
   width: "device-width",
   initialScale: 1,
 };
@@ -43,12 +79,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html 
+    <html
       lang="en"
       suppressHydrationWarning
       className={`${inter.variable} ${dmSans.variable} ${jakarta.variable}`}
-      itemScope
-      itemType="https://schema.org/WebSite"
     >
       <head>
         <link rel="dns-prefetch" href="https://www.google-analytics.com" />
@@ -64,17 +98,10 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body
-        itemScope
-        itemType="https://schema.org/WebPage"
-        className="font-inter"
-        suppressHydrationWarning
-      >
+      <body className="font-inter" suppressHydrationWarning>
         {/* Providers is a Client Component, making it safe to run Contexts */}
         <Providers>
-          <ToastProvider>
-            {children}
-          </ToastProvider>
+          <ToastProvider>{children}</ToastProvider>
         </Providers>
       </body>
     </html>

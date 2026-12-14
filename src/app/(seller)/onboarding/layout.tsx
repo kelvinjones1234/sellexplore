@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
 import SessionSync from "@/src/components/session-sync";
+
+export const metadata: Metadata = {
+  title: "Store Setup",
+  robots: NOINDEX_ROBOTS,
+};
 
 export default async function OnboardingLayout({
   children,

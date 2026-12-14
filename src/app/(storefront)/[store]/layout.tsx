@@ -30,7 +30,11 @@ import {
 } from "@/src/lib/auth";
 import { getPlatformSettings } from "@/src/lib/platform-settings";
 import { migrateGlobalTemplate } from "@/src/lib/schema-version";
-import { getStoreCanonicalUrl } from "@/src/lib/site";
+import { NOINDEX_ROBOTS, SITE_NAME } from "@/src/lib/seo/config";
+import {
+  buildFallbackOgImage,
+  buildStoreMetaDescription,
+} from "@/src/lib/seo/metadata";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
 import { StorefrontTracker } from "@/src/storefront-core/analytics/storefront-tracker";
 import MaintenancePage from "./maintenance";
@@ -62,30 +66,38 @@ export async function generateMetadata({
   if (storeShell.suspendedAt) {
     return {
       title: "Store Unavailable",
-      description: "This store is currently unavailable on SellExplore.",
-      robots: { index: false, follow: false },
+      description: `This store is currently unavailable on ${SITE_NAME}.`,
+      robots: NOINDEX_ROBOTS,
     };
   }
 
   const name = storeShell.store_name || store;
-  const description =
-    storeShell.description || `Shop ${name} on SellExplore.`;
-  const canonical = getStoreCanonicalUrl(storeShell.slug);
+  const description = buildStoreMetaDescription({
+    name,
+    description: storeShell.description,
+    about: storeShell.about,
+    location: storeShell.location,
+  });
+  const ogImageUrl = storeShell.coverImage || storeShell.logo;
+  const ogImages = ogImageUrl
+    ? [{ url: ogImageUrl, alt: name }]
+    : [buildFallbackOgImage(name)];
 
   return {
     title: name,
     description,
-    alternates: {
-      canonical,
-    },
-    robots: storeShell.maintenanceMode
-      ? { index: false, follow: false }
-      : { index: true, follow: true },
+    ...(storeShell.maintenanceMode ? { robots: NOINDEX_ROBOTS } : {}),
     openGraph: {
       title: name,
       description,
-      url: canonical,
-      images: storeShell.logo ? [{ url: storeShell.logo }] : [],
+      siteName: name,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: name,
+      description,
+      images: ogImages.map((img) => img.url),
     },
   };
 }

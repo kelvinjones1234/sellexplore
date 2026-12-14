@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
+
+export const metadata: Metadata = {
+  robots: NOINDEX_ROBOTS,
+};
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

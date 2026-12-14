@@ -14,11 +14,12 @@ import {
 } from "@/src/actions/checkout.actions";
 import { UnifiedOrderConfirmation } from "@/src/components/checkout/UnifiedOrderConfirmation";
 import { resolveStoreCheckoutTheme } from "@/src/lib/checkout/resolve-store-checkout-theme";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Order Confirmation",
-  robots: { index: false, follow: false },
+  robots: NOINDEX_ROBOTS,
 };
 
 interface OrderConfirmationPageProps {

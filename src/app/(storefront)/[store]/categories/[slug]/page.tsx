@@ -25,7 +25,20 @@ import {
 } from "@/src/templates/registry";
 import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
-import { getCategoryCanonicalUrl } from "@/src/lib/site";
+import { JsonLd } from "@/src/components/seo/JsonLd";
+import {
+  canonicalUrl,
+  categoryCanonicalUrl,
+  INDEX_ROBOTS,
+  NOINDEX_ROBOTS,
+  SITE_NAME,
+  storeCanonicalUrl,
+} from "@/src/lib/seo/config";
+import { buildBreadcrumbJsonLd } from "@/src/lib/seo/jsonld";
+import {
+  buildFallbackOgImage,
+  fitMetaDescription,
+} from "@/src/lib/seo/metadata";
 
 interface CategoryPageProps {
   params: Promise<{
@@ -40,39 +53,57 @@ export async function generateMetadata({
 }: CategoryPageProps): Promise<Metadata> {
   const resolvedParams = await params;
   const storeShell = await getCachedStoreShellBySlug(resolvedParams.store);
-  if (!storeShell) return {};
+  if (!storeShell) return { robots: NOINDEX_ROBOTS };
 
   if (storeShell.suspendedAt) {
     return {
       title: "Store Unavailable",
-      robots: { index: false, follow: false },
+      robots: NOINDEX_ROBOTS,
     };
   }
 
   const categories = await getCachedStoreCategories(storeShell.id);
   const category = categories.find((c) => c.slug === resolvedParams.slug);
-  if (!category) return {};
+  if (!category) return { robots: NOINDEX_ROBOTS };
 
-  const canonical = getCategoryCanonicalUrl(storeShell.slug, category.slug);
+  const canonical = categoryCanonicalUrl(storeShell.slug, category.slug);
   const title = `${category.name} | ${storeShell.store_name}`;
-  const description =
-    category.description?.trim() ||
-    `Browse ${category.name} products from ${storeShell.store_name} on SellExplore.`;
+  const description = fitMetaDescription(
+    category.description,
+    `Shop ${category.name} from ${storeShell.store_name} on ${SITE_NAME} with direct NGN online payments and WhatsApp ordering.`,
+    `Browse curated ${category.name} products from ${storeShell.store_name} on ${SITE_NAME}. Enjoy direct NGN online payments, WhatsApp ordering, and delivery.`,
+  );
+  const ogImages = category.image
+    ? [{ url: category.image, alt: category.name }]
+    : storeShell.coverImage || storeShell.logo
+      ? [
+          {
+            url: (storeShell.coverImage || storeShell.logo)!,
+            alt: category.name,
+          },
+        ]
+      : [buildFallbackOgImage(title)];
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical,
     },
-    robots: storeShell.maintenanceMode
-      ? { index: false, follow: false }
-      : { index: true, follow: true },
+    robots: storeShell.maintenanceMode ? NOINDEX_ROBOTS : INDEX_ROBOTS,
     openGraph: {
+      type: "website",
       title,
       description,
       url: canonical,
-      images: category.image ? [{ url: category.image, alt: category.name }] : [],
+      siteName: storeShell.store_name,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ogImages.map((img) => img.url),
     },
   };
 }
@@ -158,30 +189,43 @@ export default async function StoreCategoryPage({
     "category-detail",
     "/categories/[slug]",
   );
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: canonicalUrl("/") },
+    { name: "Explore", url: canonicalUrl("/explore") },
+    { name: storeShell.store_name, url: storeCanonicalUrl(storeShell.slug) },
+    {
+      name: category.name,
+      url: categoryCanonicalUrl(storeShell.slug, category.slug),
+    },
+  ]);
+
   return (
-    <OS2ThemeRenderer
-      bundle={bundle}
-      templateId={activeTemplateId}
-      storeData={safeStoreData}
-      catalog={catalog}
-      storeSlug={subdomain}
-      navigation={os2.navigation}
-      settingsData={os2.settingsData}
-      headerGroup={os2.headerGroup}
-      pageTemplate={os2.pageTemplate}
-      footerGroup={os2.footerGroup}
-      routeEntity={{
-        kind: "category",
-        category: {
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          description: category.description,
-          image: category.image,
-        },
-        products: categoryProducts,
-      }}
-      isPreview={isDraftPreview}
-    />
+    <>
+      <JsonLd id="category-breadcrumb-jsonld" data={breadcrumbJsonLd} />
+      <OS2ThemeRenderer
+        bundle={bundle}
+        templateId={activeTemplateId}
+        storeData={safeStoreData}
+        catalog={catalog}
+        storeSlug={subdomain}
+        navigation={os2.navigation}
+        settingsData={os2.settingsData}
+        headerGroup={os2.headerGroup}
+        pageTemplate={os2.pageTemplate}
+        footerGroup={os2.footerGroup}
+        routeEntity={{
+          kind: "category",
+          category: {
+            id: category.id,
+            name: category.name,
+            slug: category.slug,
+            description: category.description,
+            image: category.image,
+          },
+          products: categoryProducts,
+        }}
+        isPreview={isDraftPreview}
+      />
+    </>
   );
 }

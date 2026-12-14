@@ -61,7 +61,10 @@ export interface PublicStoreShell {
   slug: string;
   store_name: string;
   description: string | null;
+  about: string | null;
+  location: string | null;
   logo: string | null;
+  coverImage: string | null;
   phone: string | null;
   contactEmail: string | null;
   address: string | null;
@@ -183,7 +186,10 @@ export async function getCachedStoreShellBySlug(
       slug: true,
       store_name: true,
       description: true,
+      about: true,
+      location: true,
       logo: true,
+      coverImage: true,
       phone: true,
       contactEmail: true,
       address: true,
@@ -220,7 +226,10 @@ export async function getCachedStoreShellBySlug(
     slug: store.slug,
     store_name: store.store_name,
     description: store.description ?? null,
+    about: store.about ?? null,
+    location: store.location ?? null,
     logo: store.logo ?? null,
+    coverImage: store.coverImage ?? null,
     phone: store.phone ?? null,
     contactEmail: store.contactEmail ?? null,
     address: store.address ?? null,

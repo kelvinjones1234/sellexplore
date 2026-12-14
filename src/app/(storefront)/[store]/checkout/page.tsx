@@ -10,11 +10,12 @@ import { notFound } from "next/navigation";
 import { getPublicStoreCheckoutConfigAction } from "@/src/actions/public-store.actions";
 import { UnifiedCheckoutFlow } from "@/src/components/checkout/UnifiedCheckoutFlow";
 import { resolveStoreCheckoutTheme } from "@/src/lib/checkout/resolve-store-checkout-theme";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Checkout",
-  robots: { index: false, follow: false },
+  robots: NOINDEX_ROBOTS,
 };
 
 interface UnifiedCheckoutPageProps {

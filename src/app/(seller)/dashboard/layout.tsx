@@ -1,10 +1,20 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isAdminRole, requireSessionOrRedirect } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
+import { NOINDEX_ROBOTS, SITE_NAME } from "@/src/lib/seo/config";
 import { AlertTriangleIcon } from "@/src/components/icons";
 import SessionSync from "@/src/components/session-sync";
 import Sidebar from "../components/desktop-sidebar";
 import DashboardNavbar from "../components/navbar/dashboard-navbar";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Seller Dashboard",
+    template: `%s | ${SITE_NAME} Dashboard`,
+  },
+  robots: NOINDEX_ROBOTS,
+};
 
 export default async function DashboardLayout({
   children,

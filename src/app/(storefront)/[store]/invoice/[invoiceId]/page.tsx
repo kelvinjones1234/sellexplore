@@ -30,6 +30,7 @@ import {
   INVOICE_STATUS_LABELS,
   type InvoicePaymentStatus,
 } from "@/src/lib/invoices/status";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
 
 interface BuyerInvoicePageProps {
   params: Promise<{ store: string; invoiceId: string }>;
@@ -38,7 +39,7 @@ interface BuyerInvoicePageProps {
 
 export const metadata: Metadata = {
   title: "Invoice",
-  robots: { index: false, follow: false },
+  robots: NOINDEX_ROBOTS,
 };
 
 const PAYMENT_STATUS_STYLES: Record<InvoicePaymentStatus, string> = {

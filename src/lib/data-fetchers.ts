@@ -5,8 +5,21 @@
 //   live draft designs/products directly from Prisma.
 // - Seller dashboard builder uses `getStoreForBuilder` (uncached).
 
+import { cache } from "react";
 import { prisma } from "@/src/lib/prisma";
-import { getCachedStoreDesign } from "@/src/lib/cache/queries";
+import {
+  getCachedExploreAllStores as _getCachedExploreAllStores,
+  getCachedExploreFallback as _getCachedExploreFallback,
+  getCachedExploreFeed as _getCachedExploreFeed,
+  getCachedExploreStoresByNiche as _getCachedExploreStoresByNiche,
+  getCachedPlatformTemplates as _getCachedPlatformTemplates,
+  getCachedStoreCategories as _getCachedStoreCategories,
+  getCachedStoreDeliveryAreas as _getCachedStoreDeliveryAreas,
+  getCachedStoreDesign as _getCachedStoreDesign,
+  getCachedStoreProductBySlug as _getCachedStoreProductBySlug,
+  getCachedStoreProducts as _getCachedStoreProducts,
+  getCachedStoreShellBySlug as _getCachedStoreShellBySlug,
+} from "@/src/lib/cache/queries";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
 import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
 import { getTemplateManifest } from "@/src/templates/manifests";
@@ -19,19 +32,19 @@ import type {
   PublicStoreShell,
 } from "@/src/lib/cache/queries";
 
-export {
-  getCachedStoreShellBySlug,
-  getCachedStoreDesign,
-  getCachedStoreProducts,
-  getCachedStoreProductBySlug,
-  getCachedStoreCategories,
-  getCachedStoreDeliveryAreas,
-  getCachedExploreFeed,
-  getCachedExploreFallback,
-  getCachedExploreAllStores,
-  getCachedExploreStoresByNiche,
-  getCachedPlatformTemplates,
-} from "@/src/lib/cache/queries";
+export const getCachedStoreShellBySlug = cache(_getCachedStoreShellBySlug);
+export const getCachedStoreDesign = cache(_getCachedStoreDesign);
+export const getCachedStoreProducts = cache(_getCachedStoreProducts);
+export const getCachedStoreProductBySlug = cache(_getCachedStoreProductBySlug);
+export const getCachedStoreCategories = cache(_getCachedStoreCategories);
+export const getCachedStoreDeliveryAreas = cache(_getCachedStoreDeliveryAreas);
+export const getCachedExploreFeed = cache(_getCachedExploreFeed);
+export const getCachedExploreFallback = cache(_getCachedExploreFallback);
+export const getCachedExploreAllStores = cache(_getCachedExploreAllStores);
+export const getCachedExploreStoresByNiche = cache(
+  _getCachedExploreStoresByNiche,
+);
+export const getCachedPlatformTemplates = cache(_getCachedPlatformTemplates);
 
 export type {
   PublicStoreShell,
@@ -338,7 +351,7 @@ export async function getLiveDraftStoreDesign(
  * Uncached product list used strictly when owner `?preview=1` is verified
  * so sellers can preview unavailable/draft items.
  */
-export async function getLiveDraftStoreProducts(
+async function _getLiveDraftStoreProducts(
   storeId: string,
 ): Promise<PublicStoreProduct[]> {
   const products = await prisma.product.findMany({
@@ -379,10 +392,12 @@ export async function getLiveDraftStoreProducts(
   }));
 }
 
+export const getLiveDraftStoreProducts = cache(_getLiveDraftStoreProducts);
+
 /**
  * Uncached product detail loader used strictly when owner `?preview=1` is verified.
  */
-export async function getLiveDraftProductBySlug(
+async function _getLiveDraftProductBySlug(
   storeId: string,
   productSlug: string,
 ): Promise<CachedProductDetailResult> {
@@ -466,6 +481,8 @@ export async function getLiveDraftProductBySlug(
 
   return { status: "not_found" };
 }
+
+export const getLiveDraftProductBySlug = cache(_getLiveDraftProductBySlug);
 
 /**
  * Authenticated seller builder fetch scoped by `ownerId`. Uncached.

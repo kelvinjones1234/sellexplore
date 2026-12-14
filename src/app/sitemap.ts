@@ -1,62 +1,92 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/src/lib/prisma";
-import { getApexUrl, getProductUrl, getStoreUrl } from "@/src/lib/site";
+import {
+  productCanonicalUrl,
+  storeCanonicalUrl,
+} from "@/src/lib/seo/config";
+import {
+  buildCoreSitemapEntries,
+  computeRemainingSitemapBudget,
+  enforceSitemapUrlCap,
+  SITEMAP_MAX_URLS,
+} from "@/src/lib/seo/sitemap";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const apexUrl = getApexUrl();
-  const staticEntries: MetadataRoute.Sitemap = [
-    { url: `${apexUrl}/`, changeFrequency: "daily", priority: 1 },
-    { url: `${apexUrl}/explore`, changeFrequency: "hourly", priority: 0.9 },
-    {
-      url: `${apexUrl}/explore/stores`,
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-  ];
+  const coreEntries = buildCoreSitemapEntries();
 
   try {
-    const [stores, products] = await Promise.all([
-      prisma.store.findMany({
-        where: { maintenanceMode: false, suspendedAt: null },
-        select: { slug: true, updatedAt: true },
-        orderBy: { updatedAt: "desc" },
-        take: 1000,
-      }),
-      prisma.product.findMany({
-        where: {
-          availability: true,
-          adminUnlistedAt: null,
-          store: { maintenanceMode: false, suspendedAt: null },
-        },
-        select: {
-          slug: true,
-          updatedAt: true,
-          store: { select: { slug: true } },
-        },
-        orderBy: { updatedAt: "desc" },
-        take: 5000,
-      }),
-    ]);
+    const storeBudget = computeRemainingSitemapBudget(
+      coreEntries.length,
+      SITEMAP_MAX_URLS,
+    );
+
+    const stores =
+      storeBudget > 0
+        ? await prisma.store.findMany({
+            where: {
+              maintenanceMode: false,
+              suspendedAt: null,
+              products: {
+                some: {
+                  availability: true,
+                  adminUnlistedAt: null,
+                },
+              },
+            },
+            select: { slug: true, updatedAt: true },
+            orderBy: { updatedAt: "desc" },
+            take: storeBudget,
+          })
+        : [];
 
     const storeEntries: MetadataRoute.Sitemap = stores.map((store) => ({
-      url: getStoreUrl(store.slug),
+      url: storeCanonicalUrl(store.slug),
       lastModified: store.updatedAt,
       changeFrequency: "daily",
       priority: 0.8,
     }));
 
+    const productBudget = computeRemainingSitemapBudget(
+      coreEntries.length + storeEntries.length,
+      SITEMAP_MAX_URLS,
+    );
+
+    const products =
+      productBudget > 0
+        ? await prisma.product.findMany({
+            where: {
+              availability: true,
+              adminUnlistedAt: null,
+              store: {
+                maintenanceMode: false,
+                suspendedAt: null,
+              },
+            },
+            select: {
+              slug: true,
+              updatedAt: true,
+              store: { select: { slug: true } },
+            },
+            orderBy: { updatedAt: "desc" },
+            take: productBudget,
+          })
+        : [];
+
     const productEntries: MetadataRoute.Sitemap = products.map((product) => ({
-      url: getProductUrl(product.store.slug, product.slug),
+      url: productCanonicalUrl(product.store.slug, product.slug),
       lastModified: product.updatedAt,
       changeFrequency: "daily",
       priority: 0.7,
     }));
 
-    return [...staticEntries, ...storeEntries, ...productEntries];
+    return enforceSitemapUrlCap(
+      [...coreEntries, ...storeEntries, ...productEntries],
+      SITEMAP_MAX_URLS,
+    );
   } catch (error) {
     console.error("Failed to generate dynamic sitemap:", error);
-    return staticEntries;
+    return enforceSitemapUrlCap(coreEntries, SITEMAP_MAX_URLS);
   }
 }

@@ -1,8 +1,18 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StoreIcon } from "@/src/components/icons";
 import { getServerAuthSession } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/prisma";
+import {
+  canonicalUrl,
+  NOINDEX_ROBOTS,
+  SITE_NAME,
+} from "@/src/lib/seo/config";
+import {
+  buildFallbackOgImage,
+  fitMetaDescription,
+} from "@/src/lib/seo/metadata";
 import {
   isValidWholesaleRoundTo,
   parseNonNegativeMinorUnits,
@@ -31,6 +41,25 @@ function readFirstParam(
   return undefined;
 }
 
+const getWholesalerMetaBySlug = cache(async (normalizedSlug: string) => {
+  if (!normalizedSlug) return null;
+  return prisma.store.findUnique({
+    where: { slug: normalizedSlug },
+    select: {
+      slug: true,
+      store_name: true,
+      logo: true,
+      coverImage: true,
+      location: true,
+      wholesaleNote: true,
+      isApprovedWholesaler: true,
+      isWholesaleSource: true,
+      suspendedAt: true,
+      maintenanceMode: true,
+    },
+  });
+});
+
 export async function generateMetadata({
   params,
 }: {
@@ -38,32 +67,48 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { storeSlug } = await params;
   const normalizedSlug = storeSlug.trim().toLowerCase();
-
-  const store = normalizedSlug
-    ? await prisma.store.findUnique({
-        where: { slug: normalizedSlug },
-        select: {
-          store_name: true,
-          isApprovedWholesaler: true,
-          isWholesaleSource: true,
-          suspendedAt: true,
-          maintenanceMode: true,
-        },
-      })
-    : null;
+  const store = await getWholesalerMetaBySlug(normalizedSlug);
 
   const availability = evaluatePublicWholesalerAvailability(store);
   if (!availability.available || !store) {
     return {
       title: "Wholesale Catalog Unavailable",
       description: "This wholesale catalog is not currently open for import.",
-      robots: { index: false, follow: false },
+      robots: NOINDEX_ROBOTS,
     };
   }
 
+  const title = `Import ${store.store_name} Wholesale Catalog`;
+  const fullTitle = `${title} | ${SITE_NAME}`;
+  const locationClause = store.location ? ` (${store.location})` : "";
+  const description = fitMetaDescription(
+    store.wholesaleNote,
+    `Preview wholesale prices from ${store.store_name}${locationClause}, set your markup, and import products straight to your ${SITE_NAME} store.`,
+    `Preview wholesale prices from ${store.store_name}${locationClause}, set your profit markup, and import live wholesale stock straight to your ${SITE_NAME} store.`,
+  );
+  const ogImageUrl = store.coverImage || store.logo;
+  const ogImages = ogImageUrl
+    ? [{ url: ogImageUrl, alt: fullTitle }]
+    : [buildFallbackOgImage(fullTitle)];
+
   return {
-    title: `Import ${store.store_name} Wholesale Catalog`,
-    description: `Preview wholesale prices from ${store.store_name}, set your profit markup, and import products straight to your SellExplore store.`,
+    title,
+    description,
+    robots: NOINDEX_ROBOTS,
+    openGraph: {
+      type: "website",
+      title: fullTitle,
+      description,
+      url: canonicalUrl(`/wholesale/${store.slug}`),
+      siteName: SITE_NAME,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      images: ogImages.map((img) => img.url),
+    },
   };
 }
 

@@ -4,6 +4,7 @@
 // order links). Verifies the HMAC token, initializes a Paystack Subaccount
 // Split Checkout session, and redirects to Paystack hosted checkout.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -11,10 +12,15 @@ import { prisma } from "@/src/lib/prisma";
 import { signScopedToken, verifyScopedToken } from "@/src/lib/auth/tokens";
 import { retryOrderCheckoutAction } from "@/src/actions/checkout.actions";
 import { buildOrderStatusUrl } from "@/src/lib/site";
+import { NOINDEX_ROBOTS } from "@/src/lib/seo/config";
 import { AlertCircleIcon } from "@/src/components/icons";
 import { CHECKOUT_FONT_FAMILY } from "@/src/components/checkout/checkout-ui-utils";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Payment Link",
+  robots: NOINDEX_ROBOTS,
+};
 
 interface PayOrderPageProps {
   params: Promise<{ store: string; orderId: string }>;

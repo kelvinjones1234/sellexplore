@@ -10,7 +10,6 @@ import {
 } from "@/src/actions/admin-payments.actions";
 import {
   AlertTriangleIcon,
-  ArrowUpRightIcon,
   BadgeCheckIcon,
   BanknoteIcon,
   CheckCircle2Icon,
@@ -348,7 +347,6 @@ export default function AdminPaymentsHubClient({
           className="inline-flex items-center gap-1 text-[#BC5633] hover:text-[#A34828] font-medium"
         >
           <span>Open store profile</span>
-          <ArrowUpRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
         </Link>
       </div>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">

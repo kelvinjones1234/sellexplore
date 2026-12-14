@@ -6,123 +6,153 @@
 // records them on the invoice for idempotency.
 
 import { sendMail } from "@/src/lib/email/mailer";
+import {
+  EMAIL_BRAND_TOKENS,
+  EMAIL_FONT_STACK,
+  escapeHtml,
+  renderDetailRows,
+  safeUrl,
+  sanitizeHeaderText,
+} from "@/src/lib/email/templates/layout";
 import { buildBuyerInvoicePdfUrl, buildBuyerInvoiceUrl } from "./auth";
 import { formatDateLong, formatMoney } from "./format";
 import { INVOICE_PAYMENT_LABELS } from "./status";
 import type { InvoiceData } from "./invoice.types";
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 function buildInvoiceEmailHtml(
   invoice: InvoiceData,
   viewUrl: string,
   pdfUrl: string,
 ): string {
-  const storeName = escapeHtml(invoice.store.name);
-  const buyerName = escapeHtml(invoice.customer.name);
-  const orderRef = invoice.order.reference || invoice.order.id.slice(0, 8);
+  const rawStoreName = invoice.store.name.trim() || "Store";
+  const storeName = escapeHtml(rawStoreName);
+  const rawOrderRef = invoice.order.reference || invoice.order.id.slice(0, 8);
+  const safeOrderRef = escapeHtml(rawOrderRef);
+  const safeInvoiceNumber = escapeHtml(invoice.number);
   const paymentLabel = INVOICE_PAYMENT_LABELS[invoice.paymentStatus];
+  const isPaid = invoice.paymentStatus === "paid";
 
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  const badgePalette = isPaid
+    ? { bg: "#EEF8F3", border: "#C3DFD2", text: "#16794F" }
+    : { bg: "#FEF9EC", border: "#F3DFB0", text: "#854D0E" };
+
+  const validLogoUrl = invoice.store.logo ? safeUrl(invoice.store.logo) : "";
+  const logoHtml = validLogoUrl
+    ? `<img src="${escapeHtml(validLogoUrl)}" alt="" width="32" height="32" style="border-radius:8px;vertical-align:middle;margin-right:10px;border:1px solid ${EMAIL_BRAND_TOKENS.border};" />`
+    : "";
+
+  const validViewUrl = safeUrl(viewUrl);
+  const safeViewUrl = validViewUrl ? escapeHtml(validViewUrl) : "";
+  const validPdfUrl = safeUrl(pdfUrl);
+  const safePdfUrl = validPdfUrl ? escapeHtml(validPdfUrl) : "";
+
+  const formattedIssued = formatDateLong(invoice.issueDate);
+  const formattedTotal = formatMoney(invoice.total, invoice.currency);
+
+  const detailTable = renderDetailRows([
+    { label: "Invoice", value: invoice.number },
+    { label: "Issued", value: formattedIssued },
+    { label: "Total", value: formattedTotal },
+    { label: "Payment", value: paymentLabel },
+  ]);
+
+  const actionsHtml = [
+    safeViewUrl
+      ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 8px 0;border-collapse:separate;">
   <tr>
-    <td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
-        <tr>
-          <td style="padding:24px 28px;border-bottom:1px solid #e5e7eb;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-              <tr>
-                <td style="font-size:16px;font-weight:600;color:#111827;">
-                  ${invoice.store.logo ? `<img src="${escapeHtml(invoice.store.logo)}" alt="" width="36" height="36" style="border-radius:8px;vertical-align:middle;margin-right:10px;">` : ""}${storeName}
-                </td>
-                <td align="right" style="font-size:12px;color:#6b7280;">
-                  Invoice
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:24px 28px;">
-            <p style="margin:0 0 4px;font-size:14px;color:#6b7280;">Hello ${buyerName},</p>
-            <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.5;">
-              Your invoice for order <strong>#${escapeHtml(orderRef)}</strong> from ${storeName} is ready.
-            </p>
-
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border-radius:8px;margin-bottom:20px;">
-              <tr>
-                <td style="padding:14px 16px;border-bottom:1px solid #e5e7eb;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                      <td style="font-size:12px;color:#6b7280;">Invoice</td>
-                      <td align="right" style="font-size:14px;font-weight:600;color:#111827;">${escapeHtml(invoice.number)}</td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr>
-                <td style="padding:14px 16px;border-bottom:1px solid #e5e7eb;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                      <td style="font-size:12px;color:#6b7280;">Issued</td>
-                      <td align="right" style="font-size:14px;color:#111827;">${formatDateLong(invoice.issueDate)}</td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr>
-                <td style="padding:14px 16px;border-bottom:1px solid #e5e7eb;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                      <td style="font-size:12px;color:#6b7280;">Total</td>
-                      <td align="right" style="font-size:14px;font-weight:600;color:#111827;">${formatMoney(invoice.total, invoice.currency)}</td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-              <tr>
-                <td style="padding:14px 16px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                      <td style="font-size:12px;color:#6b7280;">Payment</td>
-                      <td align="right" style="font-size:14px;font-weight:600;color:${invoice.paymentStatus === "paid" ? "#059669" : "#b45309"};">${paymentLabel}</td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>
-            </table>
-
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;">
-              <tr>
-                <td align="center" style="padding-bottom:8px;">
-                  <a href="${escapeHtml(viewUrl)}" style="display:inline-block;background:#bc5633;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">View invoice</a>
-                </td>
-              </tr>
-              <tr>
-                <td align="center" style="padding-bottom:20px;">
-                  <a href="${escapeHtml(pdfUrl)}" style="display:inline-block;color:#bc5633;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;">Download PDF</a>
-                </td>
-              </tr>
-            </table>
-
-            <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.5;">Thank you for shopping with us.</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:16px 28px;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;">
-            ${storeName} · ${escapeHtml(invoice.store.website || "")}
-          </td>
-        </tr>
-      </table>
+    <td align="center" bgcolor="${EMAIL_BRAND_TOKENS.brandPrimary}" style="background-color:${EMAIL_BRAND_TOKENS.brandPrimary};border-radius:${EMAIL_BRAND_TOKENS.pillRadius};">
+      <a href="${safeViewUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;min-height:44px;box-sizing:border-box;font-family:${EMAIL_FONT_STACK};font-size:14px;font-weight:600;line-height:20px;color:${EMAIL_BRAND_TOKENS.brandOnPrimary};text-decoration:none;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${EMAIL_BRAND_TOKENS.brandPrimary};">View invoice</a>
     </td>
   </tr>
-</table>`;
+</table>`
+      : "",
+    safePdfUrl
+      ? `<p style="margin:6px 0 0 0;font-family:${EMAIL_FONT_STACK};font-size:13px;line-height:1.5;"><a href="${safePdfUrl}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_BRAND_TOKENS.brandPrimary};font-weight:600;text-decoration:underline;">Download PDF</a></p>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const rawWebsite = invoice.store.website?.trim() || "";
+  const footerMeta = rawWebsite
+    ? `${storeName} &middot; <span style="word-break:break-all;">${escapeHtml(rawWebsite)}</span>`
+    : storeName;
+
+  const preheader = escapeHtml(
+    `Invoice ${invoice.number} (${formattedTotal}) from ${rawStoreName}.`,
+  );
+
+  return [
+    `<!DOCTYPE html>`,
+    `<html lang="en">`,
+    `<head>`,
+    `  <meta charset="utf-8" />`,
+    `  <meta name="viewport" content="width=device-width, initial-scale=1.0" />`,
+    `  <title>Invoice ${safeInvoiceNumber}</title>`,
+    `</head>`,
+    `<body style="margin:0;padding:0;background-color:${EMAIL_BRAND_TOKENS.canvasBg};font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};-webkit-font-smoothing:antialiased;">`,
+    `  <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${EMAIL_BRAND_TOKENS.canvasBg};mso-hide:all;">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>`,
+    `  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${EMAIL_BRAND_TOKENS.canvasBg}" style="background-color:${EMAIL_BRAND_TOKENS.canvasBg};border-collapse:collapse;">`,
+    `    <tr>`,
+    `      <td align="center" style="padding:28px 12px 36px 12px;">`,
+    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:${EMAIL_BRAND_TOKENS.cardBg};border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.cardRadius};overflow:hidden;border-collapse:separate;">`,
+    `          <tr>`,
+    `            <td style="padding:22px 24px 18px 24px;border-bottom:1px solid ${EMAIL_BRAND_TOKENS.border};">`,
+    `              <span style="font-family:${EMAIL_FONT_STACK};font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-0.025em;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${logoHtml}${storeName}</span>`,
+    `            </td>`,
+    `          </tr>`,
+    `          <tr>`,
+    `            <td style="padding:26px 24px 24px 24px;">`,
+    `              <div style="margin:0 0 12px 0;"><span style="display:inline-block;padding:4px 10px;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${badgePalette.bg};border:1px solid ${badgePalette.border};color:${badgePalette.text};font-size:11px;font-weight:600;line-height:1.2;letter-spacing:0.04em;text-transform:uppercase;">${escapeHtml(paymentLabel)}</span></div>`,
+    `              <h1 style="margin:0 0 14px 0;font-family:${EMAIL_FONT_STACK};font-size:22px;font-weight:600;line-height:1.25;letter-spacing:-0.035em;color:${EMAIL_BRAND_TOKENS.inkPrimary};">Invoice ${safeInvoiceNumber}</h1>`,
+    `              <p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Your invoice for order <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};">#${safeOrderRef}</strong> from ${storeName} is ready.</p>`,
+    `              ${detailTable}`,
+    `              ${actionsHtml}`,
+    `            </td>`,
+    `          </tr>`,
+    `        </table>`,
+    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;border-collapse:collapse;">`,
+    `          <tr>`,
+    `            <td style="padding:16px 8px 0 8px;">`,
+    `              <p style="margin:0;font-family:${EMAIL_FONT_STACK};font-size:12px;line-height:1.5;color:${EMAIL_BRAND_TOKENS.inkMuted};">${footerMeta}</p>`,
+    `            </td>`,
+    `          </tr>`,
+    `        </table>`,
+    `      </td>`,
+    `    </tr>`,
+    `  </table>`,
+    `</body>`,
+    `</html>`,
+  ].join("\n");
+}
+
+function buildInvoiceEmailText(
+  invoice: InvoiceData,
+  viewUrl: string,
+  pdfUrl: string,
+): string {
+  const storeName = invoice.store.name.trim() || "Store";
+  const orderRef = invoice.order.reference || invoice.order.id.slice(0, 8);
+  const paymentLabel = INVOICE_PAYMENT_LABELS[invoice.paymentStatus];
+  const validViewUrl = safeUrl(viewUrl);
+  const validPdfUrl = safeUrl(pdfUrl);
+  const website = invoice.store.website?.trim() || "";
+
+  return [
+    `Invoice ${invoice.number}`,
+    "",
+    `Your invoice for order #${orderRef} from ${storeName} is ready.`,
+    "",
+    `Invoice: ${invoice.number}`,
+    `Issued: ${formatDateLong(invoice.issueDate)}`,
+    `Total: ${formatMoney(invoice.total, invoice.currency)}`,
+    `Payment: ${paymentLabel}`,
+    ...(validViewUrl ? ["", "View invoice:", validViewUrl] : []),
+    ...(validPdfUrl ? ["", "Download PDF:", validPdfUrl] : []),
+    "",
+    "---",
+    website ? `${storeName} · ${website}` : storeName,
+  ].join("\n");
 }
 
 export async function sendInvoiceEmail(
@@ -140,7 +170,10 @@ export async function sendInvoiceEmail(
 
   return sendMail({
     to: invoice.customer.email,
-    subject: `Your invoice ${invoice.number} from ${invoice.store.name}`,
+    subject: sanitizeHeaderText(
+      `Your invoice ${invoice.number} from ${invoice.store.name}`,
+    ),
     html: buildInvoiceEmailHtml(invoice, viewUrl, pdfUrl),
+    text: buildInvoiceEmailText(invoice, viewUrl, pdfUrl),
   });
 }

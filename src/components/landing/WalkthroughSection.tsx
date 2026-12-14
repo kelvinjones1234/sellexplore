@@ -7,7 +7,6 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   BadgeCheckIcon,
   BellIcon,
   CameraIcon,
@@ -267,14 +266,6 @@ export default function WalkthroughSection({
                       <span className="text-[15px] font-semibold tracking-[-0.02em] flex-1">
                         {item.label}
                       </span>
-                      <ArrowUpRightIcon
-                        aria-hidden="true"
-                        className={`w-4 h-4 shrink-0 ${
-                          isActive
-                            ? "text-[var(--color-brand-wash)]"
-                            : "text-[var(--color-muted-gray)]"
-                        }`}
-                      />
                     </button>
                   </li>
                 );
@@ -763,7 +754,6 @@ export default function WalkthroughSection({
                                     }`}
                                   >
                                     <span>Browse full catalog</span>
-                                    <ArrowUpRightIcon className="h-[14px] w-[14px]" />
                                   </div>
                                 </div>
                               </div>
@@ -913,7 +903,6 @@ export default function WalkthroughSection({
               className="btn-brand-pill inline-flex items-center justify-center gap-2 min-h-[48px] px-7 text-[15px] font-medium hover:bg-[var(--color-brand-hover)] active:scale-[0.96] transition-[transform,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
             >
               <span>Start selling free</span>
-              <ArrowUpRightIcon className="w-4 h-4" />
             </Link>
           </div>
         </div>

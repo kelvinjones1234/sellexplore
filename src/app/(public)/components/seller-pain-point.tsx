@@ -5,7 +5,6 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   CheckCircle2Icon,
   CheckIcon,
   PackageIcon,
@@ -232,13 +231,9 @@ export default function SellerPainPoint() {
               </p>
               <Link
                 href="/explore"
-                className="group/link mt-1 inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full bg-white/15 pl-4 pr-3.5 text-[12.5px] font-medium tracking-[-0.015em] text-white backdrop-blur-md ring-1 ring-inset ring-white/25 hover:bg-white/25 active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-obsidian-scrim)]"
+                className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-full bg-white/15 px-4 text-[12.5px] font-medium tracking-[-0.015em] text-white backdrop-blur-md ring-1 ring-inset ring-white/25 hover:bg-white/25 active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-obsidian-scrim)]"
               >
                 <span>Explore featured stores</span>
-                <ArrowUpRightIcon
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
-                />
               </Link>
             </div>
           </motion.article>

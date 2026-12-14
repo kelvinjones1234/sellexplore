@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
-  ArrowUpRightIcon,
   CheckCircle2Icon,
   CheckIcon,
   CopyIcon,
@@ -201,7 +200,6 @@ export function NextActionStrip({
                 className={ACTION_SECONDARY_LINK}
               >
                 <span>Restock product</span>
-                <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
               </Link>
             );
           } else if (
@@ -215,7 +213,6 @@ export function NextActionStrip({
                 className={ACTION_SECONDARY_LINK}
               >
                 <span>Edit product</span>
-                <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
               </Link>
             );
           } else if (
@@ -468,7 +465,6 @@ export function RecoveryCard({ data }: { data: AnalyticsRecoveryPayload }) {
             className="min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-1 text-[12px] font-medium text-[var(--dash-brand)] hover:text-[var(--dash-brand-hover)]"
           >
             <span>Upgrade to Grow</span>
-            <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
           </Link>
         </div>
       )}

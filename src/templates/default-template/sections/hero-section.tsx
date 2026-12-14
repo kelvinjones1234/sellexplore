@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowRightIcon, ShoppingBagIcon } from "@/src/components/icons";
+import { ShoppingBagIcon } from "@/src/components/icons";
 import { DESIGN_WIDTH, HERO_TYPE_SCALE } from "@/src/storefront-core/design-constants";
 import {
   MobileLayoutStyles,
@@ -273,9 +273,6 @@ export function HeroBannerSection({
                   defaultText="Learn More"
                   defaultHref="/about"
                   storeSlug={storeSlug}
-                  defaultIconName="arrow-right"
-                  icon={<ArrowRightIcon className="shrink-0 w-5 h-5" />}
-                  iconPosition="right"
                   className="flex items-center justify-center gap-2 px-10 py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
                   style={{
                     color: "var(--co-brand-fg, #ffffff)",

@@ -35,6 +35,7 @@ function buildRevokedToken(): JWT {
     email: "",
     name: null,
     role: "SELLER",
+    emailVerified: false,
     hasStore: false,
     storeId: null,
     storeSlug: null,
@@ -95,8 +96,15 @@ export const authOptions: NextAuthOptions = {
               name: true,
               password: true,
               role: true,
+              emailVerifiedAt: true,
               store: {
-                select: { id: true, slug: true },
+                select: {
+                  id: true,
+                  slug: true,
+                  setupProgress: {
+                    select: { email_verified: true },
+                  },
+                },
               },
             },
           });
@@ -149,6 +157,9 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           role: user.role,
+          emailVerified: Boolean(
+            user.emailVerifiedAt || store?.setupProgress?.email_verified,
+          ),
           hasStore: Boolean(store),
           storeId: store?.id ?? null,
           storeSlug: store?.slug ?? null,
@@ -164,6 +175,7 @@ export const authOptions: NextAuthOptions = {
         token.email = user.email;
         token.name = user.name ?? null;
         token.role = user.role;
+        token.emailVerified = Boolean(user.emailVerified);
         token.hasStore = Boolean(user.hasStore);
         token.storeId = user.storeId ?? null;
         token.storeSlug = user.storeSlug ?? null;
@@ -181,7 +193,8 @@ export const authOptions: NextAuthOptions = {
         trigger === "update" ||
         !token.refreshedAt ||
         Date.now() - token.refreshedAt >= TOKEN_REVALIDATE_MS ||
-        token.storeId === undefined;
+        token.storeId === undefined ||
+        token.emailVerified === undefined;
 
       if (!needsRevalidation) {
         return token;
@@ -193,21 +206,21 @@ export const authOptions: NextAuthOptions = {
           bypassCache: trigger === "update",
         });
       } catch (error) {
+        if (trigger === "update") {
+          console.warn(
+            "[auth] transient DB error during JWT update; keeping current token",
+            error instanceof Error ? error.message : "unknown",
+          );
+          return token;
+        }
         const graceElapsed = Date.now() - (token.refreshedAt ?? 0);
-        if (
-          trigger !== "update" &&
-          token.id &&
-          graceElapsed <= TOKEN_REVALIDATE_MS * 2
-        ) {
+        if (token.id && graceElapsed <= TOKEN_REVALIDATE_MS * 2) {
           console.warn(
             "[auth] transient DB error during JWT revalidation; keeping current token within grace window",
           );
           return token;
         }
-        if (trigger !== "update") {
-          return buildRevokedToken();
-        }
-        throw error;
+        return buildRevokedToken();
       }
 
       if (!dbUser) {
@@ -248,6 +261,7 @@ export const authOptions: NextAuthOptions = {
       token.name = dbUser.name;
       token.email = dbUser.email;
       token.role = dbUser.role;
+      token.emailVerified = Boolean(dbUser.emailVerified);
       token.storeId = dbUser.store?.id ?? null;
       token.storeSlug = dbUser.store?.slug ?? null;
       token.hasStore = Boolean(dbUser.store);
@@ -267,6 +281,7 @@ export const authOptions: NextAuthOptions = {
       session.user.name = token.name ?? session.user?.name ?? null;
       session.user.email = token.email;
       session.user.role = token.role;
+      session.user.emailVerified = Boolean(token.emailVerified);
       session.user.hasStore = Boolean(token.hasStore);
       session.user.storeId = token.storeId ?? null;
       session.user.storeSlug = token.storeSlug ?? null;

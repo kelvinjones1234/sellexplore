@@ -14,6 +14,8 @@ export {
   isAuthError,
   hasSessionCookie,
   getServerAuthSession,
+  isUserEmailVerified,
+  issueServerSessionCookieForUser,
   requireSessionOrRedirect,
   getAuthUserId,
   getAuthStoreId,

@@ -35,7 +35,7 @@ export default async function RegisterPage({
   if (!platformSettings.allowNewSignups) {
     return (
       <div className="min-h-screen bg-[var(--color-canvas-mist)] flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-[20px] bg-[var(--color-pure-white)] border border-[var(--color-faint-border)] p-6 sm:p-8 text-center space-y-4">
+        <div className="w-full max-w-md rounded-[20px] bg-[var(--color-pure-white)] p-6 sm:p-8 text-center space-y-4">
           <h1 className="text-[20px] font-semibold tracking-[-0.03em] text-[var(--color-ink-black)]">
             New signups are temporarily paused
           </h1>

@@ -7,7 +7,7 @@ import {
   listAdminExploreBanners,
   listExploreCategories,
 } from "@/src/lib/admin/explore";
-import { ArrowUpRightIcon, ShieldCheckIcon } from "@/src/components/icons";
+import { ShieldCheckIcon } from "@/src/components/icons";
 import AdminPageHeader from "../components/admin-page-header";
 import ExploreCurationClient, {
   type ExploreAdminTab,
@@ -76,7 +76,6 @@ export default async function AdminExplorePage({
               className="dash-btn-secondary h-9 px-3.5 text-[12.5px] inline-flex items-center gap-1.5"
             >
               <span>View Live /explore</span>
-              <ArrowUpRightIcon className="w-3.5 h-3.5" />
             </Link>
           </div>
         }

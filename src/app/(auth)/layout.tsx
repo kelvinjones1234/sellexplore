@@ -18,27 +18,12 @@ export default function AuthLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="font-inter min-h-screen flex flex-col overflow-x-clip bg-[var(--color-warm-sand)] text-ink">
-      {/* Top Utility Banner (mirrors landing GeneralLayout) */}
-      <div className="relative z-40 h-9 sm:h-10 bg-black text-white w-full px-3 flex items-center justify-center shrink-0">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-white hover:opacity-85 transition-opacity"
-        >
-          <span className="text-[11px] sm:text-[12px] font-normal tracking-[-0.017em] leading-[1.2]">
-            Riff
-          </span>
-          <span className="text-[10px] sm:text-[11px] tracking-[-0.017em] text-white/70">
-            · Live storefront in 5 minutes
-          </span>
-        </Link>
-      </div>
-
-      {/* Mobile & Tablet Top Brand Anchor (matches landing hero band on < lg) */}
-      <div className="lg:hidden bg-[var(--color-hero-dark-orange)] px-3 sm:px-6 pt-3.5 pb-1 flex items-center justify-center shrink-0">
+      {/* Mobile & Tablet Top Brand Mark */}
+      <div className="lg:hidden px-4 pt-6 pb-2 flex items-center justify-center shrink-0">
         <Link
           href="/"
           aria-label="Riff Home"
-          className="inline-flex items-center gap-2 rounded-full py-0.5 active:scale-[0.96] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="inline-flex items-center rounded-full p-1 active:scale-[0.96] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
         >
           <Image
             src="/favicon.png"
@@ -54,7 +39,7 @@ export default function AuthLayout({
       {/* Minimal Floating Navigation + Auth Workspace */}
       <div className="relative flex-1 lg:flex">
         <AuthFloatingNav />
-        <main className="flex-1 min-w-0 flex flex-col lg:pl-24">
+        <main className="flex-1 min-w-0 flex flex-col">
           {children}
         </main>
       </div>

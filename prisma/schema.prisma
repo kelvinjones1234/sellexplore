@@ -71,6 +71,8 @@ model User {
   // Preferences for seller notifications, e.g. { "new_order": true }
   notifications Json @default("{}")
 
+  emailVerifiedAt DateTime? @map("email_verified_at")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1442,12 +1444,14 @@ model AuthActionToken {
   userId     String              @map("user_id")
   user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   type       AuthActionTokenType
+  email      String?
   tokenHash  String              @unique @map("token_hash")
   expiresAt  DateTime            @map("expires_at")
   consumedAt DateTime?           @map("consumed_at")
   createdAt  DateTime            @default(now()) @map("created_at")
 
   @@index([userId, type])
+  @@index([email, type, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("auth_action_tokens")
 }

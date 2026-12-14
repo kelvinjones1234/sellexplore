@@ -11,7 +11,7 @@ import {
   validateFullName,
   validatePassword,
 } from "@/src/lib/auth/validation";
-import { issueAndSendEmailVerification } from "@/src/lib/email/verification";
+import { issueEmailVerificationLink } from "@/src/lib/auth/email-verification";
 
 export async function POST(req: NextRequest) {
   try {
@@ -123,13 +123,17 @@ export async function POST(req: NextRequest) {
       select: { id: true, email: true, name: true },
     });
 
+    let verificationEmailSent = false;
     try {
-      const verifyResult = await issueAndSendEmailVerification({
-        userId: createdUser.id,
-        email: createdUser.email,
-        recipientName: createdUser.name,
-        source: "signup",
-      });
+      const verifyResult = await issueEmailVerificationLink(
+        createdUser.id,
+        createdUser.email,
+        {
+          recipientName: createdUser.name,
+          source: "signup",
+        },
+      );
+      verificationEmailSent = verifyResult.ok;
       if (!verifyResult.ok) {
         console.error(
           "[auth/register] verification email failed:",
@@ -143,12 +147,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         message: "Account created successfully.",
+        redirectTo: "/verify-email",
+        email: createdUser.email,
+        verificationEmailSent,
       },
       { status: 201 },
     );
+
+    response.cookies.set({
+      name: "riff_pending_verify_email",
+      value: createdUser.email,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/verify-email",
+      maxAge: 60 * 30,
+    });
+
+    return response;
   } catch (error: unknown) {
     const code =
       typeof error === "object" && error !== null && "code" in error

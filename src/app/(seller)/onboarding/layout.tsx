@@ -28,14 +28,11 @@ export default async function OnboardingLayout({
     redirect("/signin?sessionExpired=1");
   }
   if (isAdminRole(user.role)) {
-    redirect("/admin");
+    redirect("/admin/overview");
   }
   if (user.store) {
-    if (session.user.hasStore) {
-      redirect("/dashboard");
-    }
-    // DB already has the store while the JWT cookie still has hasStore=false.
-    // Sync the cookie on the client before redirecting to avoid a proxy loop.
+    // Sync the JWT cookie (if stale) and redirect via SessionSync so any
+    // ?callbackUrl= (e.g. wholesale clone) is preserved without a proxy loop.
     return <SessionSync syncAndRedirectTo="/dashboard" respectCallbackUrl />;
   }
 

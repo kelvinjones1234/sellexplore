@@ -796,10 +796,6 @@ export default function ProductsModerationClient({
                       className="dash-btn-secondary inline-flex items-center gap-1 h-9 px-3 text-[12px]"
                     >
                       <span>View Live</span>
-                      <ArrowUpRightIcon
-                        className="w-3 h-3"
-                        strokeWidth={1.75}
-                      />
                     </a>
 
                     {canCurate && product.status !== "admin_unlisted" && (

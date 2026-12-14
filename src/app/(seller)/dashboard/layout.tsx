@@ -19,7 +19,10 @@ export const metadata: Metadata = {
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await requireSessionOrRedirect({ role: "SELLER" });
+  const session = await requireSessionOrRedirect({
+    role: "SELLER",
+    requireVerifiedEmail: true,
+  });
 
   const storeSelect = {
     id: true,
@@ -55,6 +58,11 @@ export default async function DashboardLayout({
     }
     if (isAdminRole(user.role)) {
       redirect("/admin/overview");
+    }
+    if (session.user.hasStore) {
+      // DB has no store while the JWT cookie still reports hasStore=true.
+      // Sync the cookie client-side first to prevent a proxy redirect loop.
+      return <SessionSync syncAndRedirectTo="/onboarding" />;
     }
     redirect("/onboarding");
   }

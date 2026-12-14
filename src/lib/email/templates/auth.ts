@@ -1,18 +1,20 @@
 import {
+  EMAIL_BRAND_TOKENS,
   buildTextFooter,
   escapeHtml,
   getSupportEmail,
   renderBaseEmailLayout,
   renderCalloutBox,
+  renderDetailRows,
+  safeUrl,
   sanitizeHeaderText,
-  sanitizeUrl,
   type RenderedEmailTemplate,
 } from "./layout";
 
 export interface VerifyEmailTemplateInput {
   recipientName: string;
   verifyUrl: string;
-  expiresMinutes: number;
+  expiresMinutes?: number;
 }
 
 export interface WelcomeVendorTemplateInput {
@@ -43,44 +45,52 @@ function formatOccurredAt(occurredAt: string | Date): string {
   return occurredAt.trim() || "Recently";
 }
 
+function formatExpiryLabel(expiresMinutes: number): string {
+  if (expiresMinutes >= 60 && expiresMinutes % 60 === 0) {
+    const hours = expiresMinutes / 60;
+    return `${hours} hour${hours === 1 ? "" : "s"}`;
+  }
+  return `${expiresMinutes} minute${expiresMinutes === 1 ? "" : "s"}`;
+}
+
 export function buildVerifyEmailTemplate(
   input: VerifyEmailTemplateInput,
 ): RenderedEmailTemplate {
-  const safeName = escapeHtml(input.recipientName.trim() || "there");
-  const expiresLabel = `${input.expiresMinutes} minute${input.expiresMinutes === 1 ? "" : "s"}`;
-  const footerNote =
-    "You received this email because an email verification was requested for your Riff account.";
+  const expiresMinutes =
+    typeof input.expiresMinutes === "number" && input.expiresMinutes > 0
+      ? Math.floor(input.expiresMinutes)
+      : 24 * 60;
+  const expiresLabel = formatExpiryLabel(expiresMinutes);
+  const footerNote = "You received this email because you signed up for Riff.";
 
   const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeName},</p>`,
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Please confirm your email address to complete your Riff account setup and keep your store secure.</p>`,
-    `<p style="margin:0 0 8px 0;color:#475569;font-size:14px;line-height:1.6;">This verification link will expire in <strong>${escapeHtml(expiresLabel)}</strong>. If you did not create a Riff account, you can safely ignore this message.</p>`,
+    `<p style="margin:0 0 12px 0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Verify your email address to activate your Riff account and start setting up your store.</p>`,
+    `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkMuted};font-size:13px;line-height:1.55;">This link expires in <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};">${escapeHtml(expiresLabel)}</strong>. If you didn&rsquo;t create a Riff account, you can ignore this email.</p>`,
   ].join("\n");
 
   const htmlContent = renderBaseEmailLayout({
-    preheader: `Verify your email address within ${expiresLabel}.`,
-    heading: "Verify your email address",
-    badgeText: "Verification",
-    badgeTone: "info",
+    preheader: `Verify your email within ${expiresLabel} to activate your Riff account.`,
+    heading: "Email Verification",
     bodyHtml,
-    ctaLabel: "Verify Email Address",
+    ctaLabel: "Verify email",
     ctaUrl: input.verifyUrl,
+    showFallbackUrl: true,
     footerNote,
   });
 
-  const safeVerifyUrl = sanitizeUrl(input.verifyUrl);
+  const validVerifyUrl = safeUrl(input.verifyUrl);
   const textContent = [
-    `Hi ${input.recipientName.trim() || "there"},`,
+    "Verify your email address",
     "",
-    "Please confirm your email address to complete your Riff account setup and keep your store secure.",
-    ...(safeVerifyUrl ? ["", `Verify your email: ${safeVerifyUrl}`] : []),
-    `This link expires in ${expiresLabel}. If you did not create a Riff account, you can safely ignore this message.`,
+    "Verify your email address to activate your Riff account and start setting up your store.",
+    `This link expires in ${expiresLabel}. If you didn't create a Riff account, you can ignore this email.`,
+    ...(validVerifyUrl ? ["", "Verify email:", validVerifyUrl] : []),
     "",
     buildTextFooter(footerNote),
   ].join("\n");
 
   return {
-    subject: "Verify your Riff email address",
+    subject: "Riff Email verification",
     htmlContent,
     textContent,
     category: "AUTH",
@@ -92,50 +102,43 @@ export function buildVerifyEmailTemplate(
 export function buildWelcomeVendorTemplate(
   input: WelcomeVendorTemplateInput,
 ): RenderedEmailTemplate {
-  const rawName = input.recipientName.trim() || "there";
-  const rawStore = input.storeName?.trim();
-  const safeName = escapeHtml(rawName);
-  const safeStore = rawStore ? escapeHtml(rawStore) : null;
+  const rawStore = input.storeName?.trim() || "";
+  const safeStore = rawStore ? escapeHtml(rawStore) : "";
   const subject = rawStore
-    ? `Welcome to Riff, ${sanitizeHeaderText(rawStore)}!`
-    : "Welcome to Riff!";
+    ? `Your Riff store is ready: ${sanitizeHeaderText(rawStore)}`
+    : "Your Riff vendor account is ready";
+  const heading = rawStore ? `${rawStore} is ready` : "Your Riff account is ready";
   const footerNote =
-    "You received this email because you registered a vendor account on Riff.";
+    "You received this email because you created a vendor account on Riff.";
 
-  const storeLineHtml = safeStore
-    ? `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Your store <strong>${safeStore}</strong> is ready for setup. Add your products, configure your payout details, and publish your storefront when you are ready.</p>`
-    : `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Your Riff vendor account is ready. Head to your dashboard to complete your store profile, add products, and configure your payout details.</p>`;
-
-  const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeName},</p>`,
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Welcome to Riff! We are glad to have you onboard.</p>`,
-    storeLineHtml,
-  ].join("\n");
+  const bodyHtml = rawStore
+    ? `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;"><strong>${safeStore}</strong> is set up on Riff. Add your products and configure payout details from your dashboard.</p>`
+    : `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Your vendor account is active. Complete your store profile, add products, and configure payout details from your dashboard.</p>`;
 
   const htmlContent = renderBaseEmailLayout({
     preheader: rawStore
-      ? `${rawStore} is ready on Riff. Open your dashboard to finish setup.`
-      : "Your Riff vendor account is ready. Open your dashboard to finish setup.",
-    heading: rawStore ? `Welcome to Riff, ${rawStore}` : "Welcome to Riff",
-    badgeText: "Welcome",
+      ? `${rawStore} is set up on Riff. Open your dashboard to finish setup.`
+      : "Your Riff vendor account is active. Open your dashboard to finish setup.",
+    heading,
+    badgeText: "Account Ready",
     badgeTone: "success",
     bodyHtml,
-    ctaLabel: "Go to Dashboard",
+    detailRows: rawStore ? [{ label: "Store", value: rawStore }] : undefined,
+    ctaLabel: "Open dashboard",
     ctaUrl: input.dashboardUrl,
+    showFallbackUrl: false,
     footerNote,
   });
 
-  const storeLineText = rawStore
-    ? `Your store "${rawStore}" is ready for setup. Add your products, configure your payout details, and publish your storefront when you are ready.`
-    : "Your Riff vendor account is ready. Head to your dashboard to complete your store profile, add products, and configure your payout details.";
-
-  const safeDashboardUrl = sanitizeUrl(input.dashboardUrl);
+  const validDashboardUrl = safeUrl(input.dashboardUrl);
   const textContent = [
-    `Hi ${rawName},`,
+    heading,
     "",
-    "Welcome to Riff! We are glad to have you onboard.",
-    storeLineText,
-    ...(safeDashboardUrl ? ["", `Go to Dashboard: ${safeDashboardUrl}`] : []),
+    rawStore
+      ? `${rawStore} is set up on Riff. Add your products and configure payout details from your dashboard.`
+      : "Your vendor account is active. Complete your store profile, add products, and configure payout details from your dashboard.",
+    ...(rawStore ? ["", `Store: ${rawStore}`] : []),
+    ...(validDashboardUrl ? ["", "Open dashboard:", validDashboardUrl] : []),
     "",
     buildTextFooter(footerNote),
   ].join("\n");
@@ -153,45 +156,35 @@ export function buildWelcomeVendorTemplate(
 export function buildPasswordResetTemplate(
   input: PasswordResetTemplateInput,
 ): RenderedEmailTemplate {
-  const rawName = input.recipientName.trim() || "there";
-  const safeName = escapeHtml(rawName);
-  const expiresLabel = `${input.expiresMinutes} minute${input.expiresMinutes === 1 ? "" : "s"}`;
+  const safeMinutes = Math.max(1, Math.floor(input.expiresMinutes));
+  const expiresLabel = formatExpiryLabel(safeMinutes);
   const footerNote =
     "You received this email because a password reset was requested for your Riff account.";
 
-  const warningBox = renderCalloutBox({
-    title: "Did not request this?",
-    tone: "danger",
-    bodyHtml: `<p style="margin:0;color:#1E293B;font-size:14px;line-height:1.55;">If you did not request a password reset, ignore this email and do not share this link with anyone. Your current password remains unchanged.</p>`,
-  });
-
   const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeName},</p>`,
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">We received a request to reset the password for your Riff account. Use the button below to choose a new password.</p>`,
-    `<p style="margin:0 0 8px 0;color:#475569;font-size:14px;line-height:1.6;">This password reset link expires in <strong>${escapeHtml(expiresLabel)}</strong>.</p>`,
-    warningBox,
+    `<p style="margin:0 0 12px 0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">We received a request to reset your Riff account password. Use the button below to set a new one.</p>`,
+    `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkMuted};font-size:13px;line-height:1.55;">This link expires in <strong style="color:${EMAIL_BRAND_TOKENS.inkPrimary};">${escapeHtml(expiresLabel)}</strong>. If you didn&rsquo;t request this, ignore this email&mdash;your password won&rsquo;t change.</p>`,
   ].join("\n");
 
   const htmlContent = renderBaseEmailLayout({
-    preheader: `Reset your Riff password. Link expires in ${expiresLabel}.`,
+    preheader: `Use this link within ${expiresLabel} to reset your Riff password.`,
     heading: "Reset your password",
     badgeText: "Password Reset",
     badgeTone: "warning",
     bodyHtml,
-    ctaLabel: "Reset Password",
+    ctaLabel: "Reset password",
     ctaUrl: input.resetUrl,
+    showFallbackUrl: true,
     footerNote,
   });
 
-  const safeResetUrl = sanitizeUrl(input.resetUrl);
+  const validResetUrl = safeUrl(input.resetUrl);
   const textContent = [
-    `Hi ${rawName},`,
+    "Reset your password",
     "",
-    "We received a request to reset the password for your Riff account.",
-    ...(safeResetUrl ? [`Reset Password: ${safeResetUrl}`] : []),
-    `This link expires in ${expiresLabel}.`,
-    "",
-    "If you did not request a password reset, ignore this email and do not share this link with anyone. Your current password remains unchanged.",
+    "We received a request to reset your Riff account password.",
+    `This link expires in ${expiresLabel}. If you didn't request this, ignore this email—your password won't change.`,
+    ...(validResetUrl ? ["", "Reset password:", validResetUrl] : []),
     "",
     buildTextFooter(footerNote),
   ].join("\n");
@@ -209,35 +202,32 @@ export function buildPasswordResetTemplate(
 export function buildSecurityAlertTemplate(
   input: SecurityAlertTemplateInput,
 ): RenderedEmailTemplate {
-  const rawName = input.recipientName.trim() || "there";
-  const rawEventTitle = sanitizeHeaderText(input.eventTitle) || "Account security update";
+  const rawEventTitle =
+    sanitizeHeaderText(input.eventTitle) || "Account security update";
   const formattedOccurredAt = formatOccurredAt(input.occurredAt);
   const resolvedSupportEmail = getSupportEmail(input.supportEmail);
-  const safeName = escapeHtml(rawName);
-  const safeEventTitle = escapeHtml(rawEventTitle);
-  const safeOccurredAt = escapeHtml(formattedOccurredAt);
   const safeSupportEmail = escapeHtml(resolvedSupportEmail);
-  const footerNote =
-    "You received this mandatory security notice because a sensitive change occurred on your Riff account.";
+  const footerNote = "This is a mandatory security notice for your Riff account.";
+
+  const detailsHtml = renderDetailRows([
+    { label: "Event", value: rawEventTitle },
+    { label: "Time", value: formattedOccurredAt },
+  ]);
 
   const alertBox = renderCalloutBox({
-    title: rawEventTitle,
+    title: "Didn't recognize this activity?",
     tone: "danger",
-    bodyHtml: [
-      `<p style="margin:0 0 6px 0;color:#1E293B;font-size:14px;line-height:1.55;"><strong>Time:</strong> ${safeOccurredAt}</p>`,
-      `<p style="margin:0;color:#1E293B;font-size:14px;line-height:1.55;">If you did not authorize this activity, reset your password immediately and contact <a href="mailto:${safeSupportEmail}" style="color:#DC2626;font-weight:600;text-decoration:underline;">${safeSupportEmail}</a>.</p>`,
-    ].join("\n"),
+    bodyHtml: `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:14px;line-height:1.5;">Reset your password immediately and contact <a href="mailto:${safeSupportEmail}" style="color:#C83232;font-weight:600;text-decoration:underline;word-break:break-all;">${safeSupportEmail}</a>.</p>`,
   });
 
   const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeName},</p>`,
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">We are notifying you of an important security event on your Riff account: <strong>${safeEventTitle}</strong>.</p>`,
+    `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">A sensitive security change occurred on your Riff account. If this was you, no action is needed.</p>`,
+    detailsHtml,
     alertBox,
-    `<p style="margin:0;color:#475569;font-size:14px;line-height:1.6;">If this was you, no further action is needed.</p>`,
   ].join("\n");
 
   const htmlContent = renderBaseEmailLayout({
-    preheader: `Security alert: ${rawEventTitle}`,
+    preheader: `Security alert: ${rawEventTitle} (${formattedOccurredAt})`,
     heading: "Account security alert",
     badgeText: "Security Alert",
     badgeTone: "danger",
@@ -247,13 +237,14 @@ export function buildSecurityAlertTemplate(
   });
 
   const textContent = [
-    `Hi ${rawName},`,
+    "Account security alert",
     "",
-    `Security alert on your Riff account: ${rawEventTitle}`,
+    "A sensitive security change occurred on your Riff account. If this was you, no action is needed.",
+    "",
+    `Event: ${rawEventTitle}`,
     `Time: ${formattedOccurredAt}`,
     "",
-    `If you did not authorize this activity, reset your password immediately and contact ${resolvedSupportEmail}.`,
-    "If this was you, no further action is needed.",
+    `Didn't recognize this activity? Reset your password immediately and contact ${resolvedSupportEmail}.`,
     "",
     buildTextFooter(footerNote, resolvedSupportEmail),
   ].join("\n");

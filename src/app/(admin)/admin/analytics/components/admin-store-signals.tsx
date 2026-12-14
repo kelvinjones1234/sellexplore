@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   AlertTriangleIcon,
-  ArrowUpRightIcon,
   MessageCircleIcon,
   SparklesIcon,
   StoreIcon,
@@ -83,7 +82,6 @@ function RowActions({
         className="flex-1 sm:flex-initial dash-btn-secondary border border-[#d6d4d2] min-h-[44px] sm:min-h-[40px] px-3.5 inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[background-color,color,transform] duration-150"
       >
         <span>Inspect</span>
-        <ArrowUpRightIcon className="w-3.5 h-3.5 shrink-0" />
       </Link>
 
       {whatsappUrl ? (

@@ -1,14 +1,11 @@
 "use client";
 
-import React, { Suspense, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { signIn } from "next-auth/react";
+import React, { Suspense, useRef, useState, useSyncExternalStore } from "react";
+import { getSession, signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
-  AlertCircleIcon,
   CheckCircle2Icon,
-  ChevronRightIcon,
   EyeIcon,
   EyeOffIcon,
   Loader2Icon,
@@ -32,7 +29,6 @@ interface SignupFieldErrors {
   fullName?: string;
   email?: string;
   password?: string;
-  form?: string;
 }
 
 function SignupForm() {
@@ -49,6 +45,7 @@ function SignupForm() {
   const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   const isHydrated = useSyncExternalStore(
     subscribeHydration,
@@ -66,12 +63,12 @@ function SignupForm() {
     setFieldErrors((prev) => ({
       ...prev,
       [name]: undefined,
-      form: undefined,
     }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
 
     const nameCheck = validateFullName(formData.fullName);
     if (!nameCheck.valid) {
@@ -95,6 +92,8 @@ function SignupForm() {
       return;
     }
 
+    let didNavigate = false;
+    isSubmittingRef.current = true;
     setFieldErrors({});
     setIsLoading(true);
 
@@ -109,10 +108,29 @@ function SignupForm() {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.message || "Something went wrong");
+        const message =
+          (typeof data?.message === "string" && data.message) ||
+          "Something went wrong";
+        const serverFieldErrors =
+          data?.fieldErrors && typeof data.fieldErrors === "object"
+            ? (data.fieldErrors as Partial<SignupFieldErrors>)
+            : undefined;
+        if (response.status === 409) {
+          const conflictMsg =
+            (typeof data?.message === "string" && data.message) ||
+            "An account with this email already exists.";
+          setFieldErrors({
+            ...serverFieldErrors,
+            email: serverFieldErrors?.email || conflictMsg,
+          });
+        } else if (serverFieldErrors) {
+          setFieldErrors(serverFieldErrors);
+        }
+        showToast("Registration Failed", message, "error");
+        return;
       }
 
       const signInResult = await signIn("credentials", {
@@ -121,50 +139,40 @@ function SignupForm() {
         password: formData.password,
       });
 
-      if (signInResult?.error) {
-        showToast(
-          "Account Created!",
-          "Please sign in to set up your store.",
-          "success",
-        );
-        router.push(
-          safeCallback
-            ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
-            : "/signin",
-        );
-      } else {
-        showToast(
-          "Account Created!",
-          "Redirecting you to onboarding...",
-          "success",
-        );
-        router.refresh();
-        router.push(
-          safeCallback
-            ? `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`
-            : "/onboarding",
-        );
+      const verificationEmailSent = data?.verificationEmailSent !== false;
+      const verifyParams = new URLSearchParams();
+      verifyParams.set("email", email);
+      if (!verificationEmailSent) {
+        verifyParams.set("sent", "0");
       }
+      if (safeCallback) {
+        verifyParams.set("callbackUrl", safeCallback);
+      }
+      const verifyHref = `/verify-email?${verifyParams.toString()}`;
+
+      didNavigate = true;
+      if (!signInResult?.error) {
+        await getSession().catch(() => null);
+      }
+      router.replace(verifyHref);
+      router.refresh();
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Something went wrong";
-      setFieldErrors({ form: message });
       showToast("Registration Failed", message, "error");
     } finally {
-      setIsLoading(false);
+      if (!didNavigate) {
+        isSubmittingRef.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
   return (
     <div>
-      <div>
-        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-[var(--color-hero-dark-orange)] text-balance">
-          Create your account
-        </h1>
-        <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[var(--color-slate-ink)]/80 text-pretty">
-          Launch your free storefront in under 5 minutes.
-        </p>
-      </div>
+      <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-[var(--color-hero-dark-orange)] text-balance">
+        Create your account
+      </h1>
 
       <form
         method="post"
@@ -218,7 +226,7 @@ function SignupForm() {
               disabled={isLoading}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute right-1.5 top-6 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-muted-gray)] hover:text-[var(--color-hero-dark-orange)] active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
+              className="absolute right-1 top-6 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center text-[var(--color-muted-gray)] hover:text-[var(--color-hero-dark-orange)] active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
             >
               <span className="relative w-[18px] h-[18px]">
                 <EyeIcon
@@ -266,7 +274,7 @@ function SignupForm() {
           <button
             type="submit"
             disabled={isLoading || !isHydrated}
-            className="btn-brand-pill group w-full h-12 text-[14px] font-medium tracking-[-0.015em] hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            className="btn-brand-pill w-full h-12 text-[14px] font-medium tracking-[-0.015em] hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
             {isLoading ? (
               <>
@@ -277,33 +285,11 @@ function SignupForm() {
                 <span>Creating account...</span>
               </>
             ) : (
-              <>
-                <span>Create free account</span>
-                <ChevronRightIcon
-                  className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150"
-                  strokeWidth={2}
-                />
-              </>
+              <span>Create free account</span>
             )}
           </button>
         </div>
       </form>
-
-      <div className="mt-6 pt-5 border-t border-[var(--color-faint-border)] text-center">
-        <p className="text-[13px] font-normal tracking-[-0.01em] text-[var(--color-slate-ink)]/80">
-          Already selling on Riff?{" "}
-          <Link
-            href={
-              safeCallback
-                ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
-                : "/signin"
-            }
-            className="font-semibold text-[var(--color-hero-dark-orange)] hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
-          >
-            Sign in
-          </Link>
-        </p>
-      </div>
     </div>
   );
 }

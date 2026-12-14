@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRightIcon, MenuIcon } from "@/src/components/icons";
+import { MenuIcon } from "@/src/components/icons";
 import MobileNavbar from "./dashboard-mobile-menu";
 import { getStoreUrl } from "@/src/lib/site";
 
@@ -85,7 +85,6 @@ const DashboardNavbar = ({
               className="dash-btn-secondary inline-flex items-center gap-1.5 h-8 px-3.5 text-[12.5px]"
             >
               <span>View store</span>
-              <ArrowUpRightIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" strokeWidth={1.75} />
             </Link>
           )}
         </div>

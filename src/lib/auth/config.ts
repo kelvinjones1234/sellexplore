@@ -27,6 +27,8 @@ export const RATE_LIMITS = {
   credentialsIp: { max: 10, windowMs: 60_000 },
   credentialsEmail: { max: 5, windowMs: 15 * 60_000 },
   registerIp: { max: 10, windowMs: 60_000 },
+  verifyTokenIp: { max: 20, windowMs: 15 * 60_000 },
+  verifyResendIp: { max: 15, windowMs: 60 * 60_000 },
   recoveryEmail: { max: 3, windowMs: 15 * 60_000 },
   recoveryIp: { max: 10, windowMs: 15 * 60_000 },
   resetIp: { max: 10, windowMs: 15 * 60_000 },

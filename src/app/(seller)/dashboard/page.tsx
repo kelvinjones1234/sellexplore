@@ -14,9 +14,10 @@ export default async function SellerDashboardRedirect({
 }) {
   const params = await searchParams;
   const range = firstString(params.range);
-  redirect(
-    range
-      ? `/dashboard/overview?range=${encodeURIComponent(range)}`
-      : "/dashboard/overview",
-  );
+  const emailVerified = firstString(params.emailVerified);
+  const nextParams = new URLSearchParams();
+  if (range) nextParams.set("range", range);
+  if (emailVerified === "1") nextParams.set("emailVerified", "1");
+  const qs = nextParams.toString();
+  redirect(qs ? `/dashboard/overview?${qs}` : "/dashboard/overview");
 }

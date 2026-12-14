@@ -107,6 +107,10 @@ export interface SellerDashboardData {
     totalSteps: number;
     progressPercentage: number;
     nextStep: { label: string; href: string } | null;
+    hasProducts: boolean;
+    hasPayouts: boolean;
+    hasWhatsApp: boolean;
+    emailVerified: boolean;
   };
   kpis: {
     revenue: {
@@ -412,6 +416,7 @@ export async function getSellerDashboardData(params: {
     store_name: true,
     slug: true,
     logo: true,
+    phone: true,
     maintenanceMode: true,
     suspendedAt: true,
     isVerified: true,
@@ -682,11 +687,21 @@ export async function getSellerDashboardData(params: {
     catalogTotal - catalogListed - catalogAdminUnlisted,
   );
   const emailVerified = store.setupProgress?.email_verified ?? false;
+  const hasProducts = catalogTotal > 0;
   const productUploaded = catalogTotal >= 2;
   const paystackPayoutStatus = resolvePaystackPayoutStatus(
     store.paystackSubaccount,
   );
   const identityVerified = paystackPayoutStatus === "active";
+  const hasWhatsApp =
+    Boolean(store.phone?.trim()) ||
+    Boolean(
+      typeof (store.socialLinks as Record<string, unknown> | null)?.whatsapp ===
+        "string" &&
+        String(
+          (store.socialLinks as Record<string, unknown>).whatsapp,
+        ).trim().length > 0,
+    );
   const notificationEnabled = hasNotifications(user.notifications);
   const addedSocials = hasSocialLinks(store.socialLinks);
   const joinedCommunity = store.setupProgress?.community_joined ?? false;
@@ -775,6 +790,10 @@ export async function getSellerDashboardData(params: {
       totalSteps,
       progressPercentage,
       nextStep,
+      hasProducts,
+      hasPayouts: identityVerified,
+      hasWhatsApp,
+      emailVerified,
     },
     kpis: {
       revenue: {

@@ -8,6 +8,7 @@ declare module "next-auth" {
     email: string;
     name?: string | null;
     role: UserRole;
+    emailVerified?: boolean;
     hasStore: boolean;
     storeId: string | null;
     storeSlug: string | null;
@@ -20,6 +21,7 @@ declare module "next-auth" {
       email: string;
       name?: string | null;
       role: UserRole;
+      emailVerified?: boolean;
       hasStore: boolean;
       storeId: string | null;
       storeSlug: string | null;
@@ -33,6 +35,7 @@ declare module "next-auth/jwt" {
     email: string;
     name?: string | null;
     role: UserRole;
+    emailVerified?: boolean;
     hasStore: boolean;
     storeId: string | null;
     storeSlug: string | null;

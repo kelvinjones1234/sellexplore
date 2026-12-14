@@ -16,6 +16,7 @@ const APEX_ONLY_PREFIXES = [
   "/onboarding",
   "/signin",
   "/signup",
+  "/verify-email",
   "/password-recovery",
   "/wholesale",
   "/clone",

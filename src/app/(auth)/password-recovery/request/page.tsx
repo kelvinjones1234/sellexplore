@@ -87,28 +87,21 @@ function RecoveryRequestForm() {
       )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-        <div>
-          <FloatingLabelInput
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            disabled={isLoading}
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setFieldError(undefined);
-              setFormError(undefined);
-            }}
-            placeholder="Email Address"
-            error={fieldError}
-          />
-          {!fieldError && (
-            <p className="mt-1.5 text-[12px] tracking-[-0.01em] text-[#6e6a68]">
-              We&apos;ll send a single-use reset link valid for 1 hour.
-            </p>
-          )}
-        </div>
+        <FloatingLabelInput
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          disabled={isLoading}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setFieldError(undefined);
+            setFormError(undefined);
+          }}
+          placeholder="Email Address"
+          error={fieldError}
+        />
 
         <div className="pt-2">
           <button

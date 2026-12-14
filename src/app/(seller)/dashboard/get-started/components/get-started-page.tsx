@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircleIcon,
-  ArrowUpRightIcon,
   CheckIcon,
   ChevronDownIcon,
   LayersIcon,
@@ -625,10 +624,6 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                   />
                   <span>Email merchant support</span>
                 </span>
-                <ArrowUpRightIcon
-                  className="w-4 h-4 text-[var(--dash-ink-tertiary)]"
-                  strokeWidth={1.6}
-                />
               </a>
             </div>
           </section>

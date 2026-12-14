@@ -2561,7 +2561,7 @@ function SectionInspector({
                   onClick={() => setSelectedSectionId(activeSubId)}
                   className="text-[10.5px] font-medium text-[var(--dash-brand)] hover:underline"
                 >
-                  Open card elements →
+                  Open card elements
                 </button>
               }
             />

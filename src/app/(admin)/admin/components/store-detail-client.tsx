@@ -7,7 +7,6 @@ import { syncConnectedStoreAction } from "@/src/actions/admin.actions";
 import { setStoreWholesalerStatusAction } from "@/src/actions/admin-wholesale.actions";
 import {
   AlertTriangleIcon,
-  ArrowUpRightIcon,
   BadgeCheckIcon,
   LayersIcon,
   RefreshCwIcon,
@@ -178,7 +177,6 @@ export default function StoreDetailClient({
               className="dash-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px]"
             >
               <span>Inspect storefront</span>
-              <ArrowUpRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </a>
 
             {canVerify && (

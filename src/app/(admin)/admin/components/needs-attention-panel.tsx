@@ -5,7 +5,6 @@ import Link from "next/link";
 import { syncConnectedStoreAction } from "@/src/actions/admin.actions";
 import {
   AlertTriangleIcon,
-  ArrowUpRightIcon,
   CheckCircle2Icon,
   CreditCardIcon,
   RefreshCwIcon,
@@ -289,7 +288,6 @@ export default function NeedsAttentionPanel({
                 className="dash-btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11.5px] shrink-0"
               >
                 <span>Open</span>
-                <ArrowUpRightIcon className="w-3 h-3" strokeWidth={1.75} />
               </a>
             </div>
           ))}

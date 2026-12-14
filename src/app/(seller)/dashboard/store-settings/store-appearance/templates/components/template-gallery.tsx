@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeftIcon,
-  ArrowUpRightIcon,
   CopyIcon,
   EditIcon,
   EyeIcon,
@@ -551,7 +550,6 @@ export default function TemplateGallery({
                     className="dash-btn-secondary shadow-none h-11 sm:h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-[12.5px] active:scale-[0.96] transition-transform duration-150"
                   >
                     <span>View store</span>
-                    <ArrowUpRightIcon className="w-3.5 h-3.5 text-[var(--dash-ink-tertiary)]" />
                   </Link>
                 )}
 

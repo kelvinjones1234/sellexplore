@@ -11,6 +11,7 @@ export type UserAuthSnapshot = {
   email: string;
   name: string;
   role: UserRole;
+  emailVerified: boolean;
   pwdFp: string;
   legacyPwdFp: string;
   store: { id: string; slug: string | null } | null;
@@ -74,8 +75,15 @@ export async function getUserAuthSnapshot(
       name: true,
       role: true,
       password: true,
+      emailVerifiedAt: true,
       store: {
-        select: { id: true, slug: true },
+        select: {
+          id: true,
+          slug: true,
+          setupProgress: {
+            select: { email_verified: true },
+          },
+        },
       },
     },
   });
@@ -88,9 +96,14 @@ export async function getUserAuthSnapshot(
         email: dbUser.email,
         name: dbUser.name,
         role: dbUser.role,
+        emailVerified: Boolean(
+          dbUser.emailVerifiedAt || dbUser.store?.setupProgress?.email_verified,
+        ),
         pwdFp: passwordFingerprint(dbUser.password),
         legacyPwdFp: legacyPasswordFingerprint(dbUser.password),
-        store: dbUser.store ?? null,
+        store: dbUser.store
+          ? { id: dbUser.store.id, slug: dbUser.store.slug }
+          : null,
       }
     : null;
 

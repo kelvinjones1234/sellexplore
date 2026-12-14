@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowUpRightIcon,
   BadgeCheckIcon,
   CheckIcon,
   StoreIcon,
@@ -195,10 +194,9 @@ export default function WholesaleSyncSection() {
                 <div className="mt-6 sm:mt-7 justify-center md:justify-start flex">
                   <Link
                     href={activeContent.ctaHref}
-                    className="btn-brand-pill min-h-[46px] ps-6 pe-5 text-[14px] font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+                    className="btn-brand-pill min-h-[46px] px-6 text-[14px] font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
                   >
                     <span>{activeContent.ctaLabel}</span>
-                    <ArrowUpRightIcon aria-hidden="true" className="w-4 h-4" />
                   </Link>
                 </div>
               </motion.div>

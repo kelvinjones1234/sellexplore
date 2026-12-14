@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRightIcon,
   BadgeCheckIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -375,10 +374,6 @@ export default function UserDetailClient({
                     className="dash-btn-secondary inline-flex items-center gap-1 h-8 px-3 text-[12px] shrink-0"
                   >
                     <span>/{user.store.slug}</span>
-                    <ArrowUpRightIcon
-                      className="w-3.5 h-3.5"
-                      strokeWidth={1.75}
-                    />
                   </a>
                 </div>
 

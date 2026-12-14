@@ -1,12 +1,15 @@
 import type { EmailCategory } from "../types";
 import {
+  EMAIL_BRAND_TOKENS,
   buildTextFooter,
   escapeHtml,
   formatParagraphs,
   renderBaseEmailLayout,
   renderCalloutBox,
+  renderDetailRows,
+  safeUrl,
   sanitizeHeaderText,
-  sanitizeUrl,
+  type CalloutTone,
   type EmailBadgeTone,
   type RenderedEmailTemplate,
 } from "./layout";
@@ -38,106 +41,117 @@ interface StatusCopyConfig {
   category: EmailCategory;
   badgeText: string;
   badgeTone: EmailBadgeTone;
+  statusLabel: string;
   subjectPrefix: string;
   heading: string;
   summary: (safeStore: string) => string;
   summaryText: (rawStore: string) => string;
   ctaLabel: string;
   calloutTitle?: string;
+  calloutTone?: CalloutTone;
 }
 
 const STATUS_CONFIG: Record<VendorStatusUpdateType, StatusCopyConfig> = {
   APPROVED: {
     category: "ADMIN_VENDOR",
-    badgeText: "Store Verified",
+    badgeText: "Store Approved",
     badgeTone: "success",
+    statusLabel: "Approved",
     subjectPrefix: "Store approved",
-    heading: "Your store has been approved",
+    heading: "Your store is approved",
     summary: (safeStore) =>
-      `Great news! Your store <strong>${safeStore}</strong> has been reviewed and approved on Riff. Your storefront and vendor tools are ready for customers.`,
+      `<strong>${safeStore}</strong> has been approved on Riff. Your storefront and vendor tools are active.`,
     summaryText: (rawStore) =>
-      `Great news! Your store "${rawStore}" has been reviewed and approved on Riff. Your storefront and vendor tools are ready for customers.`,
-    ctaLabel: "Open Store Dashboard",
+      `"${rawStore}" has been approved on Riff. Your storefront and vendor tools are active.`,
+    ctaLabel: "Open store dashboard",
   },
   FLAGGED: {
     category: "MODERATION",
     badgeText: "Compliance Review",
-    badgeTone: "danger",
-    subjectPrefix: "Action required for",
-    heading: "Your store has been flagged for review",
+    badgeTone: "warning",
+    statusLabel: "Flagged for review",
+    subjectPrefix: "Action required",
+    heading: "Your store is flagged for review",
     summary: (safeStore) =>
-      `Our trust and safety team has flagged <strong>${safeStore}</strong> for review. Please review the details below and take corrective action to avoid service interruption.`,
+      `<strong>${safeStore}</strong> has been flagged for compliance review. Review the details below and take action to avoid service interruption.`,
     summaryText: (rawStore) =>
-      `Our trust and safety team has flagged "${rawStore}" for review. Please review the details below and take corrective action to avoid service interruption.`,
-    ctaLabel: "Review Store Status",
-    calloutTitle: "Flagged for review",
+      `"${rawStore}" has been flagged for compliance review. Review the details below and take action to avoid service interruption.`,
+    ctaLabel: "Review store status",
+    calloutTitle: "Review details",
+    calloutTone: "warning",
   },
   SUSPENDED: {
     category: "MODERATION",
     badgeText: "Store Suspended",
     badgeTone: "danger",
+    statusLabel: "Suspended",
     subjectPrefix: "Store suspended",
     heading: "Your store has been suspended",
     summary: (safeStore) =>
-      `Your store <strong>${safeStore}</strong> has been suspended due to a policy or compliance issue. Public storefront access is paused until this matter is resolved.`,
+      `<strong>${safeStore}</strong> has been suspended due to a policy or compliance issue. Public storefront access is paused until resolved.`,
     summaryText: (rawStore) =>
-      `Your store "${rawStore}" has been suspended due to a policy or compliance issue. Public storefront access is paused until this matter is resolved.`,
-    ctaLabel: "View Store & Appeal",
-    calloutTitle: "Suspension notice",
+      `"${rawStore}" has been suspended due to a policy or compliance issue. Public storefront access is paused until resolved.`,
+    ctaLabel: "View store & appeal",
+    calloutTitle: "Suspension details",
+    calloutTone: "danger",
   },
   REINSTATED: {
     category: "ADMIN_VENDOR",
     badgeText: "Store Reinstated",
     badgeTone: "success",
+    statusLabel: "Reinstated",
     subjectPrefix: "Store reinstated",
     heading: "Your store has been reinstated",
     summary: (safeStore) =>
-      `Your store <strong>${safeStore}</strong> has been reinstated on Riff. Public access and normal store operations have been restored.`,
+      `<strong>${safeStore}</strong> has been reinstated on Riff. Public storefront access and store operations are restored.`,
     summaryText: (rawStore) =>
-      `Your store "${rawStore}" has been reinstated on Riff. Public access and normal store operations have been restored.`,
-    ctaLabel: "Go to Store Dashboard",
+      `"${rawStore}" has been reinstated on Riff. Public storefront access and store operations are restored.`,
+    ctaLabel: "Open store dashboard",
   },
 };
 
 export function buildVendorStatusTemplate(
   input: VendorStatusTemplateInput,
 ): RenderedEmailTemplate {
-  const rawVendorName = input.vendorName.trim() || "Vendor";
   const rawStoreName = input.storeName.trim() || "your store";
-  const safeVendorName = escapeHtml(rawVendorName);
   const safeStoreName = escapeHtml(rawStoreName);
-  const trimmedReason = input.reason?.trim();
+  const trimmedReason = input.reason?.trim() || "";
   const config = STATUS_CONFIG[input.status];
-  const isDangerStatus = input.status === "FLAGGED" || input.status === "SUSPENDED";
+  const isDangerStatus =
+    input.status === "FLAGGED" || input.status === "SUSPENDED";
   const footerNote =
     "You received this administrative notice because you manage a store on Riff.";
 
-  let reasonBlockHtml = "";
+  const detailRows = [
+    { label: "Store", value: rawStoreName },
+    { label: "Status", value: config.statusLabel },
+  ];
+
+  let calloutHtml = "";
   if (isDangerStatus) {
     const reasonContent = trimmedReason
       ? formatParagraphs(trimmedReason)
-      : `<p style="margin:0;color:#1E293B;font-size:14px;line-height:1.55;">Please sign in to your vendor dashboard or reply to support for full details on this moderation decision.</p>`;
+      : `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:14px;line-height:1.5;">Sign in to your vendor dashboard or contact support for details on this review.</p>`;
 
-    reasonBlockHtml = renderCalloutBox({
+    calloutHtml = renderCalloutBox({
       title: config.calloutTitle ?? "Notice",
-      tone: "danger",
+      tone: config.calloutTone ?? "danger",
       bodyHtml: reasonContent,
     });
   } else if (trimmedReason) {
-    reasonBlockHtml = renderCalloutBox({
+    calloutHtml = renderCalloutBox({
       title: "Reviewer note",
       tone: "neutral",
       bodyHtml: formatParagraphs(trimmedReason),
     });
   }
 
-  const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeVendorName},</p>`,
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">${config.summary(safeStoreName)}</p>`,
-    reasonBlockHtml,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const summaryParagraph = `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">${config.summary(safeStoreName)}</p>`;
+  const hasCallout = Boolean(calloutHtml);
+
+  const bodyHtml = hasCallout
+    ? [summaryParagraph, renderDetailRows(detailRows), calloutHtml].join("\n")
+    : summaryParagraph;
 
   const subject = `${config.subjectPrefix}: ${sanitizeHeaderText(rawStoreName)}`;
 
@@ -147,22 +161,27 @@ export function buildVendorStatusTemplate(
     badgeText: config.badgeText,
     badgeTone: config.badgeTone,
     bodyHtml,
+    detailRows: hasCallout ? undefined : detailRows,
     ctaLabel: config.ctaLabel,
     ctaUrl: input.actionUrl,
+    showFallbackUrl: false,
     footerNote,
   });
 
+  const validActionUrl = safeUrl(input.actionUrl);
   const textLines = [
-    `Hi ${rawVendorName},`,
+    config.heading,
     "",
     config.summaryText(rawStoreName),
+    "",
+    `Store: ${rawStoreName}`,
+    `Status: ${config.statusLabel}`,
   ];
   if (trimmedReason) {
-    textLines.push("", `Reason / Note:\n${trimmedReason}`);
+    textLines.push("", `Note:\n${trimmedReason}`);
   }
-  const safeActionUrl = sanitizeUrl(input.actionUrl);
-  if (safeActionUrl) {
-    textLines.push("", `${config.ctaLabel}: ${safeActionUrl}`);
+  if (validActionUrl) {
+    textLines.push("", `${config.ctaLabel}:`, validActionUrl);
   }
   textLines.push("", buildTextFooter(footerNote));
 
@@ -179,49 +198,41 @@ export function buildVendorStatusTemplate(
 export function buildAdminDirectNoticeTemplate(
   input: AdminDirectNoticeTemplateInput,
 ): RenderedEmailTemplate {
-  const rawVendorName = input.vendorName.trim() || "Vendor";
-  const rawStoreName = input.storeName?.trim();
-  const cleanSubject = sanitizeHeaderText(input.subject) || "Official notice from Riff";
-  const safeVendorName = escapeHtml(rawVendorName);
-  const safeStoreName = rawStoreName ? escapeHtml(rawStoreName) : null;
+  const rawStoreName = input.storeName?.trim() || "";
+  const cleanSubject =
+    sanitizeHeaderText(input.subject) || "Official notice from Riff";
+  const trimmedBody = input.messageBody.trim();
   const formattedBody =
-    formatParagraphs(input.messageBody) ||
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Please check your Riff vendor dashboard for an important update.</p>`;
-  const safeCtaUrl = input.ctaUrl ? sanitizeUrl(input.ctaUrl) : null;
-  const hasCta = Boolean(input.ctaLabel?.trim() && safeCtaUrl);
+    formatParagraphs(trimmedBody) ||
+    `<p style="margin:0;color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.55;">Check your Riff vendor dashboard for an update regarding your account.</p>`;
+  const validCtaUrl = input.ctaUrl ? safeUrl(input.ctaUrl) : "";
+  const trimmedCtaLabel = input.ctaLabel?.trim() || "";
+  const hasCta = Boolean(trimmedCtaLabel && validCtaUrl);
   const footerNote =
-    "You received this official notice from the Riff administration team regarding your vendor account.";
-
-  const storeContextHtml = safeStoreName
-    ? `<p style="margin:0 0 14px 0;color:#475569;font-size:13px;line-height:1.5;">Store: <strong style="color:#0F172A;">${safeStoreName}</strong></p>`
-    : "";
-
-  const bodyHtml = [
-    `<p style="margin:0 0 14px 0;color:#334155;font-size:15px;line-height:1.6;">Hi ${safeVendorName},</p>`,
-    storeContextHtml,
-    formattedBody,
-  ]
-    .filter(Boolean)
-    .join("\n");
+    "You received this official notice from the Riff team regarding your vendor account.";
 
   const htmlContent = renderBaseEmailLayout({
     preheader: cleanSubject,
     heading: cleanSubject,
     badgeText: "Official Notice",
     badgeTone: "info",
-    bodyHtml,
-    ctaLabel: hasCta ? input.ctaLabel?.trim() : undefined,
-    ctaUrl: hasCta ? input.ctaUrl?.trim() : undefined,
+    bodyHtml: formattedBody,
+    detailRows: rawStoreName ? [{ label: "Store", value: rawStoreName }] : undefined,
+    ctaLabel: hasCta ? trimmedCtaLabel : undefined,
+    ctaUrl: hasCta ? validCtaUrl : undefined,
+    showFallbackUrl: false,
     footerNote,
   });
 
-  const textLines = [`Hi ${rawVendorName},`];
-  if (rawStoreName) {
-    textLines.push(`Store: ${rawStoreName}`);
+  const textLines = [cleanSubject];
+  if (trimmedBody) {
+    textLines.push("", trimmedBody);
   }
-  textLines.push("", input.messageBody.trim());
-  if (hasCta && input.ctaLabel && safeCtaUrl) {
-    textLines.push("", `${input.ctaLabel.trim()}: ${safeCtaUrl}`);
+  if (rawStoreName) {
+    textLines.push("", `Store: ${rawStoreName}`);
+  }
+  if (hasCta) {
+    textLines.push("", `${trimmedCtaLabel}:`, validCtaUrl);
   }
   textLines.push("", buildTextFooter(footerNote));
 

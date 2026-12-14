@@ -383,7 +383,6 @@ export default function VendorPaymentsHub({
               className="min-h-[40px] px-3.5 rounded-full bg-[#ffffff] hover:bg-[#f2f4f5] border border-[#d9d9d9] text-[#0f0e0d] text-[12px] font-medium inline-flex items-center gap-1.5 active:scale-[0.96] transition-[background-color,transform] duration-150"
             >
               <span>Orders</span>
-              <ArrowUpRightIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
             </Link>
 
             <button

@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRightIcon } from "@/src/components/icons";
 
 const OrangePattern = () => {
   return (
@@ -25,13 +24,9 @@ const OrangePattern = () => {
 
           <Link
             href="/signup"
-            className="col-start-1 row-start-2 justify-self-start md:col-span-7 md:col-start-1 md:row-start-2 md:self-start md:mt-5 btn-brand-pill h-11 sm:h-12 px-5 sm:px-6 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap group active:scale-[0.96] transition-[transform,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+            className="col-start-1 row-start-2 justify-self-start md:col-span-7 md:col-start-1 md:row-start-2 md:self-start md:mt-5 btn-brand-pill h-11 sm:h-12 px-5 sm:px-6 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.96] transition-[transform,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
           >
             <span>Start selling free</span>
-            <ChevronRightIcon
-              className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150"
-              strokeWidth={2}
-            />
           </Link>
 
           <div className="col-start-2 row-start-2 justify-self-end md:col-span-5 md:col-start-8 md:row-start-1 md:row-span-2 md:justify-self-center flex justify-center">

@@ -13,10 +13,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   AlertCircleIcon,
-  ChevronRightIcon,
+  CheckCircle2Icon,
   EyeIcon,
   EyeOffIcon,
   Loader2Icon,
+  XIcon,
 } from "@/src/components/icons";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import PageLoader from "@/src/components/page-loader";
@@ -31,25 +32,40 @@ const subscribeHydration = () => () => {};
 interface SigninFieldErrors {
   email?: string;
   password?: string;
-  form?: string;
 }
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
-  const safeCallback = sanitizeCallbackUrl(searchParams.get("callbackUrl"), "");
+  const rawCallbackParam =
+    searchParams.get("callbackUrl") || searchParams.get("next");
+  const safeCallback = sanitizeCallbackUrl(rawCallbackParam, "");
 
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState<SigninFieldErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [verifiedBanner, setVerifiedBanner] = useState<string | null>(() =>
+    searchParams.get("verified") === "1"
+      ? "Email verified—sign in to start setting up your store"
+      : null,
+  );
+  const [verifyErrorBanner, setVerifyErrorBanner] = useState<string | null>(
+    () =>
+      searchParams.get("emailVerifyError")
+        ? "Your verification link is invalid or has expired. Sign in to request a new verification email."
+        : null,
+  );
   const isHydrated = useSyncExternalStore(
     subscribeHydration,
     () => true,
     () => false,
   );
   const handledExpiredRef = useRef(false);
+  const handledVerifiedRef = useRef(false);
+  const handledVerifyErrorRef = useRef(false);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     if (searchParams.has("email") || searchParams.has("password")) {
@@ -58,13 +74,42 @@ function LoginForm() {
     }
 
     if (
+      searchParams.get("verified") === "1" &&
+      !handledVerifiedRef.current
+    ) {
+      handledVerifiedRef.current = true;
+      setVerifiedBanner(
+        "Email verified—sign in to start setting up your store",
+      );
+      const nextUrl = safeCallback
+        ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+        : "/signin";
+      router.replace(nextUrl, { scroll: false });
+      return;
+    }
+
+    if (
+      searchParams.get("emailVerifyError") &&
+      !handledVerifyErrorRef.current
+    ) {
+      handledVerifyErrorRef.current = true;
+      setVerifyErrorBanner(
+        "Your verification link is invalid or has expired. Sign in to request a new verification email.",
+      );
+      const nextUrl = safeCallback
+        ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+        : "/signin";
+      router.replace(nextUrl, { scroll: false });
+      return;
+    }
+
+    if (
       searchParams.get("sessionExpired") === "1" &&
       !handledExpiredRef.current
     ) {
       handledExpiredRef.current = true;
-      const callbackUrl = searchParams.get("callbackUrl");
-      const nextUrl = callbackUrl
-        ? `/signin?callbackUrl=${encodeURIComponent(sanitizeCallbackUrl(callbackUrl))}`
+      const nextUrl = safeCallback
+        ? `/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
         : "/signin";
       showToast(
         "Session Expired",
@@ -77,7 +122,7 @@ function LoginForm() {
           router.replace(nextUrl);
         });
     }
-  }, [searchParams, router, showToast]);
+  }, [searchParams, router, showToast, safeCallback]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -85,12 +130,13 @@ function LoginForm() {
     setFieldErrors((prev) => ({
       ...prev,
       [name]: undefined,
-      form: undefined,
     }));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
+
     const submitted = new FormData(e.currentTarget);
     const email = normalizeEmail(
       formData.email || String(submitted.get("email") ?? ""),
@@ -111,6 +157,8 @@ function LoginForm() {
       return;
     }
 
+    let didNavigate = false;
+    isSubmittingRef.current = true;
     setFieldErrors({});
     setIsLoading(true);
 
@@ -128,7 +176,6 @@ function LoginForm() {
             : result?.error === "CredentialsSignin"
               ? "Invalid email or password."
               : "Unable to reach the authentication service. Please check your connection and try again.";
-        setFieldErrors({ form: message });
         showToast("Login Failed", message, "error");
         return;
       }
@@ -137,12 +184,11 @@ function LoginForm() {
       if (!session?.user?.id) {
         const message =
           "Your session could not be established. Please try again.";
-        setFieldErrors({ form: message });
         showToast("Login Failed", message, "error");
         return;
       }
 
-      const callbackUrl = searchParams.get("callbackUrl");
+      const callbackUrl = rawCallbackParam;
 
       let destination: string;
       if (isAdminRole(session.user.role)) {
@@ -156,9 +202,12 @@ function LoginForm() {
             ? safeAdminCallback
             : "/admin/overview";
       } else if (!session.user.hasStore) {
-        destination = safeCallback
-          ? `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`
-          : "/onboarding";
+        destination =
+          !safeCallback ||
+          safeCallback === "/onboarding" ||
+          safeCallback.startsWith("/onboarding?")
+            ? safeCallback || "/onboarding"
+            : `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`;
       } else {
         destination = sanitizeCallbackUrl(callbackUrl, "/dashboard");
       }
@@ -174,27 +223,71 @@ function LoginForm() {
         "success",
       );
 
+      didNavigate = true;
       router.replace(destination);
       router.refresh();
     } catch {
       const message = "Something went wrong. Please try again.";
-      setFieldErrors({ form: message });
       showToast("Error", message, "error");
     } finally {
-      setIsLoading(false);
+      if (!didNavigate) {
+        isSubmittingRef.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
   return (
     <div>
-      <div>
-        <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-[var(--color-hero-dark-orange)] text-balance">
-          Welcome back
-        </h1>
-        <p className="mt-1.5 text-[14px] font-normal tracking-[-0.015em] leading-[1.45] text-[var(--color-slate-ink)]/80 text-pretty">
-          Sign in to manage your Riff storefront.
-        </p>
-      </div>
+      <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.04em] leading-[1.16] text-[var(--color-hero-dark-orange)] text-balance">
+        Welcome back
+      </h1>
+
+      {verifiedBanner && (
+        <div
+          role="status"
+          className="mt-4 rounded-[12px] bg-[var(--dash-success-soft)] border border-[var(--dash-success-border)] pl-3.5 pr-1.5 py-2 flex items-start justify-between gap-2 text-[13px] text-[var(--dash-success)]"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 py-1">
+            <CheckCircle2Icon
+              className="w-4 h-4 shrink-0 mt-0.5"
+              strokeWidth={1.75}
+            />
+            <span className="min-w-0 leading-[1.4]">{verifiedBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVerifiedBanner(null)}
+            aria-label="Dismiss verification confirmation"
+            className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--dash-success)] hover:bg-white active:scale-[0.96] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+          >
+            <XIcon className="w-4 h-4" strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
+
+      {verifyErrorBanner && (
+        <div
+          role="alert"
+          className="mt-4 rounded-[12px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)] pl-3.5 pr-1.5 py-2 flex items-start justify-between gap-2 text-[13px] text-[var(--dash-danger)]"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 py-1">
+            <AlertCircleIcon
+              className="w-4 h-4 shrink-0 mt-0.5"
+              strokeWidth={1.75}
+            />
+            <span className="min-w-0 leading-[1.4]">{verifyErrorBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVerifyErrorBanner(null)}
+            aria-label="Dismiss verification notice"
+            className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[var(--dash-danger)] hover:bg-white active:scale-[0.96] transition-[background-color,transform] duration-150 shrink-0 cursor-pointer"
+          >
+            <XIcon className="w-4 h-4" strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
 
       <form
         method="post"
@@ -243,7 +336,7 @@ function LoginForm() {
               disabled={isLoading}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute right-1.5 top-6 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-muted-gray)] hover:text-[var(--color-hero-dark-orange)] active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
+              className="absolute right-1 top-6 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center text-[var(--color-muted-gray)] hover:text-[var(--color-hero-dark-orange)] active:scale-[0.96] transition-[color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--color-brand-primary)] disabled:opacity-50 cursor-pointer z-10"
             >
               <span className="relative w-[18px] h-[18px]">
                 <EyeIcon
@@ -273,36 +366,22 @@ function LoginForm() {
           <button
             type="submit"
             disabled={isLoading || !isHydrated}
-            className="btn-brand-pill group w-full h-12 text-[14px] font-medium tracking-[-0.015em] hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            className="btn-brand-pill w-full h-12 text-[14px] font-medium tracking-[-0.015em] hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-1.5 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
             {isLoading ? (
               <>
+                <Loader2Icon
+                  className="w-4 h-4 animate-spin"
+                  strokeWidth={1.75}
+                />
                 <span>Signing in...</span>
               </>
             ) : (
-              <>
-                <span>Sign in</span>
-              </>
+              <span>Sign in</span>
             )}
           </button>
         </div>
       </form>
-
-      <div className="mt-6 pt-5 border-t border-[var(--color-faint-border)] text-center">
-        <p className="text-[13px] font-normal tracking-[-0.01em] text-[var(--color-slate-ink)]/80">
-          New to Riff?{" "}
-          <Link
-            href={
-              safeCallback
-                ? `/signup?callbackUrl=${encodeURIComponent(safeCallback)}`
-                : "/signup"
-            }
-            className="font-semibold text-[var(--color-hero-dark-orange)] hover:text-[var(--color-brand-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded"
-          >
-            Create an account
-          </Link>
-        </p>
-      </div>
     </div>
   );
 }

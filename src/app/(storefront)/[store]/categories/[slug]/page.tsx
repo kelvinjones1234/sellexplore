@@ -175,7 +175,7 @@ export default async function StoreCategoryPage({
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) notFound();
 
-  const bundle = await loadOS2ThemeBundle(activeTemplateId);
+  const bundle = await loadOS2ThemeBundle(manifest.id);
   if (!bundle) notFound();
   const catalog = buildCatalogFromStore({
     id: storeShell.id,
@@ -204,7 +204,7 @@ export default async function StoreCategoryPage({
       <JsonLd id="category-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
-        templateId={activeTemplateId}
+        templateId={manifest.id}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={subdomain}

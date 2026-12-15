@@ -65,10 +65,16 @@ export async function queryAdminTemplates(
     ];
   }
 
+  const registeredCodeSlugs = getAllTemplateManifests()
+    .filter((manifest) => isRegisteredTemplate(manifest.id))
+    .map((manifest) => manifest.id);
+
   if (status === "active") {
     where.isActive = true;
   } else if (status === "inactive") {
     where.isActive = false;
+  } else if (status === "orphaned") {
+    where.slug = { notIn: registeredCodeSlugs };
   }
 
   if (tier === "pro") {
@@ -132,6 +138,9 @@ export async function queryAdminTemplates(
   ]);
 
   const dbSlugSet = new Set(allDbSlugs.map((t) => t.slug));
+  const orphanedCount = allDbSlugs.filter(
+    (t) => !isRegisteredTemplate(t.slug),
+  ).length;
   const unlinkedManifests: UnlinkedCodeManifestDTO[] = getAllTemplateManifests()
     .filter(
       (manifest) =>
@@ -206,6 +215,7 @@ export async function queryAdminTemplates(
       categoriesCount: categories.length,
       storesUsingTemplates,
       unlinkedCount: unlinkedManifests.length,
+      orphanedCount,
     },
     pagination: {
       page,

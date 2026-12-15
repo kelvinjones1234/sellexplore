@@ -206,14 +206,14 @@ export function HeroBannerSection({
             data-layout-frame="hero"
             className={`relative w-full max-w-[var(--layout-frame-width)] px-4 mx-auto flex flex-col justify-center ${paddingYClass(paddingY)} ${containerAlign} transition-[padding] duration-300`}
           >
-            <div className="max-w-3xl w-full pointer-events-none">
-              <div className={`mb-6 flex flex-col ${containerAlign} pointer-events-auto`}>
+            <div className="max-w-3xl w-full min-w-0 pointer-events-none">
+              <div className={`mb-6 flex flex-col min-w-0 ${containerAlign} pointer-events-auto`}>
                 <OS2CanvasText
                   id={headlineId}
                   canvas={canvas}
                   as="h1"
                   defaultText="Elevate Your Lifestyle"
-                  className={HERO_TYPE_SCALE.headline}
+                  className={`${HERO_TYPE_SCALE.headline} break-words max-w-full`}
                   style={{
                     color: "#f8fafc",
                     fontFamily: "var(--font-heading, inherit)",
@@ -226,13 +226,13 @@ export function HeroBannerSection({
                   selectionPaddingY={-4}
                 />
               </div>
-              <div className={`mb-[4rem] flex flex-col ${containerAlign} pointer-events-auto`}>
+              <div className={`mb-[4rem] flex flex-col min-w-0 ${containerAlign} pointer-events-auto`}>
                 <OS2CanvasText
                   id={subheadingId}
                   canvas={canvas}
                   as="p"
                   defaultText="Experience the perfect blend of style and quality with our curated essentials."
-                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin}`}
+                  className={`${HERO_TYPE_SCALE.subheading} ${textMargin} break-words max-w-full`}
                   style={{
                     color: "#cbd5e1",
                     fontFamily: "var(--font-body, inherit)",
@@ -256,7 +256,7 @@ export function HeroBannerSection({
                   defaultIconName="shopping-bag"
                   icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
                   iconPosition="left"
-                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
+                  className="flex items-center justify-center gap-2 min-h-[44px] max-w-full px-6 @sm:px-10 py-3.5 @sm:py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
                   style={{
                     color: "var(--co-brand-fg, #ffffff)",
                     backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
@@ -273,7 +273,7 @@ export function HeroBannerSection({
                   defaultText="Learn More"
                   defaultHref="/about"
                   storeSlug={storeSlug}
-                  className="flex items-center justify-center gap-2 px-10 py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
+                  className="flex items-center justify-center gap-2 min-h-[44px] max-w-full px-6 @sm:px-10 py-3.5 @sm:py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
                   style={{
                     color: "var(--co-brand-fg, #ffffff)",
                     backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",

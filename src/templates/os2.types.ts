@@ -260,9 +260,23 @@ export interface OS2SectionRenderProps {
   isDesignMode: boolean;
 }
 
+export type OS2SectionComponent = React.ComponentType<OS2SectionRenderProps>;
+
 export interface TemplateOS2Bundle {
   id: string;
-  sections: Record<string, React.ComponentType<OS2SectionRenderProps>>;
+  sections: Readonly<Record<string, OS2SectionComponent | undefined>>;
+}
+
+/**
+ * Strongly typed bundle factory ensuring every section key declared in a
+ * manifest's `os2Sections` maps to a concrete React section component at
+ * compile time without `any` casts.
+ */
+export function createOS2ThemeBundle<TSectionType extends string>(
+  id: string,
+  sections: Record<TSectionType, OS2SectionComponent>,
+): TemplateOS2Bundle {
+  return { id, sections };
 }
 
 export function createOS2InstanceId(prefix: string): string {

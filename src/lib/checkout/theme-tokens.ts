@@ -119,7 +119,11 @@ function rgbToHex({ r, g, b }: RgbChannels): string {
  * Mixes two solid hex colors linearly in sRGB space and returns a solid 6-digit
  * hex string (never alpha / rgba).
  */
-function mixSolidHex(baseHex: string, targetHex: string, weight: number): string {
+export function mixSolidHex(
+  baseHex: string,
+  targetHex: string,
+  weight: number,
+): string {
   const t = Math.max(0, Math.min(1, weight));
   const a = hexToRgb(baseHex);
   const b = hexToRgb(targetHex);

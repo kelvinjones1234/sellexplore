@@ -148,7 +148,7 @@ export default async function StorefrontCustomPage({
   }
 
   const [bundle, products, categories] = await Promise.all([
-    loadOS2ThemeBundle(activeTemplateId),
+    loadOS2ThemeBundle(manifest.id),
     isDraftPreview
       ? getLiveDraftStoreProducts(storeShell.id)
       : getCachedStoreProducts(storeShell.id),
@@ -189,7 +189,7 @@ export default async function StorefrontCustomPage({
       <JsonLd id="custom-page-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
-        templateId={activeTemplateId}
+        templateId={manifest.id}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={store}

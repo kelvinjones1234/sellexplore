@@ -10,6 +10,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { slugify } from "@/src/lib/slugify";
 import {
+  DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
@@ -96,6 +97,49 @@ export interface PublicStoreDesign {
   headerGroup?: unknown;
   footerGroup?: unknown;
   pages: PublicStorePageLayout[];
+  fallbackReason?: "PRO_PLAN_EXPIRED" | "TEMPLATE_UNREGISTERED" | null;
+  isProTheme?: boolean;
+  proPlanExpiresAt?: string | null;
+}
+
+/**
+ * Pure runtime fallback to `default-template` preserving the merchant's
+ * brand tokens (`globalTemplate`), navigation, and published custom-page routes
+ * without mutating database records or throwing on buyer visits.
+ */
+export function applyDefaultTemplateFallback(
+  design: PublicStoreDesign,
+  reason: "PRO_PLAN_EXPIRED" | "TEMPLATE_UNREGISTERED",
+): PublicStoreDesign {
+  const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+  const isV2Default = isOS2Manifest(defaultManifest);
+
+  const preservedCustomPages: PublicStorePageLayout[] = design.pages
+    .filter((p) => p.isCustom && p.isPublished !== false)
+    .map((p) => ({
+      pageKey: p.pageKey,
+      route: p.route,
+      name: p.name,
+      layout: isV2Default ? defaultManifest.defaultCustomPageTemplate : {},
+      isCustom: true,
+      isPublished: true,
+      schemaVersion: 2,
+    }));
+
+  return {
+    storeThemeId: design.storeThemeId ?? null,
+    templateId: DEFAULT_TEMPLATE_ID,
+    engineVersion: 2,
+    schemaVersion: 2,
+    globalTemplate: design.globalTemplate ?? {},
+    navigation: design.navigation ?? [],
+    headerGroup: isV2Default ? defaultManifest.defaultHeaderGroup : {},
+    footerGroup: isV2Default ? defaultManifest.defaultFooterGroup : {},
+    pages: preservedCustomPages,
+    fallbackReason: reason,
+    isProTheme: false,
+    proPlanExpiresAt: null,
+  };
 }
 
 export interface PublicStoreProduct {
@@ -255,44 +299,64 @@ export async function getCachedStoreDesign(
 ): Promise<PublicStoreDesign> {
   "use cache";
   cacheLife("max");
-  cacheTag(CACHE_TAGS.storeConfig(storeId), CACHE_TAGS.storePages(storeId));
+  cacheTag(
+    CACHE_TAGS.storeConfig(storeId),
+    CACHE_TAGS.storePages(storeId),
+    CACHE_TAGS.platformTemplates(),
+  );
 
-  const publishedTheme = await prisma.storeTheme.findFirst({
-    where: { storeId, status: "PUBLISHED" },
-    select: {
-      id: true,
-      templateSlug: true,
-      engineVersion: true,
-      schemaVersion: true,
-      settingsData: true,
-      navigation: true,
-      headerGroup: true,
-      footerGroup: true,
-      pages: {
-        where: { isPublished: true },
-        select: {
-          pageKey: true,
-          route: true,
-          title: true,
-          isCustom: true,
-          isPublished: true,
-          templateJson: true,
-          schemaVersion: true,
+  const [publishedTheme, storePlan] = await Promise.all([
+    prisma.storeTheme.findFirst({
+      where: { storeId, status: "PUBLISHED" },
+      select: {
+        id: true,
+        templateSlug: true,
+        engineVersion: true,
+        schemaVersion: true,
+        settingsData: true,
+        navigation: true,
+        headerGroup: true,
+        footerGroup: true,
+        pages: {
+          where: { isPublished: true },
+          select: {
+            pageKey: true,
+            route: true,
+            title: true,
+            isCustom: true,
+            isPublished: true,
+            templateJson: true,
+            schemaVersion: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        plan: true,
+        planStatus: true,
+        planExpiresAt: true,
+      },
+    }),
+  ]);
+
+  const hasActiveProPlan = storePlan
+    ? storeHasActiveProPixels({
+        plan: storePlan.plan as StorePlanValue,
+        planStatus: storePlan.planStatus,
+        planExpiresAt: storePlan.planExpiresAt,
+      })
+    : false;
+  const planExpiresAtIso = storePlan?.planExpiresAt
+    ? storePlan.planExpiresAt.toISOString()
+    : null;
 
   if (publishedTheme) {
-    const manifest = getTemplateManifest(publishedTheme.templateSlug);
-    return {
+    const baseDesign: PublicStoreDesign = {
       storeThemeId: publishedTheme.id,
       templateId: publishedTheme.templateSlug,
-      engineVersion: isOS2Manifest(manifest)
-        ? 2
-        : publishedTheme.engineVersion === 2
-          ? 2
-          : 1,
+      engineVersion: 2,
       schemaVersion: publishedTheme.schemaVersion,
       globalTemplate: publishedTheme.settingsData ?? {},
       navigation: publishedTheme.navigation ?? [],
@@ -307,6 +371,29 @@ export async function getCachedStoreDesign(
         isPublished: p.isPublished,
         schemaVersion: p.schemaVersion,
       })),
+    };
+
+    if (!isRegisteredTemplate(publishedTheme.templateSlug)) {
+      return applyDefaultTemplateFallback(baseDesign, "TEMPLATE_UNREGISTERED");
+    }
+
+    const manifest = getTemplateManifest(publishedTheme.templateSlug);
+    const dbTemplate = await prisma.template.findUnique({
+      where: { slug: publishedTheme.templateSlug },
+      select: { isPro: true },
+    });
+    const isProTheme = dbTemplate?.isPro ?? manifest.accessTier === "pro";
+
+    if (isProTheme && !hasActiveProPlan) {
+      return applyDefaultTemplateFallback(baseDesign, "PRO_PLAN_EXPIRED");
+    }
+
+    return {
+      ...baseDesign,
+      engineVersion: isOS2Manifest(manifest) ? 2 : 1,
+      fallbackReason: null,
+      isProTheme,
+      proPlanExpiresAt: isProTheme ? planExpiresAtIso : null,
     };
   }
 
@@ -331,20 +418,24 @@ export async function getCachedStoreDesign(
   if (!config) {
     return {
       storeThemeId: null,
-      templateId: null,
-      engineVersion: 1,
+      templateId: DEFAULT_TEMPLATE_ID,
+      engineVersion: 2,
       schemaVersion: 1,
       globalTemplate: {},
       navigation: [],
       headerGroup: {},
       footerGroup: {},
       pages: [],
+      fallbackReason: null,
+      isProTheme: false,
+      proPlanExpiresAt: null,
     };
   }
 
-  return {
+  const legacySlug = config.templateId || DEFAULT_TEMPLATE_ID;
+  const legacyDesign: PublicStoreDesign = {
     storeThemeId: null,
-    templateId: config.templateId ?? null,
+    templateId: legacySlug,
     engineVersion: 1,
     schemaVersion: config.schemaVersion,
     globalTemplate: config.globalTemplate ?? {},
@@ -357,6 +448,29 @@ export async function getCachedStoreDesign(
       layout: p.layout ?? {},
       schemaVersion: p.schemaVersion,
     })),
+  };
+
+  if (!isRegisteredTemplate(legacySlug)) {
+    return applyDefaultTemplateFallback(legacyDesign, "TEMPLATE_UNREGISTERED");
+  }
+
+  const legacyManifest = getTemplateManifest(legacySlug);
+  const legacyDbTemplate = await prisma.template.findUnique({
+    where: { slug: legacySlug },
+    select: { isPro: true },
+  });
+  const legacyIsPro =
+    legacyDbTemplate?.isPro ?? legacyManifest.accessTier === "pro";
+
+  if (legacyIsPro && !hasActiveProPlan) {
+    return applyDefaultTemplateFallback(legacyDesign, "PRO_PLAN_EXPIRED");
+  }
+
+  return {
+    ...legacyDesign,
+    fallbackReason: null,
+    isProTheme: legacyIsPro,
+    proPlanExpiresAt: legacyIsPro ? planExpiresAtIso : null,
   };
 }
 

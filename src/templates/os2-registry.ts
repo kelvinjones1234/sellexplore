@@ -9,13 +9,19 @@ const OS2_THEME_LOADERS: Record<string, () => Promise<TemplateOS2Bundle>> = {
 };
 
 export function isOS2BundleRegistered(templateSlug?: string | null): boolean {
-  return Boolean(templateSlug && templateSlug in OS2_THEME_LOADERS);
+  return Boolean(
+    templateSlug &&
+      Object.prototype.hasOwnProperty.call(OS2_THEME_LOADERS, templateSlug),
+  );
 }
 
 export async function loadOS2ThemeBundle(
   templateSlug?: string | null,
 ): Promise<TemplateOS2Bundle | null> {
-  if (!templateSlug || !(templateSlug in OS2_THEME_LOADERS)) {
+  if (
+    !templateSlug ||
+    !Object.prototype.hasOwnProperty.call(OS2_THEME_LOADERS, templateSlug)
+  ) {
     return null;
   }
   return OS2_THEME_LOADERS[templateSlug]();

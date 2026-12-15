@@ -170,6 +170,8 @@ function resolveDefaultTemplateOwner(
 /**
  * Returns true when `value` conforms to an OS 2.0 `{ sections, order }` container
  * whose section types exist in `manifest.os2Sections` (when `manifest` is supplied).
+ * Preserves intentionally emptied `{ sections: {}, order: [] }` containers while
+ * rejecting uninitialized `{}` or legacy v1 payloads (which lack `sections`/`order`).
  */
 export function isValidOS2Container(
   value: unknown,
@@ -183,17 +185,24 @@ export function isValidOS2Container(
     !rec.sections ||
     typeof rec.sections !== "object" ||
     Array.isArray(rec.sections) ||
-    !Array.isArray(rec.order) ||
-    rec.order.length === 0
+    !Array.isArray(rec.order)
   ) {
     return false;
+  }
+  if (rec.order.length === 0) {
+    return true;
   }
   if (!manifest) return true;
   const sections = rec.sections as Record<string, OS2SectionInstance | undefined>;
   return rec.order.some((id) => {
     if (typeof id !== "string") return false;
-    const sec = sections[id];
-    return Boolean(sec?.type && sec.type in manifest.os2Sections);
+    const sec = Object.prototype.hasOwnProperty.call(sections, id)
+      ? sections[id]
+      : undefined;
+    return Boolean(
+      sec?.type &&
+        Object.prototype.hasOwnProperty.call(manifest.os2Sections, sec.type),
+    );
   });
 }
 
@@ -430,6 +439,94 @@ export function adaptLegacyV1PageToOS2(
 }
 
 /**
+ * Adapts a stored header group or extracts legacy v1 `navbar-1` overrides and
+ * canvas node maps from `rawHomeLayout` without mutating inputs.
+ */
+export function adaptLegacyV1HeaderGroupToOS2(
+  rawHeaderGroup: unknown,
+  rawHomeLayout: unknown,
+  manifest: TemplateManifestV2,
+): OS2SectionGroupJson {
+  if (isValidOS2Container(rawHeaderGroup, manifest)) {
+    return rawHeaderGroup as OS2SectionGroupJson;
+  }
+
+  const group = cloneJson(manifest.defaultHeaderGroup);
+  const homeRec = asRecord(rawHomeLayout);
+  if (Object.keys(homeRec).length === 0) {
+    return group;
+  }
+
+  const content = asRecord(homeRec.content);
+  const sectionProps = asRecord(homeRec.sectionProps);
+  const buttonLinks = asRecord(homeRec.buttonLinks);
+  const navProps = asRecord(sectionProps["navbar-1"]);
+
+  if (manifest.id === "default-template" && group.sections["navbar-1"]) {
+    const nav = group.sections["navbar-1"];
+    copyLegacySectionProps(nav, navProps);
+
+    for (const mapKey of CANVAS_OVERLAY_KEYS) {
+      const flatMap = asRecord(homeRec[mapKey]);
+      for (const [nodeId, val] of Object.entries(flatMap)) {
+        if (val !== undefined && nodeId.startsWith("navbar-1-")) {
+          attachCanvasNodeToSection(nav, mapKey, nodeId, val);
+        }
+      }
+    }
+    return group;
+  }
+
+  const navSec =
+    group.sections["header-1"] ??
+    findFirstSectionByType(group.sections, group.order, "header-navbar");
+  if (!navSec) return group;
+
+  const schemaFields = new Set(
+    (manifest.os2Sections[navSec.type]?.settings ?? []).map((s) => s.id),
+  );
+
+  const bg = asString(navProps.backgroundColor);
+  if (bg && schemaFields.has("backgroundColor")) navSec.settings.backgroundColor = bg;
+
+  const txt = asString(navProps.textColor);
+  if (txt && schemaFields.has("textColor")) navSec.settings.textColor = txt;
+
+  const border = asString(navProps.borderColor);
+  if (border && schemaFields.has("borderColor")) navSec.settings.borderColor = border;
+
+  const navAlign = mapAlignment(navProps.navAlignment);
+  if (navAlign && schemaFields.has("navAlignment")) {
+    navSec.settings.navAlignment = navAlign;
+  }
+
+  const showCart = asBool(navProps.showCart);
+  if (showCart !== null) {
+    if (schemaFields.has("showCartButton")) navSec.settings.showCartButton = showCart;
+    else if (schemaFields.has("showCart")) navSec.settings.showCart = showCart;
+  }
+
+  const brandText = asString(content["navbar-1-brand"]);
+  if (brandText && schemaFields.has("brandText")) {
+    navSec.settings.brandText = brandText;
+  }
+
+  const ctaLabel = asString(content["navbar-1-cta"]);
+  if (ctaLabel && schemaFields.has("ctaLabel")) {
+    navSec.settings.ctaLabel = ctaLabel;
+  }
+
+  const ctaHref = asString(buttonLinks["navbar-1-cta"]);
+  if (ctaHref && schemaFields.has("ctaHref")) {
+    navSec.settings.ctaHref = ctaHref;
+  }
+
+  if (asBool(navProps.hidden) === true) navSec.disabled = true;
+
+  return group;
+}
+
+/**
  * Adapts a stored footer group or falls back to extracting legacy v1 `footer-1`
  * customizations + canvas visual maps from `rawHomeLayout`.
  */
@@ -468,17 +565,30 @@ export function adaptLegacyV1FooterGroupToOS2(
     findFirstSectionByType(group.sections, group.order, "footer-columns");
   if (!ftrSec) return group;
 
+  const schemaFields = new Set(
+    (manifest.os2Sections[ftrSec.type]?.settings ?? []).map((s) => s.id),
+  );
+
   const desc = asString(content["footer-1-desc"]);
-  if (desc) ftrSec.settings.description = desc;
+  if (desc) {
+    if (schemaFields.has("tagline")) ftrSec.settings.tagline = desc;
+    else if (schemaFields.has("description")) ftrSec.settings.description = desc;
+  }
 
   const showContact = asBool(ftrProps.showContact);
-  if (showContact !== null) ftrSec.settings.showContact = showContact;
+  if (showContact !== null && schemaFields.has("showContact")) {
+    ftrSec.settings.showContact = showContact;
+  }
 
   const showSocials = asBool(ftrProps.showSocials);
-  if (showSocials !== null) ftrSec.settings.showSocials = showSocials;
+  if (showSocials !== null && schemaFields.has("showSocials")) {
+    ftrSec.settings.showSocials = showSocials;
+  }
 
   const copyright = asString(ftrProps.copyrightText);
-  if (copyright) ftrSec.settings.copyrightText = copyright;
+  if (copyright && schemaFields.has("copyrightText")) {
+    ftrSec.settings.copyrightText = copyright;
+  }
 
   if (asBool(ftrProps.hidden) === true) ftrSec.disabled = true;
 

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import OS2ThemeEditor from "@/src/builder/os2/os2-theme-editor";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { getStoreForBuilder } from "@/src/lib/data-fetchers";
@@ -109,7 +108,12 @@ export default async function StoreThemeEditorPage({
 
   const manifest = getTemplateManifest(theme.templateSlug);
   if (!isOS2Manifest(manifest)) {
-    redirect(`/dashboard/template/${encodeURIComponent(theme.templateSlug)}`);
+    return (
+      <ThemeUnavailableState
+        title="Theme format unsupported"
+        description="This theme does not expose an OS 2.0 schema bundle. Choose an active theme from your library."
+      />
+    );
   }
 
   const [hasProAccess, dbTemplate] = await Promise.all([

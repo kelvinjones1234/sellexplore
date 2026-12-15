@@ -1,6 +1,7 @@
 "use client";
 
-import type { TemplateOS2Bundle } from "@/src/templates/os2.types";
+import { createOS2ThemeBundle } from "@/src/templates/os2.types";
+import type { AtelierDawnSectionType } from "./manifest";
 import {
   AnnouncementBarSection,
   HeaderNavbarSection,
@@ -24,9 +25,9 @@ import {
   MainProductSection,
 } from "./sections/page-core-sections";
 
-const AtelierDawnBundle: TemplateOS2Bundle = {
-  id: "atelier-dawn",
-  sections: {
+const AtelierDawnBundle = createOS2ThemeBundle<AtelierDawnSectionType>(
+  "atelier-dawn",
+  {
     "announcement-bar": AnnouncementBarSection,
     "header-navbar": HeaderNavbarSection,
     "hero-banner": HeroBannerSection,
@@ -42,6 +43,6 @@ const AtelierDawnBundle: TemplateOS2Bundle = {
     "main-categories-index": MainCategoriesIndexSection,
     "main-about": MainAboutSection,
   },
-};
+);
 
 export default AtelierDawnBundle;

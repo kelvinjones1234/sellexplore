@@ -27,7 +27,10 @@ export const TEMPLATE_MANIFESTS: Record<string, TemplateManifest> = {
  * registered `OS2_THEME_LOADERS` entry.
  */
 export function isRegisteredTemplate(templateId?: string | null): boolean {
-  if (!templateId || !(templateId in TEMPLATE_MANIFESTS)) {
+  if (
+    !templateId ||
+    !Object.prototype.hasOwnProperty.call(TEMPLATE_MANIFESTS, templateId)
+  ) {
     return false;
   }
   const manifest = TEMPLATE_MANIFESTS[templateId];
@@ -38,7 +41,10 @@ export function isRegisteredTemplate(templateId?: string | null): boolean {
 export function getTemplateManifest(
   templateId?: string | null,
 ): TemplateManifest {
-  if (templateId && templateId in TEMPLATE_MANIFESTS) {
+  if (
+    templateId &&
+    Object.prototype.hasOwnProperty.call(TEMPLATE_MANIFESTS, templateId)
+  ) {
     return TEMPLATE_MANIFESTS[templateId];
   }
   return TEMPLATE_MANIFESTS[DEFAULT_TEMPLATE_ID];

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  AlertTriangleIcon,
   ArrowLeftIcon,
   CopyIcon,
   EditIcon,
@@ -14,10 +15,13 @@ import {
   LockIcon,
   PaletteIcon,
   RefreshCwIcon,
+  RocketIcon,
   SearchIcon,
+  ShieldCheckIcon,
   Trash2Icon,
   XIcon,
 } from "@/src/components/icons";
+import ConfirmationModal from "@/src/components/confirmation-modal";
 import PageLoader from "@/src/components/page-loader";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
@@ -57,9 +61,18 @@ interface Props {
   activeTemplateKey?: string | null;
   storeHasProAccess?: boolean;
   initialPublishedTheme?: StoreThemeSummaryDTO | null;
+  initialPublishedThemeRequiresUpgrade?: boolean;
   initialDraftThemes?: StoreThemeSummaryDTO[];
   storeSlug?: string;
 }
+
+type UpgradeModalTarget = {
+  name: string;
+  templateId?: string;
+  slug?: string;
+  isOS2?: boolean;
+  mode: "catalog" | "publish";
+} | null;
 
 function getThemeEditorHref(theme: StoreThemeSummaryDTO): string {
   return theme.engineVersion === 2
@@ -84,6 +97,7 @@ export default function TemplateGallery({
   activeTemplateKey = null,
   storeHasProAccess = true,
   initialPublishedTheme = null,
+  initialPublishedThemeRequiresUpgrade = false,
   initialDraftThemes = [],
   storeSlug = "",
 }: Props) {
@@ -94,6 +108,8 @@ export default function TemplateGallery({
   const [templates, setTemplates] = useState<Template[]>(initialTemplates);
   const [publishedTheme, setPublishedTheme] =
     useState<StoreThemeSummaryDTO | null>(initialPublishedTheme);
+  const [publishedThemeRequiresUpgrade, setPublishedThemeRequiresUpgrade] =
+    useState(initialPublishedThemeRequiresUpgrade);
   const [draftThemes, setDraftThemes] =
     useState<StoreThemeSummaryDTO[]>(initialDraftThemes);
   const [hasProAccess, setHasProAccess] = useState(storeHasProAccess);
@@ -125,15 +141,24 @@ export default function TemplateGallery({
     null,
   );
 
-  const [upgradeThemeName, setUpgradeThemeName] = useState<string | null>(null);
+  const [upgradeTarget, setUpgradeTarget] = useState<UpgradeModalTarget>(null);
+  const [publishTarget, setPublishTarget] =
+    useState<StoreThemeSummaryDTO | null>(null);
+  const [installTarget, setInstallTarget] = useState<Template | null>(null);
 
   const currentLiveSlug =
     publishedTheme?.templateSlug ?? activeTemplateKey ?? null;
+  const showExpiredProBanner = Boolean(
+    publishedThemeRequiresUpgrade || (publishedTheme?.isPro && !hasProAccess),
+  );
 
   const refreshLibrary = useCallback(async () => {
     const res = await listStoreThemesAction();
     if (res.success) {
       setPublishedTheme(res.data.publishedTheme);
+      setPublishedThemeRequiresUpgrade(
+        Boolean(res.data.publishedThemeRequiresUpgrade),
+      );
       setDraftThemes(res.data.draftThemes);
       setHasProAccess(res.data.hasProAccess);
       if (res.data.storeSlug) {
@@ -145,7 +170,7 @@ export default function TemplateGallery({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (upgradeThemeName) setUpgradeThemeName(null);
+      if (upgradeTarget && !navigatingId) setUpgradeTarget(null);
       else if (renameTarget && !renaming) setRenameTarget(null);
       else if (deleteTarget && !deleting) setDeleteTarget(null);
       else if (versionsTarget && !restoringVersionId) setVersionsTarget(null);
@@ -153,7 +178,8 @@ export default function TemplateGallery({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    upgradeThemeName,
+    upgradeTarget,
+    navigatingId,
     renameTarget,
     renaming,
     deleteTarget,
@@ -248,35 +274,44 @@ export default function TemplateGallery({
     }
   };
 
-  const handleSelectCatalogTemplate = async (templateId: string) => {
+  const proceedInstallOrOpenTemplate = async (target: Template) => {
     if (navigatingId || busyActionId) return;
-    const target = templates.find((t) => t.id === templateId);
-    if (!target) return;
-
     const targetSlug = target.slug || target.id;
     const isOS2 = target.engineVersion === 2;
 
     if (!isOS2) {
-      if (target.isPro && !hasProAccess) {
-        setUpgradeThemeName(target.name);
-        return;
-      }
-      setNavigatingId(templateId);
+      setNavigatingId(target.id);
+      setInstallTarget(null);
+      setUpgradeTarget(null);
       router.push(`/dashboard/template/${encodeURIComponent(target.id)}`);
       return;
     }
 
-    setNavigatingId(templateId);
+    setNavigatingId(target.id);
     try {
       const res = await installThemeAction(targetSlug);
       if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setInstallTarget(null);
+          setUpgradeTarget({
+            name: target.name,
+            templateId: target.id,
+            slug: targetSlug,
+            isOS2,
+            mode: "catalog",
+          });
+          setNavigatingId(null);
+          return;
+        }
         showToast("Could not add theme", res.message, "error");
         setNavigatingId(null);
         return;
       }
+      setInstallTarget(null);
+      setUpgradeTarget(null);
       showToast(
         "Theme added to library",
-        `"${target.name}" installed as a draft with your brand styles.`,
+        `"${target.name}" installed as a draft with your brand colors, logo, and products intact.`,
         "success",
       );
       await refreshLibrary();
@@ -287,12 +322,41 @@ export default function TemplateGallery({
     }
   };
 
+  const handleSelectCatalogTemplate = async (templateId: string) => {
+    if (navigatingId || busyActionId) return;
+    const target = templates.find((t) => t.id === templateId);
+    if (!target) return;
+
+    const targetSlug = target.slug || target.id;
+    const isOS2 = target.engineVersion === 2;
+
+    if (target.isPro && !hasProAccess) {
+      setUpgradeTarget({
+        name: target.name,
+        templateId: target.id,
+        slug: targetSlug,
+        isOS2,
+        mode: "catalog",
+      });
+      return;
+    }
+
+    setInstallTarget(target);
+  };
+
   const handleDuplicate = async (theme: StoreThemeSummaryDTO) => {
     if (busyActionId) return;
     setBusyActionId(`dup:${theme.id}`);
     try {
       const res = await duplicateThemeAction(theme.id);
       if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setUpgradeTarget({
+            name: theme.name,
+            mode: "publish",
+          });
+          return;
+        }
         showToast("Duplicate failed", res.message, "error");
         return;
       }
@@ -307,28 +371,41 @@ export default function TemplateGallery({
     }
   };
 
-  const handlePublishDraft = async (theme: StoreThemeSummaryDTO) => {
+  const handlePublishDraft = (theme: StoreThemeSummaryDTO) => {
     if (busyActionId) return;
     if (theme.isPro && !hasProAccess) {
-      setUpgradeThemeName(theme.name);
+      setUpgradeTarget({
+        name: theme.name,
+        mode: "publish",
+      });
       return;
     }
+    setPublishTarget(theme);
+  };
 
-    setBusyActionId(`pub:${theme.id}`);
+  const handleConfirmPublishDraft = async () => {
+    if (!publishTarget || busyActionId) return;
+    const target = publishTarget;
+    setBusyActionId(`pub:${target.id}`);
     try {
-      const res = await publishThemeAction(theme.id);
+      const res = await publishThemeAction(target.id);
       if (!res.success) {
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
-          setUpgradeThemeName(theme.name);
+          setPublishTarget(null);
+          setUpgradeTarget({
+            name: target.name,
+            mode: "publish",
+          });
           return;
         }
         showToast("Publish failed", res.message, "error");
         return;
       }
+      setPublishTarget(null);
       await refreshLibrary();
       showToast(
-        "Theme published live",
-        `"${theme.name}" is now your active storefront theme.`,
+        "Theme switched live",
+        `"${target.name}" is now live with your brand colors, logo, and products intact.`,
         "success",
       );
     } finally {
@@ -403,7 +480,10 @@ export default function TemplateGallery({
       if (!res.success) {
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setVersionsTarget(null);
-          setUpgradeThemeName(versionsTarget.name);
+          setUpgradeTarget({
+            name: versionsTarget.name,
+            mode: "publish",
+          });
           return;
         }
         showToast("Restore failed", res.message, "error");
@@ -456,17 +536,17 @@ export default function TemplateGallery({
     effectiveCategory === "all" ? null : effectiveCategory;
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-5 md:space-y-6">
+    <div className="mx-auto w-full max-w-[1160px] px-3 sm:px-6 lg:px-8 py-4 md:py-7 space-y-5 md:space-y-6 overflow-x-clip">
       <DashboardPageHeader
         title="Themes & Templates"
-        subtitle="Manage your live storefront theme, test unpublished drafts, or install a new template."
+        subtitle="Manage your live storefront theme, preview brand-inherited drafts, or switch to a new layout."
         backHref="/dashboard/store-settings"
         backLabel="Back to store settings"
         actions={
           publishedTheme ? (
             <Link
               href={getThemeEditorHref(publishedTheme)}
-              className="dash-btn-primary shadow-none h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+              className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
             >
               <PaletteIcon className="w-4 h-4" strokeWidth={1.6} />
               <span>Customize live theme</span>
@@ -474,6 +554,38 @@ export default function TemplateGallery({
           ) : undefined
         }
       />
+
+      {showExpiredProBanner && (
+        <section
+          role="status"
+          aria-label="Pro plan inactive notice"
+          className="dash-card shadow-none border-l-4 border-l-[var(--dash-brand)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-[var(--dash-brand)] text-white inline-flex items-center justify-center shrink-0">
+              <AlertTriangleIcon className="w-4 h-4" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <h2 className="text-[14px] font-semibold text-[var(--dash-ink)]">
+                Pro theme paused — Default Template is live
+              </h2>
+              <p className="text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
+                Your Grow or Pro plan is inactive, so live visitors see Default Template while your brand colors, logo, products, and saved Pro sections stay intact. Upgrade to restore{" "}
+                <strong className="font-medium text-[var(--dash-ink)]">
+                  {publishedTheme?.name ?? "your Pro theme"}
+                </strong>{" "}
+                or publish a Free theme below.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/dashboard/subscription"
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center justify-center shrink-0 whitespace-nowrap"
+          >
+            Upgrade plan
+          </Link>
+        </section>
+      )}
 
       {/* 1. Current Live Theme Hero Card */}
       {publishedTheme && (
@@ -492,7 +604,7 @@ export default function TemplateGallery({
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-[var(--dash-ink-muted)]">
                   <LayoutTemplateIcon className="w-6 h-6" strokeWidth={1.5} />
-                  <span className="text-[11px] font-medium">Live theme</span>
+                  <span className="text-[11px] font-medium">Active theme</span>
                 </div>
               )}
             </div>
@@ -500,8 +612,14 @@ export default function TemplateGallery({
             <div className="min-w-0 flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-success)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                    Live
+                  <span
+                    className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight ${
+                      showExpiredProBanner
+                        ? "bg-[var(--dash-ink)] text-white"
+                        : "bg-[var(--dash-success)] text-white"
+                    }`}
+                  >
+                    {showExpiredProBanner ? "Fallback Active" : "Active"}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight ${
@@ -512,11 +630,18 @@ export default function TemplateGallery({
                   >
                     {publishedTheme.engineVersion === 2 ? "OS 2.0" : "Classic"}
                   </span>
-                  {publishedTheme.isPro && (
-                    <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                      Pro
-                    </span>
-                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1 ${
+                      publishedTheme.isPro
+                        ? "bg-[var(--dash-ink)] text-white"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border border-[var(--dash-border)]"
+                    }`}
+                  >
+                    {publishedTheme.isPro && !hasProAccess && (
+                      <LockIcon className="w-2.5 h-2.5" />
+                    )}
+                    <span>{publishedTheme.isPro ? "Pro" : "Free"}</span>
+                  </span>
                 </div>
 
                 <div>
@@ -529,6 +654,10 @@ export default function TemplateGallery({
                       ? ` · Published ${formatShortDate(publishedTheme.publishedAt)}`
                       : ""}
                     {` · ${publishedTheme.pagesCount} ${publishedTheme.pagesCount === 1 ? "page" : "pages"}`}
+                  </p>
+                  <p className="text-[11.5px] text-[var(--dash-ink-tertiary)] mt-1 inline-flex items-center gap-1">
+                    <ShieldCheckIcon className="w-3.5 h-3.5 text-[var(--dash-success)] shrink-0" />
+                    <span>Brand colors, logo &amp; products stay intact across theme switches.</span>
                   </p>
                 </div>
               </div>
@@ -606,7 +735,7 @@ export default function TemplateGallery({
           <div>
             <h2 className="dash-section-title">Theme Library</h2>
             <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-0.5">
-              Unpublished theme drafts carry over your store colors, fonts, and navigation.
+              Preview and customize drafts using your store&apos;s live products, brand colors, and logo before switching.
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-full bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] text-[11.5px] font-medium tabular-nums shrink-0">
@@ -667,12 +796,16 @@ export default function TemplateGallery({
                         >
                           {draft.engineVersion === 2 ? "OS 2.0" : "Classic"}
                         </span>
-                        {draft.isPro && (
-                          <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1">
-                            {publishLocked && <LockIcon className="w-2.5 h-2.5" />}
-                            <span>Pro</span>
-                          </span>
-                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1 ${
+                            draft.isPro
+                              ? "bg-[var(--dash-ink)] text-white"
+                              : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border border-[var(--dash-border)]"
+                          }`}
+                        >
+                          {publishLocked && <LockIcon className="w-2.5 h-2.5" />}
+                          <span>{draft.isPro ? "Pro" : "Free"}</span>
+                        </span>
                       </div>
 
                       <p className="text-[12px] text-[var(--dash-ink-tertiary)] tabular-nums truncate">
@@ -787,7 +920,7 @@ export default function TemplateGallery({
           <div>
             <h2 className="dash-section-title">Theme Store</h2>
             <p className="dash-body-sm text-[var(--dash-ink-tertiary)] mt-0.5">
-              Install any theme into your library to customize and preview before going live.
+              Every template inherits your brand colors, logo, navigation, and live products — only the section layout changes.
             </p>
           </div>
         </div>
@@ -808,7 +941,7 @@ export default function TemplateGallery({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setActiveCategory(category.id)}
-                  className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
+                  className={`relative min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap border-b-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] ${
                     isSelected
                       ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
                       : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
@@ -845,7 +978,7 @@ export default function TemplateGallery({
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] absolute right-2 top-1/2 -translate-y-1/2 transition-colors"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 transition-colors"
               >
                 <XIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
@@ -1007,14 +1140,16 @@ export default function TemplateGallery({
 
       {/* Rename Modal */}
       {renameTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => !renaming && setRenameTarget(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => !renaming && setRenameTarget(null)}
+          />
           <form
             onSubmit={handleSubmitRename}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
+            className="relative z-10 w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-semibold text-[var(--dash-ink)]">
@@ -1025,7 +1160,7 @@ export default function TemplateGallery({
                 disabled={renaming}
                 onClick={() => setRenameTarget(null)}
                 aria-label="Close"
-                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1067,13 +1202,15 @@ export default function TemplateGallery({
 
       {/* Delete Draft Confirmation Modal */}
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => !deleting && setDeleteTarget(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => !deleting && setDeleteTarget(null)}
+          />
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
+            className="relative z-10 w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-semibold text-[var(--dash-ink)]">
@@ -1084,7 +1221,7 @@ export default function TemplateGallery({
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
                 aria-label="Close"
-                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1116,13 +1253,15 @@ export default function TemplateGallery({
 
       {/* Version History Modal */}
       {versionsTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => !restoringVersionId && setVersionsTarget(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => !restoringVersionId && setVersionsTarget(null)}
+          />
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
+            className="relative z-10 w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -1138,7 +1277,7 @@ export default function TemplateGallery({
                 disabled={Boolean(restoringVersionId)}
                 onClick={() => setVersionsTarget(null)}
                 aria-label="Close"
-                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
@@ -1171,7 +1310,7 @@ export default function TemplateGallery({
                       type="button"
                       disabled={Boolean(restoringVersionId)}
                       onClick={() => handleRestoreVersion(version.id)}
-                      className="h-10 sm:h-8 px-3 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0 disabled:opacity-50"
+                      className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0 disabled:opacity-50"
                     >
                       {restoringVersionId === version.id ? "Restoring…" : "Restore"}
                     </button>
@@ -1183,15 +1322,100 @@ export default function TemplateGallery({
         </div>
       )}
 
+      {/* Switch Live Theme Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(publishTarget)}
+        onClose={() => {
+          if (!busyActionId) setPublishTarget(null);
+        }}
+        onConfirm={handleConfirmPublishDraft}
+        title={
+          publishTarget
+            ? `Switch live theme to "${publishTarget.name}"?`
+            : "Switch live theme?"
+        }
+        confirmText="Switch live theme"
+        cancelText="Keep current"
+        confirmVariant="brand"
+        isLoading={Boolean(publishTarget && busyActionId === `pub:${publishTarget.id}`)}
+        icon={<RocketIcon className="w-5 h-5" />}
+      >
+        {publishTarget && (
+          <div className="space-y-2.5 text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
+            <p>
+              Your live storefront section layout will update to{" "}
+              <strong className="font-semibold text-[var(--dash-ink)]">
+                {publishTarget.name}
+              </strong>{" "}
+              ({publishTarget.templateName}).
+            </p>
+            <div className="p-3 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1 text-[12px]">
+              <p className="font-medium text-[var(--dash-ink)]">
+                What stays intact automatically:
+              </p>
+              <p>Brand colors, store logo, fonts, navigation, all products, categories, and order history remain unchanged. Your previous theme stays saved in your library.</p>
+            </div>
+          </div>
+        )}
+      </ConfirmationModal>
+
+      {/* Install / Open Template Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={Boolean(installTarget)}
+        onClose={() => {
+          if (!navigatingId) setInstallTarget(null);
+        }}
+        onConfirm={async () => {
+          if (installTarget) {
+            await proceedInstallOrOpenTemplate(installTarget);
+          }
+        }}
+        title={
+          installTarget
+            ? installTarget.engineVersion === 2
+              ? `Add "${installTarget.name}" to your library?`
+              : `Open "${installTarget.name}"?`
+            : "Add template?"
+        }
+        confirmText={
+          installTarget?.engineVersion === 2
+            ? "Install as draft"
+            : "Open template"
+        }
+        cancelText="Cancel"
+        confirmVariant="brand"
+        isLoading={Boolean(installTarget && navigatingId === installTarget.id)}
+        icon={<LayoutTemplateIcon className="w-5 h-5" />}
+      >
+        {installTarget && (
+          <div className="space-y-2.5 text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
+            <p>
+              Your brand colors, store logo, navigation, and live products will carry over into{" "}
+              <strong className="font-semibold text-[var(--dash-ink)]">
+                {installTarget.name}
+              </strong>{" "}
+              while its section layout is prepared.
+            </p>
+            <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
+              Your current live storefront stays untouched until you choose to publish.
+            </p>
+          </div>
+        )}
+      </ConfirmationModal>
+
       {/* Pro Upgrade Required Modal */}
-      {upgradeThemeName && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setUpgradeThemeName(null)}
-        >
+      {upgradeTarget && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
+            aria-hidden="true"
+            className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+            onClick={() => !navigatingId && setUpgradeTarget(null)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 text-center shadow-xl"
+            className="relative z-10 w-full sm:max-w-md rounded-t-[20px] sm:rounded-2xl bg-[var(--dash-surface)] border border-[var(--dash-border)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 text-center shadow-xl"
           >
             <div className="w-11 h-11 mx-auto rounded-full bg-[var(--dash-ink)] text-white flex items-center justify-center">
               <LockIcon className="w-5 h-5" />
@@ -1199,23 +1423,50 @@ export default function TemplateGallery({
             <div className="space-y-1.5">
               <p className="dash-overline">Pro Theme</p>
               <h3 className="text-[17px] font-semibold text-[var(--dash-ink)]">
-                Upgrade to publish {upgradeThemeName}
+                Upgrade to unlock {upgradeTarget.name}
               </h3>
               <p className="text-[13px] text-[var(--dash-ink-secondary)] leading-relaxed">
-                This Pro storefront theme requires an active Grow or Pro subscription to publish live.
+                {upgradeTarget.mode === "catalog" && upgradeTarget.isOS2
+                  ? "Publishing Pro themes requires an active Grow or Pro plan. Upgrade now, or install a private draft to preview it with your brand colors, logo, and products."
+                  : "This Pro storefront theme requires an active Grow or Pro subscription to publish live. Your brand colors, logo, and products stay intact when you upgrade."}
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+            <div className="flex flex-col gap-2 pt-1">
               <Link
                 href="/dashboard/subscription"
-                className="dash-btn-primary shadow-none h-11 sm:h-10 px-5 inline-flex items-center justify-center"
+                className="dash-btn-primary shadow-none min-h-[44px] sm:h-10 px-5 inline-flex items-center justify-center"
               >
                 View Plans &amp; Upgrade
               </Link>
+              {upgradeTarget.mode === "catalog" &&
+                upgradeTarget.isOS2 &&
+                upgradeTarget.templateId && (
+                  <button
+                    type="button"
+                    disabled={Boolean(navigatingId)}
+                    onClick={() => {
+                      const tpl = templates.find(
+                        (item) => item.id === upgradeTarget.templateId,
+                      );
+                      if (tpl) void proceedInstallOrOpenTemplate(tpl);
+                    }}
+                    className="dash-btn-secondary shadow-none min-h-[44px] sm:h-10 px-5 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    {navigatingId === upgradeTarget.templateId && (
+                      <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {navigatingId === upgradeTarget.templateId
+                        ? "Installing draft…"
+                        : "Try as private draft"}
+                    </span>
+                  </button>
+                )}
               <button
                 type="button"
-                onClick={() => setUpgradeThemeName(null)}
-                className="dash-btn-secondary shadow-none h-11 sm:h-10 px-5 inline-flex items-center justify-center"
+                disabled={Boolean(navigatingId)}
+                onClick={() => setUpgradeTarget(null)}
+                className="dash-btn-secondary shadow-none min-h-[44px] sm:h-10 px-5 inline-flex items-center justify-center"
               >
                 Close
               </button>
@@ -1254,7 +1505,7 @@ function TemplateCard({
         onClick={() => onSelect(template.id)}
         disabled={isAnyNavigating}
         aria-label={
-          isLocked && !isOS2
+          isLocked
             ? `Upgrade to unlock ${template.name} Pro template`
             : `${isOS2 ? "Install" : isActive ? "Customize" : "Use"} ${template.name} template`
         }
@@ -1265,7 +1516,7 @@ function TemplateCard({
           className={`relative block aspect-[4/5] w-full rounded-[12px] overflow-hidden bg-[var(--dash-surface-subtle)] border transition-[border-color,box-shadow] duration-200 ${
             isActive
               ? "border-[var(--dash-brand)]"
-              : "border-[var(--dash-border)] group-hover:border-[var(--dash-brand)]/40 group-hover:shadow-md"
+              : "border-[var(--dash-border)] group-hover:border-[var(--dash-brand)] group-hover:shadow-md"
           }`}
         >
           {template.thumbnail && !imgError ? (
@@ -1286,43 +1537,35 @@ function TemplateCard({
           )}
 
           {/* Solid Status & Tier Tags */}
-          {(isActive || template.isNew || template.isPro || isOS2) && (
-            <span className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1">
-              {isActive && (
-                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-success)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                  Live
-                </span>
-              )}
-              {isOS2 && (
-                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                  OS 2.0
-                </span>
-              )}
-              {template.isNew && (
-                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-[var(--dash-on-brand)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                  New
-                </span>
-              )}
-              {template.isPro && (
-                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-[var(--dash-surface)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1">
-                  {isLocked && <LockIcon className="w-2.5 h-2.5" />}
-                  <span>Pro</span>
-                </span>
-              )}
+          <span className="pointer-events-none absolute top-2 left-2 right-2 flex flex-wrap items-center gap-1">
+            {isActive && (
+              <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-success)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
+                Active
+              </span>
+            )}
+            {isOS2 && (
+              <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
+                OS 2.0
+              </span>
+            )}
+            {template.isNew && (
+              <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-[var(--dash-on-brand)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
+                New
+              </span>
+            )}
+            <span
+              className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1 ${
+                template.isPro
+                  ? "bg-[var(--dash-ink)] text-[var(--dash-surface)]"
+                  : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border border-[var(--dash-border-strong)]"
+              }`}
+            >
+              {isLocked && <LockIcon className="w-2.5 h-2.5" />}
+              <span>{template.isPro ? "Pro" : "Free"}</span>
             </span>
-          )}
+          </span>
 
-          {/* Scrim */}
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/20 to-transparent transition-opacity duration-200 ${
-              isNavigating
-                ? "opacity-100"
-                : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-            }`}
-          />
-
-          {/* Overlay Action CTA */}
+          {/* Solid Action CTA */}
           <span
             className={`absolute inset-x-0 bottom-0 p-2 transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
               isNavigating
@@ -1331,21 +1574,21 @@ function TemplateCard({
             }`}
           >
             <span
-              className={`w-full h-8 px-2.5 rounded-full text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-150 ${
-                isLocked && !isOS2
+              className={`w-full min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 shadow-md transition-colors duration-150 ${
+                isLocked
                   ? "bg-[var(--dash-ink)] text-white"
                   : "bg-[var(--dash-brand)] group-hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)]"
               }`}
             >
               {isNavigating ? (
                 <span>{isOS2 ? "Installing…" : "Opening..."}</span>
-              ) : isOS2 ? (
-                <span>{isLocked ? "Try in draft" : "Add to library"}</span>
               ) : isLocked ? (
                 <>
                   <LockIcon className="w-3 h-3" />
                   <span>Upgrade to Pro</span>
                 </>
+              ) : isOS2 ? (
+                <span>{isActive ? "Install copy" : "Add to library"}</span>
               ) : (
                 <span>{isActive ? "Customize" : "Use template"}</span>
               )}

@@ -10,8 +10,10 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore } from "zustand";
 import {
+  AlertTriangleIcon,
   ArrowLeftIcon,
   CaseSensitiveIcon,
   CheckIcon,
@@ -57,21 +59,19 @@ import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-cont
 import { useToast } from "@/src/context/toast-context";
 import { catalogProductToDetailProduct } from "@/src/storefront-core/dynamic-sources";
 import { mapCategory, mapProduct } from "@/src/storefront-core/catalog";
+import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
 import {
   BUILDER_CANVAS_SCALE,
   BUILDER_CANVAS_WIDTH,
   DESIGN_WIDTH,
   MOBILE_DESIGN_WIDTH,
 } from "@/src/storefront-core/design-constants";
-import {
-  resolveBorderRadius,
-  resolveNavbarHeight,
-} from "@/src/storefront-core/layout-utils";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
 import type { OS2SelectionTarget } from "@/src/storefront-core/os2/editor-context";
 import { PREVIEW_SAMPLE_PRODUCTS } from "@/src/storefront-core/preview-sample-catalog";
 import {
   buildGoogleFontsHref,
+  buildStorefrontThemeTokens,
   collectOS2GoogleFonts,
   getTemplateManifest,
   loadOS2ThemeBundle,
@@ -246,16 +246,26 @@ function buildPersistedOS2Fingerprint(): string {
   });
 }
 
-function AutosaveIndicator({ status }: { status: AutosaveStatus }) {
-  const pulse = status === "saving" || status === "unsaved";
+function AutosaveIndicator({
+  status,
+  isLocked = false,
+}: {
+  status: AutosaveStatus;
+  isLocked?: boolean;
+}) {
+  const pulse = !isLocked && (status === "saving" || status === "unsaved");
+  const label =
+    isLocked && status === "unsaved"
+      ? "Upgrade to save"
+      : AUTOSAVE_COPY[status];
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--dash-ink-secondary)] whitespace-nowrap">
       <span
-        className={`w-2 h-2 rounded-full inline-block ${pulse ? "animate-pulse" : ""}`}
+        className={`w-2 h-2 rounded-full inline-block shrink-0 ${pulse ? "animate-pulse" : ""}`}
         style={{ backgroundColor: AUTOSAVE_DOT_COLOR[status] }}
       />
-      <span>{AUTOSAVE_COPY[status]}</span>
+      <span>{label}</span>
     </span>
   );
 }
@@ -276,6 +286,7 @@ export default function OS2ThemeEditor({
   initialFooterGroup,
   initialPages,
 }: OS2ThemeEditorProps) {
+  const router = useRouter();
   const { showToast } = useToast();
   const manifest = getTemplateManifest(templateSlug) as TemplateManifestV2;
 
@@ -312,6 +323,8 @@ export default function OS2ThemeEditor({
   const [resetting, setResetting] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [exitingWithSave, setExitingWithSave] = useState(false);
   const [customPageModalOpen, setCustomPageModalOpen] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState("");
   const [newPageSlug, setNewPageSlug] = useState("");
@@ -400,6 +413,13 @@ export default function OS2ThemeEditor({
   const hydratedKeyRef = useRef<string | null>(null);
   const isHydratedRef = useRef(false);
   const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
+  const busyPageActionRef = useRef<string | null>(null);
+  const isPublishedProLocked =
+    isProTemplate && !hasProAccess && currentStatus === "PUBLISHED";
+  const isPublishedProLockedRef = useRef(isPublishedProLocked);
+  useEffect(() => {
+    isPublishedProLockedRef.current = isPublishedProLocked;
+  }, [isPublishedProLocked]);
 
   const baseHeight = device === "desktop" ? 1800 : 812;
   const [contentHeight, setContentHeight] = useState(baseHeight);
@@ -467,13 +487,13 @@ export default function OS2ThemeEditor({
   // Load OS 2.0 React bundle lazily
   useEffect(() => {
     let active = true;
-    loadOS2ThemeBundle(templateSlug).then((loaded) => {
+    loadOS2ThemeBundle(manifest.id).then((loaded) => {
       if (active) setBundle(loaded);
     });
     return () => {
       active = false;
     };
-  }, [templateSlug]);
+  }, [manifest.id]);
 
   // Initial mobile viewport detection (mount-only)
   useEffect(() => {
@@ -493,7 +513,10 @@ export default function OS2ThemeEditor({
   const saveNow = useCallback(
     async (silent = true): Promise<boolean> => {
       if (!isHydratedRef.current) return false;
-      while (inFlightSaveRef.current) {
+      if (inFlightSaveRef.current) {
+        if (!hasPendingChangeRef.current) {
+          return inFlightSaveRef.current;
+        }
         await inFlightSaveRef.current;
       }
 
@@ -521,9 +544,16 @@ export default function OS2ThemeEditor({
             });
             if (!res.success) {
               hasPendingChangeRef.current = true;
-              setAutosaveStatus("error");
-              if (!silent) {
-                showToast("Save failed", res.message, "error");
+              if ("requiresUpgrade" in res && res.requiresUpgrade) {
+                setAutosaveStatus("unsaved");
+                if (!silent) {
+                  setUpgradeModalOpen(true);
+                }
+              } else {
+                setAutosaveStatus("error");
+                if (!silent) {
+                  showToast("Save failed", res.message, "error");
+                }
               }
               allSaved = false;
               break;
@@ -603,6 +633,9 @@ export default function OS2ThemeEditor({
       setAutosaveStatus("unsaved");
       hasPendingChangeRef.current = true;
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (isPublishedProLockedRef.current) {
+        return;
+      }
       timerRef.current = setTimeout(() => {
         void saveNow(true);
       }, DEBOUNCE_MS);
@@ -616,6 +649,23 @@ export default function OS2ThemeEditor({
       }
     };
   }, [isHydrated, saveNow]);
+
+  // Protect against accidental browser navigation with unsaved edits
+  useEffect(() => {
+    if (
+      autosaveStatus !== "unsaved" &&
+      autosaveStatus !== "saving" &&
+      autosaveStatus !== "error"
+    ) {
+      return;
+    }
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [autosaveStatus]);
 
   const prevAutosaveStatusRef = useRef(autosaveStatus);
   useEffect(() => {
@@ -787,8 +837,33 @@ export default function OS2ThemeEditor({
   }, [zoom, calculatedZoom]);
 
   const handleManualSave = useCallback(() => {
+    if (isPublishedProLockedRef.current) {
+      setUpgradeModalOpen(true);
+      return;
+    }
+    if (inFlightSaveRef.current && !hasPendingChangeRef.current) return;
     void flushAutosave(false);
   }, [flushAutosave]);
+
+  const handleExitClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      const hasDirtyState =
+        hasPendingChangeRef.current ||
+        Boolean(inFlightSaveRef.current) ||
+        Boolean(timerRef.current) ||
+        autosaveStatus === "unsaved" ||
+        autosaveStatus === "saving" ||
+        autosaveStatus === "error";
+      if (hasDirtyState) {
+        e.preventDefault();
+        setExitConfirmOpen(true);
+      }
+    },
+    [autosaveStatus],
+  );
 
   useBuilderShortcuts({
     onUndo: () => {
@@ -879,6 +954,7 @@ export default function OS2ThemeEditor({
   };
 
   const handleConfirmPublish = async () => {
+    if (publishing) return;
     setPublishing(true);
     try {
       const saved = await flushAutosave(true);
@@ -929,6 +1005,7 @@ export default function OS2ThemeEditor({
   };
 
   const handleConfirmReset = async () => {
+    if (resetting) return;
     setResetting(true);
     try {
       await flushIfPending();
@@ -985,6 +1062,7 @@ export default function OS2ThemeEditor({
 
   const handleCreateCustomPage = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingPage) return;
     setCreatingPage(true);
     try {
       await flushIfPending();
@@ -993,6 +1071,11 @@ export default function OS2ThemeEditor({
         slug: newPageSlug,
       });
       if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setCustomPageModalOpen(false);
+          setUpgradeModalOpen(true);
+          return;
+        }
         showToast("Could not create page", res.message, "error");
         return;
       }
@@ -1023,41 +1106,61 @@ export default function OS2ThemeEditor({
     pageKey: string,
     nextPublished: boolean,
   ) => {
-    await flushIfPending();
-    const res = await updateCustomThemePageAction(storeThemeId, pageKey, {
-      isPublished: nextPublished,
-    });
-    if (!res.success) {
-      showToast("Update failed", res.message, "error");
-      return;
-    }
-    suppressNextChangeRef.current = true;
+    if (busyPageActionRef.current) return;
+    busyPageActionRef.current = `toggle:${pageKey}`;
     try {
-      updateOS2CustomPageMeta(pageKey, { isPublished: nextPublished });
+      await flushIfPending();
+      const res = await updateCustomThemePageAction(storeThemeId, pageKey, {
+        isPublished: nextPublished,
+      });
+      if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setUpgradeModalOpen(true);
+          return;
+        }
+        showToast("Update failed", res.message, "error");
+        return;
+      }
+      suppressNextChangeRef.current = true;
+      try {
+        updateOS2CustomPageMeta(pageKey, { isPublished: nextPublished });
+      } finally {
+        suppressNextChangeRef.current = false;
+      }
+      showToast(
+        nextPublished ? "Page published" : "Page set to draft",
+        undefined,
+        "success",
+      );
     } finally {
-      suppressNextChangeRef.current = false;
+      busyPageActionRef.current = null;
     }
-    showToast(
-      nextPublished ? "Page published" : "Page set to draft",
-      undefined,
-      "success",
-    );
   };
 
   const handleDeleteCustomPage = async (pageKey: string) => {
-    await flushIfPending();
-    const res = await deleteCustomThemePageAction(storeThemeId, pageKey);
-    if (!res.success) {
-      showToast("Delete failed", res.message, "error");
-      return;
-    }
-    suppressNextChangeRef.current = true;
+    if (busyPageActionRef.current) return;
+    busyPageActionRef.current = `delete:${pageKey}`;
     try {
-      removeOS2CustomPage(pageKey);
+      await flushIfPending();
+      const res = await deleteCustomThemePageAction(storeThemeId, pageKey);
+      if (!res.success) {
+        if ("requiresUpgrade" in res && res.requiresUpgrade) {
+          setUpgradeModalOpen(true);
+          return;
+        }
+        showToast("Delete failed", res.message, "error");
+        return;
+      }
+      suppressNextChangeRef.current = true;
+      try {
+        removeOS2CustomPage(pageKey);
+      } finally {
+        suppressNextChangeRef.current = false;
+      }
+      showToast("Page deleted", undefined, "success");
     } finally {
-      suppressNextChangeRef.current = false;
+      busyPageActionRef.current = null;
     }
-    showToast("Page deleted", undefined, "success");
   };
 
   // Ordered Pages & Route Metadata
@@ -1144,10 +1247,37 @@ export default function OS2ThemeEditor({
     return { kind: "none" };
   }, [activePageKey, activePageIsCustom, activePageTitle, catalog]);
 
-  const mergedSettingsData: Record<string, unknown> = {
-    ...os2SettingsData,
-    ...globalBrand,
-  };
+  const mergedSettingsData: Record<string, unknown> = useMemo(
+    () => ({
+      ...os2SettingsData,
+      ...globalBrand,
+    }),
+    [os2SettingsData, globalBrand],
+  );
+
+  const { cssVars: storefrontCssVars, resolved: resolvedTokens } = useMemo(
+    () =>
+      buildStorefrontThemeTokens({
+        settingsData: mergedSettingsData,
+        brandDefaults: manifest.brandDefaults,
+        storeLogo: typeof storeData.logo === "string" ? storeData.logo : null,
+      }),
+    [mergedSettingsData, manifest.brandDefaults, storeData.logo],
+  );
+
+  const checkoutCssVars = useMemo(
+    () =>
+      buildCheckoutThemeTokens({
+        primaryColor: resolvedTokens.primaryColor,
+        accentColor: resolvedTokens.secondaryColor,
+        borderRadius: resolvedTokens.borderRadiusKey,
+      }),
+    [
+      resolvedTokens.primaryColor,
+      resolvedTokens.secondaryColor,
+      resolvedTokens.borderRadiusKey,
+    ],
+  );
 
   const extraFlatFonts = Object.values(fontFamily).filter(
     (f): f is string => typeof f === "string" && f.length > 0,
@@ -1437,17 +1567,15 @@ export default function OS2ThemeEditor({
       )}
 
       {/* ── STUDIO TOP BAR ── */}
-      <header className="flex-none h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border-strong)] flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3.5 z-40">
+      <header className="flex-none min-h-[52px] sm:h-12 bg-[var(--dash-surface)] border-b border-[var(--dash-border-strong)] flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3.5 z-40">
         {/* Left: Exit + Page Context + Theme Status */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink">
           <Link
             href="/dashboard/store-settings/store-appearance/templates"
             title="Back to templates"
             aria-label="Back to templates"
-            onClick={() => {
-              void flushIfPending();
-            }}
-            className="relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 sm:after:inset-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] sm:border-[var(--dash-surface)] bg-[var(--dash-surface-subtle)] sm:bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+            onClick={handleExitClick}
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-auto sm:h-8 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] sm:border-[var(--dash-surface)] bg-[var(--dash-surface-subtle)] sm:bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
             <ArrowLeftIcon className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Exit</span>
@@ -1464,12 +1592,17 @@ export default function OS2ThemeEditor({
                 setIsZoomMenuOpen(false);
                 setIsOverflowMenuOpen(false);
               }}
-              className="h-8 max-w-full px-2 sm:px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 max-w-full px-2.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-[11.5px] font-medium text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150"
             >
               <span
-                title={AUTOSAVE_COPY[autosaveStatus]}
-                className={`xl:hidden w-1.5 h-1.5 rounded-full shrink-0 ${
-                  autosaveStatus === "saving" || autosaveStatus === "unsaved"
+                title={
+                  isPublishedProLocked && autosaveStatus === "unsaved"
+                    ? "Upgrade to save"
+                    : AUTOSAVE_COPY[autosaveStatus]
+                }
+                className={`sm:hidden w-1.5 h-1.5 rounded-full shrink-0 ${
+                  !isPublishedProLocked &&
+                  (autosaveStatus === "saving" || autosaveStatus === "unsaved")
                     ? "animate-pulse"
                     : ""
                 }`}
@@ -1590,14 +1723,14 @@ export default function OS2ThemeEditor({
           {/* Zoom Controls (Visible on mobile & desktop) */}
           <div
             ref={zoomMenuRef}
-            className="flex items-center h-8 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] px-0.5 sm:px-1 relative"
+            className="flex items-center min-h-[44px] sm:min-h-0 sm:h-8 rounded-full bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] px-0.5 sm:px-1 relative"
           >
             <button
               type="button"
               onClick={handleZoomOut}
               title="Zoom out"
               aria-label="Zoom out"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
+              className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
             >
               <MinusIcon className="w-3 h-3" />
             </button>
@@ -1609,7 +1742,7 @@ export default function OS2ThemeEditor({
                 setIsOverflowMenuOpen(false);
               }}
               aria-label="Choose zoom level"
-              className="px-1 sm:px-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums text-[var(--dash-ink)] whitespace-nowrap cursor-pointer"
+              className="min-h-[36px] sm:min-h-0 px-1 sm:px-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums text-[var(--dash-ink)] whitespace-nowrap cursor-pointer"
             >
               <span className="sm:hidden">
                 {zoom === "fit" ? `Fit ${calculatedZoom}%` : `${zoom}%`}
@@ -1623,7 +1756,7 @@ export default function OS2ThemeEditor({
               onClick={handleZoomIn}
               title="Zoom in"
               aria-label="Zoom in"
-              className="w-6 h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
+              className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
             >
               <PlusIcon className="w-3 h-3" />
             </button>
@@ -1752,14 +1885,22 @@ export default function OS2ThemeEditor({
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
+            disabled={autosaveStatus === "saving"}
             onClick={handleManualSave}
-            title="Click to save draft now (Cmd/Ctrl + S)"
-            className="hidden xl:inline-flex items-center h-8 px-2 rounded-full hover:bg-[var(--dash-surface-subtle)] transition-colors cursor-pointer"
+            title={
+              isPublishedProLocked
+                ? "Upgrade to save changes to this Pro theme"
+                : "Click to save draft now (Cmd/Ctrl + S)"
+            }
+            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] transition-colors cursor-pointer disabled:opacity-60"
           >
-            <AutosaveIndicator status={autosaveStatus} />
+            <AutosaveIndicator
+              status={autosaveStatus}
+              isLocked={isPublishedProLocked}
+            />
           </button>
 
-          <div className="hidden xl:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
+          <div className="hidden sm:block h-4 w-px bg-[var(--dash-border-strong)] shrink-0" />
 
           <button
             type="button"
@@ -1818,7 +1959,7 @@ export default function OS2ThemeEditor({
             type="button"
             disabled={publishing}
             onClick={handlePublishClick}
-            className="h-8 px-2.5 sm:px-3.5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-3.5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white inline-flex items-center gap-1.5 shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
           >
             {publishing ? (
               <Loader2Icon
@@ -1844,7 +1985,7 @@ export default function OS2ThemeEditor({
             </span>
           </button>
 
-          {/* Mobile Overflow Menu Trigger (Undo/Redo, Preview, Pages, Grid/Snap, Reset) */}
+          {/* Mobile Overflow Menu Trigger (Viewport, Undo/Redo, Preview, Pages, Grid/Snap, Reset) */}
           <div ref={overflowMenuRef} className="md:hidden relative shrink-0">
             <button
               type="button"
@@ -1855,7 +1996,7 @@ export default function OS2ThemeEditor({
               }}
               aria-label="More studio actions"
               aria-expanded={isOverflowMenuOpen}
-              className={`relative after:content-[''] after:absolute after:-inset-1 w-8 h-8 rounded-full border inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+              className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full border inline-flex items-center justify-center active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
                 isOverflowMenuOpen
                   ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
                   : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] border-[var(--dash-border-strong)]"
@@ -1867,17 +2008,49 @@ export default function OS2ThemeEditor({
             {isOverflowMenuOpen && (
               <div className="absolute right-0 top-full mt-1.5 w-64 max-w-[calc(100vw-16px)] p-2.5 rounded-[14px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-50 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--dash-border)]">
-                  <AutosaveIndicator status={autosaveStatus} />
+                  <AutosaveIndicator
+                    status={autosaveStatus}
+                    isLocked={isPublishedProLocked}
+                  />
                   <button
                     type="button"
+                    disabled={autosaveStatus === "saving"}
                     onClick={() => {
                       handleManualSave();
                       setIsOverflowMenuOpen(false);
                     }}
-                    className="h-7 px-2.5 rounded-[7px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+                    className="min-h-[36px] px-2.5 rounded-[7px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-55"
                   >
                     <SaveIcon className="w-3 h-3" />
-                    <span>Save draft</span>
+                    <span>{isPublishedProLocked ? "Upgrade" : "Save draft"}</span>
+                  </button>
+                </div>
+
+                {/* Viewport Preview Toggle on Mobile */}
+                <div className="grid grid-cols-2 gap-0.5 p-0.5 rounded-[9px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                  <button
+                    type="button"
+                    onClick={() => handleDeviceChange("desktop")}
+                    className={`min-h-[36px] rounded-[7px] text-[11px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      device === "desktop"
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-secondary)]"
+                    }`}
+                  >
+                    <MonitorIcon className="w-3.5 h-3.5" />
+                    <span>Desktop</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeviceChange("mobile")}
+                    className={`min-h-[36px] rounded-[7px] text-[11px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      device === "mobile"
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-secondary)]"
+                    }`}
+                  >
+                    <SmartphoneIcon className="w-3.5 h-3.5" />
+                    <span>Mobile</span>
                   </button>
                 </div>
 
@@ -2002,6 +2175,38 @@ export default function OS2ThemeEditor({
           </div>
         </div>
       </header>
+
+      {isPublishedProLocked && (
+        <div
+          role="status"
+          className="flex-none bg-[var(--dash-surface)] border-b border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-brand)] px-3 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 z-30"
+        >
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            <AlertTriangleIcon className="w-4 h-4 text-[var(--dash-brand)] shrink-0 mt-0.5 sm:mt-0" />
+            <p className="text-[11.5px] sm:text-[12px] text-[var(--dash-ink-secondary)] leading-snug">
+              <strong className="font-semibold text-[var(--dash-ink)]">
+                Pro plan inactive:
+              </strong>{" "}
+              Live shoppers see Default Template while your saved Pro theme stays safe. Upgrade to save &amp; republish, or switch to a Free theme.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/dashboard/store-settings/store-appearance/templates"
+              onClick={handleExitClick}
+              className="min-h-[36px] sm:min-h-0 sm:h-7 px-3 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[11px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-center whitespace-nowrap"
+            >
+              Switch theme
+            </Link>
+            <Link
+              href="/dashboard/subscription"
+              className="min-h-[36px] sm:min-h-0 sm:h-7 px-3 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[11px] font-semibold inline-flex items-center justify-center whitespace-nowrap"
+            >
+              Upgrade plan
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* ── MAIN WORKBENCH ── */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
@@ -2153,36 +2358,17 @@ export default function OS2ThemeEditor({
                       setIsEditingText(false);
                     }
                   }}
-                  className={`relative origin-top-left bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] @container ${
-                    manifest.id === "default-template" ? "template-light" : ""
-                  }`}
+                  className="template-light relative origin-top-left overflow-x-clip bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased @container"
                   style={
                     {
+                      ...storefrontCssVars,
+                      ...checkoutCssVars,
                       width: `${logicalCanvasWidth}px`,
                       minHeight: `${baseHeight}px`,
                       transform: `scale(${totalVisualScale})`,
                       "--canvas-scale": String(totalVisualScale),
-                      "--brand-primary": globalBrand.primaryColor,
-                      "--brand-secondary": globalBrand.secondaryColor,
-                      "--brand-bg": globalBrand.backgroundColor,
-                      "--brand-text": globalBrand.textColor,
-                      "--brand-radius": resolveBorderRadius(
-                        globalBrand.borderRadius,
-                      ),
-                      "--primary-color": globalBrand.primaryColor,
-                      "--color-brand-primary": globalBrand.primaryColor,
-                      "--color-brand-secondary": globalBrand.secondaryColor,
-                      "--color-bg-primary": globalBrand.backgroundColor,
-                      "--color-text-primary": globalBrand.textColor,
-                      "--font-heading": globalBrand.headingFont,
-                      "--font-body": globalBrand.bodyFont,
-                      "--radius-storefront": resolveBorderRadius(
-                        globalBrand.borderRadius,
-                      ),
-                      "--navbar-height": resolveNavbarHeight(
-                        globalBrand.navbarHeight,
-                      ),
-                      fontFamily: globalBrand.bodyFont,
+                      "--preview-banner-height": "0px",
+                      fontFamily: resolvedTokens.bodyFont,
                     } as React.CSSProperties
                   }
                 >
@@ -2203,6 +2389,7 @@ export default function OS2ThemeEditor({
                       <OS2ThemeRenderer
                         bundle={bundle}
                         manifest={manifest}
+                        templateId={manifest.id}
                         storeData={storeData}
                         catalog={catalog}
                         storeSlug={storeSlug}
@@ -2647,14 +2834,14 @@ export default function OS2ThemeEditor({
               <button
                 type="button"
                 onClick={() => setCustomPageModalOpen(false)}
-                className="h-9 px-4 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12px] font-medium text-[var(--dash-ink)] cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12px] font-medium text-[var(--dash-ink)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creatingPage}
-                className="h-9 px-4 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 {creatingPage ? "Creating…" : "Create Page"}
               </button>
@@ -2695,6 +2882,69 @@ export default function OS2ThemeEditor({
         icon={<RefreshCwIcon className="w-5 h-5" />}
       />
 
+      {/* Unsaved Changes Navigation Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={exitConfirmOpen}
+        onClose={() => {
+          if (!exitingWithSave) setExitConfirmOpen(false);
+        }}
+        onConfirm={async () => {
+          if (isPublishedProLocked) {
+            if (timerRef.current) {
+              clearTimeout(timerRef.current);
+              timerRef.current = null;
+            }
+            hasPendingChangeRef.current = false;
+            setAutosaveStatus("idle");
+            setExitConfirmOpen(false);
+            router.push("/dashboard/store-settings/store-appearance/templates");
+            return;
+          }
+          setExitingWithSave(true);
+          const saved = await flushAutosave(false);
+          setExitingWithSave(false);
+          if (saved) {
+            setExitConfirmOpen(false);
+            router.push("/dashboard/store-settings/store-appearance/templates");
+          }
+        }}
+        title="Leave with unsaved changes?"
+        description={
+          isPublishedProLocked
+            ? "Your Pro plan is inactive, so changes to this published Pro theme cannot be saved until you upgrade. Discard your edits and return to Themes?"
+            : "You have unsaved section edits in your draft. Save before leaving so nothing is lost."
+        }
+        confirmText={isPublishedProLocked ? "Discard & exit" : "Save & exit"}
+        cancelText="Keep editing"
+        confirmVariant={isPublishedProLocked ? "danger" : "brand"}
+        isLoading={exitingWithSave}
+        icon={<AlertTriangleIcon className="w-5 h-5" />}
+      >
+        {!isPublishedProLocked && (
+          <div className="mt-3">
+            <button
+              type="button"
+              disabled={exitingWithSave}
+              onClick={() => {
+                if (timerRef.current) {
+                  clearTimeout(timerRef.current);
+                  timerRef.current = null;
+                }
+                hasPendingChangeRef.current = false;
+                setAutosaveStatus("idle");
+                setExitConfirmOpen(false);
+                router.push(
+                  "/dashboard/store-settings/store-appearance/templates",
+                );
+              }}
+              className="text-[12px] font-medium text-[var(--dash-danger)] hover:underline cursor-pointer disabled:opacity-50"
+            >
+              Discard changes &amp; leave anyway
+            </button>
+          </div>
+        )}
+      </ConfirmationModal>
+
       {/* Pro Upgrade Required Modal */}
       {upgradeModalOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
@@ -2715,26 +2965,29 @@ export default function OS2ThemeEditor({
             <div className="space-y-1.5">
               <p className="dash-overline">Pro Theme</p>
               <h3 className="text-[16px] font-semibold text-[var(--dash-ink)]">
-                Upgrade to publish {themeName}
+                {isPublishedProLocked
+                  ? `Upgrade to edit & republish ${themeName}`
+                  : `Upgrade to publish ${themeName}`}
               </h3>
               <p className="text-[12.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
-                Your draft customizations are safely saved and previewable.
-                Upgrade to a Grow or Pro plan to publish this Pro theme live.
+                {isPublishedProLocked
+                  ? "Your Grow or Pro plan expired. Live shoppers currently see Default Template while your Pro theme customizations stay preserved. Upgrade to resume saving and publishing."
+                  : "Your draft customizations are safely saved and previewable. Upgrade to a Grow or Pro plan to publish this Pro theme live."}
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
               <Link
                 href="/dashboard/subscription"
-                className="h-10 px-5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12.5px] font-semibold inline-flex items-center justify-center"
+                className="min-h-[44px] sm:min-h-0 sm:h-10 px-5 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12.5px] font-semibold inline-flex items-center justify-center"
               >
                 View Plans &amp; Upgrade
               </Link>
               <button
                 type="button"
                 onClick={() => setUpgradeModalOpen(false)}
-                className="h-10 px-5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12.5px] font-medium text-[var(--dash-ink)] cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 sm:h-10 px-5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[12.5px] font-medium text-[var(--dash-ink)] cursor-pointer"
               >
-                Keep Editing Draft
+                {isPublishedProLocked ? "Close" : "Keep Editing Draft"}
               </button>
             </div>
           </div>

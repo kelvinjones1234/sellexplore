@@ -13,9 +13,12 @@ import {
 } from "@/src/storefront-core/os2/editable-primitives";
 import type { OS2Scope, OS2SectionRenderProps } from "@/src/templates/os2.types";
 
-export function AnnouncementBarSection({ settings }: OS2SectionRenderProps) {
+export function AnnouncementBarSection({
+  settings,
+  storeSlug,
+}: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
-  const resolveHref = useStorefrontHref();
+  const resolveHref = useStorefrontHref(storeSlug);
   const text =
     typeof settings.text === "string" && settings.text.trim()
       ? settings.text
@@ -27,21 +30,21 @@ export function AnnouncementBarSection({ settings }: OS2SectionRenderProps) {
   const backgroundColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
-      : "#0F0E0D";
+      : "var(--brand-text, #0F0E0D)";
   const textColor =
     typeof settings.textColor === "string" && settings.textColor
       ? settings.textColor
-      : "#FFFFFF";
+      : "var(--brand-bg, #FFFFFF)";
 
   const content = (
-    <span className="text-[11px] sm:text-xs font-medium tracking-[-0.01em] truncate">
+    <span className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate">
       {text}
     </span>
   );
 
   return (
     <div
-      className="w-full py-2 px-4 text-center flex items-center justify-center"
+      className="w-full min-w-0 overflow-hidden py-2 px-4 text-center flex items-center justify-center"
       style={{ backgroundColor, color: textColor }}
     >
       {linkHref ? (
@@ -242,14 +245,14 @@ export function HeaderNavbarSection({
 
   const navAlignClass =
     navAlignment === "left"
-      ? "flex-1 justify-start pl-4 lg:pl-8"
+      ? "flex-1 justify-start pl-4 @lg:pl-8"
       : navAlignment === "right"
-        ? "flex-1 justify-end pr-4 lg:pr-8"
+        ? "flex-1 justify-end pr-4 @lg:pr-8"
         : "justify-center";
 
   return (
     <header
-      className={`${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-black/10`}
+      className={`${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]`}
       style={{
         backgroundColor,
         color: textColor,
@@ -257,18 +260,18 @@ export function HeaderNavbarSection({
       }}
     >
       <div
-        className="mx-auto px-3 sm:px-6 flex items-center justify-between gap-4"
+        className="mx-auto px-3 @sm:px-6 flex items-center justify-between gap-2 @sm:gap-4 min-w-0"
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           minHeight: "var(--navbar-height, 64px)",
         }}
       >
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+        <div className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1 @md:flex-initial">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            className="md:hidden w-10 h-10 -ml-1.5 rounded-full inline-flex items-center justify-center hover:bg-black/5 active:scale-[0.96] transition-transform"
+            className="@md:hidden min-w-[44px] min-h-[44px] -ml-1.5 rounded-full inline-flex items-center justify-center hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-transform shrink-0"
           >
             {mobileMenuOpen ? (
               <XIcon className="w-5 h-5" strokeWidth={1.6} />
@@ -288,13 +291,13 @@ export function HeaderNavbarSection({
               }
               setMobileMenuOpen(false);
             }}
-            className="flex items-center gap-2.5 min-w-0"
+            className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1 @md:flex-initial"
           >
             {showLogo && logoUrl ? (
               <img
                 src={logoUrl}
                 alt={brandLabel}
-                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-black/10"
+                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
                 style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
               />
             ) : null}
@@ -310,14 +313,14 @@ export function HeaderNavbarSection({
                 scope={scope}
                 sectionId={sectionId}
                 settingKey="brandText"
-                className="text-base sm:text-lg font-semibold tracking-[-0.03em] truncate"
+                className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate block min-w-0"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               />
             ) : null}
           </Link>
         </div>
 
-        <nav className={`hidden md:flex items-center gap-6 ${navAlignClass}`}>
+        <nav className={`hidden @md:flex items-center gap-6 ${navAlignClass}`}>
           {navItems.map((item, idx) =>
             isDesignMode ? (
               <AtelierEditableNavLink
@@ -333,7 +336,7 @@ export function HeaderNavbarSection({
                 key={`${item.label}-${item.href}-${idx}`}
                 href={resolveHref(item.href)}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className="text-sm font-medium opacity-80 hover:opacity-100 transition-opacity"
+                className="text-sm font-medium opacity-80 hover:opacity-100 transition-opacity whitespace-nowrap"
               >
                 {item.label}
               </Link>
@@ -351,7 +354,7 @@ export function HeaderNavbarSection({
               labelSettingKey="ctaLabel"
               defaultIconName={ctaIconName}
               defaultIconSize={14}
-              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold border border-current/20 hover:bg-black/5 active:scale-[0.96] transition-transform duration-150"
+              className="hidden @sm:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold border border-[var(--brand-border-strong,#d1d5db)] hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-transform duration-150"
               style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
             />
           ) : null}
@@ -365,7 +368,7 @@ export function HeaderNavbarSection({
                 }
               }}
               aria-label="Open cart"
-              className="inline-flex items-center gap-2 h-10 px-3.5 text-xs font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] @sm:min-h-0 @sm:h-10 px-3.5 text-xs font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
               style={{
                 backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                 color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
@@ -390,7 +393,7 @@ export function HeaderNavbarSection({
 
       {mobileMenuOpen && (
         <div
-          className="md:hidden border-t border-black/10 px-3 py-3 space-y-1"
+          className="@md:hidden border-t border-[var(--brand-border,#e5e7eb)] px-3 py-3 space-y-1"
           style={borderColor ? { borderColor } : undefined}
         >
           {navItems.map((item, idx) => (
@@ -398,7 +401,7 @@ export function HeaderNavbarSection({
               key={`mob-${item.label}-${item.href}-${idx}`}
               href={resolveHref(item.href)}
               onClick={(e) => handleNavClick(e, item.href)}
-              className="flex items-center h-11 px-3 rounded-xl text-sm font-medium hover:bg-black/5"
+              className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-medium hover:bg-[var(--brand-surface-hover,#f2f4f5)]"
             >
               {item.label}
             </Link>

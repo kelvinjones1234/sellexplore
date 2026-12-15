@@ -23,6 +23,7 @@ import {
   VALID_OVERLAY_HOVERS,
   VALID_OVERLAY_STYLES,
 } from "@/src/storefront-core/overlay-config";
+import { sanitizeStorefrontUrl } from "@/src/templates/os2-normalizer";
 
 export interface ValidationResult<T> {
   ok: boolean;
@@ -82,26 +83,7 @@ const MAX_OS2_SECTIONS = 30;
 const MAX_OS2_BLOCKS = 24;
 
 export function sanitizeUrl(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (
-    trimmed.startsWith("/") ||
-    trimmed.startsWith("#") ||
-    trimmed.startsWith("mailto:") ||
-    trimmed.startsWith("tel:")
-  ) {
-    return trimmed.slice(0, 1000);
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return trimmed.slice(0, 1000);
-    }
-  } catch {
-    // Reject malformed / dangerous schemes (javascript:, vbscript:, data:, etc.)
-  }
-  return "";
+  return sanitizeStorefrontUrl(value, "");
 }
 
 const VALID_ALIGNMENTS = new Set(["start", "left", "center", "right", "end"]);
@@ -642,12 +624,20 @@ function validateOS2Container(
       continue;
     }
 
+    if (!Object.prototype.hasOwnProperty.call(rawSections, rawId)) {
+      continue;
+    }
     const rawSection = rawSections[rawId];
     if (!isPlainObject(rawSection) || typeof rawSection.type !== "string") {
       continue;
     }
 
-    const sectionSchema = manifest.os2Sections[rawSection.type];
+    const sectionSchema = Object.prototype.hasOwnProperty.call(
+      manifest.os2Sections,
+      rawSection.type,
+    )
+      ? manifest.os2Sections[rawSection.type]
+      : undefined;
     if (!sectionSchema) continue;
 
     if (scope === "header" || scope === "footer") {
@@ -692,6 +682,9 @@ function validateOS2Container(
           !rawBlockId.trim() ||
           seenBlockIds.has(rawBlockId)
         ) {
+          continue;
+        }
+        if (!Object.prototype.hasOwnProperty.call(rawBlocks, rawBlockId)) {
           continue;
         }
         const rawBlock = rawBlocks[rawBlockId];

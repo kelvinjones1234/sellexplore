@@ -14,6 +14,7 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { sanitizeStorefrontUrl } from "@/src/templates/os2-normalizer";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 const DEFAULT_LINKS = [
@@ -41,7 +42,7 @@ export function FooterSection({
   const borderColor =
     typeof settings.borderColor === "string" && settings.borderColor
       ? settings.borderColor
-      : "#e5e7eb";
+      : "var(--brand-border, #e5e7eb)";
   const showContact = settings.showContact !== false;
   const showSocials = settings.showSocials !== false;
   const customCopyright =
@@ -123,13 +124,13 @@ export function FooterSection({
       <div className="max-w-[1200px] mx-auto">
         <div className="grid grid-cols-1 @md:grid-cols-2 @lg:grid-cols-4 gap-8 mb-12">
           {/* Column 1: Brand Info */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 min-w-0">
             <OS2CanvasText
               id={brandId}
               canvas={canvas}
               as="h3"
               defaultText={brandName}
-              className="text-xl font-semibold text-[var(--brand-text,#1f2937)] block"
+              className="text-xl font-semibold text-[var(--brand-text,#1f2937)] block break-words"
               style={{
                 color: "var(--brand-text, #1f2937)",
                 fontFamily: "var(--font-heading, inherit)",
@@ -144,7 +145,7 @@ export function FooterSection({
               canvas={canvas}
               as="p"
               defaultText={description}
-              className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed block"
+              className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed block break-words"
               style={{
                 color: "var(--color-text-secondary, #4b5563)",
                 fontFamily: "var(--font-body, inherit)",
@@ -157,7 +158,7 @@ export function FooterSection({
           </div>
 
           {/* Column 2: Quick Links */}
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 min-w-0">
             <OS2CanvasText
               id={navHeadingId}
               canvas={canvas}
@@ -176,14 +177,14 @@ export function FooterSection({
             <ul className="flex flex-col gap-2 text-sm text-[var(--color-text-secondary,#4b5563)]">
               {navItems.map((item, idx) =>
                 isDesignMode ? (
-                  <li key={`${item.href}-${idx}`} className="cursor-default select-none">
+                  <li key={`${item.href}-${idx}`} className="cursor-default select-none break-words">
                     {item.label}
                   </li>
                 ) : (
                   <li key={`${item.href}-${idx}`}>
                     <Link
                       href={resolveStoreHref(item.href)}
-                      className="hover:text-[var(--footer-accent)] transition-colors"
+                      className="hover:text-[var(--footer-accent)] transition-colors break-words"
                     >
                       {item.label}
                     </Link>
@@ -195,7 +196,7 @@ export function FooterSection({
 
           {/* Column 3: Contact Details */}
           {showContact && (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 min-w-0">
               <OS2CanvasText
                 id={contactHeadingId}
                 canvas={canvas}
@@ -218,7 +219,7 @@ export function FooterSection({
                     return null;
                   }
                   return (
-                    <li key={item.textId} className="flex items-center gap-2">
+                    <li key={item.textId} className="flex items-center gap-2 min-w-0">
                       <OS2CanvasIcon
                         id={item.iconId}
                         canvas={canvas}
@@ -236,7 +237,7 @@ export function FooterSection({
                         defaultText={item.defaultText}
                         display="block"
                         wrapperClassName="min-w-0 flex-1"
-                        className="text-sm text-[var(--color-text-secondary,#4b5563)] block min-w-0 flex-1"
+                        className="text-sm text-[var(--color-text-secondary,#4b5563)] block min-w-0 flex-1 break-words"
                         style={{
                           color: "var(--color-text-secondary, #4b5563)",
                           fontFamily: "var(--font-body, inherit)",
@@ -265,7 +266,7 @@ export function FooterSection({
             as="p"
             defaultText={defaultCopyright}
             display="inline-block"
-            className="text-xs text-[var(--color-text-muted,#9ca3af)] block"
+            className="text-xs text-[var(--color-text-muted,#9ca3af)] block break-words max-w-full"
             style={{
               color: "var(--color-text-muted, #9ca3af)",
               fontFamily: "var(--font-body, inherit)",
@@ -304,11 +305,12 @@ export function FooterSection({
                     Icon: LinkedinIcon,
                     label: "LinkedIn",
                   },
-                ].map(({ key, href, Icon, label }) =>
-                  href ? (
+                ].map(({ key, href, Icon, label }) => {
+                  const safeHref = sanitizeStorefrontUrl(href, "");
+                  return safeHref ? (
                     <a
                       key={key}
-                      href={href}
+                      href={safeHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={label}
@@ -321,8 +323,8 @@ export function FooterSection({
                       key={key}
                       className="hover:text-[var(--footer-accent)] transition-colors w-[18px] h-[18px]"
                     />
-                  ),
-                )
+                  );
+                })
               )}
             </div>
           )}

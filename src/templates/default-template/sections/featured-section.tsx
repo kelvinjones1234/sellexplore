@@ -52,7 +52,9 @@ function CanvasSelect({
     <div ref={wrapperRef} className="relative">
       <div
         className={`relative border rounded-2xl transition-colors ${
-          isFocused || open ? "border-[var(--color-brand-primary)]" : "border-[#d1d5db]"
+          isFocused || open
+            ? "border-[var(--color-brand-primary)]"
+            : "border-[var(--brand-border-strong,#d1d5db)]"
         }`}
       >
         <button
@@ -60,7 +62,7 @@ function CanvasSelect({
           onClick={() => setOpen((prev) => !prev)}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          className="block w-full h-[3rem] pt-6 pl-4 pr-10 pb-2 bg-[var(--brand-bg,#ffffff)] rounded-2xl text-left text-sm"
+          className="block w-full h-[3rem] pt-6 pl-4 pr-10 pb-2 bg-[var(--brand-surface,#ffffff)] rounded-2xl text-left text-sm"
         >
           {selected ? (
             <span className="text-[var(--brand-text,#1f2937)]">{selected.label}</span>
@@ -71,7 +73,7 @@ function CanvasSelect({
           className={`absolute left-4 transition-[top,font-size,color] duration-200 pointer-events-none ${
             isFocused || selected || open
               ? "text-xs top-1 text-[var(--color-brand-primary)]"
-              : "text-sm top-1/2 -translate-y-1/2 text-[#6b7280]"
+              : "text-sm top-1/2 -translate-y-1/2 text-[var(--brand-text-muted,#6b7280)]"
           }`}
         >
           {placeholder}
@@ -79,14 +81,14 @@ function CanvasSelect({
 
         <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
           <ChevronDownIcon
-            className={`w-5 h-5 text-[#6b7280] transition-transform ${
+            className={`w-5 h-5 text-[var(--brand-text-muted,#6b7280)] transition-transform ${
               open ? "rotate-180" : ""
             }`}
           />
         </div>
 
         {open && (
-          <ul className="absolute z-20 mt-1 w-full bg-[var(--brand-bg,#ffffff)] border border-[#e5e7eb] rounded-xl shadow-lg max-h-48 overflow-y-auto">
+          <ul className="absolute z-20 mt-1 w-full bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] rounded-xl shadow-lg max-h-48 overflow-y-auto">
             {options.map((opt) => (
               <li key={String(opt.value)}>
                 <button
@@ -95,8 +97,10 @@ function CanvasSelect({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-4 py-2 text-sm text-[var(--brand-text,#1f2937)] hover:bg-[#f1f5f9] ${
-                    value === opt.value ? "bg-[#f8fafc] font-medium" : ""
+                  className={`w-full text-left px-4 py-2 text-sm text-[var(--brand-text,#1f2937)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] ${
+                    value === opt.value
+                      ? "bg-[var(--brand-surface-subtle,#f8fafc)] font-medium"
+                      : ""
                   }`}
                 >
                   {opt.label}
@@ -169,12 +173,15 @@ export function FeaturedProductsSection({
           backgroundColor: bgColor,
         }}
       >
-        <div className="text-center py-12 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
-          <div className="text-[#9ca3af] mb-3 flex justify-center">
-            <HeartIcon className="w-16 h-16 opacity-50" />
+        <div className="text-center py-12 px-4 bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-lg border border-[var(--brand-border,#e5e7eb)] space-y-1.5">
+          <div className="text-[var(--brand-text-muted,#9ca3af)] mb-3 flex justify-center">
+            <HeartIcon className="w-12 h-12 opacity-50" />
           </div>
-          <p className="text-[#4b5563] text-lg font-medium">
-            No featured products available
+          <p className="text-[var(--brand-text,#1f2937)] text-base font-semibold">
+            New products coming soon
+          </p>
+          <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs @sm:text-sm max-w-sm mx-auto">
+            Check back shortly — this store is stocking its catalog.
           </p>
         </div>
       </div>
@@ -224,16 +231,35 @@ export function FeaturedProductsSection({
           )}
         </div>
 
-        <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
-          {filteredProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              storeSlug={storeSlug}
-              isDesignMode={isDesignMode}
-            />
-          ))}
-        </div>
+        {filteredProducts.length === 0 ? (
+          <div className="py-10 px-4 text-center rounded-lg border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f8fbfd)] space-y-3">
+            <p className="text-sm font-medium text-[var(--brand-text-secondary,#4b5563)]">
+              No products in &ldquo;{String(selectedCategory)}&rdquo; yet.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("all")}
+              className="min-h-[44px] px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center cursor-pointer"
+              style={{
+                backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
+              }}
+            >
+              Show all
+            </button>
+          </div>
+        ) : (
+          <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
+            {filteredProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+                isDesignMode={isDesignMode}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {showHotDeals && resolvedHotDeals.length > 0 ? (
@@ -271,9 +297,9 @@ export function FeaturedProductsSection({
           className={`w-full max-w-[1200px] mx-auto px-4 pb-8`}
           style={{ fontFamily: "var(--font-body, inherit)" }}
         >
-          <div className="flex flex-col items-center justify-center py-8 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
-            <PackageOpenIcon className="w-10 h-10 text-[#9ca3af] mb-2" />
-            <p className="text-[#4b5563] text-xs font-medium">
+          <div className="flex flex-col items-center justify-center py-8 bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-lg border border-[var(--brand-border,#e5e7eb)]">
+            <PackageOpenIcon className="w-10 h-10 text-[var(--brand-text-muted,#9ca3af)] mb-2" />
+            <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs font-medium">
               No hot deals available right now.
             </p>
           </div>

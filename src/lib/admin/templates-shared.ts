@@ -57,6 +57,7 @@ export interface AdminTemplatesSummary {
   categoriesCount: number;
   storesUsingTemplates: number;
   unlinkedCount: number;
+  orphanedCount: number;
 }
 
 export interface AdminTemplatesPagination {

@@ -48,17 +48,17 @@ export function ImageWithTextSection({
       : "/about";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
-        className="mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 items-center border border-black/[0.08] p-4 sm:p-8"
+        className="mx-auto grid grid-cols-1 @md:grid-cols-2 gap-6 @sm:gap-10 items-center bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] p-4 @sm:p-8"
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           borderRadius: "var(--brand-radius, 1rem)",
         }}
       >
         <div
-          className={`aspect-[4/3] w-full overflow-hidden bg-black/5 outline outline-1 outline-black/10 ${
-            imageRight ? "md:order-2" : ""
+          className={`aspect-[4/3] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)] ${
+            imageRight ? "@md:order-2" : ""
           }`}
           style={{
             borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.8)",
@@ -73,7 +73,7 @@ export function ImageWithTextSection({
           ) : null}
         </div>
 
-        <div className={`space-y-3 sm:space-y-4 ${imageRight ? "md:order-1" : ""}`}>
+        <div className={`space-y-3 @sm:space-y-4 min-w-0 ${imageRight ? "@md:order-1" : ""}`}>
           {eyebrow ? (
             <OS2EditableText
               value={eyebrow}
@@ -82,7 +82,7 @@ export function ImageWithTextSection({
               scope={scope}
               sectionId={sectionId}
               settingKey="eyebrow"
-              className="text-[11px] font-semibold uppercase tracking-[0.14em]"
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] break-words"
               style={{ color: "var(--brand-secondary, #787574)" }}
             />
           ) : null}
@@ -93,7 +93,7 @@ export function ImageWithTextSection({
             scope={scope}
             sectionId={sectionId}
             settingKey="heading"
-            className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.15]"
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.15] break-words"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           />
           {body ? (
@@ -105,7 +105,7 @@ export function ImageWithTextSection({
               sectionId={sectionId}
               settingKey="body"
               multiline
-              className="text-sm sm:text-base opacity-75 leading-relaxed"
+              className="text-sm @sm:text-base opacity-75 leading-relaxed break-words"
             />
           ) : null}
           {ctaLabel ? (
@@ -116,7 +116,7 @@ export function ImageWithTextSection({
                 scope={scope}
                 sectionId={sectionId}
                 labelSettingKey="ctaLabel"
-                className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                 style={{
                   backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                   color: "var(--co-brand-fg, #ffffff)",
@@ -160,9 +160,9 @@ export function RichTextSection({
       : "/categories";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-8 sm:py-14">
+    <section className="w-full px-3 @sm:px-6 py-8 @sm:py-14">
       <div
-        className={`mx-auto max-w-3xl space-y-3 sm:space-y-4 ${
+        className={`mx-auto max-w-3xl min-w-0 space-y-3 @sm:space-y-4 ${
           centered ? "text-center mx-auto" : "text-left"
         }`}
       >
@@ -174,7 +174,7 @@ export function RichTextSection({
             scope={scope}
             sectionId={sectionId}
             settingKey="heading"
-            className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]"
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] break-words"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           />
         ) : null}
@@ -187,7 +187,7 @@ export function RichTextSection({
             sectionId={sectionId}
             settingKey="body"
             multiline
-            className="text-sm sm:text-base opacity-75 leading-relaxed whitespace-pre-line"
+            className="text-sm @sm:text-base opacity-75 leading-relaxed whitespace-pre-line break-words"
           />
         ) : null}
         {ctaLabel ? (
@@ -198,7 +198,7 @@ export function RichTextSection({
               scope={scope}
               sectionId={sectionId}
               labelSettingKey="ctaLabel"
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
               style={{
                 backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                 color: "var(--co-brand-fg, #ffffff)",
@@ -226,21 +226,21 @@ export function FaqAccordionSection({
     typeof settings.subtitle === "string" ? settings.subtitle : "";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
-      <div className="mx-auto max-w-3xl space-y-5">
-        <div className="space-y-1">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
+      <div className="mx-auto max-w-3xl space-y-5 min-w-0">
+        <div className="space-y-1 min-w-0">
           <h2
-            className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+            className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             {heading}
           </h2>
           {subtitle ? (
-            <p className="text-xs sm:text-sm opacity-65">{subtitle}</p>
+            <p className="text-xs @sm:text-sm opacity-65 break-words">{subtitle}</p>
           ) : null}
         </div>
 
-        <div className="divide-y divide-black/10 border-y border-black/10">
+        <div className="divide-y divide-[var(--brand-border,#e5e7eb)] border-y border-[var(--brand-border,#e5e7eb)]">
           {blockOrder.map((blockId, idx) => {
             const block = blocks[blockId];
             if (!block || block.disabled || block.type !== "question") return null;
@@ -272,9 +272,9 @@ export function FaqAccordionSection({
                   type="button"
                   onClick={() => setOpenId(isOpen ? null : blockId)}
                   aria-expanded={isOpen}
-                  className="w-full py-3.5 px-1 flex items-center justify-between gap-4 text-left cursor-pointer"
+                  className="w-full min-h-[44px] py-3.5 px-1 flex items-center justify-between gap-4 text-left cursor-pointer"
                 >
-                  <span className="text-sm sm:text-[15px] font-medium">
+                  <span className="text-sm @sm:text-[15px] font-medium min-w-0 break-words">
                     {q}
                   </span>
                   <ChevronDownIcon
@@ -284,7 +284,7 @@ export function FaqAccordionSection({
                   />
                 </button>
                 {isOpen && a ? (
-                  <p className="pb-4 px-1 text-xs sm:text-sm opacity-75 leading-relaxed">
+                  <p className="pb-4 px-1 text-xs @sm:text-sm opacity-75 leading-relaxed break-words">
                     {a}
                   </p>
                 ) : null}
@@ -310,9 +310,9 @@ export function TrustStripSection({
   if (activeBlocks.length === 0) return null;
 
   return (
-    <section className="w-full border-t border-black/10 px-3 sm:px-6 py-6 sm:py-8">
+    <section className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-6 @sm:py-8">
       <div
-        className="mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6"
+        className="mx-auto grid grid-cols-1 @sm:grid-cols-3 gap-4 @sm:gap-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         {activeBlocks.map(({ id, block }, idx) => (
@@ -326,7 +326,7 @@ export function TrustStripSection({
             index={idx}
             totalCount={activeBlocks.length}
             draggableBlock
-            className="p-3 sm:p-4 border border-black/[0.08]"
+            className="p-3 @sm:p-4 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] min-w-0"
             style={{
               borderRadius: "var(--brand-radius, 0.75rem)",
               ...resolveBlockStyleCss(block.style),
@@ -360,7 +360,7 @@ export function TrustStripSection({
               blockId={id}
               settingKey="title"
               blockStyle={block.style}
-              className="text-xs sm:text-sm font-semibold"
+              className="text-xs @sm:text-sm font-semibold break-words"
             />
             {typeof block.settings.caption === "string" &&
             block.settings.caption ? (
@@ -372,7 +372,7 @@ export function TrustStripSection({
                 sectionId={sectionId}
                 blockId={id}
                 settingKey="caption"
-                className="text-xs opacity-65 mt-0.5"
+                className="text-xs opacity-65 mt-0.5 break-words"
               />
             ) : null}
           </BlockFrame>
@@ -409,14 +409,14 @@ export function FooterColumnsSection({
         ];
 
   return (
-    <footer className="w-full border-t border-black/10 px-3 sm:px-6 py-10 sm:py-12">
+    <footer className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-10 @sm:py-12">
       <div
-        className="mx-auto grid grid-cols-1 md:grid-cols-3 gap-8"
+        className="mx-auto grid grid-cols-1 @md:grid-cols-3 gap-8"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <p
-            className="text-base font-semibold tracking-[-0.02em]"
+            className="text-base font-semibold tracking-[-0.02em] break-words"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             {storeName}
@@ -433,17 +433,17 @@ export function FooterColumnsSection({
             sectionId={sectionId}
             settingKey="tagline"
             multiline
-            className="text-xs sm:text-sm opacity-70 leading-relaxed max-w-xs"
+            className="text-xs @sm:text-sm opacity-70 leading-relaxed max-w-xs break-words"
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
             Explore
           </p>
-          <ul className="space-y-1.5">
-            {navItems.map((item) => (
-              <li key={`ftr-${item.label}-${item.href}`}>
+          <ul className="space-y-1">
+            {navItems.map((item, idx) => (
+              <li key={`ftr-${item.label}-${item.href}-${idx}`}>
                 <Link
                   href={resolveHref(item.href)}
                   onClick={(e) => {
@@ -452,7 +452,7 @@ export function FooterColumnsSection({
                       onNavigateInEditor?.(item.href);
                     }
                   }}
-                  className="text-xs sm:text-sm opacity-75 hover:opacity-100 transition-opacity"
+                  className="inline-flex items-center min-h-[36px] text-xs @sm:text-sm opacity-75 hover:opacity-100 transition-opacity break-words"
                 >
                   {item.label}
                 </Link>
@@ -462,14 +462,18 @@ export function FooterColumnsSection({
         </div>
 
         {showContact ? (
-          <div className="space-y-2 text-xs sm:text-sm opacity-75">
+          <div className="space-y-2 text-xs @sm:text-sm opacity-75 min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
               Contact
             </p>
-            {storeData.contactEmail ? <p>{storeData.contactEmail}</p> : null}
-            {storeData.phone ? <p>{storeData.phone}</p> : null}
+            {storeData.contactEmail ? (
+              <p className="break-all">{storeData.contactEmail}</p>
+            ) : null}
+            {storeData.phone ? (
+              <p className="break-words tabular-nums">{storeData.phone}</p>
+            ) : null}
             {typeof storeData.address === "string" && storeData.address ? (
-              <p>{storeData.address}</p>
+              <p className="break-words">{storeData.address}</p>
             ) : null}
           </div>
         ) : (
@@ -478,13 +482,13 @@ export function FooterColumnsSection({
       </div>
 
       <div
-        className="mx-auto mt-8 pt-6 border-t border-black/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] opacity-55"
+        className="mx-auto mt-8 pt-6 border-t border-[var(--brand-border,#e5e7eb)] flex flex-col @sm:flex-row items-start @sm:items-center justify-between gap-2 text-[11px] text-[var(--brand-text-muted,#787574)] min-w-0"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <span>
+        <span className="break-words">
           © {new Date().getFullYear()} {storeName}. All rights reserved.
         </span>
-        <span>Powered by Riff</span>
+        <span className="shrink-0">Powered by Riff</span>
       </div>
     </footer>
   );

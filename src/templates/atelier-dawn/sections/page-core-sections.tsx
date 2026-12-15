@@ -94,7 +94,7 @@ function CoreProductCard({
 
   return (
     <article
-      className="group flex flex-col p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-sm hover:shadow-md transition-shadow duration-150 text-[#0F0E0D] min-w-0"
+      className="group flex flex-col p-1.5 @sm:p-2 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] shadow-sm hover:shadow-md transition-shadow duration-150 text-[var(--brand-text,#0f0e0d)] min-w-0"
       style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
     >
       <Link
@@ -105,10 +105,10 @@ function CoreProductCard({
             onNavigateInEditor?.("/product/[id]");
           }
         }}
-        className="block"
+        className="block min-w-0"
       >
         <div
-          className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10 relative"
+          className="aspect-[4/5] w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)] relative"
           style={{
             borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
           }}
@@ -121,30 +121,28 @@ function CoreProductCard({
             />
           ) : null}
           {isSoldOut ? (
-            <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
-              <span className="text-white text-xs font-semibold tracking-wide">
-                Sold out
-              </span>
-            </div>
+            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
+              Sold out
+            </span>
           ) : null}
         </div>
-        <div className="px-1.5 pt-2.5">
-          <p className="text-xs sm:text-sm font-medium line-clamp-1">
+        <div className="px-1.5 pt-2.5 min-w-0">
+          <p className="text-xs @sm:text-sm font-medium line-clamp-1 break-words">
             {product.name}
           </p>
         </div>
       </Link>
 
-      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex items-center justify-between gap-2 min-w-0">
+      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex flex-col @sm:flex-row @sm:items-center @sm:justify-between gap-2 min-w-0">
         <p
-          className="text-xs sm:text-sm font-semibold tabular-nums truncate"
+          className="text-xs @sm:text-sm font-semibold tabular-nums truncate"
           style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
         >
           {formatNaira(effectivePrice)}
         </p>
 
         {isSoldOut ? (
-          <span className="inline-flex items-center h-9 px-2.5 text-[11px] font-medium bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] rounded-full shrink-0">
+          <span className="inline-flex items-center justify-center min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 text-[11px] font-medium bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] rounded-full shrink-0">
             Sold out
           </span>
         ) : (
@@ -152,10 +150,10 @@ function CoreProductCard({
             type="button"
             onClick={handleQuickAction}
             aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to bag`}
-            className="min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
+            className="min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
             style={{
               backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
-              color: "var(--co-brand-fg, #ffffff)",
+              color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
               borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
             }}
           >
@@ -254,16 +252,16 @@ export function MainProductSection({
   };
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-12"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 items-start">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-6 @sm:gap-10 items-start">
           {/* Gallery */}
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             <div
-              className={`${aspectClass} w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10`}
+              className={`${aspectClass} w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)]`}
               style={{ borderRadius: "var(--brand-radius, 1rem)" }}
             >
               {activeImage ? (
@@ -303,7 +301,7 @@ export function MainProductSection({
           </div>
 
           {/* Composable Purchase Column */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             {blockOrder.map((blockId) => {
               const block = blocks[blockId];
               if (!block || block.disabled) return null;
@@ -317,14 +315,14 @@ export function MainProductSection({
                     blockId={blockId}
                     label="Product Title"
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       {product.category?.name ? (
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-55">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] opacity-55 truncate">
                           {product.category.name}
                         </p>
                       ) : null}
                       <h1
-                        className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]"
+                        className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] break-words"
                         style={{ fontFamily: "var(--font-heading, inherit)" }}
                       >
                         {product.name}
@@ -343,9 +341,9 @@ export function MainProductSection({
                     blockId={blockId}
                     label="Price"
                   >
-                    <div className="flex items-center gap-2.5 tabular-nums">
+                    <div className="flex items-center gap-2.5 tabular-nums flex-wrap">
                       <span
-                        className="text-xl sm:text-2xl font-semibold"
+                        className="text-xl @sm:text-2xl font-semibold"
                         style={{ color: "var(--brand-primary, #bc5633)" }}
                       >
                         {formatNaira(baseEffective)}
@@ -386,10 +384,10 @@ export function MainProductSection({
                               key={opt.id}
                               type="button"
                               onClick={() => setSelectedOptionName(opt.name)}
-                              className={`min-h-[40px] px-3.5 text-xs font-medium border transition-colors cursor-pointer ${
+                              className={`min-h-[44px] @sm:min-h-[40px] px-3.5 text-xs font-medium border transition-colors cursor-pointer ${
                                 active
                                   ? ""
-                                  : "border-black/15 hover:border-black/35"
+                                  : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
                               }`}
                               style={{
                                 borderRadius: "var(--brand-radius, 0.75rem)",
@@ -431,16 +429,16 @@ export function MainProductSection({
                     label="Buy Buttons"
                     className="pt-2"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <div
-                        className="inline-flex items-center border border-black/15 h-11 px-1"
+                        className="inline-flex items-center border border-[var(--brand-border-strong,#d1d5db)] min-h-[44px] px-1 shrink-0"
                         style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
                       >
                         <button
                           type="button"
                           onClick={() => setQty((q) => Math.max(1, q - 1))}
                           aria-label="Decrease quantity"
-                          className="w-8 h-8 inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
+                          className="min-w-[40px] min-h-[44px] inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
                         >
                           <MinusIcon className="w-3.5 h-3.5" />
                         </button>
@@ -453,7 +451,7 @@ export function MainProductSection({
                             setQty((q) => Math.min(Math.max(1, product.quantity), q + 1))
                           }
                           aria-label="Increase quantity"
-                          className="w-8 h-8 inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
+                          className="min-w-[40px] min-h-[44px] inline-flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
                         >
                           <PlusIcon className="w-3.5 h-3.5" />
                         </button>
@@ -463,7 +461,7 @@ export function MainProductSection({
                         type="button"
                         disabled={outOfStock}
                         onClick={handleAdd}
-                        className="flex-1 min-h-[44px] h-11 px-5 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                        className="flex-1 min-w-[160px] min-h-[44px] px-5 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
                         style={{
                           backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                           color: "var(--co-brand-fg, #ffffff)",
@@ -482,7 +480,7 @@ export function MainProductSection({
                         type="button"
                         disabled={!isDesignMode && outOfStock}
                         onClick={handleBuyNow}
-                        className="mt-2.5 w-full min-h-[44px] px-5 text-sm font-semibold border border-[var(--co-brand-border,var(--brand-primary,#bc5633))] bg-[var(--co-surface,#ffffff)] text-[var(--co-ink,#0f0e0d)] hover:bg-[var(--co-brand-surface,#f8fafc)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                        className="mt-2.5 w-full min-h-[44px] px-5 text-sm font-semibold border border-[var(--co-brand-border,var(--brand-primary,#bc5633))] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)] hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                         style={{
                           borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
                         }}
@@ -503,9 +501,9 @@ export function MainProductSection({
                     sectionId={sectionId}
                     blockId={blockId}
                     label="Description"
-                    className="pt-3 border-t border-black/10"
+                    className="pt-3 border-t border-[var(--brand-border,#e5e7eb)]"
                   >
-                    <p className="text-sm opacity-80 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm opacity-80 leading-relaxed whitespace-pre-line break-words">
                       {product.description}
                     </p>
                   </BlockFrame>
@@ -524,7 +522,7 @@ export function MainProductSection({
                     <button
                       type="button"
                       onClick={handleCopyShare}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer"
+                      className="min-h-[44px] @sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs font-medium opacity-75 hover:opacity-100 cursor-pointer"
                     >
                       {copied ? (
                         <>
@@ -548,14 +546,14 @@ export function MainProductSection({
         </div>
 
         {showRecommended && recommended.length > 0 && (
-          <div className="space-y-4 pt-6 border-t border-black/10">
+          <div className="space-y-4 pt-6 border-t border-[var(--brand-border,#e5e7eb)]">
             <h2
-              className="text-lg sm:text-xl font-semibold tracking-[-0.02em]"
+              className="text-lg @sm:text-xl font-semibold tracking-[-0.02em]"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               You may also like
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-2 @md:grid-cols-4 gap-2.5 @sm:gap-4">
               {recommended.slice(0, 4).map((rec) => {
                 const img =
                   rec.images.find((i) => i.is_thumbnail)?.image ??
@@ -613,41 +611,49 @@ export function MainCategorySection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
   const showItemCount = settings.showItemCount !== false;
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="pb-4 border-b border-black/10 space-y-1.5">
-          <div className="flex items-baseline justify-between gap-4">
+        <div className="pb-4 border-b border-[var(--brand-border,#e5e7eb)] space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 @sm:gap-4 min-w-0">
             <h1
-              className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+              className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em] min-w-0 break-words"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               {categoryName}
             </h1>
             {showItemCount ? (
-              <span className="text-xs sm:text-sm opacity-60 tabular-nums shrink-0">
+              <span className="text-xs @sm:text-sm opacity-60 tabular-nums shrink-0">
                 {products.length} {products.length === 1 ? "item" : "items"}
               </span>
             ) : null}
           </div>
           {categoryDescription ? (
-            <p className="text-sm opacity-75 max-w-2xl">{categoryDescription}</p>
+            <p className="text-sm opacity-75 max-w-2xl break-words">{categoryDescription}</p>
           ) : null}
         </div>
 
         {products.length === 0 ? (
-          <p className="py-12 text-center text-sm opacity-65">
-            No products in this category yet.
-          </p>
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-1"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
+              No products in this category yet
+            </p>
+            <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)]">
+              Check back soon for new items added to {categoryName}.
+            </p>
+          </div>
         ) : (
-          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+          <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
             {products.map((product) => (
               <CoreProductCard
                 key={product.id}
@@ -682,8 +688,8 @@ export function MainCategoriesIndexSection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
 
   const categories = resolveStoreCategories(
     catalog,
@@ -703,26 +709,26 @@ export function MainCategoriesIndexSection({
   }, [allProducts, activeCat, query]);
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-col @md:flex-row @md:items-end justify-between gap-4">
+          <div className="min-w-0">
             <h1
-              className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+              className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em] break-words"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               {heading}
             </h1>
             {subtitle ? (
-              <p className="text-sm opacity-70 mt-1">{subtitle}</p>
+              <p className="text-sm opacity-70 mt-1 break-words">{subtitle}</p>
             ) : null}
           </div>
 
           <div
-            className="relative w-full md:w-72 border border-black/15 flex items-center px-3 h-10 bg-white text-[#0F0E0D]"
+            className="relative w-full @md:w-72 border border-[var(--brand-border-strong,#d1d5db)] flex items-center px-3 min-h-[44px] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)]"
             style={{ borderRadius: "var(--brand-radius, 9999px)" }}
           >
             <SearchIcon className="w-4 h-4 opacity-50 shrink-0 mr-2" />
@@ -731,7 +737,8 @@ export function MainCategoriesIndexSection({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search catalog..."
-              className="w-full bg-transparent text-sm outline-none"
+              aria-label="Search catalog"
+              className="w-full bg-transparent text-base @sm:text-sm outline-none"
             />
           </div>
         </div>
@@ -741,10 +748,10 @@ export function MainCategoriesIndexSection({
             <button
               type="button"
               onClick={() => setActiveCat("all")}
-              className={`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer ${
+              className={`min-h-[44px] @sm:min-h-[36px] px-4 rounded-full text-xs font-medium tabular-nums shrink-0 border transition-colors cursor-pointer ${
                 activeCat === "all"
                   ? "border-transparent"
-                  : "border-black/15 hover:border-black/35"
+                  : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
               }`}
               style={
                 activeCat === "all"
@@ -762,10 +769,10 @@ export function MainCategoriesIndexSection({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCat(cat.id)}
-                className={`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer ${
+                className={`min-h-[44px] @sm:min-h-[36px] px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer ${
                   activeCat === cat.id
                     ? "border-transparent"
-                    : "border-black/15 hover:border-black/35"
+                    : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
                 }`}
                 style={
                   activeCat === cat.id
@@ -782,12 +789,43 @@ export function MainCategoriesIndexSection({
           </div>
         )}
 
-        {filtered.length === 0 ? (
-          <p className="py-12 text-center text-sm opacity-65">
-            No matching products found.
-          </p>
+        {allProducts.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-1"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
+              Catalog is being stocked
+            </p>
+            <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)] max-w-sm mx-auto">
+              This store hasn&apos;t published products yet. Check back soon.
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-3"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-medium text-[var(--brand-text,#0f0e0d)]">
+              No matching products found.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setActiveCat("all");
+              }}
+              className="min-h-[44px] @sm:min-h-[36px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center cursor-pointer"
+              style={{
+                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                color: "var(--co-brand-fg, #ffffff)",
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
-          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+          <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
             {filtered.map((product) => (
               <CoreProductCard
                 key={product.id}
@@ -827,14 +865,14 @@ export function MainAboutSection({
     typeof settings.coverImage === "string" ? settings.coverImage.trim() : "";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-8"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         {coverImage ? (
           <div
-            className="aspect-[21/9] w-full overflow-hidden bg-black/5 outline outline-1 outline-black/10"
+            className="aspect-[21/9] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
             style={{ borderRadius: "var(--brand-radius, 1rem)" }}
           >
             <img
@@ -845,14 +883,14 @@ export function MainAboutSection({
           </div>
         ) : null}
 
-        <div className="max-w-3xl space-y-4">
+        <div className="max-w-3xl space-y-4 min-w-0">
           <h1
-            className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]"
+            className="text-3xl @sm:text-4xl font-semibold tracking-[-0.03em] break-words"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             {heading}
           </h1>
-          <p className="text-sm sm:text-base opacity-80 leading-relaxed whitespace-pre-line">
+          <p className="text-sm @sm:text-base opacity-80 leading-relaxed whitespace-pre-line break-words">
             {story}
           </p>
         </div>

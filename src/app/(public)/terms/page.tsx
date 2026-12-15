@@ -4,7 +4,7 @@ import { buildFallbackOgImage } from "@/src/lib/seo/metadata";
 import {
   LegalPageShell,
   type LegalSection,
-} from "../components/legal-page-shell"; 
+} from "../components/legal-page-shell";
 
 const TITLE = "Terms of Service";
 const DESCRIPTION =
@@ -29,7 +29,7 @@ const TERMS_SECTIONS: readonly LegalSection[] = [
     id: "acceptance",
     title: "Acceptance of Terms",
     paragraphs: [
-      "By accessing or using Riff Commerce (\"Riff\", \"we\", \"our\", or \"us\"), including creating a storefront, listing or purchasing products, or browsing Explore at riff.shop, you agree to be bound by these Terms of Service.",
+      'By accessing or using Riff Commerce ("Riff", "we", "our", or "us"), including creating a storefront, listing or purchasing products, or browsing Explore at riff.shop, you agree to be bound by these Terms of Service.',
       "If you are using Riff on behalf of a business or legal entity, you represent that you have the authority to bind that entity to these terms.",
     ],
   },
@@ -81,7 +81,7 @@ const TERMS_SECTIONS: readonly LegalSection[] = [
     id: "liability-changes",
     title: "Limitation of Liability & Updates",
     paragraphs: [
-      "Riff provides its platform on an \"as is\" and \"as available\" basis. To the fullest extent permitted by law, Riff is not liable for indirect, incidental, or consequential damages arising from merchant fulfillment, third-party payment outages, or unauthorized account access.",
+      'Riff provides its platform on an "as is" and "as available" basis. To the fullest extent permitted by law, Riff is not liable for indirect, incidental, or consequential damages arising from merchant fulfillment, third-party payment outages, or unauthorized account access.',
       "We may update these Terms of Service from time to time. Continued use of Riff after updates take effect constitutes acceptance of the revised terms.",
     ],
   },
@@ -95,7 +95,7 @@ export default function TermsPage() {
       subtitle="Clear rules for merchants, wholesale suppliers, and shoppers using Riff Commerce."
       lastUpdated="December 2026"
       sections={TERMS_SECTIONS}
-      siblingLink={{ 
+      siblingLink={{
         label: "Privacy Policy",
         href: "/privacy",
         description:

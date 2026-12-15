@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import {
+  AlertTriangleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   EditIcon,
@@ -21,6 +22,7 @@ import {
   Loader2Icon,
   PlusIcon,
   SearchIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
@@ -32,8 +34,10 @@ import {
   type AdminTemplateCategoryDTO,
   type AdminTemplateDTO,
   type AdminTemplatesResponse,
+  type UnlinkedCodeManifestDTO,
 } from "@/src/lib/admin/templates-shared";
 import type { UserRole } from "@/src/lib/auth/roles";
+import { DEFAULT_TEMPLATE_ID } from "@/src/templates/manifests";
 import TemplateCategoryModal, {
   type TemplateCategoryModalTarget,
 } from "./template-category-modal";
@@ -92,6 +96,29 @@ function buildTemplatesApiQuery(query: InitialTemplatesQuery): string {
   return params.toString();
 }
 
+function getTemplateSyncState(tpl: AdminTemplateDTO): {
+  label: string;
+  className: string;
+} {
+  if (!tpl.isRegisteredInCode) {
+    return {
+      label: "Orphaned in DB",
+      className: "bg-[var(--dash-danger)] text-white",
+    };
+  }
+  if (tpl.isActive) {
+    return {
+      label: "Published",
+      className: "bg-[var(--dash-success)] text-white",
+    };
+  }
+  return {
+    label: "Draft",
+    className:
+      "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)] border border-[var(--dash-border-strong)]",
+  };
+}
+
 export default function TemplatesManagerClient({
   initialData,
   initialQuery,
@@ -112,6 +139,8 @@ export default function TemplatesManagerClient({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingTierId, setTogglingTierId] = useState<string | null>(null);
+  const [publishingSlug, setPublishingSlug] = useState<string | null>(null);
 
   const [templateModalTarget, setTemplateModalTarget] =
     useState<TemplateModalTarget>(null);
@@ -219,7 +248,8 @@ export default function TemplatesManagerClient({
   };
 
   const handleToggleActive = async (tpl: AdminTemplateDTO) => {
-    if (togglingId) return;
+    if (togglingId || tpl.slug === DEFAULT_TEMPLATE_ID) return;
+    if (!tpl.isRegisteredInCode && !tpl.isActive) return;
     setTogglingId(tpl.id);
     try {
       const res = await fetch(`/api/admin/templates/${tpl.id}`, {
@@ -237,9 +267,9 @@ export default function TemplatesManagerClient({
 
       showToast(
         payload.template.isActive
-          ? "Template activated"
-          : "Template deactivated",
-        `"${tpl.name}" is now ${payload.template.isActive ? "visible" : "hidden"} in the seller gallery.`,
+          ? "Template published"
+          : "Template moved to draft",
+        `"${tpl.name}" is now ${payload.template.isActive ? "Published" : "Draft"} in the seller gallery.`,
         "success",
       );
       await fetchTemplates(query, activeTab, false);
@@ -251,6 +281,76 @@ export default function TemplatesManagerClient({
       );
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleToggleTier = async (tpl: AdminTemplateDTO) => {
+    if (togglingTierId || tpl.slug === DEFAULT_TEMPLATE_ID) return;
+    setTogglingTierId(tpl.id);
+    try {
+      const res = await fetch(`/api/admin/templates/${tpl.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ isPro: !tpl.isPro }),
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        template?: AdminTemplateDTO;
+        error?: string;
+      } | null;
+      if (!res.ok || !payload?.template) {
+        throw new Error(payload?.error || "Unable to update template tier.");
+      }
+
+      showToast(
+        "Tier updated",
+        `"${tpl.name}" is now on the ${payload.template.isPro ? "Pro" : "Free"} tier.`,
+        "success",
+      );
+      await fetchTemplates(query, activeTab, false);
+    } catch (err) {
+      showToast(
+        "Tier update failed",
+        err instanceof Error ? err.message : "Unable to update tier.",
+        "error",
+      );
+    } finally {
+      setTogglingTierId(null);
+    }
+  };
+
+  const handleQuickPublishManifest = async (
+    manifest: UnlinkedCodeManifestDTO,
+  ) => {
+    if (publishingSlug) return;
+    setPublishingSlug(manifest.slug);
+    try {
+      const res = await fetch("/api/admin/templates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug: manifest.slug }),
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        template?: AdminTemplateDTO;
+        error?: string;
+      } | null;
+      if (!res.ok || !payload?.template) {
+        throw new Error(payload?.error || "Unable to publish code manifest.");
+      }
+
+      showToast(
+        "Template published",
+        `"${payload.template.name}" is now Published in the seller gallery.`,
+        "success",
+      );
+      await fetchTemplates(query, activeTab, false);
+    } catch (err) {
+      showToast(
+        "Publish failed",
+        err instanceof Error ? err.message : "Unable to publish template.",
+        "error",
+      );
+    } finally {
+      setPublishingSlug(null);
     }
   };
 
@@ -315,9 +415,12 @@ export default function TemplatesManagerClient({
     },
     {
       key: "active",
-      label: "Active",
+      label: "Published",
       value: data.summary.active,
-      subtitle: `${data.summary.inactive} inactive`,
+      subtitle:
+        data.summary.orphanedCount > 0
+          ? `${data.summary.inactive} draft · ${data.summary.orphanedCount} orphaned`
+          : `${data.summary.inactive} draft`,
       active:
         activeTab === "templates" &&
         query.status === "active" &&
@@ -359,7 +462,7 @@ export default function TemplatesManagerClient({
     .filter((slug) => !unlinkedSlugSet.has(slug));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-x-clip">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -374,7 +477,7 @@ export default function TemplatesManagerClient({
           <button
             type="button"
             onClick={() => setCategoryModalTarget({ mode: "create" })}
-            className="dash-btn-secondary shadow-none h-9 px-3.5 inline-flex items-center gap-1.5"
+            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 inline-flex items-center gap-1.5"
           >
             <PlusIcon className="w-3.5 h-3.5" />
             <span>New category</span>
@@ -393,7 +496,7 @@ export default function TemplatesManagerClient({
                 prefill: data.unlinkedManifests[0],
               })
             }
-            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <PlusIcon className="w-3.5 h-3.5" />
             <span>Add template</span>
@@ -435,7 +538,7 @@ export default function TemplatesManagerClient({
               {card.label}
             </p>
             <p
-              className={`dash-metric mt-1 ${card.active ? "!text-white" : ""}`}
+              className={`dash-metric tabular-nums mt-1 ${card.active ? "!text-white" : ""}`}
             >
               {card.value}
             </p>
@@ -475,60 +578,129 @@ export default function TemplatesManagerClient({
                 <p className="text-[12px] text-[var(--dash-ink-tertiary)]">
                   These code bundles are registered in{" "}
                   <span className="font-mono">TEMPLATE_MANIFESTS</span> and
-                  ready to publish to sellers.
+                  ready to publish to sellers with 1 click.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="divide-y divide-[var(--dash-border)] rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]">
-            {data.unlinkedManifests.map((manifest) => (
-              <div
-                key={manifest.slug}
-                className="p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-medium text-[var(--dash-ink)]">
-                      {manifest.name}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-[5px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] font-mono text-[11px] text-[var(--dash-ink-secondary)]">
-                      {manifest.slug}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
-                        manifest.engineVersion === 2
-                          ? "bg-[var(--dash-brand)] text-white"
-                          : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                      }`}
-                    >
-                      {manifest.engineVersion === 2 ? "OS 2.0" : "Classic"}
-                    </span>
-                    <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
-                      v{manifest.version} · {manifest.sectionsCount} sections
-                    </span>
-                  </div>
-                  <p className="text-[12px] text-[var(--dash-ink-secondary)] line-clamp-1">
-                    {manifest.description}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTemplateModalTarget({
-                      mode: "create",
-                      prefill: manifest,
-                    })
-                  }
-                  className="dash-btn-primary shadow-none h-8 px-3.5 text-[12px] inline-flex items-center gap-1.5 shrink-0"
+            {data.unlinkedManifests.map((manifest) => {
+              const isPublishingThis = publishingSlug === manifest.slug;
+              return (
+                <div
+                  key={manifest.slug}
+                  className="p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
-                  <PlusIcon className="w-3.5 h-3.5" />
-                  <span>Add to Catalog</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13px] font-medium text-[var(--dash-ink)]">
+                        {manifest.name}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-[5px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] font-mono text-[11px] text-[var(--dash-ink-secondary)]">
+                        {manifest.slug}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-brand)] text-[var(--dash-brand)] text-[10.5px] font-semibold">
+                        Code Registered — Ready to Publish
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
+                          manifest.engineVersion === 2
+                            ? "bg-[var(--dash-brand)] text-white"
+                            : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
+                        }`}
+                      >
+                        {manifest.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] text-[10.5px] font-medium">
+                        {manifest.accessTier === "pro" ? "Pro" : "Free"}
+                      </span>
+                      <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
+                        v{manifest.version} · {manifest.sectionsCount} sections
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[var(--dash-ink-secondary)] line-clamp-1">
+                      {manifest.description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={Boolean(publishingSlug)}
+                      onClick={() =>
+                        setTemplateModalTarget({
+                          mode: "create",
+                          prefill: manifest,
+                        })
+                      }
+                      className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <EditIcon className="w-3.5 h-3.5" />
+                      <span>Configure</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(publishingSlug)}
+                      onClick={() => void handleQuickPublishManifest(manifest)}
+                      className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3.5 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isPublishingThis ? (
+                        <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <PlusIcon className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {isPublishingThis ? "Publishing…" : "Publish now"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        </section>
+      )}
+
+      {/* Orphaned DB Records Warning Banner */}
+      {data.summary.orphanedCount > 0 && (
+        <section
+          role="alert"
+          aria-label="Orphaned template records"
+          className="dash-card border-l-4 border-l-[var(--dash-danger)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <span className="w-7 h-7 rounded-full bg-[var(--dash-danger)] text-white inline-flex items-center justify-center shrink-0">
+              <AlertTriangleIcon className="w-3.5 h-3.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[13.5px] font-semibold text-[var(--dash-ink)]">
+                  Orphaned Database Records
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--dash-danger)] text-white text-[11px] font-medium tabular-nums">
+                  {data.summary.orphanedCount}
+                </span>
+              </div>
+              <p className="text-[12px] text-[var(--dash-ink-secondary)]">
+                These catalog rows no longer match a registered code bundle. Affected storefronts safely fall back to Default Template until cleaned up.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              applyPatch({
+                status: query.status === "orphaned" ? "all" : "orphaned",
+              })
+            }
+            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3.5 text-[12px] shrink-0"
+          >
+            {query.status === "orphaned"
+              ? "Show all templates"
+              : `Filter orphaned (${data.summary.orphanedCount})`}
+          </button>
         </section>
       )}
 
@@ -562,7 +734,7 @@ export default function TemplatesManagerClient({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => switchTab(tabItem.id)}
-                className={`relative inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors duration-150 cursor-pointer ${
+                className={`relative min-h-[44px] sm:min-h-0 inline-flex items-center gap-2 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors duration-150 cursor-pointer ${
                   selected
                     ? "border-[var(--dash-brand)] text-[var(--dash-ink)]"
                     : "border-transparent text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
@@ -642,8 +814,9 @@ export default function TemplatesManagerClient({
                     onChange={(val) => applyPatch({ status: String(val) })}
                     options={[
                       { value: "all", label: "All statuses" },
-                      { value: "active", label: "Active" },
-                      { value: "inactive", label: "Inactive" },
+                      { value: "active", label: "Published" },
+                      { value: "inactive", label: "Draft" },
+                      { value: "orphaned", label: "Orphaned in DB" },
                     ]}
                   />
                 </div>
@@ -746,9 +919,15 @@ export default function TemplatesManagerClient({
                     </thead>
                     <tbody className="divide-y divide-[var(--dash-border)] text-[13px]">
                       {data.items.map((tpl) => {
-                        const isCore = tpl.slug === "default-template";
+                        const isCore = tpl.slug === DEFAULT_TEMPLATE_ID;
                         const deleteDisabled = isCore || tpl.storesCount > 0;
                         const isToggling = togglingId === tpl.id;
+                        const isTogglingTier = togglingTierId === tpl.id;
+                        const toggleActiveDisabled =
+                          isToggling ||
+                          isCore ||
+                          (!tpl.isRegisteredInCode && !tpl.isActive);
+                        const syncState = getTemplateSyncState(tpl);
 
                         return (
                           <tr
@@ -782,6 +961,22 @@ export default function TemplatesManagerClient({
                                   <p className="text-[11.5px] font-mono text-[var(--dash-ink-tertiary)] truncate">
                                     {tpl.slug}
                                   </p>
+                                  {isCore && (
+                                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--dash-ink-tertiary)]">
+                                      <ShieldCheckIcon className="w-3 h-3 shrink-0 text-[var(--dash-success)]" />
+                                      <span>Protected fallback — stays Published &amp; Free</span>
+                                    </p>
+                                  )}
+                                  {!tpl.isRegisteredInCode && (
+                                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--dash-danger)]">
+                                      <AlertTriangleIcon className="w-3 h-3 shrink-0" />
+                                      <span>
+                                        {tpl.storesCount > 0
+                                          ? "Code bundle missing — stores use Default fallback"
+                                          : "Code bundle missing — safe to remove"}
+                                      </span>
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -818,26 +1013,35 @@ export default function TemplatesManagerClient({
                             </td>
 
                             <td className="py-3 px-3 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={tpl.isPro}
+                                disabled={isCore || isTogglingTier}
+                                onClick={() => void handleToggleTier(tpl)}
+                                title={
+                                  isCore
+                                    ? "Protected fallback template must remain Free"
+                                    : `Switch to ${tpl.isPro ? "Free" : "Pro"} tier`
+                                }
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed ${
                                   tpl.isPro
-                                    ? "bg-[var(--dash-ink)] text-white"
-                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)]"
+                                    ? "bg-[var(--dash-ink)] text-white hover:opacity-90"
+                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
                                 }`}
                               >
-                                {tpl.isPro ? "Pro" : "Free"}
-                              </span>
+                                {isTogglingTier && (
+                                  <Loader2Icon className="w-3 h-3 animate-spin" />
+                                )}
+                                <span>{tpl.isPro ? "Pro" : "Free"}</span>
+                              </button>
                             </td>
 
                             <td className="py-3 px-3 whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
-                                  tpl.isActive
-                                    ? "bg-[var(--dash-success)] text-white"
-                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                                }`}
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${syncState.className}`}
                               >
-                                {tpl.isActive ? "Active" : "Inactive"}
+                                {syncState.label}
                               </span>
                             </td>
 
@@ -868,19 +1072,23 @@ export default function TemplatesManagerClient({
 
                                 <button
                                   type="button"
-                                  disabled={isToggling}
+                                  disabled={toggleActiveDisabled}
                                   onClick={() => void handleToggleActive(tpl)}
                                   title={
-                                    tpl.isActive
-                                      ? "Deactivate in seller gallery"
-                                      : "Activate in seller gallery"
+                                    isCore
+                                      ? "Protected fallback template cannot be unpublished"
+                                      : !tpl.isRegisteredInCode && !tpl.isActive
+                                        ? "Orphaned record cannot be published without a registered code bundle"
+                                        : tpl.isActive
+                                          ? "Move to Draft (hide from seller gallery)"
+                                          : "Publish to seller gallery"
                                   }
                                   aria-label={
                                     tpl.isActive
-                                      ? `Deactivate ${tpl.name}`
-                                      : `Activate ${tpl.name}`
+                                      ? `Unpublish ${tpl.name}`
+                                      : `Publish ${tpl.name}`
                                   }
-                                  className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-50 active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+                                  className="w-8 h-8 rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface)] hover:border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)] inline-flex items-center justify-center text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:cursor-not-allowed active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
                                 >
                                   {tpl.isActive ? (
                                     <EyeOffIcon className="w-3.5 h-3.5" />
@@ -901,9 +1109,9 @@ export default function TemplatesManagerClient({
                                   }}
                                   title={
                                     isCore
-                                      ? "Default template cannot be deleted"
+                                      ? "Protected fallback template cannot be deleted"
                                       : tpl.storesCount > 0
-                                        ? "Used by stores — deactivate instead"
+                                        ? "Used by stores — move to Draft instead"
                                         : "Delete template"
                                   }
                                   aria-label={`Delete ${tpl.name}`}
@@ -923,9 +1131,15 @@ export default function TemplatesManagerClient({
                 {/* Mobile Cards */}
                 <div className="md:hidden divide-y divide-[var(--dash-border)]">
                   {data.items.map((tpl) => {
-                    const isCore = tpl.slug === "default-template";
+                    const isCore = tpl.slug === DEFAULT_TEMPLATE_ID;
                     const deleteDisabled = isCore || tpl.storesCount > 0;
                     const isToggling = togglingId === tpl.id;
+                    const isTogglingTier = togglingTierId === tpl.id;
+                    const toggleActiveDisabled =
+                      isToggling ||
+                      isCore ||
+                      (!tpl.isRegisteredInCode && !tpl.isActive);
+                    const syncState = getTemplateSyncState(tpl);
 
                     return (
                       <div key={tpl.id} className="p-4 space-y-3">
@@ -967,32 +1181,53 @@ export default function TemplatesManagerClient({
                             </p>
                             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium ${
-                                  tpl.isActive
-                                    ? "bg-[var(--dash-success)] text-white"
-                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                                }`}
+                                className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium ${syncState.className}`}
                               >
-                                {tpl.isActive ? "Active" : "Inactive"}
+                                {syncState.label}
                               </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium ${
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={tpl.isPro}
+                                disabled={isCore || isTogglingTier}
+                                onClick={() => void handleToggleTier(tpl)}
+                                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium inline-flex items-center gap-1 disabled:opacity-65 ${
                                   tpl.isPro
                                     ? "bg-[var(--dash-ink)] text-white"
-                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)]"
+                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] border border-[var(--dash-border-strong)]"
                                 }`}
                               >
-                                {tpl.isPro ? "Pro" : "Free"}
-                              </span>
+                                {isTogglingTier && (
+                                  <Loader2Icon className="w-2.5 h-2.5 animate-spin" />
+                                )}
+                                <span>{tpl.isPro ? "Pro" : "Free"}</span>
+                              </button>
                               <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
                                 {tpl.storesCount}{" "}
                                 {tpl.storesCount === 1 ? "store" : "stores"}
                               </span>
                             </div>
+
+                            {isCore && (
+                              <p className="pt-0.5 inline-flex items-center gap-1 text-[11px] text-[var(--dash-ink-tertiary)]">
+                                <ShieldCheckIcon className="w-3 h-3 shrink-0 text-[var(--dash-success)]" />
+                                <span>Protected fallback — stays Published &amp; Free</span>
+                              </p>
+                            )}
+                            {!tpl.isRegisteredInCode && (
+                              <p className="pt-0.5 inline-flex items-center gap-1 text-[11px] text-[var(--dash-danger)]">
+                                <AlertTriangleIcon className="w-3 h-3 shrink-0" />
+                                <span>
+                                  {tpl.storesCount > 0
+                                    ? "Code bundle missing — stores use Default fallback"
+                                    : "Code bundle missing — safe to remove"}
+                                </span>
+                              </p>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() =>
@@ -1001,18 +1236,18 @@ export default function TemplatesManagerClient({
                                 template: tpl,
                               })
                             }
-                            className="dash-btn-secondary shadow-none h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
+                            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3 text-[12px] inline-flex items-center gap-1.5"
                           >
                             <EditIcon className="w-3.5 h-3.5" />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
-                            disabled={isToggling}
+                            disabled={toggleActiveDisabled}
                             onClick={() => void handleToggleActive(tpl)}
-                            className="dash-btn-secondary shadow-none h-8 px-3 text-[12px]"
+                            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3 text-[12px] disabled:opacity-45"
                           >
-                            {tpl.isActive ? "Deactivate" : "Activate"}
+                            {tpl.isActive ? "Unpublish" : "Publish"}
                           </button>
                           {!deleteDisabled && (
                             <button
@@ -1024,7 +1259,7 @@ export default function TemplatesManagerClient({
                                   item: tpl,
                                 });
                               }}
-                              className="h-8 px-3 rounded-full bg-[var(--dash-danger)] text-white text-[12px] font-medium active:scale-[0.96] transition-transform"
+                              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-full bg-[var(--dash-danger)] text-white text-[12px] font-medium active:scale-[0.96] transition-transform"
                             >
                               Delete
                             </button>
@@ -1049,7 +1284,7 @@ export default function TemplatesManagerClient({
                       onClick={() =>
                         applyPatch({ page: data.pagination.page - 1 })
                       }
-                      className="dash-btn-secondary shadow-none h-8 px-3 inline-flex items-center gap-1 disabled:opacity-45"
+                      className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3 inline-flex items-center gap-1 disabled:opacity-45"
                     >
                       <ChevronLeftIcon className="w-3.5 h-3.5" />
                       <span>Previous</span>
@@ -1063,7 +1298,7 @@ export default function TemplatesManagerClient({
                       onClick={() =>
                         applyPatch({ page: data.pagination.page + 1 })
                       }
-                      className="dash-btn-secondary shadow-none h-8 px-3 inline-flex items-center gap-1 disabled:opacity-45"
+                      className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-8 px-3 inline-flex items-center gap-1 disabled:opacity-45"
                     >
                       <span>Next</span>
                       <ChevronRightIcon className="w-3.5 h-3.5" />
@@ -1236,17 +1471,19 @@ function DeleteConfirmDialog({
   if (!isHydrated || !target) return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !isDeleting) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        onClick={() => {
+          if (!isDeleting) onClose();
+        }}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="admin-delete-confirm-title"
-        className="w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
+        className="relative z-10 w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
       >
         <div className="flex items-start justify-between gap-3 mb-3.5">
           <div className="flex items-center gap-3 min-w-0">
@@ -1309,7 +1546,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="dash-btn-secondary shadow-none h-9 px-4 disabled:opacity-50"
+            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 disabled:opacity-50"
           >
             Cancel
           </button>
@@ -1317,7 +1554,7 @@ function DeleteConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="h-9 px-4 rounded-full bg-[var(--dash-danger)] text-white text-[13px] font-medium hover:opacity-90 active:scale-[0.96] transition-[opacity,transform] duration-150 inline-flex items-center gap-2 disabled:opacity-50"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-full bg-[var(--dash-danger)] text-white text-[13px] font-medium hover:opacity-90 active:scale-[0.96] transition-[opacity,transform] duration-150 inline-flex items-center gap-2 disabled:opacity-50"
           >
             {isDeleting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
             <span>

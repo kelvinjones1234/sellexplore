@@ -25,6 +25,9 @@ export default async function TemplatesPage() {
       activeTemplateKey={library?.publishedTheme?.templateSlug ?? null}
       storeHasProAccess={library?.hasProAccess ?? false}
       initialPublishedTheme={library?.publishedTheme ?? null}
+      initialPublishedThemeRequiresUpgrade={
+        library?.publishedThemeRequiresUpgrade ?? false
+      }
       initialDraftThemes={library?.draftThemes ?? []}
       storeSlug={library?.storeSlug ?? ""}
     />

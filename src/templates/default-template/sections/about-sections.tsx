@@ -201,13 +201,13 @@ export function AboutHeroSection({
           brandColor: "var(--color-brand-primary, #BC5633)",
         })}
 
-        <div className="relative z-20 w-full px-4 mt-12 @md:mt-16 flex justify-center">
+        <div className="relative z-20 w-full px-4 mt-12 @md:mt-16 flex justify-center min-w-0">
           <OS2CanvasText
             id={titleId}
             canvas={canvas}
             as="h1"
             defaultText={defaults.title}
-            className="text-4xl @md:text-5xl @lg:text-7xl text-white tracking-tight drop-shadow-md text-center"
+            className="text-4xl @md:text-5xl @lg:text-7xl text-white tracking-tight drop-shadow-md text-center break-words max-w-full"
             resizable={true}
             minWidth={200}
             maxWidth={800}
@@ -216,13 +216,13 @@ export function AboutHeroSection({
       </div>
 
       <div className="max-w-[1200px] mx-auto px-4 @sm:px-8 @lg:px-12 pt-12 @lg:pt-20 pointer-events-auto">
-        <div className="max-w-3xl mb-12 @lg:mb-16">
+        <div className="max-w-3xl mb-12 @lg:mb-16 min-w-0">
           <OS2CanvasText
             id={introId}
             canvas={canvas}
             as="h2"
             defaultText={defaults.intro}
-            className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight block"
+            className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight block break-words"
             resizable={true}
             minWidth={300}
             maxWidth={900}
@@ -294,13 +294,13 @@ export function AboutOfferSection({
         className={`mt-20 @lg:mt-32 border-t border-[var(--color-border-default)] ${paddingYClass(paddingY)}`}
       >
         <div className="grid grid-cols-1 @md:grid-cols-12 gap-8 @lg:gap-16">
-          <div className="@md:col-span-4 flex flex-col items-start gap-2">
+          <div className="@md:col-span-4 flex flex-col items-start gap-2 min-w-0">
             <OS2CanvasText
               id={challengeLabelId}
               canvas={canvas}
               as="span"
               defaultText={defaults.challengeLabel}
-              className="text-xs uppercase tracking-widest text-[var(--color-text-muted)] block"
+              className="text-xs uppercase tracking-widest text-[var(--color-text-muted)] block break-words"
               resizable={false}
             />
             <OS2CanvasText
@@ -308,19 +308,19 @@ export function AboutOfferSection({
               canvas={canvas}
               as="h3"
               defaultText={defaults.offerTitle}
-              className="text-3xl @lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight block"
+              className="text-3xl @lg:text-4xl text-[var(--color-text-primary)] tracking-tight leading-tight block break-words w-full"
               resizable={true}
               minWidth={150}
             />
           </div>
 
-          <div className="@md:col-span-8 flex flex-col items-start gap-6">
+          <div className="@md:col-span-8 flex flex-col items-start gap-6 min-w-0">
             <OS2CanvasText
               id={offerDescId}
               canvas={canvas}
               as="p"
               defaultText={defaults.offerDesc}
-              className="text-xl @lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight block"
+              className="text-xl @lg:text-2xl text-[var(--color-text-primary)] leading-relaxed tracking-tight block break-words w-full"
               resizable={true}
               minWidth={250}
               maxWidth={800}
@@ -330,7 +330,7 @@ export function AboutOfferSection({
               canvas={canvas}
               as="p"
               defaultText={defaults.offerStory}
-              className="text-sm @lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl block"
+              className="text-sm @lg:text-base text-[var(--color-text-secondary)] leading-loose max-w-3xl block break-words w-full"
               resizable={true}
               minWidth={250}
               maxWidth={800}

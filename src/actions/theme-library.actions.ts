@@ -12,7 +12,6 @@ import {
   doesStoreHaveProTemplateAccess,
 } from "@/src/lib/template-access";
 import {
-  CURRENT_SCHEMA_VERSION,
   OS2_SCHEMA_VERSION,
 } from "@/src/lib/schema-version";
 import {
@@ -28,9 +27,13 @@ import {
 } from "@/src/templates/manifests";
 import {
   adaptLegacyV1FooterGroupToOS2,
+  adaptLegacyV1HeaderGroupToOS2,
   adaptLegacyV1PageToOS2,
 } from "@/src/lib/os2-legacy-adapter";
-import { isOS2Manifest } from "@/src/templates/template.types";
+import {
+  isOS2Manifest,
+  type TemplateManifestV2,
+} from "@/src/templates/template.types";
 import {
   buildFactoryOS2PageTemplate,
   buildFactoryOS2ThemeDefaults,
@@ -115,6 +118,16 @@ function extractCarriedBrandTokens(
   return result;
 }
 
+function resolveOS2ManifestOrDefault(slug: string): TemplateManifestV2 {
+  const candidate = getTemplateManifest(slug);
+  if (isOS2Manifest(candidate)) return candidate;
+  const fallback = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+  if (isOS2Manifest(fallback)) return fallback;
+  throw new Error(
+    `[theme-library] Core default template "${DEFAULT_TEMPLATE_ID}" is missing an OS 2.0 manifest.`,
+  );
+}
+
 /**
  * Ensures `storeId` has at least one `PUBLISHED` StoreTheme row by bootstrapping
  * from StoreConfiguration (or DEFAULT_TEMPLATE_ID if fresh) when needed.
@@ -135,8 +148,7 @@ export async function ensureStoreHasPublishedTheme(storeId: string): Promise<str
     config?.templateId && isRegisteredTemplate(config.templateId)
       ? config.templateId
       : DEFAULT_TEMPLATE_ID;
-  const manifest = getTemplateManifest(slug);
-  const isV2 = isOS2Manifest(manifest);
+  const manifest = resolveOS2ManifestOrDefault(slug);
 
   const created = await prisma.$transaction(async (tx) => {
     const doubleCheck = await tx.storeTheme.findFirst({
@@ -146,18 +158,25 @@ export async function ensureStoreHasPublishedTheme(storeId: string): Promise<str
     if (doubleCheck) return doubleCheck.id;
 
     const homeConfigPage = config?.pages?.find((p) => p.route === "/");
-    const footerGroupPayload = isV2
-      ? adaptLegacyV1FooterGroupToOS2(null, homeConfigPage?.layout, manifest)
-      : {};
+    const headerGroupPayload = adaptLegacyV1HeaderGroupToOS2(
+      null,
+      homeConfigPage?.layout,
+      manifest,
+    );
+    const footerGroupPayload = adaptLegacyV1FooterGroupToOS2(
+      null,
+      homeConfigPage?.layout,
+      manifest,
+    );
 
     const theme = await tx.storeTheme.create({
       data: {
         storeId,
-        templateSlug: slug,
+        templateSlug: manifest.id,
         name: manifest.name,
         status: "PUBLISHED",
-        engineVersion: isV2 ? 2 : 1,
-        schemaVersion: config?.schemaVersion ?? (isV2 ? OS2_SCHEMA_VERSION : CURRENT_SCHEMA_VERSION),
+        engineVersion: 2,
+        schemaVersion: OS2_SCHEMA_VERSION,
         settingsData: asJson(
           Object.keys(asRecord(config?.globalTemplate)).length > 0
             ? config?.globalTemplate
@@ -168,77 +187,49 @@ export async function ensureStoreHasPublishedTheme(storeId: string): Promise<str
             ? config.navigation
             : DEFAULT_THEME_NAVIGATION,
         ),
-        headerGroup: asJson(isV2 ? manifest.defaultHeaderGroup : {}),
+        headerGroup: asJson(headerGroupPayload),
         footerGroup: asJson(footerGroupPayload),
         publishedAt: new Date(),
       },
       select: { id: true },
     });
 
-    if (isV2) {
-      const configPages = config?.pages ?? [];
-      const standardRows = STANDARD_OS2_PAGES.map((std) => {
-        const matched = configPages.find((cp) => cp.route === std.route);
+    const configPages = config?.pages ?? [];
+    const standardRows = STANDARD_OS2_PAGES.map((std) => {
+      const matched = configPages.find((cp) => cp.route === std.route);
+      return {
+        storeThemeId: theme.id,
+        pageKey: std.pageKey,
+        route: std.route,
+        title: matched?.name || std.title,
+        isCustom: false,
+        isPublished: true,
+        templateJson: asJson(
+          adaptLegacyV1PageToOS2(matched?.layout, std.pageKey, manifest),
+        ),
+        schemaVersion: OS2_SCHEMA_VERSION,
+      };
+    });
+    const customRows = configPages
+      .filter((cp) => cp.route.startsWith("/pages/"))
+      .map((cp) => {
+        const pageKey = resolvePageKeyFromRoute(cp.route);
         return {
           storeThemeId: theme.id,
-          pageKey: std.pageKey,
-          route: std.route,
-          title: matched?.name || std.title,
-          isCustom: false,
+          pageKey,
+          route: cp.route,
+          title: cp.name,
+          isCustom: true,
           isPublished: true,
           templateJson: asJson(
-            adaptLegacyV1PageToOS2(matched?.layout, std.pageKey, manifest),
+            adaptLegacyV1PageToOS2(cp.layout, pageKey, manifest),
           ),
           schemaVersion: OS2_SCHEMA_VERSION,
         };
       });
-      const customRows = configPages
-        .filter((cp) => cp.route.startsWith("/pages/"))
-        .map((cp) => {
-          const pageKey = resolvePageKeyFromRoute(cp.route);
-          return {
-            storeThemeId: theme.id,
-            pageKey,
-            route: cp.route,
-            title: cp.name,
-            isCustom: true,
-            isPublished: true,
-            templateJson: asJson(
-              adaptLegacyV1PageToOS2(cp.layout, pageKey, manifest),
-            ),
-            schemaVersion: OS2_SCHEMA_VERSION,
-          };
-        });
-      await tx.storeThemePage.createMany({
-        data: [...standardRows, ...customRows],
-      });
-    } else if (config?.pages && config.pages.length > 0) {
-      await tx.storeThemePage.createMany({
-        data: config.pages.map((p) => ({
-          storeThemeId: theme.id,
-          pageKey: resolvePageKeyFromRoute(p.route),
-          route: p.route,
-          title: p.name,
-          isCustom: p.route.startsWith("/pages/"),
-          isPublished: true,
-          templateJson: asJson(p.layout ?? {}),
-          schemaVersion: p.schemaVersion,
-        })),
-      });
-    } else {
-      await tx.storeThemePage.create({
-        data: {
-          storeThemeId: theme.id,
-          pageKey: "home",
-          route: "/",
-          title: "Home",
-          isCustom: false,
-          isPublished: true,
-          templateJson: asJson(manifest.defaultLayout ?? {}),
-          schemaVersion: CURRENT_SCHEMA_VERSION,
-        },
-      });
-    }
+    await tx.storeThemePage.createMany({
+      data: [...standardRows, ...customRows],
+    });
 
     return theme.id;
   });
@@ -337,6 +328,9 @@ export async function listStoreThemesAction() {
         publishedTheme,
         draftThemes,
         hasProAccess,
+        publishedThemeRequiresUpgrade: Boolean(
+          publishedTheme?.isPro && !hasProAccess,
+        ),
         storeSlug: storeRecord?.slug || auth.store.slug || "",
       },
     };
@@ -426,17 +420,14 @@ export async function installThemeAction(
       select: { settingsData: true, navigation: true },
     });
 
-    const manifest = getTemplateManifest(templateSlug);
-    const isV2 = isOS2Manifest(manifest);
+    const manifest = resolveOS2ManifestOrDefault(templateSlug);
 
     // Carry over brand tokens (primary/secondary/bg/text/fonts/radius/navHeight)
     const baseSettings: Record<string, unknown> = {};
-    if (isV2) {
-      for (const group of manifest.settingsSchema) {
-        for (const field of group.settings) {
-          if (field.default !== undefined) {
-            baseSettings[field.id] = field.default;
-          }
+    for (const group of manifest.settingsSchema) {
+      for (const field of group.settings) {
+        if (field.default !== undefined) {
+          baseSettings[field.id] = field.default;
         }
       }
     }
@@ -461,12 +452,12 @@ export async function installThemeAction(
           templateSlug,
           name: themeName,
           status: "DRAFT",
-          engineVersion: isV2 ? 2 : 1,
-          schemaVersion: isV2 ? OS2_SCHEMA_VERSION : CURRENT_SCHEMA_VERSION,
+          engineVersion: 2,
+          schemaVersion: OS2_SCHEMA_VERSION,
           settingsData: asJson(initialSettings),
           navigation: asJson(initialNav),
-          headerGroup: asJson(isV2 ? manifest.defaultHeaderGroup : {}),
-          footerGroup: asJson(isV2 ? manifest.defaultFooterGroup : {}),
+          headerGroup: asJson(manifest.defaultHeaderGroup),
+          footerGroup: asJson(manifest.defaultFooterGroup),
         },
         select: {
           id: true,
@@ -476,33 +467,18 @@ export async function installThemeAction(
         },
       });
 
-      if (isV2) {
-        await tx.storeThemePage.createMany({
-          data: STANDARD_OS2_PAGES.map((p) => ({
-            storeThemeId: theme.id,
-            pageKey: p.pageKey,
-            route: p.route,
-            title: p.title,
-            isCustom: false,
-            isPublished: true,
-            templateJson: asJson(manifest.defaultPageTemplates[p.pageKey]),
-            schemaVersion: OS2_SCHEMA_VERSION,
-          })),
-        });
-      } else {
-        await tx.storeThemePage.create({
-          data: {
-            storeThemeId: theme.id,
-            pageKey: "home",
-            route: "/",
-            title: "Home",
-            isCustom: false,
-            isPublished: true,
-            templateJson: asJson(manifest.defaultLayout ?? {}),
-            schemaVersion: CURRENT_SCHEMA_VERSION,
-          },
-        });
-      }
+      await tx.storeThemePage.createMany({
+        data: STANDARD_OS2_PAGES.map((p) => ({
+          storeThemeId: theme.id,
+          pageKey: p.pageKey,
+          route: p.route,
+          title: p.title,
+          isCustom: false,
+          isPublished: true,
+          templateJson: asJson(manifest.defaultPageTemplates[p.pageKey]),
+          schemaVersion: OS2_SCHEMA_VERSION,
+        })),
+      });
 
       return theme;
     });
@@ -546,10 +522,19 @@ export async function duplicateThemeAction(storeThemeId: string) {
       return { success: false as const, message: "Theme not found." };
     }
 
-    const copyName = `${source.name} (Copy)`.slice(0, 80);
+    const dupAccess = await canStoreInstallOrEditTemplate(
+      storeId,
+      source.templateSlug,
+    );
+    if (!dupAccess.allowed) {
+      return {
+        success: false as const,
+        code: dupAccess.code,
+        message: dupAccess.reason || "Template is unavailable to duplicate.",
+      };
+    }
 
-    const sourceManifest = getTemplateManifest(source.templateSlug);
-    const resolvedEngineVersion = isOS2Manifest(sourceManifest) ? 2 : 1;
+    const copyName = `${source.name} (Copy)`.slice(0, 80);
 
     const duplicated = await prisma.$transaction(async (tx) => {
       const theme = await tx.storeTheme.create({
@@ -558,8 +543,8 @@ export async function duplicateThemeAction(storeThemeId: string) {
           templateSlug: source.templateSlug,
           name: copyName,
           status: "DRAFT",
-          engineVersion: resolvedEngineVersion,
-          schemaVersion: source.schemaVersion,
+          engineVersion: 2,
+          schemaVersion: OS2_SCHEMA_VERSION,
           settingsData: asJson(source.settingsData),
           navigation: asJson(source.navigation),
           headerGroup: asJson(source.headerGroup),
@@ -697,15 +682,21 @@ export async function saveStoreThemeDraftAction(
       return { success: false as const, message: "Theme not found." };
     }
 
-    const access = await canStoreInstallOrEditTemplate(
-      storeId,
-      theme.templateSlug,
-    );
+    const access =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
     if (!access.allowed) {
       return {
         success: false as const,
         code: access.code,
-        message: access.reason || "Theme is unavailable.",
+        requiresUpgrade: Boolean(access.requiresUpgrade),
+        upgradeUrl: access.upgradeUrl,
+        message:
+          access.reason ||
+          (theme.status === "PUBLISHED"
+            ? "Upgrade required to save changes to this live Pro theme."
+            : "Theme is unavailable."),
       };
     }
 
@@ -828,14 +819,18 @@ export async function saveStoreThemeDraftAction(
         where: { storeId },
         update: {
           templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(validatedSettings),
           navigation: asJson(navValidation.value),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
         create: {
           storeId,
           templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(validatedSettings),
           navigation: asJson(navValidation.value),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
       });
       invalidateStoreDesign(storeId, { source: "action" });
@@ -845,6 +840,7 @@ export async function saveStoreThemeDraftAction(
       }
     }
 
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return { success: true as const, message: "Theme saved." };
   } catch (error) {
     console.error("[saveStoreThemeDraftAction] Error:", error);
@@ -920,28 +916,24 @@ export async function publishThemeAction(storeThemeId: string) {
         data: { status: "DRAFT" },
       });
 
-      const targetManifest = getTemplateManifest(target.templateSlug);
-      const targetIsV2 = isOS2Manifest(targetManifest);
-
       await tx.storeTheme.update({
         where: { id: target.id },
         data: {
           status: "PUBLISHED",
-          engineVersion: targetIsV2 ? 2 : 1,
+          engineVersion: 2,
+          schemaVersion: OS2_SCHEMA_VERSION,
           publishedAt: new Date(),
         },
       });
 
-      const upsertedConfig = await tx.storeConfiguration.upsert({
+      await tx.storeConfiguration.upsert({
         where: { storeId },
         update: {
           templateId: target.templateSlug,
           draftTemplateId: target.templateSlug,
           globalTemplate: asJson(target.settingsData),
           navigation: asJson(target.navigation),
-          ...(!targetIsV2
-            ? { schemaVersion: CURRENT_SCHEMA_VERSION }
-            : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
         create: {
           storeId,
@@ -949,39 +941,9 @@ export async function publishThemeAction(storeThemeId: string) {
           draftTemplateId: target.templateSlug,
           globalTemplate: asJson(target.settingsData),
           navigation: asJson(target.navigation),
-          ...(!targetIsV2
-            ? { schemaVersion: CURRENT_SCHEMA_VERSION }
-            : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
-        select: { id: true },
       });
-
-      if (!targetIsV2) {
-        for (const page of target.pages) {
-          await tx.storePage.upsert({
-            where: {
-              storeConfigurationId_route: {
-                storeConfigurationId: upsertedConfig.id,
-                route: page.route,
-              },
-            },
-            update: {
-              name: page.title,
-              layout: asJson(page.templateJson ?? {}),
-              draftLayout: asJson(page.templateJson ?? {}),
-              schemaVersion: CURRENT_SCHEMA_VERSION,
-            },
-            create: {
-              storeConfigurationId: upsertedConfig.id,
-              route: page.route,
-              name: page.title,
-              layout: asJson(page.templateJson ?? {}),
-              draftLayout: asJson(page.templateJson ?? {}),
-              schemaVersion: CURRENT_SCHEMA_VERSION,
-            },
-          });
-        }
-      }
     });
 
     invalidateStoreDesign(storeId, { source: "action" });
@@ -1020,17 +982,19 @@ export async function rollbackThemeVersionAction(
       return { success: false as const, message: "Theme not found." };
     }
 
-    if (theme.status === "PUBLISHED") {
-      const access = await canStorePublishTemplate(storeId, theme.templateSlug);
-      if (!access.allowed) {
-        return {
-          success: false as const,
-          code: access.code,
-          requiresUpgrade: Boolean(access.requiresUpgrade),
-          upgradeUrl: access.upgradeUrl,
-          message: access.reason || "Upgrade required to modify live Pro theme.",
-        };
-      }
+    const rollbackAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!rollbackAccess.allowed) {
+      return {
+        success: false as const,
+        code: rollbackAccess.code,
+        requiresUpgrade: Boolean(rollbackAccess.requiresUpgrade),
+        upgradeUrl: rollbackAccess.upgradeUrl,
+        message:
+          rollbackAccess.reason || "Upgrade required to modify this theme.",
+      };
     }
 
     const version = await prisma.storeThemeVersion.findFirst({
@@ -1092,8 +1056,6 @@ export async function rollbackThemeVersionAction(
     });
 
     if (theme.status === "PUBLISHED") {
-      const targetManifest = getTemplateManifest(theme.templateSlug);
-      const targetIsV2 = isOS2Manifest(targetManifest);
       await prisma.storeConfiguration.upsert({
         where: { storeId },
         update: {
@@ -1101,7 +1063,7 @@ export async function rollbackThemeVersionAction(
           draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(version.settingsData),
           navigation: asJson(version.navigation),
-          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
         create: {
           storeId,
@@ -1109,17 +1071,17 @@ export async function rollbackThemeVersionAction(
           draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(version.settingsData),
           navigation: asJson(version.navigation),
-          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
       });
       invalidateStoreDesign(storeId, { source: "action" });
-      revalidatePath(`/dashboard/themes/${theme.id}`);
       const storeSlug = await resolveStoreSlug(storeId, auth.store.slug);
       if (storeSlug) {
         revalidatePath(`/${storeSlug}`, "layout");
       }
     }
 
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return { success: true as const, message: "Restored theme version." };
   } catch (error) {
     console.error("[rollbackThemeVersionAction] Error:", error);
@@ -1147,53 +1109,34 @@ export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
       return { success: false as const, message: "Theme not found." };
     }
 
-    if (theme.status === "PUBLISHED") {
-      const access = await canStorePublishTemplate(storeId, theme.templateSlug);
-      if (!access.allowed) {
-        return {
-          success: false as const,
-          code: access.code,
-          requiresUpgrade: Boolean(access.requiresUpgrade),
-          upgradeUrl: access.upgradeUrl,
-          message: access.reason || "Upgrade required to reset live Pro theme.",
-        };
-      }
+    const resetAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!resetAccess.allowed) {
+      return {
+        success: false as const,
+        code: resetAccess.code,
+        requiresUpgrade: Boolean(resetAccess.requiresUpgrade),
+        upgradeUrl: resetAccess.upgradeUrl,
+        message: resetAccess.reason || "Upgrade required to reset this theme.",
+      };
     }
 
-    const manifest = getTemplateManifest(theme.templateSlug);
-    const targetIsV2 = isOS2Manifest(manifest);
-    const targetSchemaVersion = targetIsV2
-      ? OS2_SCHEMA_VERSION
-      : CURRENT_SCHEMA_VERSION;
+    const manifest = resolveOS2ManifestOrDefault(theme.templateSlug);
+    const targetSchemaVersion = OS2_SCHEMA_VERSION;
 
-    const factoryPayload = targetIsV2
-      ? buildFactoryOS2ThemeDefaults(
-          manifest,
-          theme.pages
-            .filter((p) => p.isCustom)
-            .map((p) => ({
-              pageKey: p.pageKey,
-              route: p.route,
-              title: p.title,
-              isPublished: p.isPublished,
-            })),
-        )
-      : {
-          settingsData: { ...manifest.brandDefaults } as Record<string, unknown>,
-          navigation: DEFAULT_THEME_NAVIGATION.map((item) => ({ ...item })),
-          headerGroup: {},
-          footerGroup: {},
-          pages: [
-            {
-              pageKey: "home",
-              route: "/",
-              title: "Home",
-              isCustom: false,
-              isPublished: true,
-              templateJson: structuredClone(manifest.defaultLayout ?? {}),
-            },
-          ],
-        };
+    const factoryPayload = buildFactoryOS2ThemeDefaults(
+      manifest,
+      theme.pages
+        .filter((p) => p.isCustom)
+        .map((p) => ({
+          pageKey: p.pageKey,
+          route: p.route,
+          title: p.title,
+          isPublished: p.isPublished,
+        })),
+    );
 
     const backupLabel = `Before reset · ${new Date().toLocaleDateString(
       "en-US",
@@ -1230,7 +1173,7 @@ export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
       await tx.storeTheme.update({
         where: { id: theme.id },
         data: {
-          engineVersion: targetIsV2 ? 2 : 1,
+          engineVersion: 2,
           schemaVersion: targetSchemaVersion,
           settingsData: asJson(factoryPayload.settingsData),
           navigation: asJson(factoryPayload.navigation),
@@ -1274,16 +1217,18 @@ export async function resetStoreThemeToDefaultsAction(storeThemeId: string) {
         where: { storeId },
         update: {
           templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(factoryPayload.settingsData),
           navigation: asJson(factoryPayload.navigation),
-          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
         create: {
           storeId,
           templateId: theme.templateSlug,
+          draftTemplateId: theme.templateSlug,
           globalTemplate: asJson(factoryPayload.settingsData),
           navigation: asJson(factoryPayload.navigation),
-          ...(!targetIsV2 ? { schemaVersion: CURRENT_SCHEMA_VERSION } : {}),
+          schemaVersion: OS2_SCHEMA_VERSION,
         },
       });
       invalidateStoreDesign(storeId, { source: "action" });
@@ -1329,18 +1274,19 @@ export async function resetStoreThemePageToDefaultsAction(
       return { success: false as const, message: "Theme not found." };
     }
 
-    if (theme.status === "PUBLISHED") {
-      const access = await canStorePublishTemplate(storeId, theme.templateSlug);
-      if (!access.allowed) {
-        return {
-          success: false as const,
-          code: access.code,
-          requiresUpgrade: Boolean(access.requiresUpgrade),
-          upgradeUrl: access.upgradeUrl,
-          message:
-            access.reason || "Upgrade required to modify live Pro theme.",
-        };
-      }
+    const pageResetAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!pageResetAccess.allowed) {
+      return {
+        success: false as const,
+        code: pageResetAccess.code,
+        requiresUpgrade: Boolean(pageResetAccess.requiresUpgrade),
+        upgradeUrl: pageResetAccess.upgradeUrl,
+        message:
+          pageResetAccess.reason || "Upgrade required to modify this theme.",
+      };
     }
 
     const existingPage = theme.pages.find((p) => p.pageKey === pageKey);
@@ -1354,14 +1300,9 @@ export async function resetStoreThemePageToDefaultsAction(
     const isCustom = existingPage?.isCustom ?? false;
     const isPublished = existingPage?.isPublished ?? true;
 
-    const manifest = getTemplateManifest(theme.templateSlug);
-    const targetIsV2 = isOS2Manifest(manifest);
-    const targetSchemaVersion = targetIsV2
-      ? OS2_SCHEMA_VERSION
-      : CURRENT_SCHEMA_VERSION;
-    const defaultTemplateJson = targetIsV2
-      ? buildFactoryOS2PageTemplate(manifest, pageKey)
-      : structuredClone(manifest.defaultLayout ?? {});
+    const manifest = resolveOS2ManifestOrDefault(theme.templateSlug);
+    const targetSchemaVersion = OS2_SCHEMA_VERSION;
+    const defaultTemplateJson = buildFactoryOS2PageTemplate(manifest, pageKey);
 
     const backupLabel = `Before resetting ${pageTitle} · ${new Date().toLocaleDateString(
       "en-US",
@@ -1466,6 +1407,21 @@ export async function createCustomThemePageAction(
       return { success: false as const, message: "Theme not found." };
     }
 
+    const createPageAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!createPageAccess.allowed) {
+      return {
+        success: false as const,
+        code: createPageAccess.code,
+        requiresUpgrade: Boolean(createPageAccess.requiresUpgrade),
+        upgradeUrl: createPageAccess.upgradeUrl,
+        message:
+          createPageAccess.reason || "Upgrade required to modify this theme.",
+      };
+    }
+
     const title = input.title.trim().slice(0, 60);
     const slug = input.slug.trim().toLowerCase();
 
@@ -1499,11 +1455,8 @@ export async function createCustomThemePageAction(
       };
     }
 
-    const manifest = getTemplateManifest(theme.templateSlug);
-    const isV2 = isOS2Manifest(manifest);
-    const initialJson = isV2
-      ? manifest.defaultCustomPageTemplate
-      : { content: {}, sectionProps: {}, pageSections: {} };
+    const manifest = resolveOS2ManifestOrDefault(theme.templateSlug);
+    const initialJson = manifest.defaultCustomPageTemplate;
 
     const created = await prisma.storeThemePage.create({
       data: {
@@ -1514,7 +1467,7 @@ export async function createCustomThemePageAction(
         isCustom: true,
         isPublished: true,
         templateJson: asJson(initialJson),
-        schemaVersion: isV2 ? OS2_SCHEMA_VERSION : CURRENT_SCHEMA_VERSION,
+        schemaVersion: OS2_SCHEMA_VERSION,
       },
       select: {
         id: true,
@@ -1535,6 +1488,7 @@ export async function createCustomThemePageAction(
       }
     }
 
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return { success: true as const, page: created };
   } catch (error) {
     console.error("[createCustomThemePageAction] Error:", error);
@@ -1560,10 +1514,25 @@ export async function updateCustomThemePageAction(
 
     const theme = await prisma.storeTheme.findFirst({
       where: { id: storeThemeId, storeId },
-      select: { id: true, status: true },
+      select: { id: true, templateSlug: true, status: true },
     });
     if (!theme) {
       return { success: false as const, message: "Theme not found." };
+    }
+
+    const updatePageAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!updatePageAccess.allowed) {
+      return {
+        success: false as const,
+        code: updatePageAccess.code,
+        requiresUpgrade: Boolean(updatePageAccess.requiresUpgrade),
+        upgradeUrl: updatePageAccess.upgradeUrl,
+        message:
+          updatePageAccess.reason || "Upgrade required to modify this theme.",
+      };
     }
 
     const page = await prisma.storeThemePage.findUnique({
@@ -1605,6 +1574,7 @@ export async function updateCustomThemePageAction(
       }
     }
 
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return { success: true as const, page: updated };
   } catch (error) {
     console.error("[updateCustomThemePageAction] Error:", error);
@@ -1629,10 +1599,25 @@ export async function deleteCustomThemePageAction(
 
     const theme = await prisma.storeTheme.findFirst({
       where: { id: storeThemeId, storeId },
-      select: { id: true, status: true },
+      select: { id: true, templateSlug: true, status: true },
     });
     if (!theme) {
       return { success: false as const, message: "Theme not found." };
+    }
+
+    const deletePageAccess =
+      theme.status === "PUBLISHED"
+        ? await canStorePublishTemplate(storeId, theme.templateSlug)
+        : await canStoreInstallOrEditTemplate(storeId, theme.templateSlug);
+    if (!deletePageAccess.allowed) {
+      return {
+        success: false as const,
+        code: deletePageAccess.code,
+        requiresUpgrade: Boolean(deletePageAccess.requiresUpgrade),
+        upgradeUrl: deletePageAccess.upgradeUrl,
+        message:
+          deletePageAccess.reason || "Upgrade required to modify this theme.",
+      };
     }
 
     const page = await prisma.storeThemePage.findUnique({
@@ -1655,6 +1640,7 @@ export async function deleteCustomThemePageAction(
       }
     }
 
+    revalidatePath(`/dashboard/themes/${theme.id}`);
     return { success: true as const };
   } catch (error) {
     console.error("[deleteCustomThemePageAction] Error:", error);

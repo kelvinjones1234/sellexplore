@@ -14,9 +14,19 @@ const RESERVED_SLUGS = new Set([
   "new",
   "edit",
   "admin",
+  "api",
+  "dashboard",
+  "checkout",
+  "store",
+  "preview",
+  "index",
+  "registry",
+  "manifests",
+  "constants",
   "template",
   "templates",
   "themes",
+  "default-template",
 ]);
 
 function printUsage() {
@@ -79,11 +89,12 @@ function toConstantPrefix(slug) {
 }
 
 function toPascalCase(slug) {
-  return slug
+  const pascal = slug
     .split("-")
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
+  return /^[0-9]/.test(pascal) ? `Tpl${pascal}` : pascal;
 }
 
 function escapeLiteral(value) {
@@ -101,7 +112,7 @@ function insertBeforeMarker(source, marker, lineToInsert, duplicateCheck) {
   return `${source.slice(0, idx)}${lineToInsert}\n${source.slice(idx)}`;
 }
 
-function buildManifestSource(slug, name, tier, constPrefix) {
+function buildManifestSource(slug, name, tier, constPrefix, pascalName) {
   const safeName = escapeLiteral(name);
   const safeSlug = escapeLiteral(slug);
   const safeDesc = escapeLiteral(
@@ -115,7 +126,7 @@ function buildManifestSource(slug, name, tier, constPrefix) {
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
 
-const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
+const OS2_SECTIONS = {
   "announcement-bar": {
     type: "announcement-bar",
     name: "Announcement Bar",
@@ -557,7 +568,9 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
     ],
     presets: [{ name: "Brand Story" }],
   },
-};
+} satisfies Record<string, OS2SectionSchema>;
+
+export type ${pascalName}SectionType = keyof typeof OS2_SECTIONS;
 
 const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
   sections: {
@@ -901,7 +914,8 @@ export const ${constPrefix}_MANIFEST: TemplateManifestV2 = {
   },
   homeSections: DEFAULT_HOME_TEMPLATE.order.map((id) => {
     const inst = DEFAULT_HOME_TEMPLATE.sections[id];
-    const schema = OS2_SECTIONS[inst.type];
+    const sectionMap: Record<string, OS2SectionSchema> = OS2_SECTIONS;
+    const schema = sectionMap[inst.type];
     return {
       id,
       label: schema?.name ?? id,
@@ -936,9 +950,13 @@ import {
   ShoppingCartIcon,
   XIcon,
 } from "@/src/components/icons";
-import { useOptionalCart } from "@/src/context/cart-context";
+import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
-import { useOptionalCartDrawer } from "@/src/storefront-core/cart-drawer-context";
+import {
+  buildCartItemFromProduct,
+  resolveCheckoutUnitPrice,
+  type CheckoutProductInput,
+} from "@/src/lib/checkout/cart-engine";
 import type { UIProduct } from "@/src/storefront-core/catalog";
 import {
   catalogProductToDetailProduct,
@@ -979,55 +997,110 @@ function ProductCard({
 }) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const checkout = useOptionalStorefrontCheckout();
   const effectivePrice = product.discount_price ?? product.price;
   const hasDiscount =
     product.discount_price !== null && product.discount_price < product.price;
+  const options = Array.isArray(product.options) ? product.options : [];
+  const hasOptions = options.length > 0;
+  const isSoldOut = !product.available || product.quantity <= 0;
+
+  const checkoutProduct: CheckoutProductInput = {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    price: product.price,
+    discount_price: product.discount_price,
+    quantity: product.quantity,
+    image: product.image,
+    options,
+  };
+
+  const handleQuickAdd = () => {
+    if (isDesignMode || !checkout || isSoldOut) return;
+    if (hasOptions) {
+      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
+    } else {
+      checkout.addItem(buildCartItemFromProduct(checkoutProduct, null, 1));
+    }
+  };
 
   return (
-    <Link
-      href={resolveHref(\`/p/\${product.slug || product.id}\`)}
-      onClick={(e) => {
-        if (isDesignMode) {
-          e.preventDefault();
-          onNavigateInEditor?.("/product/[id]");
-        }
-      }}
-      className="group block p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-sm hover:shadow-md active:scale-[0.98] transition-[box-shadow,transform] duration-150 text-[#0F0E0D]"
+    <article
+      className="group flex flex-col p-1.5 @sm:p-2 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] shadow-sm hover:shadow-md transition-shadow duration-150 text-[var(--brand-text,#0f0e0d)] min-w-0"
       style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
     >
-      <div
-        className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10"
-        style={{
-          borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+      <Link
+        href={resolveHref(\`/p/\${product.slug || product.id}\`)}
+        onClick={(e) => {
+          if (isDesignMode) {
+            e.preventDefault();
+            onNavigateInEditor?.("/product/[id]");
+          }
         }}
+        className="block"
       >
-        {product.image ? (
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : null}
-      </div>
-      <div className="px-1.5 pt-2.5 pb-1 space-y-1">
-        <p className="text-xs sm:text-sm font-medium line-clamp-1">
-          {product.name}
-        </p>
-        <div className="flex items-center gap-2 tabular-nums">
+        <div
+          className="aspect-[4/5] w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)] relative"
+          style={{
+            borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
+          }}
+        >
+          {product.image ? (
+            <img
+              src={product.image}
+              alt={product.name}
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : null}
+          {isSoldOut ? (
+            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
+              Sold out
+            </span>
+          ) : null}
+        </div>
+        <div className="px-1.5 pt-2.5 min-w-0">
+          <p className="text-xs @sm:text-sm font-medium line-clamp-1 break-words">
+            {product.name}
+          </p>
+        </div>
+      </Link>
+      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex flex-col @sm:flex-row @sm:items-center @sm:justify-between gap-2 min-w-0">
+        <div className="flex flex-col min-w-0 tabular-nums">
           <span
-            className="text-xs sm:text-sm font-semibold"
-            style={{ color: "var(--brand-primary, #BC5633)" }}
+            className="text-xs @sm:text-sm font-semibold truncate"
+            style={{ color: "var(--co-brand, var(--brand-primary, #BC5633))" }}
           >
             {formatNaira(effectivePrice)}
           </span>
           {hasDiscount ? (
-            <span className="text-[11px] opacity-45 line-through">
+            <span className="text-[11px] text-[var(--brand-text-muted,#787574)] line-through truncate">
               {formatNaira(product.price)}
             </span>
           ) : null}
         </div>
+        {isSoldOut ? (
+          <span className="inline-flex items-center justify-center min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 text-[11px] font-medium bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] rounded-full shrink-0">
+            Sold out
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleQuickAdd}
+            aria-label={hasOptions ? \`Select options for \${product.name}\` : \`Add \${product.name} to bag\`}
+            className="min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold shrink-0 active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+              color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+              borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
+            }}
+          >
+            <PlusIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>{hasOptions ? "Select" : "Add"}</span>
+          </button>
+        )}
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -1046,8 +1119,11 @@ export function AnnouncementBarSection({
 
   return (
     <div
-      className="w-full py-2 px-4 text-center flex items-center justify-center text-white"
-      style={{ backgroundColor: "var(--brand-primary, #BC5633)" }}
+      className="w-full py-2 px-4 text-center flex items-center justify-center"
+      style={{
+        backgroundColor: "var(--co-brand, var(--brand-primary, #BC5633))",
+        color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+      }}
     >
       {linkHref ? (
         <Link
@@ -1058,12 +1134,12 @@ export function AnnouncementBarSection({
               onNavigateInEditor?.(linkHref);
             }
           }}
-          className="text-[11px] sm:text-xs font-medium hover:opacity-85 transition-opacity truncate"
+          className="text-[11px] @sm:text-xs font-medium hover:opacity-85 transition-opacity truncate"
         >
           {text}
         </Link>
       ) : (
-        <span className="text-[11px] sm:text-xs font-medium truncate">
+        <span className="text-[11px] @sm:text-xs font-medium truncate">
           {text}
         </span>
       )}
@@ -1079,8 +1155,7 @@ export function HeaderNavbarSection({
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const resolveHref = useStorefrontHref(storeSlug);
-  const cart = useOptionalCart();
-  const cartDrawer = useOptionalCartDrawer();
+  const checkout = useOptionalStorefrontCheckout();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const sticky = settings.sticky !== false;
@@ -1088,7 +1163,7 @@ export function HeaderNavbarSection({
   const showCartButton = settings.showCartButton !== false;
   const storeName = storeData.store_name || "My Store";
   const logoUrl = typeof storeData.logo === "string" ? storeData.logo : "";
-  const count = cart ? cart.getCartItemCount() : 0;
+  const count = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
 
   const navItems =
     navigation.length > 0
@@ -1112,14 +1187,14 @@ export function HeaderNavbarSection({
 
   return (
     <header
-      className={\`\${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-black/10 backdrop-blur-md\`}
+      className={\`\${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]\`}
       style={{
         backgroundColor: "var(--brand-bg, #ffffff)",
         color: "var(--brand-text, #0f0e0d)",
       }}
     >
       <div
-        className="mx-auto px-3 sm:px-6 flex items-center justify-between gap-4"
+        className="mx-auto px-3 @sm:px-6 flex items-center justify-between gap-4"
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           minHeight: "var(--navbar-height, 64px)",
@@ -1130,7 +1205,7 @@ export function HeaderNavbarSection({
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            className="md:hidden w-10 h-10 -ml-1.5 rounded-full inline-flex items-center justify-center hover:bg-black/5 active:scale-[0.96] transition-transform"
+            className="@md:hidden min-w-[44px] min-h-[44px] -ml-1.5 rounded-full inline-flex items-center justify-center hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-transform cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? (
               <XIcon className="w-5 h-5" />
@@ -1148,12 +1223,12 @@ export function HeaderNavbarSection({
               <img
                 src={logoUrl}
                 alt={storeName}
-                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-black/10"
+                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
                 style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
               />
             ) : null}
             <span
-              className="text-base sm:text-lg font-semibold tracking-[-0.03em] truncate"
+              className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               {storeName}
@@ -1161,10 +1236,10 @@ export function HeaderNavbarSection({
           </Link>
         </div>
 
-        <nav className="hidden md:flex items-center gap-6">
-          {navItems.map((item) => (
+        <nav className="hidden @md:flex items-center gap-6">
+          {navItems.map((item, idx) => (
             <Link
-              key={\`\${item.label}-\${item.href}\`}
+              key={\`\${item.label}-\${item.href}-\${idx}\`}
               href={resolveHref(item.href)}
               onClick={(e) => handleNavClick(e, item.href)}
               className="text-sm font-medium opacity-80 hover:opacity-100 transition-opacity"
@@ -1178,12 +1253,13 @@ export function HeaderNavbarSection({
           <button
             type="button"
             onClick={() => {
-              if (!isDesignMode) cartDrawer?.openCart();
+              if (!isDesignMode) checkout?.openCart();
             }}
             aria-label="Open cart"
-            className="inline-flex items-center gap-2 h-10 px-3.5 text-xs font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] @sm:min-h-0 @sm:h-10 px-3.5 text-xs font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
             style={{
-              backgroundColor: "var(--brand-primary, #bc5633)",
+              backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+              color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
               borderRadius: "var(--brand-radius, 0.75rem)",
             }}
           >
@@ -1196,13 +1272,13 @@ export function HeaderNavbarSection({
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-black/10 px-3 py-3 space-y-1">
-          {navItems.map((item) => (
+        <div className="@md:hidden border-t border-[var(--brand-border,#e5e7eb)] px-3 py-3 space-y-1">
+          {navItems.map((item, idx) => (
             <Link
-              key={\`mob-\${item.label}-\${item.href}\`}
+              key={\`mob-\${item.label}-\${item.href}-\${idx}\`}
               href={resolveHref(item.href)}
               onClick={(e) => handleNavClick(e, item.href)}
-              className="flex items-center h-11 px-3 rounded-xl text-sm font-medium hover:bg-black/5"
+              className="flex items-center h-11 px-3 rounded-xl text-sm font-medium hover:bg-[var(--brand-surface-hover,#f2f4f5)]"
             >
               {item.label}
             </Link>
@@ -1226,15 +1302,15 @@ export function HeroBannerSection({
   const schemeKey =
     typeof settings.colorScheme === "string"
       ? settings.colorScheme
-      : "scheme-2";
-  const scheme = colorSchemes?.[schemeKey];
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
   const alignment = settings.alignment === "center" ? "center" : "left";
   const height =
     settings.height === "compact"
-      ? "py-10 sm:py-14"
+      ? "py-10 @sm:py-14"
       : settings.height === "tall"
-        ? "py-20 sm:py-28"
-        : "py-14 sm:py-20";
+        ? "py-20 @sm:py-28"
+        : "py-14 @sm:py-20";
 
   const ctx = {
     storeName: storeData.store_name,
@@ -1246,20 +1322,21 @@ export function HeroBannerSection({
 
   return (
     <section
-      className="w-full px-3 sm:px-6 pt-5 sm:pt-7 pb-3 sm:pb-4"
+      className="w-full px-3 @sm:px-6 pt-5 @sm:pt-7 pb-3 @sm:pb-4"
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
       <div
-        className={\`mx-auto border border-black/10 px-5 sm:px-12 \${height}\`}
+        className={\`mx-auto border border-[var(--brand-border,#e5e7eb)] px-5 @sm:px-12 \${height}\`}
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           borderRadius: "var(--brand-radius, 1rem)",
-          backgroundColor: scheme?.surface ?? "var(--brand-bg, #ffffff)",
+          backgroundColor:
+            scheme?.surface ?? "var(--brand-surface-subtle, #f2f4f5)",
           color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
         }}
       >
         <div
-          className={\`flex flex-col gap-3 sm:gap-4 \${
+          className={\`flex flex-col gap-3 @sm:gap-4 \${
             alignment === "center"
               ? "items-center text-center mx-auto max-w-2xl"
               : "items-start text-left max-w-2xl"
@@ -1292,7 +1369,7 @@ export function HeroBannerSection({
                     blockId={blockId}
                     settingKey="text"
                     blockStyle={block.style}
-                    className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em]"
+                    className="text-[11px] @sm:text-xs font-semibold uppercase tracking-[0.14em]"
                     style={{ color: "var(--brand-secondary, #787574)" }}
                   />
                 </BlockFrame>
@@ -1322,7 +1399,7 @@ export function HeroBannerSection({
                     blockId={blockId}
                     settingKey="text"
                     blockStyle={block.style}
-                    className="text-3xl sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08]"
+                    className="text-3xl @sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08]"
                     style={{ fontFamily: "var(--font-heading, inherit)" }}
                   />
                 </BlockFrame>
@@ -1353,7 +1430,7 @@ export function HeroBannerSection({
                     settingKey="text"
                     multiline
                     blockStyle={block.style}
-                    className="text-sm sm:text-base opacity-80 leading-relaxed max-w-xl"
+                    className="text-sm @sm:text-base opacity-80 leading-relaxed max-w-xl"
                   />
                 </BlockFrame>
               );
@@ -1390,9 +1467,10 @@ export function HeroBannerSection({
                     blockId={blockId}
                     labelSettingKey="primaryLabel"
                     blockStyle={block.style}
-                    className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                    className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                     style={{
-                      backgroundColor: "var(--brand-primary, #bc5633)",
+                      backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                      color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                       borderRadius: "var(--brand-radius, 0.75rem)",
                     }}
                   />
@@ -1432,8 +1510,8 @@ export function FeaturedCollectionSection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
 
   const products = resolveCollectionSource(source, catalog, {
     limit,
@@ -1441,21 +1519,23 @@ export function FeaturedCollectionSection({
   });
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
-        className="mx-auto space-y-4 sm:space-y-6"
+        className="mx-auto space-y-4 @sm:space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="flex items-end justify-between gap-4">
           <div className="min-w-0">
             <h2
-              className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+              className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em]"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               {heading}
             </h2>
             {subtitle ? (
-              <p className="text-xs sm:text-sm opacity-65 mt-0.5">{subtitle}</p>
+              <p className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] mt-0.5">
+                {subtitle}
+              </p>
             ) : null}
           </div>
           <Link
@@ -1466,7 +1546,7 @@ export function FeaturedCollectionSection({
                 onNavigateInEditor?.("/categories");
               }
             }}
-            className="text-xs sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
+            className="text-xs @sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
           >
             View all
           </Link>
@@ -1474,13 +1554,13 @@ export function FeaturedCollectionSection({
 
         {products.length === 0 ? (
           <div
-            className="py-12 px-4 text-center border border-dashed border-black/15 text-sm opacity-65"
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] text-sm text-[var(--brand-text-secondary,#6e6a68)]"
             style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
           >
             No products matched &ldquo;{source}&rdquo; yet.
           </div>
         ) : (
-          <div className={\`grid \${cols} gap-2.5 sm:gap-4\`}>
+          <div className={\`grid \${cols} gap-2.5 @sm:gap-4\`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -1524,9 +1604,9 @@ export function RichTextSection({
       : "/categories";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-8 sm:py-14">
+    <section className="w-full px-3 @sm:px-6 py-8 @sm:py-14">
       <div
-        className={\`mx-auto max-w-3xl space-y-3 sm:space-y-4 \${
+        className={\`mx-auto max-w-3xl space-y-3 @sm:space-y-4 \${
           centered ? "text-center" : "text-left"
         }\`}
       >
@@ -1538,7 +1618,7 @@ export function RichTextSection({
             scope={scope}
             sectionId={sectionId}
             settingKey="heading"
-            className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]"
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em]"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           />
         ) : null}
@@ -1551,7 +1631,7 @@ export function RichTextSection({
             sectionId={sectionId}
             settingKey="body"
             multiline
-            className="text-sm sm:text-base opacity-75 leading-relaxed whitespace-pre-line"
+            className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line"
           />
         ) : null}
         {ctaLabel ? (
@@ -1562,9 +1642,10 @@ export function RichTextSection({
               scope={scope}
               sectionId={sectionId}
               labelSettingKey="ctaLabel"
-              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
               style={{
-                backgroundColor: "var(--brand-primary, #bc5633)",
+                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                 borderRadius: "var(--brand-radius, 0.75rem)",
               }}
             />
@@ -1599,9 +1680,9 @@ export function FooterColumnsSection({
         ];
 
   return (
-    <footer className="w-full border-t border-black/10 px-3 sm:px-6 py-10 sm:py-12">
+    <footer className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-10 @sm:py-12">
       <div
-        className="mx-auto grid grid-cols-1 md:grid-cols-3 gap-8"
+        className="mx-auto grid grid-cols-1 @md:grid-cols-3 gap-8"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="space-y-2">
@@ -1611,18 +1692,18 @@ export function FooterColumnsSection({
           >
             {storeName}
           </p>
-          <p className="text-xs sm:text-sm opacity-70 leading-relaxed max-w-xs">
+          <p className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed max-w-xs">
             {tagline}
           </p>
         </div>
 
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-text-muted,#787574)]">
             Explore
           </p>
           <ul className="space-y-1.5">
-            {navItems.map((item) => (
-              <li key={\`ftr-\${item.label}-\${item.href}\`}>
+            {navItems.map((item, idx) => (
+              <li key={\`ftr-\${item.label}-\${item.href}-\${idx}\`}>
                 <Link
                   href={resolveHref(item.href)}
                   onClick={(e) => {
@@ -1631,7 +1712,7 @@ export function FooterColumnsSection({
                       onNavigateInEditor?.(item.href);
                     }
                   }}
-                  className="text-xs sm:text-sm opacity-75 hover:opacity-100 transition-opacity"
+                  className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] hover:text-[var(--brand-text,#0f0e0d)] transition-colors"
                 >
                   {item.label}
                 </Link>
@@ -1641,8 +1722,8 @@ export function FooterColumnsSection({
         </div>
 
         {showContact ? (
-          <div className="space-y-2 text-xs sm:text-sm opacity-75">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
+          <div className="space-y-2 text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-text-muted,#787574)]">
               Contact
             </p>
             {storeData.contactEmail ? <p>{storeData.contactEmail}</p> : null}
@@ -1666,8 +1747,7 @@ export function MainProductSection({
   catalog,
   isDesignMode,
 }: OS2SectionRenderProps) {
-  const cart = useOptionalCart();
-  const cartDrawer = useOptionalCartDrawer();
+  const checkout = useOptionalStorefrontCheckout();
   const firstCatalogProduct = catalog?.products?.[0];
 
   const product: Product = useMemo(() => {
@@ -1693,40 +1773,29 @@ export function MainProductSection({
   const activeOption = product.options.find(
     (opt) => opt.name === effectiveSelectedOption,
   );
-  const optionSurcharge = activeOption?.price ?? 0;
   const activeImage = product.images[0]?.image ?? "";
-  const baseEffective =
-    (product.discount_price ?? product.price) + optionSurcharge;
+  const baseEffective = resolveCheckoutUnitPrice(product, activeOption ?? null);
   const aspectClass =
     settings.galleryAspect === "portrait" ? "aspect-[4/5]" : "aspect-square";
 
   const handleAdd = () => {
-    if (isDesignMode || !cart) return;
-    cart.addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price + optionSurcharge,
-      discount_price:
-        product.discount_price !== null
-          ? product.discount_price + optionSurcharge
-          : null,
-      quantity: qty,
-      selectedOption: effectiveSelectedOption,
-      image: activeImage,
-    });
+    if (isDesignMode || !checkout || product.quantity <= 0) return;
+    checkout.addItem(
+      buildCartItemFromProduct(product, activeOption ?? null, qty),
+    );
     setJustAdded(true);
-    cartDrawer?.openCart();
+    checkout.openCart();
     setTimeout(() => setJustAdded(false), 1800);
   };
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
-        className="mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10 items-start"
+        className="mx-auto grid grid-cols-1 @md:grid-cols-2 gap-6 @sm:gap-10 items-start"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div
-          className={\`\${aspectClass} w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10\`}
+          className={\`\${aspectClass} w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)]\`}
           style={{ borderRadius: "var(--brand-radius, 1rem)" }}
         >
           {activeImage ? (
@@ -1753,7 +1822,7 @@ export function MainProductSection({
                   label="Product Title"
                 >
                   <h1
-                    className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]"
+                    className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em]"
                     style={{ fontFamily: "var(--font-heading, inherit)" }}
                   >
                     {product.name}
@@ -1772,8 +1841,8 @@ export function MainProductSection({
                   label="Price"
                 >
                   <p
-                    className="text-xl sm:text-2xl font-semibold tabular-nums"
-                    style={{ color: "var(--brand-primary, #bc5633)" }}
+                    className="text-xl @sm:text-2xl font-semibold tabular-nums"
+                    style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
                   >
                     {formatNaira(baseEffective)}
                   </p>
@@ -1792,26 +1861,36 @@ export function MainProductSection({
                   label="Variant Selector"
                 >
                   <div className="flex flex-wrap gap-2">
-                    {product.options.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setSelectedOptionName(opt.name)}
-                        className={\`h-9 px-3.5 text-xs font-medium border cursor-pointer \${
-                          effectiveSelectedOption === opt.name
-                            ? "border-[var(--brand-primary,#bc5633)] text-white"
-                            : "border-black/15"
-                        }\`}
-                        style={{
-                          borderRadius: "var(--brand-radius, 0.75rem)",
-                          ...(effectiveSelectedOption === opt.name
-                            ? { backgroundColor: "var(--brand-primary, #bc5633)" }
-                            : {}),
-                        }}
-                      >
-                        {opt.name}
-                      </button>
-                    ))}
+                    {product.options.map((opt) => {
+                      const active = effectiveSelectedOption === opt.name;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSelectedOptionName(opt.name)}
+                          className={\`min-h-[40px] px-3.5 text-xs font-medium border transition-colors cursor-pointer \${
+                            active
+                              ? ""
+                              : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
+                          }\`}
+                          style={{
+                            borderRadius: "var(--brand-radius, 0.75rem)",
+                            ...(active
+                              ? {
+                                  backgroundColor:
+                                    "var(--co-brand, var(--brand-primary, #bc5633))",
+                                  color:
+                                    "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+                                  borderColor:
+                                    "var(--co-brand-border, var(--brand-primary, #bc5633))",
+                                }
+                              : {}),
+                          }}
+                        >
+                          {opt.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </BlockFrame>
               );
@@ -1834,7 +1913,7 @@ export function MainProductSection({
                 >
                   <div className="flex items-center gap-2.5">
                     <div
-                      className="inline-flex items-center border border-black/15 h-11 px-1"
+                      className="inline-flex items-center border border-[var(--brand-border-strong,#d1d5db)] h-11 px-1"
                       style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
                     >
                       <button
@@ -1865,9 +1944,12 @@ export function MainProductSection({
                       type="button"
                       disabled={product.quantity <= 0}
                       onClick={handleAdd}
-                      className="flex-1 h-11 px-5 text-sm font-semibold text-white active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                      className="flex-1 min-h-[44px] h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
                       style={{
-                        backgroundColor: "var(--brand-primary, #bc5633)",
+                        backgroundColor:
+                          "var(--co-brand, var(--brand-primary, #bc5633))",
+                        color:
+                          "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                         borderRadius: "var(--brand-radius, 0.75rem)",
                       }}
                     >
@@ -1890,9 +1972,9 @@ export function MainProductSection({
                   sectionId={sectionId}
                   blockId={blockId}
                   label="Description"
-                  className="pt-3 border-t border-black/10"
+                  className="pt-3 border-t border-[var(--brand-border,#e5e7eb)]"
                 >
-                  <p className="text-sm opacity-80 leading-relaxed whitespace-pre-line">
+                  <p className="text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line">
                     {product.description}
                   </p>
                 </BlockFrame>
@@ -1922,7 +2004,7 @@ export function MainProductSection({
                         // Ignore clipboard failures
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--brand-text-secondary,#6e6a68)] hover:text-[var(--brand-text,#0f0e0d)] cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -1965,36 +2047,50 @@ export function MainCategorySection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="pb-4 border-b border-black/10 flex items-baseline justify-between gap-4">
+        <div className="pb-4 border-b border-[var(--brand-border,#e5e7eb)] flex items-baseline justify-between gap-4">
           <h1
-            className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em]"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             {categoryName}
           </h1>
-          <span className="text-xs sm:text-sm opacity-60 tabular-nums shrink-0">
+          <span className="text-xs @sm:text-sm text-[var(--brand-text-muted,#787574)] tabular-nums shrink-0">
             {products.length} {products.length === 1 ? "item" : "items"}
           </span>
         </div>
 
-        <div className={\`grid \${cols} gap-2.5 sm:gap-4\`}>
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              storeSlug={storeSlug}
-            />
-          ))}
-        </div>
+        {products.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-1"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
+              No products in this category yet
+            </p>
+            <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)]">
+              Check back soon for new items added to {categoryName}.
+            </p>
+          </div>
+        ) : (
+          <div className={\`grid \${cols} gap-2.5 @sm:gap-4\`}>
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -2017,8 +2113,8 @@ export function MainCategoriesIndexSection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
 
   const categories = resolveStoreCategories(catalog, isPreview || isDesignMode);
   const allProducts = resolveCollectionSource("all", catalog, {
@@ -2035,20 +2131,20 @@ export function MainCategoriesIndexSection({
   }, [allProducts, activeCat, query]);
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex flex-col @md:flex-row @md:items-end justify-between gap-4">
           <h1
-            className="text-2xl sm:text-4xl font-semibold tracking-[-0.03em]"
+            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em]"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             {heading}
           </h1>
           <div
-            className="relative w-full md:w-72 border border-black/15 flex items-center px-3 h-10 bg-white text-[#0F0E0D]"
+            className="relative w-full @md:w-72 border border-[var(--brand-border-strong,#d1d5db)] flex items-center px-3 min-h-[44px] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)]"
             style={{ borderRadius: "var(--brand-radius, 9999px)" }}
           >
             <SearchIcon className="w-4 h-4 opacity-50 shrink-0 mr-2" />
@@ -2057,7 +2153,8 @@ export function MainCategoriesIndexSection({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search catalog..."
-              className="w-full bg-transparent text-sm outline-none"
+              aria-label="Search catalog"
+              className="w-full bg-transparent text-base @sm:text-sm outline-none"
             />
           </div>
         </div>
@@ -2069,12 +2166,17 @@ export function MainCategoriesIndexSection({
               onClick={() => setActiveCat("all")}
               className={\`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer \${
                 activeCat === "all"
-                  ? "text-white border-transparent"
-                  : "border-black/15"
+                  ? "border-transparent"
+                  : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
               }\`}
               style={
                 activeCat === "all"
-                  ? { backgroundColor: "var(--brand-primary, #bc5633)" }
+                  ? {
+                      backgroundColor:
+                        "var(--co-brand, var(--brand-primary, #bc5633))",
+                      color:
+                        "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+                    }
                   : undefined
               }
             >
@@ -2087,12 +2189,17 @@ export function MainCategoriesIndexSection({
                 onClick={() => setActiveCat(cat.id)}
                 className={\`h-9 px-4 rounded-full text-xs font-medium shrink-0 border transition-colors cursor-pointer \${
                   activeCat === cat.id
-                    ? "text-white border-transparent"
-                    : "border-black/15"
+                    ? "border-transparent"
+                    : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
                 }\`}
                 style={
                   activeCat === cat.id
-                    ? { backgroundColor: "var(--brand-primary, #bc5633)" }
+                    ? {
+                        backgroundColor:
+                          "var(--co-brand, var(--brand-primary, #bc5633))",
+                        color:
+                          "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+                      }
                     : undefined
                 }
               >
@@ -2102,15 +2209,52 @@ export function MainCategoriesIndexSection({
           </div>
         )}
 
-        <div className={\`grid \${cols} gap-2.5 sm:gap-4\`}>
-          {filtered.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              storeSlug={storeSlug}
-            />
-          ))}
-        </div>
+        {allProducts.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-1"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
+              Catalog is being stocked
+            </p>
+            <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)] max-w-sm mx-auto">
+              This store hasn&apos;t published products yet. Check back soon.
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div
+            className="py-12 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-3"
+            style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          >
+            <p className="text-sm font-medium text-[var(--brand-text,#0f0e0d)]">
+              No matching products found.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setActiveCat("all");
+              }}
+              className="min-h-[44px] @sm:min-h-[36px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center cursor-pointer"
+              style={{
+                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
+                color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className={\`grid \${cols} gap-2.5 @sm:gap-4\`}>
+            {filtered.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                storeSlug={storeSlug}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -2138,18 +2282,18 @@ export function MainAboutSection({
     "We are dedicated to thoughtful products, transparent pricing, and fast local delivery.";
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
         className="mx-auto max-w-3xl space-y-4"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <h1
-          className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em]"
+          className="text-3xl @sm:text-4xl font-semibold tracking-[-0.03em]"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
         >
           {heading}
         </h1>
-        <p className="text-sm sm:text-base opacity-80 leading-relaxed whitespace-pre-line max-w-2xl">
+        <p className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line max-w-2xl">
           {story}
         </p>
       </div>
@@ -2163,7 +2307,8 @@ function buildEntrySource(slug, pascalName) {
   const safeSlug = escapeLiteral(slug);
   return `"use client";
 
-import type { TemplateOS2Bundle } from "@/src/templates/os2.types";
+import { createOS2ThemeBundle } from "@/src/templates/os2.types";
+import type { ${pascalName}SectionType } from "./manifest";
 import {
   AnnouncementBarSection,
   FooterColumnsSection,
@@ -2177,9 +2322,9 @@ import {
   RichTextSection,
 } from "./sections/sections";
 
-const ${pascalName}Bundle: TemplateOS2Bundle = {
-  id: ${safeSlug},
-  sections: {
+const ${pascalName}Bundle = createOS2ThemeBundle<${pascalName}SectionType>(
+  ${safeSlug},
+  {
     "announcement-bar": AnnouncementBarSection,
     "header-navbar": HeaderNavbarSection,
     "hero-banner": HeroBannerSection,
@@ -2191,7 +2336,7 @@ const ${pascalName}Bundle: TemplateOS2Bundle = {
     "main-categories-index": MainCategoriesIndexSection,
     "main-about": MainAboutSection,
   },
-};
+);
 
 export default ${pascalName}Bundle;
 `;
@@ -2239,46 +2384,66 @@ function main() {
   const constPrefix = toConstantPrefix(slug);
   const pascalName = toPascalCase(slug);
 
-  let nextManifests = insertBeforeMarker(
-    manifestsRaw,
-    "// __TEMPLATE_MANIFEST_IMPORTS__",
-    `import { ${constPrefix}_MANIFEST } from "./${slug}/manifest";`,
-    `./${slug}/manifest`,
-  );
-  nextManifests = insertBeforeMarker(
-    nextManifests,
-    "  // __TEMPLATE_MANIFEST_ENTRIES__",
-    `  [${constPrefix}_MANIFEST.id]: ${constPrefix}_MANIFEST,`,
-    `[${constPrefix}_MANIFEST.id]`,
-  );
-
-  const nextOs2Registry = insertBeforeMarker(
-    os2RegistryRaw,
-    "  // __OS2_THEME_LOADERS__",
-    `  "${slug}": () =>\n    import("./${slug}").then((m) => m.default),`,
-    `"${slug}":`,
-  );
+  let nextManifests;
+  let nextOs2Registry;
+  try {
+    nextManifests = insertBeforeMarker(
+      manifestsRaw,
+      "// __TEMPLATE_MANIFEST_IMPORTS__",
+      `import { ${constPrefix}_MANIFEST } from "./${slug}/manifest";`,
+      `./${slug}/manifest`,
+    );
+    nextManifests = insertBeforeMarker(
+      nextManifests,
+      "  // __TEMPLATE_MANIFEST_ENTRIES__",
+      `  [${constPrefix}_MANIFEST.id]: ${constPrefix}_MANIFEST,`,
+      `[${constPrefix}_MANIFEST.id]`,
+    );
+    nextOs2Registry = insertBeforeMarker(
+      os2RegistryRaw,
+      "  // __OS2_THEME_LOADERS__",
+      `  "${slug}": () =>\n    import("./${slug}").then((m) => m.default),`,
+      `"${slug}":`,
+    );
+  } catch (err) {
+    console.error(`Error preparing registry updates: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
 
   const sectionsDir = path.join(targetDir, "sections");
-  fs.mkdirSync(sectionsDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(targetDir, "manifest.ts"),
-    buildManifestSource(slug, templateName, tier, constPrefix),
-    "utf8",
-  );
-  fs.writeFileSync(
-    path.join(sectionsDir, "sections.tsx"),
-    buildSectionsSource(),
-    "utf8",
-  );
-  fs.writeFileSync(
-    path.join(targetDir, "index.ts"),
-    buildEntrySource(slug, pascalName),
-    "utf8",
-  );
-
-  fs.writeFileSync(MANIFESTS_FILE, nextManifests, "utf8");
-  fs.writeFileSync(OS2_REGISTRY_FILE, nextOs2Registry, "utf8");
+  try {
+    fs.mkdirSync(sectionsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(targetDir, "manifest.ts"),
+      buildManifestSource(slug, templateName, tier, constPrefix, pascalName),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(sectionsDir, "sections.tsx"),
+      buildSectionsSource(),
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(targetDir, "index.ts"),
+      buildEntrySource(slug, pascalName),
+      "utf8",
+    );
+    fs.writeFileSync(MANIFESTS_FILE, nextManifests, "utf8");
+    fs.writeFileSync(OS2_REGISTRY_FILE, nextOs2Registry, "utf8");
+  } catch (err) {
+    // Atomic rollback so partial writes never corrupt registries or leave dangling folders
+    try {
+      if (fs.existsSync(targetDir)) {
+        fs.rmSync(targetDir, { recursive: true, force: true });
+      }
+      fs.writeFileSync(MANIFESTS_FILE, manifestsRaw, "utf8");
+      fs.writeFileSync(OS2_REGISTRY_FILE, os2RegistryRaw, "utf8");
+    } catch {
+      // Best-effort rollback
+    }
+    console.error(`Error scaffolding template "${slug}": ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
 
   console.log(`
 Scaffolded unified OS 2.0 template "${slug}" (${templateName}) [${tier}]:

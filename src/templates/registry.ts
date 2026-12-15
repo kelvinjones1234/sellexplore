@@ -15,3 +15,6 @@ export {
 
 export { isOS2Manifest } from "./template.types";
 export { loadOS2ThemeBundle, isOS2BundleRegistered } from "./os2-registry";
+export { buildStorefrontThemeTokens } from "./brand-tokens";
+export { sanitizeStorefrontUrl } from "./os2-normalizer";
+export { createOS2ThemeBundle } from "./os2.types";

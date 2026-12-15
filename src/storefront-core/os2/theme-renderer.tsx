@@ -3,22 +3,25 @@
 import React from "react";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import {
-  resolveBorderRadius,
-  resolveNavbarHeight,
-} from "@/src/storefront-core/layout-utils";
-import {
   DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
+  buildStorefrontThemeTokens,
   collectOS2GoogleFonts,
   getTemplateManifest,
   isOS2Manifest,
 } from "@/src/templates/registry";
+import {
+  normalizeOS2Container,
+  normalizeOS2Navigation,
+  normalizeOS2SectionInstance,
+  normalizeOS2SettingsData,
+  sanitizeStorefrontUrl,
+} from "@/src/templates/os2-normalizer";
 import type {
   OS2PageTemplateJson,
   OS2RouteEntity,
   OS2Scope,
   OS2SectionGroupJson,
-  OS2SectionInstance,
   TemplateOS2Bundle,
 } from "@/src/templates/os2.types";
 import type {
@@ -31,13 +34,20 @@ import {
 } from "./editor-context";
 import { SectionFrame } from "./section-frame";
 import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
-import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
+
+interface SectionErrorBoundaryProps {
+  sectionId: string;
+  sectionLabel: string;
+  isDesignMode: boolean;
+  resetKey: string;
+  children: React.ReactNode;
+}
 
 class SectionErrorBoundary extends React.Component<
-  { sectionId: string; children: React.ReactNode },
+  SectionErrorBoundaryProps,
   { hasError: boolean }
 > {
-  constructor(props: { sectionId: string; children: React.ReactNode }) {
+  constructor(props: SectionErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false };
   }
@@ -46,11 +56,37 @@ class SectionErrorBoundary extends React.Component<
     return { hasError: true };
   }
 
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error(
+      `[OS2ThemeRenderer] Section "${this.props.sectionId}" crashed during render:`,
+      error,
+      info.componentStack,
+    );
+  }
+
+  componentDidUpdate(prevProps: SectionErrorBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
   render() {
     if (this.state.hasError) {
+      // Never white-screen or expose internal section IDs to live shoppers.
+      if (!this.props.isDesignMode) {
+        return null;
+      }
       return (
-        <div className="p-6 text-center text-xs text-black/60 border border-dashed border-black/15">
-          Section &ldquo;{this.props.sectionId}&rdquo; failed to render.
+        <div
+          role="alert"
+          className="w-full px-4 py-5 border-y border-dashed border-[var(--brand-border-strong,#cccccc)] bg-[var(--brand-surface,#f8f9fa)] text-[var(--brand-text,#0f0e0d)] text-center"
+        >
+          <p className="text-xs font-semibold">
+            Section &ldquo;{this.props.sectionLabel}&rdquo; could not render.
+          </p>
+          <p className="text-[11px] text-[var(--brand-text-secondary,#6e6a68)] mt-0.5">
+            Reset its settings or remove this section in the Sections panel.
+          </p>
         </div>
       );
     }
@@ -79,25 +115,49 @@ function resolveOS2Manifest(
   templateId?: string,
   manifest?: TemplateManifestV2,
 ): TemplateManifestV2 {
-  if (manifest) return manifest;
+  if (manifest && isOS2Manifest(manifest)) return manifest;
   const candidate = getTemplateManifest(templateId);
   if (isOS2Manifest(candidate)) return candidate;
-  return getTemplateManifest(DEFAULT_TEMPLATE_ID) as TemplateManifestV2;
+  const fallback = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+  if (isOS2Manifest(fallback)) return fallback;
+  throw new Error(
+    `[OS2ThemeRenderer] Default template "${DEFAULT_TEMPLATE_ID}" is missing an OS 2.0 manifest.`,
+  );
 }
 
-function asSectionRecord(
-  input: unknown,
-): { sections: Record<string, OS2SectionInstance>; order: string[] } {
-  if (!input || typeof input !== "object") return { sections: {}, order: [] };
-  const rec = input as Record<string, unknown>;
-  const sections =
-    rec.sections && typeof rec.sections === "object"
-      ? (rec.sections as Record<string, OS2SectionInstance>)
-      : {};
-  const order = Array.isArray(rec.order)
-    ? (rec.order.filter((id) => typeof id === "string") as string[])
-    : Object.keys(sections);
-  return { sections, order };
+function normalizeStoreData(
+  rawStoreData: StorefrontStoreData | null | undefined,
+  storeSlug: string,
+): StorefrontStoreData {
+  const base =
+    rawStoreData && typeof rawStoreData === "object" ? rawStoreData : {};
+  const safeLogo =
+    typeof base.logo === "string"
+      ? sanitizeStorefrontUrl(base.logo, "") || null
+      : null;
+  const safeName =
+    typeof base.store_name === "string" && base.store_name.trim().length > 0
+      ? base.store_name.trim()
+      : storeSlug || "My Store";
+
+  return {
+    ...base,
+    store_name: safeName,
+    logo: safeLogo,
+  };
+}
+
+function computeSectionResetKey(
+  sectionType: string,
+  settings: Record<string, unknown>,
+  blockOrder: string[],
+  isDesignMode: boolean,
+): string {
+  try {
+    return `${sectionType}:${isDesignMode ? "1" : "0"}:${blockOrder.join(",")}:${JSON.stringify(settings)}`;
+  } catch {
+    return `${sectionType}:${isDesignMode ? "1" : "0"}:${blockOrder.length}`;
+  }
 }
 
 export function OS2ThemeRenderer({
@@ -117,6 +177,8 @@ export function OS2ThemeRenderer({
   editorContext,
 }: OS2ThemeRendererProps) {
   const isDesignMode = Boolean(editorContext?.isDesignMode);
+  const safeStoreData = normalizeStoreData(storeData, storeSlug);
+  const safeNavigation = normalizeOS2Navigation(navigation);
 
   const trackedProductId =
     routeEntity.kind === "product" ? routeEntity.product.id : null;
@@ -129,6 +191,7 @@ export function OS2ThemeRenderer({
       : undefined;
   const trackedCategoryId =
     routeEntity.kind === "category" ? routeEntity.category.id ?? null : null;
+
   React.useEffect(() => {
     if (isDesignMode || isPreview) return;
     if (trackedProductId) {
@@ -154,97 +217,98 @@ export function OS2ThemeRenderer({
   ]);
 
   const resolvedManifest = resolveOS2Manifest(templateId ?? bundle.id, manifest);
-
-  const mergedSettings: Record<string, unknown> = {
-    ...resolvedManifest.brandDefaults,
-    ...settingsData,
-  };
-
-  const resolvedBg =
-    typeof mergedSettings.backgroundColor === "string" &&
-    mergedSettings.backgroundColor
-      ? mergedSettings.backgroundColor
-      : resolvedManifest.brandDefaults.backgroundColor;
-  const resolvedText =
-    typeof mergedSettings.textColor === "string" && mergedSettings.textColor
-      ? mergedSettings.textColor
-      : resolvedManifest.brandDefaults.textColor;
-  const resolvedPrimary =
-    typeof mergedSettings.primaryColor === "string" &&
-    mergedSettings.primaryColor
-      ? mergedSettings.primaryColor
-      : resolvedManifest.brandDefaults.primaryColor;
-  const resolvedSecondary =
-    typeof mergedSettings.secondaryColor === "string" &&
-    mergedSettings.secondaryColor
-      ? mergedSettings.secondaryColor
-      : resolvedManifest.brandDefaults.secondaryColor;
-  const resolvedHeadingFont =
-    typeof mergedSettings.headingFont === "string" && mergedSettings.headingFont
-      ? mergedSettings.headingFont
-      : resolvedManifest.brandDefaults.headingFont;
-  const resolvedBodyFont =
-    typeof mergedSettings.bodyFont === "string" && mergedSettings.bodyFont
-      ? mergedSettings.bodyFont
-      : resolvedManifest.brandDefaults.bodyFont;
-  const rawBorderRadius =
-    typeof mergedSettings.borderRadius === "string" && mergedSettings.borderRadius
-      ? mergedSettings.borderRadius
-      : resolvedManifest.brandDefaults.borderRadius || "soft";
-  const resolvedRadius = resolveBorderRadius(rawBorderRadius);
-  const resolvedNavHeight = resolveNavbarHeight(
-    typeof mergedSettings.navbarHeight === "string"
-      ? mergedSettings.navbarHeight
-      : resolvedManifest.brandDefaults.navbarHeight,
-  );
-  const checkoutTokens = buildCheckoutThemeTokens({
-    primaryColor: resolvedPrimary,
-    accentColor: resolvedSecondary,
-    borderRadius: rawBorderRadius,
+  const mergedSettings = normalizeOS2SettingsData(settingsData, resolvedManifest);
+  const { cssVars: themeVars } = buildStorefrontThemeTokens({
+    settingsData: mergedSettings,
+    brandDefaults: resolvedManifest.brandDefaults,
+    storeLogo: safeStoreData.logo,
   });
 
-  const themeVars = {
-    ...checkoutTokens,
-    "--brand-bg": resolvedBg,
-    "--brand-text": resolvedText,
-    "--brand-primary": resolvedPrimary,
-    "--brand-secondary": resolvedSecondary,
-    "--brand-on-primary": checkoutTokens["--co-brand-fg"],
-    "--brand-radius": resolvedRadius,
-    "--primary-color": resolvedPrimary,
-    "--color-bg-primary": resolvedBg,
-    "--color-text-primary": resolvedText,
-    "--color-brand-primary": resolvedPrimary,
-    "--color-brand-secondary": resolvedSecondary,
-    "--color-on-brand": checkoutTokens["--co-brand-fg"],
-    "--font-heading": resolvedHeadingFont,
-    "--font-body": resolvedBodyFont,
-    "--radius-storefront": resolvedRadius,
-    "--navbar-height": resolvedNavHeight,
-    "--os2-container-max":
-      typeof mergedSettings.containerWidth === "string"
-        ? mergedSettings.containerWidth
-        : "1200px",
-  } as React.CSSProperties;
+  const normalizedHeader = normalizeOS2Container(headerGroup);
+  const normalizedPage = normalizeOS2Container(pageTemplate);
+  const normalizedFooter = normalizeOS2Container(footerGroup);
 
-  const renderGroup = (scope: OS2Scope, raw: unknown) => {
-    const group = asSectionRecord(raw);
+  const renderGroup = (
+    scope: OS2Scope,
+    group: ReturnType<typeof normalizeOS2Container>,
+  ) => {
     return group.order.map((sectionId, idx) => {
       const instance = group.sections[sectionId];
       if (!instance) return null;
       if (instance.disabled && !isDesignMode) return null;
 
-      const SectionComponent = bundle.sections[instance.type];
-      if (!SectionComponent) return null;
-
-      const schema = resolvedManifest.os2Sections[instance.type];
+      const hasOwnSection = Object.prototype.hasOwnProperty.call(
+        bundle.sections,
+        instance.type,
+      );
+      const SectionComponent = hasOwnSection
+        ? bundle.sections[instance.type]
+        : undefined;
+      const schema = Object.prototype.hasOwnProperty.call(
+        resolvedManifest.os2Sections,
+        instance.type,
+      )
+        ? resolvedManifest.os2Sections[instance.type]
+        : undefined;
       const label = schema?.name ?? instance.type;
+
+      if (!SectionComponent) {
+        if (!isDesignMode) {
+          console.warn(
+            `[OS2ThemeRenderer] Skipping unknown section type "${instance.type}" (id: "${sectionId}") in template "${resolvedManifest.id}".`,
+          );
+          return null;
+        }
+
+        return (
+          <SectionFrame
+            key={sectionId}
+            sectionId={sectionId}
+            sectionType={instance.type}
+            label={label}
+            scope={scope}
+            index={idx}
+            totalCount={group.order.length}
+            disabled={Boolean(instance.disabled)}
+            removable={true}
+            duplicatable={false}
+            reorderable={true}
+          >
+            <div className="w-full px-4 py-4 border-y border-dashed border-[var(--brand-border-strong,#cccccc)] bg-[var(--brand-surface,#f8f9fa)] text-[var(--brand-text,#0f0e0d)] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">
+                  Retired section &ldquo;{instance.type}&rdquo;
+                </p>
+                <p className="text-[11px] text-[var(--brand-text-secondary,#6e6a68)] truncate">
+                  Not supported by {resolvedManifest.name}. Hidden on your live storefront — safe to remove.
+                </p>
+              </div>
+            </div>
+          </SectionFrame>
+        );
+      }
+
+      const normalized = normalizeOS2SectionInstance(instance, schema);
       const removable =
-        scope === "page" ? (schema?.limit ?? 99) > 1 || schema?.limit === undefined : scope === "header" || scope === "footer" ? true : false;
+        scope === "page"
+          ? (schema?.limit ?? 99) > 1 || schema?.limit === undefined
+          : scope === "header" || scope === "footer";
       const duplicatable = (schema?.limit ?? 99) > 1;
+      const resetKey = computeSectionResetKey(
+        instance.type,
+        normalized.settings,
+        normalized.blockOrder,
+        isDesignMode,
+      );
 
       return (
-        <SectionErrorBoundary key={sectionId} sectionId={sectionId}>
+        <SectionErrorBoundary
+          key={sectionId}
+          sectionId={sectionId}
+          sectionLabel={label}
+          isDesignMode={isDesignMode}
+          resetKey={resetKey}
+        >
           <SectionFrame
             sectionId={sectionId}
             sectionType={instance.type}
@@ -261,18 +325,14 @@ export function OS2ThemeRenderer({
             <SectionComponent
               sectionId={sectionId}
               scope={scope}
-              settings={instance.settings ?? {}}
-              blocks={instance.blocks ?? {}}
-              blockOrder={
-                Array.isArray(instance.blockOrder)
-                  ? instance.blockOrder
-                  : Object.keys(instance.blocks ?? {})
-              }
-              canvas={instance.canvas}
-              storeData={storeData}
+              settings={normalized.settings}
+              blocks={normalized.blocks}
+              blockOrder={normalized.blockOrder}
+              canvas={normalized.canvas}
+              storeData={safeStoreData}
               catalog={catalog}
               storeSlug={storeSlug}
-              navigation={navigation}
+              navigation={safeNavigation}
               settingsData={mergedSettings}
               colorSchemes={resolvedManifest.colorSchemes}
               routeEntity={routeEntity}
@@ -294,7 +354,7 @@ export function OS2ThemeRenderer({
   const extraFontsHref = buildGoogleFontsHref(
     collectOS2GoogleFonts(
       mergedSettings,
-      [headerGroup, pageTemplate, footerGroup],
+      [normalizedHeader, normalizedPage, normalizedFooter],
       resolvedManifest.googleFonts,
     ),
   );
@@ -306,7 +366,7 @@ export function OS2ThemeRenderer({
       ) : null}
       <div
         style={themeVars}
-        className={`flex flex-col w-full bg-[var(--brand-bg,#ffffff)] text-[var(--brand-text,#0f0e0d)] antialiased ${
+        className={`flex flex-col w-full overflow-x-clip bg-[var(--brand-bg,#ffffff)] text-[var(--brand-text,#0f0e0d)] antialiased ${
           isDesignMode ? "min-h-full" : "min-h-screen"
         }`}
         onClick={() => {
@@ -315,11 +375,11 @@ export function OS2ThemeRenderer({
           }
         }}
       >
-        {renderGroup("header", headerGroup)}
-        <main className="flex-1 flex flex-col w-full">
-          {renderGroup("page", pageTemplate)}
+        {renderGroup("header", normalizedHeader)}
+        <main className="flex-1 flex flex-col w-full min-w-0">
+          {renderGroup("page", normalizedPage)}
         </main>
-        {renderGroup("footer", footerGroup)}
+        {renderGroup("footer", normalizedFooter)}
       </div>
     </OS2EditorProvider>
   );

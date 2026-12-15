@@ -3,14 +3,11 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import {
-  resolveBorderRadius,
-  resolveNavbarHeight,
-} from "@/src/storefront-core/layout-utils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import {
   buildGoogleFontsHref,
+  buildStorefrontThemeTokens,
   DEFAULT_TEMPLATE_ID,
   deriveGoogleFontsFromBrand,
   getTemplateManifest,
@@ -175,47 +172,16 @@ export default async function PublicStoreLayout({
       : design.templateId) || DEFAULT_TEMPLATE_ID;
 
   const manifest = getTemplateManifest(activeTemplateId);
-  const resolvedBg =
-    globalTemplate.backgroundColor || manifest.brandDefaults.backgroundColor;
-  const resolvedText =
-    globalTemplate.textColor || manifest.brandDefaults.textColor;
-  const resolvedPrimary =
-    globalTemplate.primaryColor || manifest.brandDefaults.primaryColor;
-  const resolvedSecondary =
-    globalTemplate.secondaryColor || manifest.brandDefaults.secondaryColor;
-  const resolvedHeadingFont =
-    globalTemplate.headingFont || manifest.brandDefaults.headingFont;
-  const resolvedBodyFont =
-    globalTemplate.bodyFont || manifest.brandDefaults.bodyFont;
-  const resolvedBorderRadiusKey =
-    globalTemplate.borderRadius || manifest.brandDefaults.borderRadius || "soft";
-  const resolvedRadius = resolveBorderRadius(resolvedBorderRadiusKey);
-  const resolvedNavHeight = resolveNavbarHeight(
-    globalTemplate.navbarHeight || manifest.brandDefaults.navbarHeight,
-  );
-  const checkoutThemeTokens = buildCheckoutThemeTokens({
-    primaryColor: resolvedPrimary,
-    accentColor: resolvedSecondary,
-    borderRadius: resolvedBorderRadiusKey,
+  const { cssVars: themeStyles, resolved } = buildStorefrontThemeTokens({
+    settingsData: globalTemplate as Record<string, unknown>,
+    brandDefaults: manifest.brandDefaults,
+    storeLogo: storeShell.logo,
   });
-
-  const themeStyles = {
-    "--brand-bg": resolvedBg,
-    "--brand-text": resolvedText,
-    "--brand-primary": resolvedPrimary,
-    "--brand-secondary": resolvedSecondary,
-    "--brand-on-primary": checkoutThemeTokens["--co-brand-fg"],
-    "--brand-radius": resolvedRadius,
-    "--color-bg-primary": resolvedBg,
-    "--color-text-primary": resolvedText,
-    "--color-brand-primary": resolvedPrimary,
-    "--color-brand-secondary": resolvedSecondary,
-    "--color-on-brand": checkoutThemeTokens["--co-brand-fg"],
-    "--font-heading": resolvedHeadingFont,
-    "--font-body": resolvedBodyFont,
-    "--radius-storefront": resolvedRadius,
-    "--navbar-height": resolvedNavHeight,
-  } as React.CSSProperties;
+  const checkoutThemeTokens = buildCheckoutThemeTokens({
+    primaryColor: resolved.primaryColor,
+    accentColor: resolved.secondaryColor,
+    borderRadius: resolved.borderRadiusKey,
+  });
 
   if (storeShell.maintenanceMode && !isOwnerPreview) {
     return (
@@ -322,9 +288,9 @@ export default async function PublicStoreLayout({
             slug: storeShell.slug,
             name: storeShell.store_name,
             logo: storeShell.logo,
-            primaryColor: resolvedPrimary,
-            accentColor: resolvedSecondary,
-            borderRadius: resolvedBorderRadiusKey,
+            primaryColor: resolved.primaryColor,
+            accentColor: resolved.secondaryColor,
+            borderRadius: resolved.borderRadiusKey,
           }}
           themeTokens={checkoutThemeTokens}
           className="flex flex-col flex-1 w-full min-w-0"

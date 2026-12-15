@@ -139,6 +139,9 @@ function TemplateModalDialog({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isCoreDefault = initialTemplate?.slug === DEFAULT_TEMPLATE_ID;
+  const isOrphaned = Boolean(
+    initialTemplate && !initialTemplate.isRegisteredInCode,
+  );
   const isInUse = Boolean(initialTemplate && initialTemplate.storesCount > 0);
   const selectedManifest = codeManifests.find((m) => m.slug === slug) ?? null;
 
@@ -295,19 +298,19 @@ function TemplateModalDialog({
   ];
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[2px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting && !isUploading) {
-          onClose();
-        }
-      }}
-    >
+    <div className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        onClick={() => {
+          if (!isSubmitting && !isUploading) onClose();
+        }}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-modal-title"
-        className="w-full max-w-2xl max-h-[92dvh] flex flex-col bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] shadow-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-2xl max-h-[92dvh] flex flex-col bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] shadow-2xl overflow-hidden"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--dash-border)] flex items-start justify-between gap-3 shrink-0">
@@ -329,7 +332,7 @@ function TemplateModalDialog({
             onClick={onClose}
             disabled={isSubmitting || isUploading}
             aria-label="Close template modal"
-            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
             <XIcon className="w-4 h-4" />
           </button>
@@ -492,18 +495,21 @@ function TemplateModalDialog({
                     label: "Active in gallery",
                     hint: "Visible to sellers",
                     checked: isActive,
+                    disabled: isCoreDefault || (isOrphaned && !isActive),
                     onToggle: () => setIsActive((v) => !v),
                   },
                   {
                     label: "Pro template",
                     hint: "Requires Grow / Pro",
                     checked: isPro,
+                    disabled: isCoreDefault,
                     onToggle: () => setIsPro((v) => !v),
                   },
                   {
                     label: "New badge",
                     hint: "Highlights card",
                     checked: isNew,
+                    disabled: false,
                     onToggle: () => setIsNew((v) => !v),
                   },
                 ] as const
@@ -513,8 +519,9 @@ function TemplateModalDialog({
                   type="button"
                   role="switch"
                   aria-checked={item.checked}
+                  disabled={item.disabled}
                   onClick={item.onToggle}
-                  className={`p-3 rounded-[10px] border text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer ${
+                  className={`min-h-[44px] p-3 rounded-[10px] border text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                     item.checked
                       ? "bg-[var(--dash-ink)] border-[var(--dash-ink)] text-white"
                       : "bg-[var(--dash-surface)] border-[var(--dash-border-strong)] text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
@@ -546,6 +553,16 @@ function TemplateModalDialog({
                 </button>
               ))}
             </div>
+            {isCoreDefault && (
+              <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
+                Protected fallback template — Default Template must remain Published and Free so storefronts always have a safe fallback.
+              </p>
+            )}
+            {isOrphaned && (
+              <p className="text-[11.5px] text-[var(--dash-danger)]">
+                Code bundle missing from registry — cannot be published.
+              </p>
+            )}
           </div>
         </form>
 
@@ -555,7 +572,7 @@ function TemplateModalDialog({
             type="button"
             onClick={onClose}
             disabled={isSubmitting || isUploading}
-            className="dash-btn-secondary shadow-none h-9 px-4"
+            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4"
           >
             Cancel
           </button>
@@ -563,7 +580,7 @@ function TemplateModalDialog({
             type="submit"
             form="admin-template-form"
             disabled={isSubmitting || isUploading}
-            className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
           >
             {isSubmitting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
             <span>

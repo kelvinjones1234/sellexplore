@@ -1,6 +1,7 @@
 "use client";
 
-import type { TemplateOS2Bundle } from "@/src/templates/os2.types";
+import { createOS2ThemeBundle } from "@/src/templates/os2.types";
+import type { DefaultTemplateSectionType } from "./manifest";
 import { HeaderNavbarSection } from "./sections/navbar-section";
 import { HeroBannerSection } from "./sections/hero-section";
 import { ItemsGroupSection } from "./sections/items-group-section";
@@ -19,9 +20,8 @@ import {
   RichTextSection,
 } from "./sections/catalog-page-sections";
 
-const DEFAULT_TEMPLATE_OS2_BUNDLE: TemplateOS2Bundle = {
-  id: "default-template",
-  sections: {
+const DEFAULT_TEMPLATE_OS2_BUNDLE =
+  createOS2ThemeBundle<DefaultTemplateSectionType>("default-template", {
     "header-navbar": HeaderNavbarSection,
     "hero-banner": HeroBannerSection,
     "items-group": ItemsGroupSection,
@@ -35,7 +35,6 @@ const DEFAULT_TEMPLATE_OS2_BUNDLE: TemplateOS2Bundle = {
     "main-category": MainCategorySection,
     "main-product": MainProductSection,
     "rich-text": RichTextSection,
-  },
-};
+  });
 
 export default DEFAULT_TEMPLATE_OS2_BUNDLE;

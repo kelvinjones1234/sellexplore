@@ -8,6 +8,7 @@
 import { cache } from "react";
 import { prisma } from "@/src/lib/prisma";
 import {
+  applyDefaultTemplateFallback,
   getCachedExploreAllStores as _getCachedExploreAllStores,
   getCachedExploreFallback as _getCachedExploreFallback,
   getCachedExploreFeed as _getCachedExploreFeed,
@@ -209,9 +210,19 @@ export async function resolveStorefrontDesign(
     storeId,
     options.previewParam,
   );
-  const design = isLegacyDraftPreview
+  let design: PublicStoreDesign | LiveDraftDesign = isLegacyDraftPreview
     ? await getLiveDraftStoreDesign(storeId)
     : await getCachedStoreDesign(storeId);
+
+  // Enforce wall-clock Pro plan expiry even if cached entry has not yet been invalidated
+  if (
+    !isLegacyDraftPreview &&
+    design.isProTheme &&
+    design.proPlanExpiresAt &&
+    new Date(design.proPlanExpiresAt).getTime() <= Date.now()
+  ) {
+    design = applyDefaultTemplateFallback(design, "PRO_PLAN_EXPIRED");
+  }
 
   return {
     design,
@@ -277,12 +288,8 @@ export async function getLiveDraftStoreDesign(
   const publishedThemeIsOS2 =
     Boolean(publishedTheme) &&
     isOS2Manifest(getTemplateManifest(publishedTheme!.templateSlug));
-  const draftConfigSwitchesToLegacy =
-    Boolean(config?.draftTemplateId) &&
-    config?.draftTemplateId !== publishedTheme?.templateSlug &&
-    !isOS2Manifest(getTemplateManifest(config?.draftTemplateId));
 
-  if (publishedTheme && publishedThemeIsOS2 && !draftConfigSwitchesToLegacy) {
+  if (publishedTheme && publishedThemeIsOS2) {
     return {
       storeThemeId: publishedTheme.id,
       templateId: publishedTheme.templateSlug,

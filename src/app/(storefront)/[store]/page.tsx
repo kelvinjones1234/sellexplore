@@ -178,7 +178,7 @@ export default async function StorefrontPage({
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) notFound();
 
-  const bundle = await loadOS2ThemeBundle(activeTemplateId);
+  const bundle = await loadOS2ThemeBundle(manifest.id);
   if (!bundle) notFound();
   const os2 = extractOS2ThemeProps(design, manifest, "home", "/");
 
@@ -215,7 +215,7 @@ export default async function StorefrontPage({
       <JsonLd id="store-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
-        templateId={activeTemplateId}
+        templateId={manifest.id}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={subdomain}

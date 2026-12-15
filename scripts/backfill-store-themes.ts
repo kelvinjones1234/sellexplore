@@ -5,6 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@prisma/client";
 import {
   adaptLegacyV1FooterGroupToOS2,
+  adaptLegacyV1HeaderGroupToOS2,
   adaptLegacyV1PageToOS2,
   isValidOS2Container,
 } from "@/src/lib/os2-legacy-adapter";
@@ -174,7 +175,13 @@ async function main(): Promise<void> {
               Array.isArray(config.navigation) ? config.navigation : [],
             ),
             headerGroup: toJsonInput(
-              liveIsV2 ? liveManifest.defaultHeaderGroup : {},
+              liveIsV2
+                ? adaptLegacyV1HeaderGroupToOS2(
+                    null,
+                    homePage?.layout,
+                    liveManifest,
+                  )
+                : {},
             ),
             footerGroup: toJsonInput(
               liveIsV2
@@ -308,7 +315,13 @@ async function main(): Promise<void> {
                     : [],
               ),
               headerGroup: toJsonInput(
-                draftIsV2 ? draftManifest.defaultHeaderGroup : {},
+                draftIsV2
+                  ? adaptLegacyV1HeaderGroupToOS2(
+                      null,
+                      homePage?.draftLayout ?? homePage?.layout,
+                      draftManifest,
+                    )
+                  : {},
               ),
               footerGroup: toJsonInput(
                 draftIsV2
@@ -414,9 +427,11 @@ async function main(): Promise<void> {
       const homePage = theme.pages.find(
         (p) => p.pageKey === "home" || p.route === "/",
       );
-      const nextHeaderGroup = isValidOS2Container(theme.headerGroup)
-        ? theme.headerGroup
-        : manifest.defaultHeaderGroup;
+      const nextHeaderGroup = adaptLegacyV1HeaderGroupToOS2(
+        theme.headerGroup,
+        homePage?.templateJson,
+        manifest,
+      );
       const nextFooterGroup = adaptLegacyV1FooterGroupToOS2(
         theme.footerGroup,
         homePage?.templateJson,

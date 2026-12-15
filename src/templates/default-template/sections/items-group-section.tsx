@@ -212,17 +212,17 @@ function BentoCard({
           defaultBorderRadius="9999px"
           minWidth={24}
           maxWidth={96}
-          className="bg-white text-black shadow-lg transition-[background-color,color,transform] duration-500 group-hover:bg-[var(--color-brand-primary)] group-hover:text-white group-hover:rotate-45"
+          className="bg-white text-black shadow-lg transition-[background-color,color,transform] duration-500 group-hover:bg-[var(--co-brand,var(--color-brand-primary))] group-hover:text-[var(--co-brand-fg,var(--brand-on-primary,#ffffff))] group-hover:rotate-45"
         />
       </div>
 
-      <div className={`absolute bottom-0 left-0 right-0 z-20 ${sizeClasses.padding}`}>
+      <div className={`absolute bottom-0 left-0 right-0 z-20 min-w-0 ${sizeClasses.padding}`}>
         <OS2CanvasText
           id={`${id}-count`}
           canvas={canvas}
           as="p"
           defaultText={item.count}
-          className={`font-semibold uppercase tracking-[0.2em] mb-2 ${sizeClasses.count} block`}
+          className={`font-semibold uppercase tracking-[0.2em] mb-2 tabular-nums ${sizeClasses.count} block`}
           style={{
             display: "block",
             color: "#e5e7eb",
@@ -239,7 +239,7 @@ function BentoCard({
           canvas={canvas}
           as="h3"
           defaultText={item.title}
-          className={`font-semibold leading-[1.1] drop-shadow-md ${sizeClasses.title} block`}
+          className={`font-semibold leading-[1.1] drop-shadow-md break-words ${sizeClasses.title} block`}
           style={{
             display: "block",
             color: "#ffffff",
@@ -250,20 +250,20 @@ function BentoCard({
           minWidth={100}
           maxWidth={400}
         />
-        <div className="mt-4 h-[1px] w-0 bg-white/40 transition-[width] duration-700 ease-in-out group-hover:w-full" />
+        <div className="mt-4 h-[1px] w-0 bg-white opacity-40 transition-[width] duration-700 ease-in-out group-hover:w-full" />
       </div>
     </div>
   );
 
   if (isDesignMode) {
     return (
-      <div className="h-full">
+      <div className="h-full min-w-0">
         <div
           onClick={(e) => {
             e.stopPropagation();
             editor.onSelectSubSection?.(id);
           }}
-          className={`group relative block h-full rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
+          className={`group relative block h-full min-w-0 overflow-hidden rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
             isSelected
               ? "ring-2 ring-[var(--color-brand-primary)] ring-inset"
               : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
@@ -287,11 +287,11 @@ function BentoCard({
   }
 
   return (
-    <div className="h-full">
+    <div className="h-full min-w-0">
       <Link
         href={targetHref}
         data-layout-node={id}
-        className="group relative block h-full rounded-[var(--radius-storefront,24px)] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 hover:ring-2 hover:ring-[var(--color-brand-primary)]"
+        className="group relative block h-full min-w-0 rounded-[var(--radius-storefront,24px)] overflow-hidden bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 hover:ring-2 hover:ring-[var(--color-brand-primary)]"
       >
         {cardInner}
       </Link>

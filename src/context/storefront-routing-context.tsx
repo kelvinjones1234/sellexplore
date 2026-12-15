@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext } from "react";
 import { resolveStorefrontPath } from "@/src/lib/site";
+import { sanitizeStorefrontUrl } from "@/src/templates/os2-normalizer";
 
 interface StorefrontRoutingValue {
   storeSlug: string;
@@ -49,12 +50,13 @@ export function useStorefrontHref(fallbackStoreSlug?: string) {
 
   return useCallback(
     (rawHref: string | undefined, fallback = "/"): string => {
-      const target = (rawHref ?? "").trim() || fallback;
+      const target = sanitizeStorefrontUrl(rawHref, fallback) || fallback;
+      const lower = target.toLowerCase();
       if (
-        target.startsWith("http://") ||
-        target.startsWith("https://") ||
-        target.startsWith("mailto:") ||
-        target.startsWith("tel:") ||
+        lower.startsWith("http://") ||
+        lower.startsWith("https://") ||
+        lower.startsWith("mailto:") ||
+        lower.startsWith("tel:") ||
         target.startsWith("#")
       ) {
         return target;

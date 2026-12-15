@@ -6,8 +6,8 @@ import type {
 import type { getStoreForBuilder } from "@/src/lib/data-fetchers";
 import {
   adaptLegacyV1FooterGroupToOS2,
+  adaptLegacyV1HeaderGroupToOS2,
   adaptLegacyV1PageToOS2,
-  isValidOS2Container,
 } from "@/src/lib/os2-legacy-adapter";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
@@ -106,12 +106,11 @@ export function buildOS2EditorProps({
   const homePage =
     savedPagesByKey.get("home") ?? theme.pages.find((p) => p.route === "/");
 
-  const initialHeaderGroup: OS2SectionGroupJson = isValidOS2Container(
+  const initialHeaderGroup: OS2SectionGroupJson = adaptLegacyV1HeaderGroupToOS2(
     theme.headerGroup,
+    homePage?.templateJson,
     manifest,
-  )
-    ? (theme.headerGroup as OS2SectionGroupJson)
-    : manifest.defaultHeaderGroup;
+  );
 
   const initialFooterGroup = adaptLegacyV1FooterGroupToOS2(
     theme.footerGroup,

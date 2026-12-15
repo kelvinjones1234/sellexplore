@@ -126,7 +126,7 @@ export function CategoriesPageSection({
   });
   const bannerHeight =
     (settings.height as string | undefined) ||
-    "min-h-[240px] @md:min-h-[320px] lg:min-h-[35vh]";
+    "min-h-[240px] @md:min-h-[320px] @lg:min-h-[35vh]";
   const columns = Number(settings.columns ?? 5);
   const showSearchBar = settings.showSearchBar !== false;
 
@@ -284,7 +284,7 @@ export function CategoriesPageSection({
 
       {/* Sticky Filter Bar */}
       {showSearchBar && (
-        <div className="sticky top-0 z-30 border-b border-[var(--color-border-default)] bg-[#ffffff] shadow-sm">
+        <div className="sticky top-0 z-30 border-b border-[var(--brand-border,var(--color-border-default,#e5e7eb))] bg-[var(--brand-bg,#ffffff)] shadow-sm">
           <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-3.5 flex flex-col gap-3 @md:flex-row @md:items-center @md:gap-5">
             <div className="relative flex-1 min-w-0">
               <FloatingLabelInput
@@ -300,13 +300,13 @@ export function CategoriesPageSection({
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-[#f1f5f9] text-[#9ca3af] transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-[var(--brand-surface-hover,#f1f5f9)] text-[var(--brand-text-muted,#9ca3af)] transition-colors"
                 >
                   <XIcon className="w-3.5 h-3.5" strokeWidth={2.5} />
                 </button>
               ) : (
                 <SearchIcon
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9ca3af]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--brand-text-muted,#9ca3af)]"
                   strokeWidth={2}
                 />
               )}
@@ -328,19 +328,31 @@ export function CategoriesPageSection({
       <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8 @md:py-10">
         <div>
           <div className="flex flex-col @sm:flex-row @sm:items-end justify-between mb-6 gap-2">
-            <h2 className="text-xl @md:text-2xl font-semibold text-[#1f2937] tracking-tight">
+            <h2 className="text-xl @md:text-2xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight">
               {selectedCategoryName}
             </h2>
-            <span className="text-sm font-medium text-[#6b7280] tabular-nums">
+            <span className="text-sm font-medium text-[var(--brand-text-muted,#6b7280)] tabular-nums">
               Showing {filteredProducts.length}{" "}
               {filteredProducts.length === 1 ? "result" : "results"}
             </span>
           </div>
 
-          {filteredProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-[#f8fbfd] rounded-2xl border border-[#e5e7eb] shadow-sm">
-              <div className="p-4 bg-white rounded-full shadow-sm mb-4">
-                <PackageOpenIcon className="w-10 h-10 text-[#9ca3af]" />
+          {resolvedProducts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-2xl border border-[var(--brand-border,#e5e7eb)] shadow-sm">
+              <div className="p-4 bg-[var(--brand-surface,#ffffff)] rounded-full shadow-sm mb-4">
+                <PackageOpenIcon className="w-10 h-10 text-[var(--brand-text-muted,#9ca3af)]" />
+              </div>
+              <p className="text-[var(--brand-text,#1f2937)] text-base font-semibold">
+                Catalog is being stocked
+              </p>
+              <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs @sm:text-sm mt-1 max-w-sm">
+                This store hasn&apos;t added products yet. Check back soon.
+              </p>
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-2xl border border-[var(--brand-border,#e5e7eb)] shadow-sm">
+              <div className="p-4 bg-[var(--brand-surface,#ffffff)] rounded-full shadow-sm mb-4">
+                <PackageOpenIcon className="w-10 h-10 text-[var(--brand-text-muted,#9ca3af)]" />
               </div>
               <OS2CanvasText
                 id={emptyId}
@@ -348,7 +360,7 @@ export function CategoriesPageSection({
                 as="p"
                 defaultText="No products match your filter."
                 display="inline-block"
-                className="text-[#4b5563] text-base font-medium block"
+                className="text-[var(--brand-text-secondary,#4b5563)] text-base font-medium block"
                 resizable={false}
               />
               {(query || effectiveCategory !== "all") && (
@@ -358,7 +370,7 @@ export function CategoriesPageSection({
                     setQuery("");
                     setSelectedCategory("all");
                   }}
-                  className="mt-5 px-5 py-2 text-sm font-semibold rounded-full hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
+                  className="mt-5 min-h-[44px] px-5 py-2 text-sm font-semibold rounded-full hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
                   style={{
                     backgroundColor: "var(--co-brand, var(--color-brand-primary))",
                     color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
@@ -369,7 +381,7 @@ export function CategoriesPageSection({
               )}
             </div>
           ) : (
-            <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
+            <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
               {filteredProducts.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -513,7 +525,7 @@ export function MainCategorySection({
           {showBreadcrumb && (
             <nav
               aria-label="Breadcrumb"
-              className="text-xs mb-3 flex items-center gap-1"
+              className="text-xs mb-3 flex flex-wrap items-center gap-1 min-w-0"
               style={{
                 color: activeImage
                   ? "#e5e7eb"
@@ -539,7 +551,7 @@ export function MainCategorySection({
                 </Link>
               )}
               <span aria-hidden>›</span>
-              <span className="font-medium">{catName}</span>
+              <span className="font-medium break-words min-w-0">{catName}</span>
             </nav>
           )}
           <OS2CanvasText
@@ -548,8 +560,8 @@ export function MainCategorySection({
             as="h1"
             defaultText={catName}
             display="inline-block"
-            wrapperClassName="mb-2 block @md:inline-block align-top"
-            className="text-2xl @sm:text-4xl font-semibold block"
+            wrapperClassName="mb-2 block @md:inline-block align-top max-w-full min-w-0"
+            className="text-2xl @sm:text-4xl font-semibold block break-words"
             resizable={true}
             minWidth={160}
             maxWidth={700}
@@ -568,7 +580,7 @@ export function MainCategorySection({
                 canvas={canvas}
                 as="p"
                 defaultText={catDescription}
-                className="max-w-xl text-sm @sm:text-base opacity-90 block"
+                className="max-w-xl text-sm @sm:text-base opacity-90 block break-words"
                 resizable={true}
                 minWidth={200}
                 maxWidth={600}
@@ -588,9 +600,9 @@ export function MainCategorySection({
       <section className="w-full px-4 @md:px-8 py-8">
         <div className="max-w-[var(--layout-frame-width)] mx-auto">
         {gridProducts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 bg-[#f8fbfd] rounded-lg border border-[#e5e7eb]">
-            <PackageOpenIcon className="w-12 h-12 text-[#9ca3af] mb-3" />
-            <p className="text-[#4b5563] text-sm font-medium">
+          <div className="flex flex-col items-center justify-center py-16 bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-lg border border-[var(--brand-border,#e5e7eb)]">
+            <PackageOpenIcon className="w-12 h-12 text-[var(--brand-text-muted,#9ca3af)] mb-3" />
+            <p className="text-[var(--brand-text-secondary,#4b5563)] text-sm font-medium">
               No items in this category yet.
             </p>
             {!isDesignMode && (
@@ -930,7 +942,7 @@ export function MainProductSection({
         <div className="max-w-[var(--layout-frame-width)] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
           {/* LEFT – IMAGES */}
           <div
-            className={`relative bg-[#f8fbfd] py-6 px-4 @lg:px-6 rounded-[var(--radius-storefront,16px)] ${leftColClass}`}
+            className={`relative bg-[var(--brand-surface-subtle,#f8fbfd)] py-6 px-4 @lg:px-6 rounded-[var(--radius-storefront,16px)] ${leftColClass}`}
           >
             {images.length > 1 && (
               <>
@@ -943,9 +955,9 @@ export function MainProductSection({
                       i === 0 ? images.length - 1 : i - 1,
                     );
                   }}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  <ChevronLeftIcon className="w-5 h-5 text-[#1f2937]" />
+                  <ChevronLeftIcon className="w-5 h-5 text-[var(--brand-text,#1f2937)]" />
                 </button>
                 <button
                   type="button"
@@ -956,14 +968,14 @@ export function MainProductSection({
                       i === images.length - 1 ? 0 : i + 1,
                     );
                   }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[#f8fbfd] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] p-3 rounded-full shadow-md active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  <ChevronRightIcon className="w-5 h-5 text-[#1f2937]" />
+                  <ChevronRightIcon className="w-5 h-5 text-[var(--brand-text,#1f2937)]" />
                 </button>
               </>
             )}
 
-            <div className="rounded-[var(--radius-storefront,16px)] overflow-hidden shadow-sm bg-[#f1f5f9] border border-[#e5e7eb]">
+            <div className="rounded-[var(--radius-storefront,16px)] overflow-hidden shadow-sm bg-[var(--brand-surface-subtle,#f1f5f9)] border border-[var(--brand-border,#e5e7eb)]">
               <img
                 src={mainImage}
                 alt={activeProduct.name}
@@ -984,7 +996,7 @@ export function MainProductSection({
                     className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-[border-color,opacity] duration-150 cursor-pointer shrink-0 ${
                       idx === safeIndex
                         ? "border-[var(--co-brand,var(--color-brand-primary))] ring-2 ring-[var(--co-brand-border,var(--color-brand-primary))]"
-                        : "border-[#e5e7eb] opacity-70 hover:opacity-100"
+                        : "border-[var(--brand-border,#e5e7eb)] opacity-70 hover:opacity-100"
                     }`}
                   >
                     <img
@@ -1000,9 +1012,9 @@ export function MainProductSection({
 
           {/* RIGHT – DETAILS */}
           <div className={`py-2 @lg:py-6 space-y-6 ${rightColClass} flex flex-col`}>
-            <div className="space-y-1 @lg:space-y-2 text-[var(--brand-text,#1f2937)]">
+            <div className="space-y-1 @lg:space-y-2 text-[var(--brand-text,#1f2937)] min-w-0">
               <h1
-                className="text-2xl @lg:text-3xl font-semibold capitalize text-[var(--brand-text,#1f2937)] tracking-tight"
+                className="text-2xl @lg:text-3xl font-semibold capitalize text-[var(--brand-text,#1f2937)] tracking-tight break-words"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               >
                 {activeProduct.name}
@@ -1031,7 +1043,7 @@ export function MainProductSection({
             </div>
 
             {Boolean(activeProduct.colors?.length || activeProduct.length) && (
-              <div className="space-y-3 pt-4 border-t border-[#e5e7eb]">
+              <div className="space-y-3 pt-4 border-t border-[var(--brand-border,#e5e7eb)]">
                 {activeProduct.colors && activeProduct.colors.length > 0 && (
                   <div className="text-sm font-medium text-[var(--brand-text,#1f2937)]">
                     Color —{" "}
@@ -1079,7 +1091,7 @@ export function MainProductSection({
                   minWidth={100}
                   maxWidth={400}
                 />
-                <p className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed">
+                <p className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed break-words">
                   {activeProduct.description}
                 </p>
               </div>
@@ -1113,7 +1125,7 @@ export function MainProductSection({
                 <button
                   type="button"
                   onClick={handleOpenOptions}
-                  className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] hover:border-[var(--co-brand-border,var(--color-brand-primary))] rounded-[var(--radius-storefront,12px)] transition-colors cursor-pointer text-left"
+                  className="w-full flex items-center justify-between p-4 bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--co-brand-border,var(--color-brand-primary))] rounded-[var(--radius-storefront,12px)] transition-colors cursor-pointer text-left"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
@@ -1122,16 +1134,16 @@ export function MainProductSection({
                       <div className="bg-slate-500 rounded-sm" />
                       <div className="bg-slate-600 rounded-sm" />
                     </div>
-                    <span className="text-sm font-semibold text-[#1f2937]">
+                    <span className="text-sm font-semibold text-[var(--brand-text,#1f2937)]">
                       Select Variant
                     </span>
                   </div>
-                  <span className="text-xs font-medium text-[#6b7280] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                  <span className="text-xs font-medium text-[var(--brand-text-secondary,#6b7280)] bg-[var(--brand-surface-subtle,#f1f5f9)] px-2 py-1 rounded-md tabular-nums">
                     {activeProduct.options.length} Available
                   </span>
                 </button>
               ) : (
-                <div className="w-full flex items-center justify-between p-4 bg-[#f8fbfd] border border-[#d1d5db] rounded-[var(--radius-storefront,12px)] cursor-default">
+                <div className="w-full flex items-center justify-between p-4 bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border-strong,#d1d5db)] rounded-[var(--radius-storefront,12px)] cursor-default">
                   <div className="flex items-center gap-3">
                     <div className="w-6 h-6 grid grid-cols-2 gap-0.5">
                       <div className="bg-slate-300 rounded-sm" />
@@ -1139,12 +1151,12 @@ export function MainProductSection({
                       <div className="bg-slate-500 rounded-sm" />
                       <div className="bg-slate-600 rounded-sm" />
                     </div>
-                    <span className="text-sm font-semibold text-[#1f2937]">
+                    <span className="text-sm font-semibold text-[var(--brand-text,#1f2937)]">
                       {hasOptions ? "Select Variant" : "No Options"}
                     </span>
                   </div>
                   {hasOptions && (
-                    <span className="text-xs font-medium text-[#9ca3af] bg-[#f1f5f9] px-2 py-1 rounded-md tabular-nums">
+                    <span className="text-xs font-medium text-[var(--brand-text-muted,#9ca3af)] bg-[var(--brand-surface-subtle,#f1f5f9)] px-2 py-1 rounded-md tabular-nums">
                       {activeProduct.options.length} Available
                     </span>
                   )}
@@ -1158,13 +1170,13 @@ export function MainProductSection({
                 <button
                   type="button"
                   disabled
-                  className="w-full min-h-[44px] py-4 rounded-[var(--co-radius,var(--radius-storefront,12px))] text-sm font-semibold bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] cursor-not-allowed"
+                  className="w-full min-h-[44px] py-4 rounded-[var(--co-radius,var(--radius-storefront,12px))] text-sm font-semibold bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] cursor-not-allowed"
                 >
                   Sold Out
                 </button>
               ) : !isDesignMode && totalQuantity > 0 && !hasOptions ? (
                 <div className="w-full flex justify-center">
-                  <div className="inline-flex items-center border border-[#d1d5db] rounded-full justify-center">
+                  <div className="inline-flex items-center border border-[var(--brand-border-strong,#d1d5db)] rounded-full justify-center">
                     <button
                       type="button"
                       onClick={handleDecrement}
@@ -1216,7 +1228,7 @@ export function MainProductSection({
                   type="button"
                   disabled={!isDesignMode && outOfStock}
                   onClick={handleBuyNow}
-                  className="w-full min-h-[44px] py-3.5 px-5 rounded-[var(--co-radius,var(--radius-storefront,12px))] border border-[var(--co-brand-border,var(--color-brand-primary))] bg-[var(--co-surface,#ffffff)] text-[var(--co-ink,#0f0e0d)] hover:bg-[var(--co-brand-surface,#f8fafc)] text-sm font-semibold active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full min-h-[44px] py-3.5 px-5 rounded-[var(--co-radius,var(--radius-storefront,12px))] border border-[var(--co-brand-border,var(--color-brand-primary))] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)] hover:bg-[var(--brand-surface-hover,#f8fafc)] text-sm font-semibold active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Buy Now
                 </button>
@@ -1230,7 +1242,7 @@ export function MainProductSection({
                   type="button"
                   onClick={handleCopyShareLink}
                   aria-label="Copy product link"
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[#d1d5db] bg-[#f8fbfd] text-xs font-medium text-[#1f2937] hover:bg-[#f1f5f9] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] @md:min-h-0 @md:h-9 px-3.5 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#f8fbfd)] text-xs font-medium text-[var(--brand-text,#1f2937)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   {copiedShareLink ? (
                     <>
@@ -1254,7 +1266,7 @@ export function MainProductSection({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Share product on WhatsApp"
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[#d1d5db] bg-[#f8fbfd] text-xs font-medium text-[#1f2937] hover:bg-[#f1f5f9] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] @md:min-h-0 @md:h-9 px-3.5 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#f8fbfd)] text-xs font-medium text-[var(--brand-text,#1f2937)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] active:scale-[0.96] transition-[background-color,transform] duration-150"
                   >
                     <MessageCircleIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
                     <span>Share on WhatsApp</span>
@@ -1269,7 +1281,7 @@ export function MainProductSection({
       {/* RECOMMENDED PRODUCTS */}
       {showRecommended && activeRecommended.length > 0 && (
         <div className="w-full px-4 @md:px-8">
-          <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 border-t border-[#e5e7eb] pt-10 @container">
+          <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 border-t border-[var(--brand-border,#e5e7eb)] pt-10 @container">
             <OS2CanvasText
               id={recommendedHeadingId}
               canvas={canvas}
@@ -1344,13 +1356,13 @@ export function RichTextSection({
         fontFamily: "var(--font-body, inherit)",
       }}
     >
-      <div className="max-w-[900px] mx-auto px-4 @sm:px-6 flex flex-col items-start gap-5">
+      <div className="max-w-[900px] mx-auto px-4 @sm:px-6 flex flex-col items-start gap-5 min-w-0">
         <OS2CanvasText
           id={headingId}
           canvas={canvas}
           as="h2"
           defaultText={headingDefault}
-          className="text-2xl @md:text-3xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight block"
+          className="text-2xl @md:text-3xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight block break-words w-full"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
           resizable={true}
           minWidth={160}
@@ -1361,7 +1373,7 @@ export function RichTextSection({
           canvas={canvas}
           as="p"
           defaultText={bodyDefault}
-          className="text-sm @md:text-base text-[var(--color-text-secondary,#4b5563)] leading-relaxed block"
+          className="text-sm @md:text-base text-[var(--color-text-secondary,#4b5563)] leading-relaxed block break-words w-full"
           style={{ fontFamily: "var(--font-body, inherit)" }}
           resizable={true}
           minWidth={200}

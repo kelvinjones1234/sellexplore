@@ -170,7 +170,7 @@ const FOOTER_LEGACY_CONTROLS: SectionControlDef[] = [
     type: "color",
     propKey: "borderColor",
     label: "Top Border Color",
-    defaultValue: "#e5e7eb",
+    defaultValue: "",
   },
   {
     type: "toggle",
@@ -390,7 +390,7 @@ const RICH_TEXT_LEGACY_CONTROLS: SectionControlDef[] = [
   },
 ];
 
-const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
+const OS2_SECTIONS = {
   "header-navbar": {
     type: "header-navbar",
     name: "Navigation Bar",
@@ -427,7 +427,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "borderColor",
         type: "color",
         label: "Border Color",
-        default: "#e5e7eb",
+        default: "",
       },
       {
         id: "borderWidth",
@@ -518,7 +518,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
           barStyle: "floating",
           backgroundColor: "",
           textColor: "",
-          borderColor: "#e5e7eb",
+          borderColor: "",
           borderWidth: "1px",
           borderRadius: "9999px",
           navAlignment: "center",
@@ -829,7 +829,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "borderColor",
         type: "color",
         label: "Top Border Color",
-        default: "#e5e7eb",
+        default: "",
       },
       {
         id: "showContact",
@@ -884,7 +884,7 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         name: "Store Footer",
         settings: {
           backgroundColor: "",
-          borderColor: "#e5e7eb",
+          borderColor: "",
           showContact: true,
           showSocials: true,
           copyrightText: "",
@@ -1265,7 +1265,9 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
     legacyControls: RICH_TEXT_LEGACY_CONTROLS,
     presets: [{ name: "Editorial Text", settings: { paddingY: "normal", showCta: true } }],
   },
-};
+} satisfies Record<string, OS2SectionSchema>;
+
+export type DefaultTemplateSectionType = keyof typeof OS2_SECTIONS;
 
 const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
   order: ["navbar-1"],
@@ -1276,7 +1278,7 @@ const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
         barStyle: "floating",
         backgroundColor: "",
         textColor: "",
-        borderColor: "#e5e7eb",
+        borderColor: "",
         borderWidth: "1px",
         borderRadius: "9999px",
         navAlignment: "center",
@@ -1296,7 +1298,7 @@ const DEFAULT_FOOTER_GROUP: OS2SectionGroupJson = {
       type: "footer",
       settings: {
         backgroundColor: "",
-        borderColor: "#e5e7eb",
+        borderColor: "",
         showContact: true,
         showSocials: true,
         copyrightText: "",

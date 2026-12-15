@@ -112,11 +112,11 @@ export function CategoriesRailSection({
             maxWidth={400}
           />
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleScroll("left")}
-              className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+              className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
               aria-label="Scroll left"
               style={{ fontFamily: "var(--font-body, inherit)" }}
             >
@@ -125,7 +125,7 @@ export function CategoriesRailSection({
             <button
               type="button"
               onClick={() => handleScroll("right")}
-              className="w-8 h-8 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[#f8fbfd] border border-[#e5e7eb] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+              className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
               aria-label="Scroll right"
               style={{ fontFamily: "var(--font-body, inherit)" }}
             >
@@ -142,7 +142,7 @@ export function CategoriesRailSection({
             {resolvedCategories.map((cat) => {
               const cardInner = (
                 <>
-                  <div className="h-32 @sm:h-40 relative bg-[#f8fbfd]">
+                  <div className="h-32 @sm:h-40 relative bg-[var(--brand-surface-subtle,#f8fbfd)]">
                     <div className="absolute inset-0 bg-[var(--color-brand-primary,#f97316)] opacity-10" />
                     {cat.image ? (
                       <img
@@ -155,13 +155,11 @@ export function CategoriesRailSection({
                         <LayersIcon className="w-12 h-12" />
                       </div>
                     )}
-                    {catOverlay.style !== "none" ? (
-                      renderOverlay(catOverlay, {
-                        brandColor: "var(--color-brand-primary, #BC5633)",
-                      })
-                    ) : (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    )}
+                    {catOverlay.style !== "none"
+                      ? renderOverlay(catOverlay, {
+                          brandColor: "var(--color-brand-primary, #BC5633)",
+                        })
+                      : null}
                   </div>
 
                   <div className="p-4 @sm:p-5 flex flex-col flex-1 justify-between">
@@ -180,14 +178,14 @@ export function CategoriesRailSection({
                       </h3>
                     </div>
 
-                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-[#e5e7eb]">
+                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-[var(--brand-border,#e5e7eb)]">
                       <span
-                        className="text-xs font-semibold text-[#9ca3af] group-hover:text-[var(--color-brand-primary,#f97316)] transition-colors"
+                        className="text-xs font-semibold text-[var(--brand-text-muted,#9ca3af)] group-hover:text-[var(--color-brand-primary,#f97316)] transition-colors"
                         style={{ fontFamily: "var(--font-body, inherit)" }}
                       >
                         Explore
                       </span>
-                      <div className="w-6 h-6 rounded-full bg-[#f1f5f9] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--color-brand-primary,#f97316)] group-hover:text-white transition-[background-color,color] duration-300">
+                      <div className="w-6 h-6 rounded-full bg-[var(--brand-surface-subtle,#f1f5f9)] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--co-brand,var(--color-brand-primary,#f97316))] group-hover:text-[var(--co-brand-fg,var(--brand-on-primary,#ffffff))] transition-[background-color,color] duration-300">
                         <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
                       </div>
                     </div>
@@ -199,7 +197,7 @@ export function CategoriesRailSection({
                 return (
                   <div
                     key={cat.id}
-                    className="group cursor-default relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-[var(--radius-storefront,24px)] border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
+                    className="group cursor-default relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[var(--brand-surface,#f8fbfd)] rounded-[var(--radius-storefront,24px)] border border-[var(--brand-border,#e5e7eb)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
                   >
                     {cardInner}
                   </div>
@@ -210,7 +208,7 @@ export function CategoriesRailSection({
                 <Link
                   key={cat.id}
                   href={resolveStoreHref(`/categories/${cat.slug}`)}
-                  className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[#f8fbfd] rounded-[var(--radius-storefront,24px)] border border-[#e5e7eb] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
+                  className="group cursor-pointer relative shrink-0 min-w-[200px] @sm:min-w-[240px] snap-start bg-[var(--brand-surface,#f8fbfd)] rounded-[var(--radius-storefront,24px)] border border-[var(--brand-border,#e5e7eb)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 flex flex-col"
                 >
                   {cardInner}
                 </Link>

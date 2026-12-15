@@ -144,7 +144,7 @@ const ProductCard = memo(function ProductCard({
     accentColor || "var(--co-brand, var(--brand-primary, var(--color-brand-primary, #f97316)))";
 
   return (
-    <div className="group bg-[var(--color-bg-primary,#ffffff)] rounded-[var(--radius-storefront,24px)] border border-[var(--color-border-default,#e5e7eb)] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
+    <div className="group min-w-0 bg-[var(--brand-surface,var(--color-bg-primary,#ffffff))] rounded-[var(--radius-storefront,24px)] border border-[var(--brand-border,var(--color-border-default,#e5e7eb))] overflow-hidden shadow-sm hover:shadow-xl transition-[transform,box-shadow] duration-300 hover:-translate-y-2 relative">
       {/* Discount Badge */}
       {hasDiscount && (
         <div className="absolute top-2 left-2 z-10 bg-[var(--color-danger,#ef4444)] text-white text-[10px] font-semibold tabular-nums px-2 py-1 rounded-full shadow-sm">
@@ -154,7 +154,7 @@ const ProductCard = memo(function ProductCard({
 
       {/* Image */}
       {isDesignMode ? (
-        <div className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-default overflow-hidden">
+        <div className="block w-full relative h-32 @sm:h-40 bg-[var(--brand-surface-subtle,#f2f4f5)] cursor-default overflow-hidden">
           <img
             src={norm.thumbnail}
             alt={norm.name}
@@ -164,7 +164,7 @@ const ProductCard = memo(function ProductCard({
       ) : productHref ? (
         <Link
           href={productHref}
-          className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-pointer overflow-hidden"
+          className="block w-full relative h-32 @sm:h-40 bg-[var(--brand-surface-subtle,#f2f4f5)] cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -173,18 +173,16 @@ const ProductCard = memo(function ProductCard({
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
           {isSoldOut && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-              <span className="text-white text-xs font-semibold tracking-wide">
-                Sold out
-              </span>
-            </div>
+            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
+              Sold out
+            </span>
           )}
         </Link>
       ) : (
         <button
           type="button"
           onClick={handleOpenQuickVariant}
-          className="block w-full relative h-32 @sm:h-40 bg-[#f2f4f5] cursor-pointer overflow-hidden"
+          className="block w-full relative h-32 @sm:h-40 bg-[var(--brand-surface-subtle,#f2f4f5)] cursor-pointer overflow-hidden"
           aria-label={`View ${norm.name}`}
         >
           <img
@@ -193,11 +191,9 @@ const ProductCard = memo(function ProductCard({
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
           {isSoldOut && (
-            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-              <span className="text-white text-xs font-semibold tracking-wide">
-                Sold out
-              </span>
-            </div>
+            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
+              Sold out
+            </span>
           )}
         </button>
       )}
@@ -239,33 +235,33 @@ const ProductCard = memo(function ProductCard({
           </div>
         </div>
 
-        <div className="flex text-xs items-end justify-between gap-2 min-w-0">
+        <div className="flex text-xs flex-wrap items-center justify-between gap-1.5 min-w-0">
           <div className="flex flex-col min-w-0 tabular-nums">
             {hasDiscount ? (
               <>
-                <span className="text-[10px] text-[var(--color-text-muted,#9ca3af)] line-through">
+                <span className="text-[10px] text-[var(--color-text-muted,#9ca3af)] line-through truncate">
                   ₦{norm.price.toLocaleString()}
                 </span>
-                <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs">
+                <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs truncate">
                   ₦{finalPrice.toLocaleString()}
                 </span>
               </>
             ) : (
-              <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs">
+              <span className="font-semibold text-[var(--color-text-primary,#1f2937)] text-xs truncate">
                 ₦{norm.price.toLocaleString()}
               </span>
             )}
           </div>
 
           {isDesignMode ? (
-            <div className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full px-2 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1 shrink-0">
+            <div className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full min-h-[36px] px-2.5 py-1 shadow-md cursor-default transition-transform group-hover:translate-x-1 shrink-0">
               <span className="font-medium text-[10px]">
                 Add
               </span>
               <ShoppingCartIcon className="w-3 h-3" />
             </div>
           ) : isSoldOut ? (
-            <span className="inline-flex items-center rounded-full bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] px-2 py-1 text-[10px] font-medium shrink-0">
+            <span className="inline-flex items-center rounded-full bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] min-h-[36px] px-2.5 py-1 text-[10px] font-medium shrink-0">
               Sold out
             </span>
           ) : totalQuantity === 0 ? (
@@ -273,7 +269,7 @@ const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleOpenQuickVariant}
-                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full min-h-[36px] py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
                 aria-label="Select options"
               >
                 <span className="inline font-semibold text-[10px]">Select</span>
@@ -283,7 +279,7 @@ const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleAdd}
-                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full min-h-[36px] py-1 px-2.5 transition-[background-color,transform] duration-150 group-hover:translate-x-1 active:scale-[0.96] cursor-pointer flex items-center gap-1 border border-[var(--co-brand-border,transparent)] shadow-md shrink-0"
                 aria-label="Add to bag"
               >
                 <span className="inline font-semibold text-[10px]">Add</span>
@@ -301,7 +297,7 @@ const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleOpenQuickVariant}
-                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full p-1.5 transition-transform hover:scale-110 active:scale-[0.96] cursor-pointer border border-[var(--co-brand-border,transparent)] shadow-md"
+                className="bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] hover:bg-[var(--co-brand-hover)] rounded-full min-w-[36px] min-h-[36px] p-1.5 inline-flex items-center justify-center transition-transform hover:scale-110 active:scale-[0.96] cursor-pointer border border-[var(--co-brand-border,transparent)] shadow-md"
                 aria-label="Manage options"
               >
                 <ShoppingCartIcon className="w-3 h-3" />
@@ -310,12 +306,12 @@ const ProductCard = memo(function ProductCard({
           ) : (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full px-1.5 py-1 shadow-md shrink-0"
+              className="flex items-center gap-1 bg-[var(--co-brand,var(--color-brand-primary))] text-[var(--co-brand-fg,var(--color-on-brand,#ffffff))] rounded-full min-h-[36px] px-1.5 py-1 shadow-md shrink-0"
             >
               <button
                 type="button"
                 onClick={handleDecrease}
-                className="hover:bg-[var(--co-brand-hover)] rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
+                className="hover:bg-[var(--co-brand-hover)] rounded-full min-w-[28px] min-h-[28px] p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Decrease quantity"
               >
                 <MinusIcon className="w-2.5 h-2.5" />
@@ -326,7 +322,7 @@ const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleIncrease}
-                className="hover:bg-[var(--co-brand-hover)] rounded-full p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
+                className="hover:bg-[var(--co-brand-hover)] rounded-full min-w-[28px] min-h-[28px] p-0.5 transition-colors border-none cursor-pointer flex items-center justify-center"
                 aria-label="Increase quantity"
               >
                 <PlusIcon className="w-2.5 h-2.5" />

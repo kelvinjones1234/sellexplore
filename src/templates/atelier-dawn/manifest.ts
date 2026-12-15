@@ -6,7 +6,7 @@ import type {
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
 
-const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
+const OS2_SECTIONS = {
   "announcement-bar": {
     type: "announcement-bar",
     name: "Announcement Bar",
@@ -32,13 +32,13 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
         id: "backgroundColor",
         type: "color",
         label: "Background color",
-        default: "#0F0E0D",
+        default: "",
       },
       {
         id: "textColor",
         type: "color",
         label: "Text color",
-        default: "#FFFFFF",
+        default: "",
       },
     ],
     presets: [{ name: "Announcement Bar" }],
@@ -872,7 +872,9 @@ const OS2_SECTIONS: Record<string, OS2SectionSchema> = {
     ],
     presets: [{ name: "Brand Story" }],
   },
-};
+} satisfies Record<string, OS2SectionSchema>;
+
+export type AtelierDawnSectionType = keyof typeof OS2_SECTIONS;
 
 const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
   sections: {
@@ -881,8 +883,8 @@ const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
       settings: {
         text: "Complimentary delivery on curated orders this week",
         linkHref: "/categories",
-        backgroundColor: "#0F0E0D",
-        textColor: "#FFFFFF",
+        backgroundColor: "",
+        textColor: "",
       },
     },
     "header-1": {
@@ -1350,7 +1352,8 @@ export const ATELIER_DAWN_MANIFEST: TemplateManifestV2 = {
   },
   homeSections: DEFAULT_HOME_TEMPLATE.order.map((id) => {
     const inst = DEFAULT_HOME_TEMPLATE.sections[id];
-    const schema = OS2_SECTIONS[inst.type];
+    const sectionMap: Record<string, OS2SectionSchema> = OS2_SECTIONS;
+    const schema = sectionMap[inst.type];
     return {
       id,
       label: schema?.name ?? id,

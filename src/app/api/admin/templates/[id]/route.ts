@@ -179,22 +179,33 @@ export async function PATCH(
     const nextIsNew =
       typeof body.isNew === "boolean" ? body.isNew : existing.isNew;
 
-    if (!nextIsActive && existing.slug === DEFAULT_TEMPLATE_ID) {
-      const otherActiveCount = await prisma.template.count({
-        where: {
-          id: { not: existing.id },
-          isActive: true,
+    if (nextIsActive && !isRegisteredTemplate(nextSlug)) {
+      return NextResponse.json(
+        {
+          error: `Cannot activate "${nextSlug}" because its code bundle is missing from the template registry.`,
         },
-      });
-      if (otherActiveCount === 0) {
-        return NextResponse.json(
-          {
-            error:
-              "Cannot deactivate the default template when no other active template is available.",
-          },
-          { status: 400 },
-        );
-      }
+        { status: 400 },
+      );
+    }
+
+    if (!nextIsActive && existing.slug === DEFAULT_TEMPLATE_ID) {
+      return NextResponse.json(
+        {
+          error:
+            "The core default template must remain active as the platform fallback.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (nextIsPro && existing.slug === DEFAULT_TEMPLATE_ID) {
+      return NextResponse.json(
+        {
+          error:
+            "The core default template must remain on the Free tier.",
+        },
+        { status: 400 },
+      );
     }
 
     const updated = await prisma.template.update({
@@ -308,7 +319,10 @@ export async function DELETE(
 
     if (existing.slug === DEFAULT_TEMPLATE_ID) {
       return NextResponse.json(
-        { error: "The core default template cannot be deleted. Deactivate it instead if another active template exists." },
+        {
+          error:
+            "The core default template cannot be deleted or unpublished.",
+        },
         { status: 400 },
       );
     }

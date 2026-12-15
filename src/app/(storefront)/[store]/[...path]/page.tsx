@@ -132,16 +132,11 @@ export default async function StorePage({
     },
   );
 
-  const needsCatalog = pageInfo.id !== "about";
   const [products, categories] = await Promise.all([
-    needsCatalog
-      ? isDraftPreview
-        ? getLiveDraftStoreProducts(storeShell.id)
-        : getCachedStoreProducts(storeShell.id)
-      : Promise.resolve(undefined),
-    needsCatalog
-      ? getCachedStoreCategories(storeShell.id)
-      : Promise.resolve(undefined),
+    isDraftPreview
+      ? getLiveDraftStoreProducts(storeShell.id)
+      : getCachedStoreProducts(storeShell.id),
+    getCachedStoreCategories(storeShell.id),
   ]);
 
   const draftDesign =
@@ -159,7 +154,7 @@ export default async function StorePage({
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) notFound();
 
-  const bundle = await loadOS2ThemeBundle(activeTemplateId);
+  const bundle = await loadOS2ThemeBundle(manifest.id);
   if (!bundle) notFound();
   const os2 = extractOS2ThemeProps(
     design,
@@ -167,15 +162,12 @@ export default async function StorePage({
     pageInfo.id as StandardPageKey,
     route,
   );
-  const catalog =
-    products && categories
-      ? buildCatalogFromStore({
-          id: storeShell.id,
-          store_name: storeShell.store_name,
-          products,
-          categories,
-        })
-      : null;
+  const catalog = buildCatalogFromStore({
+    id: storeShell.id,
+    store_name: storeShell.store_name,
+    products,
+    categories,
+  });
 
   const storeUrl = storeCanonicalUrl(storeShell.slug);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
@@ -190,7 +182,7 @@ export default async function StorePage({
       <JsonLd id="store-subpage-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
-        templateId={activeTemplateId}
+        templateId={manifest.id}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={store}

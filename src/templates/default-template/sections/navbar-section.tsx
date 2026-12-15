@@ -162,7 +162,7 @@ const Logo: React.FC<{
           display="inline-block"
           resizable={false}
           movable={false}
-          className="font-heading text-lg font-semibold tracking-tight whitespace-nowrap"
+          className="font-heading text-lg font-semibold tracking-tight whitespace-nowrap truncate max-w-[160px] @sm:max-w-[260px] @md:max-w-none"
           style={{
             display: "inline-block",
             whiteSpace: "nowrap",
@@ -178,14 +178,14 @@ const Logo: React.FC<{
 
   if (isBuilder) {
     return (
-      <div className="flex items-center gap-2 cursor-default select-none">
+      <div className="flex items-center gap-2 cursor-default select-none min-w-0">
         {logoContent}
       </div>
     );
   }
 
   return (
-    <Link href={resolveHref("/")} className="flex items-center gap-2 cursor-pointer">
+    <Link href={resolveHref("/")} className="flex items-center gap-2 cursor-pointer min-w-0">
       {logoContent}
     </Link>
   );
@@ -255,7 +255,7 @@ const MobileNavbar: React.FC<{
       }`}
     >
       <div
-        className="absolute inset-0 bg-black/45"
+        className="absolute inset-0 bg-[#0F0E0D] opacity-55"
         onClick={toggleMenu}
       />
       <div
@@ -278,7 +278,7 @@ const MobileNavbar: React.FC<{
               type="button"
               onClick={toggleMenu}
               style={{ borderColor }}
-              className="p-1.5 rounded-full border transition"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border transition"
               aria-label="Close navigation menu"
             >
               <XIcon className="w-[18px] h-[18px]" />
@@ -376,7 +376,7 @@ const Nav: React.FC<{
     >
       <div
         aria-hidden={isSearchOpen || undefined}
-        className={`flex-shrink-0 transition-opacity duration-150 ${
+        className={`min-w-0 flex-1 @md:flex-initial transition-opacity duration-150 ${
           isSearchOpen ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
@@ -554,7 +554,7 @@ const Nav: React.FC<{
               aria-label="Open navigation menu"
               onClick={toggleMobileMenu}
               style={{ color: textColor }}
-              className="@md:hidden ml-1 p-2 hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
+              className="@md:hidden ml-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center hover:text-[var(--color-brand-primary)] rounded-lg transition-colors"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
@@ -633,7 +633,7 @@ export function HeaderNavbarSection({
   const borderColor =
     typeof settings.borderColor === "string" && settings.borderColor
       ? settings.borderColor
-      : "#e5e7eb";
+      : "var(--brand-border, #e5e7eb)";
   const borderWidth =
     typeof settings.borderWidth === "string" && settings.borderWidth
       ? settings.borderWidth

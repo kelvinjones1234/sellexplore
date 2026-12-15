@@ -168,19 +168,19 @@ function TemplateCategoryModalDialog({
   };
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting) {
-          onClose();
-        }
-      }}
-    >
+    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        onClick={() => {
+          if (!isSubmitting) onClose();
+        }}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-category-modal-title"
-        className="w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
+        className="relative z-10 w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
       >
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
@@ -197,7 +197,7 @@ function TemplateCategoryModalDialog({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal"
-            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
           >
             <XIcon className="w-4 h-4" />
           </button>
@@ -244,14 +244,14 @@ function TemplateCategoryModalDialog({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="dash-btn-secondary shadow-none h-9 px-4"
+              className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="dash-btn-primary shadow-none h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
+              className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
             >
               {isSubmitting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
               <span>

@@ -16,7 +16,11 @@ import {
   normalizeTemplateSlug,
 } from "@/src/lib/admin/templates-shared";
 import { queryAdminTemplates } from "@/src/lib/admin/templates";
-import { isRegisteredTemplate } from "@/src/templates/manifests";
+import {
+  DEFAULT_TEMPLATE_ID,
+  getTemplateManifest,
+  isRegisteredTemplate,
+} from "@/src/templates/manifests";
 
 export const dynamic = "force-dynamic";
 
@@ -71,24 +75,9 @@ export async function POST(req: NextRequest) {
     }
 
     const body = rawBody as Record<string, unknown>;
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const rawName = typeof body.name === "string" ? body.name.trim() : "";
     const rawSlug = typeof body.slug === "string" ? body.slug.trim() : "";
-    const slug = normalizeTemplateSlug(rawSlug || name);
-    const thumbnail =
-      typeof body.thumbnail === "string" ? body.thumbnail.trim() || null : null;
-    const rawCategoryId =
-      typeof body.categoryId === "string" ? body.categoryId.trim() || null : null;
-    const isActive =
-      typeof body.isActive === "boolean" ? body.isActive : true;
-    const isPro = typeof body.isPro === "boolean" ? body.isPro : false;
-    const isNew = typeof body.isNew === "boolean" ? body.isNew : false;
-
-    if (name.length < 2 || name.length > 80) {
-      return NextResponse.json(
-        { error: "Template name must be between 2 and 80 characters." },
-        { status: 400 },
-      );
-    }
+    const slug = normalizeTemplateSlug(rawSlug || rawName);
 
     if (!isValidTemplateSlug(slug)) {
       return NextResponse.json(
@@ -104,6 +93,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: `Slug "${slug}" is not registered in the code template registry. Scaffold it first with npm run new:template ${slug}.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    const codeManifest = getTemplateManifest(slug);
+    const name = rawName || codeManifest.name;
+    const thumbnail =
+      body.thumbnail === undefined
+        ? (codeManifest.previewImage ?? null)
+        : typeof body.thumbnail === "string"
+          ? body.thumbnail.trim() || null
+          : null;
+    const rawCategoryId =
+      typeof body.categoryId === "string" ? body.categoryId.trim() || null : null;
+    const isActive =
+      typeof body.isActive === "boolean" ? body.isActive : true;
+    const isPro =
+      typeof body.isPro === "boolean"
+        ? body.isPro
+        : codeManifest.accessTier === "pro";
+    const isNew = typeof body.isNew === "boolean" ? body.isNew : true;
+
+    if (name.length < 2 || name.length > 80) {
+      return NextResponse.json(
+        { error: "Template name must be between 2 and 80 characters." },
+        { status: 400 },
+      );
+    }
+
+    if (slug === DEFAULT_TEMPLATE_ID && (!isActive || isPro)) {
+      return NextResponse.json(
+        {
+          error:
+            "The core default template must remain active on the Free tier.",
         },
         { status: 400 },
       );

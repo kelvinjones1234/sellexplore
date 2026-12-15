@@ -71,7 +71,7 @@ function ProductCard({
 
   return (
     <article
-      className="group flex flex-col p-1.5 sm:p-2 bg-white border border-black/[0.08] shadow-sm hover:shadow-md transition-shadow duration-150 min-w-0"
+      className="group flex flex-col p-1.5 @sm:p-2 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] text-[var(--brand-text,#0f0e0d)] shadow-sm hover:shadow-md transition-shadow duration-150 min-w-0"
       style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
     >
       <Link
@@ -82,10 +82,10 @@ function ProductCard({
             onNavigateInEditor?.("/product/[id]");
           }
         }}
-        className="block"
+        className="block min-w-0"
       >
         <div
-          className="aspect-[4/5] w-full bg-black/5 overflow-hidden outline outline-1 outline-black/10 relative"
+          className="aspect-[4/5] w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)] relative"
           style={{
             borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
           }}
@@ -98,37 +98,35 @@ function ProductCard({
             />
           ) : null}
           {isSoldOut ? (
-            <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
-              <span className="text-white text-xs font-semibold tracking-wide">
-                Sold out
-              </span>
-            </div>
+            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
+              Sold out
+            </span>
           ) : null}
         </div>
-        <div className="px-1.5 pt-2.5 text-[#0F0E0D]">
-          <p className="text-xs sm:text-sm font-medium tracking-[-0.014em] line-clamp-1">
+        <div className="px-1.5 pt-2.5 text-[var(--brand-text,#0f0e0d)] min-w-0">
+          <p className="text-xs @sm:text-sm font-medium tracking-[-0.014em] line-clamp-1 break-words">
             {product.name}
           </p>
         </div>
       </Link>
 
-      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex items-center justify-between gap-2 min-w-0 text-[#0F0E0D]">
+      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex flex-col @sm:flex-row @sm:items-center @sm:justify-between gap-2 min-w-0 text-[var(--brand-text,#0f0e0d)]">
         <div className="flex flex-col min-w-0 tabular-nums">
           <span
-            className="text-xs sm:text-sm font-semibold truncate"
+            className="text-xs @sm:text-sm font-semibold truncate"
             style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
           >
             {formatNaira(effectivePrice)}
           </span>
           {hasDiscount ? (
-            <span className="text-[11px] text-black/45 line-through truncate">
+            <span className="text-[11px] text-[var(--brand-text-muted,#787574)] line-through truncate">
               {formatNaira(product.price)}
             </span>
           ) : null}
         </div>
 
         {isSoldOut ? (
-          <span className="inline-flex items-center h-9 px-2.5 text-[11px] font-medium bg-[#f2f4f5] text-[#787574] border border-[#ebebeb] rounded-full shrink-0">
+          <span className="inline-flex items-center justify-center min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 text-[11px] font-medium bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] rounded-full shrink-0">
             Sold out
           </span>
         ) : (
@@ -136,10 +134,10 @@ function ProductCard({
             type="button"
             onClick={handleQuickAction}
             aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to bag`}
-            className="min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
+            className="min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
             style={{
               backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
-              color: "var(--co-brand-fg, #ffffff)",
+              color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
               borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
             }}
           >
@@ -161,15 +159,14 @@ export function HeroBannerSection({
   blocks,
   blockOrder,
   storeData,
-  storeSlug,
   colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
   const schemeKey =
     typeof settings.colorScheme === "string"
       ? settings.colorScheme
-      : "scheme-2";
-  const scheme = colorSchemes?.[schemeKey];
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
 
   const bgImage =
     typeof settings.backgroundImage === "string"
@@ -183,10 +180,10 @@ export function HeroBannerSection({
   const alignment = settings.alignment === "center" ? "center" : "left";
   const height =
     settings.height === "compact"
-      ? "py-10 sm:py-14"
+      ? "py-10 @sm:py-14"
       : settings.height === "tall"
-        ? "py-20 sm:py-28"
-        : "py-14 sm:py-20";
+        ? "py-16 @sm:py-28"
+        : "py-12 @sm:py-20";
 
   const ctx = {
     storeName: storeData.store_name,
@@ -198,17 +195,17 @@ export function HeroBannerSection({
 
   return (
     <section
-      className="w-full px-3 sm:px-6 pt-5 sm:pt-7 pb-3 sm:pb-4"
+      className="w-full px-3 @sm:px-6 pt-5 @sm:pt-7 pb-3 @sm:pb-4"
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
       <div
-        className={`relative mx-auto overflow-hidden border border-black/10 px-5 sm:px-12 ${height}`}
+        className={`relative mx-auto overflow-hidden border border-[var(--brand-border,#e5e7eb)] px-4 @sm:px-12 ${height}`}
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           borderRadius: "var(--brand-radius, 1rem)",
           backgroundColor: bgImage
             ? "#0F0E0D"
-            : (scheme?.surface ?? "var(--brand-bg, #ffffff)"),
+            : (scheme?.surface ?? "var(--brand-surface-subtle, #f2f4f5)"),
           color: bgImage
             ? "#FFFFFF"
             : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
@@ -228,7 +225,7 @@ export function HeroBannerSection({
         ) : null}
 
         <div
-          className={`relative z-20 flex flex-col gap-3 sm:gap-4 ${
+          className={`relative z-20 flex flex-col gap-3 @sm:gap-4 w-full min-w-0 break-words ${
             alignment === "center"
               ? "items-center text-center mx-auto max-w-2xl"
               : "items-start text-left max-w-2xl"
@@ -251,6 +248,7 @@ export function HeroBannerSection({
                   index={idx}
                   totalCount={blockOrder.length}
                   draggableBlock
+                  className="max-w-full min-w-0"
                 >
                   <OS2EditableText
                     value={resolveDynamicString(rawText, ctx)}
@@ -261,7 +259,7 @@ export function HeroBannerSection({
                     blockId={blockId}
                     settingKey="text"
                     blockStyle={block.style}
-                    className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em]"
+                    className="text-[11px] @sm:text-xs font-semibold uppercase tracking-[0.14em] break-words"
                     style={{
                       color: bgImage
                         ? "#e5e7eb"
@@ -285,6 +283,7 @@ export function HeroBannerSection({
                   index={idx}
                   totalCount={blockOrder.length}
                   draggableBlock
+                  className="w-full min-w-0"
                 >
                   <OS2EditableText
                     value={resolveDynamicString(rawText, ctx)}
@@ -295,7 +294,7 @@ export function HeroBannerSection({
                     blockId={blockId}
                     settingKey="text"
                     blockStyle={block.style}
-                    className="text-3xl sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08]"
+                    className="text-3xl @sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08] break-words"
                     style={{ fontFamily: "var(--font-heading, inherit)" }}
                   />
                 </BlockFrame>
@@ -315,6 +314,7 @@ export function HeroBannerSection({
                   index={idx}
                   totalCount={blockOrder.length}
                   draggableBlock
+                  className="w-full min-w-0"
                 >
                   <OS2EditableText
                     value={resolveDynamicString(rawText, ctx)}
@@ -326,7 +326,7 @@ export function HeroBannerSection({
                     settingKey="text"
                     multiline
                     blockStyle={block.style}
-                    className="text-sm sm:text-base opacity-80 leading-relaxed max-w-xl"
+                    className="text-sm @sm:text-base opacity-80 leading-relaxed max-w-xl break-words"
                   />
                 </BlockFrame>
               );
@@ -363,9 +363,13 @@ export function HeroBannerSection({
                   index={idx}
                   totalCount={blockOrder.length}
                   draggableBlock
-                  className="pt-2"
+                  className="pt-2 w-full min-w-0"
                 >
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div
+                    className={`flex flex-wrap items-center gap-2.5 w-full ${
+                      alignment === "center" ? "justify-center" : ""
+                    }`}
+                  >
                     {pLabel ? (
                       <OS2EditableButton
                         label={pLabel}
@@ -375,7 +379,7 @@ export function HeroBannerSection({
                         blockId={blockId}
                         labelSettingKey="primaryLabel"
                         blockStyle={block.style}
-                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                        className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                         style={{
                           backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                           color: "var(--co-brand-fg, #ffffff)",
@@ -391,7 +395,11 @@ export function HeroBannerSection({
                         sectionId={sectionId}
                         blockId={blockId}
                         labelSettingKey="secondaryLabel"
-                        className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-medium border border-current/20 hover:bg-black/5 active:scale-[0.96] transition-transform duration-150"
+                        className={`inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-medium border active:scale-[0.96] transition-[background-color,transform] duration-150 ${
+                          bgImage
+                            ? "border-white text-white hover:bg-[#262422]"
+                            : "border-[var(--brand-border-strong,#d1d5db)] hover:bg-[var(--brand-surface-hover,#f2f4f5)]"
+                        }`}
                         style={{
                           borderRadius:
                             block.style?.borderRadius ??
@@ -451,8 +459,8 @@ export function FeaturedCollectionSection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "3"
-        ? "grid-cols-2 md:grid-cols-3"
-        : "grid-cols-2 md:grid-cols-4";
+        ? "grid-cols-2 @md:grid-cols-3"
+        : "grid-cols-2 @md:grid-cols-4";
   const showViewAll = settings.showViewAll !== false;
   const viewAllHref =
     typeof settings.viewAllHref === "string" && settings.viewAllHref
@@ -465,12 +473,12 @@ export function FeaturedCollectionSection({
   });
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
-        className="mx-auto space-y-4 sm:space-y-6"
+        className="mx-auto space-y-4 @sm:space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex items-end justify-between gap-4 min-w-0">
           <div className="min-w-0">
             <OS2EditableText
               value={heading}
@@ -479,7 +487,7 @@ export function FeaturedCollectionSection({
               scope={scope}
               sectionId={sectionId}
               settingKey="heading"
-              className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+              className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             />
             {subtitle ? (
@@ -490,7 +498,7 @@ export function FeaturedCollectionSection({
                 scope={scope}
                 sectionId={sectionId}
                 settingKey="subtitle"
-                className="text-xs sm:text-sm opacity-65 mt-0.5"
+                className="text-xs @sm:text-sm opacity-65 mt-0.5 break-words"
               />
             ) : null}
           </div>
@@ -503,7 +511,7 @@ export function FeaturedCollectionSection({
                   onNavigateInEditor?.(viewAllHref);
                 }
               }}
-              className="text-xs sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
+              className="text-xs @sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
             >
               View all
             </Link>
@@ -512,13 +520,22 @@ export function FeaturedCollectionSection({
 
         {products.length === 0 ? (
           <div
-            className="py-12 px-4 text-center border border-dashed border-black/15 text-sm opacity-65"
+            className="py-10 px-4 text-center border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f2f4f5)] space-y-1"
             style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
           >
-            No products matched &ldquo;{source}&rdquo; yet.
+            <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
+              {source === "all"
+                ? "New arrivals coming soon"
+                : "No items in this collection yet"}
+            </p>
+            <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)] max-w-sm mx-auto">
+              {source === "all"
+                ? "Check back shortly — this store is currently stocking its catalog."
+                : "Browse all categories or check back soon for new additions."}
+            </p>
           </div>
         ) : (
-          <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+          <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -553,8 +570,8 @@ export function CategoryGridSection({
     settings.columns === "2"
       ? "grid-cols-2"
       : settings.columns === "4"
-        ? "grid-cols-2 md:grid-cols-4"
-        : "grid-cols-2 md:grid-cols-3";
+        ? "grid-cols-2 @md:grid-cols-4"
+        : "grid-cols-2 @md:grid-cols-3";
 
   const categories = resolveStoreCategories(
     catalog,
@@ -572,9 +589,9 @@ export function CategoryGridSection({
   if (categories.length === 0) return null;
 
   return (
-    <section className="w-full px-3 sm:px-6 py-7 sm:py-12">
+    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
-        className="mx-auto space-y-4 sm:space-y-6"
+        className="mx-auto space-y-4 @sm:space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <OS2EditableText
@@ -584,10 +601,10 @@ export function CategoryGridSection({
           scope={scope}
           sectionId={sectionId}
           settingKey="heading"
-          className="text-lg sm:text-2xl font-semibold tracking-[-0.03em]"
+          className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
         />
-        <div className={`grid ${cols} gap-2.5 sm:gap-4`}>
+        <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
           {categories.map((cat) => (
             <Link
               key={cat.id}
@@ -598,7 +615,7 @@ export function CategoryGridSection({
                   onNavigateInEditor?.("/categories/[slug]");
                 }
               }}
-              className="group relative aspect-[16/10] overflow-hidden border border-black/10 bg-black/5 active:scale-[0.98] transition-transform duration-150"
+              className="group relative aspect-[16/10] overflow-hidden border border-[var(--brand-border,#e5e7eb)] bg-[var(--brand-surface-subtle,#f2f4f5)] active:scale-[0.98] transition-transform duration-150 min-w-0"
               style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
             >
               {cat.image ? (
@@ -611,11 +628,11 @@ export function CategoryGridSection({
               {renderOverlay(cardOverlay, {
                 brandColor: "var(--brand-primary, #bc5633)",
               })}
-              <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between text-white">
+              <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between gap-2 min-w-0 text-white">
                 <span className="text-sm font-semibold tracking-[-0.01em] truncate">
                   {cat.name}
                 </span>
-                <span className="text-xs opacity-80">→</span>
+                <span className="text-xs opacity-80 shrink-0">→</span>
               </div>
             </Link>
           ))}

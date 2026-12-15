@@ -318,7 +318,7 @@ export default async function StoreProductPage({
 
   const [categories, bundle] = await Promise.all([
     getCachedStoreCategories(store.id),
-    loadOS2ThemeBundle(activeTemplateId),
+    loadOS2ThemeBundle(manifest.id),
   ]);
   if (!bundle) {
     return notFound();
@@ -346,7 +346,7 @@ export default async function StoreProductPage({
       <JsonLd id="product-breadcrumb-jsonld" data={breadcrumbJsonLd} />
       <OS2ThemeRenderer
         bundle={bundle}
-        templateId={activeTemplateId}
+        templateId={manifest.id}
         storeData={safeStoreData}
         catalog={catalog}
         storeSlug={storeSlug}

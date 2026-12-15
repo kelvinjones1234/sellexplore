@@ -192,8 +192,6 @@ export const generalSettingsSchema = z.object({
     ),
   supportEmail: nullable(emailField),
   supportWhatsapp: nullable(whatsappField),
-  termsUrl: nullable(safeLinkField),
-  privacyUrl: nullable(safeLinkField),
   maintenanceMessage: nullable(
     z
       .string()

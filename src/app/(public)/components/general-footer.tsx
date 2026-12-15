@@ -20,13 +20,13 @@ const PRODUCT_LINKS = [
 ];
 
 const LEARN_LINKS = [
-  "Why Riff",
-  "About",
-  "Pricing",
-  "Blog",
-  "Help Articles",
-  "Privacy Policy",
-];
+  { label: "Why Riff", href: "/about" },
+  { label: "About", href: "/about" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "Help Articles", href: "/#faq" },
+  { label: "Terms of Service", href: "/terms" },
+  { label: "Privacy Policy", href: "/privacy" },
+] as const;
 
 const GeneralFooter = () => {
   const { showToast } = useToast();
@@ -133,12 +133,12 @@ const GeneralFooter = () => {
             <h4 className="type-caption font-medium text-white mb-3">LEARN</h4>
             <ul className="space-y-2 text-white">
               {LEARN_LINKS.map((item) => (
-                <li key={item}>
+                <li key={item.label}>
                   <Link
-                    href={item === "Pricing" ? "/#pricing" : "/"}
+                    href={item.href}
                     className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
                   >
-                    {item}
+                    {item.label}
                   </Link>
                 </li>
               ))}

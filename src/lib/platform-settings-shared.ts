@@ -153,8 +153,6 @@ export interface PlatformSettingsDTO {
   platformName: string;
   supportEmail: string | null;
   supportWhatsapp: string | null;
-  termsUrl: string | null;
-  privacyUrl: string | null;
 
   announcementBarEnabled: boolean;
   announcementBarIntervalSec: number;
@@ -216,8 +214,6 @@ export const DEFAULT_PLATFORM_SETTINGS: Readonly<PlatformSettingsDefaults> =
     platformName: "Riff",
     supportEmail: null,
     supportWhatsapp: null,
-    termsUrl: null,
-    privacyUrl: null,
 
     announcementBarEnabled: true,
     announcementBarIntervalSec: DEFAULT_ANNOUNCEMENT_BAR_INTERVAL_SEC,
@@ -306,8 +302,6 @@ export function serializePlatformSettings(
     platformName: row.platformName,
     supportEmail: row.supportEmail,
     supportWhatsapp: row.supportWhatsapp,
-    termsUrl: row.termsUrl,
-    privacyUrl: row.privacyUrl,
     announcementBarEnabled: row.announcementBarEnabled,
     announcementBarIntervalSec: clampAnnouncementIntervalSec(
       row.announcementBarIntervalSec,

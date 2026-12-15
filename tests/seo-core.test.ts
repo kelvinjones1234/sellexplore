@@ -396,6 +396,7 @@ describe("Sitemap helpers & llms.txt formatters", () => {
         "https://riff.shop/",
         "https://riff.shop/explore",
         "https://riff.shop/pricing",
+        "https://riff.shop/about",
         "https://riff.shop/terms",
         "https://riff.shop/privacy",
       ],
@@ -403,7 +404,7 @@ describe("Sitemap helpers & llms.txt formatters", () => {
 
     assert.equal(SITEMAP_MAX_URLS, 50_000);
     assert.equal(enforceSitemapUrlCap(new Array(60_000).fill(1)).length, 50_000);
-    assert.equal(computeRemainingSitemapBudget(core.length, 50_000), 49_995);
+    assert.equal(computeRemainingSitemapBudget(core.length, 50_000), 49_994);
     assert.equal(computeSitemapChunkCount(120_000, 50_000), 3);
   });
 

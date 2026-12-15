@@ -8,7 +8,6 @@ import {
   AlertTriangleIcon,
   FileTextIcon,
   GlobeIcon,
-  LinkIcon,
   MailIcon,
   MessageCircleIcon,
   UsersIcon,
@@ -33,8 +32,6 @@ interface GeneralFormState {
   platformName: string;
   supportEmail: string;
   supportWhatsapp: string;
-  termsUrl: string;
-  privacyUrl: string;
   maintenanceMessage: string;
 }
 
@@ -51,8 +48,6 @@ function toFormState(settings: PlatformSettingsDTO): GeneralFormState {
     platformName: settings.platformName,
     supportEmail: settings.supportEmail ?? "",
     supportWhatsapp: settings.supportWhatsapp ?? "",
-    termsUrl: settings.termsUrl ?? "",
-    privacyUrl: settings.privacyUrl ?? "",
     maintenanceMessage: settings.maintenanceMessage ?? "",
   };
 }
@@ -81,8 +76,6 @@ export function GeneralSettingsTab({
     if (form.platformName.trim() !== settings.platformName) count += 1;
     if (normNullable(form.supportEmail) !== settings.supportEmail) count += 1;
     if (normNullable(form.supportWhatsapp) !== settings.supportWhatsapp) count += 1;
-    if (normNullable(form.termsUrl) !== settings.termsUrl) count += 1;
-    if (normNullable(form.privacyUrl) !== settings.privacyUrl) count += 1;
     if (normNullable(form.maintenanceMessage) !== settings.maintenanceMessage) count += 1;
     return count;
   }, [form, settings]);
@@ -102,8 +95,6 @@ export function GeneralSettingsTab({
         platformName: form.platformName,
         supportEmail: normNullable(form.supportEmail),
         supportWhatsapp: normNullable(form.supportWhatsapp),
-        termsUrl: normNullable(form.termsUrl),
-        privacyUrl: normNullable(form.privacyUrl),
         maintenanceMessage: normNullable(form.maintenanceMessage),
       });
 
@@ -118,7 +109,7 @@ export function GeneralSettingsTab({
       if (res.data.changed) {
         showToast(
           "General settings saved",
-          "Platform identity and legal links updated.",
+          "Platform identity and maintenance notice updated.",
           "success",
         );
       } else {
@@ -257,42 +248,10 @@ export function GeneralSettingsTab({
 
       <SettingsCard
         icon={<FileTextIcon className="w-4 h-4" strokeWidth={1.75} />}
-        title="Legal Links & Maintenance Notice"
-        description="Policy URLs and the message visitors see when maintenance mode is active."
+        title="Maintenance Notice"
+        description="The message visitors see when maintenance mode is active."
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="min-w-0">
-              <FloatingLabelInput
-                id={`${baseId}-terms`}
-                type="text"
-                icon={<LinkIcon strokeWidth={1.75} />}
-                placeholder="Terms URL (/terms or https://...)"
-                value={form.termsUrl}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, termsUrl: e.target.value }))
-                }
-                error={fieldErrors.termsUrl?.[0]}
-                className="text-[16px] sm:text-[14px]"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <FloatingLabelInput
-                id={`${baseId}-privacy`}
-                type="text"
-                icon={<LinkIcon strokeWidth={1.75} />}
-                placeholder="Privacy URL (/privacy or https://...)"
-                value={form.privacyUrl}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, privacyUrl: e.target.value }))
-                }
-                error={fieldErrors.privacyUrl?.[0]}
-                className="text-[16px] sm:text-[14px]"
-              />
-            </div>
-          </div>
-
           <div className="min-w-0">
             <FloatingLabelTextarea
               id={`${baseId}-maint-msg`}

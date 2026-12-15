@@ -82,3 +82,7 @@
 ## Next Step
 
 All chunks (1–5) are complete and verified. Ready for final manual QA / commit.
+
+## Post-Cutover Dev Cleanup
+
+- [x] Removed legacy v1 adapter, Classic UI branches, and dev v1 records (`os2-legacy-adapter.ts`, `scripts/backfill-store-themes.ts`, dead `/dashboard/template/[templateId]` route, `StoreConfiguration`/`StorePage`/`DesignVersion` tables via `20261215234700_remove_v1_templates`, and all `engineVersion: 1` / `"Classic"` UI fallbacks).

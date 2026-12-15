@@ -2,6 +2,7 @@ import type { OS2EditorPageState } from "@/src/builder/os2/os2-store-bridge";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
+  OS2SectionInstance,
 } from "@/src/templates/os2.types";
 import type {
   StandardPageKey,
@@ -92,6 +93,74 @@ export function buildFactoryOS2ThemeDefaults(
     footerGroup,
     pages,
   };
+}
+
+/**
+ * Returns true when `value` is a valid OS 2.0 `{ sections, order }` container
+ * whose section types exist in `manifest.os2Sections` (when supplied).
+ * Preserves intentionally empty `{ sections: {}, order: [] }` containers.
+ */
+export function isValidOS2Container(
+  value: unknown,
+  manifest?: TemplateManifestV2,
+): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const rec = value as Record<string, unknown>;
+  if (
+    !rec.sections ||
+    typeof rec.sections !== "object" ||
+    Array.isArray(rec.sections) ||
+    !Array.isArray(rec.order)
+  ) {
+    return false;
+  }
+  if (rec.order.length === 0) {
+    return true;
+  }
+  if (!manifest) return true;
+  const sections = rec.sections as Record<string, OS2SectionInstance | undefined>;
+  return rec.order.some((id) => {
+    if (typeof id !== "string") return false;
+    const sec = Object.prototype.hasOwnProperty.call(sections, id)
+      ? sections[id]
+      : undefined;
+    return Boolean(
+      sec?.type &&
+        Object.prototype.hasOwnProperty.call(manifest.os2Sections, sec.type),
+    );
+  });
+}
+
+/**
+ * Returns a valid OS 2.0 section group from `rawGroup` or falls back to a
+ * deep clone of `defaultGroup`.
+ */
+export function resolveOS2SectionGroup(
+  rawGroup: unknown,
+  defaultGroup: OS2SectionGroupJson,
+  manifest: TemplateManifestV2,
+): OS2SectionGroupJson {
+  if (isValidOS2Container(rawGroup, manifest)) {
+    return rawGroup as OS2SectionGroupJson;
+  }
+  return structuredClone(defaultGroup);
+}
+
+/**
+ * Returns a valid OS 2.0 page template from `rawTemplate` or falls back to a
+ * deep clone of the manifest default for `pageKey`.
+ */
+export function resolveOS2PageTemplate(
+  rawTemplate: unknown,
+  pageKey: StandardPageKey | string,
+  manifest: TemplateManifestV2,
+): OS2PageTemplateJson {
+  if (isValidOS2Container(rawTemplate, manifest)) {
+    return rawTemplate as OS2PageTemplateJson;
+  }
+  return buildFactoryOS2PageTemplate(manifest, pageKey);
 }
 
 /**

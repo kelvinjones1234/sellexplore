@@ -1,14 +1,8 @@
+import type { PublicStoreDesign } from "@/src/lib/data-fetchers";
 import {
-  isLiveDraftDesign,
-  type LiveDraftDesign,
-  type PublicStoreDesign,
-} from "@/src/lib/data-fetchers";
-import {
-  adaptLegacyV1FooterGroupToOS2,
-  adaptLegacyV1HeaderGroupToOS2,
-  adaptLegacyV1PageToOS2,
-} from "@/src/lib/os2-legacy-adapter";
-import { pickDraftOrLive } from "@/src/lib/preview";
+  resolveOS2PageTemplate,
+  resolveOS2SectionGroup,
+} from "@/src/lib/os2-theme-defaults";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
 import type {
   OS2PageTemplateJson,
@@ -25,21 +19,8 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function pickPageLayout(
-  page:
-    | { layout: unknown; draftLayout?: unknown }
-    | undefined,
-  preferDraft: boolean,
-): unknown {
-  if (!page) return undefined;
-  if (preferDraft && "draftLayout" in page) {
-    return pickDraftOrLive(page.draftLayout, page.layout);
-  }
-  return page.layout;
-}
-
 export function extractOS2ThemeProps(
-  design: PublicStoreDesign | LiveDraftDesign,
+  design: PublicStoreDesign,
   manifest: TemplateManifestV2,
   pageKey: StandardPageKey | string,
   route: string,
@@ -50,20 +31,11 @@ export function extractOS2ThemeProps(
   footerGroup: OS2SectionGroupJson;
   pageTemplate: OS2PageTemplateJson;
 } {
-  const isLegacyDraft = isLiveDraftDesign(design);
-
-  const rawGlobal = isLegacyDraft
-    ? pickDraftOrLive(design.draftGlobalTemplate, design.globalTemplate ?? {})
-    : (design.globalTemplate ?? {});
-
   const settingsData = asRecord(
-    migrateGlobalTemplate(rawGlobal, design.schemaVersion),
+    migrateGlobalTemplate(design.globalTemplate ?? {}, design.schemaVersion),
   );
 
-  const rawNavSource = isLegacyDraft
-    ? pickDraftOrLive(design.draftNavigation, design.navigation ?? [])
-    : (design.navigation ?? []);
-
+  const rawNavSource = design.navigation ?? [];
   const rawNav = migrateNavigation(
     Array.isArray(rawNavSource)
       ? (rawNavSource as { label: string; href: string }[])
@@ -80,27 +52,25 @@ export function extractOS2ThemeProps(
           { label: "About", href: "/about" },
         ];
 
-  const homePage = design.pages.find(
-    (p) => p.pageKey === "home" || p.route === "/",
-  );
-  const homeLayout = pickPageLayout(homePage, isLegacyDraft);
-
-  const headerGroup = adaptLegacyV1HeaderGroupToOS2(
+  const headerGroup = resolveOS2SectionGroup(
     design.headerGroup,
-    homeLayout,
+    manifest.defaultHeaderGroup,
     manifest,
   );
-  const footerGroup = adaptLegacyV1FooterGroupToOS2(
+  const footerGroup = resolveOS2SectionGroup(
     design.footerGroup,
-    homeLayout,
+    manifest.defaultFooterGroup,
     manifest,
   );
 
   const matchedPage = design.pages.find(
     (p) => p.pageKey === pageKey || p.route === route,
   );
-  const matchedLayout = pickPageLayout(matchedPage, isLegacyDraft);
-  const pageTemplate = adaptLegacyV1PageToOS2(matchedLayout, pageKey, manifest);
+  const pageTemplate = resolveOS2PageTemplate(
+    matchedPage?.layout,
+    pageKey,
+    manifest,
+  );
 
   return {
     settingsData,

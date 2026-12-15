@@ -23,7 +23,7 @@ import {
 } from "@/src/lib/cache/queries";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
 import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
-import { getTemplateManifest } from "@/src/templates/manifests";
+import { DEFAULT_TEMPLATE_ID, getTemplateManifest } from "@/src/templates/manifests";
 import { isOS2Manifest, type StorefrontStoreData } from "@/src/templates/template.types";
 import type {
   CachedProductDetailResult,
@@ -91,28 +91,6 @@ const BUILDER_CATEGORY_SELECT = {
   image: true,
 } as const;
 
-export interface LiveDraftDesign extends PublicStoreDesign {
-  draftTemplateId: string | null;
-  draftGlobalTemplate: unknown;
-  draftNavigation: unknown;
-  pages: {
-    pageKey?: string;
-    route: string;
-    name: string;
-    layout: unknown;
-    draftLayout: unknown;
-    isCustom?: boolean;
-    isPublished?: boolean;
-    schemaVersion: number;
-  }[];
-}
-
-export function isLiveDraftDesign(
-  design: PublicStoreDesign | LiveDraftDesign,
-): design is LiveDraftDesign {
-  return "draftTemplateId" in design;
-}
-
 /**
  * Uncached StoreTheme preview loader used when an authenticated store owner
  * opens `/?previewThemeId=<uuid>` for any Draft or Published theme.
@@ -126,7 +104,6 @@ export async function getLivePreviewStoreTheme(
     select: {
       id: true,
       templateSlug: true,
-      engineVersion: true,
       schemaVersion: true,
       settingsData: true,
       navigation: true,
@@ -148,15 +125,10 @@ export async function getLivePreviewStoreTheme(
 
   if (!theme) return null;
 
-  const manifest = getTemplateManifest(theme.templateSlug);
   return {
     storeThemeId: theme.id,
     templateId: theme.templateSlug,
-    engineVersion: isOS2Manifest(manifest)
-      ? 2
-      : theme.engineVersion === 2
-        ? 2
-        : 1,
+    engineVersion: 2,
     schemaVersion: theme.schemaVersion,
     globalTemplate: theme.settingsData ?? {},
     navigation: theme.navigation ?? [],
@@ -177,7 +149,7 @@ export async function getLivePreviewStoreTheme(
 /**
  * Unified storefront design loader resolving either:
  * 1. An owner-verified `?previewThemeId=<uuid>` (specific Draft or Live StoreTheme)
- * 2. Legacy owner-verified `?preview=1` draft (`getLiveDraftStoreDesign`)
+ * 2. Owner-verified `?preview=1` uncached live theme (`getLiveDraftStoreDesign`)
  * 3. Tagged Data Cache public design (`getCachedStoreDesign`)
  */
 export async function resolveStorefrontDesign(
@@ -187,7 +159,7 @@ export async function resolveStorefrontDesign(
     previewThemeIdParam?: string | string[] | null | undefined;
   },
 ): Promise<{
-  design: PublicStoreDesign | LiveDraftDesign;
+  design: PublicStoreDesign;
   isDraftPreview: boolean;
   previewThemeId: string | null;
 }> {
@@ -206,17 +178,17 @@ export async function resolveStorefrontDesign(
     }
   }
 
-  const isLegacyDraftPreview = await isPreviewRequest(
+  const isOwnerPreview = await isPreviewRequest(
     storeId,
     options.previewParam,
   );
-  let design: PublicStoreDesign | LiveDraftDesign = isLegacyDraftPreview
+  let design: PublicStoreDesign = isOwnerPreview
     ? await getLiveDraftStoreDesign(storeId)
     : await getCachedStoreDesign(storeId);
 
   // Enforce wall-clock Pro plan expiry even if cached entry has not yet been invalidated
   if (
-    !isLegacyDraftPreview &&
+    !isOwnerPreview &&
     design.isProTheme &&
     design.proPlanExpiresAt &&
     new Date(design.proPlanExpiresAt).getTime() <= Date.now()
@@ -226,80 +198,49 @@ export async function resolveStorefrontDesign(
 
   return {
     design,
-    isDraftPreview: isLegacyDraftPreview,
+    isDraftPreview: isOwnerPreview,
     previewThemeId: null,
   };
 }
 
 /**
- * Uncached live draft design loader used strictly when owner `?preview=1` is verified.
+ * Uncached live StoreTheme loader used when owner `?preview=1` is verified.
  */
 export async function getLiveDraftStoreDesign(
   storeId: string,
-): Promise<LiveDraftDesign> {
-  const [config, publishedTheme] = await Promise.all([
-    prisma.storeConfiguration.findUnique({
-      where: { storeId },
-      select: {
-        templateId: true,
-        draftTemplateId: true,
-        schemaVersion: true,
-        globalTemplate: true,
-        navigation: true,
-        draftGlobalTemplate: true,
-        draftNavigation: true,
-        pages: {
-          select: {
-            route: true,
-            name: true,
-            layout: true,
-            draftLayout: true,
-            schemaVersion: true,
-          },
+): Promise<PublicStoreDesign> {
+  const publishedTheme = await prisma.storeTheme.findFirst({
+    where: { storeId, status: "PUBLISHED" },
+    select: {
+      id: true,
+      templateSlug: true,
+      schemaVersion: true,
+      settingsData: true,
+      navigation: true,
+      headerGroup: true,
+      footerGroup: true,
+      pages: {
+        select: {
+          pageKey: true,
+          route: true,
+          title: true,
+          isCustom: true,
+          isPublished: true,
+          templateJson: true,
+          schemaVersion: true,
         },
       },
-    }),
-    prisma.storeTheme.findFirst({
-      where: { storeId, status: "PUBLISHED" },
-      select: {
-        id: true,
-        templateSlug: true,
-        engineVersion: true,
-        schemaVersion: true,
-        settingsData: true,
-        navigation: true,
-        headerGroup: true,
-        footerGroup: true,
-        pages: {
-          select: {
-            pageKey: true,
-            route: true,
-            title: true,
-            isCustom: true,
-            isPublished: true,
-            templateJson: true,
-            schemaVersion: true,
-          },
-        },
-      },
-    }),
-  ]);
+    },
+  });
 
-  const publishedThemeIsOS2 =
-    Boolean(publishedTheme) &&
-    isOS2Manifest(getTemplateManifest(publishedTheme!.templateSlug));
-
-  if (publishedTheme && publishedThemeIsOS2) {
+  if (publishedTheme) {
     return {
       storeThemeId: publishedTheme.id,
       templateId: publishedTheme.templateSlug,
-      draftTemplateId: publishedTheme.templateSlug,
       engineVersion: 2,
       schemaVersion: publishedTheme.schemaVersion,
       globalTemplate: publishedTheme.settingsData ?? {},
-      draftGlobalTemplate: publishedTheme.settingsData ?? {},
       navigation: publishedTheme.navigation ?? [],
-      draftNavigation: publishedTheme.navigation ?? [],
       headerGroup: publishedTheme.headerGroup ?? {},
       footerGroup: publishedTheme.footerGroup ?? {},
       pages: publishedTheme.pages.map((p) => ({
@@ -307,7 +248,6 @@ export async function getLiveDraftStoreDesign(
         route: p.route,
         name: p.title,
         layout: p.templateJson ?? {},
-        draftLayout: p.templateJson ?? {},
         isCustom: p.isCustom,
         isPublished: p.isPublished,
         schemaVersion: p.schemaVersion,
@@ -315,42 +255,18 @@ export async function getLiveDraftStoreDesign(
     };
   }
 
-  if (!config) {
-    return {
-      storeThemeId: null,
-      templateId: null,
-      engineVersion: 1,
-      draftTemplateId: null,
-      schemaVersion: 1,
-      globalTemplate: {},
-      navigation: [],
-      headerGroup: {},
-      footerGroup: {},
-      draftGlobalTemplate: {},
-      draftNavigation: [],
-      pages: [],
-    };
-  }
-
+  const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+  const os2Default = isOS2Manifest(defaultManifest) ? defaultManifest : null;
   return {
     storeThemeId: null,
-    templateId: config.templateId ?? null,
-    engineVersion: 1,
-    draftTemplateId: config.draftTemplateId ?? null,
-    schemaVersion: config.schemaVersion,
-    globalTemplate: config.globalTemplate ?? {},
-    navigation: config.navigation ?? [],
-    headerGroup: {},
-    footerGroup: {},
-    draftGlobalTemplate: config.draftGlobalTemplate ?? {},
-    draftNavigation: config.draftNavigation ?? [],
-    pages: config.pages.map((p) => ({
-      route: p.route,
-      name: p.name,
-      layout: p.layout ?? {},
-      draftLayout: p.draftLayout ?? {},
-      schemaVersion: p.schemaVersion,
-    })),
+    templateId: DEFAULT_TEMPLATE_ID,
+    engineVersion: 2,
+    schemaVersion: 2,
+    globalTemplate: {},
+    navigation: [],
+    headerGroup: os2Default ? os2Default.defaultHeaderGroup : {},
+    footerGroup: os2Default ? os2Default.defaultFooterGroup : {},
+    pages: [],
   };
 }
 
@@ -542,7 +458,7 @@ export async function getStoreForBuilder(
 export function serializePublicStore(
   input: {
     shell: PublicStoreShell;
-    design?: PublicStoreDesign | LiveDraftDesign | null;
+    design?: PublicStoreDesign | null;
     products?: PublicStoreProduct[];
     categories?: PublicStoreCategory[];
   },
@@ -554,45 +470,15 @@ export function serializePublicStore(
   let configuration: StorefrontStoreData["configuration"] = null;
   if (design) {
     const schemaVersion = design.schemaVersion;
-    const isLiveDraftDesign =
-      isDraftPreview && "draftTemplateId" in design;
-
-    const activeTemplateId =
-      (isLiveDraftDesign
-        ? design.draftTemplateId || design.templateId
-        : design.templateId) ?? null;
-
-    const liveGlobal = design.globalTemplate ?? {};
-    const draftGlobal =
-      isLiveDraftDesign && "draftGlobalTemplate" in design
-        ? design.draftGlobalTemplate
-        : undefined;
-    const hasNonEmptyDraftGlobal =
-      draftGlobal &&
-      typeof draftGlobal === "object" &&
-      !Array.isArray(draftGlobal) &&
-      Object.keys(draftGlobal as object).length > 0;
-
+    const activeTemplateId = design.templateId ?? null;
     const resolvedGlobalTemplate = migrateGlobalTemplate(
-      isLiveDraftDesign && hasNonEmptyDraftGlobal ? draftGlobal : liveGlobal,
+      design.globalTemplate ?? {},
       schemaVersion,
     );
-
     const liveNav = Array.isArray(design.navigation)
       ? (design.navigation as { label: string; href: string }[])
       : [];
-    const draftNav =
-      isLiveDraftDesign &&
-      "draftNavigation" in design &&
-      Array.isArray(design.draftNavigation) &&
-      design.draftNavigation.length > 0
-        ? (design.draftNavigation as { label: string; href: string }[])
-        : undefined;
-
-    const resolvedNavigation = migrateNavigation(
-      draftNav ?? liveNav,
-      schemaVersion,
-    );
+    const resolvedNavigation = migrateNavigation(liveNav, schemaVersion);
 
     configuration = {
       templateId: activeTemplateId,

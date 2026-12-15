@@ -7,7 +7,6 @@ import {
   getCachedStoreProducts,
   getCachedStoreShellBySlug,
   getLiveDraftStoreProducts,
-  isLiveDraftDesign,
   resolveStorefrontDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
@@ -163,12 +162,7 @@ export default async function StorefrontPage({
     categories,
   });
 
-  const draftDesign =
-    isDraftPreview && isLiveDraftDesign(design) ? design : null;
-  const activeTemplateId =
-    (draftDesign
-      ? draftDesign.draftTemplateId || draftDesign.templateId
-      : design.templateId) || DEFAULT_TEMPLATE_ID;
+  const activeTemplateId = design.templateId || DEFAULT_TEMPLATE_ID;
 
   const safeStoreData = serializePublicStore(
     { shell: storeShell, design, products, categories },

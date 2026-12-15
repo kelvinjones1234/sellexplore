@@ -139,12 +139,9 @@ export interface StorefrontStoreData {
   maintenanceMode?: boolean;
   configuration?: {
     templateId?: string | null;
-    draftTemplateId?: string | null;
     schemaVersion?: number;
     globalTemplate?: unknown;
     navigation?: unknown;
-    draftGlobalTemplate?: unknown;
-    draftNavigation?: unknown;
   } | null;
   [key: string]: unknown;
 }
@@ -169,7 +166,7 @@ export interface TemplateManifest {
   name: string;
   description: string;
   version: number;
-  engineVersion?: 1 | 2;
+  engineVersion: 2;
   previewImage?: string;
   googleFonts?: string[];
   accessTier?: TemplateAccessTier;
@@ -191,8 +188,6 @@ export interface TemplateManifest {
 
 /**
  * Shopify Online Store 2.0 manifest contract (engineVersion: 2).
- * Extends TemplateManifest so registry, gallery, and portability helpers
- * continue working uniformly across v1 and v2 themes.
  */
 export interface TemplateManifestV2 extends TemplateManifest {
   engineVersion: 2;

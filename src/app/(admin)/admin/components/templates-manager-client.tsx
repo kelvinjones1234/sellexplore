@@ -603,14 +603,8 @@ export default function TemplatesManagerClient({
                       <span className="px-2 py-0.5 rounded-full bg-[var(--dash-surface)] border border-[var(--dash-brand)] text-[var(--dash-brand)] text-[10.5px] font-semibold">
                         Code Registered — Ready to Publish
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
-                          manifest.engineVersion === 2
-                            ? "bg-[var(--dash-brand)] text-white"
-                            : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                        }`}
-                      >
-                        {manifest.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                      <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] bg-[var(--dash-brand)] text-white">
+                        OS 2.0
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] text-[10.5px] font-medium">
                         {manifest.accessTier === "pro" ? "Pro" : "Free"}
@@ -987,16 +981,8 @@ export default function TemplatesManagerClient({
 
                             <td className="py-3 px-3 whitespace-nowrap">
                               <div className="inline-flex items-center gap-1.5">
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
-                                    tpl.engineVersion === 2
-                                      ? "bg-[var(--dash-brand)] text-white"
-                                      : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                                  }`}
-                                >
-                                  {tpl.engineVersion === 2
-                                    ? "OS 2.0"
-                                    : "Classic"}
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] bg-[var(--dash-brand)] text-white">
+                                  OS 2.0
                                 </span>
                                 <span
                                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
@@ -1161,14 +1147,8 @@ export default function TemplatesManagerClient({
                               <span className="text-[13.5px] font-medium text-[var(--dash-ink)]">
                                 {tpl.name}
                               </span>
-                              <span
-                                className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] ${
-                                  tpl.engineVersion === 2
-                                    ? "bg-[var(--dash-brand)] text-white"
-                                    : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                                }`}
-                              >
-                                {tpl.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                              <span className="px-1.5 py-0.5 rounded-[5px] text-[10px] font-semibold uppercase tracking-[0.04em] bg-[var(--dash-brand)] text-white">
+                                OS 2.0
                               </span>
                               {tpl.isNew && (
                                 <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold uppercase">

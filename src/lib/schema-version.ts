@@ -1,6 +1,6 @@
 // src/lib/schema-version.ts
 // Versioning for the storefront design schema (page layout + theme +
-// navigation). Every saved StoreConfiguration / StorePage records the schema
+// navigation). Every saved StoreTheme / StoreThemePage records the schema
 // version its data conforms to. When the platform changes a template's shape
 // (adds a section, renames a field, changes a default), bump
 // CURRENT_SCHEMA_VERSION and add a migration step below so existing stores are

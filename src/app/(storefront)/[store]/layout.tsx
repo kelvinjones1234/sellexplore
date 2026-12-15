@@ -14,12 +14,11 @@ import {
 } from "@/src/templates/registry";
 import {
   getCachedStoreShellBySlug,
-  isLiveDraftDesign,
   resolveStorefrontDesign,
 } from "@/src/lib/data-fetchers";
 import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
 import { StorefrontCheckoutShell } from "@/src/components/checkout/StorefrontCheckoutShell";
-import { isStoreOwner, pickDraftOrLive } from "@/src/lib/preview";
+import { isStoreOwner } from "@/src/lib/preview";
 import {
   getServerAuthSession,
   hasSessionCookie,
@@ -156,20 +155,12 @@ export default async function PublicStoreLayout({
   const { design, isDraftPreview, previewThemeId } = designResult;
 
   const schemaVersion = design.schemaVersion;
-  const draftDesign =
-    isDraftPreview && isLiveDraftDesign(design) ? design : null;
-
   const globalTemplate = migrateGlobalTemplate(
-    draftDesign
-      ? pickDraftOrLive(draftDesign.draftGlobalTemplate, draftDesign.globalTemplate ?? {})
-      : (design.globalTemplate ?? {}),
+    design.globalTemplate ?? {},
     schemaVersion,
   ) as GlobalTemplate;
 
-  const activeTemplateId =
-    (draftDesign
-      ? draftDesign.draftTemplateId || draftDesign.templateId
-      : design.templateId) || DEFAULT_TEMPLATE_ID;
+  const activeTemplateId = design.templateId || DEFAULT_TEMPLATE_ID;
 
   const manifest = getTemplateManifest(activeTemplateId);
   const { cssVars: themeStyles, resolved } = buildStorefrontThemeTokens({

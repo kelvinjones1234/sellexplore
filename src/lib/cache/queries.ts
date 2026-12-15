@@ -90,7 +90,7 @@ export interface PublicStorePageLayout {
 export interface PublicStoreDesign {
   storeThemeId?: string | null;
   templateId: string | null;
-  engineVersion: 1 | 2;
+  engineVersion: 2;
   schemaVersion: number;
   globalTemplate: unknown;
   navigation: unknown;
@@ -189,7 +189,7 @@ export interface CachedPlatformTemplate {
   thumbnail: string;
   isPro: boolean;
   isNew: boolean;
-  engineVersion: 1 | 2;
+  engineVersion: 2;
 }
 
 function resolveImageUrl(src: string | null | undefined): string | null {
@@ -289,10 +289,9 @@ export async function getCachedStoreShellBySlug(
 }
 
 /**
- * Published theme, navigation, and page layouts for a store.
- * Reads the active `PUBLISHED` StoreTheme first, gracefully falling back to
- * legacy StoreConfiguration when a store has not yet been backfilled.
- * Excludes all `draft*` columns.
+ * Published OS 2.0 theme, navigation, and page layouts for a store.
+ * Reads the active `PUBLISHED` StoreTheme, falling back cleanly to
+ * `default-template` defaults if the store has not initialized a theme yet.
  */
 export async function getCachedStoreDesign(
   storeId: string,
@@ -311,7 +310,6 @@ export async function getCachedStoreDesign(
       select: {
         id: true,
         templateSlug: true,
-        engineVersion: true,
         schemaVersion: true,
         settingsData: true,
         navigation: true,
@@ -390,87 +388,28 @@ export async function getCachedStoreDesign(
 
     return {
       ...baseDesign,
-      engineVersion: isOS2Manifest(manifest) ? 2 : 1,
+      engineVersion: 2,
       fallbackReason: null,
       isProTheme,
       proPlanExpiresAt: isProTheme ? planExpiresAtIso : null,
     };
   }
 
-  const config = await prisma.storeConfiguration.findUnique({
-    where: { storeId },
-    select: {
-      templateId: true,
-      schemaVersion: true,
-      globalTemplate: true,
-      navigation: true,
-      pages: {
-        select: {
-          route: true,
-          name: true,
-          layout: true,
-          schemaVersion: true,
-        },
-      },
-    },
-  });
-
-  if (!config) {
-    return {
-      storeThemeId: null,
-      templateId: DEFAULT_TEMPLATE_ID,
-      engineVersion: 2,
-      schemaVersion: 1,
-      globalTemplate: {},
-      navigation: [],
-      headerGroup: {},
-      footerGroup: {},
-      pages: [],
-      fallbackReason: null,
-      isProTheme: false,
-      proPlanExpiresAt: null,
-    };
-  }
-
-  const legacySlug = config.templateId || DEFAULT_TEMPLATE_ID;
-  const legacyDesign: PublicStoreDesign = {
-    storeThemeId: null,
-    templateId: legacySlug,
-    engineVersion: 1,
-    schemaVersion: config.schemaVersion,
-    globalTemplate: config.globalTemplate ?? {},
-    navigation: config.navigation ?? [],
-    headerGroup: {},
-    footerGroup: {},
-    pages: config.pages.map((p) => ({
-      route: p.route,
-      name: p.name,
-      layout: p.layout ?? {},
-      schemaVersion: p.schemaVersion,
-    })),
-  };
-
-  if (!isRegisteredTemplate(legacySlug)) {
-    return applyDefaultTemplateFallback(legacyDesign, "TEMPLATE_UNREGISTERED");
-  }
-
-  const legacyManifest = getTemplateManifest(legacySlug);
-  const legacyDbTemplate = await prisma.template.findUnique({
-    where: { slug: legacySlug },
-    select: { isPro: true },
-  });
-  const legacyIsPro =
-    legacyDbTemplate?.isPro ?? legacyManifest.accessTier === "pro";
-
-  if (legacyIsPro && !hasActiveProPlan) {
-    return applyDefaultTemplateFallback(legacyDesign, "PRO_PLAN_EXPIRED");
-  }
-
+  const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+  const os2Default = isOS2Manifest(defaultManifest) ? defaultManifest : null;
   return {
-    ...legacyDesign,
+    storeThemeId: null,
+    templateId: DEFAULT_TEMPLATE_ID,
+    engineVersion: 2,
+    schemaVersion: 2,
+    globalTemplate: {},
+    navigation: [],
+    headerGroup: os2Default ? os2Default.defaultHeaderGroup : {},
+    footerGroup: os2Default ? os2Default.defaultFooterGroup : {},
+    pages: [],
     fallbackReason: null,
-    isProTheme: legacyIsPro,
-    proPlanExpiresAt: legacyIsPro ? planExpiresAtIso : null,
+    isProTheme: false,
+    proPlanExpiresAt: null,
   };
 }
 
@@ -1451,6 +1390,6 @@ export async function getCachedPlatformTemplates(): Promise<
       thumbnail: template.thumbnail || "",
       isPro: template.isPro,
       isNew: template.isNew,
-      engineVersion: isOS2Manifest(getTemplateManifest(template.slug)) ? 2 : 1,
+      engineVersion: 2,
     }));
 }

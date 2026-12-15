@@ -6,7 +6,6 @@ import {
   getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
-import { isOS2Manifest } from "@/src/templates/template.types";
 
 export interface AdminTemplateCategoryDTO {
   id: string;
@@ -30,7 +29,7 @@ export interface AdminTemplateDTO {
   categoryName: string | null;
   storesCount: number;
   isRegisteredInCode: boolean;
-  engineVersion: 1 | 2;
+  engineVersion: 2;
   manifestName: string;
   manifestDescription: string;
   manifestVersion: number;
@@ -43,7 +42,7 @@ export interface UnlinkedCodeManifestDTO {
   name: string;
   description: string;
   version: number;
-  engineVersion: 1 | 2;
+  engineVersion: 2;
   previewImage: string | null;
   accessTier: "free" | "pro" | "custom";
   sectionsCount: number;
@@ -83,7 +82,7 @@ export function getRegisteredCodeManifests() {
       name: manifest.name,
       description: manifest.description,
       version: manifest.version,
-      engineVersion: (isOS2Manifest(manifest) ? 2 : 1) as 1 | 2,
+      engineVersion: 2 as const,
       previewImage: manifest.previewImage ?? null,
       accessTier: (manifest.accessTier ?? "free") as "free" | "pro" | "custom",
       sectionsCount: manifest.homeSections.length,
@@ -96,7 +95,7 @@ export function getManifestMetaForSlug(slug: string) {
   if (!registered) {
     return {
       isRegisteredInCode: false,
-      engineVersion: 1 as const,
+      engineVersion: 2 as const,
       manifestName: slug,
       manifestDescription: "Template bundle missing from code registry.",
       manifestVersion: 0,
@@ -105,7 +104,7 @@ export function getManifestMetaForSlug(slug: string) {
   const manifest = getTemplateManifest(slug);
   return {
     isRegisteredInCode: true,
-    engineVersion: (isOS2Manifest(manifest) ? 2 : 1) as 1 | 2,
+    engineVersion: 2 as const,
     manifestName: manifest.name,
     manifestDescription: manifest.description,
     manifestVersion: manifest.version,

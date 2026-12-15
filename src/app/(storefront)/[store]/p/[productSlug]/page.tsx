@@ -14,7 +14,6 @@ import {
   getCachedStoreShellBySlug,
   getLiveDraftProductBySlug,
   getLiveDraftStoreProducts,
-  isLiveDraftDesign,
   resolveStorefrontDesign,
   serializePublicStore,
   type PublicStoreProduct,
@@ -250,16 +249,10 @@ export default async function StoreProductPage({
     .filter((p) => p.id !== productData.id && p.availability)
     .slice(0, 4);
 
-  const draftDesign =
-    isDraftPreview && isLiveDraftDesign(design) ? design : null;
-
   const formattedProductData = mapProductForUI(productData);
   const formattedRecommendedData = recommendedData.map(mapProductForUI);
 
-  const activeTemplateId =
-    (draftDesign
-      ? draftDesign.draftTemplateId || draftDesign.templateId
-      : design.templateId) || DEFAULT_TEMPLATE_ID;
+  const activeTemplateId = design.templateId || DEFAULT_TEMPLATE_ID;
 
   const canonicalProductUrl = productCanonicalUrl(store.slug, productData.slug);
   const orderedImages = getOrderedProductImageUrls(productData.images);

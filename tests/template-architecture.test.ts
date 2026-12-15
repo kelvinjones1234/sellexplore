@@ -13,11 +13,6 @@ import {
 } from "@/src/templates/registry";
 import { isOS2Manifest, type StandardPageKey } from "@/src/templates/template.types";
 import {
-  adaptLegacyV1FooterGroupToOS2,
-  adaptLegacyV1PageToOS2,
-  isValidOS2Container,
-} from "@/src/lib/os2-legacy-adapter";
-import {
   cloneOS2SectionWithNewId,
   getOS2SectionDynamicSchema,
   packFlatSlicesIntoOS2Containers,
@@ -32,6 +27,9 @@ import {
   buildFactoryOS2PageTemplate,
   buildFactoryOS2ThemeDefaults,
   DEFAULT_THEME_NAVIGATION,
+  isValidOS2Container,
+  resolveOS2PageTemplate,
+  resolveOS2SectionGroup,
   STANDARD_OS2_PAGES,
 } from "@/src/lib/os2-theme-defaults";
 import {
@@ -324,13 +322,13 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
     );
   });
 
-  it("losslessly adapts legacy 87c143b Classic v1 payloads onto default-template OS 2.0 and atelier-dawn, and rejects stale intermediate shapes", () => {
+  it("validates OS 2.0 containers, preserves empty containers, and falls back to manifest defaults for invalid shapes", () => {
     const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
     const atelierManifest = getTemplateManifest("atelier-dawn");
     assert.ok(isOS2Manifest(defaultManifest));
     assert.ok(isOS2Manifest(atelierManifest));
 
-    // Stale intermediate default-template shapes are rejected so DB rows auto-adapt cleanly
+    // Stale intermediate shapes with unknown section types are rejected
     const staleIntermediateHome = {
       sections: {
         "recent-1": { type: "recent-products", settings: {} },
@@ -341,115 +339,29 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
     };
     assert.equal(isValidOS2Container(staleIntermediateHome, defaultManifest), false);
 
-    const legacyHome = {
-      content: {
-        "hero-1-headline": "Artisan Home Goods",
-        "hero-1-subheading": "Crafted in Lagos.",
-        "hero-1-button-1": "Explore Now",
-        "footer-1-desc": "Lagos flagship retail studio.",
-      },
-      buttonLinks: {
-        "hero-1-button-1": "/categories/home",
-      },
-      positions: {
-        "hero-1-headline": { desktop: { x: 120, y: 180 } },
-      },
-      sectionProps: {
-        "hero-1": {
-          backgroundImage: "https://example.com/hero.jpg",
-          position: "center",
-          overlayStyle: "classic-noir",
-          overlayOpacity: 40,
-        },
-        "items-group-featured": {
-          backgroundImage: "https://example.com/featured-card.jpg",
-        },
-        "categories-1": { hidden: true },
-        "featured-1": { columns: 3, showHotDeals: false },
-        "footer-1": { showContact: false, showSocials: true, copyrightText: "Studio Rights." },
-      },
-      pageSections: {
-        home: ["hero-1", "categories-1", "featured-1", "items-group"],
-      },
-    };
-
-    // 1. Default template (87c143b restored OS 2.0) preserves exact sections, nodes & subSections
-    const defaultHome = adaptLegacyV1PageToOS2(legacyHome, "home", defaultManifest);
-    const defaultHomeCheck = validateOS2PageTemplate(defaultHome, defaultManifest);
-    assert.equal(defaultHomeCheck.ok, true);
-    assert.deepEqual(defaultHome.order, ["hero-1", "categories-1", "featured-1", "items-group"]);
-    assert.equal(defaultHome.sections["hero-1"].canvas?.content?.["hero-1-headline"], "Artisan Home Goods");
-    assert.equal(defaultHome.sections["hero-1"].canvas?.buttonLinks?.["hero-1-button-1"], "/categories/home");
-    assert.equal(defaultHome.sections["hero-1"].canvas?.positions?.["hero-1-headline"]?.desktop?.x, 120);
-    assert.equal(defaultHome.sections["hero-1"].settings.backgroundImage, "https://example.com/hero.jpg");
-    assert.equal(defaultHome.sections["categories-1"].disabled, true);
-    assert.equal(
-      defaultHome.sections["items-group"].canvas?.subSections?.["items-group-featured"]?.backgroundImage,
-      "https://example.com/featured-card.jpg",
+    // Intentionally empty OS 2.0 containers remain valid
+    const emptyContainer = { sections: {}, order: [] };
+    assert.equal(isValidOS2Container(emptyContainer, defaultManifest), true);
+    assert.deepEqual(
+      resolveOS2PageTemplate(emptyContainer, "home", defaultManifest),
+      emptyContainer,
     );
 
-    const defaultFooter = adaptLegacyV1FooterGroupToOS2(null, legacyHome, defaultManifest);
-    assert.equal(validateOS2SectionGroup(defaultFooter, defaultManifest, "footer").ok, true);
-    assert.equal(defaultFooter.sections["footer-1"].settings.copyrightText, "Studio Rights.");
+    // Invalid or empty objects fall back to cloned manifest defaults
+    const fallbackHome = resolveOS2PageTemplate({}, "home", defaultManifest);
+    assert.deepEqual(fallbackHome, defaultManifest.defaultPageTemplates.home);
+    assert.notEqual(fallbackHome, defaultManifest.defaultPageTemplates.home);
 
-    const defaultAbout = adaptLegacyV1PageToOS2(
-      {
-        content: {
-          "about-1-title": "Our Heritage",
-          "about-1-offer-title": "Bespoke Curation",
-        },
-        sectionProps: {
-          "about-gallery-0": { backgroundImage: "https://example.com/g0.jpg" },
-        },
-      },
-      "about",
-      defaultManifest,
-    );
-    assert.equal(validateOS2PageTemplate(defaultAbout, defaultManifest).ok, true);
-    assert.equal(defaultAbout.sections["about-1"].canvas?.content?.["about-1-title"], "Our Heritage");
-    assert.equal(
-      defaultAbout.sections["about-offer"].canvas?.content?.["about-1-offer-title"],
-      "Bespoke Curation",
-    );
-    assert.equal(
-      defaultAbout.sections["about-gallery"].canvas?.subSections?.["about-gallery-0"]?.backgroundImage,
-      "https://example.com/g0.jpg",
-    );
-
-    // 2. Block-driven Modern Marketplace (atelier-dawn) carries over legacy Classic v1 layouts seamlessly
-    const atelierHome = adaptLegacyV1PageToOS2(legacyHome, "home", atelierManifest);
-    const atelierHomeCheck = validateOS2PageTemplate(atelierHome, atelierManifest);
-    assert.equal(atelierHomeCheck.ok, true);
-    assert.equal(atelierHome.sections["hero-main"].settings.backgroundImage, "https://example.com/hero.jpg");
-    assert.equal(atelierHome.sections["hero-main"].settings.alignment, "center");
-    assert.equal(atelierHome.sections["hero-main"].settings.overlayOpacity, 40);
-    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-heading"].settings.text, "Artisan Home Goods");
-    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-text"].settings.text, "Crafted in Lagos.");
-    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-buttons"].settings.primaryLabel, "Explore Now");
-    assert.equal(atelierHome.sections["hero-main"].blocks?.["hero-buttons"].settings.primaryHref, "/categories/home");
-    assert.equal(atelierHome.sections["featured-main"].settings.columns, "3");
-
-    const adaptedFooter = adaptLegacyV1FooterGroupToOS2(null, legacyHome, atelierManifest);
-    const footerCheck = validateOS2SectionGroup(adaptedFooter, atelierManifest, "footer");
-    assert.equal(footerCheck.ok, true);
-    assert.equal(adaptedFooter.sections["footer-1"].settings.description, "Lagos flagship retail studio.");
-    assert.equal(adaptedFooter.sections["footer-1"].settings.showContact, false);
-    assert.equal(adaptedFooter.sections["footer-1"].settings.copyrightText, "Studio Rights.");
-
-    const adaptedAbout = adaptLegacyV1PageToOS2(
-      {
-        content: { "about-1-title": "Our Heritage" },
-        sectionProps: { "about-gallery": { columns: 4 } },
-      },
-      "about",
+    const fallbackFooter = resolveOS2SectionGroup(
+      null,
+      atelierManifest.defaultFooterGroup,
       atelierManifest,
     );
-    const aboutPageCheck = validateOS2PageTemplate(adaptedAbout, atelierManifest);
-    assert.equal(aboutPageCheck.ok, true);
-    assert.equal(adaptedAbout.sections["about-core"].settings.heading, "Our Heritage");
+    assert.deepEqual(fallbackFooter, atelierManifest.defaultFooterGroup);
+    assert.equal(validateOS2SectionGroup(fallbackFooter, atelierManifest, "footer").ok, true);
 
     // Already-valid OS 2.0 containers pass through unchanged
-    const passthrough = adaptLegacyV1PageToOS2(
+    const passthrough = resolveOS2PageTemplate(
       defaultManifest.defaultPageTemplates.home,
       "home",
       defaultManifest,

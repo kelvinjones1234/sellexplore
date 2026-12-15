@@ -282,12 +282,11 @@ function TemplateModalDialog({
   const manifestOptions = codeManifests.map((m) => {
     const alreadyCataloged =
       catalogedSet.has(m.slug) && m.slug !== initialTemplate?.slug;
-    const engineLabel = m.engineVersion === 2 ? "OS 2.0" : "Classic";
     return {
       value: m.slug,
       label: alreadyCataloged
-        ? `${m.name} (${m.slug}) · ${engineLabel} — Already in catalog`
-        : `${m.name} (${m.slug}) · ${engineLabel}`,
+        ? `${m.name} (${m.slug}) · OS 2.0 — Already in catalog`
+        : `${m.name} (${m.slug}) · OS 2.0`,
       disabled: alreadyCataloged,
     };
   });
@@ -373,16 +372,8 @@ function TemplateModalDialog({
                     <span className="text-[12px] font-medium text-[var(--dash-ink)]">
                       Code Bundle Details · v{selectedManifest.version}
                     </span>
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${
-                        selectedManifest.engineVersion === 2
-                          ? "bg-[var(--dash-brand)] text-white"
-                          : "bg-[var(--dash-ink)] text-white"
-                      }`}
-                    >
-                      {selectedManifest.engineVersion === 2
-                        ? "OS 2.0 Unified Engine"
-                        : "Classic v1 Engine"}
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-[var(--dash-brand)] text-white">
+                      OS 2.0 Unified Engine
                     </span>
                   </div>
                   <span className="font-mono text-[11px] text-[var(--dash-ink-tertiary)]">

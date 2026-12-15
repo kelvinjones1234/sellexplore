@@ -5,10 +5,9 @@ import type {
 } from "@/src/builder/os2/os2-store-bridge";
 import type { getStoreForBuilder } from "@/src/lib/data-fetchers";
 import {
-  adaptLegacyV1FooterGroupToOS2,
-  adaptLegacyV1HeaderGroupToOS2,
-  adaptLegacyV1PageToOS2,
-} from "@/src/lib/os2-legacy-adapter";
+  resolveOS2PageTemplate,
+  resolveOS2SectionGroup,
+} from "@/src/lib/os2-theme-defaults";
 import { migrateGlobalTemplate, migrateNavigation } from "@/src/lib/schema-version";
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import type { OS2SectionGroupJson } from "@/src/templates/os2.types";
@@ -103,18 +102,16 @@ export function buildOS2EditorProps({
         ];
 
   const savedPagesByKey = new Map(theme.pages.map((p) => [p.pageKey, p]));
-  const homePage =
-    savedPagesByKey.get("home") ?? theme.pages.find((p) => p.route === "/");
 
-  const initialHeaderGroup: OS2SectionGroupJson = adaptLegacyV1HeaderGroupToOS2(
+  const initialHeaderGroup: OS2SectionGroupJson = resolveOS2SectionGroup(
     theme.headerGroup,
-    homePage?.templateJson,
+    manifest.defaultHeaderGroup,
     manifest,
   );
 
-  const initialFooterGroup = adaptLegacyV1FooterGroupToOS2(
+  const initialFooterGroup = resolveOS2SectionGroup(
     theme.footerGroup,
-    homePage?.templateJson,
+    manifest.defaultFooterGroup,
     manifest,
   );
 
@@ -128,7 +125,7 @@ export function buildOS2EditorProps({
       title: saved?.title || std.title,
       isCustom: false,
       isPublished: saved?.isPublished ?? true,
-      templateJson: adaptLegacyV1PageToOS2(
+      templateJson: resolveOS2PageTemplate(
         saved?.templateJson,
         std.pageKey,
         manifest,
@@ -144,7 +141,7 @@ export function buildOS2EditorProps({
       title: p.title,
       isCustom: true,
       isPublished: p.isPublished,
-      templateJson: adaptLegacyV1PageToOS2(
+      templateJson: resolveOS2PageTemplate(
         p.templateJson,
         p.pageKey,
         manifest,

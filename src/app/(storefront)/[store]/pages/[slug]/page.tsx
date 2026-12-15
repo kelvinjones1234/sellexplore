@@ -5,7 +5,6 @@ import {
   getCachedStoreProducts,
   getCachedStoreShellBySlug,
   getLiveDraftStoreProducts,
-  isLiveDraftDesign,
   resolveStorefrontDesign,
   serializePublicStore,
 } from "@/src/lib/data-fetchers";
@@ -135,12 +134,7 @@ export default async function StorefrontCustomPage({
     notFound();
   }
 
-  const draftDesign =
-    isDraftPreview && isLiveDraftDesign(design) ? design : null;
-  const activeTemplateId =
-    (draftDesign
-      ? draftDesign.draftTemplateId || draftDesign.templateId
-      : design.templateId) || DEFAULT_TEMPLATE_ID;
+  const activeTemplateId = design.templateId || DEFAULT_TEMPLATE_ID;
 
   const manifest = getTemplateManifest(activeTemplateId);
   if (!isOS2Manifest(manifest)) {

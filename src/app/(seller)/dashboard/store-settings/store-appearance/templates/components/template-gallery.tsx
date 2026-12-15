@@ -52,7 +52,7 @@ export interface Template {
   thumbnail: string;
   isPro?: boolean;
   isNew?: boolean;
-  engineVersion?: 1 | 2;
+  engineVersion?: 2;
 }
 
 interface Props {
@@ -70,14 +70,11 @@ type UpgradeModalTarget = {
   name: string;
   templateId?: string;
   slug?: string;
-  isOS2?: boolean;
   mode: "catalog" | "publish";
 } | null;
 
 function getThemeEditorHref(theme: StoreThemeSummaryDTO): string {
-  return theme.engineVersion === 2
-    ? `/dashboard/themes/${encodeURIComponent(theme.id)}`
-    : `/dashboard/template/${encodeURIComponent(theme.templateSlug)}`;
+  return `/dashboard/themes/${encodeURIComponent(theme.id)}`;
 }
 
 function formatShortDate(iso: string | null): string {
@@ -277,15 +274,6 @@ export default function TemplateGallery({
   const proceedInstallOrOpenTemplate = async (target: Template) => {
     if (navigatingId || busyActionId) return;
     const targetSlug = target.slug || target.id;
-    const isOS2 = target.engineVersion === 2;
-
-    if (!isOS2) {
-      setNavigatingId(target.id);
-      setInstallTarget(null);
-      setUpgradeTarget(null);
-      router.push(`/dashboard/template/${encodeURIComponent(target.id)}`);
-      return;
-    }
 
     setNavigatingId(target.id);
     try {
@@ -297,7 +285,6 @@ export default function TemplateGallery({
             name: target.name,
             templateId: target.id,
             slug: targetSlug,
-            isOS2,
             mode: "catalog",
           });
           setNavigatingId(null);
@@ -328,14 +315,12 @@ export default function TemplateGallery({
     if (!target) return;
 
     const targetSlug = target.slug || target.id;
-    const isOS2 = target.engineVersion === 2;
 
     if (target.isPro && !hasProAccess) {
       setUpgradeTarget({
         name: target.name,
         templateId: target.id,
         slug: targetSlug,
-        isOS2,
         mode: "catalog",
       });
       return;
@@ -621,14 +606,8 @@ export default function TemplateGallery({
                   >
                     {showExpiredProBanner ? "Fallback Active" : "Active"}
                   </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight ${
-                      publishedTheme.engineVersion === 2
-                        ? "bg-[var(--dash-brand)] text-white"
-                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                    }`}
-                  >
-                    {publishedTheme.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                  <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight bg-[var(--dash-brand)] text-white">
+                    OS 2.0
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1 ${
@@ -787,14 +766,8 @@ export default function TemplateGallery({
                         <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-ink)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
                           Draft
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight ${
-                            draft.engineVersion === 2
-                              ? "bg-[var(--dash-brand)] text-white"
-                              : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                          }`}
-                        >
-                          {draft.engineVersion === 2 ? "OS 2.0" : "Classic"}
+                        <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight bg-[var(--dash-brand)] text-white">
+                          OS 2.0
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-[6px] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight inline-flex items-center gap-1 ${
@@ -1372,16 +1345,10 @@ export default function TemplateGallery({
         }}
         title={
           installTarget
-            ? installTarget.engineVersion === 2
-              ? `Add "${installTarget.name}" to your library?`
-              : `Open "${installTarget.name}"?`
+            ? `Add "${installTarget.name}" to your library?`
             : "Add template?"
         }
-        confirmText={
-          installTarget?.engineVersion === 2
-            ? "Install as draft"
-            : "Open template"
-        }
+        confirmText="Install as draft"
         cancelText="Cancel"
         confirmVariant="brand"
         isLoading={Boolean(installTarget && navigatingId === installTarget.id)}
@@ -1426,7 +1393,7 @@ export default function TemplateGallery({
                 Upgrade to unlock {upgradeTarget.name}
               </h3>
               <p className="text-[13px] text-[var(--dash-ink-secondary)] leading-relaxed">
-                {upgradeTarget.mode === "catalog" && upgradeTarget.isOS2
+                {upgradeTarget.mode === "catalog"
                   ? "Publishing Pro themes requires an active Grow or Pro plan. Upgrade now, or install a private draft to preview it with your brand colors, logo, and products."
                   : "This Pro storefront theme requires an active Grow or Pro subscription to publish live. Your brand colors, logo, and products stay intact when you upgrade."}
               </p>
@@ -1439,7 +1406,6 @@ export default function TemplateGallery({
                 View Plans &amp; Upgrade
               </Link>
               {upgradeTarget.mode === "catalog" &&
-                upgradeTarget.isOS2 &&
                 upgradeTarget.templateId && (
                   <button
                     type="button"
@@ -1496,7 +1462,6 @@ function TemplateCard({
   onSelect,
 }: TemplateCardProps) {
   const [imgError, setImgError] = useState(false);
-  const isOS2 = template.engineVersion === 2;
 
   return (
     <article className="group min-w-0">
@@ -1507,7 +1472,7 @@ function TemplateCard({
         aria-label={
           isLocked
             ? `Upgrade to unlock ${template.name} Pro template`
-            : `${isOS2 ? "Install" : isActive ? "Customize" : "Use"} ${template.name} template`
+            : `Install ${template.name} template`
         }
         className="w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 rounded-[12px] active:scale-[0.98] transition-transform duration-150 motion-reduce:transform-none disabled:cursor-wait"
       >
@@ -1543,11 +1508,9 @@ function TemplateCard({
                 Active
               </span>
             )}
-            {isOS2 && (
-              <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
-                OS 2.0
-              </span>
-            )}
+            <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-white text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
+              OS 2.0
+            </span>
             {template.isNew && (
               <span className="px-2 py-0.5 rounded-[6px] bg-[var(--dash-brand)] text-[var(--dash-on-brand)] text-[10px] font-semibold tracking-[0.04em] uppercase leading-tight">
                 New
@@ -1581,16 +1544,14 @@ function TemplateCard({
               }`}
             >
               {isNavigating ? (
-                <span>{isOS2 ? "Installing…" : "Opening..."}</span>
+                <span>Installing…</span>
               ) : isLocked ? (
                 <>
                   <LockIcon className="w-3 h-3" />
                   <span>Upgrade to Pro</span>
                 </>
-              ) : isOS2 ? (
-                <span>{isActive ? "Install copy" : "Add to library"}</span>
               ) : (
-                <span>{isActive ? "Customize" : "Use template"}</span>
+                <span>{isActive ? "Install copy" : "Add to library"}</span>
               )}
             </span>
           </span>

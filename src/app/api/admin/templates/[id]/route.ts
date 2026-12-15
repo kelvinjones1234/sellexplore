@@ -23,23 +23,14 @@ import {
 export const dynamic = "force-dynamic";
 
 async function countDistinctStoresUsingSlug(slug: string): Promise<number> {
-  const [configs, themes] = await Promise.all([
-    prisma.storeConfiguration.findMany({
-      where: {
-        OR: [{ templateId: slug }, { draftTemplateId: slug }],
-      },
-      select: { storeId: true },
-    }),
-    prisma.storeTheme.findMany({
-      where: {
-        templateSlug: slug,
-        status: { in: ["PUBLISHED", "DRAFT"] },
-      },
-      select: { storeId: true },
-    }),
-  ]);
+  const themes = await prisma.storeTheme.findMany({
+    where: {
+      templateSlug: slug,
+      status: { in: ["PUBLISHED", "DRAFT"] },
+    },
+    select: { storeId: true },
+  });
   const storeIds = new Set<string>();
-  for (const cfg of configs) storeIds.add(cfg.storeId);
   for (const theme of themes) storeIds.add(theme.storeId);
   return storeIds.size;
 }

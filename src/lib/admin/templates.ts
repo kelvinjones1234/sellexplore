@@ -4,7 +4,6 @@ import {
   getAllTemplateManifests,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
-import { isOS2Manifest } from "@/src/templates/template.types";
 import {
   getManifestMetaForSlug,
   type AdminTemplateCategoryDTO,
@@ -98,7 +97,6 @@ export async function queryAdminTemplates(
     inactiveCount,
     proCount,
     allDbSlugs,
-    storeConfigs,
     storeThemes,
   ] = await Promise.all([
     prisma.template.count({ where }),
@@ -120,13 +118,6 @@ export async function queryAdminTemplates(
     prisma.template.count({ where: { isPro: true } }),
     prisma.template.findMany({
       select: { slug: true },
-    }),
-    prisma.storeConfiguration.findMany({
-      select: {
-        storeId: true,
-        templateId: true,
-        draftTemplateId: true,
-      },
     }),
     prisma.storeTheme.findMany({
       where: { status: { in: ["PUBLISHED", "DRAFT"] } },
@@ -151,7 +142,7 @@ export async function queryAdminTemplates(
       name: manifest.name,
       description: manifest.description,
       version: manifest.version,
-      engineVersion: isOS2Manifest(manifest) ? 2 : 1,
+      engineVersion: 2,
       previewImage: manifest.previewImage ?? null,
       accessTier: (manifest.accessTier ?? "free") as "free" | "pro" | "custom",
       sectionsCount: manifest.homeSections.length,
@@ -172,10 +163,6 @@ export async function queryAdminTemplates(
     set.add(storeId);
   };
 
-  for (const cfg of storeConfigs) {
-    recordUsage(cfg.templateId, cfg.storeId);
-    recordUsage(cfg.draftTemplateId, cfg.storeId);
-  }
   for (const theme of storeThemes) {
     recordUsage(theme.templateSlug, theme.storeId);
   }

@@ -56,22 +56,48 @@ const STEPS: readonly StepConfig[] = [
   },
 ];
 
+const FEATURED_PRODUCT = {
+  name: "Terracotta Bomber Jacket",
+  variant: "Size M",
+  unitPrice: "₦42,000",
+  deliveryFee: "₦3,500",
+  orderTotal: "₦45,500",
+  image:
+    "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600&h=600&fit=crop&auto=format",
+  pos: "object-[50%_58%]",
+} as const;
+
 const CATALOG_THUMBS = [
-  { src: "/image1.jpg", pos: "object-top" },
-  { src: "/image3.jpg", pos: "object-top" },
-  { src: "/image4.jpg", pos: "object-center" },
+  {
+    src: FEATURED_PRODUCT.image,
+    label: FEATURED_PRODUCT.name,
+    pos: FEATURED_PRODUCT.pos,
+  },
+  {
+    src: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=500&h=500&fit=crop&auto=format",
+    label: "Essential Cotton Tee",
+    pos: "object-center",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=600&h=600&fit=crop&auto=format",
+    label: "Court Leather Sneakers",
+    pos: "object-center",
+  },
 ] as const;
 
 const ORDER_TEMPLATE_FIELDS = [
   { label: "Order Reference", value: "#RF-4092", tabular: true },
-  { label: "Order Total", value: "₦32,000", tabular: true },
+  { label: "Order Total", value: FEATURED_PRODUCT.orderTotal, tabular: true },
   {
     label: "Payment Status",
     value: "Paid Online",
     valueClassName: "text-[#16794f]",
   },
   { label: "Customer Details", value: "Amaka Okafor (+2348031234567)" },
-  { label: "Ordered Items", value: "1x Adire Silk Two-Piece (Size M)" },
+  {
+    label: "Ordered Items",
+    value: `1x ${FEATURED_PRODUCT.name} (${FEATURED_PRODUCT.variant})`,
+  },
   {
     label: "Delivery Address",
     value: "14 Admiralty Way, Lekki Phase 1, Lagos",
@@ -549,23 +575,23 @@ export default function WalkthroughSection({
                             <div className="flex items-center gap-[10px]">
                               <div className="relative h-[48px] w-[48px] shrink-0 overflow-hidden rounded-[10px] bg-[#f2f4f5] outline outline-1 -outline-offset-1 outline-black/10">
                                 <Image
-                                  src="/image1.jpg"
+                                  src={FEATURED_PRODUCT.image}
                                   alt=""
                                   fill
                                   sizes="48px"
-                                  className="object-cover object-top"
+                                  className={`object-cover ${FEATURED_PRODUCT.pos}`}
                                 />
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[13px] font-semibold text-[#0f0e0d]">
-                                  Adire Silk Two-Piece
+                                  {FEATURED_PRODUCT.name}
                                 </p>
                                 <p className="text-[11.5px] text-[#6e6a68] tabular-nums">
-                                  Size M · Qty 1
+                                  {`${FEATURED_PRODUCT.variant} · Qty 1`}
                                 </p>
                               </div>
                               <span className="text-[13px] font-semibold text-[#0f0e0d] tabular-nums">
-                                ₦28,500
+                                {FEATURED_PRODUCT.unitPrice}
                               </span>
                             </div>
 
@@ -573,12 +599,14 @@ export default function WalkthroughSection({
                               <div className="flex justify-between text-[#6e6a68]">
                                 <span>Delivery (Lekki Phase 1)</span>
                                 <span className="tabular-nums text-[#0f0e0d]">
-                                  ₦3,500
+                                  {FEATURED_PRODUCT.deliveryFee}
                                 </span>
                               </div>
                               <div className="flex justify-between font-semibold text-[#0f0e0d]">
                                 <span>Total paid</span>
-                                <span className="tabular-nums">₦32,000</span>
+                                <span className="tabular-nums">
+                                  {FEATURED_PRODUCT.orderTotal}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -684,8 +712,8 @@ export default function WalkthroughSection({
                               <div className="max-w-[82%] self-start rounded-[16px] rounded-tl-[4px] bg-white px-[13px] py-[9px] shadow-[0_1px_2px_rgba(0,0,0,0.07)]">
                                 <p className="text-[14px] leading-[19.5px] text-[#111B21]">
                                   Please send photos and prices of your new
-                                  Adire drop — I can’t keep tapping through 25
-                                  status slides
+                                  jacket &amp; sneaker drop — I can’t keep
+                                  tapping through 25 status slides
                                 </p>
                                 <div className="mt-[3px] flex justify-end">
                                   <span className="text-[10.5px] text-[#667781] tabular-nums">
@@ -724,13 +752,13 @@ export default function WalkthroughSection({
                                     {CATALOG_THUMBS.map((thumb) => (
                                       <div
                                         key={thumb.src}
-                                        className="relative h-[64px] overflow-hidden rounded-[10px] bg-[var(--color-canvas-mist)] outline outline-1 -outline-offset-1 outline-black/10"
+                                        className="relative h-[80px] overflow-hidden rounded-[10px] bg-[var(--color-canvas-mist)] outline outline-1 -outline-offset-1 outline-black/10"
                                       >
                                         <Image
                                           src={thumb.src}
                                           alt=""
                                           fill
-                                          sizes="90px"
+                                          sizes="120px"
                                           className={`object-cover ${thumb.pos}`}
                                         />
                                       </div>
@@ -739,11 +767,11 @@ export default function WalkthroughSection({
 
                                   <div>
                                     <p className="truncate text-[13.5px] font-semibold text-[#111B21]">
-                                      Zainab Atelier — New Drop
+                                      Zainab Atelier — Weekend Drop
                                     </p>
-                                    <p className="mt-[2px] text-[11.5px] text-[#54656F]">
-                                      Live prices · Sizes S–XL · Instant
-                                      checkout
+                                    <p className="mt-[2px] text-[11.5px] text-[#54656F] text-pretty">
+                                      Jackets, tees &amp; sneakers · Sizes S–XL
+                                      · In stock
                                     </p>
                                   </div>
 

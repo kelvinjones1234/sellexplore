@@ -41,19 +41,10 @@ export function OnboardingMobileHeader({
     <header className="lg:hidden bg-white px-4 pt-3.5 pb-3.5 shrink-0">
       <div className="max-w-[520px] mx-auto">
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2.5 min-w-0">
-            <RiffLogo variant="orange" size="sm" priority />
-            <span
-              aria-hidden="true"
-              className="w-1 h-1 rounded-full bg-[var(--dash-ink-muted)] shrink-0"
-            />
-            <span className="text-[12.5px] text-[var(--dash-ink-tertiary)] truncate">
-              Store Setup
-            </span>
-          </div>
+          <RiffLogo variant="orange" size="sm" priority />
 
-          <span className="px-2.5 py-1 rounded-full bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] text-[11px] font-medium tabular-nums shrink-0">
-            Step {step} of 3
+          <span className="text-[12.5px] text-[var(--dash-ink-tertiary)] truncate">
+            Store Setup
           </span>
         </div>
 
@@ -110,9 +101,6 @@ export function OnboardingDesktopRail({
         <div className="flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2.5 min-w-0">
             <RiffLogo variant="white" size="md" priority />
-            <span className="text-[11.5px] font-semibold uppercase tracking-[0.09em] text-[#E5CFC6] truncate">
-              Merchant Studio
-            </span>
           </div>
           <span className="px-3 py-1 rounded-full bg-[#3e170a] text-[#E5CFC6] text-[12px] font-medium tabular-nums shrink-0">
             Step {step} of 3
@@ -145,7 +133,9 @@ export function OnboardingDesktopRail({
                   <span
                     aria-hidden="true"
                     className={`absolute left-[15px] top-9 bottom-1 w-px transition-colors duration-200 ${
-                      isDone ? "bg-[var(--color-brand-primary)]" : "bg-[#6b3320]"
+                      isDone
+                        ? "bg-[var(--color-brand-primary)]"
+                        : "bg-[#6b3320]"
                     }`}
                   />
                 )}

@@ -45,6 +45,8 @@ export interface EmailStepItem {
 export interface BaseEmailLayoutInput {
   preheader: string;
   heading: string;
+  /** "center" suits short, single-action emails such as verification. */
+  align?: "left" | "center";
   badgeText?: string;
   badgeTone?: EmailBadgeTone;
   metricHero?: EmailMetricHero;
@@ -186,7 +188,7 @@ export function extractGreetingName(name?: string | null): string {
 export function renderGreeting(name?: string | null): string {
   const firstName = extractGreetingName(name);
   if (!firstName) return "";
-  return `<p style="margin:0 0 12px 0;font-family:${EMAIL_FONT_STACK};font-size:15px;font-weight:500;line-height:1.5;color:${EMAIL_BRAND_TOKENS.inkPrimary};">Hi ${escapeHtml(firstName)},</p>`;
+  return `<p style="margin:0 0 12px 0;font-family:${EMAIL_FONT_STACK};font-size:16px;font-weight:500;line-height:1.5;color:${EMAIL_BRAND_TOKENS.inkPrimary};">Hi ${escapeHtml(firstName)},</p>`;
 }
 
 export function formatParagraphs(text: string): string {
@@ -201,7 +203,7 @@ export function formatParagraphs(text: string): string {
   return blocks
     .map((block, index) => {
       const marginBottom = index < blocks.length - 1 ? "12px" : "0";
-      return `<p class="email-text" style="margin:0 0 ${marginBottom} 0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:15px;line-height:1.6;">${escapeHtml(
+      return `<p class="email-text" style="margin:0 0 ${marginBottom} 0;font-family:${EMAIL_FONT_STACK};color:${EMAIL_BRAND_TOKENS.inkSecondary};font-size:16px;line-height:1.6;">${escapeHtml(
         block,
       ).replace(/\n/g, "<br />")}</p>`;
     })
@@ -237,13 +239,11 @@ function renderDetailRowsInner(rows: EmailDetailRow[]): string {
 
       return [
         `  <tr>`,
-        `    <td style="padding:0 18px;">`,
-        `      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">`,
-        `        <tr>`,
-        `          <td class="detail-label" style="padding:11px 12px 11px 0;${borderStyle}font-family:${EMAIL_FONT_STACK};font-size:13px;font-weight:500;line-height:1.4;color:${EMAIL_BRAND_TOKENS.inkTertiary};vertical-align:top;width:36%;">${escapeHtml(row.label)}</td>`,
-        `          <td class="detail-value" align="right" style="padding:11px 0 11px 12px;${borderStyle}font-family:${EMAIL_FONT_STACK};font-size:14px;font-weight:600;line-height:1.4;color:${EMAIL_BRAND_TOKENS.inkPrimary};font-variant-numeric:tabular-nums;vertical-align:top;word-break:break-word;">${escapeHtml(row.value)}</td>`,
-        `        </tr>`,
-        `      </table>`,
+        `    <td style="padding:0 16px;">`,
+        `      <div style="padding:11px 0;${borderStyle}font-family:${EMAIL_FONT_STACK};word-wrap:break-word;overflow-wrap:anywhere;word-break:break-word;">`,
+        `        <div style="font-size:13px;font-weight:500;line-height:1.4;color:${EMAIL_BRAND_TOKENS.inkTertiary};">${escapeHtml(row.label)}</div>`,
+        `        <div style="padding-top:2px;font-size:15px;font-weight:600;line-height:1.45;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${escapeHtml(row.value)}</div>`,
+        `      </div>`,
         `    </td>`,
         `  </tr>`,
       ].join("\n");
@@ -408,25 +408,6 @@ export function renderEmailHead(title: string): string {
     `    #MessageViewBody a { color: inherit; text-decoration: none; font-size: inherit; font-family: inherit; font-weight: inherit; line-height: inherit; }`,
     `    .email-btn-primary:hover { background-color: ${EMAIL_BRAND_TOKENS.brandHover} !important; }`,
     `    .email-btn-secondary:hover { background-color: ${EMAIL_BRAND_TOKENS.surfaceSubtle} !important; }`,
-    `    @media only screen and (max-width: 600px) {`,
-    `      .email-outer-pad { padding: 12px 8px 24px 8px !important; }`,
-    `      .email-card { border-radius: 14px !important; }`,
-    `      .email-header-pad { padding: 14px 18px !important; }`,
-    `      .email-body-pad { padding: 22px 18px !important; }`,
-    `      .email-heading { font-size: 22px !important; line-height: 1.28 !important; }`,
-    `      .email-text { font-size: 16px !important; line-height: 1.6 !important; }`,
-    `      .email-metric-cell { padding: 16px !important; }`,
-    `      .email-metric-value { font-size: 26px !important; }`,
-    `      .email-cta-table { width: 100% !important; }`,
-    `      .email-cta-cell { display: block !important; width: 100% !important; }`,
-    `      .email-cta-spacer { display: block !important; width: 100% !important; height: 10px !important; }`,
-    `      .email-btn-primary, .email-btn-secondary { display: block !important; width: 100% !important; padding-top: 15px !important; padding-bottom: 15px !important; font-size: 16px !important; text-align: center !important; box-sizing: border-box !important; }`,
-    `      .mobile-stack { display: block !important; width: 100% !important; box-sizing: border-box !important; }`,
-    `    }`,
-    `    @media only screen and (max-width: 480px) {`,
-    `      .detail-label { display: block !important; width: 100% !important; padding: 9px 0 2px 0 !important; border-bottom: none !important; text-align: left !important; }`,
-    `      .detail-value { display: block !important; width: 100% !important; padding: 0 0 9px 0 !important; text-align: left !important; }`,
-    `    }`,
     `  </style>`,
     `</head>`,
   ].join("\n");
@@ -443,6 +424,7 @@ export function renderActionButtons(options: {
   primaryUrl?: string;
   secondaryLabel?: string;
   secondaryUrl?: string;
+  align?: "left" | "center";
 }): string {
   const safePrimaryLabel = options.primaryLabel?.trim()
     ? escapeHtml(options.primaryLabel.trim())
@@ -472,7 +454,7 @@ export function renderActionButtons(options: {
 
   const primaryCell = hasPrimary
     ? [
-        `    <td class="email-cta-cell" align="center" style="border-radius:${EMAIL_BRAND_TOKENS.pillRadius};">`,
+        `    <td align="center" style="border-radius:${EMAIL_BRAND_TOKENS.pillRadius};">`,
         `      <!--[if mso]>`,
         `      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${safePrimaryUrl}" style="height:46px;v-text-anchor:middle;width:${vmlWidth}px;" arcsize="50%" strokecolor="${EMAIL_BRAND_TOKENS.brandPrimary}" fillcolor="${EMAIL_BRAND_TOKENS.brandPrimary}">`,
         `        <w:anchorlock/>`,
@@ -480,33 +462,32 @@ export function renderActionButtons(options: {
         `      </v:roundrect>`,
         `      <![endif]-->`,
         `      <!--[if !mso]><!-->`,
-        `      <a href="${safePrimaryUrl}" target="_blank" rel="noopener noreferrer" class="email-btn-primary" style="display:inline-block;padding:13px 26px;min-height:46px;box-sizing:border-box;font-family:${EMAIL_FONT_STACK};font-size:14px;font-weight:600;line-height:20px;letter-spacing:-0.01em;color:${EMAIL_BRAND_TOKENS.brandOnPrimary};text-decoration:none;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${EMAIL_BRAND_TOKENS.brandPrimary};border:1px solid ${EMAIL_BRAND_TOKENS.brandPrimary};">${safePrimaryLabel}</a>`,
+        `      <a href="${safePrimaryUrl}" target="_blank" rel="noopener noreferrer" class="email-btn-primary" style="display:block;padding:13px 16px;text-align:center;font-family:${EMAIL_FONT_STACK};font-size:16px;font-weight:600;line-height:20px;color:${EMAIL_BRAND_TOKENS.brandOnPrimary};text-decoration:none;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${EMAIL_BRAND_TOKENS.brandPrimary};border:1px solid ${EMAIL_BRAND_TOKENS.brandPrimary};">${safePrimaryLabel}</a>`,
         `      <!--<![endif]-->`,
         `    </td>`,
       ].join("\n")
     : "";
 
-  const spacerCell =
-    hasPrimary && hasSecondary
-      ? `    <td class="email-cta-spacer" width="10" style="width:10px;font-size:0;line-height:0;">&nbsp;</td>`
-      : "";
-
   const secondaryCell = hasSecondary
     ? [
-        `    <td class="email-cta-cell" align="center" style="border-radius:${EMAIL_BRAND_TOKENS.pillRadius};">`,
-        `      <a href="${safeSecondaryUrl}" target="_blank" rel="noopener noreferrer" class="email-btn-secondary" style="display:inline-block;padding:13px 22px;min-height:46px;box-sizing:border-box;font-family:${EMAIL_FONT_STACK};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;color:${EMAIL_BRAND_TOKENS.inkPrimary};text-decoration:none;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${EMAIL_BRAND_TOKENS.cardBg};border:1px solid ${EMAIL_BRAND_TOKENS.borderStrong};">${safeSecondaryLabel}</a>`,
+        `    <td align="center">`,
+        `      <a href="${safeSecondaryUrl}" target="_blank" rel="noopener noreferrer" class="email-btn-secondary" style="display:block;padding:13px 16px;font-family:${EMAIL_FONT_STACK};font-size:16px;font-weight:500;line-height:20px;text-align:center;color:${EMAIL_BRAND_TOKENS.inkPrimary};text-decoration:none;border-radius:${EMAIL_BRAND_TOKENS.pillRadius};background-color:${EMAIL_BRAND_TOKENS.cardBg};border:1px solid ${EMAIL_BRAND_TOKENS.borderStrong};">${safeSecondaryLabel}</a>`,
         `    </td>`,
       ].join("\n")
     : "";
 
+  const margin = options.align === "center" ? "24px auto 0 auto" : "24px 0 0 0";
+
   return [
-    `<table role="presentation" class="email-cta-table" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 0 0;border-collapse:separate;">`,
-    `  <tr>`,
-    primaryCell,
-    spacerCell,
-    secondaryCell,
-    `  </tr>`,
+    `<table role="presentation" width="100%" align="${options.align ?? "left"}" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:360px;margin:${margin};border-collapse:separate;">`,
+    primaryCell ? `  <tr>\n${primaryCell}\n  </tr>` : "",
+    primaryCell && secondaryCell
+      ? `  <tr><td height="10" style="height:10px;font-size:0;line-height:10px;">&nbsp;</td></tr>`
+      : "",
+    secondaryCell ? `  <tr>\n${secondaryCell}\n  </tr>` : "",
     `</table>`,
+    // Clears the align attribute so the next block starts on its own line.
+    `<div style="clear:both;font-size:0;line-height:0;">&nbsp;</div>`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -515,15 +496,10 @@ export function renderActionButtons(options: {
 function renderFeatures(title: string, features: EmailFeature[]): string {
   if (features.length === 0) return "";
 
-  const cell = (feature?: EmailFeature) =>
-    feature
-      ? `<td class="mobile-stack" width="50%" valign="top" style="padding:4px;"><div style="padding:14px 16px;background-color:${EMAIL_BRAND_TOKENS.surfaceSubtle};border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.innerRadius};"><div style="font-size:18px;line-height:1;padding-bottom:8px;">${escapeHtml(feature.icon)}</div><div style="font-family:${EMAIL_FONT_STACK};font-size:13px;font-weight:600;line-height:1.35;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${escapeHtml(feature.label)}</div></div></td>`
-      : `<td class="mobile-stack" width="50%" style="padding:4px;"></td>`;
-
-  const rows: string[] = [];
-  for (let i = 0; i < features.length; i += 2) {
-    rows.push(`<tr>${cell(features[i])}${cell(features[i + 1])}</tr>`);
-  }
+  const rows = features.map(
+    (feature) =>
+      `<tr><td style="padding:4px 0;"><div style="padding:12px 14px;background-color:${EMAIL_BRAND_TOKENS.surfaceSubtle};border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.innerRadius};font-family:${EMAIL_FONT_STACK};font-size:14px;font-weight:600;line-height:1.4;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${escapeHtml(feature.icon)}&nbsp;&nbsp;${escapeHtml(feature.label)}</div></td></tr>`,
+  );
 
   const heading = title
     ? `<p style="margin:0 0 10px 0;font-family:${EMAIL_FONT_STACK};font-size:11px;font-weight:600;line-height:1.25;letter-spacing:0.05em;text-transform:uppercase;color:${EMAIL_BRAND_TOKENS.inkTertiary};">${escapeHtml(title)}</p>`
@@ -532,7 +508,7 @@ function renderFeatures(title: string, features: EmailFeature[]): string {
   return [
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:14px 0 0 0;background-color:${EMAIL_BRAND_TOKENS.cardBg};border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.cardRadius};border-collapse:separate;">`,
     `  <tr>`,
-    `    <td class="email-body-pad" style="padding:20px 24px;">`,
+    `    <td class="email-body-pad" style="padding:18px 20px;">`,
     heading,
     `      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">${rows.join("")}</table>`,
     `    </td>`,
@@ -545,6 +521,8 @@ function renderFeatures(title: string, features: EmailFeature[]): string {
 
 export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
   const safeHeading = escapeHtml(input.heading);
+  const centered = input.align === "center";
+  const textAlign = centered ? "center" : "left";
   const validCtaUrl = input.ctaUrl ? safeUrl(input.ctaUrl) : "";
   const safeCtaUrl = validCtaUrl ? escapeHtml(validCtaUrl) : "";
   const resolvedSupportEmail = getSupportEmail(input.supportEmail);
@@ -563,7 +541,9 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     ? escapeHtml(safeUrl(input.heroImageUrl))
     : "";
   const heroImageBlock = safeHeroUrl
-    ? `<div style="margin:20px 0 0 0;"><img src="${safeHeroUrl}" width="496" alt="${escapeHtml(input.heroImageAlt ?? "")}" style="display:block;width:100%;max-width:496px;height:auto;border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.innerRadius};" /></div>`
+    ? centered
+      ? `<img src="${safeHeroUrl}" width="96" height="96" alt="${escapeHtml(input.heroImageAlt ?? "")}" style="display:block;width:96px;height:96px;margin:0 auto 20px auto;border:0;" />`
+      : `<div style="margin:20px 0 0 0;"><img src="${safeHeroUrl}" width="496" alt="${escapeHtml(input.heroImageAlt ?? "")}" style="display:block;width:100%;max-width:496px;height:auto;border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.innerRadius};" /></div>`
     : "";
 
   const summaryOrDetailsBlock = input.metricHero
@@ -579,6 +559,7 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     primaryUrl: input.ctaUrl,
     secondaryLabel: input.secondaryCtaLabel,
     secondaryUrl: input.secondaryCtaUrl,
+    align: textAlign,
   });
 
   const fallbackBlock =
@@ -587,8 +568,7 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
           `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 0 0;border-collapse:collapse;">`,
           `  <tr>`,
           `    <td style="padding-top:16px;border-top:1px solid ${EMAIL_BRAND_TOKENS.border};">`,
-          `      <p style="margin:0 0 4px 0;font-family:${EMAIL_FONT_STACK};font-size:12px;font-weight:500;line-height:1.45;color:${EMAIL_BRAND_TOKENS.inkTertiary};">Button not working? Copy and paste this link into your browser:</p>`,
-          `      <p style="margin:0;font-family:${EMAIL_FONT_STACK};font-size:12px;line-height:1.5;word-break:break-all;"><a href="${safeCtaUrl}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_BRAND_TOKENS.brandPrimary};text-decoration:underline;word-break:break-all;">${safeCtaUrl}</a></p>`,
+          `      <p style="margin:0;font-family:${EMAIL_FONT_STACK};font-size:13px;line-height:1.5;color:${EMAIL_BRAND_TOKENS.inkTertiary};">Button not working? <a href="${safeCtaUrl}" target="_blank" rel="noopener noreferrer" style="color:${EMAIL_BRAND_TOKENS.brandPrimary};font-weight:600;text-decoration:underline;">Open this link instead</a></p>`,
           `    </td>`,
           `  </tr>`,
           `</table>`,
@@ -604,7 +584,7 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     ? [
         `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:14px 0 0 0;border-collapse:separate;">`,
         `  <tr>`,
-        `    <td class="email-body-pad" bgcolor="${EMAIL_BRAND_TOKENS.brandPrimary}" style="padding:22px 32px;background-color:${EMAIL_BRAND_TOKENS.brandPrimary};border-radius:${EMAIL_BRAND_TOKENS.cardRadius};">`,
+        `    <td class="email-body-pad" bgcolor="${EMAIL_BRAND_TOKENS.brandPrimary}" style="padding:20px;background-color:${EMAIL_BRAND_TOKENS.brandPrimary};border-radius:${EMAIL_BRAND_TOKENS.cardRadius};">`,
         `      <p style="margin:0 0 6px 0;font-family:${EMAIL_FONT_STACK};font-size:15px;font-weight:600;line-height:1.3;letter-spacing:-0.02em;color:${EMAIL_BRAND_TOKENS.brandOnPrimary};">${escapeHtml(input.promo.title)}</p>`,
         `      <p style="margin:0;font-family:${EMAIL_FONT_STACK};font-size:13px;line-height:1.55;color:${EMAIL_BRAND_TOKENS.brandOnPrimary};">${escapeHtml(input.promo.body)}</p>`,
         `    </td>`,
@@ -623,22 +603,22 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     `  ${renderPreheader(input.preheader)}`,
     `  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${EMAIL_BRAND_TOKENS.canvasBg}" style="background-color:${EMAIL_BRAND_TOKENS.canvasBg};border-collapse:collapse;">`,
     `    <tr>`,
-    `      <td align="center" class="email-outer-pad" style="padding:32px 16px 40px 16px;">`,
+    `      <td align="center" class="email-outer-pad" style="padding:12px 8px 32px 8px;">`,
     `        <!--[if mso]>`,
     `        <table role="presentation" align="center" width="560" cellspacing="0" cellpadding="0" border="0" style="width:560px;"><tr><td>`,
     `        <![endif]-->`,
-    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;margin:0 auto;border-collapse:separate;">`,
+    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;table-layout:fixed;margin:0 auto;border-collapse:separate;">`,
     `          <tr>`,
     `            <td>`,
     `              <table role="presentation" class="email-card" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${EMAIL_BRAND_TOKENS.cardBg}" style="background-color:${EMAIL_BRAND_TOKENS.cardBg};border:1px solid ${EMAIL_BRAND_TOKENS.border};border-radius:${EMAIL_BRAND_TOKENS.cardRadius};overflow:hidden;border-collapse:separate;">`,
     `                <tr>`,
-    `                  <td class="email-header-pad" style="padding:16px 32px;border-bottom:1px solid ${EMAIL_BRAND_TOKENS.border};">`,
+    `                  <td class="email-header-pad" style="padding:14px 20px;border-bottom:1px solid ${EMAIL_BRAND_TOKENS.border};">`,
     `                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">`,
     `                      <tr>`,
-    `                        <td align="left" valign="middle">`,
+    `                        <td align="${textAlign}" valign="middle">`,
     `                          <a href="${escapeHtml(SITE_URL)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;"><img src="${escapeHtml(`${SITE_URL}${RIFF_BRAND_ASSETS.logoOrangePng}`)}" width="68" height="52" alt="Riff" style="display:block;width:68px;height:52px;border:0;outline:none;text-decoration:none;font-family:${EMAIL_FONT_STACK};font-size:20px;font-weight:600;color:${EMAIL_BRAND_TOKENS.brandPrimary};" /></a>`,
     `                        </td>`,
-    badgeHtml
+    badgeHtml && !centered
       ? `                        <td align="right" valign="middle">${badgeHtml}</td>`
       : "",
     `                      </tr>`,
@@ -646,10 +626,14 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     `                  </td>`,
     `                </tr>`,
     `                <tr>`,
-    `                  <td class="email-body-pad" style="padding:28px 32px 32px 32px;">`,
-    `                    <h1 class="email-heading" style="margin:0 0 16px 0;font-family:${EMAIL_FONT_STACK};font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-0.03em;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${safeHeading}</h1>`,
+    `                  <td class="email-body-pad" align="${textAlign}" style="padding:24px 20px 26px 20px;word-wrap:break-word;text-align:${textAlign};">`,
+    centered && heroImageBlock ? `                    ${heroImageBlock}` : "",
+    centered && badgeHtml
+      ? `                    <div style="margin:0 0 14px 0;">${badgeHtml}</div>`
+      : "",
+    `                    <h1 class="email-heading" style="margin:0 0 16px 0;font-family:${EMAIL_FONT_STACK};font-size:22px;font-weight:600;line-height:1.3;letter-spacing:-0.03em;color:${EMAIL_BRAND_TOKENS.inkPrimary};">${safeHeading}</h1>`,
     `                    ${input.bodyHtml}`,
-    heroImageBlock ? `                    ${heroImageBlock}` : "",
+    !centered && heroImageBlock ? `                    ${heroImageBlock}` : "",
     summaryOrDetailsBlock ? `                    ${summaryOrDetailsBlock}` : "",
     afterDetailsBlock ? `                    ${afterDetailsBlock}` : "",
     ctaBlock ? `                    ${ctaBlock}` : "",
@@ -662,9 +646,9 @@ export function renderBaseEmailLayout(input: BaseEmailLayoutInput): string {
     `            </td>`,
     `          </tr>`,
     `        </table>`,
-    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;margin:0 auto;border-collapse:collapse;">`,
+    `        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;table-layout:fixed;margin:0 auto;border-collapse:collapse;">`,
     `          <tr>`,
-    `            <td style="padding:20px 8px 0 8px;">`,
+    `            <td align="${textAlign}" style="padding:20px 8px 0 8px;text-align:${textAlign};">`,
     `              <p style="margin:0 0 6px 0;font-family:${EMAIL_FONT_STACK};font-size:12px;line-height:1.55;color:${EMAIL_BRAND_TOKENS.inkTertiary};">${safeFooterNote}</p>`,
     `              <p style="margin:0;font-family:${EMAIL_FONT_STACK};font-size:12px;line-height:1.55;color:${EMAIL_BRAND_TOKENS.inkTertiary};">Need help? <a href="mailto:${safeSupportEmail}" style="color:${EMAIL_BRAND_TOKENS.brandPrimary};font-weight:500;text-decoration:underline;">${safeSupportEmail}</a> &middot; &copy; ${currentYear} Riff</p>`,
     `            </td>`,

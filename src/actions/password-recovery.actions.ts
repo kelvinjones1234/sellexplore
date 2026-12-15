@@ -1,103 +1,117 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
 import { invalidateUserAuthCache } from "@/src/lib/auth/cache";
-import { getAppBaseUrl, RATE_LIMITS } from "@/src/lib/auth/config";
+import { RATE_LIMITS } from "@/src/lib/auth/config";
 import { hashPassword } from "@/src/lib/auth/password";
+import {
+  issuePasswordResetEmail,
+  type RequestPasswordResetResult,
+  type ResendPasswordResetLinkResult,
+} from "@/src/lib/auth/password-recovery";
+import {
+  parsePendingPasswordResetCookie,
+  PENDING_PASSWORD_RESET_COOKIE,
+  PENDING_PASSWORD_RESET_COOKIE_MAX_AGE,
+  serializePendingPasswordResetCookie,
+} from "@/src/lib/auth/password-recovery-state";
 import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
-import { generateOpaqueToken, hashOpaqueToken } from "@/src/lib/auth/tokens";
-import {
-  isValidEmail,
-  normalizeEmail,
-  validatePassword,
-} from "@/src/lib/auth/validation";
-import {
-  sendPasswordResetEmail,
-  sendSecurityAlertEmail,
-} from "@/src/lib/email/notifications";
+import { hashOpaqueToken } from "@/src/lib/auth/tokens";
+import { validatePassword } from "@/src/lib/auth/validation";
+import { sendSecurityAlertEmail } from "@/src/lib/email/notifications";
 
-const PASSWORD_RESET_EXPIRY_MINUTES = 30;
-const PASSWORD_RESET_EXPIRY_MS = PASSWORD_RESET_EXPIRY_MINUTES * 60 * 1000;
-const GENERIC_RECOVERY_MESSAGE =
-  "If an account exists for that email, a reset link has been sent.";
+async function setPendingResetCookie(
+  email: string,
+  cooldownSeconds: number,
+): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set({
+    name: PENDING_PASSWORD_RESET_COOKIE,
+    value: serializePendingPasswordResetCookie(email, cooldownSeconds),
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/password-recovery",
+    maxAge: PENDING_PASSWORD_RESET_COOKIE_MAX_AGE,
+  });
+}
 
-// Sends the recovery email. Always returns success to the browser so we don't
-// leak whether an email is registered or throttled.
-export async function requestPasswordRecoveryAction(email: string) {
-  const normalized = normalizeEmail(email);
-  if (!isValidEmail(normalized)) {
-    return { success: false, error: "Enter a valid email address." };
+// Sends the recovery email without leaking whether an account exists while
+// enforcing uniform cooldown and window protections.
+export async function requestPasswordRecoveryAction(
+  email: string,
+): Promise<RequestPasswordResetResult> {
+  const ip = getClientIp(await headers());
+  const result = await issuePasswordResetEmail({
+    email,
+    ip,
+    source: "password_recovery",
+    allowCooldownPassThrough: true,
+  });
+
+  if (!result.ok) {
+    return {
+      success: false,
+      error: result.error,
+      rateLimited: result.rateLimited,
+      retryAfterSeconds: result.retryAfterSeconds,
+    };
+  }
+
+  await setPendingResetCookie(result.email, result.cooldownSeconds);
+  return {
+    success: true,
+    message: result.message,
+    cooldownSeconds: result.cooldownSeconds,
+  };
+}
+
+// Resends a fresh password reset link with 60s cooldown and rate-limit
+// protections, falling back to the pending-reset cookie when email is omitted.
+export async function resendPasswordRecoveryLinkAction(input?: {
+  email?: string;
+}): Promise<ResendPasswordResetLinkResult> {
+  const trimmedInputEmail =
+    typeof input?.email === "string" ? input.email.trim() : "";
+
+  let targetEmail = trimmedInputEmail;
+  if (!targetEmail) {
+    const cookieStore = await cookies();
+    targetEmail =
+      parsePendingPasswordResetCookie(
+        cookieStore.get(PENDING_PASSWORD_RESET_COOKIE)?.value,
+      )?.email ?? "";
+  }
+
+  if (!targetEmail) {
+    return { ok: false, error: "Email address is required." };
   }
 
   const ip = getClientIp(await headers());
-  const ipRate = checkRateLimit(
-    "auth:recovery:ip",
+  const result = await issuePasswordResetEmail({
+    email: targetEmail,
     ip,
-    RATE_LIMITS.recoveryIp.max,
-    RATE_LIMITS.recoveryIp.windowMs,
-  );
-  if (!ipRate.allowed) {
-    return { success: true, message: GENERIC_RECOVERY_MESSAGE };
+    source: "resend_password_recovery",
+    allowCooldownPassThrough: false,
+  });
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error,
+      rateLimited: result.rateLimited,
+      retryAfterSeconds: result.retryAfterSeconds,
+    };
   }
 
-  const emailRate = checkRateLimit(
-    "auth:recovery",
-    normalized,
-    RATE_LIMITS.recoveryEmail.max,
-    RATE_LIMITS.recoveryEmail.windowMs,
-  );
-  if (!emailRate.allowed) {
-    return { success: true, message: GENERIC_RECOVERY_MESSAGE };
-  }
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { email: normalized },
-      select: { id: true, email: true, name: true },
-    });
-
-    if (!user) {
-      return { success: true, message: GENERIC_RECOVERY_MESSAGE };
-    }
-
-    const token = generateOpaqueToken(32);
-    const tokenHash = hashOpaqueToken(token);
-    const expiresAt = new Date(Date.now() + PASSWORD_RESET_EXPIRY_MS);
-
-    await prisma.$transaction([
-      prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
-      prisma.passwordResetToken.create({
-        data: {
-          tokenHash,
-          userId: user.id,
-          expiresAt,
-        },
-      }),
-    ]);
-
-    const resetUrl = `${getAppBaseUrl()}/password-recovery/reset?token=${encodeURIComponent(token)}`;
-
-    const delivery = await sendPasswordResetEmail({
-      to: user.email,
-      toName: user.name,
-      recipientName: user.name,
-      resetUrl,
-      expiresMinutes: PASSWORD_RESET_EXPIRY_MINUTES,
-      actorId: user.id,
-      metadata: { source: "password_recovery" },
-    });
-
-    if (!delivery.ok) {
-      console.error("[password-recovery] email failed:", delivery.error);
-    }
-
-    return { success: true, message: GENERIC_RECOVERY_MESSAGE };
-  } catch (error: unknown) {
-    console.error("requestPasswordRecoveryAction", error);
-    return { success: false, error: errorMessage(error) };
-  }
+  await setPendingResetCookie(result.email, result.cooldownSeconds);
+  return {
+    ok: true,
+    message: result.message,
+    cooldownSeconds: result.cooldownSeconds,
+  };
 }
 
 // Validates the password and verifies the token exists before hashing, then

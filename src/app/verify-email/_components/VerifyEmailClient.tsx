@@ -4,18 +4,19 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import FloatingLabelInput from "@/src/components/floating-label-input";
-import { RiffLogo } from "@/src/components/riff-logo";
+import { AuthInboxShell } from "@/src/components/auth/auth-inbox-shell";
+import { CheckInboxView } from "@/src/components/auth/check-inbox-view";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
   Loader2Icon,
-  MailIcon,
 } from "@/src/components/icons";
 import {
   resendVerificationLinkAction,
   verifyEmailTokenAction,
 } from "@/src/actions/email-verification.actions";
 import { useToast } from "@/src/context/toast-context";
+import { formatCountdown } from "@/src/lib/auth/password-recovery-state";
 import { isValidEmail, normalizeEmail } from "@/src/lib/auth/validation";
 
 interface VerifyEmailClientProps {
@@ -38,28 +39,6 @@ function buildOnboardingDestination(safeCallback?: string): string {
     return safeCallback;
   }
   return `/onboarding?callbackUrl=${encodeURIComponent(safeCallback)}`;
-}
-
-function VerifyShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="surface-canvas font-inter min-h-screen flex flex-col overflow-x-clip">
-      <header className="px-4 sm:px-6 pt-5 sm:pt-7 pb-2 flex items-center justify-center shrink-0">
-        <Link
-          href="/"
-          aria-label="Riff Home"
-          className="min-h-[44px] min-w-[44px] px-2 inline-flex items-center justify-center rounded-full active:scale-[0.96] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-        >
-          <RiffLogo variant="orange" size="lg" priority />
-        </Link>
-      </header>
-
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
-        <div className="w-full max-w-[460px] rounded-[20px] sm:rounded-[28px] bg-[var(--color-pure-white)] p-6 sm:p-8 min-w-0">
-          {children}
-        </div>
-      </main>
-    </div>
-  );
 }
 
 export default function VerifyEmailClient({
@@ -214,7 +193,7 @@ export default function VerifyEmailClient({
 
   if (status === "verifying") {
     return (
-      <VerifyShell>
+      <AuthInboxShell>
         <div
           role="status"
           aria-live="polite"
@@ -236,14 +215,14 @@ export default function VerifyEmailClient({
             </p>
           </div>
         </div>
-      </VerifyShell>
+      </AuthInboxShell>
     );
   }
 
   if (status === "error") {
     const isExpired = errorReason === "EXPIRED";
     return (
-      <VerifyShell>
+      <AuthInboxShell>
         <div className="space-y-5 min-w-0">
           <div className="space-y-3 min-w-0">
             <div className="w-12 h-12 rounded-full bg-[var(--dash-danger-soft)] border border-[#f2c8c8] text-[var(--dash-danger)] flex items-center justify-center">
@@ -266,6 +245,7 @@ export default function VerifyEmailClient({
           {feedbackMessage && (
             <div
               role="status"
+              aria-live="polite"
               className="rounded-[12px] bg-[var(--dash-success-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-success)]"
             >
               <CheckCircle2Icon
@@ -309,7 +289,7 @@ export default function VerifyEmailClient({
             <button
               type="submit"
               disabled={isResending || cooldown > 0}
-              className="btn-brand-pill w-full min-h-[48px] px-5 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+              className="btn-brand-pill w-full min-h-[48px] px-5 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:enabled:scale-[0.96] motion-reduce:active:scale-100 transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
             >
               {isResending ? (
                 <>
@@ -322,7 +302,9 @@ export default function VerifyEmailClient({
               ) : cooldown > 0 ? (
                 <span>
                   Send a new link in{" "}
-                  <span className="tabular-nums">{cooldown}s</span>
+                  <span className="tabular-nums">
+                    {formatCountdown(cooldown)}
+                  </span>
                 </span>
               ) : (
                 <span>Send a new link</span>
@@ -339,141 +321,59 @@ export default function VerifyEmailClient({
             </Link>
           </div>
         </div>
-      </VerifyShell>
+      </AuthInboxShell>
     );
   }
 
   return (
-    <VerifyShell>
-      <div className="space-y-5 min-w-0">
-        <div className="space-y-3 min-w-0">
-          <div className="space-y-2 min-w-0">
-            <h1 className="type-heading-lg text-[var(--color-hero-dark-orange)]">
-              Check your inbox
-            </h1>
-
-            {initialEmail ? (
-              <p className="type-body text-[var(--color-slate-ink)]">
-                A verification link has been sent to{" "} <br/>
-                <span className="font-semibold text-[var(--color-ink-black)] break-all">
-                  {initialEmail}
-                </span>
-                . Go to your inbox and click the link to continue.
-              </p>
-            ) : (
-              <p className="type-body text-[var(--color-slate-ink)]">
-                Enter your email below to receive a verification link and
-                continue setting up your store.
-              </p>
-            )}
-
-            <p className="type-body-sm text-[var(--color-muted-gray)] text-pretty">
-              If it doesn&apos;t arrive within a minute, check your Spam or
-              Promotions folder.
-            </p>
-          </div>
-        </div>
-
-        {sendFailedNotice && (
-          <div
-            role="alert"
-            className="rounded-[12px] bg-[var(--dash-danger-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
-          >
-            <AlertCircleIcon
-              className="w-4 h-4 shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
-            <span className="min-w-0 leading-[1.4]">
-              We couldn&apos;t deliver the first email automatically. Use the
-              button below to request a new verification link.
+    <CheckInboxView
+      heading="Check your inbox"
+      description={
+        initialEmail ? (
+          <>
+            A verification link has been sent to <br />
+            <span className="font-semibold text-[var(--color-ink-black)] break-all">
+              {initialEmail}
             </span>
-          </div>
-        )}
-
-        {feedbackMessage && (
-          <div
-            role="status"
-            className="rounded-[12px] bg-[var(--dash-success-soft)] border border-[#c3dfd2] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-success)]"
-          >
-            <CheckCircle2Icon
-              className="w-4 h-4 shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
-            <span className="min-w-0 leading-[1.4]">{feedbackMessage}</span>
-          </div>
-        )}
-
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-[12px] bg-[var(--dash-danger-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] text-[var(--dash-danger)]"
-          >
-            <AlertCircleIcon
-              className="w-4 h-4 shrink-0 mt-0.5"
-              strokeWidth={1.75}
-            />
-            <span className="min-w-0 leading-[1.4]">{errorMessage}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleResend} noValidate className="space-y-3">
-          {needsManualEmailInput && (
-            <FloatingLabelInput
-              type="email"
-              name="email"
-              autoComplete="email"
-              required
-              disabled={isResending}
-              value={emailInput}
-              onChange={(e) => {
-                setEmailInput(e.target.value);
-                setEmailError(undefined);
-              }}
-              placeholder="Email Address"
-              error={emailError}
-              className="!text-[16px] sm:!text-sm"
-            />
-          )}
-
-          <button
-            type="submit"
-            disabled={isResending || cooldown > 0}
-            className="btn-brand-pill w-full min-h-[48px] px-5 type-body font-medium hover:bg-[var(--color-brand-hover)] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-          >
-            {isResending ? (
-              <>
-                <Loader2Icon
-                  className="w-4 h-4 animate-spin motion-reduce:animate-none"
-                  strokeWidth={1.75}
-                />
-                <span>Sending link...</span>
-              </>
-            ) : cooldown > 0 ? (
-              <span>
-                Resend verification link in{" "}
-                <span className="tabular-nums">{cooldown}s</span>
-              </span>
-            ) : (
-              <span>Resend verification link</span>
-            )}
-          </button>
-        </form>
-
-        <div className="pt-2 border-t border-[var(--color-faint-border)] flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <Link
-            href="/signup"
-            className="min-h-[44px] px-2 inline-flex items-center text-[13px] font-medium text-[var(--color-slate-ink)] hover:text-[var(--color-brand-primary)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded-full"
-          >
-            Wrong email? Sign up again
-          </Link>
-          <Link
-            href="/signin"
-            className="min-h-[44px] px-2 inline-flex items-center text-[13px] font-medium text-[var(--color-muted-gray)] hover:text-[var(--color-slate-ink)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] rounded-full"
-          >
-            Back to sign in
-          </Link>
-        </div>
-      </div>
-    </VerifyShell>
+            . Go to your inbox and click the link to continue.
+          </>
+        ) : (
+          "Enter your email below to receive a verification link and continue setting up your store."
+        )
+      }
+      helperText="If it doesn't arrive within a minute, check your Spam or Promotions folder."
+      sendFailedNotice={
+        sendFailedNotice
+          ? "We couldn't deliver the first email automatically. Use the button below to request a new verification link."
+          : null
+      }
+      feedbackMessage={feedbackMessage}
+      errorMessage={errorMessage}
+      showEmailInput={needsManualEmailInput}
+      emailInput={emailInput}
+      onEmailChange={(value) => {
+        setEmailInput(value);
+        setEmailError(undefined);
+      }}
+      emailError={emailError}
+      isResending={isResending}
+      cooldown={cooldown}
+      onSubmit={handleResend}
+      sendingLabel="Sending link..."
+      resendLabel="Resend verification link"
+      resendCooldownPrefix="Resend verification link in"
+      secondaryActions={[
+        {
+          href: "/signup",
+          label: "Wrong email? Sign up again",
+          emphasis: "primary",
+        },
+        {
+          href: "/signin",
+          label: "Back to sign in",
+          emphasis: "muted",
+        },
+      ]}
+    />
   );
 }

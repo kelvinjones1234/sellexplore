@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -22,9 +22,11 @@ function RecoveryRequestForm() {
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
 
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) {
@@ -34,6 +36,8 @@ function RecoveryRequestForm() {
       return;
     }
 
+    let didNavigate = false;
+    isSubmittingRef.current = true;
     setFieldError(undefined);
     setFormError(undefined);
     setIsLoading(true);
@@ -41,13 +45,10 @@ function RecoveryRequestForm() {
     try {
       const result = await requestPasswordRecoveryAction(normalized);
       if (result.success) {
-        showToast(
-          "Check your inbox",
-          "If an account exists, we've sent a password reset link.",
-          "success",
+        didNavigate = true;
+        router.push(
+          `/password-recovery/sent?email=${encodeURIComponent(normalized)}`,
         );
-        setEmail("");
-        router.push("/signin");
       } else {
         const msg = result.error || "Something went wrong.";
         setFormError(msg);
@@ -58,7 +59,10 @@ function RecoveryRequestForm() {
       setFormError(msg);
       showToast("Error", msg, "error");
     } finally {
-      setIsLoading(false);
+      if (!didNavigate) {
+        isSubmittingRef.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -101,18 +105,19 @@ function RecoveryRequestForm() {
           }}
           placeholder="Email Address"
           error={fieldError}
+          className="!text-[16px] sm:!text-sm"
         />
 
         <div className="pt-2">
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:scale-[0.96] transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            className="w-full h-12 rounded-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-hover)] text-white shadow-[var(--shadow-brand-glow)] text-[14px] font-medium tracking-[-0.015em] inline-flex items-center justify-center gap-2 active:enabled:scale-[0.96] motion-reduce:active:scale-100 transition-[transform,background-color] duration-150 disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
           >
             {isLoading ? (
               <>
                 <Loader2Icon
-                  className="w-4 h-4 animate-spin"
+                  className="w-4 h-4 animate-spin motion-reduce:animate-none"
                   strokeWidth={1.75}
                 />
                 <span>Sending reset link...</span>

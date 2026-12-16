@@ -1,6 +1,83 @@
-import { BoundingBox, SnapLine } from "@/src/builder/store/use-builder-store";
+import type { BoundingBox, SnapLine } from "@/src/builder/store/use-builder-store";
+import type {
+  AutofitRect,
+  ResizeActiveEdges,
+} from "@/src/storefront-core/text-box-autofit";
 
 const SNAP_THRESHOLD = 6;
+
+export interface SnapResizeRectParams {
+  startRect: AutofitRect;
+  candidateRect: AutofitRect;
+  activeEdges: ResizeActiveEdges;
+  gridSize: number;
+  maxWidth?: number;
+  maxHeight?: number;
+}
+
+export interface SnapResizeRectResult {
+  rect: AutofitRect;
+  snapped: boolean;
+}
+
+/**
+ * Snaps a candidate resize rectangle to the configured grid step while keeping
+ * opposite edges anchored (`right` when dragging `left`, `bottom` when dragging `top`).
+ */
+export function snapResizeRect({
+  startRect,
+  candidateRect,
+  activeEdges,
+  gridSize,
+  maxWidth,
+  maxHeight,
+}: SnapResizeRectParams): SnapResizeRectResult {
+  const rightAnchor = startRect.x + startRect.width;
+  const bottomAnchor = startRect.y + startRect.height;
+
+  let width = candidateRect.width;
+  let height = candidateRect.height;
+  let x = candidateRect.x;
+  let y = candidateRect.y;
+  let snappedX = false;
+  let snappedY = false;
+
+  const capMaxWidth = (w: number) =>
+    maxWidth != null && Number.isFinite(maxWidth) ? Math.min(maxWidth, w) : w;
+  const capMaxHeight = (h: number) =>
+    maxHeight != null && Number.isFinite(maxHeight) ? Math.min(maxHeight, h) : h;
+
+  if (gridSize <= 1) {
+    if (activeEdges.left || activeEdges.right) {
+      width = capMaxWidth(width);
+      x = activeEdges.left ? rightAnchor - width : startRect.x;
+    }
+    if (activeEdges.top || activeEdges.bottom) {
+      height = capMaxHeight(height);
+      y = activeEdges.top ? bottomAnchor - height : startRect.y;
+    }
+    return { rect: { x, y, width, height }, snapped: false };
+  }
+
+  if (activeEdges.left || activeEdges.right) {
+    const rawSnappedWidth = Math.round(candidateRect.width / gridSize) * gridSize;
+    width = capMaxWidth(rawSnappedWidth);
+    x = activeEdges.left ? rightAnchor - width : startRect.x;
+    snappedX = Math.abs(width - candidateRect.width) < 1;
+  }
+
+  if (activeEdges.top || activeEdges.bottom) {
+    const rawSnappedHeight = Math.round(candidateRect.height / gridSize) * gridSize;
+    height = capMaxHeight(rawSnappedHeight);
+    y = activeEdges.top ? bottomAnchor - height : startRect.y;
+    snappedY = Math.abs(height - candidateRect.height) < 1;
+  }
+
+  return {
+    rect: { x, y, width, height },
+    snapped: snappedX || snappedY,
+  };
+}
 
 export interface SnappingOptions {
   canvasWidth?: number;

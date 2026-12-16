@@ -6,7 +6,12 @@ import {
   useBuilderStore,
   type BoundingBox,
 } from "@/src/builder/store/use-builder-store";
-import { calculateSnapping } from "./utils/snapping";
+import {
+  clampResizedRectToMinSize,
+  type AutofitRect,
+  type ResizeActiveEdges,
+} from "@/src/storefront-core/text-box-autofit";
+import { calculateSnapping, snapResizeRect } from "./utils/snapping";
 import {
   CONTENT_FRAME_WIDTH,
   MOBILE_DESIGN_WIDTH,
@@ -88,6 +93,10 @@ function computeCornerResize(
   bounds: ResizeBounds,
   snapIncrement: number,
   cornerMode: "scale" | "resize",
+  measureMinSize?: (candidateWidth: number) => {
+    minWidth: number;
+    minHeight: number;
+  },
 ) {
   const isRightSide = handle === "ne" || handle === "se";
   const isBottomSide = handle === "se" || handle === "sw";
@@ -134,21 +143,53 @@ function computeCornerResize(
   let newWidth = origin.width * ratio;
   let newHeight = origin.height * ratio;
   const snappedWidth = snapValue(newWidth, snapIncrement);
-  const snapped = Math.abs(snappedWidth - newWidth) < 0.5;
+  let snapped = Math.abs(snappedWidth - newWidth) < 0.5;
   if (snapped) {
     newWidth = snappedWidth;
     newHeight = (snappedWidth / origin.width) * origin.height;
   }
+  const activeEdges: ResizeActiveEdges = {
+    top: !isBottomSide,
+    bottom: isBottomSide,
+    left: !isRightSide,
+    right: isRightSide,
+  };
+  const startRect: AutofitRect = {
+    x: origin.offsetX,
+    y: origin.offsetY,
+    width: origin.width,
+    height: origin.height,
+  };
+  const candidateRect: AutofitRect = {
+    x: isRightSide ? origin.offsetX : origin.offsetX - (newWidth - origin.width),
+    y: isBottomSide ? origin.offsetY : origin.offsetY - (newHeight - origin.height),
+    width: newWidth,
+    height: newHeight,
+  };
+  const measured = measureMinSize?.(newWidth);
+  const effectiveMinW = Math.max(bounds.minWidth, measured?.minWidth ?? 0);
+  const effectiveMinH = Math.max(24, measured?.minHeight ?? 0);
+  const clamped = clampResizedRectToMinSize(
+    startRect,
+    candidateRect,
+    activeEdges,
+    effectiveMinW,
+    effectiveMinH,
+  );
+  if (
+    Math.abs(clamped.width - newWidth) > 0.01 ||
+    Math.abs(clamped.height - newHeight) > 0.01
+  ) {
+    snapped = false;
+  }
+  newWidth = clamped.width;
+  newHeight = clamped.height;
   const offsetX = origin.centerMode
     ? origin.offsetX - (newWidth - origin.width) / 2
-    : isRightSide
-      ? origin.offsetX
-      : origin.offsetX - (newWidth - origin.width);
+    : clamped.x;
   const offsetY = origin.centerMode
     ? origin.offsetY - (newHeight - origin.height) / 2
-    : isBottomSide
-      ? origin.offsetY
-      : origin.offsetY - (newHeight - origin.height);
+    : clamped.y;
   return {
     fontScale: origin.fontScale,
     width: newWidth,
@@ -157,65 +198,6 @@ function computeCornerResize(
     offsetY,
     snapped,
   };
-}
-
-function computeEdgeResize(
-  handle: HandleKey,
-  dx: number,
-  dy: number,
-  origin: DragOrigin,
-  current: { width?: number; height?: number },
-  bounds: Pick<ResizeBounds, "minWidth" | "maxWidth">,
-  snapIncrement: number,
-) {
-  let width = current.width;
-  let height = current.height;
-  let offsetX = origin.offsetX;
-  let offsetY = origin.offsetY;
-  let snapped = false;
-
-  const resizedX = handle.includes("e") || handle.includes("w");
-  const resizedY = handle.includes("n") || handle.includes("s");
-
-  if (resizedX) {
-    const rawWidth = handle.includes("e") ? origin.width + dx : origin.width - dx;
-    const clampedRaw = Math.max(
-      bounds.minWidth,
-      Math.min(bounds.maxWidth, rawWidth),
-    );
-    const snappedWidth = snapValue(clampedRaw, snapIncrement);
-    const finalWidth = Math.max(
-      bounds.minWidth,
-      Math.min(bounds.maxWidth, snappedWidth),
-    );
-    snapped = Math.abs(snappedWidth - clampedRaw) < 1;
-    width = finalWidth;
-    if (origin.centerMode) {
-      offsetX = origin.offsetX - (finalWidth - origin.width) / 2;
-    } else if (handle.includes("w")) {
-      offsetX = origin.offsetX - (finalWidth - origin.width);
-    }
-  }
-
-  if (resizedY) {
-    const rawHeight = handle.includes("s")
-      ? origin.height + dy
-      : origin.height - dy;
-    const clampedRaw = Math.max(24, rawHeight);
-    const snappedHeight = snapValue(clampedRaw, snapIncrement);
-    const finalHeight = Math.max(24, snappedHeight);
-    if (!resizedX) {
-      snapped = Math.abs(snappedHeight - clampedRaw) < 1;
-    }
-    height = finalHeight;
-    if (origin.centerMode) {
-      offsetY = origin.offsetY - (finalHeight - origin.height) / 2;
-    } else if (handle.includes("n")) {
-      offsetY = origin.offsetY - (finalHeight - origin.height);
-    }
-  }
-
-  return { width, height, offsetX, offsetY, snapped };
 }
 
 // ============================================================================
@@ -237,7 +219,16 @@ export interface CanvasNodeProps {
   maxFontScale?: number;
   selectionPaddingX?: number;
   selectionPaddingY?: number;
-  cornerMode?: "scale" | "resize";
+  cornerMode?: "scale" | "resize" | "free";
+  measureMinSize?: (candidateWidth: number) => {
+    minWidth: number;
+    minHeight: number;
+  };
+  onResizeFrame?: (size: {
+    width: number | undefined;
+    height: number | undefined;
+    fontScale: number;
+  }) => void;
   onClick?: (e: React.MouseEvent) => void;
   onDoubleClick?: (e: React.MouseEvent) => void;
   className?: string;
@@ -246,6 +237,8 @@ export interface CanvasNodeProps {
     fontScale: number;
     isBusy: boolean;
     isSelected: boolean;
+    width: number | undefined;
+    height: number | undefined;
   }) => React.ReactNode;
 }
 
@@ -266,6 +259,8 @@ export function CanvasNode({
   selectionPaddingX = 0,
   selectionPaddingY = 0,
   cornerMode = "scale",
+  measureMinSize,
+  onResizeFrame,
   onClick,
   onDoubleClick,
   className = "",
@@ -359,6 +354,7 @@ export function CanvasNode({
   const latestPosRef = useRef({ x: offsetX, y: offsetY });
   const latestSizeRef = useRef({ width, height, fontScale });
   const baseCoords = useRef({ x: 0, y: 0 });
+  const minWidthForFixedHeightRef = useRef<number | null>(null);
 
   const isInteracting = activeHandle !== null || isMoving;
   const [syncedStore, setSyncedStore] = useState({
@@ -616,6 +612,7 @@ export function CanvasNode({
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       } catch {}
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      minWidthForFixedHeightRef.current = null;
       setMeasuredWidth(elementRef.current.offsetWidth);
       dragOrigin.current = {
         x: e.clientX,
@@ -768,7 +765,11 @@ export function CanvasNode({
 
       const activeIncrement = e.altKey ? 1 : effectiveSnapIncrement;
 
-      if (isCorner(activeHandle) && !(e.shiftKey || origin.freeMode)) {
+      if (
+        cornerMode !== "free" &&
+        isCorner(activeHandle) &&
+        !(e.shiftKey || origin.freeMode)
+      ) {
         const result = computeCornerResize(
           activeHandle,
           dx,
@@ -776,6 +777,7 @@ export function CanvasNode({
           bounds,
           activeIncrement,
           cornerMode,
+          measureMinSize,
         );
         setFontScale(result.fontScale);
         setWidth(result.width);
@@ -789,39 +791,170 @@ export function CanvasNode({
           height: result.height,
           fontScale: result.fontScale,
         };
-      } else {
-        const result = computeEdgeResize(
-          activeHandle,
-          dx,
-          dy,
-          effectiveOrigin,
-          {
-            width: preDragSnapshot.current.width,
-            height: preDragSnapshot.current.height,
-          },
-          bounds,
-          activeIncrement,
-        );
-        setWidth(result.width);
-        setHeight(result.height);
-        setOffsetX(result.offsetX);
-        setOffsetY(result.offsetY);
-        setSnapped(result.snapped);
-        latestPosRef.current = { x: result.offsetX, y: result.offsetY };
-        // Save for the drop
-        latestSizeRef.current = {
+        onResizeFrame?.({
           width: result.width,
           height: result.height,
+          fontScale: result.fontScale,
+        });
+      } else {
+        const startRect: AutofitRect = {
+          x: effectiveOrigin.offsetX,
+          y: effectiveOrigin.offsetY,
+          width: effectiveOrigin.width,
+          height: effectiveOrigin.height,
+        };
+        const activeEdges: ResizeActiveEdges = {
+          top: activeHandle.includes("n"),
+          right: activeHandle.includes("e"),
+          bottom: activeHandle.includes("s"),
+          left: activeHandle.includes("w"),
+        };
+        const resizedX = Boolean(activeEdges.left || activeEdges.right);
+        const resizedY = Boolean(activeEdges.top || activeEdges.bottom);
+
+        const rawWidth = activeEdges.right
+          ? startRect.width + dx
+          : activeEdges.left
+            ? startRect.width - dx
+            : startRect.width;
+        const rawHeight = activeEdges.bottom
+          ? startRect.height + dy
+          : activeEdges.top
+            ? startRect.height - dy
+            : startRect.height;
+
+        const cappedRawWidth = resizedX
+          ? Math.min(bounds.maxWidth, Math.max(0, rawWidth))
+          : startRect.width;
+        const cappedRawHeight = resizedY
+          ? Math.max(0, rawHeight)
+          : startRect.height;
+
+        const rawCandidate: AutofitRect = {
+          x: activeEdges.left
+            ? startRect.x + (startRect.width - cappedRawWidth)
+            : startRect.x,
+          y: activeEdges.top
+            ? startRect.y + (startRect.height - cappedRawHeight)
+            : startRect.y,
+          width: cappedRawWidth,
+          height: cappedRawHeight,
+        };
+
+        const snapResult = snapResizeRect({
+          startRect,
+          candidateRect: rawCandidate,
+          activeEdges,
+          gridSize: activeIncrement,
+          maxWidth: bounds.maxWidth,
+        });
+        const snappedCandidate = snapResult.rect;
+
+        let effectiveMinWidth = bounds.minWidth;
+        let effectiveMinHeight = 24;
+
+        if (measureMinSize) {
+          const probeWidth = resizedX
+            ? Math.max(bounds.minWidth, snappedCandidate.width)
+            : Math.max(1, startRect.width);
+          const measured = measureMinSize(probeWidth);
+          effectiveMinWidth = Math.min(
+            bounds.maxWidth,
+            Math.max(bounds.minWidth, measured.minWidth),
+          );
+          effectiveMinHeight =
+            measured.minHeight > 0 ? measured.minHeight : 24;
+
+          const fixedHeight = preDragSnapshot.current.height;
+          if (
+            resizedX &&
+            !resizedY &&
+            fixedHeight != null &&
+            measured.minHeight > fixedHeight
+          ) {
+            if (minWidthForFixedHeightRef.current === null) {
+              let lo = effectiveMinWidth;
+              let hi = Math.max(effectiveMinWidth, startRect.width);
+              let best = hi;
+              for (let i = 0; i < 8; i += 1) {
+                const mid = (lo + hi) / 2;
+                if (measureMinSize(mid).minHeight <= fixedHeight) {
+                  best = mid;
+                  hi = mid;
+                } else {
+                  lo = mid;
+                }
+              }
+              minWidthForFixedHeightRef.current = Math.ceil(best);
+            }
+            effectiveMinWidth = Math.min(
+              bounds.maxWidth,
+              Math.max(effectiveMinWidth, minWidthForFixedHeightRef.current),
+            );
+          }
+
+          if (resizedX && snappedCandidate.width < effectiveMinWidth) {
+            const remeasured = measureMinSize(effectiveMinWidth);
+            effectiveMinHeight =
+              remeasured.minHeight > 0 ? remeasured.minHeight : 24;
+          }
+        }
+
+        const clamped = clampResizedRectToMinSize(
+          startRect,
+          snappedCandidate,
+          activeEdges,
+          resizedX ? effectiveMinWidth : 0,
+          resizedY ? effectiveMinHeight : 0,
+        );
+
+        const didSnap =
+          snapResult.snapped &&
+          (!resizedX || Math.abs(clamped.width - snappedCandidate.width) < 0.01) &&
+          (!resizedY || Math.abs(clamped.height - snappedCandidate.height) < 0.01);
+
+        const finalOffsetX = effectiveOrigin.centerMode
+          ? effectiveOrigin.offsetX - (clamped.width - startRect.width) / 2
+          : clamped.x;
+        const finalOffsetY = effectiveOrigin.centerMode
+          ? effectiveOrigin.offsetY - (clamped.height - startRect.height) / 2
+          : clamped.y;
+
+        const finalWidth = resizedX
+          ? clamped.width
+          : preDragSnapshot.current.width;
+        const finalHeight = resizedY
+          ? clamped.height
+          : preDragSnapshot.current.height;
+
+        setWidth(finalWidth);
+        setHeight(finalHeight);
+        setOffsetX(finalOffsetX);
+        setOffsetY(finalOffsetY);
+        setSnapped(didSnap);
+        latestPosRef.current = { x: finalOffsetX, y: finalOffsetY };
+        latestSizeRef.current = {
+          width: finalWidth,
+          height: finalHeight,
           fontScale: origin.fontScale,
         };
+        onResizeFrame?.({
+          width: finalWidth,
+          height: finalHeight,
+          fontScale: origin.fontScale,
+        });
       }
     };
 
+    let latestMoveEvent: PointerEvent | null = null;
     const handlePointerMove = (e: PointerEvent) => {
+      latestMoveEvent = e;
       if (rafRef.current !== null) return;
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;
-        applyMove(e);
+        const nextEvent = latestMoveEvent;
+        latestMoveEvent = null;
+        if (nextEvent) applyMove(nextEvent);
       });
     };
 
@@ -888,6 +1021,11 @@ export function CanvasNode({
       setFontScale(preDragSnapshot.current.fontScale);
       setOffsetX(preDragSnapshot.current.offsetX);
       setOffsetY(preDragSnapshot.current.offsetY);
+      onResizeFrame?.({
+        width: preDragSnapshot.current.width,
+        height: preDragSnapshot.current.height,
+        fontScale: preDragSnapshot.current.fontScale,
+      });
       didDragMoveRef.current = false;
       setActiveHandle(null);
       setIsPendingMove(false);
@@ -939,6 +1077,8 @@ export function CanvasNode({
     updatePosition,
     updateSize,
     updateGeometry,
+    measureMinSize,
+    onResizeFrame,
   ]);
   const isBusy = activeHandle !== null || isMoving;
   const isFullWidth = style?.width === "100%";
@@ -1008,7 +1148,7 @@ export function CanvasNode({
       className={`group outline-none ${isBusy ? "" : "transition-[width,height,min-height,transform,box-shadow] duration-150 ease-out"} ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
     >
       {/* Dynamic Injection of the Child Component (The Picture) */}
-      {children({ fontScale, isBusy, isSelected })}
+      {children({ fontScale, isBusy, isSelected, width, height })}
 
       {/* Editor UI: Zoom-Invariant Bounding Box */}
       {showHighlight && (

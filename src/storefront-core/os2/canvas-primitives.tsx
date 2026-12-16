@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useRef } from "react";
 import Link from "next/link";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { DecoupledNode } from "@/src/storefront-core/decoupled-node";
@@ -18,6 +18,7 @@ import {
   useResolvedContent,
   useScaledTextStyle,
 } from "@/src/storefront-core/use-scaled-text-style";
+import { useTextBoxAutofit } from "@/src/storefront-core/use-text-box-autofit";
 import type { OS2CanvasLayoutOverlay } from "@/src/templates/os2.types";
 import { useOS2Editor } from "./editor-context";
 
@@ -67,6 +68,26 @@ function LiveCanvasText({
   const resolvedText = resolveTextStyles(layout, id, undefined, defaults);
   const resolvedSpatial = resolveSpatialStyles(layout, id);
 
+  const isMobile = useMediaQuery("(max-width: 767.98px)");
+  const bp = isMobile ? "mobile" : "desktop";
+  const bpSize = layout?.sizes?.[id]?.[bp];
+  const bpFontSize = layout?.fontSize?.[id]?.[bp];
+  const bpLineHeight = layout?.lineHeight?.[id]?.[bp];
+  const hasExplicitHeight =
+    spatialMode !== "vertical" &&
+    Boolean(
+      bpSize?.height ??
+        layout?.sizes?.[id]?.desktop?.height ??
+        style?.height,
+    );
+  const hasExplicitWidth =
+    spatialMode !== "vertical" &&
+    Boolean(
+      bpSize?.width ??
+        layout?.sizes?.[id]?.desktop?.width ??
+        (style?.width && style.width !== "100%"),
+    );
+
   const combinedStyle: React.CSSProperties = {
     ...style,
     ...resolvedText,
@@ -87,6 +108,31 @@ function LiveCanvasText({
     id,
     combinedStyle,
   );
+
+  const boxRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLSpanElement | null>(null);
+
+  const mergedBoxRef = useCallback(
+    (el: HTMLElement | null) => {
+      boxRef.current = el;
+      ref(el);
+    },
+    [ref],
+  );
+
+  useTextBoxAutofit({
+    boxRef,
+    contentRef,
+    constrainHeight: hasExplicitHeight,
+    constrainWidth: hasExplicitWidth,
+    text: resolved,
+    fontFamily: scaledStyle.fontFamily,
+    fontWeight: scaledStyle.fontWeight,
+    fontStyle: scaledStyle.fontStyle,
+    letterSpacing: scaledStyle.letterSpacing,
+    textTransform: scaledStyle.textTransform,
+    triggerKey: `${bp}:${bpFontSize ?? ""}:${bpLineHeight ?? ""}:${bpSize?.width ?? ""}:${bpSize?.height ?? ""}:${bpSize?.fontScale ?? ""}:${scaledStyle.fontSize ?? ""}:${scaledStyle.lineHeight ?? ""}:${scaledStyle.width ?? ""}:${scaledStyle.height ?? ""}`,
+  });
 
   return (
     <DecoupledNode
@@ -113,7 +159,7 @@ function LiveCanvasText({
     >
       <Tag
         data-layout-node={id}
-        ref={ref}
+        ref={mergedBoxRef}
         className={className}
         style={{
           ...scaledStyle,
@@ -121,11 +167,35 @@ function LiveCanvasText({
           top: 0,
           left: 0,
           width: scaledStyle.width ?? (display === "block" ? "100%" : "max-content"),
-          minHeight: scaledStyle.height,
+          ...(hasExplicitHeight
+            ? {
+                height: scaledStyle.height,
+                overflow: "hidden",
+                boxSizing: "border-box",
+              }
+            : {
+                minHeight: scaledStyle.height,
+                ...(hasExplicitWidth
+                  ? { overflow: "hidden", boxSizing: "border-box" }
+                  : {}),
+              }),
           margin: 0,
         }}
       >
-        {resolved}
+        <span
+          ref={contentRef}
+          style={{
+            display: "block",
+            width: "100%",
+            overflowWrap: "break-word",
+            wordBreak: "break-word",
+            whiteSpace:
+              style?.whiteSpace ??
+              (/\bwhitespace-nowrap\b/.test(className) ? undefined : "pre-wrap"),
+          }}
+        >
+          {resolved}
+        </span>
       </Tag>
     </DecoupledNode>
   );

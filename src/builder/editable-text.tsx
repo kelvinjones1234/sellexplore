@@ -6,6 +6,7 @@ import {
   deriveStyleFormats,
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/node-runtime-registry";
+import { useTextBoxAutofit } from "@/src/storefront-core/use-text-box-autofit";
 import { CanvasNode, CanvasNodeProps } from "./canvas-node";
 import {
   useCallback,
@@ -56,6 +57,31 @@ export function insertPlainTextOnPaste(
   range.collapse(true);
   selection.removeAllRanges();
   selection.addRange(range);
+}
+
+function parseAuthoredLineHeight(
+  raw: number | string | undefined,
+  fontSizePx: number | null,
+  fallback: number | "normal" | null,
+): number | "normal" | null {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return fallback;
+    if (trimmed === "normal") return "normal";
+    if (trimmed.endsWith("px")) {
+      const px = Number.parseFloat(trimmed);
+      if (Number.isFinite(px) && px > 0 && fontSizePx != null && fontSizePx > 0) {
+        return px / fontSizePx;
+      }
+      return fallback;
+    }
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return fallback;
 }
 
 export interface EditableTextProps extends Omit<
@@ -149,6 +175,23 @@ export default function EditableText({
     return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing;
   });
 
+  const storeWidth = useBuilderStore(
+    (state) =>
+      state.sizes[id]?.[state.activeBreakpoint]?.width ??
+      state.sizes[id]?.desktop?.width,
+  );
+  const storeHeight = useBuilderStore(
+    (state) =>
+      state.sizes[id]?.[state.activeBreakpoint]?.height ??
+      state.sizes[id]?.desktop?.height,
+  );
+  const storeFontScale = useBuilderStore(
+    (state) =>
+      state.sizes[id]?.[state.activeBreakpoint]?.fontScale ??
+      state.sizes[id]?.desktop?.fontScale ??
+      1,
+  );
+
   const setSelectedBlockId = useBuilderStore(
     (state) => state.setSelectedBlockId,
   );
@@ -159,20 +202,93 @@ export default function EditableText({
   const isEditingThis = isSelected && isEditingText;
 
   const [baseFontSize, setBaseFontSize] = useState<number | null>(null);
+  const [baseLineHeight, setBaseLineHeight] = useState<number | "normal" | null>(
+    null,
+  );
+  const boxRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLElement>(null);
   const visibleRef = useRef<HTMLElement>(null);
+  const liveSizeRef = useRef<{
+    width: number | undefined;
+    height: number | undefined;
+    fontScale: number;
+  }>({
+    width: storeWidth,
+    height: storeHeight,
+    fontScale: storeFontScale,
+  });
+
+  useLayoutEffect(() => {
+    liveSizeRef.current = {
+      width: storeWidth,
+      height: storeHeight,
+      fontScale: storeFontScale,
+    };
+  }, [storeWidth, storeHeight, storeFontScale]);
+
+  const authoredFontSizePx =
+    activeCustomFontSize ??
+    (baseFontSize != null ? baseFontSize * storeFontScale : null);
+  const authoredLineHeight = parseAuthoredLineHeight(
+    activeLineHeight,
+    authoredFontSizePx,
+    baseLineHeight,
+  );
+
+  const restoreInlineFontSize = activeCustomFontSize
+    ? `${activeCustomFontSize}px`
+    : storeFontScale !== 1 && baseFontSize != null
+      ? `${baseFontSize * storeFontScale}px`
+      : style?.fontSize != null
+        ? String(style.fontSize)
+        : "";
+  const restoreInlineLineHeight =
+    activeLineHeight != null ? String(activeLineHeight) : "";
+
+  const getLiveConstraints = useCallback(
+    () => ({
+      constrainHeight: liveSizeRef.current.height != null,
+      constrainWidth: liveSizeRef.current.width != null,
+    }),
+    [],
+  );
+
+  const { scheduleFit, measureMinSize } = useTextBoxAutofit({
+    boxRef,
+    contentRef: visibleRef,
+    constrainHeight: storeHeight != null,
+    constrainWidth: storeWidth != null,
+    getLiveConstraints,
+    authoredFontSizePx,
+    authoredLineHeight,
+    text: textValue,
+    fontFamily: activeFontFamily || style?.fontFamily || defaultFont,
+    fontWeight: Array.isArray(activeFormats)
+      ? activeFormats.includes("bold")
+        ? "bold"
+        : "normal"
+      : style?.fontWeight,
+    fontStyle: Array.isArray(activeFormats)
+      ? activeFormats.includes("italic")
+        ? "italic"
+        : "normal"
+      : style?.fontStyle,
+    letterSpacing: activeLetterSpacing,
+    textTransform: activeTextTransform as React.CSSProperties["textTransform"],
+    triggerKey: `${activeBreakpoint}:${storeWidth ?? ""}:${storeHeight ?? ""}:${storeFontScale}`,
+    restoreInlineFontSize,
+    restoreInlineLineHeight,
+  });
 
   useLayoutEffect(() => {
     const el = visibleRef.current;
     const cs = el ? getComputedStyle(el) : null;
-    const computedSize = cs ? parseFloat(cs.fontSize) : baseFontSize ?? 16;
-    const rawLineHeight = cs ? parseFloat(cs.lineHeight) : NaN;
-    const computedLineHeight =
-      activeLineHeight != null
-        ? Number(activeLineHeight)
-        : Number.isFinite(rawLineHeight) && computedSize > 0
-          ? Math.round((rawLineHeight / computedSize) * 100) / 100
-          : 1.3;
+    const reportedFontSize =
+      authoredFontSizePx ?? (baseFontSize != null ? baseFontSize : 16);
+    const reportedLineHeight =
+      typeof authoredLineHeight === "number" && Number.isFinite(authoredLineHeight)
+        ? Math.round(authoredLineHeight * 100) / 100
+        : 1.3;
     const rawLetterSpacing = cs ? parseFloat(cs.letterSpacing) : NaN;
     const computedLetterSpacing =
       activeLetterSpacing != null
@@ -204,9 +320,9 @@ export default function EditableText({
       defaultText,
       formats: effectiveFormats,
       fontSize: Math.round(
-        activeCustomFontSize ?? (Number.isFinite(computedSize) ? computedSize : 16),
+        Number.isFinite(reportedFontSize) ? reportedFontSize : 16,
       ),
-      lineHeight: computedLineHeight,
+      lineHeight: reportedLineHeight,
       letterSpacing: computedLetterSpacing,
       color: cssColorToHex(
         activeTextColor || cs?.color || (style?.color as string),
@@ -222,6 +338,8 @@ export default function EditableText({
     defaultText,
     effectiveFormats,
     baseFontSize,
+    authoredFontSizePx,
+    authoredLineHeight,
     activeCustomFontSize,
     activeLineHeight,
     activeLetterSpacing,
@@ -236,14 +354,27 @@ export default function EditableText({
     const probe = probeRef.current;
     if (!probe) return;
     const measure = () => {
-      const computed = parseFloat(getComputedStyle(probe).fontSize);
-      if (Number.isFinite(computed)) setBaseFontSize(computed);
+      const cs = getComputedStyle(probe);
+      const computedSize = parseFloat(cs.fontSize);
+      if (Number.isFinite(computedSize)) setBaseFontSize(computedSize);
+      if (cs.lineHeight === "normal") {
+        setBaseLineHeight("normal");
+      } else {
+        const parsedLh = parseFloat(cs.lineHeight);
+        if (
+          Number.isFinite(parsedLh) &&
+          Number.isFinite(computedSize) &&
+          computedSize > 0
+        ) {
+          setBaseLineHeight(parsedLh / computedSize);
+        }
+      }
     };
     measure();
     const ro = new ResizeObserver(measure);
     if (probe.parentElement) ro.observe(probe.parentElement);
     return () => ro.disconnect();
-  }, []);
+  }, [className, style?.fontSize, style?.lineHeight, activeBreakpoint]);
 
   const [editingState, setEditingState] = useState<{
     active: boolean;
@@ -301,8 +432,9 @@ export default function EditableText({
     (e: React.FormEvent<HTMLElement>) => {
       if (readOnly) return;
       updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+      scheduleFit();
     },
-    [id, activeBreakpoint, readOnly, updateContent],
+    [id, activeBreakpoint, readOnly, updateContent, scheduleFit],
   );
 
   const handleBlur = useCallback(
@@ -332,7 +464,8 @@ export default function EditableText({
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLElement>) => {
     insertPlainTextOnPaste(e, false);
     updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
-  }, [id, activeBreakpoint, updateContent]);
+    scheduleFit();
+  }, [id, activeBreakpoint, updateContent, scheduleFit]);
 
   const alignSelfFromTextAlign =
     textAlign === "left"
@@ -390,11 +523,25 @@ export default function EditableText({
     </Tag>
   );
 
+  const handleResizeFrame = useCallback(
+    (size: {
+      width: number | undefined;
+      height: number | undefined;
+      fontScale: number;
+    }) => {
+      liveSizeRef.current = size;
+      scheduleFit();
+    },
+    [scheduleFit],
+  );
+
   return (
     <CanvasNode
       id={id}
       label={elementLabel}
-      cornerMode="scale"
+      cornerMode="free"
+      measureMinSize={measureMinSize}
+      onResizeFrame={handleResizeFrame}
       slotContent={slotContent}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
@@ -402,7 +549,7 @@ export default function EditableText({
       style={nodeWrapperStyle}
       {...canvasProps}
     >
-      {({ fontScale }) => {
+      {({ fontScale, height: liveHeight }) => {
         const computedFontSize =
           fontScale !== 1 && baseFontSize != null
             ? `${baseFontSize * fontScale}px`
@@ -473,23 +620,33 @@ export default function EditableText({
             </Tag>
 
             {/* Note: {isEditingThis ? editingState.seed : textValue} keeps DOM untouched during inline input */}
-            <Tag
-              data-snap-target="text"
-              data-layout-node={id}
-              ref={(node: HTMLElement | null) => {
-                visibleRef.current = node;
+            <div
+              ref={boxRef}
+              style={{
+                width: "100%",
+                height: liveHeight != null ? "100%" : "auto",
+                overflow: "hidden",
+                boxSizing: "border-box",
               }}
-              contentEditable={isEditingThis && !readOnly}
-              suppressContentEditableWarning={true}
-              onInput={handleInput}
-              onPaste={handlePaste}
-              onBlur={handleBlur}
-              onKeyDown={handleKeyDown}
-              style={computedStyle} // The visible tag still gets the full computed styles
-              className={`${className} w-full h-full outline-none transition-[font-size] duration-150 ease-out ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
             >
-              {isEditingThis ? editingState.seed : textValue}
-            </Tag>
+              <Tag
+                data-snap-target="text"
+                data-layout-node={id}
+                ref={(node: HTMLElement | null) => {
+                  visibleRef.current = node;
+                }}
+                contentEditable={isEditingThis && !readOnly}
+                suppressContentEditableWarning={true}
+                onInput={handleInput}
+                onPaste={handlePaste}
+                onBlur={handleBlur}
+                onKeyDown={handleKeyDown}
+                style={{ ...computedStyle, boxSizing: "border-box" }} // The visible tag still gets the full computed styles
+                className={`${className} w-full outline-none ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
+              >
+                {isEditingThis ? editingState.seed : textValue}
+              </Tag>
+            </div>
           </>
         );
       }}

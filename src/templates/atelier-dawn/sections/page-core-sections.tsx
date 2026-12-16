@@ -117,6 +117,8 @@ function CoreProductCard({
             <img
               src={product.image}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : null}
@@ -878,6 +880,8 @@ export function MainAboutSection({
             <img
               src={coverImage}
               alt={heading}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           </div>

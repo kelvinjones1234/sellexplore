@@ -92,16 +92,18 @@ function GalleryCard({
           const isKenBurns = animationStyle === "ken-burns";
           const isAnimated = images.length > 1 || isKenBurns;
 
-          let imgClass = "absolute inset-0 object-cover w-full h-full transform-gpu ";
+          let imgClass = "absolute inset-0 object-cover w-full h-full ";
           const inlineStyle: React.CSSProperties = { zIndex: isActive ? 1 : 0 };
 
           if (isAnimated) {
             inlineStyle.opacity = isActive ? 1 : 0;
-            inlineStyle.transform =
-              isActive && isKenBurns ? "scale(1.1)" : "scale(1)";
-            inlineStyle.transition = `opacity 1s ease-in-out, transform ${
-              isKenBurns ? "6s ease-out" : "0s"
-            }`;
+            if (isKenBurns) {
+              inlineStyle.transform = isActive ? "scale(1.1)" : "scale(1)";
+              inlineStyle.transition =
+                "opacity 1s ease-in-out, transform 6s ease-out";
+            } else {
+              inlineStyle.transition = "opacity 1s ease-in-out";
+            }
           } else {
             imgClass += `transition-transform duration-700 ${
               !isSelected ? "group-hover:scale-105" : ""
@@ -113,6 +115,7 @@ function GalleryCard({
               key={`${img}-${idx}`}
               src={img}
               alt={`Gallery ${idx + 1}`}
+              decoding="async"
               className={imgClass}
               style={inlineStyle}
             />
@@ -184,13 +187,18 @@ export function AboutHeroSection({
               key={`${img}-${idx}`}
               src={img}
               alt={`About Hero ${idx + 1}`}
-              className="absolute inset-0 w-full h-full object-cover pointer-events-none transform-gpu"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none"
               style={{
                 opacity: isActive ? 1 : 0,
-                transform: isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
-                transition: `opacity 1s ease-in-out, transform ${
-                  isKenBurns ? "6s ease-out" : "0s"
-                }`,
+                ...(isKenBurns
+                  ? {
+                      transform: isActive ? "scale(1.1)" : "scale(1)",
+                      transition: "opacity 1s ease-in-out, transform 6s ease-out",
+                    }
+                  : {
+                      transition: "opacity 1s ease-in-out",
+                    }),
                 zIndex: isActive ? 1 : 0,
               }}
             />

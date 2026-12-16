@@ -158,6 +158,8 @@ const ProductCard = memo(function ProductCard({
           <img
             src={norm.thumbnail}
             alt={norm.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
         </div>
@@ -170,6 +172,8 @@ const ProductCard = memo(function ProductCard({
           <img
             src={norm.thumbnail}
             alt={norm.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
           {isSoldOut && (
@@ -188,6 +192,8 @@ const ProductCard = memo(function ProductCard({
           <img
             src={norm.thumbnail}
             alt={norm.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           />
           {isSoldOut && (

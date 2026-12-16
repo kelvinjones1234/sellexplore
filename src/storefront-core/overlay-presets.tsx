@@ -77,6 +77,7 @@ export function renderOverlay(
       className={`absolute inset-0 z-10 pointer-events-none ${layer.hoverClass}`}
     >
       <div
+        data-overlay-layer="true"
         className="absolute inset-0"
         style={{
           ...(layer.background ? { background: layer.background } : {}),

@@ -43,6 +43,7 @@ export interface OS2StudioTopBarProps {
   device: "desktop" | "mobile";
   zoom: "fit" | number;
   calculatedZoom: number;
+  maxZoom?: number;
   mounted: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -88,6 +89,7 @@ export default function OS2StudioTopBar({
   device,
   zoom,
   calculatedZoom,
+  maxZoom = 150,
   mounted,
   canUndo,
   canRedo,
@@ -262,10 +264,11 @@ export default function OS2StudioTopBar({
         >
           <button
             type="button"
+            disabled={calculatedZoom <= ZOOM_PRESETS[0]}
             onClick={onZoomOut}
             title="Zoom out"
             aria-label="Zoom out"
-            className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
+            className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
             <MinusIcon className="w-3 h-3" />
           </button>
@@ -275,19 +278,20 @@ export default function OS2StudioTopBar({
             aria-label="Choose zoom level"
             className="min-h-[36px] sm:min-h-0 px-1 sm:px-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums text-[var(--dash-ink)] whitespace-nowrap cursor-pointer"
           >
-            <span className="sm:hidden">
-              {zoom === "fit" ? `Fit ${calculatedZoom}%` : `${zoom}%`}
+            <span data-zoom-readout="true" className="sm:hidden">
+              {zoom === "fit" ? `Fit ${calculatedZoom}%` : `${calculatedZoom}%`}
             </span>
-            <span className="hidden sm:inline">
-              {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${zoom}%`}
+            <span data-zoom-readout="true" className="hidden sm:inline">
+              {zoom === "fit" ? `Fit (${calculatedZoom}%)` : `${calculatedZoom}%`}
             </span>
           </button>
           <button
             type="button"
+            disabled={calculatedZoom >= maxZoom}
             onClick={onZoomIn}
             title="Zoom in"
             aria-label="Zoom in"
-            className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] cursor-pointer"
+            className="w-9 h-9 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
             <PlusIcon className="w-3 h-3" />
           </button>
@@ -305,20 +309,22 @@ export default function OS2StudioTopBar({
               >
                 Fit to screen
               </button>
-              {ZOOM_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => onSelectZoom(preset)}
-                  className={`w-full px-2.5 py-1.5 rounded-[8px] text-[11px] text-left tabular-nums ${
-                    zoom === preset
-                      ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
-                      : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
-                  }`}
-                >
-                  {preset}%
-                </button>
-              ))}
+              {ZOOM_PRESETS.filter((preset) => preset <= maxZoom).map(
+                (preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onSelectZoom(preset)}
+                    className={`w-full px-2.5 py-1.5 rounded-[8px] text-[11px] text-left tabular-nums ${
+                      zoom === preset
+                        ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
+                        : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)]"
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ),
+              )}
             </div>
           )}
         </div>

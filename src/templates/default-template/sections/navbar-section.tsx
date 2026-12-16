@@ -686,7 +686,7 @@ export function HeaderNavbarSection({
   return (
     <>
       <div
-        className={`fixed left-0 w-full z-50 flex justify-center pointer-events-none @container ${
+        className={`${isDesignMode ? "absolute" : "fixed"} left-0 w-full z-50 flex justify-center pointer-events-none @container ${
           barStyle === "floating" ? "px-4 @md:px-8" : "px-0"
         }`}
         style={{ top: "var(--preview-banner-height, 0px)" }}

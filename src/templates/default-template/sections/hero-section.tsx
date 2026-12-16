@@ -173,14 +173,18 @@ export function HeroBannerSection({
                   key={`${img}-${idx}`}
                   src={img}
                   alt={`Hero ${idx + 1}`}
-                  className="absolute inset-0 object-cover w-full h-full transform-gpu"
+                  decoding="async"
+                  className="absolute inset-0 object-cover w-full h-full"
                   style={{
                     opacity: isActive ? 1 : 0,
-                    transform:
-                      isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
-                    transition: `opacity 1s ease-in-out, transform ${
-                      isKenBurns ? "6s ease-out" : "0s"
-                    }`,
+                    ...(isKenBurns
+                      ? {
+                          transform: isActive ? "scale(1.1)" : "scale(1)",
+                          transition: "opacity 1s ease-in-out, transform 6s ease-out",
+                        }
+                      : {
+                          transition: "opacity 1s ease-in-out",
+                        }),
                     zIndex: isActive ? 1 : 0,
                   }}
                 />

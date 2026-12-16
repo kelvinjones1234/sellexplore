@@ -815,16 +815,21 @@ export function CanvasNode({
   ]);
 
   // ── BOUNDS REPORTING (post-transition, canonical coordinate helper) ──
+  const canvasVisualScaleRef = useRef(canvasVisualScale);
+  useEffect(() => {
+    canvasVisualScaleRef.current = canvasVisualScale;
+  }, [canvasVisualScale]);
+
   const reportBounds = useCallback(() => {
     const el = elementRef.current;
     const frame = getCanvasFrame();
     if (!el || !frame) return;
 
     const targetEl = boundsRef.current ?? el;
-    const metrics = measureCanvasMetrics(frame, canvasVisualScale);
+    const metrics = measureCanvasMetrics(frame, canvasVisualScaleRef.current);
     const rect = domRectToCanvasRect(targetEl.getBoundingClientRect(), metrics);
     updateElementBounds(id, activeBreakpoint, rect);
-  }, [id, activeBreakpoint, canvasVisualScale, updateElementBounds]);
+  }, [id, activeBreakpoint, updateElementBounds]);
 
   useEffect(() => {
     if (isMoving || activeHandle !== null) return;
@@ -838,7 +843,6 @@ export function CanvasNode({
     height,
     fontScale,
     activeBreakpoint,
-    canvasVisualScale,
     selectionInsets,
     reportBounds,
     isMoving,

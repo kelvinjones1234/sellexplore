@@ -157,6 +157,28 @@ export function toBuilderStoreInfo(data: StorefrontStoreData) {
   };
 }
 
+export function hasPersistedOS2StateChanged(
+  next: ReturnType<typeof useBuilderStore.getState>,
+  prev: ReturnType<typeof useBuilderStore.getState>,
+): boolean {
+  if (
+    next.os2SettingsData !== prev.os2SettingsData ||
+    next.os2HeaderGroup !== prev.os2HeaderGroup ||
+    next.os2FooterGroup !== prev.os2FooterGroup ||
+    next.os2PagesByKey !== prev.os2PagesByKey ||
+    next.globalBrand !== prev.globalBrand ||
+    next.navigation !== prev.navigation ||
+    next.pageSections !== prev.pageSections ||
+    next.sectionProps !== prev.sectionProps
+  ) {
+    return true;
+  }
+  for (const key of CANVAS_OVERLAY_KEYS) {
+    if (next[key] !== prev[key]) return true;
+  }
+  return false;
+}
+
 export function buildPersistedOS2Fingerprint(): string {
   const s = useBuilderStore.getState();
   const canvasData: Record<string, unknown> = {};

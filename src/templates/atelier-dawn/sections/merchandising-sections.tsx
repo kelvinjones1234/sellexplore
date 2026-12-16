@@ -94,6 +94,8 @@ function ProductCard({
             <img
               src={product.image}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : null}
@@ -216,6 +218,7 @@ export function HeroBannerSection({
             <img
               src={bgImage}
               alt=""
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover"
             />
             {renderOverlay(heroOverlay, {
@@ -622,6 +625,8 @@ export function CategoryGridSection({
                 <img
                   src={cat.image}
                   alt={cat.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               ) : null}

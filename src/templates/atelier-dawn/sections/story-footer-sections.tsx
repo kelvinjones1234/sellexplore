@@ -68,6 +68,8 @@ export function ImageWithTextSection({
             <img
               src={imageUrl}
               alt={heading || "Feature media"}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           ) : null}

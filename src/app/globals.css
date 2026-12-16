@@ -536,6 +536,33 @@ html:has(.admin-dash) {
   cursor: default;
 }
 
+/* Builder canvas zoom safety: suspend expensive backdrop-filter & transitions
+   while actively zooming so Safari/WebKit never reallocates Metal blur or
+   animation buffers on every frame. */
+#builder-canvas[data-canvas-zooming="true"] [data-overlay-layer="true"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#builder-canvas[data-canvas-zooming="true"] * {
+  transition-duration: 0s !important;
+  animation-play-state: paused !important;
+}
+
+/* iOS/iPadOS WebKit: nesting backdrop-filter: blur() inside a CSS-transformed
+   #builder-canvas causes quadratic GPU IOSurface memory growth on zoom and
+   triggers WebContent process termination ("A problem repeatedly occurred").
+   Keep the frosted translucent tint while disabling the Metal backdrop blur
+   pass inside the builder canvas on iOS/iPadOS only (live storefronts are
+   unaffected). */
+@supports (-webkit-touch-callout: none) {
+  #builder-canvas [data-overlay-layer="true"],
+  #builder-canvas * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
 /* ── Shop-style Landing Page Tokens (aliased to standardized :root tokens) ── */
 .shop-landing {
   --shop-canvas: var(--color-canvas-mist);

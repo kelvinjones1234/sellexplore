@@ -220,13 +220,18 @@ export function CategoriesPageSection({
                 key={`${img}-${idx}`}
                 src={img}
                 alt={`Categories banner ${idx + 1}`}
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none transform-gpu"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                 style={{
                   opacity: isActive ? 1 : 0,
-                  transform: isActive && isKenBurns ? "scale(1.1)" : "scale(1)",
-                  transition: `opacity 1s ease-in-out, transform ${
-                    isKenBurns ? "6s ease-out" : "0s"
-                  }`,
+                  ...(isKenBurns
+                    ? {
+                        transform: isActive ? "scale(1.1)" : "scale(1)",
+                        transition: "opacity 1s ease-in-out, transform 6s ease-out",
+                      }
+                    : {
+                        transition: "opacity 1s ease-in-out",
+                      }),
                   zIndex: isActive ? 1 : 0,
                 }}
               />

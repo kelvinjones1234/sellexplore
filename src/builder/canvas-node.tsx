@@ -2,18 +2,30 @@
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  useBuilderStore,
-  type BoundingBox,
-} from "@/src/builder/store/use-builder-store";
+import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
   clampResizedRectToMinSize,
   type AutofitRect,
   type ResizeActiveEdges,
 } from "@/src/storefront-core/text-box-autofit";
-import { calculateSnapping, snapResizeRect } from "./utils/snapping";
+import {
+  clientToCanvasPoint,
+  domRectToCanvasRect,
+  measureCanvasMetrics,
+  type CanvasPoint,
+  type CanvasRect,
+} from "./utils/canvas-coordinates";
+import {
+  EMPTY_SNAP_LOCK,
+  snapRect,
+  snapResizeRect,
+  type SnapLockState,
+  type SnapRectInput,
+} from "./utils/snapping";
+import { snapOverlayController } from "./utils/snap-lines-overlay";
 import {
   CONTENT_FRAME_WIDTH,
+  DESIGN_WIDTH,
   MOBILE_DESIGN_WIDTH,
 } from "@/src/storefront-core/design-constants";
 import { MoveIcon } from "@/src/components/icons";
@@ -35,12 +47,6 @@ const HANDLE_CURSOR: Record<HandleKey, string> = {
   sw: "nwse-resize",
 };
 
-// Every drag measurement is relative to #builder-canvas — the page origin in
-// design pixels. Sections used to mark their own `data-layout-frame` (e.g. the
-// hero's centered container) and measure against it, which mixed two coordinate
-// spaces in the snapping engine (frame-relative hero bounds vs canvas-relative
-// section bounds). Placement is now reproduce by translate offsets, which are
-// frame-independent, so all drag/snap math is anchored to the page origin.
 function getCanvasFrame(): HTMLElement | null {
   return document.getElementById("builder-canvas");
 }
@@ -58,9 +64,11 @@ const RESIZE_HANDLES: HandleKey[] = [
 const CORNER_HANDLES = new Set<HandleKey>(["ne", "nw", "se", "sw"]);
 const isCorner = (handle: HandleKey) => CORNER_HANDLES.has(handle);
 
+const DRAG_THRESHOLD_PX = 4;
+const NUDGE_COMMIT_DEBOUNCE_MS = 250;
+const BOUNDS_REPORT_DELAY_MS = 180;
+
 interface DragOrigin {
-  x: number;
-  y: number;
   width: number;
   height: number;
   fontScale: number;
@@ -77,13 +85,155 @@ interface ResizeBounds {
   maxFontScale: number;
 }
 
+interface PointerSample {
+  clientX: number;
+  clientY: number;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
+interface ActivePointerSession {
+  kind: "move" | "resize";
+  handle: HandleKey | null;
+  pointerId: number;
+  captureTarget: HTMLElement | null;
+  pointerType: "mouse" | "pen" | "touch";
+  pointerStart: CanvasPoint;
+  clientStart: CanvasPoint;
+  startRect: CanvasRect;
+  baseCoords: CanvasPoint;
+  startOffsetX: number;
+  startOffsetY: number;
+  startWidth: number;
+  startHeight: number;
+  startFontScale: number;
+  centerMode: boolean;
+  freeMode: boolean;
+  containerRect: CanvasRect;
+  extraContainerLinesX: number[];
+  extraContainerLinesY: number[];
+  otherRects: SnapRectInput[];
+  didMove: boolean;
+}
+
 // ============================================================================
-// 2. MATH ENGINE
+// 2. MATH ENGINE & SNAPSHOT HELPERS
 // ============================================================================
 
 function snapValue(value: number, increment: number): number {
   if (!increment) return value;
   return Math.round(value / increment) * increment;
+}
+
+function buildGridColumnLines(isMobile: boolean): number[] {
+  const colCount = isMobile ? 4 : 12;
+  const frameWidth = isMobile ? MOBILE_DESIGN_WIDTH : CONTENT_FRAME_WIDTH;
+  const sideOffset = isMobile ? 0 : (DESIGN_WIDTH - CONTENT_FRAME_WIDTH) / 2;
+  const pad = 16;
+  const gap = 16;
+  const innerWidth = frameWidth - pad * 2;
+  const colWidth = (innerWidth - (colCount - 1) * gap) / colCount;
+  const lines: number[] = [];
+  for (let i = 0; i < colCount; i += 1) {
+    const left = sideOffset + pad + i * (colWidth + gap);
+    lines.push(left, left + colWidth);
+  }
+  return lines;
+}
+
+function snapshotCanvasSnapContext(
+  frame: HTMLElement,
+  el: HTMLElement,
+  nodeId: string,
+  isMobile: boolean,
+  fallbackScale: number,
+  showGrid: boolean,
+): {
+  metrics: ReturnType<typeof measureCanvasMetrics>;
+  startRect: CanvasRect;
+  containerRect: CanvasRect;
+  extraContainerLinesX: number[];
+  extraContainerLinesY: number[];
+  otherRects: SnapRectInput[];
+} {
+  const metrics = measureCanvasMetrics(frame, fallbackScale);
+  const startRect = domRectToCanvasRect(el.getBoundingClientRect(), metrics);
+
+  const canvasRect: CanvasRect = {
+    x: 0,
+    y: 0,
+    width: frame.offsetWidth,
+    height: frame.offsetHeight,
+  };
+
+  const sectionEl = el.closest("[data-section-id]") as HTMLElement | null;
+  const containerRect = sectionEl
+    ? domRectToCanvasRect(sectionEl.getBoundingClientRect(), metrics)
+    : canvasRect;
+
+  const extraContainerLinesX: number[] = [];
+  const extraContainerLinesY: number[] = [];
+
+  if (sectionEl) {
+    extraContainerLinesX.push(canvasRect.width / 2);
+    extraContainerLinesY.push(canvasRect.height / 2);
+  }
+
+  if (!isMobile && CONTENT_FRAME_WIDTH < canvasRect.width) {
+    const marginLeft = (canvasRect.width - CONTENT_FRAME_WIDTH) / 2;
+    extraContainerLinesX.push(marginLeft, marginLeft + CONTENT_FRAME_WIDTH);
+  }
+
+  if (showGrid) {
+    extraContainerLinesX.push(...buildGridColumnLines(isMobile));
+  }
+
+  const hiddenMap = useBuilderStore.getState().isHidden;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1920;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 1080;
+  const otherRects: SnapRectInput[] = [];
+
+  const nodes = frame.querySelectorAll<HTMLElement>("[data-canvas-node-id]");
+  for (let i = 0; i < nodes.length; i += 1) {
+    const sibling = nodes[i];
+    const siblingId = sibling.dataset.canvasNodeId;
+    if (!siblingId || siblingId === nodeId) continue;
+    if (hiddenMap[siblingId]) continue;
+    if (el.contains(sibling) || sibling.contains(el)) continue;
+
+    const domRect = sibling.getBoundingClientRect();
+    if (domRect.width <= 0 || domRect.height <= 0) continue;
+
+    // Exclude elements far outside the active viewport band
+    if (
+      domRect.bottom < -vh ||
+      domRect.top > vh * 2 ||
+      domRect.right < -vw ||
+      domRect.left > vw * 2
+    ) {
+      continue;
+    }
+
+    const canvasSibling = domRectToCanvasRect(domRect, metrics);
+    otherRects.push({
+      id: siblingId,
+      x: canvasSibling.x,
+      y: canvasSibling.y,
+      width: canvasSibling.width,
+      height: canvasSibling.height,
+    });
+  }
+
+  return {
+    metrics,
+    startRect,
+    containerRect,
+    extraContainerLinesX,
+    extraContainerLinesY,
+    otherRects,
+  };
 }
 
 function computeCornerResize(
@@ -92,6 +242,7 @@ function computeCornerResize(
   origin: DragOrigin,
   bounds: ResizeBounds,
   snapIncrement: number,
+  snapThreshold: number,
   cornerMode: "scale" | "resize",
   measureMinSize?: (candidateWidth: number) => {
     minWidth: number;
@@ -110,25 +261,37 @@ function computeCornerResize(
 
   // If we are scaling text (fontScale)
   if (cornerMode === "scale") {
-    const fontScale = Math.max(
+    let fontScale = Math.max(
       bounds.minFontScale,
       Math.min(bounds.maxFontScale, origin.fontScale * ratio),
     );
-    const effectiveRatio = fontScale / origin.fontScale;
-    const impliedWidth = origin.width * effectiveRatio;
-    const impliedHeight = origin.height * effectiveRatio;
+    let effectiveRatio = fontScale / origin.fontScale;
+    let impliedWidth = origin.width * effectiveRatio;
+    let impliedHeight = origin.height * effectiveRatio;
     const snappedWidth = snapValue(impliedWidth, snapIncrement);
-    const snapped = Math.abs(snappedWidth - impliedWidth) < 0.5;
+    const snapped =
+      snapIncrement > 1 && Math.abs(snappedWidth - impliedWidth) <= snapThreshold;
+    if (snapped && origin.width > 0) {
+      const snappedRatio = snappedWidth / origin.width;
+      const clampedScale = Math.max(
+        bounds.minFontScale,
+        Math.min(bounds.maxFontScale, origin.fontScale * snappedRatio),
+      );
+      fontScale = clampedScale;
+      effectiveRatio = fontScale / origin.fontScale;
+      impliedWidth = origin.width * effectiveRatio;
+      impliedHeight = origin.height * effectiveRatio;
+    }
     const offsetX = origin.centerMode
-      ? origin.offsetX - (impliedWidth - origin.width) / 2
+      ? Math.round(origin.offsetX - (impliedWidth - origin.width) / 2)
       : isRightSide
         ? origin.offsetX
-        : origin.offsetX - (impliedWidth - origin.width);
+        : Math.round(origin.offsetX - (impliedWidth - origin.width));
     const offsetY = origin.centerMode
-      ? origin.offsetY - (impliedHeight - origin.height) / 2
+      ? Math.round(origin.offsetY - (impliedHeight - origin.height) / 2)
       : isBottomSide
         ? origin.offsetY
-        : origin.offsetY - (impliedHeight - origin.height);
+        : Math.round(origin.offsetY - (impliedHeight - origin.height));
     return {
       fontScale,
       width: undefined,
@@ -143,7 +306,8 @@ function computeCornerResize(
   let newWidth = origin.width * ratio;
   let newHeight = origin.height * ratio;
   const snappedWidth = snapValue(newWidth, snapIncrement);
-  let snapped = Math.abs(snappedWidth - newWidth) < 0.5;
+  let snapped =
+    snapIncrement > 1 && Math.abs(snappedWidth - newWidth) <= snapThreshold;
   if (snapped) {
     newWidth = snappedWidth;
     newHeight = (snappedWidth / origin.width) * origin.height;
@@ -182,14 +346,14 @@ function computeCornerResize(
   ) {
     snapped = false;
   }
-  newWidth = clamped.width;
-  newHeight = clamped.height;
+  newWidth = Math.round(clamped.width);
+  newHeight = Math.round(clamped.height);
   const offsetX = origin.centerMode
-    ? origin.offsetX - (newWidth - origin.width) / 2
-    : clamped.x;
+    ? Math.round(origin.offsetX - (newWidth - origin.width) / 2)
+    : Math.round(clamped.x);
   const offsetY = origin.centerMode
-    ? origin.offsetY - (newHeight - origin.height) / 2
-    : clamped.y;
+    ? Math.round(origin.offsetY - (newHeight - origin.height) / 2)
+    : Math.round(clamped.y);
   return {
     fontScale: origin.fontScale,
     width: newWidth,
@@ -198,6 +362,19 @@ function computeCornerResize(
     offsetY,
     snapped,
   };
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
+    target.isContentEditable
+  ) {
+    return true;
+  }
+  return Boolean(target.closest('[contenteditable="true"]'));
 }
 
 // ============================================================================
@@ -242,8 +419,6 @@ export interface CanvasNodeProps {
   }) => React.ReactNode;
 }
 
-const DRAG_THRESHOLD_PX = 4;
-
 export function CanvasNode({
   id,
   label = "Element",
@@ -274,6 +449,7 @@ export function CanvasNode({
   const updateSize = useBuilderStore((state) => state.updateSize);
   const updateGeometry = useBuilderStore((state) => state.updateGeometry);
   const snapEnabled = useBuilderStore((state) => state.snapEnabled);
+  const showGrid = useBuilderStore((state) => state.showGrid);
   const gridSize = useBuilderStore((state) => state.gridSize);
   const canvasVisualScale = useBuilderStore((state) => state.canvasVisualScale);
 
@@ -283,33 +459,22 @@ export function CanvasNode({
   const updateZIndex = useBuilderStore((state) => state.updateZIndex);
   const deleteElement = useBuilderStore((state) => state.deleteElement);
 
+  // Strictly read activeBreakpoint geometry so Desktop 1920px offsets/sizes
+  // never bleed onto the 375px Mobile canvas (matching storefront MobileLayoutStyles).
   const storeWidth = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[activeBreakpoint]?.width ??
-      state.sizes[id]?.desktop?.width,
+    (state) => state.sizes[id]?.[activeBreakpoint]?.width,
   );
   const storeHeight = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[activeBreakpoint]?.height ??
-      state.sizes[id]?.desktop?.height,
+    (state) => state.sizes[id]?.[activeBreakpoint]?.height,
   );
   const storeFontScale = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[activeBreakpoint]?.fontScale ??
-      state.sizes[id]?.desktop?.fontScale ??
-      1,
+    (state) => state.sizes[id]?.[activeBreakpoint]?.fontScale ?? 1,
   );
   const storeX = useBuilderStore(
-    (state) =>
-      state.positions[id]?.[activeBreakpoint]?.x ??
-      state.positions[id]?.desktop?.x ??
-      0,
+    (state) => state.positions[id]?.[activeBreakpoint]?.x ?? 0,
   );
   const storeY = useBuilderStore(
-    (state) =>
-      state.positions[id]?.[activeBreakpoint]?.y ??
-      state.positions[id]?.desktop?.y ??
-      0,
+    (state) => state.positions[id]?.[activeBreakpoint]?.y ?? 0,
   );
 
   const [width, setWidth] = useState(storeWidth);
@@ -322,27 +487,17 @@ export function CanvasNode({
   );
 
   const [activeHandle, setActiveHandle] = useState<HandleKey | null>(null);
-  const [isPendingMove, setIsPendingMove] = useState(false);
+  const [hasPointerSession, setHasPointerSession] = useState(false);
   const [isMoving, setIsMoving] = useState(false);
+  const [isNudging, setIsNudging] = useState(false);
   const [snapped, setSnapped] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
   const elementRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
-  const didDragMoveRef = useRef(false);
   const suppressNextClickRef = useRef(false);
-  const dragOrigin = useRef<DragOrigin>({
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    fontScale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    centerMode: false,
-    freeMode: false,
-  });
-  const moveOrigin = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0 });
+  const sessionRef = useRef<ActivePointerSession | null>(null);
+  const prevSnapLockRef = useRef<SnapLockState>(EMPTY_SNAP_LOCK);
   const preDragSnapshot = useRef({
     width,
     height,
@@ -353,10 +508,12 @@ export function CanvasNode({
 
   const latestPosRef = useRef({ x: offsetX, y: offsetY });
   const latestSizeRef = useRef({ width, height, fontScale });
-  const baseCoords = useRef({ x: 0, y: 0 });
   const minWidthForFixedHeightRef = useRef<number | null>(null);
 
-  const isInteracting = activeHandle !== null || isMoving;
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingNudgeRef = useRef<{ x: number; y: number; bp: "desktop" | "mobile" } | null>(null);
+
+  const isInteracting = activeHandle !== null || isMoving || isNudging;
   const [syncedStore, setSyncedStore] = useState({
     storeWidth,
     storeHeight,
@@ -391,9 +548,8 @@ export function CanvasNode({
     setSyncedStore((prev) => ({ ...prev, wasInteracting: true }));
   }
 
-  // Keep imperative drag refs aligned with store primitives when not actively dragging
   useEffect(() => {
-    if (activeHandle !== null || isMoving) return;
+    if (isInteracting) return;
 
     latestPosRef.current = { x: storeX, y: storeY };
     latestSizeRef.current = {
@@ -407,49 +563,120 @@ export function CanvasNode({
     storeFontScale,
     storeX,
     storeY,
-    activeHandle,
-    isMoving,
+    isInteracting,
   ]);
 
   const zIndex = useBuilderStore(
     (state) => state.zIndex[id] ?? style?.zIndex ?? 10,
   );
   const isHidden = useBuilderStore((state) => state.isHidden[id] ?? false);
-
-  // Snapping logic
   const updateElementBounds = useBuilderStore(
     (state) => state.updateElementBounds,
   );
-  const setActiveSnapLines = useBuilderStore(
-    (state) => state.setActiveSnapLines,
-  );
-  const elementBounds = useBuilderStore((state) => state.elementBounds);
 
   const isSelected = selectedBlockId === id;
   const isMobilePreview = activeBreakpoint === "mobile";
   const resolvedMaxWidth = maxWidth ?? (isMobilePreview ? 420 : 1000);
   const effectiveSnapIncrement = snapEnabled ? gridSize : 1;
-  const invScale = 1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
+  const invScale = 1 / Math.max(0.25, Math.min(2, canvasVisualScale || 1));
+
+  // Keep latest reactive values in a ref so active pointer listeners never tear down mid-gesture
+  const latestPropsRef = useRef({
+    snapEnabled,
+    showGrid,
+    gridSize,
+    canvasVisualScale,
+    effectiveSnapIncrement,
+    minWidth,
+    resolvedMaxWidth,
+    minFontScale,
+    maxFontScale,
+    cornerMode,
+    activeBreakpoint,
+    isMobilePreview,
+    updatePosition,
+    updateSize,
+    updateGeometry,
+    measureMinSize,
+    onResizeFrame,
+  });
+  useEffect(() => {
+    latestPropsRef.current = {
+      snapEnabled,
+      showGrid,
+      gridSize,
+      canvasVisualScale,
+      effectiveSnapIncrement,
+      minWidth,
+      resolvedMaxWidth,
+      minFontScale,
+      maxFontScale,
+      cornerMode,
+      activeBreakpoint,
+      isMobilePreview,
+      updatePosition,
+      updateSize,
+      updateGeometry,
+      measureMinSize,
+      onResizeFrame,
+    };
+  }, [
+    snapEnabled,
+    showGrid,
+    gridSize,
+    canvasVisualScale,
+    effectiveSnapIncrement,
+    minWidth,
+    resolvedMaxWidth,
+    minFontScale,
+    maxFontScale,
+    cornerMode,
+    activeBreakpoint,
+    isMobilePreview,
+    updatePosition,
+    updateSize,
+    updateGeometry,
+    measureMinSize,
+    onResizeFrame,
+  ]);
+
+  const flushNudgeCommit = useCallback(() => {
+    if (nudgeTimerRef.current !== null) {
+      clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = null;
+    }
+    const pending = pendingNudgeRef.current;
+    pendingNudgeRef.current = null;
+    if (pending) {
+      updatePosition(id, pending.bp, { x: pending.x, y: pending.y });
+    }
+    setIsNudging(false);
+  }, [id, updatePosition]);
 
   // ── KEYBOARD SHORTCUTS (Nudge, Delete, Layering) ──
   useEffect(() => {
     if (!isSelected || isEditingText) return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+    const handleKeyDownCapture = (e: KeyboardEvent) => {
+      // Flush any pending debounced nudge before Cmd/Ctrl+Z undo runs
       if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
+        pendingNudgeRef.current &&
+        (e.metaKey || e.ctrlKey) &&
+        (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")
       ) {
+        flushNudgeCommit();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditableKeyboardTarget(e.target)) {
         return;
       }
 
       // 1. Deletion
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();
+        flushNudgeCommit();
         deleteElement(id);
         return;
       }
@@ -457,6 +684,7 @@ export function CanvasNode({
       // 1b. Enter starts inline editing (or opens icon picker for non-text nodes)
       if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
+        flushNudgeCommit();
         if (allowInlineEdit) {
           useBuilderStore.getState().setIsEditingText(true);
         } else {
@@ -477,10 +705,18 @@ export function CanvasNode({
           e.preventDefault();
           updateZIndex(id, -1);
         }
+        return;
       }
 
-      // 3. Nudging (Arrows)
-      if (e.key.startsWith("Arrow")) {
+      // 3. Nudging (Arrow keys: 1px, Shift+Arrow: 10px, debounced into 1 history entry per burst)
+      if (
+        movable &&
+        !e.altKey &&
+        (e.key === "ArrowUp" ||
+          e.key === "ArrowDown" ||
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight")
+      ) {
         e.preventDefault();
         const amount = e.shiftKey ? 10 : 1;
 
@@ -491,58 +727,69 @@ export function CanvasNode({
         if (e.key === "ArrowLeft") dx = -amount;
         if (e.key === "ArrowRight") dx = amount;
 
-        const nextX = latestPosRef.current.x + dx;
-        const nextY = latestPosRef.current.y + dy;
+        const nextX = Math.round(latestPosRef.current.x + dx);
+        const nextY = Math.round(latestPosRef.current.y + dy);
 
+        setIsNudging(true);
         setOffsetX(nextX);
         setOffsetY(nextY);
         latestPosRef.current = { x: nextX, y: nextY };
-        updatePosition(id, activeBreakpoint, { x: nextX, y: nextY });
+        pendingNudgeRef.current = { x: nextX, y: nextY, bp: activeBreakpoint };
+
+        if (nudgeTimerRef.current !== null) {
+          clearTimeout(nudgeTimerRef.current);
+        }
+        nudgeTimerRef.current = setTimeout(
+          flushNudgeCommit,
+          NUDGE_COMMIT_DEBOUNCE_MS,
+        );
       }
     };
 
+    const handleWindowBlur = () => {
+      if (pendingNudgeRef.current) {
+        flushNudgeCommit();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDownCapture, true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDownCapture, true);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("blur", handleWindowBlur);
+      if (pendingNudgeRef.current) {
+        flushNudgeCommit();
+      }
+    };
   }, [
     isSelected,
     isEditingText,
     allowInlineEdit,
+    movable,
     id,
     deleteElement,
     updateZIndex,
     activeBreakpoint,
-    updatePosition,
+    flushNudgeCommit,
   ]);
-  // ── CONSTANT BOUNDS REPORTING ──
-  // Sends the true page-relative (canvas-origin) coordinates to the store so
-  // snapping compares every element in one shared space. The Public UI
-  // reproduces placement via positions (translate), so these bounds feed the
-  // snapping engine rather than layout directly.
+
+  // ── BOUNDS REPORTING (post-transition, canonical coordinate helper) ──
   const reportBounds = useCallback(() => {
     const el = elementRef.current;
     const frame = getCanvasFrame();
     if (!el || !frame) return;
 
-    const cRect = frame.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const scale = cRect.width / frame.offsetWidth || 1;
+    const metrics = measureCanvasMetrics(frame, canvasVisualScale);
+    const rect = domRectToCanvasRect(el.getBoundingClientRect(), metrics);
+    updateElementBounds(id, activeBreakpoint, rect);
+  }, [id, activeBreakpoint, canvasVisualScale, updateElementBounds]);
 
-    updateElementBounds(id, activeBreakpoint, {
-      x: (elRect.left - cRect.left) / scale,
-      y: (elRect.top - cRect.top) / scale,
-      width: elRect.width / scale,
-      height: elRect.height / scale,
-    });
-  }, [id, activeBreakpoint, updateElementBounds]);
-
-  // Update bounds slightly after layout changes (or window resizes)
-  // Update bounds slightly after layout changes (or window resizes)
   useEffect(() => {
-    // FIX: Exit early if the user is dragging or resizing.
-    // This stops the element from leaving a "trail" that the snapping engine tries to snap to.
     if (isMoving || activeHandle !== null) return;
 
-    const timer = setTimeout(reportBounds, 50);
+    const timer = setTimeout(reportBounds, BOUNDS_REPORT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     offsetX,
@@ -550,6 +797,8 @@ export function CanvasNode({
     width,
     height,
     fontScale,
+    activeBreakpoint,
+    canvasVisualScale,
     reportBounds,
     isMoving,
     activeHandle,
@@ -559,11 +808,10 @@ export function CanvasNode({
     (e: React.PointerEvent) => {
       const target = e.target as HTMLElement;
 
-      // An unselected element can be grabbed and dragged in one fluid motion
       if (!movable) return;
       if (target.closest('[role="slider"]')) return;
 
-      const isDragHandle = target.closest('[data-drag-handle="true"]');
+      const isDragHandle = Boolean(target.closest('[data-drag-handle="true"]'));
       const isContentEditable = target.closest('[contenteditable="true"]');
 
       // On touch devices, tapping an unselected element should select (and
@@ -571,214 +819,344 @@ export function CanvasNode({
       if (e.pointerType === "touch" && !isSelected && !isDragHandle) return;
       if (isContentEditable && !isDragHandle) return;
 
-      // No preventDefault here: this lets the browser register native double
-      // clicks so the user can still enter text-edit mode.
       e.stopPropagation();
+      flushNudgeCommit();
 
-      // 1. Calculate Base Coordinates before moving. Measured against the page
-      // origin so the drop x/y match the coordinate space the storefront
-      // re-applies via positions (translate).
       const frame = getCanvasFrame();
-      if (frame && elementRef.current) {
-        const cRect = frame.getBoundingClientRect();
-        const elRect = elementRef.current.getBoundingClientRect();
-        const scale = cRect.width / frame.offsetWidth || 1;
+      const el = elementRef.current;
+      if (!frame || !el) return;
 
-        // Actual current X/Y minus the transform offset gives us the base DOM layout position
-        baseCoords.current = {
-          x: (elRect.left - cRect.left) / scale - offsetX,
-          y: (elRect.top - cRect.top) / scale - offsetY,
-        };
-      }
+      const captureTarget = e.currentTarget as HTMLElement;
+      try {
+        captureTarget.setPointerCapture(e.pointerId);
+      } catch {}
+
+      const snapCtx = snapshotCanvasSnapContext(
+        frame,
+        el,
+        id,
+        isMobilePreview,
+        canvasVisualScale,
+        showGrid,
+      );
+      const pointerStart = clientToCanvasPoint(
+        e.clientX,
+        e.clientY,
+        snapCtx.metrics,
+      );
 
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
-      moveOrigin.current = { x: e.clientX, y: e.clientY, offsetX, offsetY };
-      didDragMoveRef.current = Boolean(isDragHandle);
+      prevSnapLockRef.current = EMPTY_SNAP_LOCK;
+
+      sessionRef.current = {
+        kind: "move",
+        handle: null,
+        pointerId: e.pointerId,
+        captureTarget,
+        pointerType:
+          e.pointerType === "touch"
+            ? "touch"
+            : e.pointerType === "pen"
+              ? "pen"
+              : "mouse",
+        pointerStart,
+        clientStart: { x: e.clientX, y: e.clientY },
+        startRect: snapCtx.startRect,
+        baseCoords: {
+          x: snapCtx.startRect.x - offsetX,
+          y: snapCtx.startRect.y - offsetY,
+        },
+        startOffsetX: offsetX,
+        startOffsetY: offsetY,
+        startWidth: snapCtx.startRect.width,
+        startHeight: snapCtx.startRect.height,
+        startFontScale: fontScale,
+        centerMode: false,
+        freeMode: false,
+        containerRect: snapCtx.containerRect,
+        extraContainerLinesX: snapCtx.extraContainerLinesX,
+        extraContainerLinesY: snapCtx.extraContainerLinesY,
+        otherRects: snapCtx.otherRects,
+        didMove: isDragHandle,
+      };
+
+      setHasPointerSession(true);
       if (isDragHandle) {
         setIsMoving(true);
-      } else {
-        setIsPendingMove(true);
       }
     },
-    [movable, isSelected, offsetX, offsetY, width, height, fontScale],
+    [
+      movable,
+      isSelected,
+      flushNudgeCommit,
+      id,
+      isMobilePreview,
+      canvasVisualScale,
+      showGrid,
+      width,
+      height,
+      fontScale,
+      offsetX,
+      offsetY,
+    ],
   );
 
   const startResize = useCallback(
     (handle: HandleKey) => (e: React.PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!elementRef.current) return;
+      flushNudgeCommit();
+
+      const frame = getCanvasFrame();
+      const el = elementRef.current;
+      if (!frame || !el) return;
+
+      const captureTarget = e.currentTarget as HTMLElement;
       try {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        captureTarget.setPointerCapture(e.pointerId);
       } catch {}
+
+      const snapCtx = snapshotCanvasSnapContext(
+        frame,
+        el,
+        id,
+        isMobilePreview,
+        canvasVisualScale,
+        showGrid,
+      );
+      const pointerStart = clientToCanvasPoint(
+        e.clientX,
+        e.clientY,
+        snapCtx.metrics,
+      );
+
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
       minWidthForFixedHeightRef.current = null;
-      setMeasuredWidth(elementRef.current.offsetWidth);
-      dragOrigin.current = {
-        x: e.clientX,
-        y: e.clientY,
-        width: elementRef.current.offsetWidth,
-        height: elementRef.current.offsetHeight,
-        fontScale,
-        offsetX,
-        offsetY,
+      prevSnapLockRef.current = EMPTY_SNAP_LOCK;
+      setMeasuredWidth(Math.round(snapCtx.startRect.width));
+
+      sessionRef.current = {
+        kind: "resize",
+        handle,
+        pointerId: e.pointerId,
+        captureTarget,
+        pointerType:
+          e.pointerType === "touch"
+            ? "touch"
+            : e.pointerType === "pen"
+              ? "pen"
+              : "mouse",
+        pointerStart,
+        clientStart: { x: e.clientX, y: e.clientY },
+        startRect: snapCtx.startRect,
+        baseCoords: {
+          x: snapCtx.startRect.x - offsetX,
+          y: snapCtx.startRect.y - offsetY,
+        },
+        startOffsetX: offsetX,
+        startOffsetY: offsetY,
+        startWidth: snapCtx.startRect.width,
+        startHeight: snapCtx.startRect.height,
+        startFontScale: fontScale,
         centerMode: e.altKey,
         freeMode: e.shiftKey,
+        containerRect: snapCtx.containerRect,
+        extraContainerLinesX: snapCtx.extraContainerLinesX,
+        extraContainerLinesY: snapCtx.extraContainerLinesY,
+        otherRects: snapCtx.otherRects,
+        didMove: true,
       };
+
       setActiveHandle(handle);
+      setHasPointerSession(true);
     },
-    [width, height, fontScale, offsetX, offsetY],
+    [
+      flushNudgeCommit,
+      id,
+      isMobilePreview,
+      canvasVisualScale,
+      showGrid,
+      width,
+      height,
+      fontScale,
+      offsetX,
+      offsetY,
+    ],
   );
 
+  // Active pointer drag/resize session (attached once per gesture; never thrashes mid-drag)
   useEffect(() => {
-    if (!activeHandle && !isMoving && !isPendingMove) return;
+    if (!hasPointerSession) return;
 
-    const bounds: ResizeBounds = {
-      minWidth,
-      maxWidth: resolvedMaxWidth,
-      minFontScale,
-      maxFontScale,
+    let latestQueuedSample: PointerSample | null = null;
+    let lastAppliedSample: PointerSample | null = null;
+
+    const releaseCapture = () => {
+      const session = sessionRef.current;
+      if (!session?.captureTarget) return;
+      try {
+        if (session.captureTarget.hasPointerCapture(session.pointerId)) {
+          session.captureTarget.releasePointerCapture(session.pointerId);
+        }
+      } catch {}
     };
 
-    const applyMove = (e: PointerEvent) => {
-      // ── GATE BEHIND MOVEMENT THRESHOLD SO CLICKS NEVER DRAG ──
-      if (isPendingMove && !isMoving) {
-        const dist = Math.hypot(
-          e.clientX - moveOrigin.current.x,
-          e.clientY - moveOrigin.current.y,
-        );
-        if (dist < DRAG_THRESHOLD_PX) return;
-        didDragMoveRef.current = true;
-        setIsPendingMove(false);
-        setIsMoving(true);
-      }
-
-      // ── GET CURRENT CANVAS ZOOM SCALE ──
+    const applySample = (sample: PointerSample) => {
+      const session = sessionRef.current;
       const frame = getCanvasFrame();
-      const scale = frame
-        ? frame.getBoundingClientRect().width / frame.offsetWidth
-        : 1;
+      if (!session || !frame) return;
 
-      // ── HANDLE MOVE & SNAPPING ──
-      if (isMoving || didDragMoveRef.current) {
-        const origin = moveOrigin.current;
+      lastAppliedSample = sample;
+      const cfg = latestPropsRef.current;
+      const metrics = measureCanvasMetrics(frame, cfg.canvasVisualScale);
 
-        // Divide mouse movement by scale (so dragging at 50% zoom feels 1:1)
-        let dx = (e.clientX - origin.x) / scale;
-        let dy = (e.clientY - origin.y) / scale;
-
-        // Shift locks drag to horizontal or vertical axis
-        if (e.shiftKey) {
-          if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-          else dx = 0;
+      // ── MOVE PIPELINE ──
+      if (session.kind === "move") {
+        if (!session.didMove) {
+          const dist = Math.hypot(
+            sample.clientX - session.clientStart.x,
+            sample.clientY - session.clientStart.y,
+          );
+          if (dist < DRAG_THRESHOLD_PX) return;
+          session.didMove = true;
+          setIsMoving(true);
+          document.body.style.cursor = "move";
+          document.body.style.userSelect = "none";
         }
 
-        const rawOffsetX = origin.offsetX + dx;
-        const rawOffsetY = origin.offsetY + dy;
-
-        // Alt temporarily disables magnetic snap for 1px micro-placement
-        if (!snapEnabled || e.altKey) {
-          const nextX = Math.round(rawOffsetX);
-          const nextY = Math.round(rawOffsetY);
-          setOffsetX(nextX);
-          setOffsetY(nextY);
-          latestPosRef.current = { x: nextX, y: nextY };
-          setActiveSnapLines([]);
-          return;
-        }
-
-        const rawCanvasX = baseCoords.current.x + rawOffsetX;
-        const rawCanvasY = baseCoords.current.y + rawOffsetY;
-
-        const currentBreakpointBounds = Object.entries(elementBounds).reduce(
-          (acc, [elId, bpData]) => {
-            if (bpData[activeBreakpoint]) acc[elId] = bpData[activeBreakpoint]!;
-            return acc;
-          },
-          {} as Record<string, BoundingBox>,
+        const pointerNow = clientToCanvasPoint(
+          sample.clientX,
+          sample.clientY,
+          metrics,
         );
+        let deltaX = pointerNow.x - session.pointerStart.x;
+        let deltaY = pointerNow.y - session.pointerStart.y;
 
-        const canvasWidth = frame ? frame.offsetWidth : undefined;
-        const canvasHeight = frame ? frame.offsetHeight : undefined;
-
-        let sectionBounds: BoundingBox | null = null;
-        const sectionEl = elementRef.current?.closest(
-          "[data-section-id]",
-        ) as HTMLElement | null;
-        if (sectionEl && frame) {
-          const cRect = frame.getBoundingClientRect();
-          const sRect = sectionEl.getBoundingClientRect();
-          sectionBounds = {
-            x: (sRect.left - cRect.left) / scale,
-            y: (sRect.top - cRect.top) / scale,
-            width: sRect.width / scale,
-            height: sRect.height / scale,
-          };
+        // Live Shift dominant-axis lock relative to pointerStart
+        let lockAxis: "x" | "y" | null = null;
+        if (sample.shiftKey) {
+          if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+            lockAxis = "x";
+            deltaY = 0;
+          } else {
+            lockAxis = "y";
+            deltaX = 0;
+          }
         }
 
-        const { snappedX, snappedY, lines } = calculateSnapping(
-          id,
-          rawCanvasX,
-          rawCanvasY,
-          elementRef.current!.offsetWidth,
-          elementRef.current!.offsetHeight,
-          currentBreakpointBounds,
-          canvasWidth,
-          canvasHeight,
+        // Live Alt / Ctrl / Cmd disables snapping immediately and clears guides
+        const disableSnap =
+          !cfg.snapEnabled || sample.altKey || sample.ctrlKey || sample.metaKey;
+
+        const rawRect: CanvasRect = {
+          x: session.startRect.x + deltaX,
+          y: session.startRect.y + deltaY,
+          width: session.startRect.width,
+          height: session.startRect.height,
+        };
+
+        const result = snapRect(
+          rawRect,
+          session.otherRects,
+          session.containerRect,
           {
-            contentFrameWidth: isMobilePreview
-              ? MOBILE_DESIGN_WIDTH
-              : CONTENT_FRAME_WIDTH,
-            sectionBounds,
+            zoom: metrics.scale,
+            snapEnabled: !disableSnap,
+            showGrid: cfg.showGrid,
+            gridSize: cfg.gridSize,
+            pointerType: session.pointerType,
+            lockAxis,
+            extraContainerLinesX: session.extraContainerLinesX,
+            extraContainerLinesY: session.extraContainerLinesY,
           },
+          prevSnapLockRef.current,
         );
+        prevSnapLockRef.current = result.nextLock;
 
-        const nextX = snappedX - baseCoords.current.x;
-        const nextY = snappedY - baseCoords.current.y;
+        const snappedX = !disableSnap && result.nextLock.x !== null;
+        const snappedY = !disableSnap && result.nextLock.y !== null;
 
-        setOffsetX(nextX);
-        setOffsetY(nextY);
+        const nextX = snappedX
+          ? Math.round((result.rect.x - session.baseCoords.x) * 100) / 100
+          : Math.round(session.startOffsetX + deltaX);
+        const nextY = snappedY
+          ? Math.round((result.rect.y - session.baseCoords.y) * 100) / 100
+          : Math.round(session.startOffsetY + deltaY);
+
+        if (nextX !== latestPosRef.current.x) setOffsetX(nextX);
+        if (nextY !== latestPosRef.current.y) setOffsetY(nextY);
+        setSnapped(snappedX || snappedY);
         latestPosRef.current = { x: nextX, y: nextY };
-        setActiveSnapLines(lines);
 
+        if (
+          disableSnap ||
+          (result.guides.length === 0 && result.spacingGuides.length === 0)
+        ) {
+          snapOverlayController.clear();
+        } else {
+          snapOverlayController.setGuides({
+            guides: result.guides,
+            spacingGuides: result.spacingGuides,
+          });
+        }
         return;
       }
 
-      // ── HANDLE RESIZE ──
-      if (!activeHandle) return;
-      const origin = dragOrigin.current;
+      // ── RESIZE PIPELINE ──
+      const handle = session.handle;
+      if (!handle) return;
 
-      // Divide resize movement by scale too!
-      let dx = (e.clientX - origin.x) / scale;
-      let dy = (e.clientY - origin.y) / scale;
+      const pointerNow = clientToCanvasPoint(
+        sample.clientX,
+        sample.clientY,
+        metrics,
+      );
+      let dx = pointerNow.x - session.pointerStart.x;
+      let dy = pointerNow.y - session.pointerStart.y;
 
-      const isCenterMode = e.altKey || origin.centerMode;
+      const isCenterMode = sample.altKey || session.centerMode;
       if (isCenterMode) {
         dx *= 2;
         dy *= 2;
       }
 
-      const effectiveOrigin =
-        isCenterMode === origin.centerMode
-          ? origin
-          : { ...origin, centerMode: isCenterMode };
-
-      const activeIncrement = e.altKey ? 1 : effectiveSnapIncrement;
+      const disableSnap =
+        !cfg.snapEnabled || sample.altKey || sample.ctrlKey || sample.metaKey;
+      const bounds: ResizeBounds = {
+        minWidth: cfg.minWidth,
+        maxWidth: cfg.resolvedMaxWidth,
+        minFontScale: cfg.minFontScale,
+        maxFontScale: cfg.maxFontScale,
+      };
+      const effectiveOrigin: DragOrigin = {
+        width: session.startWidth,
+        height: session.startHeight,
+        fontScale: session.startFontScale,
+        offsetX: session.startOffsetX,
+        offsetY: session.startOffsetY,
+        centerMode: isCenterMode,
+        freeMode: session.freeMode,
+      };
 
       if (
-        cornerMode !== "free" &&
-        isCorner(activeHandle) &&
-        !(e.shiftKey || origin.freeMode)
+        cfg.cornerMode !== "free" &&
+        isCorner(handle) &&
+        !(sample.shiftKey || session.freeMode)
       ) {
+        const activeIncrement = disableSnap ? 1 : cfg.effectiveSnapIncrement;
+        const snapThreshold =
+          (session.pointerType === "touch" ? 10 : 6) / metrics.scale;
         const result = computeCornerResize(
-          activeHandle,
+          handle,
           dx,
           effectiveOrigin,
           bounds,
           activeIncrement,
-          cornerMode,
-          measureMinSize,
+          snapThreshold,
+          cfg.cornerMode,
+          cfg.measureMinSize,
         );
+        snapOverlayController.clear();
         setFontScale(result.fontScale);
         setWidth(result.width);
         setHeight(result.height);
@@ -791,190 +1169,297 @@ export function CanvasNode({
           height: result.height,
           fontScale: result.fontScale,
         };
-        onResizeFrame?.({
+        cfg.onResizeFrame?.({
           width: result.width,
           height: result.height,
           fontScale: result.fontScale,
         });
-      } else {
-        const startRect: AutofitRect = {
-          x: effectiveOrigin.offsetX,
-          y: effectiveOrigin.offsetY,
-          width: effectiveOrigin.width,
-          height: effectiveOrigin.height,
-        };
-        const activeEdges: ResizeActiveEdges = {
-          top: activeHandle.includes("n"),
-          right: activeHandle.includes("e"),
-          bottom: activeHandle.includes("s"),
-          left: activeHandle.includes("w"),
-        };
-        const resizedX = Boolean(activeEdges.left || activeEdges.right);
-        const resizedY = Boolean(activeEdges.top || activeEdges.bottom);
+        return;
+      }
 
-        const rawWidth = activeEdges.right
-          ? startRect.width + dx
-          : activeEdges.left
-            ? startRect.width - dx
-            : startRect.width;
-        const rawHeight = activeEdges.bottom
-          ? startRect.height + dy
-          : activeEdges.top
-            ? startRect.height - dy
-            : startRect.height;
+      // Edge / free resize using pure Chunk 2 snapResizeRect in canonical canvas space
+      const activeEdges: ResizeActiveEdges = {
+        top: handle.includes("n"),
+        right: handle.includes("e"),
+        bottom: handle.includes("s"),
+        left: handle.includes("w"),
+      };
+      const resizedX = Boolean(activeEdges.left || activeEdges.right);
+      const resizedY = Boolean(activeEdges.top || activeEdges.bottom);
 
-        const cappedRawWidth = resizedX
-          ? Math.min(bounds.maxWidth, Math.max(0, rawWidth))
-          : startRect.width;
-        const cappedRawHeight = resizedY
-          ? Math.max(0, rawHeight)
-          : startRect.height;
+      const rawWidth = activeEdges.right
+        ? session.startRect.width + dx
+        : activeEdges.left
+          ? session.startRect.width - dx
+          : session.startRect.width;
+      const rawHeight = activeEdges.bottom
+        ? session.startRect.height + dy
+        : activeEdges.top
+          ? session.startRect.height - dy
+          : session.startRect.height;
 
-        const rawCandidate: AutofitRect = {
-          x: activeEdges.left
-            ? startRect.x + (startRect.width - cappedRawWidth)
-            : startRect.x,
-          y: activeEdges.top
-            ? startRect.y + (startRect.height - cappedRawHeight)
-            : startRect.y,
-          width: cappedRawWidth,
-          height: cappedRawHeight,
-        };
+      const cappedRawWidth = resizedX
+        ? Math.min(bounds.maxWidth, Math.max(0, rawWidth))
+        : session.startRect.width;
+      const cappedRawHeight = resizedY
+        ? Math.max(0, rawHeight)
+        : session.startRect.height;
 
-        const snapResult = snapResizeRect({
-          startRect,
-          candidateRect: rawCandidate,
-          activeEdges,
-          gridSize: activeIncrement,
-          maxWidth: bounds.maxWidth,
-        });
-        const snappedCandidate = snapResult.rect;
+      const rawCanvasCandidate: CanvasRect = {
+        x: activeEdges.left
+          ? session.startRect.x + (session.startRect.width - cappedRawWidth)
+          : session.startRect.x,
+        y: activeEdges.top
+          ? session.startRect.y + (session.startRect.height - cappedRawHeight)
+          : session.startRect.y,
+        width: cappedRawWidth,
+        height: cappedRawHeight,
+      };
 
-        let effectiveMinWidth = bounds.minWidth;
-        let effectiveMinHeight = 24;
+      const snapResult = snapResizeRect(
+        rawCanvasCandidate,
+        activeEdges,
+        session.otherRects,
+        session.containerRect,
+        {
+          zoom: metrics.scale,
+          snapEnabled: !disableSnap,
+          showGrid: cfg.showGrid,
+          gridSize: cfg.gridSize,
+          pointerType: session.pointerType,
+          extraContainerLinesX: session.extraContainerLinesX,
+          extraContainerLinesY: session.extraContainerLinesY,
+        },
+        prevSnapLockRef.current,
+      );
+      prevSnapLockRef.current = snapResult.nextLock;
 
-        if (measureMinSize) {
-          const probeWidth = resizedX
-            ? Math.max(bounds.minWidth, snappedCandidate.width)
-            : Math.max(1, startRect.width);
-          const measured = measureMinSize(probeWidth);
+      // Enforce maxWidth cap after snap while keeping opposite edge anchored
+      let snappedWidth = resizedX
+        ? Math.min(bounds.maxWidth, snapResult.rect.width)
+        : session.startRect.width;
+      let snappedHeight = resizedY
+        ? snapResult.rect.height
+        : session.startRect.height;
+      const snappedOffsetX = activeEdges.left
+        ? session.startOffsetX + (session.startWidth - snappedWidth)
+        : session.startOffsetX;
+      const snappedOffsetY = activeEdges.top
+        ? session.startOffsetY + (session.startHeight - snappedHeight)
+        : session.startOffsetY;
+
+      const startOffsetRect: AutofitRect = {
+        x: session.startOffsetX,
+        y: session.startOffsetY,
+        width: session.startWidth,
+        height: session.startHeight,
+      };
+      const snappedOffsetCandidate: AutofitRect = {
+        x: snappedOffsetX,
+        y: snappedOffsetY,
+        width: snappedWidth,
+        height: snappedHeight,
+      };
+
+      let effectiveMinWidth = bounds.minWidth;
+      let effectiveMinHeight = 24;
+
+      if (cfg.measureMinSize) {
+        const probeWidth = resizedX
+          ? Math.max(bounds.minWidth, snappedWidth)
+          : Math.max(1, session.startWidth);
+        const measured = cfg.measureMinSize(probeWidth);
+        effectiveMinWidth = Math.min(
+          bounds.maxWidth,
+          Math.max(bounds.minWidth, measured.minWidth),
+        );
+        effectiveMinHeight = measured.minHeight > 0 ? measured.minHeight : 24;
+
+        const fixedHeight = preDragSnapshot.current.height;
+        if (
+          resizedX &&
+          !resizedY &&
+          fixedHeight != null &&
+          measured.minHeight > fixedHeight
+        ) {
+          if (minWidthForFixedHeightRef.current === null) {
+            let lo = effectiveMinWidth;
+            let hi = Math.max(effectiveMinWidth, session.startWidth);
+            let best = hi;
+            for (let i = 0; i < 8; i += 1) {
+              const mid = (lo + hi) / 2;
+              if (cfg.measureMinSize(mid).minHeight <= fixedHeight) {
+                best = mid;
+                hi = mid;
+              } else {
+                lo = mid;
+              }
+            }
+            minWidthForFixedHeightRef.current = Math.ceil(best);
+          }
           effectiveMinWidth = Math.min(
             bounds.maxWidth,
-            Math.max(bounds.minWidth, measured.minWidth),
+            Math.max(effectiveMinWidth, minWidthForFixedHeightRef.current),
           );
-          effectiveMinHeight =
-            measured.minHeight > 0 ? measured.minHeight : 24;
-
-          const fixedHeight = preDragSnapshot.current.height;
-          if (
-            resizedX &&
-            !resizedY &&
-            fixedHeight != null &&
-            measured.minHeight > fixedHeight
-          ) {
-            if (minWidthForFixedHeightRef.current === null) {
-              let lo = effectiveMinWidth;
-              let hi = Math.max(effectiveMinWidth, startRect.width);
-              let best = hi;
-              for (let i = 0; i < 8; i += 1) {
-                const mid = (lo + hi) / 2;
-                if (measureMinSize(mid).minHeight <= fixedHeight) {
-                  best = mid;
-                  hi = mid;
-                } else {
-                  lo = mid;
-                }
-              }
-              minWidthForFixedHeightRef.current = Math.ceil(best);
-            }
-            effectiveMinWidth = Math.min(
-              bounds.maxWidth,
-              Math.max(effectiveMinWidth, minWidthForFixedHeightRef.current),
-            );
-          }
-
-          if (resizedX && snappedCandidate.width < effectiveMinWidth) {
-            const remeasured = measureMinSize(effectiveMinWidth);
-            effectiveMinHeight =
-              remeasured.minHeight > 0 ? remeasured.minHeight : 24;
-          }
         }
 
-        const clamped = clampResizedRectToMinSize(
-          startRect,
-          snappedCandidate,
-          activeEdges,
-          resizedX ? effectiveMinWidth : 0,
-          resizedY ? effectiveMinHeight : 0,
-        );
-
-        const didSnap =
-          snapResult.snapped &&
-          (!resizedX || Math.abs(clamped.width - snappedCandidate.width) < 0.01) &&
-          (!resizedY || Math.abs(clamped.height - snappedCandidate.height) < 0.01);
-
-        const finalOffsetX = effectiveOrigin.centerMode
-          ? effectiveOrigin.offsetX - (clamped.width - startRect.width) / 2
-          : clamped.x;
-        const finalOffsetY = effectiveOrigin.centerMode
-          ? effectiveOrigin.offsetY - (clamped.height - startRect.height) / 2
-          : clamped.y;
-
-        const finalWidth = resizedX
-          ? clamped.width
-          : preDragSnapshot.current.width;
-        const finalHeight = resizedY
-          ? clamped.height
-          : preDragSnapshot.current.height;
-
-        setWidth(finalWidth);
-        setHeight(finalHeight);
-        setOffsetX(finalOffsetX);
-        setOffsetY(finalOffsetY);
-        setSnapped(didSnap);
-        latestPosRef.current = { x: finalOffsetX, y: finalOffsetY };
-        latestSizeRef.current = {
-          width: finalWidth,
-          height: finalHeight,
-          fontScale: origin.fontScale,
-        };
-        onResizeFrame?.({
-          width: finalWidth,
-          height: finalHeight,
-          fontScale: origin.fontScale,
-        });
+        if (resizedX && snappedWidth < effectiveMinWidth) {
+          const remeasured = cfg.measureMinSize(effectiveMinWidth);
+          effectiveMinHeight =
+            remeasured.minHeight > 0 ? remeasured.minHeight : 24;
+        }
       }
-    };
 
-    let latestMoveEvent: PointerEvent | null = null;
-    const handlePointerMove = (e: PointerEvent) => {
-      latestMoveEvent = e;
-      if (rafRef.current !== null) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        const nextEvent = latestMoveEvent;
-        latestMoveEvent = null;
-        if (nextEvent) applyMove(nextEvent);
+      const clamped = clampResizedRectToMinSize(
+        startOffsetRect,
+        snappedOffsetCandidate,
+        activeEdges,
+        resizedX ? effectiveMinWidth : 0,
+        resizedY ? effectiveMinHeight : 0,
+      );
+
+      const xUnclamped =
+        !resizedX || Math.abs(clamped.width - snappedWidth) < 0.01;
+      const yUnclamped =
+        !resizedY || Math.abs(clamped.height - snappedHeight) < 0.01;
+
+      snappedWidth = Math.round(clamped.width);
+      snappedHeight = Math.round(clamped.height);
+
+      const finalOffsetX = isCenterMode
+        ? Math.round(
+            session.startOffsetX - (snappedWidth - session.startWidth) / 2,
+          )
+        : Math.round(clamped.x);
+      const finalOffsetY = isCenterMode
+        ? Math.round(
+            session.startOffsetY - (snappedHeight - session.startHeight) / 2,
+          )
+        : Math.round(clamped.y);
+
+      const finalWidth = resizedX
+        ? snappedWidth
+        : preDragSnapshot.current.width;
+      const finalHeight = resizedY
+        ? snappedHeight
+        : preDragSnapshot.current.height;
+
+      const filteredGuides = snapResult.guides.filter((g) =>
+        g.axis === "x" ? xUnclamped : yUnclamped,
+      );
+      const filteredSizeGuides = snapResult.sizeGuides.filter((g) =>
+        g.axis === "x" ? xUnclamped : yUnclamped,
+      );
+      const didSnap =
+        !disableSnap &&
+        (filteredGuides.length > 0 || filteredSizeGuides.length > 0);
+
+      if (didSnap) {
+        snapOverlayController.setGuides({
+          guides: filteredGuides,
+          sizeGuides: filteredSizeGuides,
+        });
+      } else {
+        snapOverlayController.clear();
+      }
+
+      setWidth(finalWidth);
+      setHeight(finalHeight);
+      setOffsetX(finalOffsetX);
+      setOffsetY(finalOffsetY);
+      setSnapped(didSnap);
+      latestPosRef.current = { x: finalOffsetX, y: finalOffsetY };
+      latestSizeRef.current = {
+        width: finalWidth,
+        height: finalHeight,
+        fontScale: session.startFontScale,
+      };
+      cfg.onResizeFrame?.({
+        width: finalWidth,
+        height: finalHeight,
+        fontScale: session.startFontScale,
       });
     };
 
-    const handlePointerUp = () => {
+    const scheduleSample = (sample: PointerSample) => {
+      latestQueuedSample = sample;
+      if (rafRef.current !== null) return;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const next = latestQueuedSample;
+        latestQueuedSample = null;
+        if (next) applySample(next);
+      });
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      scheduleSample({
+        clientX: e.clientX,
+        clientY: e.clientY,
+        altKey: e.altKey,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+      });
+    };
+
+    const finishGesture = (commit: boolean) => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
 
-      // Save to the global store from our refs so the element stays where dropped
-      if (isMoving && didDragMoveRef.current) {
-        updatePosition(id, activeBreakpoint, {
-          x: latestPosRef.current.x,
-          y: latestPosRef.current.y,
+      // Flush final queued pointer move on drop so last frame is never dropped
+      if (commit && latestQueuedSample) {
+        const finalSample = latestQueuedSample;
+        latestQueuedSample = null;
+        applySample(finalSample);
+      } else {
+        latestQueuedSample = null;
+      }
+
+      snapOverlayController.clear();
+      prevSnapLockRef.current = EMPTY_SNAP_LOCK;
+      releaseCapture();
+
+      const session = sessionRef.current;
+      const cfg = latestPropsRef.current;
+
+      if (!commit) {
+        setWidth(preDragSnapshot.current.width);
+        setHeight(preDragSnapshot.current.height);
+        setFontScale(preDragSnapshot.current.fontScale);
+        setOffsetX(preDragSnapshot.current.offsetX);
+        setOffsetY(preDragSnapshot.current.offsetY);
+        latestPosRef.current = {
+          x: preDragSnapshot.current.offsetX,
+          y: preDragSnapshot.current.offsetY,
+        };
+        latestSizeRef.current = {
+          width: preDragSnapshot.current.width,
+          height: preDragSnapshot.current.height,
+          fontScale: preDragSnapshot.current.fontScale,
+        };
+        cfg.onResizeFrame?.({
+          width: preDragSnapshot.current.width,
+          height: preDragSnapshot.current.height,
+          fontScale: preDragSnapshot.current.fontScale,
         });
+      } else if (session?.kind === "move" && session.didMove) {
+        const posChanged =
+          latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
+          latestPosRef.current.y !== preDragSnapshot.current.offsetY;
+        if (posChanged) {
+          cfg.updatePosition(id, cfg.activeBreakpoint, {
+            x: latestPosRef.current.x,
+            y: latestPosRef.current.y,
+          });
+        }
         suppressNextClickRef.current = true;
         setTimeout(() => {
           suppressNextClickRef.current = false;
         }, 0);
-      } else if (activeHandle) {
+      } else if (session?.kind === "resize") {
         const movedAnchor =
           latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
           latestPosRef.current.y !== preDragSnapshot.current.offsetY;
@@ -984,9 +1469,9 @@ export function CanvasNode({
           latestSizeRef.current.fontScale !== preDragSnapshot.current.fontScale;
 
         if (movedAnchor) {
-          updateGeometry(
+          cfg.updateGeometry(
             id,
-            activeBreakpoint,
+            cfg.activeBreakpoint,
             {
               width: latestSizeRef.current.width,
               height: latestSizeRef.current.height,
@@ -998,7 +1483,7 @@ export function CanvasNode({
             },
           );
         } else if (sizeChanged) {
-          updateSize(id, activeBreakpoint, {
+          cfg.updateSize(id, cfg.activeBreakpoint, {
             width: latestSizeRef.current.width,
             height: latestSizeRef.current.height,
             fontScale: latestSizeRef.current.fontScale,
@@ -1006,80 +1491,69 @@ export function CanvasNode({
         }
       }
 
-      didDragMoveRef.current = false;
+      sessionRef.current = null;
       setActiveHandle(null);
-      setIsPendingMove(false);
       setIsMoving(false);
       setSnapped(false);
-      setActiveSnapLines([]); // Clear snap lines on drop
+      setHasPointerSession(false);
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setWidth(preDragSnapshot.current.width);
-      setHeight(preDragSnapshot.current.height);
-      setFontScale(preDragSnapshot.current.fontScale);
-      setOffsetX(preDragSnapshot.current.offsetX);
-      setOffsetY(preDragSnapshot.current.offsetY);
-      onResizeFrame?.({
-        width: preDragSnapshot.current.width,
-        height: preDragSnapshot.current.height,
-        fontScale: preDragSnapshot.current.fontScale,
-      });
-      didDragMoveRef.current = false;
-      setActiveHandle(null);
-      setIsPendingMove(false);
-      setIsMoving(false);
-      setSnapped(false);
-      setActiveSnapLines([]); // Clear snap lines on cancel
+    const handlePointerUp = () => finishGesture(true);
+    const handlePointerCancel = () => finishGesture(false);
+
+    const handleModifierKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        finishGesture(false);
+        return;
+      }
+      if (
+        (e.key === "Alt" ||
+          e.key === "Shift" ||
+          e.key === "Control" ||
+          e.key === "Meta") &&
+        lastAppliedSample
+      ) {
+        scheduleSample({
+          ...lastAppliedSample,
+          altKey: e.altKey,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          shiftKey: e.shiftKey,
+        });
+      }
     };
 
     document.addEventListener("pointermove", handlePointerMove);
     document.addEventListener("pointerup", handlePointerUp);
-    document.addEventListener("pointercancel", handlePointerUp);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointercancel", handlePointerCancel);
+    document.addEventListener("keydown", handleModifierKey);
+    document.addEventListener("keyup", handleModifierKey);
 
-    if (isMoving || activeHandle) {
-      document.body.style.cursor = isMoving
-        ? "move"
-        : activeHandle
-          ? HANDLE_CURSOR[activeHandle]
-          : "";
+    const initialSession = sessionRef.current;
+    if (initialSession?.kind === "resize" && initialSession.handle) {
+      document.body.style.cursor = HANDLE_CURSOR[initialSession.handle];
+      document.body.style.userSelect = "none";
+    } else if (initialSession?.kind === "move" && initialSession.didMove) {
+      document.body.style.cursor = "move";
       document.body.style.userSelect = "none";
     }
 
     return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      snapOverlayController.clear();
       document.removeEventListener("pointermove", handlePointerMove);
       document.removeEventListener("pointerup", handlePointerUp);
-      document.removeEventListener("pointercancel", handlePointerUp);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointercancel", handlePointerCancel);
+      document.removeEventListener("keydown", handleModifierKey);
+      document.removeEventListener("keyup", handleModifierKey);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
-  }, [
-    activeHandle,
-    isMoving,
-    isPendingMove,
+  }, [hasPointerSession, id]);
 
-    minWidth,
-    resolvedMaxWidth,
-    minFontScale,
-    maxFontScale,
-    effectiveSnapIncrement,
-    snapEnabled,
-    isMobilePreview,
-    cornerMode,
-    activeBreakpoint,
-    elementBounds,
-    id,
-    setActiveSnapLines,
-    updatePosition,
-    updateSize,
-    updateGeometry,
-    measureMinSize,
-    onResizeFrame,
-  ]);
   const isBusy = activeHandle !== null || isMoving;
   const isFullWidth = style?.width === "100%";
   const shouldBeBlock =
@@ -1108,6 +1582,7 @@ export function CanvasNode({
   const interactiveNode = (
     <div
       ref={elementRef}
+      data-canvas-node-id={id}
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
       onPointerDown={startMove}
@@ -1145,7 +1620,7 @@ export function CanvasNode({
           : undefined,
         willChange: isBusy ? "transform" : undefined,
       }}
-      className={`group outline-none ${isBusy ? "" : "transition-[width,height,min-height,transform,box-shadow] duration-150 ease-out"} ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
+      className={`group outline-none ${isBusy || isNudging ? "" : "transition-[width,height,min-height,transform,box-shadow] duration-150 ease-out"} ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
     >
       {/* Dynamic Injection of the Child Component (The Picture) */}
       {children({ fontScale, isBusy, isSelected, width, height })}

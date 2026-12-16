@@ -1009,8 +1009,7 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "resetSize",
         ),
-      getSize: (id, breakpoint) =>
-        get().sizes[id]?.[breakpoint] ?? get().sizes[id]?.desktop,
+      getSize: (id, breakpoint) => get().sizes[id]?.[breakpoint],
 
       updatePosition: (id, breakpoint, pos) =>
         set(
@@ -1042,8 +1041,7 @@ export const useBuilderStore = create<BuilderState>()(
           "resetPosition",
         ),
       getPosition: (id, breakpoint) =>
-        get().positions[id]?.[breakpoint] ??
-        get().positions[id]?.desktop ?? { x: 0, y: 0 },
+        get().positions[id]?.[breakpoint] ?? { x: 0, y: 0 },
 
       updateTextAlign: (id, breakpoint, align) =>
         set(
@@ -1202,12 +1200,24 @@ export const useBuilderStore = create<BuilderState>()(
 
       updateElementBounds: (id, breakpoint, bounds) =>
         set(
-          (state) => ({
-            elementBounds: {
-              ...state.elementBounds,
-              [id]: { ...state.elementBounds[id], [breakpoint]: bounds },
-            },
-          }),
+          (state) => {
+            const prev = state.elementBounds[id]?.[breakpoint];
+            if (
+              prev &&
+              Math.abs(prev.x - bounds.x) < 0.05 &&
+              Math.abs(prev.y - bounds.y) < 0.05 &&
+              Math.abs(prev.width - bounds.width) < 0.05 &&
+              Math.abs(prev.height - bounds.height) < 0.05
+            ) {
+              return {};
+            }
+            return {
+              elementBounds: {
+                ...state.elementBounds,
+                [id]: { ...state.elementBounds[id], [breakpoint]: bounds },
+              },
+            };
+          },
           false,
           "updateElementBounds",
         ),

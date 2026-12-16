@@ -9,6 +9,11 @@ import {
 import { useTextBoxAutofit } from "@/src/storefront-core/use-text-box-autofit";
 import { CanvasNode, CanvasNodeProps } from "./canvas-node";
 import {
+  domRectToCanvasRect,
+  measureCanvasMetrics,
+} from "./utils/canvas-coordinates";
+import { roundRect } from "./utils/snapping";
+import {
   useCallback,
   useLayoutEffect,
   useRef,
@@ -302,15 +307,8 @@ export default function EditableText({
         : null;
     let rect = { x: 0, y: 0, width: 0, height: 0 };
     if (el && frame) {
-      const cRect = frame.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const scale = cRect.width / frame.offsetWidth || 1;
-      rect = {
-        x: Math.round((elRect.left - cRect.left) / scale),
-        y: Math.round((elRect.top - cRect.top) / scale),
-        width: Math.round(elRect.width / scale),
-        height: Math.round(elRect.height / scale),
-      };
+      const metrics = measureCanvasMetrics(frame);
+      rect = roundRect(domRectToCanvasRect(el.getBoundingClientRect(), metrics));
     }
 
     setNodeRuntimeMetrics(id, {

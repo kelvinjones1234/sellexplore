@@ -9,6 +9,11 @@ import {
 import { getIconComponent } from "@/src/builder/icon-registry";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { CanvasNode, type CanvasNodeProps } from "./canvas-node";
+import {
+  domRectToCanvasRect,
+  measureCanvasMetrics,
+} from "./utils/canvas-coordinates";
+import { roundRect } from "./utils/snapping";
 
 export interface EditableIconProps extends Omit<
   CanvasNodeProps,
@@ -97,15 +102,8 @@ export default function EditableIcon({
         : null;
     let rect = { x: 0, y: 0, width: boxWidth, height: boxHeight };
     if (el && frame) {
-      const cRect = frame.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const scale = cRect.width / frame.offsetWidth || 1;
-      rect = {
-        x: Math.round((elRect.left - cRect.left) / scale),
-        y: Math.round((elRect.top - cRect.top) / scale),
-        width: Math.round(elRect.width / scale),
-        height: Math.round(elRect.height / scale),
-      };
+      const metrics = measureCanvasMetrics(frame);
+      rect = roundRect(domRectToCanvasRect(el.getBoundingClientRect(), metrics));
     }
 
     setNodeRuntimeMetrics(id, {

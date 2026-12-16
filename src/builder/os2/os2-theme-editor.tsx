@@ -68,7 +68,9 @@ import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import EditableText from "@/src/builder/editable-text";
 import EditableIcon from "@/src/builder/editable-icon";
 import EditableButton from "@/src/builder/utils/editable-button";
-import SnapLinesOverlay from "@/src/builder/utils/snap-lines-overlay";
+import SnapLinesOverlay, {
+  type SnapOverlayHandle,
+} from "@/src/builder/utils/snap-lines-overlay";
 import InspectorPanel from "@/src/builder/panels/inspector-panel";
 import FloatingQuickBar from "@/src/builder/floating-quick-bar";
 import { useBuilderShortcuts } from "@/src/builder/use-builder-shortcuts";
@@ -247,6 +249,7 @@ export default function OS2ThemeEditor({
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const snapOverlayRef = useRef<SnapOverlayHandle>(null);
   const pageMenuRef = useRef<HTMLDivElement>(null);
   const zoomMenuRef = useRef<HTMLDivElement>(null);
   const scrollXRatioRef = useRef(0.5);
@@ -646,10 +649,15 @@ export default function OS2ThemeEditor({
     setCanvasVisualScale(totalVisualScale);
   }, [totalVisualScale, setCanvasVisualScale]);
 
-  const handleDeviceChange = useCallback((nextDevice: "desktop" | "mobile") => {
-    setDevice(nextDevice);
-    setContentHeight(nextDevice === "desktop" ? 1800 : 812);
-  }, []);
+  const handleDeviceChange = useCallback(
+    (nextDevice: "desktop" | "mobile") => {
+      snapOverlayRef.current?.clear();
+      setActiveBreakpoint(nextDevice);
+      setDevice(nextDevice);
+      setContentHeight(nextDevice === "desktop" ? 1800 : 812);
+    },
+    [setActiveBreakpoint],
+  );
 
   const handleZoomOut = useCallback(() => {
     if (zoom === "fit") {
@@ -745,6 +753,7 @@ export default function OS2ThemeEditor({
         suppressNextChangeRef.current = true;
       }
       try {
+        snapOverlayRef.current?.clear();
         setContentHeight(device === "desktop" ? 1800 : 812);
         switchOS2Page(nextPageKey, manifest);
       } finally {
@@ -1507,7 +1516,7 @@ export default function OS2ThemeEditor({
                     } as React.CSSProperties
                   }
                 >
-                  <SnapLinesOverlay />
+                  <SnapLinesOverlay ref={snapOverlayRef} />
 
                   {!bundle || !activePage ? (
                     <div className="min-h-[520px] flex flex-col items-center justify-center gap-2.5 text-[var(--dash-ink-tertiary)]">

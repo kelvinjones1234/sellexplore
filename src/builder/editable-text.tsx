@@ -101,6 +101,7 @@ export interface EditableTextProps extends Omit<
   as?: React.ElementType;
   defaultText: string;
   readOnly?: boolean;
+  ariaLabel?: string;
 }
 
 export default function EditableText({
@@ -108,6 +109,7 @@ export default function EditableText({
   as: Tag = "p",
   defaultText,
   readOnly = false,
+  ariaLabel,
   className = "",
   style,
   ...canvasProps
@@ -117,6 +119,7 @@ export default function EditableText({
   const isHeading = typeof Tag === "string" && /^h[1-6]$/.test(Tag);
   const defaultFont = isHeading ? "var(--font-heading)" : "var(--font-body)";
   const textValue = useBuilderStore((state) => {
+    if (readOnly) return defaultText;
     if (state.activeBreakpoint === "mobile" && id in state.mobileContent)
       return state.mobileContent[id];
     return state.content[id] ?? defaultText;
@@ -163,11 +166,12 @@ export default function EditableText({
         : "text";
 
   const elementLabel =
-    elementKind === "heading"
+    canvasProps.label ||
+    (elementKind === "heading"
       ? "Heading"
       : elementKind === "button"
         ? "Button"
-        : "Text";
+        : "Text");
 
   const activeLineHeight = useBuilderStore((state) => {
     const pb = state.lineHeight?.[id];
@@ -417,6 +421,7 @@ export default function EditableText({
       label: elementLabel,
       kind: elementKind,
       defaultText,
+      readOnly,
       formats: effectiveFormats,
       fontSize: Math.round(
         Number.isFinite(reportedFontSize) ? reportedFontSize : 16,
@@ -435,6 +440,7 @@ export default function EditableText({
     elementLabel,
     elementKind,
     defaultText,
+    readOnly,
     effectiveFormats,
     baseFontSize,
     authoredFontSizePx,
@@ -643,6 +649,7 @@ export default function EditableText({
       id={id}
       label={elementLabel}
       cornerMode="free"
+      allowInlineEdit={!readOnly}
       measureMinSize={measureMinSize}
       onResizeFrame={handleResizeFrame}
       slotContent={slotContent}
@@ -738,6 +745,7 @@ export default function EditableText({
               <Tag
                 data-snap-target="text"
                 data-layout-node={id}
+                aria-label={ariaLabel}
                 ref={(node: HTMLElement | null) => {
                   visibleRef.current = node;
                 }}

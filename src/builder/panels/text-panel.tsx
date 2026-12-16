@@ -115,8 +115,10 @@ export default function TextPanel({
         });
 
   const activeNodeMeta = textNodes.find((n) => n.id === selectedBlockId);
+  const isReadOnly = Boolean(activeNodeMeta?.readOnly || metrics?.readOnly);
   const hasMobileCopyOverride = Boolean(
-    selectedBlockId &&
+    !isReadOnly &&
+      selectedBlockId &&
       activeBreakpoint === "mobile" &&
       selectedBlockId in mobileContent,
   );
@@ -125,7 +127,9 @@ export default function TextPanel({
       ? mobileContent[selectedBlockId]
       : content[selectedBlockId]
     : undefined;
-  const activeValue = storedValue ?? metrics?.defaultText ?? "";
+  const activeValue = isReadOnly
+    ? (metrics?.defaultText ?? "")
+    : (storedValue ?? metrics?.defaultText ?? "");
   const isSelectedButton =
     activeNodeMeta?.kind === "button" || metrics?.kind === "button";
   const supportsLink = isSelectedButton && metrics?.supportsLink !== false;
@@ -188,11 +192,16 @@ export default function TextPanel({
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label
-                htmlFor={`text-panel-copy-${selectedBlockId}`}
+                htmlFor={
+                  isReadOnly ? undefined : `text-panel-copy-${selectedBlockId}`
+                }
                 className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]"
               >
-                {activeBreakpoint === "mobile" ? "Mobile" : "Desktop"}{" "}
-                {isSelectedButton ? "button label" : "text copy"}
+                {isReadOnly
+                  ? "Dynamic text"
+                  : `${activeBreakpoint === "mobile" ? "Mobile" : "Desktop"} ${
+                      isSelectedButton ? "button label" : "text copy"
+                    }`}
               </label>
               {hasMobileCopyOverride && (
                 <button
@@ -204,20 +213,32 @@ export default function TextPanel({
                 </button>
               )}
             </div>
-            <textarea
-              id={`text-panel-copy-${selectedBlockId}`}
-              rows={isSelectedButton ? 1 : 3}
-              value={activeValue}
-              placeholder={
-                isSelectedButton
-                  ? "Enter button label…"
-                  : "Enter text for this block…"
-              }
-              onChange={(e) =>
-                updateContent(selectedBlockId, e.target.value, activeBreakpoint)
-              }
-              className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:border-[var(--dash-brand)] resize-y"
-            />
+            {isReadOnly ? (
+              <div className="space-y-1">
+                <div className="w-full rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-inset)] px-2.5 py-1.5 text-[12px] text-[var(--dash-ink-secondary)] break-words">
+                  {activeValue || "Dynamic storefront text"}
+                </div>
+                <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] leading-snug">
+                  Updates automatically from store data. Style typography and
+                  color below.
+                </p>
+              </div>
+            ) : (
+              <textarea
+                id={`text-panel-copy-${selectedBlockId}`}
+                rows={isSelectedButton ? 1 : 3}
+                value={activeValue}
+                placeholder={
+                  isSelectedButton
+                    ? "Enter button label…"
+                    : "Enter text for this block…"
+                }
+                onChange={(e) =>
+                  updateContent(selectedBlockId, e.target.value, activeBreakpoint)
+                }
+                className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] focus:outline-none focus:border-[var(--dash-brand)] resize-y"
+              />
+            )}
           </div>
 
           {supportsLink && (
@@ -434,14 +455,19 @@ export default function TextPanel({
           {textNodes.map((node) => {
             const active = selectedBlockId === node.id;
             const hidden = Boolean(isHidden[node.id]);
-            const runtimeDefault = getNodeRuntimeMetrics(node.id)?.defaultText;
-            const preview =
-              (activeBreakpoint === "mobile"
-                ? mobileContent[node.id]
-                : undefined) ??
-              content[node.id] ??
-              runtimeDefault ??
-              "";
+            const runtimeMetrics = getNodeRuntimeMetrics(node.id);
+            const runtimeDefault = runtimeMetrics?.defaultText;
+            const nodeReadOnly = Boolean(
+              node.readOnly || runtimeMetrics?.readOnly,
+            );
+            const preview = nodeReadOnly
+              ? (runtimeDefault ?? "")
+              : ((activeBreakpoint === "mobile"
+                  ? mobileContent[node.id]
+                  : undefined) ??
+                content[node.id] ??
+                runtimeDefault ??
+                "");
 
             return (
               <button
@@ -466,7 +492,7 @@ export default function TextPanel({
                     >
                       {node.label}
                     </span>
-                    {node.kind === "button" && (
+                    {(node.kind === "button" || nodeReadOnly) && (
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9.5px] font-medium shrink-0 ${
                           active
@@ -474,7 +500,7 @@ export default function TextPanel({
                             : "bg-[var(--dash-surface-inset)] border-[var(--dash-border)] text-[var(--dash-ink-tertiary)]"
                         }`}
                       >
-                        Button
+                        {node.kind === "button" ? "Button" : "Dynamic"}
                       </span>
                     )}
                   </div>

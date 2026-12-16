@@ -309,7 +309,30 @@ function ElementInspector({ blockId }: { blockId: string }) {
     () => NOOP_METRICS,
   );
 
-  const blockContent = storedContent ?? metrics?.defaultText ?? "";
+  const schemaReadOnly = useBuilderStore((s) => {
+    const manifest = getTemplateManifest(s.activeTemplateId);
+    if (s.os2Mode && isOS2Manifest(manifest)) {
+      const containers = [
+        s.os2HeaderGroup,
+        s.os2PagesByKey[s.activePageKey]?.templateJson,
+        s.os2FooterGroup,
+      ];
+      for (const c of containers) {
+        if (!c) continue;
+        for (const secId of c.order) {
+          const dyn = getOS2SectionDynamicSchema(secId, c.sections[secId], manifest);
+          const match = dyn?.editableNodes.find((n) => n.id === blockId);
+          if (match) return Boolean(match.readOnly);
+        }
+      }
+    }
+    return false;
+  });
+
+  const isReadOnly = Boolean(metrics?.readOnly || schemaReadOnly);
+  const blockContent = isReadOnly
+    ? (metrics?.defaultText ?? "")
+    : (storedContent ?? metrics?.defaultText ?? "");
   const isIcon = metrics?.kind === "icon";
   const isButton =
     !isIcon &&
@@ -1293,6 +1316,11 @@ function ElementInspector({ blockId }: { blockId: string }) {
               <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[var(--dash-ink)] text-[9.5px] font-semibold uppercase tracking-wider">
                 {metrics?.kind ?? (isButton ? "button" : "text")}
               </span>
+              {isReadOnly && (
+                <span className="px-1.5 py-0.5 rounded bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[var(--dash-ink-tertiary)] text-[9.5px] font-medium">
+                  Dynamic
+                </span>
+              )}
               <span className="text-[10px] font-medium text-[var(--dash-ink-tertiary)] capitalize">
                 {activeBreakpoint}
               </span>
@@ -1334,13 +1362,16 @@ function ElementInspector({ blockId }: { blockId: string }) {
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
               <label
-                htmlFor={`inspector-copy-${blockId}`}
+                htmlFor={isReadOnly ? undefined : `inspector-copy-${blockId}`}
                 className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]"
               >
-                {activeBreakpoint === "mobile" ? "Mobile" : "Desktop"}{" "}
-                {isButton ? "button label" : "text copy"}
+                {isReadOnly
+                  ? "Dynamic text"
+                  : `${activeBreakpoint === "mobile" ? "Mobile" : "Desktop"} ${
+                      isButton ? "button label" : "text copy"
+                    }`}
               </label>
-              {hasMobileCopyOverride && (
+              {!isReadOnly && hasMobileCopyOverride && (
                 <button
                   type="button"
                   onClick={() => clearMobileContent(blockId)}
@@ -1350,18 +1381,30 @@ function ElementInspector({ blockId }: { blockId: string }) {
                 </button>
               )}
             </div>
-            <textarea
-              id={`inspector-copy-${blockId}`}
-              rows={isButton ? 1 : 2}
-              value={blockContent}
-              placeholder={
-                isButton ? "Enter button label…" : "Edit text directly…"
-              }
-              onChange={(e) =>
-                updateContent(blockId, e.target.value, activeBreakpoint)
-              }
-              className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:outline-none px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] resize-y transition-colors duration-150"
-            />
+            {isReadOnly ? (
+              <div className="space-y-1">
+                <div className="w-full rounded-[8px] border border-[var(--dash-border)] bg-[var(--dash-surface-inset)] px-2.5 py-1.5 text-[12px] text-[var(--dash-ink-secondary)] break-words select-text">
+                  {blockContent || "Dynamic storefront text"}
+                </div>
+                <p className="text-[10.5px] text-[var(--dash-ink-tertiary)] leading-snug">
+                  Text updates automatically from store data. Style color, font,
+                  and layout below.
+                </p>
+              </div>
+            ) : (
+              <textarea
+                id={`inspector-copy-${blockId}`}
+                rows={isButton ? 1 : 2}
+                value={blockContent}
+                placeholder={
+                  isButton ? "Enter button label…" : "Edit text directly…"
+                }
+                onChange={(e) =>
+                  updateContent(blockId, e.target.value, activeBreakpoint)
+                }
+                className="w-full rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] focus:border-[var(--dash-brand)] focus:outline-none px-2.5 py-1.5 text-[16px] lg:text-[12px] text-[var(--dash-ink)] placeholder:text-[var(--dash-ink-muted)] resize-y transition-colors duration-150"
+              />
+            )}
           </div>
         )}
       </div>

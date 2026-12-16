@@ -193,8 +193,11 @@ export function CategoriesPageSection({
       : resolvedCategories.find((c) => c.name === effectiveCategory)?.name ??
         "Products";
 
+  const breadcrumbId = `${sectionId}-breadcrumb`;
   const titleId = `${sectionId}-title`;
   const subtitleId = `${sectionId}-subtitle`;
+  const activeCatId = `${sectionId}-active-category`;
+  const resultsCountId = `${sectionId}-results-count`;
   const emptyId = `${sectionId}-empty`;
   const layout = canvasToLayoutShape(canvas);
 
@@ -237,25 +240,36 @@ export function CategoriesPageSection({
         <div
           className={`relative z-20 max-w-[1200px] w-full mx-auto px-4 @sm:px-6 py-10 @md:py-14 flex flex-col justify-center ${bannerAlign}`}
         >
-          <nav
-            aria-label="Breadcrumb"
-            className="text-xs mb-4 flex items-center gap-1.5 text-white/70 uppercase tracking-wider font-semibold"
-          >
-            {isDesignMode ? (
-              <span>Home</span>
-            ) : (
-              <Link
-                href={resolveStoreHref("/")}
-                className="hover:text-white transition-colors"
-              >
-                Home
-              </Link>
+          <OS2CanvasText
+            id={breadcrumbId}
+            canvas={canvas}
+            as="nav"
+            ariaLabel="Breadcrumb"
+            label="Breadcrumb"
+            readOnly={true}
+            defaultText="Home / Categories"
+            display="inline-block"
+            wrapperClassName="mb-4 max-w-full"
+            className="text-xs uppercase tracking-wider font-semibold block"
+            style={{ color: "rgba(255, 255, 255, 0.75)" }}
+            defaults={{ fontWeight: "600" }}
+            resizable={false}
+            movable={false}
+            renderLiveContent={() => (
+              <span className="inline-flex items-center gap-1.5">
+                <Link
+                  href={resolveStoreHref("/")}
+                  className="hover:opacity-100 opacity-85 transition-opacity"
+                >
+                  Home
+                </Link>
+                <span aria-hidden className="opacity-55">
+                  /
+                </span>
+                <span>Categories</span>
+              </span>
             )}
-            <span aria-hidden className="text-white/40">
-              /
-            </span>
-            <span className="text-white">Categories</span>
-          </nav>
+          />
 
           <OS2CanvasText
             id={titleId}
@@ -328,13 +342,34 @@ export function CategoriesPageSection({
       <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8 @md:py-10">
         <div>
           <div className="flex flex-col @sm:flex-row @sm:items-end justify-between mb-6 gap-2">
-            <h2 className="text-xl @md:text-2xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight">
-              {selectedCategoryName}
-            </h2>
-            <span className="text-sm font-medium text-[var(--brand-text-muted,#6b7280)] tabular-nums">
-              Showing {filteredProducts.length}{" "}
-              {filteredProducts.length === 1 ? "result" : "results"}
-            </span>
+            <OS2CanvasText
+              id={activeCatId}
+              canvas={canvas}
+              as="h2"
+              label="Collection Heading"
+              readOnly={true}
+              defaultText={selectedCategoryName}
+              display="inline-block"
+              className="text-xl @md:text-2xl font-semibold text-[var(--brand-text,#1f2937)] tracking-tight block"
+              defaults={{ fontWeight: "600" }}
+              resizable={false}
+              movable={false}
+            />
+            <OS2CanvasText
+              id={resultsCountId}
+              canvas={canvas}
+              as="span"
+              label="Results Count"
+              readOnly={true}
+              defaultText={`Showing ${filteredProducts.length} ${
+                filteredProducts.length === 1 ? "result" : "results"
+              }`}
+              display="inline-block"
+              className="text-sm font-medium text-[var(--brand-text-muted,#6b7280)] tabular-nums shrink-0"
+              defaults={{ fontWeight: "500" }}
+              resizable={false}
+              movable={false}
+            />
           </div>
 
           {resolvedProducts.length === 0 ? (
@@ -396,7 +431,17 @@ export function CategoriesPageSection({
       </div>
 
       {!isDesignMode && (
-        <MobileLayoutStyles layout={layout} ids={[titleId, subtitleId, emptyId]} />
+        <MobileLayoutStyles
+          layout={layout}
+          ids={[
+            breadcrumbId,
+            titleId,
+            subtitleId,
+            activeCatId,
+            resultsCountId,
+            emptyId,
+          ]}
+        />
       )}
     </div>
   );
@@ -456,8 +501,10 @@ export function MainCategorySection({
   const activeImage = catImage || fallbackBanner || DEFAULT_CATEGORY.image;
 
   const layout = canvasToLayoutShape(canvas);
+  const breadcrumbId = `${sectionId}-breadcrumb`;
   const titleId = `${sectionId}-title`;
   const descId = `${sectionId}-description`;
+  const itemCountId = `${sectionId}-item-count`;
 
   const descPosY = canvas?.positions?.[descId]?.desktop?.y;
   const heroContentRef = useRef<HTMLDivElement | null>(null);
@@ -523,41 +570,52 @@ export function MainCategorySection({
             className="max-w-[var(--layout-frame-width)] mx-auto py-14 @sm:py-20"
           >
           {showBreadcrumb && (
-            <nav
-              aria-label="Breadcrumb"
-              className="text-xs mb-3 flex flex-wrap items-center gap-1 min-w-0"
+            <OS2CanvasText
+              id={breadcrumbId}
+              canvas={canvas}
+              as="nav"
+              ariaLabel="Breadcrumb"
+              label="Breadcrumb"
+              readOnly={true}
+              defaultText={`Home › Categories › ${catName}`}
+              display="inline-block"
+              wrapperClassName="mb-3 block max-w-full"
+              className="text-xs min-w-0 block"
               style={{
-                color: activeImage
-                  ? "#e5e7eb"
-                  : "var(--color-text-muted)",
+                color: activeImage ? "#e5e7eb" : "var(--color-text-muted)",
               }}
-            >
-              {isDesignMode ? (
-                <span>Home</span>
-              ) : (
-                <Link href={resolveStoreHref("/")} className="hover:opacity-80">
-                  Home
-                </Link>
+              resizable={true}
+              minWidth={140}
+              maxWidth={600}
+              renderLiveContent={() => (
+                <span className="inline-flex flex-wrap items-center gap-1 min-w-0">
+                  <Link
+                    href={resolveStoreHref("/")}
+                    className="hover:opacity-80"
+                  >
+                    Home
+                  </Link>
+                  <span aria-hidden>›</span>
+                  <Link
+                    href={resolveStoreHref("/categories")}
+                    className="hover:opacity-80"
+                  >
+                    Categories
+                  </Link>
+                  <span aria-hidden>›</span>
+                  <span className="font-medium break-words min-w-0">
+                    {catName}
+                  </span>
+                </span>
               )}
-              <span aria-hidden>›</span>
-              {isDesignMode ? (
-                <span>Categories</span>
-              ) : (
-                <Link
-                  href={resolveStoreHref("/categories")}
-                  className="hover:opacity-80"
-                >
-                  Categories
-                </Link>
-              )}
-              <span aria-hidden>›</span>
-              <span className="font-medium break-words min-w-0">{catName}</span>
-            </nav>
+            />
           )}
           <OS2CanvasText
             id={titleId}
             canvas={canvas}
             as="h1"
+            label="Category Title"
+            readOnly={true}
             defaultText={catName}
             display="inline-block"
             wrapperClassName="mb-2 block @md:inline-block align-top max-w-full min-w-0"
@@ -579,6 +637,8 @@ export function MainCategorySection({
                 id={descId}
                 canvas={canvas}
                 as="p"
+                label="Category Description"
+                readOnly={true}
                 defaultText={catDescription}
                 className="max-w-xl text-sm @sm:text-base opacity-90 block break-words"
                 resizable={true}
@@ -588,9 +648,23 @@ export function MainCategorySection({
             </div>
           )}
           {showItemCount && (
-            <p className="mt-2 text-sm tabular-nums" style={{ opacity: 0.85 }}>
-              {gridProducts.length} {gridProducts.length === 1 ? "item" : "items"}
-            </p>
+            <OS2CanvasText
+              id={itemCountId}
+              canvas={canvas}
+              as="p"
+              label="Item Count"
+              readOnly={true}
+              defaultText={`${gridProducts.length} ${
+                gridProducts.length === 1 ? "item" : "items"
+              }`}
+              display="inline-block"
+              wrapperClassName="mt-2 block max-w-full"
+              className="text-sm tabular-nums block"
+              style={{ opacity: 0.85 }}
+              resizable={true}
+              minWidth={80}
+              maxWidth={300}
+            />
           )}
           </div>
         </div>
@@ -630,7 +704,12 @@ export function MainCategorySection({
         </div>
       </section>
 
-      {!isDesignMode && <MobileLayoutStyles layout={layout} ids={[titleId, descId]} />}
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={layout}
+          ids={[breadcrumbId, titleId, descId, itemCountId]}
+        />
+      )}
     </div>
   );
 }
@@ -919,6 +998,9 @@ export function MainProductSection({
         ? "pb-16 @md:pb-24"
         : "pb-12 @md:pb-16";
 
+  const productTitleId = `${sectionId}-product-title`;
+  const productPriceId = `${sectionId}-product-price`;
+  const productDescId = `${sectionId}-product-description`;
   const descHeadingId = `${sectionId}-desc-heading`;
   const optionsHeadingId = `${sectionId}-options-heading`;
   const ctaId = `${sectionId}-cta`;
@@ -1013,16 +1095,35 @@ export function MainProductSection({
           {/* RIGHT – DETAILS */}
           <div className={`py-2 @lg:py-6 space-y-6 ${rightColClass} flex flex-col`}>
             <div className="space-y-1 @lg:space-y-2 text-[var(--brand-text,#1f2937)] min-w-0">
-              <h1
-                className="text-2xl @lg:text-3xl font-semibold capitalize text-[var(--brand-text,#1f2937)] tracking-tight break-words"
-                style={{ fontFamily: "var(--font-heading, inherit)" }}
-              >
-                {activeProduct.name}
-              </h1>
+              <OS2CanvasText
+                id={productTitleId}
+                canvas={canvas}
+                as="h1"
+                label="Product Title"
+                readOnly={true}
+                defaultText={activeProduct.name}
+                className="text-2xl @lg:text-3xl font-semibold capitalize text-[var(--brand-text,#1f2937)] tracking-tight break-words block"
+                style={{ fontFamily: "var(--font-heading, inherit)", fontWeight: "600" }}
+                defaults={{ fontWeight: "600" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={640}
+              />
               <div className="flex items-center gap-3 mt-2">
-                <span className="text-2xl font-semibold tabular-nums text-[var(--co-brand,var(--color-brand-primary))]">
-                  ₦ {effectivePrice.toLocaleString()}
-                </span>
+                <OS2CanvasText
+                  id={productPriceId}
+                  canvas={canvas}
+                  as="span"
+                  label="Product Price"
+                  readOnly={true}
+                  defaultText={`₦ ${effectivePrice.toLocaleString()}`}
+                  display="inline-block"
+                  className="text-2xl font-semibold tabular-nums text-[var(--co-brand,var(--color-brand-primary))] whitespace-nowrap"
+                  style={{ fontWeight: "600" }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={false}
+                  movable={false}
+                />
                 {hasDiscount && (
                   <>
                     <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
@@ -1091,9 +1192,18 @@ export function MainProductSection({
                   minWidth={100}
                   maxWidth={400}
                 />
-                <p className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed break-words">
-                  {activeProduct.description}
-                </p>
+                <OS2CanvasText
+                  id={productDescId}
+                  canvas={canvas}
+                  as="p"
+                  label="Product Description"
+                  readOnly={true}
+                  defaultText={activeProduct.description}
+                  className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed break-words block"
+                  resizable={true}
+                  minWidth={160}
+                  maxWidth={680}
+                />
               </div>
             )}
 
@@ -1313,7 +1423,15 @@ export function MainProductSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={layout}
-          ids={[descHeadingId, optionsHeadingId, ctaId, recommendedHeadingId]}
+          ids={[
+            productTitleId,
+            productPriceId,
+            productDescId,
+            descHeadingId,
+            optionsHeadingId,
+            ctaId,
+            recommendedHeadingId,
+          ]}
         />
       )}
     </div>

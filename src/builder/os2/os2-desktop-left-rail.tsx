@@ -43,9 +43,6 @@ export default function OS2DesktopLeftRail({
                   : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >
-              {active && (
-                <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[var(--dash-brand)]" />
-              )}
               <Icon className="w-[17px] h-[17px]" />
               <span>{label}</span>
             </button>

@@ -1065,11 +1065,29 @@ const OS2_SECTIONS = {
       }),
     ],
     editableNodes: [
+      {
+        id: "categories-page-1-breadcrumb",
+        label: "Breadcrumb",
+        kind: "text",
+        readOnly: true,
+      },
       { id: "categories-page-1-title", label: "Banner Title", kind: "heading" },
       {
         id: "categories-page-1-subtitle",
         label: "Banner Subtitle",
         kind: "text",
+      },
+      {
+        id: "categories-page-1-active-category",
+        label: "Collection Heading",
+        kind: "heading",
+        readOnly: true,
+      },
+      {
+        id: "categories-page-1-results-count",
+        label: "Results Count",
+        kind: "text",
+        readOnly: true,
       },
       {
         id: "categories-page-1-empty",
@@ -1129,11 +1147,29 @@ const OS2_SECTIONS = {
       }),
     ],
     editableNodes: [
-      { id: "category-detail-1-title", label: "Fallback Title", kind: "heading" },
+      {
+        id: "category-detail-1-breadcrumb",
+        label: "Breadcrumb",
+        kind: "text",
+        readOnly: true,
+      },
+      {
+        id: "category-detail-1-title",
+        label: "Category Title",
+        kind: "heading",
+        readOnly: true,
+      },
       {
         id: "category-detail-1-description",
-        label: "Fallback Description",
+        label: "Category Description",
         kind: "text",
+        readOnly: true,
+      },
+      {
+        id: "category-detail-1-item-count",
+        label: "Item Count",
+        kind: "text",
+        readOnly: true,
       },
     ],
     legacyControls: MAIN_CATEGORY_LEGACY_CONTROLS,
@@ -1206,6 +1242,24 @@ const OS2_SECTIONS = {
       },
     ],
     editableNodes: [
+      {
+        id: "product-detail-1-product-title",
+        label: "Product Title",
+        kind: "heading",
+        readOnly: true,
+      },
+      {
+        id: "product-detail-1-product-price",
+        label: "Product Price",
+        kind: "text",
+        readOnly: true,
+      },
+      {
+        id: "product-detail-1-product-description",
+        label: "Product Description",
+        kind: "text",
+        readOnly: true,
+      },
       {
         id: "product-detail-1-desc-heading",
         label: "Description Heading",

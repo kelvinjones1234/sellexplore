@@ -32,10 +32,12 @@ export function canvasToLayoutShape(
 export interface OS2CanvasTextProps {
   id: string;
   canvas?: OS2CanvasLayoutOverlay;
-  as?: "h1" | "h2" | "h3" | "h4" | "p" | "span" | "div";
+  as?: "h1" | "h2" | "h3" | "h4" | "p" | "span" | "div" | "nav";
   defaultText: string;
   readOnly?: boolean;
   label?: string;
+  ariaLabel?: string;
+  renderLiveContent?: () => React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
   defaults?: TextStyleDefaults;
@@ -56,6 +58,9 @@ function LiveCanvasText({
   canvas,
   as: Tag = "p",
   defaultText,
+  readOnly = false,
+  ariaLabel,
+  renderLiveContent,
   className = "",
   style,
   defaults,
@@ -64,7 +69,10 @@ function LiveCanvasText({
   spatialMode = "full",
 }: OS2CanvasTextProps) {
   const layout = canvasToLayoutShape(canvas);
-  const resolved = useResolvedContent(layout, id, defaultText);
+  const storedOrDefault = useResolvedContent(layout, id, defaultText);
+  const resolved = readOnly ? defaultText : storedOrDefault;
+  const liveContent = renderLiveContent ? renderLiveContent() : resolved;
+  const PlaceholderTag = Tag === "nav" ? "div" : Tag;
   const resolvedText = resolveTextStyles(layout, id, undefined, defaults);
   const resolvedSpatial = resolveSpatialStyles(layout, id);
 
@@ -140,7 +148,7 @@ function LiveCanvasText({
       display={display}
       wrapperClassName={wrapperClassName}
       placeholder={
-        <Tag
+        <PlaceholderTag
           className={className}
           style={{
             fontFamily: scaledStyle.fontFamily,
@@ -154,11 +162,12 @@ function LiveCanvasText({
           }}
         >
           {resolved || "\u00A0"}
-        </Tag>
+        </PlaceholderTag>
       }
     >
       <Tag
         data-layout-node={id}
+        aria-label={ariaLabel}
         ref={mergedBoxRef}
         className={className}
         style={{
@@ -194,7 +203,7 @@ function LiveCanvasText({
               (/\bwhitespace-nowrap\b/.test(className) ? undefined : "pre-wrap"),
           }}
         >
-          {resolved}
+          {liveContent}
         </span>
       </Tag>
     </DecoupledNode>
@@ -212,6 +221,7 @@ export function OS2CanvasText(props: OS2CanvasTextProps) {
         defaultText={props.defaultText}
         readOnly={props.readOnly}
         label={props.label}
+        ariaLabel={props.ariaLabel}
         resizable={props.resizable}
         movable={props.movable}
         minWidth={props.minWidth}

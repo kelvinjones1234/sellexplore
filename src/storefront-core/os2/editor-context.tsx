@@ -15,6 +15,7 @@ export interface OS2CanvasTextDesignProps {
   defaultText: string;
   readOnly?: boolean;
   label?: string;
+  ariaLabel?: string;
   resizable?: boolean;
   movable?: boolean;
   minWidth?: number;

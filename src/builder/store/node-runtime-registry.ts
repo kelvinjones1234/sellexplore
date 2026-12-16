@@ -5,6 +5,7 @@ export interface EffectiveNodeMetrics {
   label: string;
   kind: "heading" | "text" | "button" | "icon";
   defaultText?: string;
+  readOnly?: boolean;
   supportsLink?: boolean;
   iconName?: string;
   defaultIconName?: string;
@@ -46,6 +47,7 @@ function sameMetrics(
     a.label === b.label &&
     a.kind === b.kind &&
     a.defaultText === b.defaultText &&
+    a.readOnly === b.readOnly &&
     a.supportsLink === b.supportsLink &&
     a.iconName === b.iconName &&
     a.defaultIconName === b.defaultIconName &&

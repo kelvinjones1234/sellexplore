@@ -268,8 +268,7 @@ export default function OS2ThemeEditor({
     isPublishedProLockedRef.current = isPublishedProLocked;
   }, [isPublishedProLocked]);
 
-  const baseHeight = device === "desktop" ? 1800 : 812;
-  const [contentHeight, setContentHeight] = useState(baseHeight);
+  const [contentHeight, setContentHeight] = useState(520);
 
   // Hydrate unified Zustand store from server OS 2.0 props
   useEffect(() => {
@@ -596,9 +595,9 @@ export default function OS2ThemeEditor({
   const measureCanvasHeight = useCallback(() => {
     const el = canvasRef.current;
     if (!el) return;
-    const nextHeight = Math.max(600 / designToCanvasScale, el.scrollHeight);
+    const nextHeight = Math.max(1, el.scrollHeight);
     setContentHeight((prev) => (prev === nextHeight ? prev : nextHeight));
-  }, [designToCanvasScale]);
+  }, []);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -1424,7 +1423,7 @@ export default function OS2ThemeEditor({
         />
 
         {/* Center Dot-Grid Precision Canvas */}
-        <div className="flex-1 min-w-0 min-h-0 relative flex flex-col">
+        <div className="flex-1 min-w-0 min-h-0 relative z-0 flex flex-col">
           <div className="pointer-events-none absolute top-2.5 sm:top-3 inset-x-0 z-[60] flex justify-center px-3">
             <FloatingQuickBar onOpenInspector={openInspector} />
           </div>
@@ -1515,7 +1514,6 @@ export default function OS2ThemeEditor({
                       ...storefrontCssVars,
                       ...checkoutCssVars,
                       width: `${logicalCanvasWidth}px`,
-                      minHeight: `${baseHeight}px`,
                       transform: `scale(${totalVisualScale})`,
                       "--canvas-scale": String(totalVisualScale),
                       "--preview-banner-height": "0px",

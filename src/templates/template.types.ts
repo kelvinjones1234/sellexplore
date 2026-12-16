@@ -108,6 +108,7 @@ export interface SectionNodeDef {
   label: string;
   kind: "heading" | "text" | "button" | "icon";
   defaultIconName?: string;
+  readOnly?: boolean;
 }
 
 export interface SectionSubSectionDef {

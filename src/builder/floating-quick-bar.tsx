@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   BoldIcon,
   CaseSensitiveIcon,
+  CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   EditIcon,
@@ -25,7 +26,10 @@ import {
   getOS2SectionDynamicSchema,
   resolveOS2SubSectionSchema,
 } from "@/src/builder/os2/os2-store-bridge";
-import { useBuilderStore } from "@/src/builder/store/use-builder-store";
+import {
+  useBuilderStore,
+  type TextTransform,
+} from "@/src/builder/store/use-builder-store";
 import {
   cssColorToHex,
   getNodeRuntimeMetrics,
@@ -58,6 +62,111 @@ const BORDER_WIDTH_PRESETS = ["0px", "1px", "2px", "3px"] as const;
 
 const LINE_HEIGHT_PRESETS = [0.85, 1.0, 1.15, 1.3, 1.5, 1.8] as const;
 const LETTER_SPACING_PRESETS = [-2, -1, 0, 1, 2] as const;
+const TEXT_CASE_OPTIONS: ReadonlyArray<{
+  value: TextTransform;
+  glyph: string;
+  label: string;
+}> = [
+  { value: "uppercase", glyph: "AA", label: "Uppercase" },
+  { value: "capitalize", glyph: "Aa", label: "Title case" },
+  { value: "lowercase", glyph: "aa", label: "Lowercase" },
+  { value: "none", glyph: "—", label: "Default" },
+];
+
+function getCaseTriggerGlyph(value: TextTransform): string {
+  if (value === "uppercase") return "AA";
+  if (value === "lowercase") return "aa";
+  return "Aa";
+}
+
+function getCaseLabel(value: TextTransform): string {
+  return TEXT_CASE_OPTIONS.find((o) => o.value === value)?.label ?? "Default";
+}
+
+interface TextCasePopoverProps {
+  popoverRef: React.RefObject<HTMLDivElement | null>;
+  coords: { top: number; left: number };
+  value: TextTransform;
+  onChange: (val: TextTransform) => void;
+  onClose: () => void;
+}
+
+function TextCasePopover({
+  popoverRef,
+  coords,
+  value,
+  onChange,
+  onClose,
+}: TextCasePopoverProps) {
+  return (
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-label="Text case"
+      data-builder-ui="true"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        top: `${coords.top}px`,
+        left: `${coords.left}px`,
+      }}
+      className="fixed w-[min(216px,calc(100vw-24px))] p-2 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-1.5"
+    >
+      <div className="flex items-center justify-between px-1 pt-0.5">
+        <span className="text-[11px] font-semibold text-[var(--dash-ink)]">
+          Text Case
+        </span>
+        <button
+          type="button"
+          aria-label="Close text case menu"
+          onClick={onClose}
+          className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+        >
+          <XIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="space-y-0.5">
+        {TEXT_CASE_OPTIONS.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                onChange(
+                  active && opt.value !== "none" ? "none" : opt.value,
+                );
+              }}
+              className={`w-full h-9 sm:h-8 px-2 rounded-[8px] flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-[background-color,color,transform] duration-150 ${
+                active
+                  ? "bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] font-semibold"
+                  : "text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-7 h-6 rounded-[6px] inline-flex items-center justify-center text-[11px] font-semibold tracking-tight shrink-0 ${
+                    active
+                      ? "bg-[var(--dash-brand)] text-white"
+                      : "bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)]"
+                  }`}
+                >
+                  {opt.glyph}
+                </span>
+                <span className="text-[11.5px] truncate">{opt.label}</span>
+              </span>
+              {active && (
+                <CheckIcon className="w-3.5 h-3.5 text-[var(--dash-brand)] shrink-0" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 const MIN_LINE_HEIGHT = 0.7;
 const MAX_LINE_HEIGHT = 2.5;
 const MIN_LETTER_SPACING = -4;
@@ -324,6 +433,9 @@ export default function FloatingQuickBar({
   const letterSpacing = useBuilderStore((s) =>
     selectedBlockId ? s.letterSpacing[selectedBlockId] : undefined,
   );
+  const textTransform = useBuilderStore((s) =>
+    selectedBlockId ? s.textTransform[selectedBlockId] : undefined,
+  );
   const textColor = useBuilderStore((s) =>
     selectedBlockId ? s.textColor[selectedBlockId] : undefined,
   );
@@ -351,6 +463,7 @@ export default function FloatingQuickBar({
   const updateFontSize = useBuilderStore((s) => s.updateFontSize);
   const updateLineHeight = useBuilderStore((s) => s.updateLineHeight);
   const updateLetterSpacing = useBuilderStore((s) => s.updateLetterSpacing);
+  const updateTextTransform = useBuilderStore((s) => s.updateTextTransform);
   const updateTextColor = useBuilderStore((s) => s.updateTextColor);
   const updateButtonBackground = useBuilderStore(
     (s) => s.updateButtonBackground,
@@ -394,6 +507,7 @@ export default function FloatingQuickBar({
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [borderPopoverOpen, setBorderPopoverOpen] = useState(false);
   const [spacingPopoverOpen, setSpacingPopoverOpen] = useState(false);
+  const [casePopoverOpen, setCasePopoverOpen] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [os2IconPickerKey, setOs2IconPickerKey] = useState<string | null>(null);
   const [popoverCoords, setPopoverCoords] = useState<{
@@ -408,12 +522,18 @@ export default function FloatingQuickBar({
     top: number;
     left: number;
   }>({ top: 0, left: 12 });
+  const [casePopoverCoords, setCasePopoverCoords] = useState<{
+    top: number;
+    left: number;
+  }>({ top: 0, left: 12 });
   const linkTriggerRef = useRef<HTMLButtonElement>(null);
   const linkPopoverRef = useRef<HTMLDivElement>(null);
   const borderTriggerRef = useRef<HTMLButtonElement>(null);
   const borderPopoverRef = useRef<HTMLDivElement>(null);
   const spacingTriggerRef = useRef<HTMLButtonElement>(null);
   const spacingPopoverRef = useRef<HTMLDivElement>(null);
+  const caseTriggerRef = useRef<HTMLButtonElement>(null);
+  const casePopoverRef = useRef<HTMLDivElement>(null);
 
   const metrics = useSyncExternalStore(
     subscribeNodeRuntime,
@@ -428,6 +548,7 @@ export default function FloatingQuickBar({
     setLinkPopoverOpen(false);
     setBorderPopoverOpen(false);
     setSpacingPopoverOpen(false);
+    setCasePopoverOpen(false);
     setIconPickerOpen(false);
   }
 
@@ -439,6 +560,7 @@ export default function FloatingQuickBar({
     setPrevOS2Key(activeOS2Key);
     setBorderPopoverOpen(false);
     setSpacingPopoverOpen(false);
+    setCasePopoverOpen(false);
   }
 
   const effectiveIconPickerOpen =
@@ -453,6 +575,7 @@ export default function FloatingQuickBar({
       setLinkPopoverOpen(false);
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
+      setCasePopoverOpen(false);
     }
     setIconPickerOpen(open);
     if (pendingIconPickerId) {
@@ -543,6 +666,29 @@ export default function FloatingQuickBar({
     };
   }, [spacingPopoverOpen]);
 
+  useEffect(() => {
+    if (!casePopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        caseTriggerRef.current?.contains(target) ||
+        casePopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setCasePopoverOpen(false);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCasePopoverOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [casePopoverOpen]);
+
   const toggleBorderPopover = () => {
     if (!borderPopoverOpen && borderTriggerRef.current) {
       const rect = borderTriggerRef.current.getBoundingClientRect();
@@ -559,6 +705,7 @@ export default function FloatingQuickBar({
       setBorderPopoverCoords({ top, left });
       setLinkPopoverOpen(false);
       setSpacingPopoverOpen(false);
+      setCasePopoverOpen(false);
     }
     setBorderPopoverOpen((prev) => !prev);
   };
@@ -579,10 +726,34 @@ export default function FloatingQuickBar({
       setSpacingPopoverCoords({ top, left });
       setLinkPopoverOpen(false);
       setBorderPopoverOpen(false);
+      setCasePopoverOpen(false);
       setIconPickerOpen(false);
       setOs2IconPickerKey(null);
     }
     setSpacingPopoverOpen((prev) => !prev);
+  };
+
+  const toggleCasePopover = () => {
+    if (!casePopoverOpen && caseTriggerRef.current) {
+      const rect = caseTriggerRef.current.getBoundingClientRect();
+      const popW = Math.min(216, window.innerWidth - 24);
+      const popH = 200;
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - popW - 12, rect.left),
+      );
+      const top =
+        rect.bottom + popH + 12 < window.innerHeight
+          ? rect.bottom + 8
+          : Math.max(12, rect.top - popH - 8);
+      setCasePopoverCoords({ top, left });
+      setLinkPopoverOpen(false);
+      setBorderPopoverOpen(false);
+      setSpacingPopoverOpen(false);
+      setIconPickerOpen(false);
+      setOs2IconPickerKey(null);
+    }
+    setCasePopoverOpen((prev) => !prev);
   };
 
   // ── SECTION CONTEXTUAL ACTION BAR (when a section is selected, no block active) ──
@@ -870,6 +1041,8 @@ export default function FloatingQuickBar({
       Number.isFinite(blockStyle.letterSpacing)
         ? blockStyle.letterSpacing
         : 0;
+    const currentOS2TextTransform: TextTransform =
+      blockStyle.textTransform ?? "none";
     const currentColorHex = cssColorToHex(
       blockStyle.color,
       globalBrand.textColor,
@@ -1043,6 +1216,25 @@ export default function FloatingQuickBar({
             </button>
           )}
 
+          <button
+            ref={caseTriggerRef}
+            type="button"
+            title={`Text case: ${getCaseLabel(currentOS2TextTransform)}`}
+            aria-label={`Text case: ${getCaseLabel(currentOS2TextTransform)}`}
+            aria-haspopup="dialog"
+            aria-expanded={casePopoverOpen}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleCasePopover}
+            className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-0.5 text-[11px] font-semibold border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+              casePopoverOpen || currentOS2TextTransform !== "none"
+                ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+            }`}
+          >
+            <span>{getCaseTriggerGlyph(currentOS2TextTransform)}</span>
+            <ChevronDownIcon className="w-3 h-3 opacity-75" />
+          </button>
+
           <ColorPickerPopover
             label="Text color"
             currentColor={currentColorHex}
@@ -1101,6 +1293,7 @@ export default function FloatingQuickBar({
                 if (open) {
                   setBorderPopoverOpen(false);
                   setSpacingPopoverOpen(false);
+                  setCasePopoverOpen(false);
                 }
                 setOs2IconPickerKey(open ? selectedOS2BlockKey : null);
                 if (pendingIconPickerId) requestOpenIconPicker(null);
@@ -1239,6 +1432,7 @@ export default function FloatingQuickBar({
               setSelectedOS2Block(null);
               setBorderPopoverOpen(false);
               setSpacingPopoverOpen(false);
+              setCasePopoverOpen(false);
               setOs2IconPickerKey(null);
               if (pendingIconPickerId) requestOpenIconPicker(null);
             }}
@@ -1275,6 +1469,27 @@ export default function FloatingQuickBar({
                 )
               }
               onClose={() => setSpacingPopoverOpen(false)}
+            />,
+            document.body,
+          )}
+
+        {/* Portaled OS 2.0 Text Case Popover */}
+        {casePopoverOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <TextCasePopover
+              popoverRef={casePopoverRef}
+              coords={casePopoverCoords}
+              value={currentOS2TextTransform}
+              onChange={(val) =>
+                updateOS2BlockStyle(
+                  selectedOS2Block.scope,
+                  selectedOS2Block.sectionId,
+                  selectedOS2Block.blockId,
+                  { textTransform: val },
+                )
+              }
+              onClose={() => setCasePopoverOpen(false)}
             />,
             document.body,
           )}
@@ -1623,6 +1838,8 @@ export default function FloatingQuickBar({
     letterSpacing?.desktop ??
     metrics?.letterSpacing ??
     0;
+  const currentTextTransform: TextTransform =
+    textTransform?.[activeBreakpoint] ?? textTransform?.desktop ?? "none";
   const currentHex = cssColorToHex(
     textColor || metrics?.color,
     cssColorToHex(globalBrand.textColor, "#0F0E0D"),
@@ -1660,6 +1877,7 @@ export default function FloatingQuickBar({
       setPopoverCoords({ top, left });
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
+      setCasePopoverOpen(false);
     }
     setLinkPopoverOpen((prev) => !prev);
   };
@@ -1788,6 +2006,26 @@ export default function FloatingQuickBar({
           </button>
         )}
 
+        {/* Text case (Uppercase / Title case / Lowercase / Default) */}
+        <button
+          ref={caseTriggerRef}
+          type="button"
+          title={`Text case: ${getCaseLabel(currentTextTransform)}`}
+          aria-label={`Text case: ${getCaseLabel(currentTextTransform)}`}
+          aria-haspopup="dialog"
+          aria-expanded={casePopoverOpen}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleCasePopover}
+          className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-0.5 text-[11px] font-semibold border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+            casePopoverOpen || currentTextTransform !== "none"
+              ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+              : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+          }`}
+        >
+          <span>{getCaseTriggerGlyph(currentTextTransform)}</span>
+          <ChevronDownIcon className="w-3 h-3 opacity-75" />
+        </button>
+
         {/* Text color */}
         <ColorPickerPopover
           label="Text color"
@@ -1904,6 +2142,7 @@ export default function FloatingQuickBar({
             setLinkPopoverOpen(false);
             setBorderPopoverOpen(false);
             setSpacingPopoverOpen(false);
+            setCasePopoverOpen(false);
             setIconPickerOpen(false);
             if (pendingIconPickerId) requestOpenIconPicker(null);
           }}
@@ -1930,6 +2169,22 @@ export default function FloatingQuickBar({
               updateLetterSpacing(selectedBlockId, activeBreakpoint, val)
             }
             onClose={() => setSpacingPopoverOpen(false)}
+          />,
+          document.body,
+        )}
+
+      {/* Portaled Text Case Popover */}
+      {casePopoverOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <TextCasePopover
+            popoverRef={casePopoverRef}
+            coords={casePopoverCoords}
+            value={currentTextTransform}
+            onChange={(val) =>
+              updateTextTransform(selectedBlockId, activeBreakpoint, val)
+            }
+            onClose={() => setCasePopoverOpen(false)}
           />,
           document.body,
         )}

@@ -562,6 +562,13 @@ export function sanitizeBlockStyle(raw: unknown): OS2BlockStyle | undefined {
     out.textDecoration = raw.textDecoration;
   }
 
+  if (
+    typeof raw.textTransform === "string" &&
+    VALID_TEXT_TRANSFORMS.has(raw.textTransform)
+  ) {
+    out.textTransform = raw.textTransform as OS2BlockStyle["textTransform"];
+  }
+
   if (typeof raw.textAlign === "string" && VALID_TEXT_ALIGNS.has(raw.textAlign)) {
     out.textAlign = raw.textAlign as OS2BlockStyle["textAlign"];
   }

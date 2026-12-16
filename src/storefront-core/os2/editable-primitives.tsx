@@ -48,6 +48,7 @@ export function resolveBlockStyleCss(
   if (blockStyle.fontWeight) css.fontWeight = blockStyle.fontWeight;
   if (blockStyle.fontStyle) css.fontStyle = blockStyle.fontStyle;
   if (blockStyle.textDecoration) css.textDecoration = blockStyle.textDecoration;
+  if (blockStyle.textTransform) css.textTransform = blockStyle.textTransform;
   if (blockStyle.textAlign) css.textAlign = blockStyle.textAlign;
   if (blockStyle.borderRadius) css.borderRadius = blockStyle.borderRadius;
   return css;

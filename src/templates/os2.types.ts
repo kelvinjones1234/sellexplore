@@ -162,6 +162,7 @@ export interface OS2BlockStyle {
   fontWeight?: "400" | "500" | "600" | "700";
   fontStyle?: "normal" | "italic";
   textDecoration?: "none" | "underline";
+  textTransform?: "none" | "uppercase" | "lowercase" | "capitalize";
   textAlign?: "left" | "center" | "right";
   borderRadius?: string;
   iconName?: string;

@@ -3299,6 +3299,43 @@ function OS2BlockInspector({
               </div>
             </div>
 
+            {/* Letter Case */}
+            <div className="space-y-1">
+              <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+                Letter case
+              </span>
+              <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+                {(
+                  [
+                    { value: "none", label: "Auto" },
+                    { value: "uppercase", label: "AA" },
+                    { value: "capitalize", label: "Aa" },
+                    { value: "lowercase", label: "aa" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      updateOS2BlockStyle(
+                        target.scope,
+                        target.sectionId,
+                        target.blockId,
+                        { textTransform: opt.value },
+                      )
+                    }
+                    className={`h-8 lg:h-6 rounded-[6px] text-[10.5px] font-medium transition-colors duration-150 ${
+                      (blockStyle.textTransform ?? "none") === opt.value
+                        ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                        : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Line Height & Letter Spacing */}
             <div className="grid grid-cols-2 gap-1.5">
               <NumericField

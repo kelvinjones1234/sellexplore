@@ -33,7 +33,11 @@ import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-cont
 import { useToast } from "@/src/context/toast-context";
 import { catalogProductToDetailProduct } from "@/src/storefront-core/dynamic-sources";
 import { mapCategory, mapProduct } from "@/src/storefront-core/catalog";
-import { buildCheckoutThemeTokens } from "@/src/lib/checkout/theme-tokens";
+import {
+  buildCheckoutThemeTokens,
+  getRelativeLuminance,
+} from "@/src/lib/checkout/theme-tokens";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import {
   BUILDER_CANVAS_SCALE,
   BUILDER_CANVAS_WIDTH,
@@ -56,7 +60,10 @@ import type {
   OS2Scope,
   TemplateOS2Bundle,
 } from "@/src/templates/os2.types";
-import type { TemplateManifestV2 } from "@/src/templates/template.types";
+import type {
+  StorefrontStoreData,
+  TemplateManifestV2,
+} from "@/src/templates/template.types";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import EditableText from "@/src/builder/editable-text";
 import EditableIcon from "@/src/builder/editable-icon";
@@ -287,7 +294,6 @@ export default function OS2ThemeEditor({
         },
         manifest,
       );
-      setStoreInfo(toBuilderStoreInfo(storeData));
       setStoreCatalog(catalog ?? null);
       clearHistory();
     }
@@ -304,18 +310,13 @@ export default function OS2ThemeEditor({
     initialFooterGroup,
     initialPages,
     manifest,
-    storeData,
     catalog,
     hydrateOS2Theme,
-    setStoreInfo,
     setStoreCatalog,
     clearHistory,
   ]);
 
-  // Keep storeInfo & storeCatalog synchronized if props change without storeThemeId changing
-  useEffect(() => {
-    setStoreInfo(toBuilderStoreInfo(storeData));
-  }, [storeData, setStoreInfo]);
+  // Keep storeCatalog synchronized if props change without storeThemeId changing
 
   useEffect(() => {
     setStoreCatalog(catalog ?? null);
@@ -1092,15 +1093,42 @@ export default function OS2ThemeEditor({
     [os2SettingsData, globalBrand],
   );
 
+  const hasCustomStoreLogo =
+    typeof storeData.logo === "string" && storeData.logo.trim().length > 0;
+
   const { cssVars: storefrontCssVars, resolved: resolvedTokens } = useMemo(
     () =>
       buildStorefrontThemeTokens({
         settingsData: mergedSettingsData,
         brandDefaults: manifest.brandDefaults,
-        storeLogo: typeof storeData.logo === "string" ? storeData.logo : null,
+        storeLogo: hasCustomStoreLogo
+          ? (storeData.logo as string)
+          : RIFF_BRAND_ASSETS.logoOrangeSvg,
       }),
-    [mergedSettingsData, manifest.brandDefaults, storeData.logo],
+    [
+      mergedSettingsData,
+      manifest.brandDefaults,
+      hasCustomStoreLogo,
+      storeData.logo,
+    ],
   );
+
+  // Default to Riff's logo in the template builder until the store sets its own logo.
+  const builderStoreData = useMemo<StorefrontStoreData>(() => {
+    if (hasCustomStoreLogo) return storeData;
+    const defaultLogo =
+      getRelativeLuminance(resolvedTokens.backgroundColor) < 0.2
+        ? RIFF_BRAND_ASSETS.logoWhiteSvg
+        : RIFF_BRAND_ASSETS.logoOrangeSvg;
+    return {
+      ...storeData,
+      logo: defaultLogo,
+    };
+  }, [hasCustomStoreLogo, storeData, resolvedTokens.backgroundColor]);
+
+  useEffect(() => {
+    setStoreInfo(toBuilderStoreInfo(builderStoreData));
+  }, [builderStoreData, setStoreInfo]);
 
   const checkoutCssVars = useMemo(
     () =>
@@ -1497,7 +1525,7 @@ export default function OS2ThemeEditor({
                         bundle={bundle}
                         manifest={manifest}
                         templateId={manifest.id}
-                        storeData={storeData}
+                        storeData={builderStoreData}
                         catalog={catalog}
                         storeSlug={storeSlug}
                         navigation={navigation}
@@ -1923,3 +1951,10 @@ export default function OS2ThemeEditor({
     </div>
   );
 }
+
+
+
+
+
+
+

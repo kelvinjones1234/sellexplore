@@ -69,7 +69,7 @@ const OS2_SECTIONS = {
         id: "showBrandText",
         type: "checkbox",
         label: "Show brand name",
-        default: true,
+        default: false,
       },
       {
         id: "brandText",
@@ -892,7 +892,7 @@ const DEFAULT_HEADER_GROUP: OS2SectionGroupJson = {
       settings: {
         sticky: true,
         showLogo: true,
-        showBrandText: true,
+        showBrandText: false,
         brandText: "",
         navAlignment: "center",
         showCartButton: true,

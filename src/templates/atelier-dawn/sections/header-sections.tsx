@@ -176,7 +176,7 @@ export function HeaderNavbarSection({
 
   const sticky = settings.sticky !== false;
   const showLogo = settings.showLogo !== false;
-  const showBrandText = settings.showBrandText !== false;
+  const showBrandText = settings.showBrandText === true;
   const showCartButton = settings.showCartButton !== false;
   const navAlignment =
     settings.navAlignment === "left" || settings.navAlignment === "right"
@@ -297,8 +297,7 @@ export function HeaderNavbarSection({
               <img
                 src={logoUrl}
                 alt={brandLabel}
-                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
-                style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
               />
             ) : null}
             {showBrandText || (!showLogo || !logoUrl) ? (

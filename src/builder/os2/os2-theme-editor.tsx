@@ -341,7 +341,6 @@ export default function OS2ThemeEditor({
     if (typeof window === "undefined" || window.innerWidth >= 768) return;
     const raf = requestAnimationFrame(() => {
       setDevice("mobile");
-      setContentHeight(812);
     });
     return () => cancelAnimationFrame(raf);
   }, []);
@@ -594,18 +593,22 @@ export default function OS2ThemeEditor({
     device === "desktop" ? DESIGN_WIDTH : MOBILE_DESIGN_WIDTH;
   const designToCanvasScale = device === "desktop" ? BUILDER_CANVAS_SCALE : 1;
 
+  const measureCanvasHeight = useCallback(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const nextHeight = Math.max(600 / designToCanvasScale, el.scrollHeight);
+    setContentHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, [designToCanvasScale]);
+
   useEffect(() => {
-    if (!canvasRef.current) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContentHeight(
-          Math.max(600 / designToCanvasScale, entry.target.scrollHeight),
-        );
-      }
+    const el = canvasRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      measureCanvasHeight();
     });
-    observer.observe(canvasRef.current);
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [designToCanvasScale, activePageKey, device]);
+  }, [measureCanvasHeight, activePageKey, device]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -651,12 +654,12 @@ export default function OS2ThemeEditor({
 
   const handleDeviceChange = useCallback(
     (nextDevice: "desktop" | "mobile") => {
+      if (nextDevice === device) return;
       snapOverlayRef.current?.clear();
       setActiveBreakpoint(nextDevice);
       setDevice(nextDevice);
-      setContentHeight(nextDevice === "desktop" ? 1800 : 812);
     },
-    [setActiveBreakpoint],
+    [device, setActiveBreakpoint],
   );
 
   const handleZoomOut = useCallback(() => {
@@ -754,7 +757,6 @@ export default function OS2ThemeEditor({
       }
       try {
         snapOverlayRef.current?.clear();
-        setContentHeight(device === "desktop" ? 1800 : 812);
         switchOS2Page(nextPageKey, manifest);
       } finally {
         if (shouldSuppress) {
@@ -763,7 +765,7 @@ export default function OS2ThemeEditor({
       }
       setIsPageMenuOpen(false);
     },
-    [device, manifest, switchOS2Page],
+    [manifest, switchOS2Page],
   );
 
   const handleNavigateInEditor = useCallback(
@@ -883,6 +885,7 @@ export default function OS2ThemeEditor({
 
       suppressNextChangeRef.current = true;
       try {
+        snapOverlayRef.current?.clear();
         resetOS2ActivePage(
           targetPageKey,
           res.data.templateJson as OS2PageTemplateJson,
@@ -892,7 +895,6 @@ export default function OS2ThemeEditor({
         suppressNextChangeRef.current = false;
       }
       clearHistory();
-      setContentHeight(device === "desktop" ? 1800 : 812);
       setAutosaveStatus("saved");
       setResetConfirmOpen(false);
       setIsOverflowMenuOpen(false);
@@ -1043,6 +1045,11 @@ export default function OS2ThemeEditor({
   const activePageIsCustom = activePage?.isCustom;
   const activePageTitle = activePage?.title;
   const activePageTemplate = activePage?.templateJson ?? EMPTY_OS2_CONTAINER;
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(measureCanvasHeight);
+    return () => cancelAnimationFrame(raf);
+  }, [measureCanvasHeight, activePageKey, activePageTemplate, device, bundle]);
 
   const routeEntity: OS2RouteEntity = useMemo(() => {
     if (activePageKey === "product-detail") {

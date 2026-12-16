@@ -1210,6 +1210,24 @@ export const CaseSensitiveIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
+export const LineHeightIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6.5 5.5V18.5" />
+      <path d="M4 8L6.5 5.5L9 8" />
+      <path d="M4 16L6.5 18.5L9 16" />
+      <line x1="12.5" y1="6.5" x2="20" y2="6.5" />
+      <line x1="12.5" y1="12" x2="20" y2="12" />
+      <line x1="12.5" y1="17.5" x2="20" y2="17.5" />
+    </g>
+  </SoftIcon>
+);
+
 export const CircleOffIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <g stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">

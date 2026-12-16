@@ -32,6 +32,19 @@ export function resolveBlockStyleCss(
   if (typeof blockStyle.fontSize === "number" && blockStyle.fontSize > 0) {
     css.fontSize = `${blockStyle.fontSize}px`;
   }
+  if (
+    typeof blockStyle.lineHeight === "number" &&
+    Number.isFinite(blockStyle.lineHeight) &&
+    blockStyle.lineHeight > 0
+  ) {
+    css.lineHeight = blockStyle.lineHeight;
+  }
+  if (
+    typeof blockStyle.letterSpacing === "number" &&
+    Number.isFinite(blockStyle.letterSpacing)
+  ) {
+    css.letterSpacing = `${blockStyle.letterSpacing}px`;
+  }
   if (blockStyle.fontWeight) css.fontWeight = blockStyle.fontWeight;
   if (blockStyle.fontStyle) css.fontStyle = blockStyle.fontStyle;
   if (blockStyle.textDecoration) css.textDecoration = blockStyle.textDecoration;

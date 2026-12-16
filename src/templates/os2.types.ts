@@ -157,6 +157,8 @@ export interface OS2BlockStyle {
   borderWidth?: string;
   fontFamily?: string;
   fontSize?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
   fontWeight?: "400" | "500" | "600" | "700";
   fontStyle?: "normal" | "italic";
   textDecoration?: "none" | "underline";

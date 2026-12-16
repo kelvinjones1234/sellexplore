@@ -11,6 +11,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   ItalicIcon,
+  LineHeightIcon,
   LinkIcon,
   MinusIcon,
   PlusIcon,
@@ -55,6 +56,225 @@ const RADIUS_PRESETS = [
 
 const BORDER_WIDTH_PRESETS = ["0px", "1px", "2px", "3px"] as const;
 
+const LINE_HEIGHT_PRESETS = [0.85, 1.0, 1.15, 1.3, 1.5, 1.8] as const;
+const LETTER_SPACING_PRESETS = [-2, -1, 0, 1, 2] as const;
+const MIN_LINE_HEIGHT = 0.7;
+const MAX_LINE_HEIGHT = 2.5;
+const MIN_LETTER_SPACING = -4;
+const MAX_LETTER_SPACING = 12;
+
+function clampLineHeight(val: number): number {
+  return (
+    Math.round(Math.min(MAX_LINE_HEIGHT, Math.max(MIN_LINE_HEIGHT, val)) * 100) /
+    100
+  );
+}
+
+function clampLetterSpacing(val: number): number {
+  return (
+    Math.round(
+      Math.min(MAX_LETTER_SPACING, Math.max(MIN_LETTER_SPACING, val)) * 10,
+    ) / 10
+  );
+}
+
+function formatLetterSpacing(val: number): string {
+  const rounded = Math.round(val * 10) / 10;
+  const numStr = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return rounded > 0 ? `+${numStr}px` : `${numStr}px`;
+}
+
+interface TextSpacingPopoverProps {
+  popoverRef: React.RefObject<HTMLDivElement | null>;
+  coords: { top: number; left: number };
+  lineHeight: number;
+  letterSpacing: number;
+  onChangeLineHeight: (val: number) => void;
+  onChangeLetterSpacing: (val: number) => void;
+  onClose: () => void;
+}
+
+function TextSpacingPopover({
+  popoverRef,
+  coords,
+  lineHeight,
+  letterSpacing,
+  onChangeLineHeight,
+  onChangeLetterSpacing,
+  onClose,
+}: TextSpacingPopoverProps) {
+  const clampedLineHeight = clampLineHeight(lineHeight);
+  const clampedLetterSpacing = clampLetterSpacing(letterSpacing);
+
+  return (
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-label="Text line height and letter spacing"
+      data-builder-ui="true"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        top: `${coords.top}px`,
+        left: `${coords.left}px`,
+      }}
+      className="fixed w-[min(280px,calc(100vw-24px))] p-3 rounded-[12px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] shadow-xl z-[9999] space-y-3"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-[var(--dash-ink)]">
+          Line Height &amp; Spacing
+        </span>
+        <button
+          type="button"
+          aria-label="Close spacing editor"
+          onClick={onClose}
+          className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+        >
+          <XIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Line Height */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+            Line height
+          </span>
+          <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[10px] font-mono tabular-nums text-[var(--dash-ink)]">
+            {lineHeight.toFixed(2)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-6 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+          {LINE_HEIGHT_PRESETS.map((preset) => {
+            const active = Math.abs(lineHeight - preset) < 0.015;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onChangeLineHeight(preset)}
+                className={`h-8 sm:h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                  active
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {preset}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            title="Decrease line height"
+            aria-label="Decrease line height"
+            onClick={() =>
+              onChangeLineHeight(clampLineHeight(lineHeight - 0.05))
+            }
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          >
+            <MinusIcon className="w-3 h-3" />
+          </button>
+          <input
+            type="range"
+            min={MIN_LINE_HEIGHT}
+            max={MAX_LINE_HEIGHT}
+            step={0.05}
+            aria-label="Line height"
+            value={clampedLineHeight}
+            onChange={(e) =>
+              onChangeLineHeight(clampLineHeight(Number(e.target.value)))
+            }
+            className="flex-1 accent-[var(--dash-brand)] cursor-pointer"
+          />
+          <button
+            type="button"
+            title="Increase line height"
+            aria-label="Increase line height"
+            onClick={() =>
+              onChangeLineHeight(clampLineHeight(lineHeight + 0.05))
+            }
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          >
+            <PlusIcon className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+
+      {/* Letter Spacing */}
+      <div className="space-y-1.5 pt-2.5 border-t border-[var(--dash-border)]">
+        <div className="flex items-center justify-between">
+          <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+            Letter spacing
+          </span>
+          <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)] text-[10px] font-mono tabular-nums text-[var(--dash-ink)]">
+            {formatLetterSpacing(letterSpacing)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+          {LETTER_SPACING_PRESETS.map((preset) => {
+            const active = Math.abs(letterSpacing - preset) < 0.1;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onChangeLetterSpacing(preset)}
+                className={`h-8 sm:h-7 rounded-[6px] text-[10.5px] font-medium tabular-nums active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                  active
+                    ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
+                    : "text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)]"
+                }`}
+              >
+                {preset > 0 ? `+${preset}` : preset}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            title="Decrease letter spacing"
+            aria-label="Decrease letter spacing"
+            onClick={() =>
+              onChangeLetterSpacing(clampLetterSpacing(letterSpacing - 0.5))
+            }
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          >
+            <MinusIcon className="w-3 h-3" />
+          </button>
+          <input
+            type="range"
+            min={MIN_LETTER_SPACING}
+            max={MAX_LETTER_SPACING}
+            step={0.5}
+            aria-label="Letter spacing"
+            value={clampedLetterSpacing}
+            onChange={(e) =>
+              onChangeLetterSpacing(clampLetterSpacing(Number(e.target.value)))
+            }
+            className="flex-1 accent-[var(--dash-brand)] cursor-pointer"
+          />
+          <button
+            type="button"
+            title="Increase letter spacing"
+            aria-label="Increase letter spacing"
+            onClick={() =>
+              onChangeLetterSpacing(clampLetterSpacing(letterSpacing + 0.5))
+            }
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[6px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] flex items-center justify-center shrink-0 text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+          >
+            <PlusIcon className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function parseRadiusPx(raw?: string): number {
   if (!raw) return 40;
   const trimmed = raw.trim();
@@ -98,6 +318,12 @@ export default function FloatingQuickBar({
   const fontSize = useBuilderStore((s) =>
     selectedBlockId ? s.fontSize[selectedBlockId] : undefined,
   );
+  const lineHeight = useBuilderStore((s) =>
+    selectedBlockId ? s.lineHeight[selectedBlockId] : undefined,
+  );
+  const letterSpacing = useBuilderStore((s) =>
+    selectedBlockId ? s.letterSpacing[selectedBlockId] : undefined,
+  );
   const textColor = useBuilderStore((s) =>
     selectedBlockId ? s.textColor[selectedBlockId] : undefined,
   );
@@ -123,6 +349,8 @@ export default function FloatingQuickBar({
 
   const setTextFormat = useBuilderStore((s) => s.setTextFormat);
   const updateFontSize = useBuilderStore((s) => s.updateFontSize);
+  const updateLineHeight = useBuilderStore((s) => s.updateLineHeight);
+  const updateLetterSpacing = useBuilderStore((s) => s.updateLetterSpacing);
   const updateTextColor = useBuilderStore((s) => s.updateTextColor);
   const updateButtonBackground = useBuilderStore(
     (s) => s.updateButtonBackground,
@@ -165,6 +393,7 @@ export default function FloatingQuickBar({
 
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [borderPopoverOpen, setBorderPopoverOpen] = useState(false);
+  const [spacingPopoverOpen, setSpacingPopoverOpen] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [os2IconPickerKey, setOs2IconPickerKey] = useState<string | null>(null);
   const [popoverCoords, setPopoverCoords] = useState<{
@@ -175,10 +404,16 @@ export default function FloatingQuickBar({
     top: number;
     left: number;
   }>({ top: 0, left: 12 });
+  const [spacingPopoverCoords, setSpacingPopoverCoords] = useState<{
+    top: number;
+    left: number;
+  }>({ top: 0, left: 12 });
   const linkTriggerRef = useRef<HTMLButtonElement>(null);
   const linkPopoverRef = useRef<HTMLDivElement>(null);
   const borderTriggerRef = useRef<HTMLButtonElement>(null);
   const borderPopoverRef = useRef<HTMLDivElement>(null);
+  const spacingTriggerRef = useRef<HTMLButtonElement>(null);
+  const spacingPopoverRef = useRef<HTMLDivElement>(null);
 
   const metrics = useSyncExternalStore(
     subscribeNodeRuntime,
@@ -192,6 +427,7 @@ export default function FloatingQuickBar({
     setPrevSelectedBlockId(selectedBlockId);
     setLinkPopoverOpen(false);
     setBorderPopoverOpen(false);
+    setSpacingPopoverOpen(false);
     setIconPickerOpen(false);
   }
 
@@ -202,6 +438,7 @@ export default function FloatingQuickBar({
   if (prevOS2Key !== activeOS2Key) {
     setPrevOS2Key(activeOS2Key);
     setBorderPopoverOpen(false);
+    setSpacingPopoverOpen(false);
   }
 
   const effectiveIconPickerOpen =
@@ -215,6 +452,7 @@ export default function FloatingQuickBar({
     if (open) {
       setLinkPopoverOpen(false);
       setBorderPopoverOpen(false);
+      setSpacingPopoverOpen(false);
     }
     setIconPickerOpen(open);
     if (pendingIconPickerId) {
@@ -282,6 +520,29 @@ export default function FloatingQuickBar({
     };
   }, [borderPopoverOpen]);
 
+  useEffect(() => {
+    if (!spacingPopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        spacingTriggerRef.current?.contains(target) ||
+        spacingPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setSpacingPopoverOpen(false);
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSpacingPopoverOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [spacingPopoverOpen]);
+
   const toggleBorderPopover = () => {
     if (!borderPopoverOpen && borderTriggerRef.current) {
       const rect = borderTriggerRef.current.getBoundingClientRect();
@@ -297,8 +558,31 @@ export default function FloatingQuickBar({
           : Math.max(12, rect.top - popH - 8);
       setBorderPopoverCoords({ top, left });
       setLinkPopoverOpen(false);
+      setSpacingPopoverOpen(false);
     }
     setBorderPopoverOpen((prev) => !prev);
+  };
+
+  const toggleSpacingPopover = () => {
+    if (!spacingPopoverOpen && spacingTriggerRef.current) {
+      const rect = spacingTriggerRef.current.getBoundingClientRect();
+      const popW = Math.min(280, window.innerWidth - 24);
+      const popH = 276;
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - popW - 12, rect.left),
+      );
+      const top =
+        rect.bottom + popH + 12 < window.innerHeight
+          ? rect.bottom + 8
+          : Math.max(12, rect.top - popH - 8);
+      setSpacingPopoverCoords({ top, left });
+      setLinkPopoverOpen(false);
+      setBorderPopoverOpen(false);
+      setIconPickerOpen(false);
+      setOs2IconPickerKey(null);
+    }
+    setSpacingPopoverOpen((prev) => !prev);
   };
 
   // ── SECTION CONTEXTUAL ACTION BAR (when a section is selected, no block active) ──
@@ -576,6 +860,16 @@ export default function FloatingQuickBar({
     const isUnderline = blockStyle.textDecoration === "underline";
     const currentFontSize =
       typeof blockStyle.fontSize === "number" ? blockStyle.fontSize : 16;
+    const currentOS2LineHeight =
+      typeof blockStyle.lineHeight === "number" &&
+      Number.isFinite(blockStyle.lineHeight)
+        ? blockStyle.lineHeight
+        : 1.3;
+    const currentOS2LetterSpacing =
+      typeof blockStyle.letterSpacing === "number" &&
+      Number.isFinite(blockStyle.letterSpacing)
+        ? blockStyle.letterSpacing
+        : 0;
     const currentColorHex = cssColorToHex(
       blockStyle.color,
       globalBrand.textColor,
@@ -726,6 +1020,29 @@ export default function FloatingQuickBar({
             <PlusIcon className="w-3.5 h-3.5" />
           </button>
 
+          {!isOS2Button && (
+            <button
+              ref={spacingTriggerRef}
+              type="button"
+              title="Line height & letter spacing"
+              aria-label="Line height and letter spacing"
+              aria-haspopup="dialog"
+              aria-expanded={spacingPopoverOpen}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={toggleSpacingPopover}
+              className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                spacingPopoverOpen
+                  ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                  : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+              }`}
+            >
+              <LineHeightIcon className="w-3.5 h-3.5" />
+              <span className="tabular-nums">
+                {currentOS2LineHeight.toFixed(2)}
+              </span>
+            </button>
+          )}
+
           <ColorPickerPopover
             label="Text color"
             currentColor={currentColorHex}
@@ -781,7 +1098,10 @@ export default function FloatingQuickBar({
               value={activeIconName}
               open={effectiveOs2IconPickerOpen}
               onOpenChange={(open) => {
-                if (open) setBorderPopoverOpen(false);
+                if (open) {
+                  setBorderPopoverOpen(false);
+                  setSpacingPopoverOpen(false);
+                }
                 setOs2IconPickerKey(open ? selectedOS2BlockKey : null);
                 if (pendingIconPickerId) requestOpenIconPicker(null);
               }}
@@ -918,6 +1238,7 @@ export default function FloatingQuickBar({
             onClick={() => {
               setSelectedOS2Block(null);
               setBorderPopoverOpen(false);
+              setSpacingPopoverOpen(false);
               setOs2IconPickerKey(null);
               if (pendingIconPickerId) requestOpenIconPicker(null);
             }}
@@ -926,6 +1247,37 @@ export default function FloatingQuickBar({
             <XIcon className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {/* Portaled OS 2.0 Text Line Height & Spacing Popover */}
+        {!isOS2Button &&
+          spacingPopoverOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <TextSpacingPopover
+              popoverRef={spacingPopoverRef}
+              coords={spacingPopoverCoords}
+              lineHeight={currentOS2LineHeight}
+              letterSpacing={currentOS2LetterSpacing}
+              onChangeLineHeight={(val) =>
+                updateOS2BlockStyle(
+                  selectedOS2Block.scope,
+                  selectedOS2Block.sectionId,
+                  selectedOS2Block.blockId,
+                  { lineHeight: val },
+                )
+              }
+              onChangeLetterSpacing={(val) =>
+                updateOS2BlockStyle(
+                  selectedOS2Block.scope,
+                  selectedOS2Block.sectionId,
+                  selectedOS2Block.blockId,
+                  { letterSpacing: val },
+                )
+              }
+              onClose={() => setSpacingPopoverOpen(false)}
+            />,
+            document.body,
+          )}
 
         {/* Portaled OS 2.0 Button Border & Roundness Popover */}
         {isOS2Button &&
@@ -1261,6 +1613,16 @@ export default function FloatingQuickBar({
     fontSize?.desktop ??
     metrics?.fontSize ??
     16;
+  const currentLineHeight =
+    lineHeight?.[activeBreakpoint] ??
+    lineHeight?.desktop ??
+    metrics?.lineHeight ??
+    1.3;
+  const currentLetterSpacing =
+    letterSpacing?.[activeBreakpoint] ??
+    letterSpacing?.desktop ??
+    metrics?.letterSpacing ??
+    0;
   const currentHex = cssColorToHex(
     textColor || metrics?.color,
     cssColorToHex(globalBrand.textColor, "#0F0E0D"),
@@ -1297,6 +1659,7 @@ export default function FloatingQuickBar({
           : Math.max(12, rect.top - popH - 8);
       setPopoverCoords({ top, left });
       setBorderPopoverOpen(false);
+      setSpacingPopoverOpen(false);
     }
     setLinkPopoverOpen((prev) => !prev);
   };
@@ -1402,6 +1765,28 @@ export default function FloatingQuickBar({
             <PlusIcon className="w-3 h-3" />
           </button>
         </div>
+
+        {/* Line height & letter spacing */}
+        {!isButton && (
+          <button
+            ref={spacingTriggerRef}
+            type="button"
+            title="Line height & letter spacing"
+            aria-label="Line height and letter spacing"
+            aria-haspopup="dialog"
+            aria-expanded={spacingPopoverOpen}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleSpacingPopover}
+            className={`h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border shrink-0 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+              spacingPopoverOpen
+                ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+                : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+            }`}
+          >
+            <LineHeightIcon className="w-3.5 h-3.5" />
+            <span className="tabular-nums">{currentLineHeight.toFixed(2)}</span>
+          </button>
+        )}
 
         {/* Text color */}
         <ColorPickerPopover
@@ -1518,6 +1903,7 @@ export default function FloatingQuickBar({
             setSelectedBlockId(null);
             setLinkPopoverOpen(false);
             setBorderPopoverOpen(false);
+            setSpacingPopoverOpen(false);
             setIconPickerOpen(false);
             if (pendingIconPickerId) requestOpenIconPicker(null);
           }}
@@ -1526,6 +1912,27 @@ export default function FloatingQuickBar({
           <XIcon className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {/* Portaled Text Line Height & Spacing Popover */}
+      {!isButton &&
+        spacingPopoverOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <TextSpacingPopover
+            popoverRef={spacingPopoverRef}
+            coords={spacingPopoverCoords}
+            lineHeight={currentLineHeight}
+            letterSpacing={currentLetterSpacing}
+            onChangeLineHeight={(val) =>
+              updateLineHeight(selectedBlockId, activeBreakpoint, val)
+            }
+            onChangeLetterSpacing={(val) =>
+              updateLetterSpacing(selectedBlockId, activeBreakpoint, val)
+            }
+            onClose={() => setSpacingPopoverOpen(false)}
+          />,
+          document.body,
+        )}
 
       {/* Portaled Button Border & Roundness Popover */}
       {isButton &&

@@ -1596,14 +1596,14 @@ function ElementInspector({ blockId }: { blockId: string }) {
                 <NumericField
                   label="LH"
                   step={0.05}
-                  min={0.8}
+                  min={0.7}
                   max={3}
                   value={Number(currentLineHeight.toFixed(2))}
                   onChange={(val) =>
                     updateLineHeight(
                       blockId,
                       activeBreakpoint,
-                      Math.max(0.8, Math.min(3, val)),
+                      Math.max(0.7, Math.min(3, val)),
                     )
                   }
                 />
@@ -3297,6 +3297,59 @@ function OS2BlockInspector({
                   );
                 })}
               </div>
+            </div>
+
+            {/* Line Height & Letter Spacing */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <NumericField
+                label="LH"
+                step={0.05}
+                min={0.7}
+                max={3}
+                value={Number(
+                  (typeof blockStyle.lineHeight === "number" &&
+                  Number.isFinite(blockStyle.lineHeight)
+                    ? blockStyle.lineHeight
+                    : 1.3
+                  ).toFixed(2),
+                )}
+                onChange={(val) =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    {
+                      lineHeight:
+                        Math.round(Math.max(0.7, Math.min(3, val)) * 100) / 100,
+                    },
+                  )
+                }
+              />
+              <NumericField
+                label="LS"
+                step={0.5}
+                min={-4}
+                max={20}
+                suffix="px"
+                value={Number(
+                  (typeof blockStyle.letterSpacing === "number" &&
+                  Number.isFinite(blockStyle.letterSpacing)
+                    ? blockStyle.letterSpacing
+                    : 0
+                  ).toFixed(1),
+                )}
+                onChange={(val) =>
+                  updateOS2BlockStyle(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    {
+                      letterSpacing:
+                        Math.round(Math.max(-4, Math.min(20, val)) * 10) / 10,
+                    },
+                  )
+                }
+              />
             </div>
 
             {/* Colors */}

@@ -540,6 +540,16 @@ export function sanitizeBlockStyle(raw: unknown): OS2BlockStyle | undefined {
     }
   }
 
+  if (raw.lineHeight !== undefined) {
+    const lh = clampFinite(raw.lineHeight, 0.6, 4);
+    if (lh !== undefined) out.lineHeight = Math.round(lh * 100) / 100;
+  }
+
+  if (raw.letterSpacing !== undefined) {
+    const ls = clampFinite(raw.letterSpacing, -10, 40);
+    if (ls !== undefined) out.letterSpacing = Math.round(ls * 10) / 10;
+  }
+
   if (typeof raw.fontWeight === "string" && VALID_FONT_WEIGHTS.has(raw.fontWeight)) {
     out.fontWeight = raw.fontWeight as OS2BlockStyle["fontWeight"];
   }

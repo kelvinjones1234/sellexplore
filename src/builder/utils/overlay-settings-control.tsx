@@ -198,7 +198,7 @@ export default function OverlaySettingsControl({
       </div>
 
       {/* Live Mini Card Preview */}
-      <div className="group relative h-[74px] rounded-[10px] overflow-hidden border border-[var(--dash-border-strong)] bg-[#1C1917]">
+      <div className="group relative h-[76px] rounded-[12px] overflow-hidden ring-1 ring-inset ring-black/10 bg-[#1C1917]">
         {previewImage ? (
           <img
             src={previewImage}
@@ -267,10 +267,10 @@ export default function OverlaySettingsControl({
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleApplyMoodPreset(preset)}
-                className={`h-7 lg:h-6 px-2 rounded-full border text-[10.5px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                className={`h-7 lg:h-6 px-2.5 rounded-full border text-[10.5px] cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   active
-                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand)]/45 font-semibold"
+                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] font-medium"
                 }`}
               >
                 {preset.label}
@@ -325,10 +325,10 @@ export default function OverlaySettingsControl({
                     updateSectionProp(targetSectionId, "overlayStyle", opt.value);
                   }
                 }}
-                className={`h-9 lg:h-8 px-2 rounded-[8px] border text-[11px] flex items-center gap-2 text-left cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                className={`h-10 lg:h-9 px-2.5 rounded-[10px] border text-[11px] flex items-center gap-2 text-left cursor-pointer active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   active
-                    ? "border-[var(--dash-brand)] bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold"
-                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)] font-medium"
+                    ? "border-[var(--dash-brand)] bg-[var(--dash-brand-soft)]/50 text-[var(--dash-ink)] font-semibold ring-1 ring-[var(--dash-brand)]/25"
+                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] font-medium"
                 }`}
               >
                 <span
@@ -365,7 +365,7 @@ export default function OverlaySettingsControl({
 
       {/* Detailed Contextual Controls */}
       {resolved.style !== "none" && (
-        <div className="p-2.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] space-y-3">
+        <div className="p-3 rounded-[14px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-3.5">
           {/* Opacity Strength */}
           {allowOpacity && (
             <div className="space-y-1">
@@ -470,7 +470,7 @@ export default function OverlaySettingsControl({
               <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
                 Direction
               </span>
-              <div className="grid grid-cols-6 gap-1 p-[3px] rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+              <div className="grid grid-cols-6 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
                 {OVERLAY_DIRECTION_OPTIONS.map((dir) => {
                   const active = resolved.direction === dir.value;
                   return (
@@ -487,10 +487,10 @@ export default function OverlaySettingsControl({
                           dir.value as OverlayDirection,
                         )
                       }
-                      className={`h-8 lg:h-7 rounded-[6px] text-[12px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                      className={`h-8 lg:h-7 rounded-[7px] text-[12px] cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                         active
                           ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
-                          : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                          : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)]"
                       }`}
                     >
                       {dir.symbol}
@@ -535,7 +535,7 @@ export default function OverlaySettingsControl({
               <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
                 Hover behavior
               </span>
-              <div className="grid grid-cols-4 gap-1 p-[3px] rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
                 {OVERLAY_HOVER_OPTIONS.map((hov) => {
                   const active = resolved.hoverEffect === hov.value;
                   return (
@@ -550,10 +550,10 @@ export default function OverlaySettingsControl({
                           hov.value as OverlayHoverEffect,
                         )
                       }
-                      className={`h-8 lg:h-7 rounded-[6px] text-[10.5px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                      className={`h-8 lg:h-7 rounded-[7px] text-[10.5px] cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                         active
                           ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
-                          : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                          : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)]"
                       }`}
                     >
                       {hov.label}
@@ -569,7 +569,7 @@ export default function OverlaySettingsControl({
             <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
               Blend mode
             </span>
-            <div className="grid grid-cols-4 gap-1 p-[3px] rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {OVERLAY_BLEND_OPTIONS.map((blend) => {
                 const active = resolved.blendMode === blend.value;
                 return (
@@ -584,10 +584,10 @@ export default function OverlaySettingsControl({
                         blend.value as OverlayBlendMode,
                       )
                     }
-                    className={`h-8 lg:h-7 rounded-[6px] text-[10.5px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                    className={`h-8 lg:h-7 rounded-[7px] text-[10.5px] cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                       active
                         ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
-                        : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)]"
+                        : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)]"
                     }`}
                   >
                     {blend.label}

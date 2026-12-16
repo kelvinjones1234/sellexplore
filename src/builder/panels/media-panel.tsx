@@ -295,10 +295,10 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
                   setTargetImageSettingId("");
                   setSelectedSectionId(secId);
                 }}
-                className={`h-8 lg:h-7 px-2.5 rounded-lg text-[11px] font-medium border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                className={`h-9 lg:h-8 px-2.5 rounded-[10px] text-[11.5px] border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   active
-                    ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                    : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
+                    ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand)]/45 font-semibold"
+                    : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] font-medium"
                 }`}
               >
                 <span className="truncate">{secSchema?.label || secId}</span>
@@ -322,10 +322,10 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTargetImageSettingId(setting.id)}
-                  className={`h-8 lg:h-7 px-2.5 rounded-lg text-[11px] font-medium border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+                  className={`h-9 lg:h-8 px-2.5 rounded-[10px] text-[11.5px] border text-left flex items-center justify-between gap-1.5 cursor-pointer active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                     active
-                      ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
-                      : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-ink)]"
+                      ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand)]/45 font-semibold"
+                      : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)] font-medium"
                   }`}
                 >
                   <span className="truncate">{setting.label}</span>
@@ -349,7 +349,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
 
         {images.length < maxImages && (
           <div className="grid grid-cols-2 gap-1.5">
-            <label className="h-9 lg:h-8 px-2.5 rounded-lg bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)] text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,transform] duration-150">
+            <label className="h-9 lg:h-8 px-2.5 rounded-[10px] bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-[var(--dash-on-brand)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-[background-color,transform] duration-150">
               <UploadIcon className="w-3.5 h-3.5 shrink-0" />
               <span>Upload</span>
               <input
@@ -364,9 +364,9 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
               type="button"
               aria-expanded={isAddingUrl}
               onClick={() => setIsAddingUrl((prev) => !prev)}
-              className={`h-9 lg:h-8 px-2.5 rounded-lg text-[11px] font-medium border inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ${
+              className={`h-9 lg:h-8 px-2.5 rounded-[10px] text-[11.5px] font-medium border inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                 isAddingUrl
-                  ? "bg-[var(--dash-surface-inset)] text-[var(--dash-brand)] border-[var(--dash-brand)]"
+                  ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] border-[var(--dash-brand)]/45 font-semibold"
                   : "bg-[var(--dash-surface)] text-[var(--dash-ink)] border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
               }`}
             >
@@ -422,11 +422,11 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
         )}
 
         {images.length > 0 ? (
-          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
+          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)]">
             {images.map((img, i) => (
               <div
                 key={`${img}-${i}`}
-                className="group relative aspect-square rounded-[6px] overflow-hidden bg-[var(--dash-surface)] border border-[var(--dash-border-strong)]"
+                className="group relative aspect-square rounded-[8px] overflow-hidden bg-[var(--dash-surface)] ring-1 ring-inset ring-black/10"
               >
                 <img
                   src={img}
@@ -477,7 +477,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
           <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
             Motion effect
           </p>
-          <div className="grid grid-cols-3 gap-1 p-[3px] rounded-[9px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-[12px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
             {(
               [
                 { value: "none", label: "None" },
@@ -492,10 +492,10 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
                 onClick={() =>
                   updateSectionProp(activeId, "backgroundAnimation", opt.value)
                 }
-                className={`h-8 lg:h-7 rounded-[6px] text-[11px] font-medium cursor-pointer active:scale-[0.96] transition-[background-color,color,transform] duration-150 ${
+                className={`h-8 lg:h-7 rounded-[8px] text-[11px] cursor-pointer active:scale-[0.97] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] ${
                   animVal === opt.value
                     ? "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-semibold shadow-xs"
-                    : "text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
+                    : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
                 }`}
               >
                 {opt.label}

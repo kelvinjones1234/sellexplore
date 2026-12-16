@@ -14,6 +14,11 @@ import {
 } from "./utils/canvas-coordinates";
 import { roundRect } from "./utils/snapping";
 import {
+  areInkInsetsEqual,
+  measureTextInkInsets,
+  type TextInkInsets,
+} from "./utils/text-ink-bounds";
+import {
   useCallback,
   useLayoutEffect,
   useRef,
@@ -210,9 +215,20 @@ export default function EditableText({
   const [baseLineHeight, setBaseLineHeight] = useState<number | "normal" | null>(
     null,
   );
+  const [inkInsets, setInkInsets] = useState<TextInkInsets | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLElement>(null);
   const visibleRef = useRef<HTMLElement>(null);
+  const inkRafRef = useRef<number | null>(null);
+
+  const measureInkNow = useCallback(() => {
+    const boxEl = boxRef.current;
+    const textEl = visibleRef.current;
+    if (!boxEl || !textEl) return;
+    const containerEl = boxEl.parentElement ?? boxEl;
+    const next = measureTextInkInsets(containerEl, textEl);
+    setInkInsets((prev) => (areInkInsetsEqual(prev, next) ? prev : next));
+  }, []);
   const liveSizeRef = useRef<{
     width: number | undefined;
     height: number | undefined;
@@ -283,7 +299,85 @@ export default function EditableText({
     triggerKey: `${activeBreakpoint}:${storeWidth ?? ""}:${storeHeight ?? ""}:${storeFontScale}`,
     restoreInlineFontSize,
     restoreInlineLineHeight,
+    onAfterFit: measureInkNow,
   });
+
+  const scheduleInkMeasure = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (inkRafRef.current !== null) {
+      cancelAnimationFrame(inkRafRef.current);
+    }
+    inkRafRef.current = requestAnimationFrame(() => {
+      inkRafRef.current = null;
+      measureInkNow();
+    });
+  }, [measureInkNow]);
+
+  // Runs strictly after useTextBoxAutofit's useLayoutEffect so fitted DOM
+  // fontSize / lineHeight are already committed before ink bounds are measured.
+  useLayoutEffect(() => {
+    measureInkNow();
+  }, [
+    measureInkNow,
+    textValue,
+    activeFontFamily,
+    activeTextTransform,
+    activeCustomFontSize,
+    activeLineHeight,
+    activeLetterSpacing,
+    activeFormats,
+    textAlign,
+    storeWidth,
+    storeHeight,
+    storeFontScale,
+    baseFontSize,
+    baseLineHeight,
+    activeBreakpoint,
+    isEditingThis,
+    className,
+    style,
+  ]);
+
+  useEffect(() => {
+    const boxEl = boxRef.current;
+    const textEl = visibleRef.current;
+    if (!boxEl || !textEl) return;
+
+    const containerEl = boxEl.parentElement ?? boxEl;
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        scheduleInkMeasure();
+      });
+      ro.observe(containerEl);
+      ro.observe(boxEl);
+      ro.observe(textEl);
+    }
+
+    const handleTransitionEnd = () => scheduleInkMeasure();
+    containerEl.addEventListener("transitionend", handleTransitionEnd);
+
+    let cancelled = false;
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    const handleFontsLoaded = () => {
+      if (!cancelled) scheduleInkMeasure();
+    };
+    if (fonts) {
+      void fonts.ready.then(handleFontsLoaded);
+      fonts.addEventListener?.("loadingdone", handleFontsLoaded);
+    }
+
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+      containerEl.removeEventListener("transitionend", handleTransitionEnd);
+      fonts?.removeEventListener?.("loadingdone", handleFontsLoaded);
+      if (inkRafRef.current !== null) {
+        cancelAnimationFrame(inkRafRef.current);
+        inkRafRef.current = null;
+      }
+    };
+  }, [scheduleInkMeasure]);
 
   useLayoutEffect(() => {
     const el = visibleRef.current;
@@ -307,8 +401,15 @@ export default function EditableText({
         : null;
     let rect = { x: 0, y: 0, width: 0, height: 0 };
     if (el && frame) {
+      const boundsEl =
+        (el
+          .closest("[data-canvas-node-id]")
+          ?.querySelector<HTMLElement>(":scope > [data-canvas-bounds='true']") ??
+          el);
       const metrics = measureCanvasMetrics(frame);
-      rect = roundRect(domRectToCanvasRect(el.getBoundingClientRect(), metrics));
+      rect = roundRect(
+        domRectToCanvasRect(boundsEl.getBoundingClientRect(), metrics),
+      );
     }
 
     setNodeRuntimeMetrics(id, {
@@ -346,6 +447,7 @@ export default function EditableText({
     style,
     textValue,
     activeBreakpoint,
+    inkInsets,
   ]);
 
   useLayoutEffect(() => {
@@ -431,8 +533,9 @@ export default function EditableText({
       if (readOnly) return;
       updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
       scheduleFit();
+      scheduleInkMeasure();
     },
-    [id, activeBreakpoint, readOnly, updateContent, scheduleFit],
+    [id, activeBreakpoint, readOnly, updateContent, scheduleFit, scheduleInkMeasure],
   );
 
   const handleBlur = useCallback(
@@ -463,7 +566,8 @@ export default function EditableText({
     insertPlainTextOnPaste(e, false);
     updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
     scheduleFit();
-  }, [id, activeBreakpoint, updateContent, scheduleFit]);
+    scheduleInkMeasure();
+  }, [id, activeBreakpoint, updateContent, scheduleFit, scheduleInkMeasure]);
 
   const alignSelfFromTextAlign =
     textAlign === "left"
@@ -529,8 +633,9 @@ export default function EditableText({
     }) => {
       liveSizeRef.current = size;
       scheduleFit();
+      scheduleInkMeasure();
     },
-    [scheduleFit],
+    [scheduleFit, scheduleInkMeasure],
   );
 
   return (
@@ -546,6 +651,9 @@ export default function EditableText({
       className="" // FIX: Removed className={className} to prevent double margins!
       style={nodeWrapperStyle}
       {...canvasProps}
+      selectionPaddingX={0}
+      selectionPaddingY={0}
+      selectionInsets={inkInsets}
     >
       {({ fontScale, height: liveHeight }) => {
         const computedFontSize =

@@ -223,7 +223,6 @@ export function HeroBannerSection({
                   resizable={true}
                   minWidth={200}
                   maxWidth={900}
-                  selectionPaddingY={-4}
                 />
               </div>
               <div className={`mb-[4rem] flex flex-col min-w-0 ${containerAlign} pointer-events-auto`}>

@@ -195,7 +195,7 @@ export function OS2EditableText({
       },
       className: `${className} ${
         isEditing
-          ? "outline-2 outline-dashed outline-[var(--dash-brand,#BC5633)] outline-offset-2 cursor-text select-text rounded-sm"
+          ? "outline-2 outline-dashed outline-[var(--dash-brand,#BC5633)] outline-offset-0 cursor-text select-text"
           : "cursor-text"
       }`,
       style: mergedStyle,

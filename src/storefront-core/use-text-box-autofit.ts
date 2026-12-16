@@ -30,6 +30,7 @@ export interface UseTextBoxAutofitOptions {
   triggerKey?: string | number | boolean;
   restoreInlineFontSize?: string;
   restoreInlineLineHeight?: string;
+  onAfterFit?: () => void;
   config?: Partial<TextAutofitConfig>;
 }
 
@@ -220,6 +221,7 @@ export function useTextBoxAutofit(
     }
     schedulerRef.current.schedule(() => {
       fitNow();
+      optionsRef.current.onAfterFit?.();
     });
   }, [fitNow]);
 

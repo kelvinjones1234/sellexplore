@@ -1,0 +1,1 @@
+a problem repeatedly occured on "https://mysellexplore.vercle.app/dashboard/themes/7e4d5dd7-0833-45a5-9133-9d15fc1c23". i keep getting this error when i pinch and zoom the screen on template customisation on my mobile phone

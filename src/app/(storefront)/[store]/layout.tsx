@@ -248,16 +248,18 @@ export default async function PublicStoreLayout({
               </Link>
             )}
             {isDraftPreview && (
-              <Link
+              /* Full navigation so PublicStoreLayout re-renders without preview headers,
+                 removing the banner and resetting theme tokens and routing context. */
+              <a
                 href={basePath || "/"}
-                className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
+                className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-1 focus-visible:ring-offset-[#0f0e0d]"
                 style={{
                   backgroundColor: "var(--co-brand, var(--color-brand-primary))",
                   color: "var(--co-brand-fg, #ffffff)",
                 }}
               >
                 Exit preview
-              </Link>
+              </a>
             )}
           </div>
         </div>

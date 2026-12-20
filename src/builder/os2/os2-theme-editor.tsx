@@ -121,6 +121,12 @@ type ZoomFrame = {
   focusY: number;
 };
 
+type LivePanState = {
+  ratio: number;
+  tx: number;
+  ty: number;
+};
+
 export default function OS2ThemeEditor({
   storeThemeId,
   themeName,
@@ -265,7 +271,7 @@ export default function OS2ThemeEditor({
   const editorRootRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const stageViewportRef = useRef<HTMLDivElement>(null);
-  const zoomStageRef = useRef<HTMLDivElement>(null);
+  const cameraRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasFrameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -281,7 +287,7 @@ export default function OS2ThemeEditor({
   const maxZoomRef = useRef<number>(150);
   const isMobileViewportRef = useRef<boolean>(false);
   const deviceRef = useRef<"desktop" | "mobile">("desktop");
-  const stageViewportSizeRef = useRef({ width: 0, height: 0 });
+  const committedVisualScaleRef = useRef<number>(BUILDER_CANVAS_SCALE);
   const zoomStateRef = useRef<number | "fit">("fit");
   const fitZoomRef = useRef<number>(100);
   const displayedZoomRef = useRef<number>(100);
@@ -289,6 +295,7 @@ export default function OS2ThemeEditor({
   const liveZoomFrameRef = useRef<ZoomFrame | null>(null);
   const lastAppliedZoomFrameRef = useRef<ZoomFrame | null>(null);
   const liveZoomRef = useRef<number | null>(null);
+  const livePanStateRef = useRef<LivePanState | null>(null);
   const pendingZoomCommitRef = useRef<"fit" | number | null>(null);
   const zoomCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -666,7 +673,6 @@ export default function OS2ThemeEditor({
     const measure = () => {
       const width = Math.max(1, Math.round(el.clientWidth));
       const height = Math.max(1, Math.round(el.clientHeight));
-      stageViewportSizeRef.current = { width, height };
       setStageViewportSize((prev) =>
         prev.width === width && prev.height === height
           ? prev
@@ -690,7 +696,7 @@ export default function OS2ThemeEditor({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (zoom !== "fit") return;
     const el = stageViewportRef.current;
     if (!el) return;
@@ -703,14 +709,15 @@ export default function OS2ThemeEditor({
       const clientWidth = currentEl.clientWidth;
       if (lastWidth !== -1 && Math.abs(clientWidth - lastWidth) < 2) return;
       lastWidth = clientWidth;
-      // The responsive padding now lives outside the zoom viewport, so the
-      // measured clientWidth is already the true available canvas width.
+      // Responsive padding lives outside the measured viewport, so clientWidth
+      // is already the true available canvas width.
       const availWidth = Math.max(clientWidth, 220);
       const zoomW = (availWidth / visualBaseWidth) * 100;
       const nextFit = Math.max(25, Math.min(Math.floor(zoomW), 100));
       setFitZoom((prev) => (prev === nextFit ? prev : nextFit));
     };
 
+    updateFitZoom();
     const scheduleUpdate = () => {
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
@@ -719,7 +726,6 @@ export default function OS2ThemeEditor({
       });
     };
 
-    scheduleUpdate();
     const observer = new ResizeObserver(scheduleUpdate);
     observer.observe(el);
     return () => {
@@ -748,14 +754,17 @@ export default function OS2ThemeEditor({
     : device === "mobile"
       ? 24
       : 8;
-  const stageCssWidth =
-    stageViewportSize.width > 0
-      ? `${stageViewportSize.width / safeVisualScale}px`
-      : "100%";
-  const stageCssHeight =
-    stageViewportSize.height > 0
-      ? `${stageViewportSize.height / safeVisualScale}px`
-      : "100%";
+  const renderZoomReadout = useCallback((nextZoom: number) => {
+    displayedZoomRef.current = nextZoom;
+    const readoutNodes = zoomMenuRef.current?.querySelectorAll<HTMLElement>(
+      '[data-zoom-readout="true"]',
+    );
+    if (!readoutNodes) return;
+    const text = `${Math.round(nextZoom)}%`;
+    readoutNodes.forEach((node) => {
+      node.textContent = text;
+    });
+  }, []);
 
   const setCanvasZoomingActive = useCallback((active: boolean) => {
     const el = canvasRef.current;
@@ -802,15 +811,30 @@ export default function OS2ThemeEditor({
       maxT > 2 ? Math.round(maxT * scrollYRatioRef.current) : 0;
   }, []);
 
+  const clearLiveCamera = useCallback(() => {
+    const cameraEl = cameraRef.current;
+    if (cameraEl) {
+      cameraEl.style.transform = "";
+      cameraEl.style.willChange = "";
+    }
+    livePanStateRef.current = null;
+  }, []);
+
   const captureZoomAnchor = useCallback(
     (clientX: number, clientY: number): ZoomAnchor | null => {
       const frameEl = canvasFrameRef.current;
       if (!frameEl) return null;
       const frameRect = frameEl.getBoundingClientRect();
-      const layoutWidth = frameEl.offsetWidth;
+      // Prefer the declared logical width over offsetWidth so anchor math stays
+      // exact even on browsers that report zoom-scaled offset widths.
+      const declaredWidth = Number.parseFloat(frameEl.style.width);
+      const layoutWidth =
+        Number.isFinite(declaredWidth) && declaredWidth > 0
+          ? declaredWidth
+          : frameEl.offsetWidth;
       if (frameRect.width <= 0 || layoutWidth <= 0) return null;
-      // Measure the actual on-screen scale so anchors stay accurate even if a
-      // live rAF frame was applied before the React zoom state committed.
+      // Use the live on-screen scale so anchors remain accurate even while a
+      // live camera transform (rapid buttons or a new pinch) is in flight.
       const appliedScale = frameRect.width / layoutWidth;
       return {
         x: (clientX - frameRect.left) / appliedScale,
@@ -820,71 +844,132 @@ export default function OS2ThemeEditor({
     [],
   );
 
-  // Applies a live zoom frame to the bounded, screen-sized stage only. The
-  // template scrolls inside the stage, so WebKit never has to rasterize the
-  // full page height while pinching (same memory model as Canva/Figma web).
-  const applyZoomFrameToDom = useCallback(
+  // Live pinch/button/wheel previews transform only the committed-scale
+  // camera layer (already CSS-zoomed to fit the viewport) and keep scroll
+  // offsets fixed. No offscreen element is ever sized to viewport / scale, so
+  // iOS WebKit never allocates a giant backing store when Desktop preview is
+  // pinched on a phone. The final anchored zoom + scroll commit once.
+  const applyLiveZoomFrameToDom = useCallback(
     (
       nextZoom: number,
       anchor: ZoomAnchor | null,
       focusX: number,
       focusY: number,
     ) => {
+      const cameraEl = cameraRef.current;
+      const scrollEl = scrollRef.current;
+      const viewportEl = stageViewportRef.current;
+      if (!cameraEl || !scrollEl || !viewportEl) return;
+      const baseScale = committedVisualScaleRef.current;
+      if (baseScale <= 0) return;
+
+      const nextScale = Math.max(
+        0.001,
+        designToCanvasScaleRef.current * (nextZoom / 100),
+      );
+      const ratio = nextScale / baseScale;
+      const viewportRect = viewportEl.getBoundingClientRect();
+      const scrollLeft = scrollEl.scrollLeft;
+      const scrollTop = scrollEl.scrollTop;
+      const previousTx = livePanStateRef.current?.tx ?? 0;
+      const previousTy = livePanStateRef.current?.ty ?? 0;
+      // Exact fractional layout offset (offsetLeft is rounded to integer px),
+      // undoing any in-flight camera translate from a previous live frame.
+      const cameraRect = cameraEl.getBoundingClientRect();
+      const cameraOffsetX =
+        cameraRect.left - viewportRect.left + scrollLeft - previousTx;
+      const cameraOffsetY =
+        cameraRect.top - viewportRect.top + scrollTop - previousTy;
+      const focusLocalX = focusX - viewportRect.left;
+      const focusLocalY = focusY - viewportRect.top;
+
+      let tx: number;
+      let ty: number;
+      if (anchor) {
+        const frameEl = canvasFrameRef.current;
+        const frameLocalX = frameEl?.offsetLeft ?? 0;
+        const frameLocalY = frameEl?.offsetTop ?? 0;
+        const localX = frameLocalX + anchor.x * baseScale;
+        const localY = frameLocalY + anchor.y * baseScale;
+        tx =
+          focusLocalX - cameraOffsetX + scrollLeft - ratio * localX;
+        ty =
+          focusLocalY - cameraOffsetY + scrollTop - ratio * localY;
+      } else {
+        // Scale around the current focus without an explicit anchor.
+        const localX = focusLocalX - cameraOffsetX + scrollLeft;
+        const localY = focusLocalY - cameraOffsetY + scrollTop;
+        tx = localX * (1 - ratio);
+        ty = localY * (1 - ratio);
+      }
+
+      cameraEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${ratio})`;
+      cameraEl.style.willChange = "transform";
+      livePanStateRef.current = { ratio, tx, ty };
+      const canvasEl = canvasRef.current;
+      if (canvasEl) {
+        canvasEl.dataset.canvasVisualScale = String(nextScale);
+      }
+      renderZoomReadout(nextZoom);
+    },
+    [renderZoomReadout],
+  );
+
+  const applyCommittedZoomToDom = useCallback(
+    (
+      nextZoom: number,
+      anchor: ZoomAnchor | null,
+      focusX: number,
+      focusY: number,
+    ): boolean => {
       const scale = Math.max(
         0.001,
         designToCanvasScaleRef.current * (nextZoom / 100),
       );
-      const scaled = Math.abs(scale - 1) > 0.001;
-      const viewportEl = stageViewportRef.current;
-      const stageEl = zoomStageRef.current;
-      const scrollEl = scrollRef.current;
-      const viewportWidth =
-        viewportEl?.clientWidth || stageViewportSizeRef.current.width;
-      const viewportHeight =
-        viewportEl?.clientHeight || stageViewportSizeRef.current.height;
-
-      if (stageEl && viewportWidth > 0 && viewportHeight > 0) {
-        stageEl.style.width = `${viewportWidth / scale}px`;
-        stageEl.style.height = `${viewportHeight / scale}px`;
-        stageEl.style.transform = scaled ? `scale(${scale})` : "";
-      }
-
       const frameEl = canvasFrameRef.current;
+      const scrollEl = scrollRef.current;
+      const viewportEl = stageViewportRef.current;
+
+      clearLiveCamera();
+
       if (frameEl) {
+        frameEl.style.setProperty("zoom", String(scale));
         const screenRadius = resolveFrameScreenRadius(scale);
         frameEl.style.borderRadius = `${screenRadius / scale}px`;
         frameEl.style.borderWidth = `${1 / scale}px`;
       }
-
-      if (scrollEl && viewportEl && anchor) {
-        const rect = viewportEl.getBoundingClientRect();
-        const localX = focusX - rect.left;
-        const localY = focusY - rect.top;
-        // offsetLeft/Top is the frame's layout position inside the scrollable
-        // stage (includes mx-auto centering when the canvas is narrower than
-        // the viewport), ignoring scroll and the stage's CSS transform.
-        const frameOffsetX = frameEl?.offsetLeft ?? 0;
-        const frameOffsetY = frameEl?.offsetTop ?? 0;
-        const desiredLeft = frameOffsetX + anchor.x - localX / scale;
-        const desiredTop = frameOffsetY + anchor.y - localY / scale;
-        const maxLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
-        const maxTop = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
-        scrollEl.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
-        scrollEl.scrollTop = Math.max(0, Math.min(maxTop, desiredTop));
+      committedVisualScaleRef.current = scale;
+      const canvasEl = canvasRef.current;
+      if (canvasEl) {
+        canvasEl.dataset.canvasVisualScale = String(scale);
       }
+      renderZoomReadout(nextZoom);
 
-      displayedZoomRef.current = nextZoom;
-      const readoutNodes = zoomMenuRef.current?.querySelectorAll<HTMLElement>(
-        '[data-zoom-readout="true"]',
-      );
-      if (readoutNodes) {
-        const text = `${Math.round(nextZoom)}%`;
-        readoutNodes.forEach((node) => {
-          node.textContent = text;
-        });
-      }
+      if (!scrollEl || !viewportEl || !frameEl || !anchor) return false;
+
+      // Reset scroll to measure the frame's new centered layout position, then
+      // place the anchored logical canvas point back under the current focus.
+      scrollEl.scrollLeft = 0;
+      scrollEl.scrollTop = 0;
+      const viewportRect = viewportEl.getBoundingClientRect();
+      const frameRect = frameEl.getBoundingClientRect();
+      const frameOffsetX = frameRect.left - viewportRect.left;
+      const frameOffsetY = frameRect.top - viewportRect.top;
+      const maxLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
+      const maxTop = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+      const desiredLeft =
+        frameOffsetX + anchor.x * scale - (focusX - viewportRect.left);
+      const desiredTop =
+        frameOffsetY + anchor.y * scale - (focusY - viewportRect.top);
+      const nextLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
+      const nextTop = Math.max(0, Math.min(maxTop, desiredTop));
+      scrollEl.scrollLeft = nextLeft;
+      scrollEl.scrollTop = nextTop;
+      scrollXRatioRef.current = maxLeft > 2 ? nextLeft / maxLeft : 0.5;
+      scrollYRatioRef.current = maxTop > 2 ? nextTop / maxTop : 0;
+      return true;
     },
-    [resolveFrameScreenRadius],
+    [clearLiveCamera, renderZoomReadout, resolveFrameScreenRadius],
   );
 
   const queueZoomFrame = useCallback(
@@ -905,7 +990,7 @@ export default function OS2ThemeEditor({
           liveZoomFrameRef.current = null;
           liveZoomRef.current = frame.zoom;
           lastAppliedZoomFrameRef.current = frame;
-          applyZoomFrameToDom(
+          applyLiveZoomFrameToDom(
             frame.zoom,
             frame.anchor,
             frame.focusX,
@@ -914,7 +999,7 @@ export default function OS2ThemeEditor({
         });
       }
     },
-    [applyZoomFrameToDom, setCanvasZoomingActive],
+    [applyLiveZoomFrameToDom, setCanvasZoomingActive],
   );
 
   const commitZoomState = useCallback(
@@ -937,29 +1022,33 @@ export default function OS2ThemeEditor({
               25,
               Math.min(maxZoomRef.current, Math.round(nextState)),
             );
-      const hadLive = pendingFrame !== null || liveZoomRef.current !== null;
+      const hadLive =
+        pendingFrame !== null ||
+        liveZoomRef.current !== null ||
+        livePanStateRef.current !== null;
       const sourceFrame = pendingFrame ?? lastAppliedZoomFrameRef.current;
-      if (hadLive && sourceFrame) {
+      let appliedWithAnchor = false;
+      if (hadLive) {
         const finalZoom =
           normalized === "fit" ? fitZoomRef.current : normalized;
-        applyZoomFrameToDom(
+        appliedWithAnchor = applyCommittedZoomToDom(
           finalZoom,
-          sourceFrame.anchor,
-          sourceFrame.focusX,
-          sourceFrame.focusY,
+          sourceFrame?.anchor ?? null,
+          sourceFrame?.focusX ?? 0,
+          sourceFrame?.focusY ?? 0,
         );
       }
       lastAppliedZoomFrameRef.current = null;
       liveZoomRef.current = null;
       setCanvasZoomingActive(false);
       const stateWillChange = zoomStateRef.current !== normalized;
-      skipScrollRestoreRef.current = stateWillChange && hadLive;
+      skipScrollRestoreRef.current = stateWillChange && appliedWithAnchor;
       if (stateWillChange) {
         zoomStateRef.current = normalized;
         setZoom(normalized);
       }
     },
-    [applyZoomFrameToDom, setCanvasZoomingActive],
+    [applyCommittedZoomToDom, setCanvasZoomingActive],
   );
 
   const computeCurrentFitZoom = useCallback(() => {
@@ -990,7 +1079,7 @@ export default function OS2ThemeEditor({
     fitZoomRef.current = nextFit;
     setFitZoom((prev) => (prev === nextFit ? prev : nextFit));
     markCanvasZooming();
-    applyZoomFrameToDom(nextFit, null, 0, 0);
+    applyCommittedZoomToDom(nextFit, null, 0, 0);
     scrollXRatioRef.current = 0.5;
     scrollYRatioRef.current = 0;
     skipScrollRestoreRef.current = false;
@@ -1001,7 +1090,7 @@ export default function OS2ThemeEditor({
       restoreScrollRatiosToDom();
     }
   }, [
-    applyZoomFrameToDom,
+    applyCommittedZoomToDom,
     computeCurrentFitZoom,
     markCanvasZooming,
     restoreScrollRatiosToDom,
@@ -1040,11 +1129,12 @@ export default function OS2ThemeEditor({
     [captureZoomAnchor, commitZoomState, queueZoomFrame],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     zoomStateRef.current = zoom;
     fitZoomRef.current = fitZoom;
     displayedZoomRef.current =
       liveZoomFrameRef.current?.zoom ?? liveZoomRef.current ?? calculatedZoom;
+    committedVisualScaleRef.current = safeVisualScale;
     designToCanvasScaleRef.current = designToCanvasScale;
     maxZoomRef.current = maxZoom;
     isMobileViewportRef.current = isMobileViewport;
@@ -1053,6 +1143,7 @@ export default function OS2ThemeEditor({
     zoom,
     fitZoom,
     calculatedZoom,
+    safeVisualScale,
     designToCanvasScale,
     maxZoom,
     isMobileViewport,
@@ -2163,28 +2254,23 @@ export default function OS2ThemeEditor({
               className="relative w-full h-full min-w-0 min-h-0 overflow-hidden"
             >
               <div
-                ref={zoomStageRef}
-                data-canvas-stage="true"
-                className="absolute left-0 top-0 origin-top-left overflow-hidden"
+                ref={scrollRef}
+                onScroll={handleWorkspaceScroll}
+                className="w-full h-full overflow-auto overscroll-contain no-scrollbar"
                 style={{
-                  width: stageCssWidth,
-                  height: stageCssHeight,
-                  transform: isCanvasScaled
-                    ? `scale(${totalVisualScale})`
-                    : undefined,
-                  contain: "layout paint",
+                  touchAction: "pan-x pan-y",
+                  overflowAnchor: "none",
                 }}
               >
-                <div
-                  ref={scrollRef}
-                  onScroll={handleWorkspaceScroll}
-                  className="w-full h-full overflow-auto overscroll-contain"
-                  style={{ touchAction: "pan-x pan-y" }}
-                >
-                  <div className="min-h-full min-w-full w-max flex items-start">
+                <div className="relative min-h-full min-w-full w-max flex items-start">
+                  <div
+                    ref={cameraRef}
+                    className="relative shrink-0 mx-auto"
+                    style={{ transformOrigin: "0 0" }}
+                  >
                     <div
                       ref={canvasFrameRef}
-                      className={`relative mx-auto shrink-0 bg-white border border-[var(--dash-border-strong)] overflow-clip ${
+                      className={`relative bg-white border border-[var(--dash-border-strong)] overflow-clip ${
                         isMobileViewport
                           ? "shadow-none"
                           : "shadow-[0_4px_16px_-4px_rgba(15,14,13,0.10)]"
@@ -2192,6 +2278,7 @@ export default function OS2ThemeEditor({
                       style={{
                         width: `${logicalCanvasWidth}px`,
                         height: `${Math.max(1, contentHeight)}px`,
+                        zoom: String(totalVisualScale),
                         borderRadius: `${frameBorderRadius / safeVisualScale}px`,
                         borderWidth: `${1 / safeVisualScale}px`,
                       }}
@@ -2200,6 +2287,7 @@ export default function OS2ThemeEditor({
                         id="builder-canvas"
                         ref={canvasRef}
                         data-canvas-scaled={isCanvasScaled ? "true" : undefined}
+                        data-canvas-visual-scale={String(safeVisualScale)}
                         onClickCapture={(e) => {
                           const target = e.target as HTMLElement | null;
                           if (!target || target.closest('[data-builder-ui="true"]')) {

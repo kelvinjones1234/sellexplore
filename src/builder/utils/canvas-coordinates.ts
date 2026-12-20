@@ -30,6 +30,8 @@ export interface CanvasElementLike {
   offsetHeight: number;
   scrollLeft?: number;
   scrollTop?: number;
+  /** Optional declared visual scale (set by the builder when CSS zoom is used). */
+  dataset?: { canvasVisualScale?: string };
 }
 
 export interface CanvasMetrics {
@@ -121,12 +123,18 @@ export function measureCanvasMetrics(
 ): CanvasMetrics {
   const canvasRect = canvasElement.getBoundingClientRect();
   const safeFallback = resolveSafeScale(fallbackScale);
-  const scaleX = resolveCanvasScale(canvasRect, canvasElement.offsetWidth, safeFallback);
-  const scaleY =
-    Number.isFinite(canvasElement.offsetHeight) &&
-    canvasElement.offsetHeight > 0 &&
-    Number.isFinite(canvasRect.height) &&
-    canvasRect.height > 0
+  const declaredScale = Number(canvasElement.dataset?.canvasVisualScale);
+  const hasDeclaredScale =
+    Number.isFinite(declaredScale) && declaredScale > 0;
+  const scaleX = hasDeclaredScale
+    ? declaredScale
+    : resolveCanvasScale(canvasRect, canvasElement.offsetWidth, safeFallback);
+  const scaleY = hasDeclaredScale
+    ? scaleX
+    : Number.isFinite(canvasElement.offsetHeight) &&
+        canvasElement.offsetHeight > 0 &&
+        Number.isFinite(canvasRect.height) &&
+        canvasRect.height > 0
       ? canvasRect.height / canvasElement.offsetHeight
       : scaleX;
 

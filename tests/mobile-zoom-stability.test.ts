@@ -94,7 +94,7 @@ describe("Zoom anchor preservation across mobile and desktop scales", () => {
     const padX = 12;
     const padY = 20;
 
-    // Start at desktop fit on mobile (~30% -> 0.625 * 0.30 = 0.1875), pinch to 100% (0.625), then back to 50% (0.3125)
+    // Start at desktop fit on mobile (~30% -> 0.625 * 0.30 = 0.1875), pinch to 125% (0.78125), then back to 50% (0.3125)
     let scale = 0.1875;
     let scrollLeft = 0;
     let scrollTop = 200;
@@ -102,7 +102,7 @@ describe("Zoom anchor preservation across mobile and desktop scales", () => {
     const focusX = 240;
     const focusY = 340;
 
-    for (const nextScale of [0.625, 0.3125, 0.5]) {
+    for (const nextScale of [0.78125, 0.3125, 0.625]) {
       const anchor = captureZoomAnchorFromRect(
         focusX,
         focusY,

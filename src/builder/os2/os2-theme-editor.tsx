@@ -269,7 +269,6 @@ export default function OS2ThemeEditor({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasFrameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const pinchHudRef = useRef<HTMLDivElement>(null);
   const snapOverlayRef = useRef<SnapOverlayHandle>(null);
   const pageMenuRef = useRef<HTMLDivElement>(null);
   const zoomMenuRef = useRef<HTMLDivElement>(null);
@@ -687,13 +686,9 @@ export default function OS2ThemeEditor({
     };
   }, [zoom, device, visualBaseWidth]);
 
-  // On mobile viewports (especially 3x Retina iPhones), cap canvas scale so
-  // WebKit's composited backing store stays safely inside iOS Jetsam limits.
-  const maxZoom = isMobileViewport
-    ? device === "desktop"
-      ? 100
-      : 125
-    : 150;
+  // On mobile viewports (especially 3x Retina iPhones), cap canvas zoom at 125%
+  // for both mobile and desktop previews so WebKit stays within Jetsam limits.
+  const maxZoom = isMobileViewport ? 125 : 150;
   const calculatedZoom = Math.min(maxZoom, zoom === "fit" ? fitZoom : zoom);
   const zoomRatio = calculatedZoom / 100;
   const totalVisualScale = designToCanvasScale * zoomRatio;
@@ -830,8 +825,8 @@ export default function OS2ThemeEditor({
   // - On touch pinch (mobile/tablet): NEVER mutates #builder-canvas transform
   //   or canvasFrameRef dimensions at 60fps. Tracks the intended zoom % and the
   //   logical canvas anchor beneath the finger midpoint, updates only the
-  //   lightweight zoom readout + HUD pill, and commits the final zoom ONCE on
-  //   finger release. This prevents WebKit 60fps contentsScale IOSurface churn.
+  //   top-bar zoom readout, and commits the final zoom ONCE on finger release.
+  //   This prevents WebKit 60fps contentsScale IOSurface churn.
   // - On desktop ctrl+wheel: updates transform smoothly via rAF without
   //   mutating unused CSS vars or forcing synchronous layout reads, then commits
   //   once the gesture settles with cursor-point anchoring.
@@ -846,7 +841,7 @@ export default function OS2ThemeEditor({
     let lastTouchPinchEndAt = 0;
     let pinchAnchor: ZoomAnchorPoint | null = null;
     let pendingTouchZoom: number | null = null;
-    let touchHudRafId: number | null = null;
+    let touchReadoutRafId: number | null = null;
 
     let isGesturePinching = false;
     let gestureStartZoom = 100;
@@ -870,35 +865,18 @@ export default function OS2ThemeEditor({
       }
     };
 
-    const showPinchHud = (targetZoom: number) => {
-      const text = `${targetZoom}%`;
-      updateReadoutText(text);
-      const hud = pinchHudRef.current;
-      if (hud) {
-        hud.textContent = text;
-        hud.style.opacity = "1";
-      }
-    };
-
-    const hidePinchHud = () => {
-      const hud = pinchHudRef.current;
-      if (hud) {
-        hud.style.opacity = "0";
-      }
-    };
-
-    const scheduleTouchHudFrame = (rawZoom: number) => {
+    const scheduleTouchReadoutFrame = (rawZoom: number) => {
       const clamped = Math.max(
         25,
         Math.min(maxZoomRef.current, Math.round(rawZoom)),
       );
       if (clamped === pendingTouchZoom) return;
       pendingTouchZoom = clamped;
-      if (touchHudRafId === null) {
-        touchHudRafId = requestAnimationFrame(() => {
-          touchHudRafId = null;
+      if (touchReadoutRafId === null) {
+        touchReadoutRafId = requestAnimationFrame(() => {
+          touchReadoutRafId = null;
           if (pendingTouchZoom !== null) {
-            showPinchHud(pendingTouchZoom);
+            updateReadoutText(`${pendingTouchZoom}%`);
           }
         });
       }
@@ -908,11 +886,10 @@ export default function OS2ThemeEditor({
       targetZoom: number | null,
       anchor: ZoomAnchorPoint | null,
     ) => {
-      if (touchHudRafId !== null) {
-        cancelAnimationFrame(touchHudRafId);
-        touchHudRafId = null;
+      if (touchReadoutRafId !== null) {
+        cancelAnimationFrame(touchReadoutRafId);
+        touchReadoutRafId = null;
       }
-      hidePinchHud();
       if (targetZoom === null) return;
       const committed = Math.max(
         25,
@@ -1020,7 +997,7 @@ export default function OS2ThemeEditor({
       pendingTouchZoom = pinchStartZoom;
       const mid = getTouchMidpoint(touches);
       pinchAnchor = captureAnchorAtClientPoint(mid.x, mid.y);
-      showPinchHud(pinchStartZoom);
+      updateReadoutText(`${pinchStartZoom}%`);
     };
 
     const handleTouchStart = (e: TouchEvent) => {
@@ -1045,7 +1022,7 @@ export default function OS2ThemeEditor({
             focusY: mid.y,
           };
         }
-        scheduleTouchHudFrame(pinchStartZoom * (dist / pinchStartDist));
+        scheduleTouchReadoutFrame(pinchStartZoom * (dist / pinchStartDist));
       }
     };
 
@@ -1083,7 +1060,7 @@ export default function OS2ThemeEditor({
           ? captureAnchorAtClientPoint(e.clientX, e.clientY)
           : captureViewportCenterAnchor();
       if (isMobileViewportRef.current) {
-        showPinchHud(gestureStartZoom);
+        updateReadoutText(`${gestureStartZoom}%`);
       } else {
         setCanvasZoomingActive(true);
       }
@@ -1099,7 +1076,7 @@ export default function OS2ThemeEditor({
           Math.min(maxZoomRef.current, Math.round(gestureStartZoom * scale)),
         );
         pendingGestureZoom = clamped;
-        scheduleTouchHudFrame(clamped);
+        scheduleTouchReadoutFrame(clamped);
       } else {
         scheduleDesktopLiveZoom(gestureStartZoom * scale);
       }
@@ -1165,10 +1142,9 @@ export default function OS2ThemeEditor({
       el.removeEventListener("gesturechange", handleGestureChange);
       el.removeEventListener("gestureend", handleGestureEnd);
       el.removeEventListener("wheel", handleWheel);
-      if (touchHudRafId !== null) cancelAnimationFrame(touchHudRafId);
+      if (touchReadoutRafId !== null) cancelAnimationFrame(touchReadoutRafId);
       if (desktopRafId !== null) cancelAnimationFrame(desktopRafId);
       if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
-      hidePinchHud();
     };
   }, [
     captureAnchorAtClientPoint,
@@ -2247,18 +2223,6 @@ export default function OS2ThemeEditor({
         <div className="flex-1 min-w-0 min-h-0 relative z-0 flex flex-col">
           <div className="pointer-events-none absolute top-2.5 sm:top-3 inset-x-0 z-[60] flex justify-center px-3">
             <FloatingQuickBar onOpenInspector={openInspector} />
-          </div>
-
-          {/* Lightweight imperative pinch-zoom readout pill (zero React re-renders) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[62] flex items-center justify-center"
-          >
-            <div
-              ref={pinchHudRef}
-              style={{ opacity: 0 }}
-              className="rounded-full bg-[var(--dash-ink)]/90 text-white border border-white/15 px-3.5 py-1.5 text-[13px] font-semibold tracking-[-0.01em] tabular-nums shadow-md transition-opacity duration-150"
-            />
           </div>
 
           <main

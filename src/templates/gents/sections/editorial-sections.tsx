@@ -12,6 +12,7 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type {
   OS2ColorScheme,
@@ -62,6 +63,7 @@ function resolveScheme(
 
 export function EditorialSpotlightSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -123,22 +125,22 @@ export function EditorialSpotlightSection({
     >
       <div className="grid grid-cols-1 @md:grid-cols-2 items-center">
         {/* Editorial Image Half */}
-        <div
+        <OS2EditableImage
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="imageUrl"
+          label="Editorial Image"
+          defaultUrl="/templates/gents/spotlight-grooming.jpg"
+          src={imageUrl}
+          alt={heading || "Editorial feature"}
+          loading="lazy"
+          decoding="async"
           className={`aspect-[4/5] w-full overflow-hidden relative group ${
             imageRight ? "@md:order-2" : "@md:order-1"
           }`}
+          imgClassName="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           style={{ backgroundColor: scheme.surface }}
-        >
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={heading || "Editorial feature"}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            />
-          ) : null}
-        </div>
+        />
 
         {/* Copy Half */}
         <div
@@ -356,6 +358,7 @@ export function BrandManifestoSection({
 
 export function DualLookbookSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -537,34 +540,34 @@ export function DualLookbookSection({
           </div>
 
           <div className="flex gap-3 @sm:gap-4 h-[240px] @sm:h-[340px] @md:h-[420px]">
-            <div
+            <OS2EditableImage
+              scope={scope}
+              sectionId={sectionId}
+              settingKey="image1Url"
+              label="Lookbook Photo 1"
+              defaultUrl="https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&q=80&w=800"
+              src={image1Url}
+              alt={heading || "Lookbook 1"}
+              loading="lazy"
+              decoding="async"
               className="flex-1 overflow-hidden outline outline-1 outline-black/10"
+              imgClassName="w-full h-full object-cover hover:scale-105 transition-transform duration-700 ease-out"
               style={{ backgroundColor: scheme.surface }}
-            >
-              {image1Url ? (
-                <img
-                  src={image1Url}
-                  alt={heading || "Lookbook 1"}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-700 ease-out"
-                />
-              ) : null}
-            </div>
-            <div
+            />
+            <OS2EditableImage
+              scope={scope}
+              sectionId={sectionId}
+              settingKey="image2Url"
+              label="Lookbook Photo 2"
+              defaultUrl="https://images.unsplash.com/photo-1562183241-b937e95585b6?auto=format&fit=crop&q=80&w=800"
+              src={image2Url}
+              alt={heading || "Lookbook 2"}
+              loading="lazy"
+              decoding="async"
               className="flex-1 overflow-hidden outline outline-1 outline-black/10"
+              imgClassName="w-full h-full object-cover hover:scale-105 transition-transform duration-700 ease-out"
               style={{ backgroundColor: scheme.surface }}
-            >
-              {image2Url ? (
-                <img
-                  src={image2Url}
-                  alt={heading || "Lookbook 2"}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-700 ease-out"
-                />
-              ) : null}
-            </div>
+            />
           </div>
         </div>
       </div>
@@ -581,6 +584,7 @@ export function DualLookbookSection({
 
 export function SocialStripSection({
   sectionId,
+  scope,
   settings,
   blocks,
   blockOrder,
@@ -672,7 +676,7 @@ export function SocialStripSection({
 
       {activeIds.length > 0 ? (
         <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory px-5 @md:px-10">
-          {activeIds.map((blockId) => {
+          {activeIds.map((blockId, idx) => {
             const block = blocks[blockId];
             if (!block) return null;
             const imageUrl =
@@ -687,6 +691,26 @@ export function SocialStripSection({
               typeof block.settings.caption === "string"
                 ? block.settings.caption
                 : handle;
+
+            if (isDesignMode) {
+              return (
+                <OS2EditableImage
+                  key={blockId}
+                  scope={scope}
+                  sectionId={sectionId}
+                  blockId={blockId}
+                  settingKey="imageUrl"
+                  label={`Gallery Tile ${idx + 1}`}
+                  defaultUrl="https://images.unsplash.com/photo-1503342394128-c104d54dba01?auto=format&fit=crop&q=80&w=600"
+                  src={imageUrl}
+                  alt={caption}
+                  loading="lazy"
+                  decoding="async"
+                  className="block w-[170px] @sm:w-[220px] @md:w-[260px] aspect-square shrink-0 snap-start group relative overflow-hidden bg-[var(--brand-surface-subtle,#F2F4F5)] outline outline-1 outline-black/10"
+                  imgClassName="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                />
+              );
+            }
 
             return (
               <a

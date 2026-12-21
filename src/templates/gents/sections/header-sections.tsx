@@ -19,6 +19,7 @@ import {
   canvasToLayoutShape,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2Scope, OS2SectionRenderProps } from "@/src/templates/os2.types";
 import { GentsProductCard } from "./product-card";
@@ -269,10 +270,15 @@ export function HeaderNavbarSection({
     typeof settings.brandText === "string" && settings.brandText.trim()
       ? settings.brandText.trim()
       : storeName;
-  const logoUrl =
+  const storeLogo =
     typeof storeData.logo === "string" && storeData.logo.trim()
       ? storeData.logo.trim()
       : RIFF_BRAND_ASSETS.logoOrangeSvg;
+  const customLogoUrl =
+    typeof settings.logoUrl === "string" && settings.logoUrl.trim()
+      ? settings.logoUrl.trim()
+      : "";
+  const effectiveLogoUrl = customLogoUrl || storeLogo;
 
   const backgroundColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
@@ -366,19 +372,26 @@ export function HeaderNavbarSection({
   const brandNodeId = `${sectionId}-brand`;
   const logoContent = (
     <>
-      {showLogo && logoUrl ? (
-        <img
-          src={logoUrl}
+      {showLogo && effectiveLogoUrl ? (
+        <OS2EditableImage
+          variant="logo"
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="logoUrl"
+          label="Store Logo"
+          fallbackUrl={storeLogo}
+          hint="Overrides your Store Settings logo for this theme."
+          src={effectiveLogoUrl}
           alt={brandLabel}
           onError={(e) => {
             if (e.currentTarget.dataset.fallbackApplied) return;
             e.currentTarget.dataset.fallbackApplied = "true";
             e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
           }}
-          className="h-9 @md:h-10 w-auto max-w-[140px] object-contain"
+          imgClassName="h-9 @md:h-10 w-auto max-w-[140px] object-contain"
         />
       ) : null}
-      {showBrandText || !showLogo || !logoUrl ? (
+      {showBrandText || !showLogo || !effectiveLogoUrl ? (
         <OS2CanvasText
           id={brandNodeId}
           canvas={canvas}

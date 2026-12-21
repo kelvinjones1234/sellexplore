@@ -340,7 +340,7 @@ export default function MediaPanel({ activePage }: MediaPanelProps) {
       <div className="space-y-2.5 pt-3.5 border-t border-[var(--dash-border)]">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--dash-ink-tertiary)]">
-            Background images
+            {activeImageSetting?.label || "Background images"}
           </span>
           <span className="px-1.5 py-0.5 rounded-[5px] bg-[var(--dash-surface-inset)] text-[10px] font-mono font-medium tabular-nums text-[var(--dash-ink-secondary)]">
             {images.length}/{maxImages}

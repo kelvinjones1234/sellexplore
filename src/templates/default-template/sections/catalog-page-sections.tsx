@@ -48,6 +48,10 @@ import {
   OS2CanvasButton,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { Product } from "@/src/storefront-core/product";
 import { useMediaQuery } from "@/src/storefront-core/use-scaled-text-style";
@@ -78,6 +82,7 @@ const BANNER_ALIGN_MAP = {
 
 export function CategoriesPageSection({
   sectionId,
+  scope,
   settings,
   canvas,
   catalog,
@@ -86,6 +91,17 @@ export function CategoriesPageSection({
   isDesignMode,
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImages",
+      label: "Categories Banner",
+      mode: "multi",
+      maxImages: 3,
+      allowAnimation: true,
+      fallbackUrl: DEFAULT_BANNER_IMAGE,
+    });
   const resolveStoreHref = useStorefrontHref(storeSlug);
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | number>("all");
@@ -209,8 +225,21 @@ export function CategoriesPageSection({
     >
       {/* Header / Hero Banner */}
       <div
-        className={`relative w-full ${bannerHeight} overflow-hidden bg-[var(--color-bg-secondary)] flex items-center`}
+        data-os2-image-trigger={isDesignMode ? "true" : undefined}
+        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+        className={`group/os2img relative w-full ${bannerHeight} overflow-hidden bg-[var(--color-bg-secondary)] flex items-center ${
+          isDesignMode ? "cursor-pointer" : ""
+        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
       >
+        {isDesignMode && (
+          <OS2ImageEditBadge
+            position="top-right"
+            hasImage={heroImages.length > 0}
+            isActive={isActiveImageTarget}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
+        )}
         <div className="absolute inset-0">
           {heroImages.map((img, idx) => {
             const isActive = idx === safeHeroIndex;
@@ -458,6 +487,7 @@ export function CategoriesPageSection({
 
 export function MainCategorySection({
   sectionId,
+  scope,
   settings,
   canvas,
   catalog,
@@ -507,7 +537,19 @@ export function MainCategorySection({
       (settings.backgroundImages[0] as string)) ||
     (typeof settings.backgroundImage === "string" && settings.backgroundImage) ||
     null;
-  const activeImage = catImage || fallbackBanner || DEFAULT_CATEGORY.image;
+  const activeImage = fallbackBanner || catImage || DEFAULT_CATEGORY.image;
+
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImages",
+      label: "Category Banner",
+      mode: "multi",
+      maxImages: 1,
+      allowAnimation: false,
+      fallbackUrl: catImage || DEFAULT_CATEGORY.image || undefined,
+    });
 
   const layout = canvasToLayoutShape(canvas);
   const breadcrumbId = `${sectionId}-breadcrumb`;
@@ -554,7 +596,22 @@ export function MainCategorySection({
       style={{ paddingTop: "calc(var(--navbar-height, 64px) + 4rem)" }}
     >
       {/* Category header / banner */}
-      <div className="relative w-full overflow-hidden">
+      <div
+        data-os2-image-trigger={isDesignMode ? "true" : undefined}
+        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+        className={`group/os2img relative w-full overflow-hidden ${
+          isDesignMode ? "cursor-pointer" : ""
+        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
+      >
+        {isDesignMode && (
+          <OS2ImageEditBadge
+            position="top-right"
+            hasImage={Boolean(activeImage)}
+            isActive={isActiveImageTarget}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
+        )}
         {activeImage && (
           <div className="absolute inset-0">
             <img

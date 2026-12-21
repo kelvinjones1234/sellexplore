@@ -17,6 +17,10 @@ import {
   OS2CanvasButton,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 const ALIGN_MAP = {
@@ -87,11 +91,23 @@ const DEFAULT_HERO_BG =
 
 export function HeroBannerSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeSlug,
   isDesignMode,
 }: OS2SectionRenderProps) {
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImages",
+      label: "Hero Background",
+      mode: "multi",
+      maxImages: 3,
+      allowAnimation: true,
+      fallbackUrl: DEFAULT_HERO_BG,
+    });
   const height =
     typeof settings.height === "string" && settings.height
       ? settings.height
@@ -156,12 +172,27 @@ export function HeroBannerSection({
 
   return (
     <section
-      className={`relative w-full ${height} overflow-hidden @container ${
+      data-os2-image-trigger={isDesignMode ? "true" : undefined}
+      onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+      className={`group/os2img relative w-full ${height} overflow-hidden @container ${
+        isDesignMode ? "cursor-pointer" : ""
+      } ${
+        isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""
+      } ${
         images.length > 0
           ? "bg-black text-white"
           : "bg-[var(--color-bg-surface)] text-[var(--color-text-primary)]"
       }`}
     >
+      {isDesignMode && (
+        <OS2ImageEditBadge
+          position="top-right"
+          hasImage={images.length > 0}
+          isActive={isActiveImageTarget}
+          invScale={invScale}
+          onClick={(e) => openImageEditor(e, false)}
+        />
+      )}
       <div className="absolute inset-0 z-0 pointer-events-none">
         {images.length > 0 && (
           <div className="absolute inset-0 bg-black">

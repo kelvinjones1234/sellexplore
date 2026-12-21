@@ -31,6 +31,7 @@ import {
   OS2CanvasButton,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
@@ -951,6 +952,7 @@ export function MainCategoriesIndexSection({
 
 export function MainAboutSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -982,20 +984,22 @@ export function MainAboutSection({
         className="mx-auto space-y-8"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        {coverImage ? (
-          <div
-            className="aspect-[21/9] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
-            style={{ borderRadius: "var(--brand-radius, 1rem)" }}
-          >
-            <img
-              src={coverImage}
-              alt={heading}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        ) : null}
+        <OS2EditableImage
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="coverImage"
+          label="Editorial Cover Image"
+          defaultUrl="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1400&q=80"
+          hideWhenEmptyLive={true}
+          emptyLabel="Click to add cover image"
+          src={coverImage}
+          alt={heading}
+          loading="lazy"
+          decoding="async"
+          className="aspect-[21/9] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
+          imgClassName="w-full h-full object-cover"
+          style={{ borderRadius: "var(--brand-radius, 1rem)" }}
+        />
 
         <div className="max-w-3xl space-y-4 min-w-0">
           <OS2CanvasText

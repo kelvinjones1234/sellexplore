@@ -13,6 +13,7 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type {
   OS2CanvasLayoutOverlay,
@@ -116,19 +117,25 @@ function EditableNavLink({
 }
 
 const Logo: React.FC<{
+  sectionId: string;
+  scope: OS2Scope;
   brandNodeId: string;
   canvas?: OS2CanvasLayoutOverlay;
   storeName: string;
   logoUrl?: string;
+  fallbackLogoUrl?: string;
   brandDisplay: "auto" | "logo-and-text" | "text-only";
   textColor: string;
   isBuilder?: boolean;
   storeSlug?: string;
 }> = ({
+  sectionId,
+  scope,
   brandNodeId,
   canvas,
   storeName,
   logoUrl,
+  fallbackLogoUrl,
   brandDisplay,
   textColor,
   isBuilder = false,
@@ -144,10 +151,17 @@ const Logo: React.FC<{
   const logoContent = (
     <>
       {showLogoImg && logoUrl ? (
-        <img
+        <OS2EditableImage
+          variant="logo"
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="logoUrl"
+          label="Store Logo"
+          fallbackUrl={fallbackLogoUrl}
+          hint="Overrides your Store Settings logo for this theme."
           src={logoUrl}
           alt={`${storeName} Logo`}
-          className="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain shrink-0"
+          imgClassName="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain shrink-0"
           onError={(e) => {
             if (e.currentTarget.dataset.fallbackApplied) return;
             e.currentTarget.dataset.fallbackApplied = "true";
@@ -320,6 +334,7 @@ const Nav: React.FC<{
   canvas?: OS2CanvasLayoutOverlay;
   storeName: string;
   logoUrl?: string;
+  fallbackLogoUrl?: string;
   toggleMobileMenu: () => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (val: boolean) => void;
@@ -341,6 +356,7 @@ const Nav: React.FC<{
   canvas,
   storeName,
   logoUrl,
+  fallbackLogoUrl,
   toggleMobileMenu,
   isSearchOpen,
   setIsSearchOpen,
@@ -384,10 +400,13 @@ const Nav: React.FC<{
         }`}
       >
         <Logo
+          sectionId={sectionId}
+          scope={scope}
           brandNodeId={brandNodeId}
           canvas={canvas}
           storeName={storeName}
           logoUrl={logoUrl}
+          fallbackLogoUrl={fallbackLogoUrl}
           brandDisplay={brandDisplay}
           textColor={textColor}
           isBuilder={isBuilder}
@@ -662,10 +681,15 @@ export function HeaderNavbarSection({
 
   const cartCount = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
   const storeName = storeData.store_name || "My Store";
-  const logoUrl =
+  const storeLogo =
     typeof storeData.logo === "string" && storeData.logo.trim()
       ? storeData.logo.trim()
       : RIFF_BRAND_ASSETS.logoOrangeSvg;
+  const customLogoUrl =
+    typeof settings.logoUrl === "string" && settings.logoUrl.trim()
+      ? settings.logoUrl.trim()
+      : "";
+  const effectiveLogoUrl = customLogoUrl || storeLogo;
   const navItems: NavItem[] =
     navigation.length > 0
       ? navigation
@@ -769,7 +793,8 @@ export function HeaderNavbarSection({
             scope={scope}
             canvas={canvas}
             storeName={storeName}
-            logoUrl={logoUrl}
+            logoUrl={effectiveLogoUrl}
+            fallbackLogoUrl={storeLogo}
             toggleMobileMenu={toggleMobileMenu}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}

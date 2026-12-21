@@ -5,6 +5,7 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  ImageIcon,
   Trash2Icon,
 } from "@/src/components/icons";
 import {
@@ -12,6 +13,7 @@ import {
   resolveOS2SubSectionSchema,
 } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
+import type { OS2EditableImageTarget } from "@/src/storefront-core/os2/editor-context";
 import { getTemplateManifest } from "@/src/templates/manifests";
 import type { OS2PageTemplateJson, OS2Scope } from "@/src/templates/os2.types";
 import { isOS2Manifest } from "@/src/templates/template.types";
@@ -27,11 +29,13 @@ const EMPTY_OS2_PAGE: OS2PageTemplateJson = { sections: {}, order: [] };
 interface SectionQuickBarProps {
   selectedSectionId: string;
   onOpenInspector?: () => void;
+  onOpenImageEditor?: (target: OS2EditableImageTarget | null) => void;
 }
 
 export default function SectionQuickBar({
   selectedSectionId,
   onOpenInspector,
+  onOpenImageEditor,
 }: SectionQuickBarProps) {
   const os2Mode = useBuilderStore((s) => s.os2Mode);
   const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
@@ -68,6 +72,7 @@ export default function SectionQuickBar({
   let onDuplicate: (() => void) | undefined;
   let onToggleHide: () => void;
   let onDelete: (() => void) | undefined;
+  let imageTarget: OS2EditableImageTarget | null = null;
 
   if (os2Manifest) {
     const scope: OS2Scope | null = os2HeaderGroup.sections[selectedSectionId]
@@ -129,6 +134,74 @@ export default function SectionQuickBar({
       canDelete && scope
         ? () => removeOS2Section(scope, selectedSectionId)
         : undefined;
+
+    if (dyn && scope) {
+      const bgMediaCtrl = dyn.controls.find((c) => c.type === "backgroundMedia");
+      if (bgMediaCtrl && bgMediaCtrl.type === "backgroundMedia") {
+        imageTarget = {
+          scope,
+          sectionId: selectedSectionId,
+          settingKey: "backgroundImages",
+          label: bgMediaCtrl.label || `${sectionLabel} Image`,
+          mode: "multi",
+          maxImages: bgMediaCtrl.maxImages ?? 3,
+          allowAnimation: Boolean(bgMediaCtrl.allowAnimation),
+        };
+      } else {
+        const pickerField = dyn.os2Schema?.settings.find(
+          (s) => s.type === "image_picker",
+        );
+        if (pickerField) {
+          imageTarget = {
+            scope,
+            sectionId: selectedSectionId,
+            settingKey: pickerField.id,
+            label: pickerField.label || `${sectionLabel} Image`,
+            mode: "single",
+            defaultUrl:
+              typeof pickerField.default === "string"
+                ? pickerField.default
+                : undefined,
+          };
+        }
+      }
+    } else if (subSchema) {
+      const bgMediaCtrl = subSchema.controls.find(
+        (c) => c.type === "backgroundMedia",
+      );
+      if (bgMediaCtrl && bgMediaCtrl.type === "backgroundMedia") {
+        let parentScope: OS2Scope = "page";
+        let parentSectionId = selectedSectionId;
+        for (const [sc, container] of [
+          ["header", os2HeaderGroup],
+          ["page", pageTemplate],
+          ["footer", os2FooterGroup],
+        ] as const) {
+          for (const secId of container.order) {
+            const parentDyn = getOS2SectionDynamicSchema(
+              secId,
+              container.sections[secId],
+              os2Manifest,
+            );
+            if (parentDyn?.subSections?.some((sub) => sub.id === selectedSectionId)) {
+              parentScope = sc;
+              parentSectionId = secId;
+              break;
+            }
+          }
+        }
+        imageTarget = {
+          scope: parentScope,
+          sectionId: parentSectionId,
+          subSectionId: selectedSectionId,
+          settingKey: "backgroundImages",
+          label: sectionLabel,
+          mode: "multi",
+          maxImages: bgMediaCtrl.maxImages ?? 3,
+          allowAnimation: Boolean(bgMediaCtrl.allowAnimation),
+        };
+      }
+    }
   } else {
     const schema = manifest.sectionSchemas[selectedSectionId];
     sectionLabel = schema?.label || selectedSectionId;
@@ -209,6 +282,31 @@ export default function SectionQuickBar({
           ) : (
             <EyeOffIcon className="w-3.5 h-3.5" />
           )}
+        </button>
+      )}
+
+      {imageTarget && onOpenImageEditor && (
+        <button
+          type="button"
+          data-os2-image-trigger="true"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onOpenImageEditor({
+              ...imageTarget,
+              anchorRect: {
+                top: r.top,
+                left: r.left,
+                width: r.width,
+                height: r.height,
+              },
+            });
+          }}
+          title={`Edit ${imageTarget.label}`}
+          aria-label={`Edit ${imageTarget.label}`}
+          className="h-8 sm:h-7 px-2 rounded-[7px] inline-flex items-center gap-1 text-[11px] font-medium border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink)] hover:border-[var(--dash-brand)] hover:text-[var(--dash-brand)] shrink-0 active:scale-[0.96] transition-[border-color,color,transform] duration-150 cursor-pointer"
+        >
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>Image</span>
         </button>
       )}
 

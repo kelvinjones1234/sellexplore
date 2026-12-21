@@ -15,6 +15,7 @@ export interface OS2MobileToolSheetProps {
   activePageKey: string;
   catalog: StoreCatalogData | null;
   customPageRoutes: { label: string; href: string }[];
+  focusedField?: { key: string; nonce: number } | null;
   onToggleExpand: () => void;
   onClose: () => void;
   renderToolBody: (tool: BuilderToolId, isMobile: boolean) => React.ReactNode;
@@ -28,6 +29,7 @@ export default function OS2MobileToolSheet({
   activePageKey,
   catalog,
   customPageRoutes,
+  focusedField,
   onToggleExpand,
   onClose,
   renderToolBody,
@@ -157,6 +159,7 @@ export default function OS2MobileToolSheet({
                   activePage={activePageKey}
                   catalog={catalog}
                   customPageRoutes={customPageRoutes}
+                  focusedField={focusedField}
                   onCollapse={onClose}
                 />
               ) : (

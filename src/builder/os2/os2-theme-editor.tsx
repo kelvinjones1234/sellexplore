@@ -46,6 +46,7 @@ import {
 } from "@/src/storefront-core/design-constants";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
 import type {
+  OS2EditableImageTarget,
   OS2EditorContextValue,
   OS2SelectionTarget,
 } from "@/src/storefront-core/os2/editor-context";
@@ -179,6 +180,12 @@ export default function OS2ThemeEditor({
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>("idle");
   const [hoveredTargetState, setHoveredTargetState] =
     useState<OS2SelectionTarget | null>(null);
+  const [activeImageTarget, setActiveImageTarget] =
+    useState<OS2EditableImageTarget | null>(null);
+  const [focusedFieldRequest, setFocusedFieldRequest] = useState<{
+    key: string;
+    nonce: number;
+  } | null>(null);
   const [insertTarget, setInsertTarget] = useState<{
     scope: OS2Scope;
     insertAfterIndex?: number;
@@ -1300,6 +1307,7 @@ export default function OS2ThemeEditor({
         suppressNextChangeRef.current = true;
       }
       try {
+        setActiveImageTarget(null);
         snapOverlayRef.current?.clear();
         switchOS2Page(nextPageKey, manifest);
       } finally {
@@ -1815,6 +1823,45 @@ export default function OS2ThemeEditor({
     os2FooterGroup.sections,
   ]);
 
+  // Close floating image editor when a canvas text/button/icon node is selected
+  useEffect(() => {
+    if (!selectedBlockId) return;
+    const raf = requestAnimationFrame(() => setActiveImageTarget(null));
+    return () => cancelAnimationFrame(raf);
+  }, [selectedBlockId]);
+
+  const handleOpenImageEditor = useCallback(
+    (target: OS2EditableImageTarget | null) => {
+      setActiveImageTarget(target);
+      if (!target) return;
+      setSelectedBlockId(null);
+      setIsEditingText(false);
+      if (target.blockId) {
+        setSelectedOS2Block({
+          scope: target.scope,
+          sectionId: target.sectionId,
+          blockId: target.blockId,
+        });
+      } else if (target.subSectionId) {
+        setSelectedSectionId(target.subSectionId);
+        setSelectedScope(target.scope);
+      } else {
+        setSelectedSectionId(target.sectionId);
+        setSelectedScope(target.scope);
+      }
+      openInspector();
+      setFocusedFieldRequest({ key: target.settingKey, nonce: Date.now() });
+    },
+    [
+      openInspector,
+      setIsEditingText,
+      setSelectedBlockId,
+      setSelectedOS2Block,
+      setSelectedScope,
+      setSelectedSectionId,
+    ],
+  );
+
   const editorActionsRef = useRef({
     manifest,
     os2HeaderGroup,
@@ -1843,6 +1890,7 @@ export default function OS2ThemeEditor({
     handleNavigateInEditor,
     updateNavItem,
     requestOpenIconPicker,
+    handleOpenImageEditor,
   });
 
   useLayoutEffect(() => {
@@ -1874,6 +1922,7 @@ export default function OS2ThemeEditor({
       handleNavigateInEditor,
       updateNavItem,
       requestOpenIconPicker,
+      handleOpenImageEditor,
     };
   }, [
     manifest,
@@ -1901,6 +1950,7 @@ export default function OS2ThemeEditor({
     handleNavigateInEditor,
     updateNavItem,
     requestOpenIconPicker,
+    handleOpenImageEditor,
   ]);
 
   const editorContextValue = useMemo<OS2EditorContextValue>(
@@ -2030,6 +2080,10 @@ export default function OS2ThemeEditor({
       onRequestOpenIconPicker: (targetKey) => {
         editorActionsRef.current.requestOpenIconPicker(targetKey);
       },
+      activeImageTarget,
+      onOpenImageEditor: (target) => {
+        editorActionsRef.current.handleOpenImageEditor(target);
+      },
     }),
     [
       previewDataMode,
@@ -2038,6 +2092,7 @@ export default function OS2ThemeEditor({
       totalVisualScale,
       selectedTarget,
       hoveredTargetState,
+      activeImageTarget,
     ],
   );
 
@@ -2222,7 +2277,10 @@ export default function OS2ThemeEditor({
         {/* Center Dot-Grid Precision Canvas */}
         <div className="flex-1 min-w-0 min-h-0 relative z-0 flex flex-col">
           <div className="pointer-events-none absolute top-2.5 sm:top-3 inset-x-0 z-[60] flex justify-center px-3">
-            <FloatingQuickBar onOpenInspector={openInspector} />
+            <FloatingQuickBar
+              onOpenInspector={openInspector}
+              onOpenImageEditor={handleOpenImageEditor}
+            />
           </div>
 
           <main
@@ -2235,6 +2293,7 @@ export default function OS2ThemeEditor({
               setSelectedOS2Block(null);
               setSelectedScope(null);
               setIsEditingText(false);
+              setActiveImageTarget(null);
             }}
             className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-none relative bg-[var(--dash-canvas)]"
             style={{
@@ -2314,6 +2373,7 @@ export default function OS2ThemeEditor({
                       setSelectedOS2Block(null);
                       setSelectedScope(null);
                       setIsEditingText(false);
+                      setActiveImageTarget(null);
                     }
                   }}
                   className="template-light relative origin-top-left overflow-x-clip bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased @container"
@@ -2398,6 +2458,7 @@ export default function OS2ThemeEditor({
                   activePage={activePageKey}
                   catalog={catalog}
                   customPageRoutes={customPageRoutes}
+                  focusedField={focusedFieldRequest}
                   onCollapse={() => setIsInspectorOpen(false)}
                 />
               </div>
@@ -2414,6 +2475,7 @@ export default function OS2ThemeEditor({
           activePageKey={activePageKey}
           catalog={catalog}
           customPageRoutes={customPageRoutes}
+          focusedField={focusedFieldRequest}
           onToggleExpand={() => setMobileSheetExpanded((v) => !v)}
           onClose={() => openMobileSheet(null)}
           renderToolBody={renderToolBody}

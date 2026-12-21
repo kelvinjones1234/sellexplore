@@ -26,6 +26,10 @@ import {
   OS2CanvasButton,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
@@ -157,6 +161,7 @@ function ProductCard({
 
 export function HeroBannerSection({
   sectionId,
+  scope,
   settings,
   blocks,
   blockOrder,
@@ -167,6 +172,14 @@ export function HeroBannerSection({
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImage",
+      label: "Hero Background",
+      mode: "single",
+    });
   const schemeKey =
     typeof settings.colorScheme === "string"
       ? settings.colorScheme
@@ -215,7 +228,11 @@ export function HeroBannerSection({
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
       <div
-        className={`relative mx-auto overflow-hidden border border-[var(--brand-border,#e5e7eb)] px-4 @sm:px-12 ${height}`}
+        data-os2-image-trigger={isDesignMode ? "true" : undefined}
+        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+        className={`group/os2img relative mx-auto overflow-hidden border border-[var(--brand-border,#e5e7eb)] px-4 @sm:px-12 ${height} ${
+          isDesignMode ? "cursor-pointer" : ""
+        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           borderRadius: "var(--brand-radius, 1rem)",
@@ -227,6 +244,16 @@ export function HeroBannerSection({
             : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
         }}
       >
+        {isDesignMode && (
+          <OS2ImageEditBadge
+            position="top-right"
+            hasImage={Boolean(bgImage)}
+            label={bgImage ? "Edit image" : "Add background"}
+            isActive={isActiveImageTarget}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
+        )}
         {bgImage ? (
           <>
             <img

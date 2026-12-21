@@ -2000,3 +2000,190 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
     );
   });
 });
+
+describe("Editable image settings validation across all templates", () => {
+  it("validates and persists logoUrl on header-navbar and rejects unsafe URLs", () => {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
+      const manifest = getTemplateManifest(slug);
+      assert.ok(isOS2Manifest(manifest));
+      const navbarSchema = manifest.os2Sections["header-navbar"];
+      assert.ok(
+        navbarSchema.settings.some(
+          (s) => s.id === "logoUrl" && s.type === "image_picker",
+        ),
+        `${slug} header-navbar should declare logoUrl image_picker setting`,
+      );
+
+      const safeResult = validateOS2SectionGroup(
+        {
+          order: ["header-1"],
+          sections: {
+            "header-1": {
+              type: "header-navbar",
+              settings: {
+                logoUrl: "https://cdn.example.com/custom-logo.png",
+              },
+            },
+          },
+        },
+        manifest,
+        "header",
+      );
+      assert.equal(safeResult.ok, true);
+      assert.equal(
+        safeResult.value?.sections["header-1"]?.settings.logoUrl,
+        "https://cdn.example.com/custom-logo.png",
+      );
+
+      const unsafeResult = validateOS2SectionGroup(
+        {
+          order: ["header-1"],
+          sections: {
+            "header-1": {
+              type: "header-navbar",
+              settings: {
+                logoUrl: "javascript:alert(1)",
+              },
+            },
+          },
+        },
+        manifest,
+        "header",
+      );
+      assert.equal(unsafeResult.ok, true);
+      assert.equal(
+        unsafeResult.value?.sections["header-1"]?.settings.logoUrl,
+        "",
+      );
+    }
+  });
+
+  it("preserves all editable image fields across default-template, atelier-dawn, and gents", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.ok(isOS2Manifest(defaultManifest));
+    const defaultValidated = validateOS2PageTemplate(
+      {
+        order: ["hero-1"],
+        sections: {
+          "hero-1": {
+            type: "hero-banner",
+            settings: {
+              backgroundImage: "https://cdn.example.com/hero.jpg",
+              backgroundImages: [
+                "https://cdn.example.com/hero-1.jpg",
+                "https://cdn.example.com/hero-2.jpg",
+              ],
+            },
+          },
+        },
+      },
+      defaultManifest,
+    );
+    assert.equal(defaultValidated.ok, true);
+    assert.equal(
+      defaultValidated.value?.sections["hero-1"]?.settings.backgroundImage,
+      "https://cdn.example.com/hero.jpg",
+    );
+    assert.deepEqual(
+      defaultValidated.value?.sections["hero-1"]?.settings.backgroundImages,
+      [
+        "https://cdn.example.com/hero-1.jpg",
+        "https://cdn.example.com/hero-2.jpg",
+      ],
+    );
+
+    const atelierManifest = getTemplateManifest("atelier-dawn");
+    assert.ok(isOS2Manifest(atelierManifest));
+    const atelierValidated = validateOS2PageTemplate(
+      {
+        order: ["hero-1", "iwt-1", "about-1"],
+        sections: {
+          "hero-1": {
+            type: "hero-banner",
+            settings: { backgroundImage: "https://cdn.example.com/a-hero.jpg" },
+          },
+          "iwt-1": {
+            type: "image-with-text",
+            settings: { imageUrl: "https://cdn.example.com/a-feature.jpg" },
+          },
+          "about-1": {
+            type: "main-about",
+            settings: { coverImage: "https://cdn.example.com/a-cover.jpg" },
+          },
+        },
+      },
+      atelierManifest,
+    );
+    assert.equal(atelierValidated.ok, true);
+    assert.equal(
+      atelierValidated.value?.sections["hero-1"]?.settings.backgroundImage,
+      "https://cdn.example.com/a-hero.jpg",
+    );
+    assert.equal(
+      atelierValidated.value?.sections["iwt-1"]?.settings.imageUrl,
+      "https://cdn.example.com/a-feature.jpg",
+    );
+    assert.equal(
+      atelierValidated.value?.sections["about-1"]?.settings.coverImage,
+      "https://cdn.example.com/a-cover.jpg",
+    );
+
+    const gentsManifest = getTemplateManifest("gents");
+    assert.ok(isOS2Manifest(gentsManifest));
+    const gentsValidated = validateOS2PageTemplate(
+      {
+        order: ["hero-1", "spot-1", "dual-1", "about-1"],
+        sections: {
+          "hero-1": {
+            type: "hero-banner",
+            settings: { backgroundImage: "https://cdn.example.com/g-hero.jpg" },
+          },
+          "spot-1": {
+            type: "editorial-spotlight",
+            settings: { imageUrl: "https://cdn.example.com/g-spot.jpg" },
+          },
+          "dual-1": {
+            type: "dual-lookbook",
+            settings: {
+              image1Url: "https://cdn.example.com/g-look1.jpg",
+              image2Url: "https://cdn.example.com/g-look2.jpg",
+            },
+          },
+          "about-1": {
+            type: "main-about",
+            settings: {
+              heroImage: "https://cdn.example.com/g-about-hero.jpg",
+              philosophyImage: "https://cdn.example.com/g-philosophy.jpg",
+            },
+          },
+        },
+      },
+      gentsManifest,
+    );
+    assert.equal(gentsValidated.ok, true);
+    assert.equal(
+      gentsValidated.value?.sections["hero-1"]?.settings.backgroundImage,
+      "https://cdn.example.com/g-hero.jpg",
+    );
+    assert.equal(
+      gentsValidated.value?.sections["spot-1"]?.settings.imageUrl,
+      "https://cdn.example.com/g-spot.jpg",
+    );
+    assert.equal(
+      gentsValidated.value?.sections["dual-1"]?.settings.image1Url,
+      "https://cdn.example.com/g-look1.jpg",
+    );
+    assert.equal(
+      gentsValidated.value?.sections["dual-1"]?.settings.image2Url,
+      "https://cdn.example.com/g-look2.jpg",
+    );
+    assert.equal(
+      gentsValidated.value?.sections["about-1"]?.settings.heroImage,
+      "https://cdn.example.com/g-about-hero.jpg",
+    );
+    assert.equal(
+      gentsValidated.value?.sections["about-1"]?.settings.philosophyImage,
+      "https://cdn.example.com/g-philosophy.jpg",
+    );
+  });
+});

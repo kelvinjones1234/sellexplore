@@ -31,11 +31,13 @@ function ImagePickerField({
   label,
   value,
   placeholder,
+  isLogo = false,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder?: string;
+  isLogo?: boolean;
   onChange: (nextUrl: string) => void;
 }) {
   const { showToast } = useToast();
@@ -85,11 +87,19 @@ function ImagePickerField({
       </div>
 
       {value ? (
-        <div className="relative aspect-[16/9] w-full rounded-[10px] overflow-hidden border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)]">
+        <div
+          className={`relative aspect-[16/9] w-full rounded-[10px] overflow-hidden border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] ${
+            isLogo ? "flex items-center justify-center p-2" : ""
+          }`}
+        >
           <img
             src={value}
             alt={label}
-            className="w-full h-full object-cover"
+            className={
+              isLogo
+                ? "max-h-full max-w-full object-contain"
+                : "w-full h-full object-cover"
+            }
           />
           <button
             type="button"
@@ -326,6 +336,7 @@ export function SettingFieldControl({
           label={schema.label}
           value={typeof effective === "string" ? effective : ""}
           placeholder={schema.placeholder}
+          isLogo={schema.id === "logoUrl"}
           onChange={onChange}
         />
       );

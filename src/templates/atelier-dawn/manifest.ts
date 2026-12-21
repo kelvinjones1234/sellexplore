@@ -69,6 +69,13 @@ const OS2_SECTIONS = {
         default: true,
       },
       {
+        id: "logoUrl",
+        type: "image_picker",
+        label: "Custom logo image",
+        placeholder: "Leave blank to use your store logo",
+        default: "",
+      },
+      {
         id: "showBrandText",
         type: "checkbox",
         label: "Show brand name",

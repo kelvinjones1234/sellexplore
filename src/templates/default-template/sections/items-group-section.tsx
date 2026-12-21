@@ -19,10 +19,15 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { CardItem } from "@/src/storefront-core/storefront.types";
 import type {
   OS2CanvasLayoutOverlay,
+  OS2Scope,
   OS2SectionRenderProps,
 } from "@/src/templates/os2.types";
 
@@ -52,6 +57,8 @@ const DEFAULT_RECENT: CardItem = {
 
 function BentoCard({
   id,
+  scope,
+  parentSectionId,
   item,
   canvas,
   storeSlug,
@@ -59,6 +66,8 @@ function BentoCard({
   isLarge,
 }: {
   id: string;
+  scope: OS2Scope;
+  parentSectionId: string;
   item: CardItem;
   canvas?: OS2CanvasLayoutOverlay;
   storeSlug: string;
@@ -149,6 +158,18 @@ function BentoCard({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const safeIndex = images.length > 0 ? currentIndex % images.length : 0;
+
+  const { isActiveImageTarget, openImageEditor } = useOS2ImageEditTrigger({
+    scope,
+    sectionId: parentSectionId,
+    subSectionId: id,
+    settingKey: "backgroundImages",
+    label: sizeClasses.badgeLabel,
+    mode: "multi",
+    maxImages: 3,
+    allowAnimation: true,
+    fallbackUrl: imageUrl,
+  });
 
   useEffect(() => {
     if (images.length <= 1 || animationStyle === "none") return;
@@ -263,27 +284,23 @@ function BentoCard({
     return (
       <div className="h-full min-w-0">
         <div
-          onClick={(e) => {
-            e.stopPropagation();
-            editor.onSelectSubSection?.(id);
-          }}
-          className={`group relative block h-full min-w-0 overflow-hidden rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
-            isSelected
+          data-os2-image-trigger="true"
+          onClick={(e) => openImageEditor(e, true)}
+          className={`group group/os2img relative block h-full min-w-0 overflow-hidden rounded-[var(--radius-storefront,24px)] bg-neutral-100 shadow-sm cursor-pointer transition-[box-shadow] duration-200 ${
+            isSelected || isActiveImageTarget
               ? "ring-2 ring-[var(--color-brand-primary)] ring-inset"
               : "hover:ring-2 hover:ring-[var(--color-brand-primary)]"
           }`}
         >
-          {isSelected && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="absolute top-2.5 left-2.5 z-40 origin-top-left inline-flex items-center gap-1 rounded-full bg-[#0f0e0d] text-white px-2.5 py-1 shadow-md pointer-events-none"
-              style={{ transform: `scale(${invScale})` }}
-            >
-              <span className="text-[11px] font-medium tracking-[-0.01em] whitespace-nowrap">
-                {sizeClasses.badgeLabel}
-              </span>
-            </div>
-          )}
+          <OS2ImageEditBadge
+            position="top-left"
+            label={isSelected || isActiveImageTarget ? `${sizeClasses.badgeLabel}` : "Edit image"}
+            hasImage={images.length > 0}
+            isActive={isActiveImageTarget}
+            visible={isSelected}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
           {cardInner}
         </div>
       </div>
@@ -305,6 +322,7 @@ function BentoCard({
 
 export function ItemsGroupSection({
   sectionId,
+  scope,
   settings,
   canvas,
   catalog,
@@ -385,6 +403,8 @@ export function ItemsGroupSection({
         <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
           <BentoCard
             id={allCardId}
+            scope={scope}
+            parentSectionId={sectionId}
             item={resolvedAll}
             canvas={canvas}
             storeSlug={storeSlug}
@@ -393,6 +413,8 @@ export function ItemsGroupSection({
           <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
             <BentoCard
               id={featuredCardId}
+              scope={scope}
+              parentSectionId={sectionId}
               item={resolvedFeatured}
               canvas={canvas}
               storeSlug={storeSlug}
@@ -400,6 +422,8 @@ export function ItemsGroupSection({
             />
             <BentoCard
               id={recentCardId}
+              scope={scope}
+              parentSectionId={sectionId}
               item={resolvedRecent}
               canvas={canvas}
               storeSlug={storeSlug}

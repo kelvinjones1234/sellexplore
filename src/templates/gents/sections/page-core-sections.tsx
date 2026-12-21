@@ -37,6 +37,11 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2EditableImage,
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 import { GentsProductCard } from "./product-card";
@@ -91,6 +96,7 @@ function detailProductToUIProduct(p: Product): UIProduct {
 
 export function MainAboutSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -98,6 +104,15 @@ export function MainAboutSection({
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "heroImage",
+      label: "About Hero Image",
+      mode: "single",
+      defaultUrl: "/templates/gents/hero.jpg",
+    });
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -113,11 +128,11 @@ export function MainAboutSection({
     );
 
   const heroImage =
-    typeof settings.heroImage === "string" && settings.heroImage.trim()
+    typeof settings.heroImage === "string"
       ? settings.heroImage.trim()
       : "/templates/gents/hero.jpg";
   const philosophyImage =
-    typeof settings.philosophyImage === "string" && settings.philosophyImage.trim()
+    typeof settings.philosophyImage === "string"
       ? settings.philosophyImage.trim()
       : "/templates/gents/about-curation.jpg";
   const journalHref =
@@ -175,13 +190,31 @@ export function MainAboutSection({
       style={{ color: "var(--brand-text, #171717)" }}
     >
       {/* 1. Dramatic Hero */}
-      <section className="relative w-full min-h-[420px] @md:min-h-[560px] bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] overflow-hidden flex items-center py-16">
-        <img
-          src={heroImage}
-          alt={storeData.store_name || "About hero"}
-          decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
-        />
+      <section
+        data-os2-image-trigger={isDesignMode ? "true" : undefined}
+        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+        className={`group/os2img relative w-full min-h-[420px] @md:min-h-[560px] bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] overflow-hidden flex items-center py-16 ${
+          isDesignMode ? "cursor-pointer" : ""
+        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
+      >
+        {isDesignMode && (
+          <OS2ImageEditBadge
+            position="top-right"
+            hasImage={Boolean(heroImage)}
+            label={heroImage ? "Edit image" : "Add hero image"}
+            isActive={isActiveImageTarget}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
+        )}
+        {heroImage ? (
+          <img
+            src={heroImage}
+            alt={storeData.store_name || "About hero"}
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+          />
+        ) : null}
         <div className="absolute inset-0 bg-black/35 pointer-events-none" />
         <div
           className="relative z-10 mx-auto w-full px-5 @md:px-10 space-y-8"
@@ -345,15 +378,19 @@ export function MainAboutSection({
             </div>
           </div>
 
-          <div className="order-1 @md:order-2 aspect-[4/5] w-full overflow-hidden bg-[var(--brand-surface-subtle,#E5E7EB)] outline outline-1 outline-black/10 group">
-            <img
-              src={philosophyImage}
-              alt="Philosophy curation"
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            />
-          </div>
+          <OS2EditableImage
+            scope={scope}
+            sectionId={sectionId}
+            settingKey="philosophyImage"
+            label="Philosophy Image"
+            defaultUrl="/templates/gents/about-curation.jpg"
+            src={philosophyImage}
+            alt="Philosophy curation"
+            loading="lazy"
+            decoding="async"
+            className="order-1 @md:order-2 aspect-[4/5] w-full overflow-hidden bg-[var(--brand-surface-subtle,#E5E7EB)] outline outline-1 outline-black/10 group"
+            imgClassName="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          />
         </div>
       </section>
 

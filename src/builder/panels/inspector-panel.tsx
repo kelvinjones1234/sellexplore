@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlignCenterIcon,
   AlignLeftIcon,
@@ -69,6 +69,7 @@ interface InspectorPanelProps {
   onCollapse?: () => void;
   catalog?: StoreCatalogData | null;
   customPageRoutes?: { label: string; href: string }[];
+  focusedField?: { key: string; nonce: number } | null;
 }
 
 const FONT_FAMILY_OPTIONS = [
@@ -2066,10 +2067,12 @@ function SectionInspector({
   sectionId,
   catalog = null,
   customPageRoutes = [],
+  highlightedFieldKey = null,
 }: {
   sectionId: string;
   catalog?: StoreCatalogData | null;
   customPageRoutes?: { label: string; href: string }[];
+  highlightedFieldKey?: string | null;
 }) {
   const { showToast } = useToast();
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
@@ -2429,14 +2432,26 @@ function SectionInspector({
     }
 
     if (ctrl.type === "backgroundMedia") {
+      const isHighlighted =
+        highlightedFieldKey === "backgroundImages" ||
+        highlightedFieldKey === "backgroundImage";
       return (
-        <BackgroundMediaControl
+        <div
           key={`bg-media-${sectionId}-${idx}`}
-          targetSectionId={sectionId}
-          label={ctrl.label}
-          maxImages={ctrl.maxImages}
-          allowAnimation={ctrl.allowAnimation}
-        />
+          data-inspector-field="backgroundImages"
+          className={`transition-[box-shadow] duration-200 rounded-[10px] ${
+            isHighlighted
+              ? "ring-2 ring-[var(--dash-brand)] ring-offset-2"
+              : ""
+          }`}
+        >
+          <BackgroundMediaControl
+            targetSectionId={sectionId}
+            label={ctrl.label}
+            maxImages={ctrl.maxImages}
+            allowAnimation={ctrl.allowAnimation}
+          />
+        </div>
       );
     }
 
@@ -2616,16 +2631,26 @@ function SectionInspector({
               onSelect={setSelectedSubSectionId}
             />
 
-            <BackgroundMediaControl
-              key={activeSubId}
-              targetSectionId={activeSubId}
-              label="Card Media"
-              maxImages={3}
-              allowAnimation={true}
-              showOverlay={true}
-              siblingTargetIds={subSections.map((s) => s.id)}
-              {...subOverlayProps}
-            />
+            <div
+              data-inspector-field="backgroundImages"
+              className={`transition-[box-shadow] duration-200 rounded-[10px] ${
+                highlightedFieldKey === "backgroundImages" ||
+                highlightedFieldKey === "backgroundImage"
+                  ? "ring-2 ring-[var(--dash-brand)] ring-offset-2"
+                  : ""
+              }`}
+            >
+              <BackgroundMediaControl
+                key={activeSubId}
+                targetSectionId={activeSubId}
+                label="Card Media"
+                maxImages={3}
+                allowAnimation={true}
+                showOverlay={true}
+                siblingTargetIds={subSections.map((s) => s.id)}
+                {...subOverlayProps}
+              />
+            </div>
           </div>
         );
       })()}
@@ -2656,14 +2681,23 @@ function SectionInspector({
         {isNavbar && <NavbarHeightControl />}
         {schema?.controls.map((ctrl, idx) => renderControl(ctrl, idx))}
         {extraOS2Settings.map((field) => (
-          <SettingFieldControl
+          <div
             key={field.id}
-            schema={field}
-            value={sectionProps[field.id]}
-            catalog={catalog}
-            customPageRoutes={customPageRoutes}
-            onChange={(val) => updateSectionProp(sectionId, field.id, val)}
-          />
+            data-inspector-field={field.id}
+            className={`transition-[box-shadow] duration-200 rounded-[10px] ${
+              highlightedFieldKey === field.id
+                ? "ring-2 ring-[var(--dash-brand)] ring-offset-2"
+                : ""
+            }`}
+          >
+            <SettingFieldControl
+              schema={field}
+              value={sectionProps[field.id]}
+              catalog={catalog}
+              customPageRoutes={customPageRoutes}
+              onChange={(val) => updateSectionProp(sectionId, field.id, val)}
+            />
+          </div>
         ))}
         {!isNavbar &&
           !(schema?.controls.length) &&
@@ -2943,10 +2977,12 @@ function OS2BlockInspector({
   target,
   catalog = null,
   customPageRoutes = [],
+  highlightedFieldKey = null,
 }: {
   target: OS2SelectedBlockTarget;
   catalog?: StoreCatalogData | null;
   customPageRoutes?: { label: string; href: string }[];
+  highlightedFieldKey?: string | null;
 }) {
   const { showToast } = useToast();
   const activeTemplateId = useBuilderStore((s) => s.activeTemplateId);
@@ -3093,22 +3129,31 @@ function OS2BlockInspector({
         <div className="p-3 space-y-3">
           <SectionHeader title="Block Content" />
           {blockSchema.settings.map((field) => (
-            <SettingFieldControl
+            <div
               key={field.id}
-              schema={field}
-              value={block.settings?.[field.id]}
-              catalog={catalog}
-              customPageRoutes={customPageRoutes}
-              onChange={(val) =>
-                updateOS2BlockSetting(
-                  target.scope,
-                  target.sectionId,
-                  target.blockId,
-                  field.id,
-                  val,
-                )
-              }
-            />
+              data-inspector-field={field.id}
+              className={`transition-[box-shadow] duration-200 rounded-[10px] ${
+                highlightedFieldKey === field.id
+                  ? "ring-2 ring-[var(--dash-brand)] ring-offset-2"
+                  : ""
+              }`}
+            >
+              <SettingFieldControl
+                schema={field}
+                value={block.settings?.[field.id]}
+                catalog={catalog}
+                customPageRoutes={customPageRoutes}
+                onChange={(val) =>
+                  updateOS2BlockSetting(
+                    target.scope,
+                    target.sectionId,
+                    target.blockId,
+                    field.id,
+                    val,
+                  )
+                }
+              />
+            </div>
           ))}
         </div>
       )}
@@ -3891,34 +3936,84 @@ export default function InspectorPanel({
   onCollapse,
   catalog = null,
   customPageRoutes = [],
+  focusedField = null,
 }: InspectorPanelProps) {
   void onCollapse;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [highlightedFieldKey, setHighlightedFieldKey] = useState<string | null>(
+    null,
+  );
   const selectedBlockId = useBuilderStore((s) => s.selectedBlockId);
   const selectedOS2Block = useBuilderStore((s) => s.selectedOS2Block);
   const selectedSectionId = useBuilderStore((s) => s.selectedSectionId);
 
+  useEffect(() => {
+    if (!focusedField?.key) return;
+    let clearTimer: ReturnType<typeof setTimeout> | null = null;
+    const raf = requestAnimationFrame(() => {
+      const root = containerRef.current;
+      if (!root) return;
+      const escapedKey =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(focusedField.key)
+          : focusedField.key.replace(/"/g, '\\"');
+      let match = root.querySelector<HTMLElement>(
+        `[data-inspector-field="${escapedKey}"]`,
+      );
+      let resolvedKey = focusedField.key;
+      if (!match && focusedField.key === "backgroundImage") {
+        match = root.querySelector<HTMLElement>(
+          '[data-inspector-field="backgroundImages"]',
+        );
+        resolvedKey = "backgroundImages";
+      }
+      if (!match) return;
+      match.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setHighlightedFieldKey(resolvedKey);
+      clearTimer = setTimeout(() => setHighlightedFieldKey(null), 1400);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (clearTimer) clearTimeout(clearTimer);
+    };
+  }, [focusedField, selectedSectionId, selectedOS2Block]);
+
   if (selectedBlockId) {
-    return <ElementInspector key={selectedBlockId} blockId={selectedBlockId} />;
+    return (
+      <div ref={containerRef}>
+        <ElementInspector key={selectedBlockId} blockId={selectedBlockId} />
+      </div>
+    );
   }
   if (selectedOS2Block) {
     return (
-      <OS2BlockInspector
-        key={`${selectedOS2Block.scope}:${selectedOS2Block.sectionId}:${selectedOS2Block.blockId}`}
-        target={selectedOS2Block}
-        catalog={catalog}
-        customPageRoutes={customPageRoutes}
-      />
+      <div ref={containerRef}>
+        <OS2BlockInspector
+          key={`${selectedOS2Block.scope}:${selectedOS2Block.sectionId}:${selectedOS2Block.blockId}`}
+          target={selectedOS2Block}
+          catalog={catalog}
+          customPageRoutes={customPageRoutes}
+          highlightedFieldKey={highlightedFieldKey}
+        />
+      </div>
     );
   }
   if (selectedSectionId) {
     return (
-      <SectionInspector
-        key={selectedSectionId}
-        sectionId={selectedSectionId}
-        catalog={catalog}
-        customPageRoutes={customPageRoutes}
-      />
+      <div ref={containerRef}>
+        <SectionInspector
+          key={selectedSectionId}
+          sectionId={selectedSectionId}
+          catalog={catalog}
+          customPageRoutes={customPageRoutes}
+          highlightedFieldKey={highlightedFieldKey}
+        />
+      </div>
     );
   }
-  return <IdleInspector activePage={activePage} />;
+  return (
+    <div ref={containerRef}>
+      <IdleInspector activePage={activePage} />
+    </div>
+  );
 }

@@ -9,6 +9,22 @@ export interface OS2SelectionTarget {
   blockId?: string;
 }
 
+export interface OS2EditableImageTarget {
+  scope: OS2Scope;
+  sectionId: string;
+  subSectionId?: string;
+  blockId?: string;
+  settingKey: string;
+  label: string;
+  mode: "single" | "multi";
+  maxImages?: number;
+  allowAnimation?: boolean;
+  fallbackUrl?: string;
+  defaultUrl?: string;
+  hint?: string;
+  anchorRect?: { top: number; left: number; width: number; height: number };
+}
+
 export interface OS2CanvasTextDesignProps {
   id: string;
   as?: React.ElementType;
@@ -137,6 +153,8 @@ export interface OS2EditorContextValue {
     patch: { label?: string; href?: string },
   ) => void;
   onRequestOpenIconPicker?: (targetKey: string) => void;
+  activeImageTarget?: OS2EditableImageTarget | null;
+  onOpenImageEditor?: (target: OS2EditableImageTarget | null) => void;
 }
 
 const DEFAULT_CONTEXT: OS2EditorContextValue = {

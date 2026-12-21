@@ -12,11 +12,13 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 export function ImageWithTextSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -70,24 +72,24 @@ export function ImageWithTextSection({
           borderRadius: "var(--brand-radius, 1rem)",
         }}
       >
-        <div
+        <OS2EditableImage
+          scope={scope}
+          sectionId={sectionId}
+          settingKey="imageUrl"
+          label="Feature Image"
+          defaultUrl="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&q=80"
+          src={imageUrl}
+          alt={heading || "Feature media"}
+          loading="lazy"
+          decoding="async"
           className={`aspect-[4/3] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)] ${
             imageRight ? "@md:order-2" : ""
           }`}
+          imgClassName="w-full h-full object-cover"
           style={{
             borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.8)",
           }}
-        >
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={heading || "Feature media"}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
-          ) : null}
-        </div>
+        />
 
         <div className={`space-y-3 @sm:space-y-4 min-w-0 ${imageRight ? "@md:order-1" : ""}`}>
           {eyebrow ? (

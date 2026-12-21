@@ -6,6 +6,7 @@ import {
   subscribeNodeRuntime,
 } from "@/src/builder/store/node-runtime-registry";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
+import type { OS2EditableImageTarget } from "@/src/storefront-core/os2/editor-context";
 import { getTemplateManifest } from "@/src/templates/manifests";
 import { isOS2Manifest } from "@/src/templates/template.types";
 import ElementQuickBar from "./quick-bar/element-quick-bar";
@@ -15,10 +16,12 @@ import SectionQuickBar from "./quick-bar/section-quick-bar";
 
 interface FloatingQuickBarProps {
   onOpenInspector?: () => void;
+  onOpenImageEditor?: (target: OS2EditableImageTarget | null) => void;
 }
 
 export default function FloatingQuickBar({
   onOpenInspector,
+  onOpenImageEditor,
 }: FloatingQuickBarProps) {
   const selectedBlockId = useBuilderStore((s) => s.selectedBlockId);
   const selectedSectionId = useBuilderStore((s) => s.selectedSectionId);
@@ -68,6 +71,7 @@ export default function FloatingQuickBar({
         key={selectedSectionId}
         selectedSectionId={selectedSectionId}
         onOpenInspector={onOpenInspector}
+        onOpenImageEditor={onOpenImageEditor}
       />
     );
   }
@@ -80,6 +84,7 @@ export default function FloatingQuickBar({
         selectedOS2Block={selectedOS2Block}
         os2Manifest={os2Manifest}
         onOpenInspector={onOpenInspector}
+        onOpenImageEditor={onOpenImageEditor}
       />
     );
   }

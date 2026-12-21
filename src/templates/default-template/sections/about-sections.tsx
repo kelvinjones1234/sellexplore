@@ -15,8 +15,15 @@ import {
   canvasToLayoutShape,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
-import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+import type {
+  OS2Scope,
+  OS2SectionRenderProps,
+} from "@/src/templates/os2.types";
 import {
   ABOUT_MASONRY_IMAGES,
   DEFAULT_ABOUT_HERO_IMAGE,
@@ -25,11 +32,17 @@ import {
 
 function GalleryCard({
   id,
+  scope,
+  parentSectionId,
+  cardLabel,
   defaultImg,
   aspect,
   cardProps,
 }: {
   id: string;
+  scope: OS2Scope;
+  parentSectionId: string;
+  cardLabel: string;
   defaultImg: string;
   aspect: string;
   cardProps: Record<string, unknown>;
@@ -37,6 +50,18 @@ function GalleryCard({
   const editor = useOS2Editor();
   const isDesignMode = editor.isDesignMode;
   const isSelected = isDesignMode && editor.selectedSubSectionId === id;
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId: parentSectionId,
+      subSectionId: id,
+      settingKey: "backgroundImages",
+      label: cardLabel,
+      mode: "multi",
+      maxImages: 3,
+      allowAnimation: true,
+      fallbackUrl: defaultImg,
+    });
 
   const images =
     Array.isArray(cardProps.backgroundImages) &&
@@ -70,22 +95,26 @@ function GalleryCard({
 
   return (
     <div
-      onClick={
+      data-os2-image-trigger={isDesignMode ? "true" : undefined}
+      onClick={isDesignMode ? (e) => openImageEditor(e, false) : undefined}
+      className={`group/os2img relative break-inside-avoid w-full overflow-hidden group rounded-[var(--radius-storefront,12px)] transition-[box-shadow] duration-200 ${aspect} ${
         isDesignMode
-          ? (e) => {
-              e.stopPropagation();
-              editor.onSelectSubSection?.(id);
-            }
-          : undefined
-      }
-      className={`relative break-inside-avoid w-full overflow-hidden group rounded-[var(--radius-storefront,12px)] transition-[box-shadow] duration-200 ${aspect} ${
-        isDesignMode
-          ? isSelected
+          ? isSelected || isActiveImageTarget
             ? "ring-2 ring-[#BC5633] ring-inset cursor-pointer"
             : "hover:ring-1 hover:ring-[#BC5633] cursor-pointer"
           : ""
       }`}
     >
+      {isDesignMode && (
+        <OS2ImageEditBadge
+          position="top-right"
+          hasImage={images.length > 0}
+          isActive={isActiveImageTarget}
+          visible={isSelected}
+          invScale={invScale}
+          onClick={(e) => openImageEditor(e, false)}
+        />
+      )}
       <div className="relative w-full h-full bg-[#f1f5f9] pointer-events-none">
         {images.map((img, idx) => {
           const isActive = idx === safeIndex;
@@ -132,11 +161,23 @@ function GalleryCard({
 
 export function AboutHeroSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
   isDesignMode,
 }: OS2SectionRenderProps) {
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImages",
+      label: "About Hero Background",
+      mode: "multi",
+      maxImages: 3,
+      allowAnimation: true,
+      fallbackUrl: DEFAULT_ABOUT_HERO_IMAGE,
+    });
   const defaults = resolveAboutDefaults(storeData.store_name || "");
   const heroImages =
     Array.isArray(settings.backgroundImages) && settings.backgroundImages.length > 0
@@ -177,8 +218,21 @@ export function AboutHeroSection({
   return (
     <div className="@container w-full bg-[var(--color-bg-primary)]">
       <div
-        className={`relative w-full ${heroHeight} flex items-center justify-center overflow-hidden bg-[var(--color-bg-secondary)]`}
+        data-os2-image-trigger={isDesignMode ? "true" : undefined}
+        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+        className={`group/os2img relative w-full ${heroHeight} flex items-center justify-center overflow-hidden bg-[var(--color-bg-secondary)] ${
+          isDesignMode ? "cursor-pointer" : ""
+        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
       >
+        {isDesignMode && (
+          <OS2ImageEditBadge
+            position="top-right"
+            hasImage={heroImages.length > 0}
+            isActive={isActiveImageTarget}
+            invScale={invScale}
+            onClick={(e) => openImageEditor(e, false)}
+          />
+        )}
         {heroImages.map((img, idx) => {
           const isActive = idx === safeHeroIndex;
           const isKenBurns = heroAnimation === "ken-burns";
@@ -245,6 +299,7 @@ export function AboutHeroSection({
 
 export function AboutGallerySection({
   sectionId,
+  scope,
   settings,
   canvas,
   isDesignMode,
@@ -267,6 +322,9 @@ export function AboutGallerySection({
             <GalleryCard
               key={cardId}
               id={cardId}
+              scope={scope}
+              parentSectionId={sectionId}
+              cardLabel={`Gallery Image ${idx + 1}`}
               defaultImg={img.src}
               aspect={img.aspect}
               cardProps={cardProps}

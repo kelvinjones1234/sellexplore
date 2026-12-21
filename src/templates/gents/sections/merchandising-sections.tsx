@@ -20,12 +20,17 @@ import {
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
+import {
+  OS2ImageEditBadge,
+  useOS2ImageEditTrigger,
+} from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 import { GentsProductCard, type GentsBadgeTone } from "./product-card";
 
 export function HeroBannerSection({
   sectionId,
+  scope,
   settings,
   blocks,
   blockOrder,
@@ -35,6 +40,15 @@ export function HeroBannerSection({
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const { invScale, isActiveImageTarget, openImageEditor } =
+    useOS2ImageEditTrigger({
+      scope,
+      sectionId,
+      settingKey: "backgroundImage",
+      label: "Hero Background",
+      mode: "single",
+      defaultUrl: "/templates/gents/hero.jpg",
+    });
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -74,8 +88,22 @@ export function HeroBannerSection({
 
   return (
     <section
-      className={`relative w-full overflow-hidden flex items-center bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] ${heightClass}`}
+      data-os2-image-trigger={isDesignMode ? "true" : undefined}
+      onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+      className={`group/os2img relative w-full overflow-hidden flex items-center bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] ${heightClass} ${
+        isDesignMode ? "cursor-pointer" : ""
+      } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
     >
+      {isDesignMode && (
+        <OS2ImageEditBadge
+          position="top-right"
+          hasImage={Boolean(backgroundImage)}
+          label={backgroundImage ? "Edit image" : "Add background"}
+          isActive={isActiveImageTarget}
+          invScale={invScale}
+          onClick={(e) => openImageEditor(e, false)}
+        />
+      )}
       {backgroundImage ? (
         <img
           src={backgroundImage}

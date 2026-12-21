@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import {
   DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
@@ -133,8 +134,8 @@ function normalizeStoreData(
     rawStoreData && typeof rawStoreData === "object" ? rawStoreData : {};
   const safeLogo =
     typeof base.logo === "string"
-      ? sanitizeStorefrontUrl(base.logo, "") || null
-      : null;
+      ? sanitizeStorefrontUrl(base.logo, "") || RIFF_BRAND_ASSETS.logoOrangeSvg
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
   const safeName =
     typeof base.store_name === "string" && base.store_name.trim().length > 0
       ? base.store_name.trim()

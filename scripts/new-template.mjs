@@ -982,6 +982,7 @@ import {
 } from "@/src/components/icons";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import {
   buildCartItemFromProduct,
   resolveCheckoutUnitPrice,
@@ -1219,7 +1220,10 @@ export function HeaderNavbarSection({
   const showLogo = settings.showLogo !== false;
   const showCartButton = settings.showCartButton !== false;
   const storeName = storeData.store_name || "My Store";
-  const logoUrl = typeof storeData.logo === "string" ? storeData.logo : "";
+  const logoUrl =
+    typeof storeData.logo === "string" && storeData.logo.trim()
+      ? storeData.logo.trim()
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
   const count = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
 
   const navItems =
@@ -1277,8 +1281,12 @@ export function HeaderNavbarSection({
                 <img
                   src={logoUrl}
                   alt={storeName}
-                  className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
-                  style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                  onError={(e) => {
+                    if (e.currentTarget.dataset.fallbackApplied) return;
+                    e.currentTarget.dataset.fallbackApplied = "true";
+                    e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
+                  }}
+                  className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
                 />
               ) : null}
               <OS2CanvasText
@@ -1309,8 +1317,12 @@ export function HeaderNavbarSection({
                 <img
                   src={logoUrl}
                   alt={storeName}
-                  className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
-                  style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                  onError={(e) => {
+                    if (e.currentTarget.dataset.fallbackApplied) return;
+                    e.currentTarget.dataset.fallbackApplied = "true";
+                    e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
+                  }}
+                  className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
                 />
               ) : null}
               <OS2CanvasText

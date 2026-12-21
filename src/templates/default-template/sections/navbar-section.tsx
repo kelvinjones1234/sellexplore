@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MenuIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
@@ -148,7 +149,9 @@ const Logo: React.FC<{
           alt={`${storeName} Logo`}
           className="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain shrink-0"
           onError={(e) => {
-            e.currentTarget.style.display = "none";
+            if (e.currentTarget.dataset.fallbackApplied) return;
+            e.currentTarget.dataset.fallbackApplied = "true";
+            e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
           }}
         />
       ) : null}
@@ -659,7 +662,10 @@ export function HeaderNavbarSection({
 
   const cartCount = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
   const storeName = storeData.store_name || "My Store";
-  const logoUrl = storeData.logo || undefined;
+  const logoUrl =
+    typeof storeData.logo === "string" && storeData.logo.trim()
+      ? storeData.logo.trim()
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
   const navItems: NavItem[] =
     navigation.length > 0
       ? navigation

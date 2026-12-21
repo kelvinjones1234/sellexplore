@@ -666,6 +666,7 @@ export default function EditableText({
         ...(activeLetterSpacing != null && {
           letterSpacing: `${activeLetterSpacing}px`,
         }),
+        display: style?.display ?? "block",
         width: "fit-content",
         maxWidth: "100%",
         overflowWrap: "break-word",
@@ -818,7 +819,7 @@ export default function EditableText({
                 onPaste={handlePaste}
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
-                style={{ ...computedStyle, boxSizing: "border-box" }} // The visible tag still gets the full computed styles
+                style={{ display: "block", ...computedStyle, boxSizing: "border-box" }} // The visible tag still gets the full computed styles
                 className={`${className} w-full outline-none ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
               >
                 {isEditingThis ? editingState.seed : textValue}

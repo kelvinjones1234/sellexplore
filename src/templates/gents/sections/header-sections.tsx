@@ -12,6 +12,7 @@ import {
 } from "@/src/components/icons";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import { mapProduct } from "@/src/storefront-core/catalog";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
@@ -78,7 +79,7 @@ export function AnnouncementBarSection({
       display="inline-block"
       resizable={false}
       movable={false}
-      className="text-[9px] @sm:text-[10px] font-semibold tracking-[0.2em] uppercase text-center truncate px-2 whitespace-nowrap"
+      className="block text-[9px] @sm:text-[10px] font-semibold tracking-[0.2em] uppercase text-center truncate px-2 whitespace-nowrap"
       style={{ color: textColor }}
     />
   );
@@ -271,7 +272,7 @@ export function HeaderNavbarSection({
   const logoUrl =
     typeof storeData.logo === "string" && storeData.logo.trim()
       ? storeData.logo.trim()
-      : "";
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
 
   const backgroundColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
@@ -369,6 +370,11 @@ export function HeaderNavbarSection({
         <img
           src={logoUrl}
           alt={brandLabel}
+          onError={(e) => {
+            if (e.currentTarget.dataset.fallbackApplied) return;
+            e.currentTarget.dataset.fallbackApplied = "true";
+            e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
+          }}
           className="h-9 @md:h-10 w-auto max-w-[140px] object-contain"
         />
       ) : null}

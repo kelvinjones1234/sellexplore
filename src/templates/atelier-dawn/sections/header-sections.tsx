@@ -6,6 +6,7 @@ import { MenuIcon, XIcon } from "@/src/components/icons";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
@@ -243,7 +244,10 @@ export function HeaderNavbarSection({
     typeof settings.brandText === "string" && settings.brandText.trim()
       ? settings.brandText.trim()
       : storeName;
-  const logoUrl = typeof storeData.logo === "string" ? storeData.logo : "";
+  const logoUrl =
+    typeof storeData.logo === "string" && storeData.logo.trim()
+      ? storeData.logo.trim()
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
   const count = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
 
   const navItems =
@@ -281,6 +285,11 @@ export function HeaderNavbarSection({
         <img
           src={logoUrl}
           alt={brandLabel}
+          onError={(e) => {
+            if (e.currentTarget.dataset.fallbackApplied) return;
+            e.currentTarget.dataset.fallbackApplied = "true";
+            e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
+          }}
           className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
         />
       ) : null}

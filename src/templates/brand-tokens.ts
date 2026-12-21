@@ -4,6 +4,7 @@
 // unified client rendering (`OS2ThemeRenderer`), and builder frames stay 1:1.
 
 import type React from "react";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
 import {
   buildCheckoutThemeTokens,
   getAccessibleForeground,
@@ -138,7 +139,8 @@ export function buildStorefrontThemeTokens({
     ),
   );
   const containerWidth = sanitizeContainerWidth(settingsData?.containerWidth);
-  const safeLogo = sanitizeStorefrontUrl(storeLogo, "");
+  const safeLogo =
+    sanitizeStorefrontUrl(storeLogo, "") || RIFF_BRAND_ASSETS.logoOrangeSvg;
 
   // Solid, theme-adaptive elevation & border hierarchy (light & dark canvases)
   const isDarkCanvas = getRelativeLuminance(bgHex) < 0.2;

@@ -2455,7 +2455,7 @@ export const useBuilderStore = create<BuilderState>()(
           false,
           "resetOS2ActivePage",
         ),
-    })),
+    }), { enabled: process.env.NODE_ENV === "development" }),
     {
       partialize: (state) => {
         // Transient UI state is excluded so interactions (selection, drag

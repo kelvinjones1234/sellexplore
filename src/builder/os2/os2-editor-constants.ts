@@ -34,6 +34,7 @@ export type MobileSheetTab = BuilderToolId | "inspector";
 
 export const emptySubscribe = () => () => {};
 export const MOBILE_VIEWPORT_QUERY = "(max-width: 767px)";
+export const DESKTOP_PANEL_QUERY = "(min-width: 1024px)";
 
 export const subscribeMobileViewport = (callback: () => void) => {
   if (typeof window === "undefined") return () => {};
@@ -48,6 +49,20 @@ export const getMobileViewportSnapshot = () =>
     : false;
 
 export const getMobileViewportServerSnapshot = () => false;
+
+export const subscribeDesktopPanelViewport = (callback: () => void) => {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia(DESKTOP_PANEL_QUERY);
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+};
+
+export const getDesktopPanelViewportSnapshot = () =>
+  typeof window !== "undefined"
+    ? window.matchMedia(DESKTOP_PANEL_QUERY).matches
+    : false;
+
+export const getDesktopPanelViewportServerSnapshot = () => false;
 
 export const ZOOM_PRESETS = [25, 50, 75, 100, 125, 150];
 export const DEBOUNCE_MS = 1500;

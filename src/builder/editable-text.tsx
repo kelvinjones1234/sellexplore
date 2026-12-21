@@ -21,6 +21,7 @@ import {
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useEffect,
@@ -150,13 +151,42 @@ export default function EditableText({
 
   const activeFormats = useBuilderStore((state) => state.textFormats?.[id]);
 
+  const styleFontSize = style?.fontSize;
+  const styleFontFamily = style?.fontFamily;
+  const styleFontWeight = style?.fontWeight;
+  const styleFontStyle = style?.fontStyle;
+  const styleTextDecoration = style?.textDecoration;
+  const styleTextTransform = style?.textTransform;
+  const styleTextAlign = style?.textAlign;
+  const styleLineHeight = style?.lineHeight;
+  const styleLetterSpacing = style?.letterSpacing;
+  const styleColor = style?.color;
+  const styleWhiteSpace = style?.whiteSpace;
+
   // The formats actually applied to the rendered node: the persisted array when
   // it exists, otherwise the caller's default (headings and default-bold text
   // carry their weight through style, invisible to `textFormats`). Published to
   // the toolbar so B/I/U reflect what is really on the canvas.
-  const effectiveFormats: string[] = Array.isArray(activeFormats)
-    ? activeFormats
-    : deriveStyleFormats(style, isHeading);
+  const effectiveFormats = useMemo<string[]>(
+    () =>
+      Array.isArray(activeFormats)
+        ? activeFormats
+        : deriveStyleFormats(
+            {
+              fontWeight: styleFontWeight,
+              fontStyle: styleFontStyle,
+              textDecoration: styleTextDecoration,
+            },
+            isHeading,
+          ),
+    [
+      activeFormats,
+      isHeading,
+      styleFontWeight,
+      styleFontStyle,
+      styleTextDecoration,
+    ],
+  );
 
   const elementKind: "heading" | "text" | "button" =
     typeof Tag === "string" && /^h[1-6]$/.test(Tag)
@@ -339,7 +369,16 @@ export default function EditableText({
     activeBreakpoint,
     isEditingThis,
     className,
-    style,
+    styleFontSize,
+    styleFontFamily,
+    styleFontWeight,
+    styleFontStyle,
+    styleTextDecoration,
+    styleTextTransform,
+    styleTextAlign,
+    styleLineHeight,
+    styleLetterSpacing,
+    styleWhiteSpace,
   ]);
 
   useEffect(() => {
@@ -429,10 +468,10 @@ export default function EditableText({
       lineHeight: reportedLineHeight,
       letterSpacing: computedLetterSpacing,
       color: cssColorToHex(
-        activeTextColor || cs?.color || (style?.color as string),
+        activeTextColor || cs?.color || (styleColor as string),
         "#1F2937",
       ),
-      fontFamily: activeFontFamily || (style?.fontFamily as string) || "Inter, sans-serif",
+      fontFamily: activeFontFamily || (styleFontFamily as string) || "Inter, sans-serif",
       rect,
     });
   }, [
@@ -450,7 +489,8 @@ export default function EditableText({
     activeLetterSpacing,
     activeTextColor,
     activeFontFamily,
-    style,
+    styleColor,
+    styleFontFamily,
     textValue,
     activeBreakpoint,
     inkInsets,

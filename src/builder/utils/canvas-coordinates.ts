@@ -228,3 +228,193 @@ export function domRectToCanvasRect(
     height: domRect.height / sy,
   };
 }
+
+export interface ZoomAnchorPoint {
+  /** Logical canvas X coordinate under the gesture focus point. */
+  x: number;
+  /** Logical canvas Y coordinate under the gesture focus point. */
+  y: number;
+  /** Viewport clientX coordinate to keep anchored after zoom commits. */
+  focusX: number;
+  /** Viewport clientY coordinate to keep anchored after zoom commits. */
+  focusY: number;
+}
+
+/**
+ * Captures the logical canvas coordinate currently under `(clientX, clientY)`
+ * so the same content point can remain visually pinned under the fingers or
+ * viewport center after a zoom level change commits.
+ */
+export function captureZoomAnchorFromRect(
+  clientX: number,
+  clientY: number,
+  canvasRect: DomRectLike,
+  logicalWidth: number,
+  fallbackScale = 1,
+): ZoomAnchorPoint | null {
+  if (
+    !Number.isFinite(clientX) ||
+    !Number.isFinite(clientY) ||
+    !Number.isFinite(canvasRect.width) ||
+    canvasRect.width <= 0
+  ) {
+    return null;
+  }
+  const scale = resolveCanvasScale(canvasRect, logicalWidth, fallbackScale);
+  return {
+    x: (clientX - canvasRect.left) / scale,
+    y: (clientY - canvasRect.top) / scale,
+    focusX: clientX,
+    focusY: clientY,
+  };
+}
+
+export interface AnchoredScrollInput {
+  anchor: ZoomAnchorPoint;
+  nextScale: number;
+  canvasRect: DomRectLike;
+  currentScrollLeft: number;
+  currentScrollTop: number;
+  maxScrollLeft: number;
+  maxScrollTop: number;
+}
+
+/**
+ * Computes the clamped scroll offsets that keep `anchor.(x, y)` aligned under
+ * `anchor.(focusX, focusY)` immediately after `nextScale` is committed to DOM.
+ */
+export function computeAnchoredScrollPosition({
+  anchor,
+  nextScale,
+  canvasRect,
+  currentScrollLeft,
+  currentScrollTop,
+  maxScrollLeft,
+  maxScrollTop,
+}: AnchoredScrollInput): { scrollLeft: number; scrollTop: number } {
+  const safeScale = resolveSafeScale(nextScale);
+  const currentPointX = canvasRect.left + anchor.x * safeScale;
+  const currentPointY = canvasRect.top + anchor.y * safeScale;
+  const rawLeft = currentScrollLeft + (currentPointX - anchor.focusX);
+  const rawTop = currentScrollTop + (currentPointY - anchor.focusY);
+  const clampedMaxLeft = Math.max(0, maxScrollLeft);
+  const clampedMaxTop = Math.max(0, maxScrollTop);
+
+  return {
+    scrollLeft: Math.max(0, Math.min(clampedMaxLeft, Math.round(rawLeft))),
+    scrollTop: Math.max(0, Math.min(clampedMaxTop, Math.round(rawTop))),
+  };
+}
+
+export const MAX_SNAP_CANVAS_BACKING_DIM = 4096;
+export const MAX_SNAP_CANVAS_BACKING_AREA = 4_000_000;
+const DEFAULT_SLICE_MARGIN_LOGICAL_PX = 32;
+
+export interface VisibleCanvasSlice {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  backingWidth: number;
+  backingHeight: number;
+  dpr: number;
+}
+
+/**
+ * Computes the visible logical slice of the builder canvas intersected with
+ * the scroll viewport, plus DPR-clamped `<canvas>` backing dimensions bounded
+ * by both `MAX_SNAP_CANVAS_BACKING_DIM` and `MAX_SNAP_CANVAS_BACKING_AREA`.
+ */
+export function computeVisibleCanvasSlice(params: {
+  logicalWidth: number;
+  logicalHeight: number;
+  hostRect: DomRectLike;
+  viewportRect: DomRectLike;
+  scale: number;
+  rawDpr: number;
+  marginLogical?: number;
+  maxDim?: number;
+  maxArea?: number;
+}): VisibleCanvasSlice | null {
+  const {
+    logicalWidth,
+    logicalHeight,
+    hostRect,
+    viewportRect,
+    scale,
+    rawDpr,
+    marginLogical = DEFAULT_SLICE_MARGIN_LOGICAL_PX,
+    maxDim = MAX_SNAP_CANVAS_BACKING_DIM,
+    maxArea = MAX_SNAP_CANVAS_BACKING_AREA,
+  } = params;
+
+  if (
+    !Number.isFinite(logicalWidth) ||
+    !Number.isFinite(logicalHeight) ||
+    logicalWidth <= 0 ||
+    logicalHeight <= 0
+  ) {
+    return null;
+  }
+
+  const safeScale =
+    Number.isFinite(scale) && scale > 0
+      ? Math.max(0.05, Math.min(4, scale))
+      : 1;
+
+  const rawLeft = (viewportRect.left - hostRect.left) / safeScale;
+  const rawTop = (viewportRect.top - hostRect.top) / safeScale;
+  const rawRight =
+    (viewportRect.left + viewportRect.width - hostRect.left) / safeScale;
+  const rawBottom =
+    (viewportRect.top + viewportRect.height - hostRect.top) / safeScale;
+
+  if (
+    rawRight <= 0 ||
+    rawLeft >= logicalWidth ||
+    rawBottom <= 0 ||
+    rawTop >= logicalHeight
+  ) {
+    return null;
+  }
+
+  const left = Math.max(
+    0,
+    Math.min(logicalWidth - 1, Math.floor(rawLeft - marginLogical)),
+  );
+  const top = Math.max(
+    0,
+    Math.min(logicalHeight - 1, Math.floor(rawTop - marginLogical)),
+  );
+  const right = Math.max(
+    left + 1,
+    Math.min(logicalWidth, Math.ceil(rawRight + marginLogical)),
+  );
+  const bottom = Math.max(
+    top + 1,
+    Math.min(logicalHeight, Math.ceil(rawBottom + marginLogical)),
+  );
+
+  const width = Math.max(1, right - left);
+  const height = Math.max(1, bottom - top);
+
+  const cssW = Math.max(1, width * safeScale);
+  const cssH = Math.max(1, height * safeScale);
+  const safeRawDpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
+  const maxDprByDim = maxDim / Math.max(1, cssW, cssH);
+  const maxDprByArea = Math.sqrt(maxArea / Math.max(1, cssW * cssH));
+  const dpr = Math.max(0.25, Math.min(safeRawDpr, maxDprByDim, maxDprByArea));
+
+  const backingWidth = Math.max(1, Math.min(maxDim, Math.round(cssW * dpr)));
+  const backingHeight = Math.max(1, Math.min(maxDim, Math.round(cssH * dpr)));
+
+  return {
+    left,
+    top,
+    width,
+    height,
+    backingWidth,
+    backingHeight,
+    dpr,
+  };
+}

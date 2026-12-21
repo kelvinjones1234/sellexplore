@@ -486,7 +486,11 @@ export function CanvasNode({
   const snapEnabled = useBuilderStore((state) => state.snapEnabled);
   const showGrid = useBuilderStore((state) => state.showGrid);
   const gridSize = useBuilderStore((state) => state.gridSize);
-  const canvasVisualScale = useBuilderStore((state) => state.canvasVisualScale);
+  const canvasVisualScale = useBuilderStore((state) =>
+    state.selectedBlockId === id || state.hoveredBlockId === id
+      ? state.canvasVisualScale
+      : 1,
+  );
 
   const resetSizeInStore = useBuilderStore((state) => state.resetSize);
   const updatePosition = useBuilderStore((state) => state.updatePosition);
@@ -606,7 +610,7 @@ export function CanvasNode({
   ]);
 
   const zIndex = useBuilderStore(
-    (state) => state.zIndex[id] ?? style?.zIndex ?? 10,
+    (state) => state.zIndex[id] ?? style?.zIndex,
   );
   const isHidden = useBuilderStore((state) => state.isHidden[id] ?? false);
   const updateElementBounds = useBuilderStore(
@@ -815,18 +819,16 @@ export function CanvasNode({
   ]);
 
   // ── BOUNDS REPORTING (post-transition, canonical coordinate helper) ──
-  const canvasVisualScaleRef = useRef(canvasVisualScale);
-  useEffect(() => {
-    canvasVisualScaleRef.current = canvasVisualScale;
-  }, [canvasVisualScale]);
-
   const reportBounds = useCallback(() => {
     const el = elementRef.current;
     const frame = getCanvasFrame();
     if (!el || !frame) return;
 
     const targetEl = boundsRef.current ?? el;
-    const metrics = measureCanvasMetrics(frame, canvasVisualScaleRef.current);
+    const metrics = measureCanvasMetrics(
+      frame,
+      useBuilderStore.getState().canvasVisualScale,
+    );
     const rect = domRectToCanvasRect(targetEl.getBoundingClientRect(), metrics);
     updateElementBounds(id, activeBreakpoint, rect);
   }, [id, activeBreakpoint, updateElementBounds]);
@@ -851,6 +853,7 @@ export function CanvasNode({
 
   const startMove = useCallback(
     (e: React.PointerEvent) => {
+      if (!e.isPrimary || sessionRef.current) return;
       const target = e.target as HTMLElement;
 
       if (!movable) return;
@@ -881,7 +884,7 @@ export function CanvasNode({
         el,
         id,
         isMobilePreview,
-        canvasVisualScale,
+        useBuilderStore.getState().canvasVisualScale,
         showGrid,
       );
       const pointerStart = clientToCanvasPoint(
@@ -942,7 +945,6 @@ export function CanvasNode({
       flushNudgeCommit,
       id,
       isMobilePreview,
-      canvasVisualScale,
       showGrid,
       width,
       height,
@@ -955,6 +957,7 @@ export function CanvasNode({
 
   const startResize = useCallback(
     (handle: HandleKey) => (e: React.PointerEvent) => {
+      if (!e.isPrimary || sessionRef.current) return;
       e.preventDefault();
       e.stopPropagation();
       flushNudgeCommit();
@@ -973,7 +976,7 @@ export function CanvasNode({
         el,
         id,
         isMobilePreview,
-        canvasVisualScale,
+        useBuilderStore.getState().canvasVisualScale,
         showGrid,
       );
       const pointerStart = clientToCanvasPoint(
@@ -1032,7 +1035,6 @@ export function CanvasNode({
       flushNudgeCommit,
       id,
       isMobilePreview,
-      canvasVisualScale,
       showGrid,
       width,
       height,
@@ -1590,6 +1592,9 @@ export function CanvasNode({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
+      if (sessionRef.current && e.pointerId !== sessionRef.current.pointerId) {
+        return;
+      }
       scheduleSample({
         clientX: e.clientX,
         clientY: e.clientY,
@@ -1696,8 +1701,23 @@ export function CanvasNode({
       setHasPointerSession(false);
     };
 
-    const handlePointerUp = () => finishGesture(true);
-    const handlePointerCancel = () => finishGesture(false);
+    const handlePointerUp = (e: PointerEvent) => {
+      if (sessionRef.current && e.pointerId !== sessionRef.current.pointerId) {
+        return;
+      }
+      finishGesture(true);
+    };
+    const handlePointerCancel = (e: PointerEvent) => {
+      if (sessionRef.current && e.pointerId !== sessionRef.current.pointerId) {
+        return;
+      }
+      finishGesture(false);
+    };
+    const handleMultiTouchCancel = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        finishGesture(false);
+      }
+    };
 
     const handleModifierKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -1724,6 +1744,10 @@ export function CanvasNode({
     document.addEventListener("pointermove", handlePointerMove);
     document.addEventListener("pointerup", handlePointerUp);
     document.addEventListener("pointercancel", handlePointerCancel);
+    document.addEventListener("touchstart", handleMultiTouchCancel, {
+      capture: true,
+      passive: true,
+    });
     document.addEventListener("keydown", handleModifierKey);
     document.addEventListener("keyup", handleModifierKey);
 
@@ -1745,6 +1769,7 @@ export function CanvasNode({
       document.removeEventListener("pointermove", handlePointerMove);
       document.removeEventListener("pointerup", handlePointerUp);
       document.removeEventListener("pointercancel", handlePointerCancel);
+      document.removeEventListener("touchstart", handleMultiTouchCancel, true);
       document.removeEventListener("keydown", handleModifierKey);
       document.removeEventListener("keyup", handleModifierKey);
       document.body.style.cursor = "";
@@ -1851,7 +1876,10 @@ export function CanvasNode({
         minHeight: height ? `${height}px` : undefined,
         minWidth: width ? Math.min(minWidth, width) : undefined,
         verticalAlign: "top",
-        transform: `translate(${offsetX}px, ${offsetY}px)`,
+        transform:
+          offsetX !== 0 || offsetY !== 0
+            ? `translate(${offsetX}px, ${offsetY}px)`
+            : undefined,
         boxShadow:
           isMoving && !selectionInsets
             ? "0 10px 20px -10px rgba(15,23,42,0.25)"

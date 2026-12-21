@@ -21,6 +21,8 @@ import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 import ProductCard from "./product-card";
 
+export const DESIGN_MODE_FEATURED_PRODUCT_LIMIT = 12;
+
 function CanvasSelect({
   value,
   onChange,
@@ -160,6 +162,20 @@ export function FeaturedProductsSection({
     return product.category === selectedCategory;
   });
 
+  const isFeaturedCapped =
+    Boolean(isDesignMode) &&
+    filteredProducts.length > DESIGN_MODE_FEATURED_PRODUCT_LIMIT;
+  const visibleFeaturedProducts = isFeaturedCapped
+    ? filteredProducts.slice(0, DESIGN_MODE_FEATURED_PRODUCT_LIMIT)
+    : filteredProducts;
+
+  const isHotDealsCapped =
+    Boolean(isDesignMode) &&
+    resolvedHotDeals.length > DESIGN_MODE_FEATURED_PRODUCT_LIMIT;
+  const visibleHotDeals = isHotDealsCapped
+    ? resolvedHotDeals.slice(0, DESIGN_MODE_FEATURED_PRODUCT_LIMIT)
+    : resolvedHotDeals;
+
   const titleNodeId = `${sectionId}-title`;
   const hotDealsTitleNodeId = `${sectionId}-hot-deals-title`;
   const layout = canvasToLayoutShape(canvas);
@@ -249,16 +265,31 @@ export function FeaturedProductsSection({
             </button>
           </div>
         ) : (
-          <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                storeSlug={storeSlug}
-                isDesignMode={isDesignMode}
-              />
-            ))}
-          </div>
+          <>
+            <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
+              {visibleFeaturedProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  storeSlug={storeSlug}
+                  isDesignMode={isDesignMode}
+                />
+              ))}
+            </div>
+            {isFeaturedCapped && (
+              <div
+                data-builder-ui="true"
+                role="note"
+                className="mt-4 flex items-center justify-center"
+              >
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--dash-surface-subtle,#f8f9fa)] border border-[var(--dash-border,#e5e7eb)] text-[11px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink-tertiary,#6e6a68)]">
+                  Editor preview: showing {visibleFeaturedProducts.length} of{" "}
+                  {filteredProducts.length} products (all{" "}
+                  {filteredProducts.length} appear on your live store)
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -282,7 +313,7 @@ export function FeaturedProductsSection({
             maxWidth={400}
           />
           <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
-            {resolvedHotDeals.map((product) => (
+            {visibleHotDeals.map((product) => (
               <ProductCard
                 key={`deal-${product.id}`}
                 product={product}
@@ -291,6 +322,19 @@ export function FeaturedProductsSection({
               />
             ))}
           </div>
+          {isHotDealsCapped && (
+            <div
+              data-builder-ui="true"
+              role="note"
+              className="mt-4 flex items-center justify-center"
+            >
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--dash-surface-subtle,#f8f9fa)] border border-[var(--dash-border,#e5e7eb)] text-[11px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink-tertiary,#6e6a68)]">
+                Editor preview: showing {visibleHotDeals.length} of{" "}
+                {resolvedHotDeals.length} hot deals (all{" "}
+                {resolvedHotDeals.length} appear on your live store)
+              </span>
+            </div>
+          )}
         </section>
       ) : !isDesignMode && showHotDeals && resolvedHotDeals.length === 0 ? null : showHotDeals && resolvedHotDeals.length === 0 ? (
         <section

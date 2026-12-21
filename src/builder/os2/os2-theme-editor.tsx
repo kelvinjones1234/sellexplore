@@ -45,7 +45,10 @@ import {
   MOBILE_DESIGN_WIDTH,
 } from "@/src/storefront-core/design-constants";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
-import type { OS2SelectionTarget } from "@/src/storefront-core/os2/editor-context";
+import type {
+  OS2EditorContextValue,
+  OS2SelectionTarget,
+} from "@/src/storefront-core/os2/editor-context";
 import { PREVIEW_SAMPLE_PRODUCTS } from "@/src/storefront-core/preview-sample-catalog";
 import {
   buildGoogleFontsHref,
@@ -71,21 +74,26 @@ import EditableButton from "@/src/builder/utils/editable-button";
 import SnapLinesOverlay, {
   type SnapOverlayHandle,
 } from "@/src/builder/utils/snap-lines-overlay";
+import {
+  captureZoomAnchorFromRect,
+  computeAnchoredScrollPosition,
+  type ZoomAnchorPoint,
+} from "@/src/builder/utils/canvas-coordinates";
 import InspectorPanel from "@/src/builder/panels/inspector-panel";
 import FloatingQuickBar from "@/src/builder/floating-quick-bar";
 import { useBuilderShortcuts } from "@/src/builder/use-builder-shortcuts";
-import {
-  packFlatSlicesIntoOS2Containers,
-  type OS2EditorPageState,
-} from "./os2-store-bridge";
+import { packFlatSlicesIntoOS2Containers } from "./os2-store-bridge";
 import {
   buildPersistedOS2Fingerprint,
   DEBOUNCE_MS,
   EMPTY_OS2_CONTAINER,
   emptySubscribe,
+  getDesktopPanelViewportServerSnapshot,
+  getDesktopPanelViewportSnapshot,
   getMobileViewportServerSnapshot,
   getMobileViewportSnapshot,
   hasPersistedOS2StateChanged,
+  subscribeDesktopPanelViewport,
   subscribeMobileViewport,
   toBuilderStoreInfo,
   TOOL_RAIL_ITEMS,
@@ -140,6 +148,11 @@ export default function OS2ThemeEditor({
     subscribeMobileViewport,
     getMobileViewportSnapshot,
     getMobileViewportServerSnapshot,
+  );
+  const isDesktopPanelViewport = useSyncExternalStore(
+    subscribeDesktopPanelViewport,
+    getDesktopPanelViewportSnapshot,
+    getDesktopPanelViewportServerSnapshot,
   );
   const [isHydrated, setIsHydrated] = useState(false);
   const [bundle, setBundle] = useState<TemplateOS2Bundle | null>(null);
@@ -256,16 +269,21 @@ export default function OS2ThemeEditor({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasFrameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const pinchHudRef = useRef<HTMLDivElement>(null);
   const snapOverlayRef = useRef<SnapOverlayHandle>(null);
   const pageMenuRef = useRef<HTMLDivElement>(null);
   const zoomMenuRef = useRef<HTMLDivElement>(null);
   const scrollXRatioRef = useRef(0.5);
+  const scrollYRatioRef = useRef(0);
+  const pendingZoomAnchorRef = useRef<ZoomAnchorPoint | null>(null);
   const zoomingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
   const currentZoomRef = useRef<number>(100);
   const visualBaseWidthRef = useRef<number>(BUILDER_CANVAS_WIDTH);
+  const logicalCanvasWidthRef = useRef<number>(DESIGN_WIDTH);
   const designToCanvasScaleRef = useRef<number>(BUILDER_CANVAS_SCALE);
+  const totalVisualScaleRef = useRef<number>(BUILDER_CANVAS_SCALE);
   const contentHeightRef = useRef<number>(520);
   const maxZoomRef = useRef<number>(150);
   const isMobileViewportRef = useRef<boolean>(false);
@@ -718,7 +736,9 @@ export default function OS2ThemeEditor({
   useEffect(() => {
     currentZoomRef.current = calculatedZoom;
     visualBaseWidthRef.current = visualBaseWidth;
+    logicalCanvasWidthRef.current = logicalCanvasWidth;
     designToCanvasScaleRef.current = designToCanvasScale;
+    totalVisualScaleRef.current = totalVisualScale;
     contentHeightRef.current = contentHeight;
     maxZoomRef.current = maxZoom;
     isMobileViewportRef.current = isMobileViewport;
@@ -726,12 +746,39 @@ export default function OS2ThemeEditor({
   }, [
     calculatedZoom,
     visualBaseWidth,
+    logicalCanvasWidth,
     designToCanvasScale,
+    totalVisualScale,
     contentHeight,
     maxZoom,
     isMobileViewport,
     device,
   ]);
+
+  const captureAnchorAtClientPoint = useCallback(
+    (clientX: number, clientY: number): ZoomAnchorPoint | null => {
+      const canvasEl = canvasRef.current;
+      if (!canvasEl) return null;
+      return captureZoomAnchorFromRect(
+        clientX,
+        clientY,
+        canvasEl.getBoundingClientRect(),
+        logicalCanvasWidthRef.current,
+        totalVisualScaleRef.current,
+      );
+    },
+    [],
+  );
+
+  const captureViewportCenterAnchor = useCallback((): ZoomAnchorPoint | null => {
+    const ws = workspaceRef.current;
+    if (!ws) return null;
+    const rect = ws.getBoundingClientRect();
+    return captureAnchorAtClientPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+  }, [captureAnchorAtClientPoint]);
 
   useEffect(() => {
     return () => {
@@ -741,56 +788,148 @@ export default function OS2ThemeEditor({
     };
   }, []);
 
-  // Block native iOS/iPadOS Safari visual-viewport pinch-zoom across the entire
-  // fixed studio shell (including top bar, floating quick bar, and thumb dock)
-  // so WebKit never scales up the whole editor + transformed canvas GPU tree.
+  // Block native iOS/iPadOS Safari visual-viewport pinch-zoom across the editor
+  // session (including portaled modals) without interfering with single-finger
+  // scrolling, text editing, modal interaction, or element taps/drags.
   useEffect(() => {
-    const root = editorRootRef.current;
-    if (!root) return;
-
     const preventGesture = (e: Event) => {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     };
     const preventMultiTouchMove = (e: TouchEvent) => {
-      if (e.touches.length >= 2) {
+      if (e.touches.length >= 2 && e.cancelable) {
         e.preventDefault();
       }
     };
 
-    root.addEventListener("gesturestart", preventGesture, { passive: false });
-    root.addEventListener("gesturechange", preventGesture, { passive: false });
-    root.addEventListener("gestureend", preventGesture, { passive: false });
-    root.addEventListener("touchmove", preventMultiTouchMove, {
+    document.addEventListener("gesturestart", preventGesture, {
       passive: false,
+      capture: true,
+    });
+    document.addEventListener("gesturechange", preventGesture, {
+      passive: false,
+      capture: true,
+    });
+    document.addEventListener("gestureend", preventGesture, {
+      passive: false,
+      capture: true,
+    });
+    document.addEventListener("touchmove", preventMultiTouchMove, {
+      passive: false,
+      capture: true,
     });
 
     return () => {
-      root.removeEventListener("gesturestart", preventGesture);
-      root.removeEventListener("gesturechange", preventGesture);
-      root.removeEventListener("gestureend", preventGesture);
-      root.removeEventListener("touchmove", preventMultiTouchMove);
+      document.removeEventListener("gesturestart", preventGesture, true);
+      document.removeEventListener("gesturechange", preventGesture, true);
+      document.removeEventListener("gestureend", preventGesture, true);
+      document.removeEventListener("touchmove", preventMultiTouchMove, true);
     };
   }, []);
 
-  // Intercept pinch-to-zoom & trackpad ctrl+wheel on the canvas workspace.
-  // During an active gesture, update the canvas DOM directly via rAF without
-  // re-rendering React / OS2ThemeRenderer on every frame, then commit the final
-  // zoom once when the gesture settles. This prevents 60fps full-tree churn and
-  // WebKit Jetsam OOM ("A problem repeatedly occurred") on iOS Safari.
+  // Pinch-to-zoom & trackpad ctrl+wheel on the canvas workspace.
+  // - On touch pinch (mobile/tablet): NEVER mutates #builder-canvas transform
+  //   or canvasFrameRef dimensions at 60fps. Tracks the intended zoom % and the
+  //   logical canvas anchor beneath the finger midpoint, updates only the
+  //   lightweight zoom readout + HUD pill, and commits the final zoom ONCE on
+  //   finger release. This prevents WebKit 60fps contentsScale IOSurface churn.
+  // - On desktop ctrl+wheel: updates transform smoothly via rAF without
+  //   mutating unused CSS vars or forcing synchronous layout reads, then commits
+  //   once the gesture settles with cursor-point anchoring.
   useEffect(() => {
     const el = workspaceRef.current;
     if (!el) return;
 
+    const GESTURE_COOLDOWN_MS = 350;
     let pinchStartDist = 0;
     let pinchStartZoom = 100;
     let isTouchPinching = false;
+    let lastTouchPinchEndAt = 0;
+    let pinchAnchor: ZoomAnchorPoint | null = null;
+    let pendingTouchZoom: number | null = null;
+    let touchHudRafId: number | null = null;
+
+    let isGesturePinching = false;
     let gestureStartZoom = 100;
-    let liveZoom: number | null = null;
-    let pendingZoom: number | null = null;
-    let rafId: number | null = null;
+    let gestureAnchor: ZoomAnchorPoint | null = null;
+    let pendingGestureZoom: number | null = null;
+
+    let wheelAnchor: ZoomAnchorPoint | null = null;
+    let liveDesktopZoom: number | null = null;
+    let pendingDesktopZoom: number | null = null;
+    let desktopRafId: number | null = null;
     let wheelCommitTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const applyLiveZoomToDom = (nextZoom: number) => {
+    const updateReadoutText = (text: string) => {
+      const readoutNodes = zoomMenuRef.current?.querySelectorAll<HTMLElement>(
+        '[data-zoom-readout="true"]',
+      );
+      if (readoutNodes) {
+        readoutNodes.forEach((node) => {
+          node.textContent = text;
+        });
+      }
+    };
+
+    const showPinchHud = (targetZoom: number) => {
+      const text = `${targetZoom}%`;
+      updateReadoutText(text);
+      const hud = pinchHudRef.current;
+      if (hud) {
+        hud.textContent = text;
+        hud.style.opacity = "1";
+      }
+    };
+
+    const hidePinchHud = () => {
+      const hud = pinchHudRef.current;
+      if (hud) {
+        hud.style.opacity = "0";
+      }
+    };
+
+    const scheduleTouchHudFrame = (rawZoom: number) => {
+      const clamped = Math.max(
+        25,
+        Math.min(maxZoomRef.current, Math.round(rawZoom)),
+      );
+      if (clamped === pendingTouchZoom) return;
+      pendingTouchZoom = clamped;
+      if (touchHudRafId === null) {
+        touchHudRafId = requestAnimationFrame(() => {
+          touchHudRafId = null;
+          if (pendingTouchZoom !== null) {
+            showPinchHud(pendingTouchZoom);
+          }
+        });
+      }
+    };
+
+    const commitDeferredZoom = (
+      targetZoom: number | null,
+      anchor: ZoomAnchorPoint | null,
+    ) => {
+      if (touchHudRafId !== null) {
+        cancelAnimationFrame(touchHudRafId);
+        touchHudRafId = null;
+      }
+      hidePinchHud();
+      if (targetZoom === null) return;
+      const committed = Math.max(
+        25,
+        Math.min(maxZoomRef.current, Math.round(targetZoom)),
+      );
+      if (committed === currentZoomRef.current) {
+        updateReadoutText(`${committed}%`);
+        return;
+      }
+      pendingZoomAnchorRef.current = anchor;
+      currentZoomRef.current = committed;
+      updateReadoutText(`${committed}%`);
+      markCanvasZooming();
+      setZoom((prev) => (prev === committed ? prev : committed));
+    };
+
+    const applyDesktopLiveZoomToDom = (nextZoom: number) => {
       const nextRatio = nextZoom / 100;
       const nextScale = designToCanvasScaleRef.current * nextRatio;
       const scaled = Math.abs(nextScale - 1) > 0.001;
@@ -798,89 +937,65 @@ export default function OS2ThemeEditor({
       const canvasEl = canvasRef.current;
       if (canvasEl) {
         canvasEl.style.transform = scaled ? `scale(${nextScale})` : "";
-        canvasEl.style.setProperty("--canvas-scale", String(nextScale));
-        if (scaled) {
-          canvasEl.dataset.canvasScaled = "true";
-        } else {
-          delete canvasEl.dataset.canvasScaled;
-        }
       }
 
       const frameEl = canvasFrameRef.current;
       if (frameEl) {
         frameEl.style.width = `${Math.round(visualBaseWidthRef.current * nextRatio)}px`;
         frameEl.style.height = `${Math.max(1, Math.round(contentHeightRef.current * nextScale))}px`;
-        if (isMobileViewportRef.current) {
-          frameEl.style.borderRadius = scaled
-            ? "0px"
-            : deviceRef.current === "mobile"
-              ? "16px"
-              : "8px";
-        }
       }
 
-      const maxL = el.scrollWidth - el.clientWidth;
-      if (maxL > 0) {
-        el.scrollLeft = Math.round(maxL * scrollXRatioRef.current);
-      }
-
-      const readoutNodes = zoomMenuRef.current?.querySelectorAll<HTMLElement>(
-        '[data-zoom-readout="true"]',
-      );
-      if (readoutNodes) {
-        const text = `${nextZoom}%`;
-        readoutNodes.forEach((node) => {
-          node.textContent = text;
-        });
-      }
+      updateReadoutText(`${nextZoom}%`);
     };
 
-    const flushZoomFrame = () => {
-      rafId = null;
-      if (pendingZoom === null) return;
-      const next = pendingZoom;
-      pendingZoom = null;
-      liveZoom = next;
+    const flushDesktopZoomFrame = () => {
+      desktopRafId = null;
+      if (pendingDesktopZoom === null) return;
+      const next = pendingDesktopZoom;
+      pendingDesktopZoom = null;
+      liveDesktopZoom = next;
       currentZoomRef.current = next;
-      applyLiveZoomToDom(next);
+      applyDesktopLiveZoomToDom(next);
     };
 
-    const scheduleLiveZoom = (rawZoom: number) => {
+    const scheduleDesktopLiveZoom = (rawZoom: number) => {
       const clamped = Math.max(
         25,
         Math.min(maxZoomRef.current, Math.round(rawZoom)),
       );
       if (
-        clamped === (pendingZoom ?? liveZoom ?? currentZoomRef.current)
+        clamped ===
+        (pendingDesktopZoom ?? liveDesktopZoom ?? currentZoomRef.current)
       ) {
         return;
       }
-      pendingZoom = clamped;
+      pendingDesktopZoom = clamped;
       setCanvasZoomingActive(true);
-      if (rafId === null) {
-        rafId = requestAnimationFrame(flushZoomFrame);
+      if (desktopRafId === null) {
+        desktopRafId = requestAnimationFrame(flushDesktopZoomFrame);
       }
     };
 
-    const commitLiveZoom = () => {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
+    const commitDesktopLiveZoom = (anchor: ZoomAnchorPoint | null) => {
+      if (desktopRafId !== null) {
+        cancelAnimationFrame(desktopRafId);
+        desktopRafId = null;
       }
-      if (pendingZoom !== null) {
-        liveZoom = pendingZoom;
-        pendingZoom = null;
+      if (pendingDesktopZoom !== null) {
+        liveDesktopZoom = pendingDesktopZoom;
+        pendingDesktopZoom = null;
       }
       if (wheelCommitTimer) {
         clearTimeout(wheelCommitTimer);
         wheelCommitTimer = null;
       }
       setCanvasZoomingActive(false);
-      if (liveZoom === null) return;
-      const committed = liveZoom;
-      liveZoom = null;
+      if (liveDesktopZoom === null) return;
+      const committed = liveDesktopZoom;
+      liveDesktopZoom = null;
+      pendingZoomAnchorRef.current = anchor;
       currentZoomRef.current = committed;
-      applyLiveZoomToDom(committed);
+      applyDesktopLiveZoomToDom(committed);
       setZoom((prev) => (prev === committed ? prev : committed));
     };
 
@@ -890,27 +1005,47 @@ export default function OS2ThemeEditor({
       return Math.hypot(dx, dy);
     };
 
+    const getTouchMidpoint = (touches: TouchList) => ({
+      x: (touches[0].clientX + touches[1].clientX) / 2,
+      y: (touches[0].clientY + touches[1].clientY) / 2,
+    });
+
+    const beginTouchPinch = (touches: TouchList) => {
+      isTouchPinching = true;
+      isGesturePinching = false;
+      pendingGestureZoom = null;
+      gestureAnchor = null;
+      pinchStartDist = Math.max(1, getTouchDistance(touches));
+      pinchStartZoom = currentZoomRef.current;
+      pendingTouchZoom = pinchStartZoom;
+      const mid = getTouchMidpoint(touches);
+      pinchAnchor = captureAnchorAtClientPoint(mid.x, mid.y);
+      showPinchHud(pinchStartZoom);
+    };
+
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length >= 2) {
-        isTouchPinching = true;
-        pinchStartDist = Math.max(1, getTouchDistance(e.touches));
-        pinchStartZoom = liveZoom ?? currentZoomRef.current;
-        setCanvasZoomingActive(true);
+        beginTouchPinch(e.touches);
       }
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length >= 2) {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         if (!isTouchPinching || pinchStartDist <= 0) {
-          isTouchPinching = true;
-          pinchStartDist = Math.max(1, getTouchDistance(e.touches));
-          pinchStartZoom = liveZoom ?? currentZoomRef.current;
-          setCanvasZoomingActive(true);
+          beginTouchPinch(e.touches);
           return;
         }
         const dist = getTouchDistance(e.touches);
-        scheduleLiveZoom(pinchStartZoom * (dist / pinchStartDist));
+        const mid = getTouchMidpoint(e.touches);
+        if (pinchAnchor) {
+          pinchAnchor = {
+            ...pinchAnchor,
+            focusX: mid.x,
+            focusY: mid.y,
+          };
+        }
+        scheduleTouchHudFrame(pinchStartZoom * (dist / pinchStartDist));
       }
     };
 
@@ -918,42 +1053,95 @@ export default function OS2ThemeEditor({
       if (isTouchPinching && e.touches.length < 2) {
         isTouchPinching = false;
         pinchStartDist = 0;
-        commitLiveZoom();
+        lastTouchPinchEndAt = performance.now();
+        const target = pendingTouchZoom;
+        const anchor = pinchAnchor;
+        pendingTouchZoom = null;
+        pinchAnchor = null;
+        commitDeferredZoom(target, anchor);
       }
     };
 
-    type SafariGestureEvent = Event & { scale?: number };
+    type SafariGestureEvent = Event & {
+      scale?: number;
+      clientX?: number;
+      clientY?: number;
+    };
+
+    const isInTouchCooldown = () =>
+      isTouchPinching ||
+      performance.now() - lastTouchPinchEndAt < GESTURE_COOLDOWN_MS;
 
     const handleGestureStart = (e: SafariGestureEvent) => {
-      e.preventDefault();
-      gestureStartZoom = liveZoom ?? currentZoomRef.current;
-      setCanvasZoomingActive(true);
+      if (e.cancelable) e.preventDefault();
+      if (isInTouchCooldown()) return;
+      isGesturePinching = true;
+      gestureStartZoom = liveDesktopZoom ?? currentZoomRef.current;
+      pendingGestureZoom = gestureStartZoom;
+      gestureAnchor =
+        typeof e.clientX === "number" && typeof e.clientY === "number"
+          ? captureAnchorAtClientPoint(e.clientX, e.clientY)
+          : captureViewportCenterAnchor();
+      if (isMobileViewportRef.current) {
+        showPinchHud(gestureStartZoom);
+      } else {
+        setCanvasZoomingActive(true);
+      }
     };
 
     const handleGestureChange = (e: SafariGestureEvent) => {
-      e.preventDefault();
-      if (isTouchPinching) return;
+      if (e.cancelable) e.preventDefault();
+      if (isInTouchCooldown() || !isGesturePinching) return;
       const scale = typeof e.scale === "number" && e.scale > 0 ? e.scale : 1;
-      scheduleLiveZoom(gestureStartZoom * scale);
+      if (isMobileViewportRef.current) {
+        const clamped = Math.max(
+          25,
+          Math.min(maxZoomRef.current, Math.round(gestureStartZoom * scale)),
+        );
+        pendingGestureZoom = clamped;
+        scheduleTouchHudFrame(clamped);
+      } else {
+        scheduleDesktopLiveZoom(gestureStartZoom * scale);
+      }
     };
 
     const handleGestureEnd = (e: SafariGestureEvent) => {
-      e.preventDefault();
-      if (!isTouchPinching) {
-        commitLiveZoom();
+      if (e.cancelable) e.preventDefault();
+      if (isInTouchCooldown() || !isGesturePinching) {
+        isGesturePinching = false;
+        pendingGestureZoom = null;
+        gestureAnchor = null;
+        return;
+      }
+      isGesturePinching = false;
+      const anchor = gestureAnchor;
+      gestureAnchor = null;
+      if (isMobileViewportRef.current) {
+        const target = pendingGestureZoom;
+        pendingGestureZoom = null;
+        commitDeferredZoom(target, anchor);
+      } else {
+        pendingGestureZoom = null;
+        commitDesktopLiveZoom(anchor);
       }
     };
 
     const handleWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
-      e.preventDefault();
-      const base = pendingZoom ?? liveZoom ?? currentZoomRef.current;
+      if (e.cancelable) e.preventDefault();
+      if (!wheelAnchor) {
+        wheelAnchor = captureAnchorAtClientPoint(e.clientX, e.clientY);
+      }
+      const base =
+        pendingDesktopZoom ?? liveDesktopZoom ?? currentZoomRef.current;
       const factor = Math.exp(-e.deltaY * 0.006);
-      scheduleLiveZoom(base * factor);
+      scheduleDesktopLiveZoom(base * factor);
       if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
       wheelCommitTimer = setTimeout(() => {
         wheelCommitTimer = null;
-        commitLiveZoom();
+        const anchor = wheelAnchor;
+        wheelAnchor = null;
+        commitDesktopLiveZoom(anchor);
       }, 120);
     };
 
@@ -977,26 +1165,57 @@ export default function OS2ThemeEditor({
       el.removeEventListener("gesturechange", handleGestureChange);
       el.removeEventListener("gestureend", handleGestureEnd);
       el.removeEventListener("wheel", handleWheel);
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (touchHudRafId !== null) cancelAnimationFrame(touchHudRafId);
+      if (desktopRafId !== null) cancelAnimationFrame(desktopRafId);
       if (wheelCommitTimer) clearTimeout(wheelCommitTimer);
+      hidePinchHud();
     };
-  }, [setCanvasZoomingActive]);
+  }, [
+    captureAnchorAtClientPoint,
+    captureViewportCenterAnchor,
+    markCanvasZooming,
+    setCanvasZoomingActive,
+  ]);
 
   const handleWorkspaceScroll = useCallback(() => {
     const el = workspaceRef.current;
     if (!el) return;
     const maxL = el.scrollWidth - el.clientWidth;
+    const maxT = el.scrollHeight - el.clientHeight;
     scrollXRatioRef.current = maxL > 2 ? el.scrollLeft / maxL : 0.5;
+    scrollYRatioRef.current = maxT > 2 ? el.scrollTop / maxT : 0;
   }, []);
 
   useLayoutEffect(() => {
     const el = workspaceRef.current;
     if (!el) return;
-    const maxL = el.scrollWidth - el.clientWidth;
+    const anchor = pendingZoomAnchorRef.current;
+    pendingZoomAnchorRef.current = null;
+    const canvasEl = canvasRef.current;
+    const maxL = Math.max(0, el.scrollWidth - el.clientWidth);
+    const maxT = Math.max(0, el.scrollHeight - el.clientHeight);
+
+    if (anchor && canvasEl) {
+      const next = computeAnchoredScrollPosition({
+        anchor,
+        nextScale: totalVisualScale,
+        canvasRect: canvasEl.getBoundingClientRect(),
+        currentScrollLeft: el.scrollLeft,
+        currentScrollTop: el.scrollTop,
+        maxScrollLeft: maxL,
+        maxScrollTop: maxT,
+      });
+      el.scrollLeft = next.scrollLeft;
+      el.scrollTop = next.scrollTop;
+      scrollXRatioRef.current = maxL > 2 ? next.scrollLeft / maxL : 0.5;
+      scrollYRatioRef.current = maxT > 2 ? next.scrollTop / maxT : 0;
+      return;
+    }
+
     if (maxL > 0) {
       el.scrollLeft = Math.round(maxL * scrollXRatioRef.current);
     }
-  }, [calculatedZoom, zoom, device, visualBaseWidth]);
+  }, [calculatedZoom, zoom, device, visualBaseWidth, totalVisualScale]);
 
   useEffect(() => {
     setCanvasVisualScale(totalVisualScale);
@@ -1005,6 +1224,9 @@ export default function OS2ThemeEditor({
   const handleDeviceChange = useCallback(
     (nextDevice: "desktop" | "mobile") => {
       if (nextDevice === device) return;
+      pendingZoomAnchorRef.current = null;
+      scrollXRatioRef.current = 0.5;
+      scrollYRatioRef.current = 0;
       snapOverlayRef.current?.clear();
       setActiveBreakpoint(nextDevice);
       setDeviceOverride(nextDevice);
@@ -1017,17 +1239,19 @@ export default function OS2ThemeEditor({
       [...ZOOM_PRESETS].reverse().find((p) => p < calculatedZoom) ??
       ZOOM_PRESETS[0];
     if (nearest === calculatedZoom) return;
+    pendingZoomAnchorRef.current = captureViewportCenterAnchor();
     markCanvasZooming();
     setZoom(nearest);
-  }, [calculatedZoom, markCanvasZooming]);
+  }, [calculatedZoom, captureViewportCenterAnchor, markCanvasZooming]);
 
   const handleZoomIn = useCallback(() => {
     const nearest =
       ZOOM_PRESETS.find((p) => p > calculatedZoom && p <= maxZoom) ?? maxZoom;
     if (nearest === calculatedZoom) return;
+    pendingZoomAnchorRef.current = captureViewportCenterAnchor();
     markCanvasZooming();
     setZoom(nearest);
-  }, [calculatedZoom, maxZoom, markCanvasZooming]);
+  }, [calculatedZoom, captureViewportCenterAnchor, maxZoom, markCanvasZooming]);
 
   const handleManualSave = useCallback(() => {
     if (isPublishedProLockedRef.current) {
@@ -1585,24 +1809,261 @@ export default function OS2ThemeEditor({
     [autosaveStatus, flushAutosave, previewHref, showToast],
   );
 
-  const resolveScopeForSection = (sectionId: string): OS2Scope => {
-    if (os2HeaderGroup.sections[sectionId]) return "header";
-    if (os2FooterGroup.sections[sectionId]) return "footer";
-    return "page";
-  };
-
-  const selectedTarget: OS2SelectionTarget | null = selectedOS2Block
-    ? {
+  const selectedTarget = useMemo<OS2SelectionTarget | null>(() => {
+    if (selectedOS2Block) {
+      return {
         scope: selectedOS2Block.scope,
         sectionId: selectedOS2Block.sectionId,
         blockId: selectedOS2Block.blockId,
-      }
-    : selectedSectionId
-      ? {
-          scope: selectedScope ?? resolveScopeForSection(selectedSectionId),
-          sectionId: selectedSectionId,
+      };
+    }
+    if (selectedSectionId) {
+      const resolvedScope: OS2Scope =
+        selectedScope ??
+        (os2HeaderGroup.sections[selectedSectionId]
+          ? "header"
+          : os2FooterGroup.sections[selectedSectionId]
+            ? "footer"
+            : "page");
+      return {
+        scope: resolvedScope,
+        sectionId: selectedSectionId,
+      };
+    }
+    return null;
+  }, [
+    selectedOS2Block,
+    selectedSectionId,
+    selectedScope,
+    os2HeaderGroup.sections,
+    os2FooterGroup.sections,
+  ]);
+
+  const editorActionsRef = useRef({
+    manifest,
+    os2HeaderGroup,
+    os2FooterGroup,
+    activePageTemplate,
+    setSelectedSectionId,
+    setSelectedBlockId,
+    setSelectedOS2Block,
+    setSelectedScope,
+    setIsEditingText,
+    setHoveredTargetState,
+    setHoveredSectionId,
+    moveOS2Section,
+    duplicateOS2Section,
+    toggleOS2SectionDisabled,
+    removeOS2Section,
+    setInsertTarget,
+    addOS2Section,
+    updateSectionProp,
+    moveOS2Block,
+    duplicateOS2Block,
+    removeOS2Block,
+    toggleOS2BlockDisabled,
+    updateOS2BlockSetting,
+    updateOS2BlockStyle,
+    handleNavigateInEditor,
+    updateNavItem,
+    requestOpenIconPicker,
+  });
+
+  useLayoutEffect(() => {
+    editorActionsRef.current = {
+      manifest,
+      os2HeaderGroup,
+      os2FooterGroup,
+      activePageTemplate,
+      setSelectedSectionId,
+      setSelectedBlockId,
+      setSelectedOS2Block,
+      setSelectedScope,
+      setIsEditingText,
+      setHoveredTargetState,
+      setHoveredSectionId,
+      moveOS2Section,
+      duplicateOS2Section,
+      toggleOS2SectionDisabled,
+      removeOS2Section,
+      setInsertTarget,
+      addOS2Section,
+      updateSectionProp,
+      moveOS2Block,
+      duplicateOS2Block,
+      removeOS2Block,
+      toggleOS2BlockDisabled,
+      updateOS2BlockSetting,
+      updateOS2BlockStyle,
+      handleNavigateInEditor,
+      updateNavItem,
+      requestOpenIconPicker,
+    };
+  }, [
+    manifest,
+    os2HeaderGroup,
+    os2FooterGroup,
+    activePageTemplate,
+    setSelectedSectionId,
+    setSelectedBlockId,
+    setSelectedOS2Block,
+    setSelectedScope,
+    setIsEditingText,
+    setHoveredSectionId,
+    moveOS2Section,
+    duplicateOS2Section,
+    toggleOS2SectionDisabled,
+    removeOS2Section,
+    addOS2Section,
+    updateSectionProp,
+    moveOS2Block,
+    duplicateOS2Block,
+    removeOS2Block,
+    toggleOS2BlockDisabled,
+    updateOS2BlockSetting,
+    updateOS2BlockStyle,
+    handleNavigateInEditor,
+    updateNavItem,
+    requestOpenIconPicker,
+  ]);
+
+  const editorContextValue = useMemo<OS2EditorContextValue>(
+    () => ({
+      isDesignMode: true,
+      previewDataMode,
+      activeSectionProps: sectionProps,
+      selectedSubSectionId: selectedSectionId,
+      onSelectSubSection: (subId) => {
+        editorActionsRef.current.setSelectedSectionId(subId);
+      },
+      canvasVisualScale: totalVisualScale,
+      renderCanvasText: EditableText,
+      renderCanvasButton: EditableButton,
+      renderCanvasIcon: EditableIcon,
+      selectedTarget,
+      hoveredTarget: hoveredTargetState,
+      onSelectTarget: (target) => {
+        const a = editorActionsRef.current;
+        if (!target) {
+          a.setSelectedSectionId(null);
+          a.setSelectedBlockId(null);
+          a.setSelectedOS2Block(null);
+          a.setSelectedScope(null);
+          a.setIsEditingText(false);
+          return;
         }
-      : null;
+        if (target.blockId) {
+          a.setSelectedOS2Block({
+            scope: target.scope,
+            sectionId: target.sectionId,
+            blockId: target.blockId,
+          });
+        } else {
+          a.setSelectedSectionId(target.sectionId);
+          a.setSelectedScope(target.scope);
+        }
+      },
+      onHoverTarget: (target) => {
+        const a = editorActionsRef.current;
+        a.setHoveredTargetState(target);
+        a.setHoveredSectionId(target && !target.blockId ? target.sectionId : null);
+      },
+      onMoveSection: (scope, sectionId, dir) => {
+        const a = editorActionsRef.current;
+        const container =
+          scope === "header"
+            ? a.os2HeaderGroup
+            : scope === "footer"
+              ? a.os2FooterGroup
+              : a.activePageTemplate;
+        const idx = container.order.indexOf(sectionId);
+        if (idx !== -1) {
+          a.moveOS2Section(scope, idx, idx + dir);
+        }
+      },
+      onReorderSection: (scope, fromIndex, toIndex) => {
+        editorActionsRef.current.moveOS2Section(scope, fromIndex, toIndex);
+      },
+      onDuplicateSection: (scope, sectionId) => {
+        const a = editorActionsRef.current;
+        a.duplicateOS2Section(scope, sectionId, a.manifest);
+      },
+      onToggleSectionDisabled: (scope, sectionId) => {
+        editorActionsRef.current.toggleOS2SectionDisabled(scope, sectionId);
+      },
+      onDeleteSection: (scope, sectionId) => {
+        editorActionsRef.current.removeOS2Section(scope, sectionId);
+      },
+      onOpenInsertModal: (scope, insertAfterIndex) => {
+        editorActionsRef.current.setInsertTarget({ scope, insertAfterIndex });
+      },
+      onDropNewSection: (scope, sectionType, insertAfterIndex) => {
+        const a = editorActionsRef.current;
+        const schema = a.manifest.os2Sections[sectionType];
+        if (schema) {
+          a.addOS2Section(scope, schema, insertAfterIndex);
+        }
+      },
+      onUpdateSectionSetting: (_scope, sectionId, key, value) => {
+        editorActionsRef.current.updateSectionProp(sectionId, key, value);
+      },
+      onReorderBlock: (scope, sectionId, fromIndex, toIndex) => {
+        editorActionsRef.current.moveOS2Block(
+          scope,
+          sectionId,
+          fromIndex,
+          toIndex,
+        );
+      },
+      onDuplicateBlock: (scope, sectionId, blockId) => {
+        editorActionsRef.current.duplicateOS2Block(scope, sectionId, blockId);
+      },
+      onDeleteBlock: (scope, sectionId, blockId) => {
+        editorActionsRef.current.removeOS2Block(scope, sectionId, blockId);
+      },
+      onToggleBlockDisabled: (scope, sectionId, blockId) => {
+        editorActionsRef.current.toggleOS2BlockDisabled(
+          scope,
+          sectionId,
+          blockId,
+        );
+      },
+      onUpdateBlockSetting: (scope, sectionId, blockId, key, value) => {
+        editorActionsRef.current.updateOS2BlockSetting(
+          scope,
+          sectionId,
+          blockId,
+          key,
+          value,
+        );
+      },
+      onUpdateBlockStyle: (scope, sectionId, blockId, patch) => {
+        editorActionsRef.current.updateOS2BlockStyle(
+          scope,
+          sectionId,
+          blockId,
+          patch,
+        );
+      },
+      onNavigateInEditor: (href) => {
+        editorActionsRef.current.handleNavigateInEditor(href);
+      },
+      onUpdateNavItem: (idx, patch) => {
+        editorActionsRef.current.updateNavItem(idx, patch);
+      },
+      onRequestOpenIconPicker: (targetKey) => {
+        editorActionsRef.current.requestOpenIconPicker(targetKey);
+      },
+    }),
+    [
+      previewDataMode,
+      sectionProps,
+      selectedSectionId,
+      totalVisualScale,
+      selectedTarget,
+      hoveredTargetState,
+    ],
+  );
 
   const renderToolBody = (tool: BuilderToolId, isMobile: boolean) => (
     <OS2ToolBody
@@ -1709,6 +2170,11 @@ export default function OS2ThemeEditor({
           setIsOverflowMenuOpen(false);
         }}
         onSelectZoom={(nextZoom) => {
+          pendingZoomAnchorRef.current =
+            nextZoom === "fit" ? null : captureViewportCenterAnchor();
+          if (nextZoom === "fit") {
+            scrollXRatioRef.current = 0.5;
+          }
           markCanvasZooming();
           setZoom(
             nextZoom === "fit" ? "fit" : Math.min(maxZoom, nextZoom),
@@ -1766,14 +2232,16 @@ export default function OS2ThemeEditor({
 
       {/* ── MAIN WORKBENCH ── */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        {/* Desktop Canva-Inspired Slim Icon Rail + Collapsible Tool Drawer */}
-        <OS2DesktopLeftRail
-          activeTool={activeTool}
-          themeLabel={themeName || manifest.name}
-          onToggleTool={handleToggleDesktopTool}
-          onCollapseDrawer={() => setActiveTool(null)}
-          renderToolBody={renderToolBody}
-        />
+        {/* Desktop Canva-Inspired Slim Icon Rail + Collapsible Tool Drawer (lg+ only) */}
+        {mounted && isDesktopPanelViewport && (
+          <OS2DesktopLeftRail
+            activeTool={activeTool}
+            themeLabel={themeName || manifest.name}
+            onToggleTool={handleToggleDesktopTool}
+            onCollapseDrawer={() => setActiveTool(null)}
+            renderToolBody={renderToolBody}
+          />
+        )}
 
         {/* Center Dot-Grid Precision Canvas */}
         <div className="flex-1 min-w-0 min-h-0 relative z-0 flex flex-col">
@@ -1781,8 +2249,21 @@ export default function OS2ThemeEditor({
             <FloatingQuickBar onOpenInspector={openInspector} />
           </div>
 
+          {/* Lightweight imperative pinch-zoom readout pill (zero React re-renders) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[62] flex items-center justify-center"
+          >
+            <div
+              ref={pinchHudRef}
+              style={{ opacity: 0 }}
+              className="rounded-full bg-[var(--dash-ink)]/90 text-white border border-white/15 px-3.5 py-1.5 text-[13px] font-semibold tracking-[-0.01em] tabular-nums shadow-md transition-opacity duration-150"
+            />
+          </div>
+
           <main
             ref={workspaceRef}
+            data-builder-workspace="true"
             onScroll={handleWorkspaceScroll}
             onClick={() => {
               setSelectedBlockId(null);
@@ -1805,7 +2286,9 @@ export default function OS2ThemeEditor({
                   ? device === "mobile"
                     ? "px-1.5 py-4 sm:px-7 sm:py-10"
                     : "px-3 py-5 sm:px-7 sm:py-10"
-                  : "px-6 py-8 sm:px-20 sm:py-16"
+                  : isMobileViewport
+                    ? "px-3 py-5 sm:px-7 sm:py-10"
+                    : "px-6 py-8 sm:px-20 sm:py-16"
               }`}
             >
               <div
@@ -1824,7 +2307,6 @@ export default function OS2ThemeEditor({
                 <div
                   id="builder-canvas"
                   ref={canvasRef}
-                  data-canvas-scaled={isCanvasScaled ? "true" : undefined}
                   onClickCapture={(e) => {
                     const target = e.target as HTMLElement | null;
                     if (!target || target.closest('[data-builder-ui="true"]')) {
@@ -1879,7 +2361,6 @@ export default function OS2ThemeEditor({
                       ...(isCanvasScaled
                         ? { transform: `scale(${totalVisualScale})` }
                         : {}),
-                      "--canvas-scale": String(totalVisualScale),
                       "--preview-banner-height": "0px",
                       fontFamily: resolvedTokens.bodyFont,
                     } as React.CSSProperties
@@ -1913,150 +2394,7 @@ export default function OS2ThemeEditor({
                         footerGroup={os2FooterGroup}
                         routeEntity={routeEntity}
                         isPreview={true}
-                        editorContext={{
-                          isDesignMode: true,
-                          previewDataMode,
-                          activeSectionProps: sectionProps,
-                          selectedSubSectionId: selectedSectionId,
-                          onSelectSubSection: (subId) => {
-                            setSelectedSectionId(subId);
-                          },
-                          canvasVisualScale: totalVisualScale,
-                          renderCanvasText: EditableText,
-                          renderCanvasButton: EditableButton,
-                          renderCanvasIcon: EditableIcon,
-                          selectedTarget,
-                          hoveredTarget: hoveredTargetState,
-                          onSelectTarget: (target) => {
-                            if (!target) {
-                              setSelectedSectionId(null);
-                              setSelectedBlockId(null);
-                              setSelectedOS2Block(null);
-                              setSelectedScope(null);
-                              setIsEditingText(false);
-                              return;
-                            }
-                            if (target.blockId) {
-                              setSelectedOS2Block({
-                                scope: target.scope,
-                                sectionId: target.sectionId,
-                                blockId: target.blockId,
-                              });
-                            } else {
-                              setSelectedSectionId(target.sectionId);
-                              setSelectedScope(target.scope);
-                            }
-                          },
-                          onHoverTarget: (target) => {
-                            setHoveredTargetState(target);
-                            setHoveredSectionId(
-                              target && !target.blockId
-                                ? target.sectionId
-                                : null,
-                            );
-                          },
-                          onMoveSection: (scope, sectionId, dir) => {
-                            const container =
-                              scope === "header"
-                                ? os2HeaderGroup
-                                : scope === "footer"
-                                  ? os2FooterGroup
-                                  : activePageTemplate;
-                            const idx = container.order.indexOf(sectionId);
-                            if (idx !== -1) {
-                              moveOS2Section(scope, idx, idx + dir);
-                            }
-                          },
-                          onReorderSection: (scope, fromIndex, toIndex) => {
-                            moveOS2Section(scope, fromIndex, toIndex);
-                          },
-                          onDuplicateSection: (scope, sectionId) => {
-                            duplicateOS2Section(scope, sectionId, manifest);
-                          },
-                          onToggleSectionDisabled: (scope, sectionId) => {
-                            toggleOS2SectionDisabled(scope, sectionId);
-                          },
-                          onDeleteSection: (scope, sectionId) => {
-                            removeOS2Section(scope, sectionId);
-                          },
-                          onOpenInsertModal: (scope, insertAfterIndex) => {
-                            setInsertTarget({ scope, insertAfterIndex });
-                          },
-                          onDropNewSection: (
-                            scope,
-                            sectionType,
-                            insertAfterIndex,
-                          ) => {
-                            const schema = manifest.os2Sections[sectionType];
-                            if (schema) {
-                              addOS2Section(scope, schema, insertAfterIndex);
-                            }
-                          },
-                          onUpdateSectionSetting: (
-                            _scope,
-                            sectionId,
-                            key,
-                            value,
-                          ) => {
-                            updateSectionProp(sectionId, key, value);
-                          },
-                          onReorderBlock: (
-                            scope,
-                            sectionId,
-                            fromIndex,
-                            toIndex,
-                          ) => {
-                            moveOS2Block(scope, sectionId, fromIndex, toIndex);
-                          },
-                          onDuplicateBlock: (scope, sectionId, blockId) => {
-                            duplicateOS2Block(scope, sectionId, blockId);
-                          },
-                          onDeleteBlock: (scope, sectionId, blockId) => {
-                            removeOS2Block(scope, sectionId, blockId);
-                          },
-                          onToggleBlockDisabled: (
-                            scope,
-                            sectionId,
-                            blockId,
-                          ) => {
-                            toggleOS2BlockDisabled(scope, sectionId, blockId);
-                          },
-                          onUpdateBlockSetting: (
-                            scope,
-                            sectionId,
-                            blockId,
-                            key,
-                            value,
-                          ) => {
-                            updateOS2BlockSetting(
-                              scope,
-                              sectionId,
-                              blockId,
-                              key,
-                              value,
-                            );
-                          },
-                          onUpdateBlockStyle: (
-                            scope,
-                            sectionId,
-                            blockId,
-                            patch,
-                          ) => {
-                            updateOS2BlockStyle(
-                              scope,
-                              sectionId,
-                              blockId,
-                              patch,
-                            );
-                          },
-                          onNavigateInEditor: handleNavigateInEditor,
-                          onUpdateNavItem: (idx, patch) => {
-                            updateNavItem(idx, patch);
-                          },
-                          onRequestOpenIconPicker: (targetKey) => {
-                            requestOpenIconPicker(targetKey);
-                          },
-                        }}
+                        editorContext={editorContextValue}
                       />
                     </StorefrontRoutingProvider>
                   )}
@@ -2066,40 +2404,42 @@ export default function OS2ThemeEditor({
           </main>
         </div>
 
-        {/* Right Collapsible Property Inspector (Desktop) */}
-        <aside
-          aria-hidden={!isInspectorOpen}
-          className={`hidden lg:flex shrink-0 bg-[var(--dash-surface)] flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
-            isInspectorOpen
-              ? "w-[300px] border-l border-[var(--dash-border-strong)]"
-              : "w-0 border-l-0 pointer-events-none"
-          }`}
-        >
-          <div className="w-[300px] h-full flex flex-col min-h-0">
-            <div className="h-10 px-3 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--dash-surface)]">
-              <span className="text-[12px] font-semibold text-[var(--dash-ink)] truncate">
-                {inspectorHeaderTitle}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsInspectorOpen(false)}
-                aria-label="Collapse inspector panel"
-                title="Collapse inspector panel"
-                className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
-              >
-                <ChevronRightIcon className="w-3.5 h-3.5" />
-              </button>
+        {/* Right Collapsible Property Inspector (Desktop lg+ only) */}
+        {mounted && isDesktopPanelViewport && (
+          <aside
+            aria-hidden={!isInspectorOpen}
+            className={`hidden lg:flex shrink-0 bg-[var(--dash-surface)] flex-col min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
+              isInspectorOpen
+                ? "w-[300px] border-l border-[var(--dash-border-strong)]"
+                : "w-0 border-l-0 pointer-events-none"
+            }`}
+          >
+            <div className="w-[300px] h-full flex flex-col min-h-0">
+              <div className="h-10 px-3 border-b border-[var(--dash-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--dash-surface)]">
+                <span className="text-[12px] font-semibold text-[var(--dash-ink)] truncate">
+                  {inspectorHeaderTitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsInspectorOpen(false)}
+                  aria-label="Collapse inspector panel"
+                  title="Collapse inspector panel"
+                  className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150"
+                >
+                  <ChevronRightIcon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto">
+                <InspectorPanel
+                  activePage={activePageKey}
+                  catalog={catalog}
+                  customPageRoutes={customPageRoutes}
+                  onCollapse={() => setIsInspectorOpen(false)}
+                />
+              </div>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              <InspectorPanel
-                activePage={activePageKey}
-                catalog={catalog}
-                customPageRoutes={customPageRoutes}
-                onCollapse={() => setIsInspectorOpen(false)}
-              />
-            </div>
-          </div>
-        </aside>
+          </aside>
+        )}
 
         {/* Solid Mobile Slide-Up Bottom Sheet / Tablet Side Drawer */}
         <OS2MobileToolSheet

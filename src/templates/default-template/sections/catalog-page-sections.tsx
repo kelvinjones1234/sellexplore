@@ -301,9 +301,13 @@ export function CategoriesPageSection({
         </div>
       </div>
 
-      {/* Sticky Filter Bar */}
+      {/* Sticky Filter Bar (relative in design mode to avoid sticky compositing inside transformed canvas) */}
       {showSearchBar && (
-        <div className="sticky top-0 z-30 border-b border-[var(--brand-border,var(--color-border-default,#e5e7eb))] bg-[var(--brand-bg,#ffffff)] shadow-sm">
+        <div
+          className={`${
+            isDesignMode ? "relative" : "sticky top-0"
+          } z-30 border-b border-[var(--brand-border,var(--color-border-default,#e5e7eb))] bg-[var(--brand-bg,#ffffff)] shadow-sm`}
+        >
           <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-3.5 flex flex-col gap-3 @md:flex-row @md:items-center @md:gap-5">
             <div className="relative flex-1 min-w-0">
               <FloatingLabelInput

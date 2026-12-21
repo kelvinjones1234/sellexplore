@@ -12,6 +12,7 @@ import { LinkIcon } from "@/src/components/icons";
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useEffect,
@@ -106,13 +107,31 @@ export default function EditableButton({
   const activeTextColor = useBuilderStore((state) => state.textColor?.[id]);
   const activeFormats = useBuilderStore((state) => state.textFormats?.[id]);
 
+  const styleFontWeight = style?.fontWeight;
+  const styleFontStyle = style?.fontStyle;
+  const styleTextDecoration = style?.textDecoration;
+  const styleColor = style?.color;
+  const styleFontFamily = style?.fontFamily;
+  const styleBackgroundColor = style?.backgroundColor;
+  const styleBorderColor = style?.borderColor;
+  const styleBorderWidth = style?.borderWidth;
+  const styleBorderRadius = style?.borderRadius;
+
   // The formats actually applied to the rendered button: the persisted array
   // when it exists, otherwise the caller's default style (buttons are
   // default-bold via `style`). Published to the toolbar so B/I/U reflect what
   // is really on the canvas.
-  const effectiveFormats: string[] = Array.isArray(activeFormats)
-    ? activeFormats
-    : deriveStyleFormats(style);
+  const effectiveFormats = useMemo<string[]>(
+    () =>
+      Array.isArray(activeFormats)
+        ? activeFormats
+        : deriveStyleFormats({
+            fontWeight: styleFontWeight,
+            fontStyle: styleFontStyle,
+            textDecoration: styleTextDecoration,
+          }),
+    [activeFormats, styleFontWeight, styleFontStyle, styleTextDecoration],
+  );
 
   const activeLetterSpacing = useBuilderStore((state) => {
     const pb = state.letterSpacing?.[id];
@@ -188,9 +207,9 @@ export default function EditableButton({
     }
 
     const literalStyleBg =
-      typeof style?.backgroundColor === "string" &&
-      !style.backgroundColor.includes("var(")
-        ? style.backgroundColor
+      typeof styleBackgroundColor === "string" &&
+      !styleBackgroundColor.includes("var(")
+        ? styleBackgroundColor
         : undefined;
 
     setNodeRuntimeMetrics(id, {
@@ -212,25 +231,25 @@ export default function EditableButton({
       lineHeight: 1.2,
       letterSpacing: activeLetterSpacing != null ? Number(activeLetterSpacing) : 0,
       color: cssColorToHex(
-        activeTextColor || cs?.color || (style?.color as string),
+        activeTextColor || cs?.color || (styleColor as string),
         "#FFFFFF",
       ),
-      fontFamily: activeFontFamily || (style?.fontFamily as string) || "Inter, sans-serif",
+      fontFamily: activeFontFamily || (styleFontFamily as string) || "Inter, sans-serif",
       backgroundColor:
         activeBgColor ||
         literalStyleBg ||
         (cs ? cssColorToHex(cs.backgroundColor, "#BC5633") : "#BC5633"),
-      borderColor: activeBorderColor || (style?.borderColor as string),
+      borderColor: activeBorderColor || (styleBorderColor as string),
       borderWidth:
         activeBorderWidth ||
         normalizeComputedBorderWidth(
-          (style?.borderWidth as string) || cs?.borderTopWidth,
+          (styleBorderWidth as string) || cs?.borderTopWidth,
           "0px",
         ),
       borderRadius:
         activeRadius ||
         normalizeComputedRadius(
-          (style?.borderRadius as string) || cs?.borderTopLeftRadius,
+          (styleBorderRadius as string) || cs?.borderTopLeftRadius,
           "9999px",
         ),
       rect,
@@ -255,7 +274,12 @@ export default function EditableButton({
     effectiveIconColor,
     effectiveIconPos,
     effectiveIconRotation,
-    style,
+    styleColor,
+    styleFontFamily,
+    styleBackgroundColor,
+    styleBorderColor,
+    styleBorderWidth,
+    styleBorderRadius,
     textValue,
     activeBreakpoint,
   ]);

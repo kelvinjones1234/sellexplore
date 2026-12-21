@@ -18,6 +18,10 @@ import type {
   SnapGuide,
   SpacingGuide,
 } from "@/src/builder/utils/snapping";
+import {
+  computeVisibleCanvasSlice,
+  type DomRectLike,
+} from "@/src/builder/utils/canvas-coordinates";
 
 export interface SnapGuidePayload {
   guides: readonly SnapGuide[];
@@ -36,7 +40,6 @@ export interface SnapLinesOverlayProps {
 
 const ACCENT_COLOR = "#BC5633";
 const BADGE_TEXT_COLOR = "#FFFFFF";
-const MAX_CANVAS_BACKING_DIM = 16000;
 const BADGE_FONT = '500 11px Inter, system-ui, -apple-system, sans-serif';
 
 // Imperative bridge so drag/resize hot paths draw guides via ref + rAF
@@ -131,10 +134,11 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
       payloadRef.current = null;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (canvas.width !== 0 || canvas.height !== 0) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      canvas.style.display = "none";
     }, []);
 
     const drawGuides = useCallback(() => {
@@ -142,8 +146,6 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
       const canvas = canvasRef.current;
       const host = containerRef.current;
       if (!canvas || !host) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
 
       const payload = payloadRef.current;
       if (
@@ -153,8 +155,11 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
           (!payload.spacingGuides || payload.spacingGuides.length === 0) &&
           (!payload.sizeGuides || payload.sizeGuides.length === 0))
       ) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (canvas.width !== 0 || canvas.height !== 0) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+        canvas.style.display = "none";
         return;
       }
 
@@ -162,27 +167,73 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
       const logicalH = host.offsetHeight;
       if (logicalW <= 0 || logicalH <= 0) return;
 
-      const scale = Math.max(0.25, Math.min(4, scaleRef.current || 1));
-      const rawDpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-      const cssW = logicalW * scale;
-      const cssH = logicalH * scale;
-      const dpr = Math.min(
-        rawDpr,
-        MAX_CANVAS_BACKING_DIM / Math.max(1, cssW, cssH),
+      const scale = Math.max(0.05, Math.min(4, scaleRef.current || 1));
+      const rawDpr =
+        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+      const hostRect = host.getBoundingClientRect();
+      const workspaceEl = host.closest<HTMLElement>(
+        '[data-builder-workspace="true"]',
       );
+      const viewportRect: DomRectLike = workspaceEl
+        ? workspaceEl.getBoundingClientRect()
+        : {
+            left: 0,
+            top: 0,
+            width: typeof window !== "undefined" ? window.innerWidth : logicalW,
+            height:
+              typeof window !== "undefined" ? window.innerHeight : logicalH,
+          };
 
-      const targetBackingW = Math.max(1, Math.round(cssW * dpr));
-      const targetBackingH = Math.max(1, Math.round(cssH * dpr));
-      if (canvas.width !== targetBackingW || canvas.height !== targetBackingH) {
-        canvas.width = targetBackingW;
-        canvas.height = targetBackingH;
+      const slice = computeVisibleCanvasSlice({
+        logicalWidth: logicalW,
+        logicalHeight: logicalH,
+        hostRect,
+        viewportRect,
+        scale,
+        rawDpr,
+      });
+
+      if (!slice) {
+        if (canvas.width !== 0 || canvas.height !== 0) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+        canvas.style.display = "none";
+        return;
       }
+
+      canvas.style.display = "block";
+      canvas.style.left = `${slice.left}px`;
+      canvas.style.top = `${slice.top}px`;
+      canvas.style.width = `${slice.width}px`;
+      canvas.style.height = `${slice.height}px`;
+
+      if (
+        canvas.width !== slice.backingWidth ||
+        canvas.height !== slice.backingHeight
+      ) {
+        canvas.width = slice.backingWidth;
+        canvas.height = slice.backingHeight;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const cssW = slice.width * scale;
+      const cssH = slice.height * scale;
+      const dpr = slice.dpr;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssW, cssH);
 
-      const snapLine = (logicalCoord: number) =>
-        (Math.round(logicalCoord * scale * dpr) + 0.5) / dpr;
+      const snapX = (logicalCoord: number) =>
+        (Math.round((logicalCoord - slice.left) * scale * dpr) + 0.5) / dpr;
+      const snapY = (logicalCoord: number) =>
+        (Math.round((logicalCoord - slice.top) * scale * dpr) + 0.5) / dpr;
+      const spanX = (logicalCoord: number) =>
+        Math.round((logicalCoord - slice.left) * scale * dpr) / dpr;
+      const spanY = (logicalCoord: number) =>
+        Math.round((logicalCoord - slice.top) * scale * dpr) / dpr;
 
       // 1. Crisp 1px alignment guides
       ctx.strokeStyle = ACCENT_COLOR;
@@ -192,28 +243,28 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
         ctx.setLineDash(g.source === "grid" ? [4, 3] : []);
         ctx.beginPath();
         if (g.axis === "x") {
-          const x = snapLine(g.position);
-          const y1 = Math.max(0, Math.round(g.start * scale * dpr) / dpr);
-          const y2 = Math.min(cssH, Math.round(g.end * scale * dpr) / dpr);
+          const x = snapX(g.position);
+          const y1 = Math.max(0, spanY(g.start));
+          const y2 = Math.min(cssH, spanY(g.end));
           ctx.moveTo(x, y1);
           ctx.lineTo(x, y2);
           if (g.source === "element") {
-            ctx.moveTo(x - 3, snapLine(g.start));
-            ctx.lineTo(x + 3, snapLine(g.start));
-            ctx.moveTo(x - 3, snapLine(g.end));
-            ctx.lineTo(x + 3, snapLine(g.end));
+            ctx.moveTo(x - 3, snapY(g.start));
+            ctx.lineTo(x + 3, snapY(g.start));
+            ctx.moveTo(x - 3, snapY(g.end));
+            ctx.lineTo(x + 3, snapY(g.end));
           }
         } else {
-          const y = snapLine(g.position);
-          const x1 = Math.max(0, Math.round(g.start * scale * dpr) / dpr);
-          const x2 = Math.min(cssW, Math.round(g.end * scale * dpr) / dpr);
+          const y = snapY(g.position);
+          const x1 = Math.max(0, spanX(g.start));
+          const x2 = Math.min(cssW, spanX(g.end));
           ctx.moveTo(x1, y);
           ctx.lineTo(x2, y);
           if (g.source === "element") {
-            ctx.moveTo(snapLine(g.start), y - 3);
-            ctx.lineTo(snapLine(g.start), y + 3);
-            ctx.moveTo(snapLine(g.end), y - 3);
-            ctx.lineTo(snapLine(g.end), y + 3);
+            ctx.moveTo(snapX(g.start), y - 3);
+            ctx.lineTo(snapX(g.start), y + 3);
+            ctx.moveTo(snapX(g.end), y - 3);
+            ctx.lineTo(snapX(g.end), y + 3);
           }
         }
         ctx.stroke();
@@ -228,9 +279,9 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (sg.axis === "x") {
-          const y = snapLine(sg.crossPosition);
-          const x1 = snapLine(sg.startX);
-          const x2 = snapLine(sg.endX);
+          const y = snapY(sg.crossPosition);
+          const x1 = snapX(sg.startX);
+          const x2 = snapX(sg.endX);
           ctx.moveTo(x1, y);
           ctx.lineTo(x2, y);
           ctx.moveTo(x1, y - 4);
@@ -240,9 +291,9 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
           ctx.stroke();
           drawSolidBadge(ctx, `${sg.distance}px`, (x1 + x2) / 2, y, cssW, cssH);
         } else {
-          const x = snapLine(sg.crossPosition);
-          const y1 = snapLine(sg.startY);
-          const y2 = snapLine(sg.endY);
+          const x = snapX(sg.crossPosition);
+          const y1 = snapY(sg.startY);
+          const y2 = snapY(sg.endY);
           ctx.moveTo(x, y1);
           ctx.lineTo(x, y2);
           ctx.moveTo(x - 4, y1);
@@ -265,9 +316,9 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
           const r = rects[rIdx];
           ctx.beginPath();
           if (sg.axis === "x") {
-            const y = snapLine(r.y + r.height + 8 / scale);
-            const x1 = snapLine(r.x);
-            const x2 = snapLine(r.x + r.width);
+            const y = snapY(r.y + r.height + 8 / scale);
+            const x1 = snapX(r.x);
+            const x2 = snapX(r.x + r.width);
             ctx.moveTo(x1, y);
             ctx.lineTo(x2, y);
             ctx.moveTo(x1, y - 3);
@@ -286,9 +337,9 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
               );
             }
           } else {
-            const x = snapLine(r.x + r.width + 8 / scale);
-            const y1 = snapLine(r.y);
-            const y2 = snapLine(r.y + r.height);
+            const x = snapX(r.x + r.width + 8 / scale);
+            const y1 = snapY(r.y);
+            const y2 = snapY(r.y + r.height);
             ctx.moveTo(x, y1);
             ctx.lineTo(x, y2);
             ctx.moveTo(x - 3, y1);
@@ -375,11 +426,14 @@ const SnapLinesOverlay = forwardRef<SnapOverlayHandle, SnapLinesOverlayProps>(
           </div>
         )}
 
-        {/* Imperative DPR-Aligned Crisp Guide & Spacing Overlay */}
+        {/* Imperative DPR-Aligned Crisp Guide & Spacing Overlay (viewport-sliced, 0x0 when idle) */}
         <canvas
           ref={canvasRef}
+          width={0}
+          height={0}
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full block pointer-events-none tabular-nums"
+          style={{ display: "none" }}
+          className="absolute block pointer-events-none tabular-nums"
         />
       </div>
     );

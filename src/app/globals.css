@@ -549,17 +549,19 @@ html:has(.admin-dash) {
   animation-play-state: paused !important;
 }
 
-/* iOS/iPadOS WebKit: nesting backdrop-filter: blur() inside a CSS-transformed
-   #builder-canvas causes quadratic GPU IOSurface memory growth on zoom and
-   triggers WebContent process termination ("A problem repeatedly occurred").
-   Keep the frosted translucent tint while disabling the Metal backdrop blur
-   pass inside the builder canvas on iOS/iPadOS only (live storefronts are
-   unaffected). */
+/* iOS/iPadOS WebKit: nesting backdrop-filter: blur() or filter: drop-shadow()
+   inside a CSS-transformed #builder-canvas causes heavy Metal offscreen buffer
+   allocations on zoom and can trigger WebContent process termination ("A
+   problem repeatedly occurred"). Keep translucent tints while disabling Metal
+   backdrop/filter passes inside #builder-canvas on iOS/iPadOS only (live
+   storefronts are completely unaffected). */
 @supports (-webkit-touch-callout: none) {
   #builder-canvas [data-overlay-layer="true"],
   #builder-canvas * {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    filter: none !important;
+    -webkit-filter: none !important;
   }
 }
 

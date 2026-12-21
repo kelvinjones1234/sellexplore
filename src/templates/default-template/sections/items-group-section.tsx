@@ -191,6 +191,7 @@ function BentoCard({
                 key={`${img}-${idx}`}
                 src={img}
                 alt={`${item.title} - ${idx + 1}`}
+                loading={isDesignMode ? "lazy" : undefined}
                 decoding="async"
                 className={imgClass}
                 style={inlineStyle}

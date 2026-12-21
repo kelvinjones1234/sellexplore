@@ -252,7 +252,7 @@ export function HeaderNavbarSection({
 
   return (
     <header
-      className={`${sticky ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]`}
+      className={`${sticky && !isDesignMode ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]`}
       style={{
         backgroundColor,
         color: textColor,

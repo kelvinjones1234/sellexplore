@@ -160,7 +160,7 @@ function computeSectionResetKey(
   }
 }
 
-export function OS2ThemeRenderer({
+function OS2ThemeRendererInner({
   bundle,
   manifest,
   templateId,
@@ -384,3 +384,5 @@ export function OS2ThemeRenderer({
     </OS2EditorProvider>
   );
 }
+
+export const OS2ThemeRenderer = React.memo(OS2ThemeRendererInner);

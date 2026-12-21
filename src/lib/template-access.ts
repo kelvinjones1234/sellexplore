@@ -1,20 +1,40 @@
 // src/lib/template-access.ts
+import type { Prisma } from "@prisma/client";
 import { getCachedPlatformTemplates } from "@/src/lib/cache/queries";
 import { prisma } from "@/src/lib/prisma";
-import {
-  computeSubscriptionStatus,
-  type StorePlanStatusValue,
-  type StorePlanValue,
-} from "@/src/lib/admin/subscriptions-shared";
+import type { StorePlanValue } from "@/src/lib/admin/subscriptions-shared";
 import {
   getTemplateManifest,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
+import {
+  checkDraftThemeCreationAllowed,
+  evaluateStoreDraftQuota,
+  hasActiveProTemplatePlan,
+  type DraftThemeAccessDenialCode,
+  type DraftThemeCreationCheckResult,
+  type StoreDraftQuota,
+} from "@/src/lib/template-access-shared";
+
+export {
+  DRAFT_THEME_LIMITS_BY_PLAN,
+  checkDraftThemeCreationAllowed,
+  evaluateStoreDraftQuota,
+  formatDraftThemeUsageLabel,
+  getDraftThemeLimitForPlan,
+  hasActiveProTemplatePlan,
+  resolveEffectiveStorePlan,
+  type DraftThemeAccessDenialCode,
+  type DraftThemeCreationCheckResult,
+  type StoreDraftQuota,
+  type StoreSubscriptionSnapshot,
+} from "@/src/lib/template-access-shared";
 
 export type TemplateAccessDenialCode =
   | "TEMPLATE_NOT_REGISTERED"
   | "TEMPLATE_INACTIVE"
-  | "PRO_PLAN_REQUIRED";
+  | "PRO_PLAN_REQUIRED"
+  | DraftThemeAccessDenialCode;
 
 export interface TemplateAccessResult {
   allowed: boolean;
@@ -59,8 +79,9 @@ async function resolveCatalogTemplateMeta(templateSlug: string): Promise<{
 }
 
 /**
- * Shopify Theme Store model: any store may install, customize, save, and
- * preview an active registered theme in Draft (including Pro themes).
+ * Verifies template catalog availability (registered & active) for editing,
+ * previewing, or installing a theme. Draft-slot limits are enforced separately
+ * via `canStoreCreateDraftTheme` only on workflows that create new drafts.
  */
 export async function canStoreInstallOrEditTemplate(
   _storeId: string,
@@ -116,31 +137,146 @@ export async function canStorePublishTemplate(
   return { allowed: true, isPro: baseAccess.isPro };
 }
 
+export interface DraftThemeStoreLookupClient {
+  store: {
+    findUnique(args: {
+      where: { id: string };
+      select: { plan: true; planStatus: true; planExpiresAt: true };
+    }): Promise<{
+      plan: StorePlanValue;
+      planStatus: string | null;
+      planExpiresAt: Date | null;
+    } | null>;
+  };
+  storeTheme: {
+    count(args: { where: { storeId: string; status: "DRAFT" } }): Promise<number>;
+  };
+}
+
 /**
- * Pure check determining whether a store subscription entitles it to Pro
- * templates. Only active, expiring-soon, or manually-overridden GROW/PRO
- * subscriptions qualify (expired, canceled, past-due, and FREE do not).
+ * Reads the store's active subscription snapshot and current `DRAFT` theme
+ * count, returning the resolved draft theme quota. Fails closed to FREE (0
+ * drafts) if the store record does not exist.
  */
-export function hasActiveProTemplatePlan(store: {
-  plan: StorePlanValue;
-  planStatus?: string | null;
-  planExpiresAt?: Date | string | null;
-}): boolean {
-  if (store.plan !== "GROW" && store.plan !== "PRO") {
-    return false;
+export async function getStoreDraftThemeQuota(
+  storeId: string,
+  client: DraftThemeStoreLookupClient = prisma,
+): Promise<StoreDraftQuota> {
+  const [store, draftCount] = await Promise.all([
+    client.store.findUnique({
+      where: { id: storeId },
+      select: {
+        plan: true,
+        planStatus: true,
+        planExpiresAt: true,
+      },
+    }),
+    client.storeTheme.count({
+      where: { storeId, status: "DRAFT" },
+    }),
+  ]);
+
+  if (!store) {
+    return evaluateStoreDraftQuota(
+      { plan: "FREE", planStatus: "ACTIVE", planExpiresAt: null },
+      draftCount,
+    );
   }
 
-  const status = computeSubscriptionStatus({
-    plan: store.plan,
-    planStatus: (store.planStatus as StorePlanStatusValue) || "ACTIVE",
-    planExpiresAt: store.planExpiresAt ?? null,
-  });
-
-  return (
-    status === "active" ||
-    status === "expiring_soon" ||
-    status === "manual_override"
+  return evaluateStoreDraftQuota(
+    {
+      plan: store.plan as StorePlanValue,
+      planStatus: store.planStatus,
+      planExpiresAt: store.planExpiresAt,
+    },
+    draftCount,
   );
+}
+
+/**
+ * Verifies whether `storeId` may create another `DRAFT` StoreTheme under its
+ * active subscription (`FREE: 0`, `GROW: 2`, `PRO: 6`).
+ */
+export async function canStoreCreateDraftTheme(
+  storeId: string,
+  client: DraftThemeStoreLookupClient = prisma,
+): Promise<DraftThemeCreationCheckResult> {
+  const [store, draftCount] = await Promise.all([
+    client.store.findUnique({
+      where: { id: storeId },
+      select: {
+        plan: true,
+        planStatus: true,
+        planExpiresAt: true,
+      },
+    }),
+    client.storeTheme.count({
+      where: { storeId, status: "DRAFT" },
+    }),
+  ]);
+
+  if (!store) {
+    return checkDraftThemeCreationAllowed(
+      { plan: "FREE", planStatus: "ACTIVE", planExpiresAt: null },
+      draftCount,
+    );
+  }
+
+  return checkDraftThemeCreationAllowed(
+    {
+      plan: store.plan as StorePlanValue,
+      planStatus: store.planStatus,
+      planExpiresAt: store.planExpiresAt,
+    },
+    draftCount,
+  );
+}
+
+/**
+ * Acquires a per-store transaction-scoped PostgreSQL advisory lock so
+ * concurrent draft-creating requests cannot race past draft limits.
+ */
+export async function lockStoreDraftThemesInTx(
+  tx: Pick<Prisma.TransactionClient, "$executeRaw">,
+  storeId: string,
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('store_theme_drafts'), hashtext(${storeId}))`;
+}
+
+export interface DraftThemeCreationTxClient extends DraftThemeStoreLookupClient {
+  acquireDraftLock(storeId: string): Promise<void>;
+}
+
+export interface DraftThemeCreationDbRunner<Tx extends DraftThemeCreationTxClient> {
+  runInTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+}
+
+export type RunDraftThemeCreationResult<T> =
+  | { ok: true; value: T; quota: StoreDraftQuota }
+  | { ok: false; denial: DraftThemeCreationCheckResult };
+
+/**
+ * Serializes draft creation per store via `acquireDraftLock`, re-evaluates
+ * subscription & draft count inside the locked transaction, and invokes
+ * `createDraft` only when allowed.
+ */
+export async function runDraftThemeCreationInTx<
+  Tx extends DraftThemeCreationTxClient,
+  T,
+>(
+  db: DraftThemeCreationDbRunner<Tx>,
+  storeId: string,
+  createDraft: (tx: Tx, quota: StoreDraftQuota) => Promise<T>,
+): Promise<RunDraftThemeCreationResult<T>> {
+  return db.runInTransaction(async (tx) => {
+    await tx.acquireDraftLock(storeId);
+    const check = await canStoreCreateDraftTheme(storeId, tx);
+    if (!check.allowed) {
+      return { ok: false as const, denial: check };
+    }
+    const value = await createDraft(tx, check.quota);
+    return { ok: true as const, value, quota: check.quota };
+  });
 }
 
 /**

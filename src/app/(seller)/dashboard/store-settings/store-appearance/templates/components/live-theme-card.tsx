@@ -13,11 +13,13 @@ import {
   ShieldCheckIcon,
 } from "@/src/components/icons";
 import type { StoreThemeSummaryDTO } from "@/src/actions/theme-library.actions";
+import type { StoreDraftQuota } from "@/src/lib/template-access-shared";
 import { getStoreUrl } from "@/src/lib/site";
 import ThemeActionMenu, { type ThemeActionMenuItem } from "./theme-action-menu";
 
 interface LiveThemeCardProps {
   theme: StoreThemeSummaryDTO;
+  draftQuota: StoreDraftQuota;
   hasProAccess: boolean;
   showExpiredProBanner: boolean;
   storeSlug: string;
@@ -31,6 +33,7 @@ interface LiveThemeCardProps {
 
 export default function LiveThemeCard({
   theme,
+  draftQuota,
   hasProAccess,
   showExpiredProBanner,
   storeSlug,
@@ -51,14 +54,23 @@ export default function LiveThemeCard({
     `${theme.pagesCount} ${theme.pagesCount === 1 ? "page" : "pages"}`,
   ].filter(Boolean);
 
+  const duplicateBlockedDescription =
+    draftQuota.effectivePlan === "FREE"
+      ? "Available exclusively on Grow & Pro plans"
+      : draftQuota.effectivePlan === "GROW"
+        ? "Draft limit reached — upgrade to Pro"
+        : "Draft limit reached — delete a draft first";
+
   const menuItems: ThemeActionMenuItem[] = [
     {
       id: "duplicate",
       label: "Duplicate as draft",
-      description: "Make an editable copy in Saved Drafts",
-      icon: <CopyIcon />,
+      description: draftQuota.canCreateDraft
+        ? "Make an editable copy in Saved Drafts"
+        : duplicateBlockedDescription,
+      icon: draftQuota.canCreateDraft ? <CopyIcon /> : <LockIcon />,
       onClick: () => onDuplicate(theme),
-      disabled: isBusy,
+      disabled: isBusy || !draftQuota.canCreateDraft,
       loading: isDuplicating,
     },
     {

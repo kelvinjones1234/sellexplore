@@ -33,6 +33,10 @@ import {
 } from "@/src/actions/theme-library.actions";
 import { useToast } from "@/src/context/toast-context";
 import { getStoreUrl } from "@/src/lib/site";
+import {
+  evaluateStoreDraftQuota,
+  type StoreDraftQuota,
+} from "@/src/lib/template-access-shared";
 import { CatalogErrorState } from "@/src/app/(seller)/dashboard/product/components/catalog-primitives";
 import LiveThemeCard from "./live-theme-card";
 import DraftThemesSection from "./draft-themes-section";
@@ -48,18 +52,27 @@ interface Props {
   initialError?: string | null;
   activeTemplateKey?: string | null;
   storeHasProAccess?: boolean;
+  initialDraftQuota?: StoreDraftQuota | null;
   initialPublishedTheme?: StoreThemeSummaryDTO | null;
   initialPublishedThemeRequiresUpgrade?: boolean;
   initialDraftThemes?: StoreThemeSummaryDTO[];
   storeSlug?: string;
 }
 
-type UpgradeModalTarget = {
-  name: string;
-  templateId?: string;
-  slug?: string;
-  mode: "catalog" | "publish";
-} | null;
+type UpgradeModalTarget =
+  | {
+      mode: "publish-pro";
+      name: string;
+    }
+  | {
+      mode: "free-drafts";
+      name?: string;
+    }
+  | {
+      mode: "grow-draft-limit";
+      name?: string;
+    }
+  | null;
 
 function formatShortDate(iso: string | null): string {
   if (!iso) return "";
@@ -114,7 +127,8 @@ export default function TemplateGallery({
   initialTemplates,
   initialError = null,
   activeTemplateKey = null,
-  storeHasProAccess = true,
+  storeHasProAccess = false,
+  initialDraftQuota = null,
   initialPublishedTheme = null,
   initialPublishedThemeRequiresUpgrade = false,
   initialDraftThemes = [],
@@ -131,6 +145,13 @@ export default function TemplateGallery({
   const [draftThemes, setDraftThemes] =
     useState<StoreThemeSummaryDTO[]>(initialDraftThemes);
   const [hasProAccess, setHasProAccess] = useState(storeHasProAccess);
+  const [draftQuota, setDraftQuota] = useState<StoreDraftQuota>(() =>
+    initialDraftQuota ??
+    evaluateStoreDraftQuota(
+      { plan: "FREE", planStatus: "ACTIVE", planExpiresAt: null },
+      initialDraftThemes.length,
+    ),
+  );
   const [resolvedStoreSlug, setResolvedStoreSlug] = useState(storeSlug);
 
   const [loadError, setLoadError] = useState<string | null>(initialError);
@@ -177,6 +198,7 @@ export default function TemplateGallery({
       );
       setDraftThemes(res.data.draftThemes);
       setHasProAccess(res.data.hasProAccess);
+      setDraftQuota(res.data.draftQuota);
       if (res.data.storeSlug) {
         setResolvedStoreSlug(res.data.storeSlug);
       }
@@ -221,13 +243,33 @@ export default function TemplateGallery({
     try {
       const res = await installThemeAction(targetSlug);
       if (!res.success) {
+        if ("draftQuota" in res && res.draftQuota) {
+          setDraftQuota(res.draftQuota);
+        }
+        const code = "code" in res ? res.code : undefined;
+        if (code === "PAID_PLAN_REQUIRED_FOR_DRAFTS") {
+          setInstallTarget(null);
+          setUpgradeTarget({ mode: "free-drafts", name: target.name });
+          void refreshLibrary();
+          setNavigatingId(null);
+          return;
+        }
+        if (code === "DRAFT_LIMIT_REACHED") {
+          setInstallTarget(null);
+          if ("requiresUpgrade" in res && res.requiresUpgrade) {
+            setUpgradeTarget({ mode: "grow-draft-limit", name: target.name });
+          } else {
+            showToast("Draft limit reached", res.message, "error");
+          }
+          void refreshLibrary();
+          setNavigatingId(null);
+          return;
+        }
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setInstallTarget(null);
           setUpgradeTarget({
+            mode: "publish-pro",
             name: target.name,
-            templateId: target.id,
-            slug: targetSlug,
-            mode: "catalog",
           });
           setNavigatingId(null);
           return;
@@ -256,13 +298,27 @@ export default function TemplateGallery({
     const target = templates.find((t) => t.id === templateId);
     if (!target) return;
 
-    const targetSlug = target.slug || target.id;
+    if (!draftQuota.canCreateDraft) {
+      if (draftQuota.effectivePlan === "FREE") {
+        setUpgradeTarget({ mode: "free-drafts", name: target.name });
+        return;
+      }
+      if (draftQuota.effectivePlan === "GROW") {
+        setUpgradeTarget({ mode: "grow-draft-limit", name: target.name });
+        return;
+      }
+      showToast(
+        "Draft limit reached",
+        `You have reached your Pro plan limit of ${draftQuota.maxDrafts} draft themes. Delete an unused draft to add a new template.`,
+        "error",
+      );
+      return;
+    }
+
     if (target.isPro && !hasProAccess) {
       setUpgradeTarget({
+        mode: "publish-pro",
         name: target.name,
-        templateId: target.id,
-        slug: targetSlug,
-        mode: "catalog",
       });
       return;
     }
@@ -272,14 +328,50 @@ export default function TemplateGallery({
 
   const handleDuplicate = async (theme: StoreThemeSummaryDTO) => {
     if (busyActionId) return;
+
+    if (!draftQuota.canCreateDraft) {
+      if (draftQuota.effectivePlan === "FREE") {
+        setUpgradeTarget({ mode: "free-drafts", name: theme.name });
+        return;
+      }
+      if (draftQuota.effectivePlan === "GROW") {
+        setUpgradeTarget({ mode: "grow-draft-limit", name: theme.name });
+        return;
+      }
+      showToast(
+        "Draft limit reached",
+        `You have reached your Pro plan limit of ${draftQuota.maxDrafts} draft themes. Delete an unused draft to duplicate.`,
+        "error",
+      );
+      return;
+    }
+
     setBusyActionId(`dup:${theme.id}`);
     try {
       const res = await duplicateThemeAction(theme.id);
       if (!res.success) {
+        if ("draftQuota" in res && res.draftQuota) {
+          setDraftQuota(res.draftQuota);
+        }
+        const code = "code" in res ? res.code : undefined;
+        if (code === "PAID_PLAN_REQUIRED_FOR_DRAFTS") {
+          setUpgradeTarget({ mode: "free-drafts", name: theme.name });
+          void refreshLibrary();
+          return;
+        }
+        if (code === "DRAFT_LIMIT_REACHED") {
+          if ("requiresUpgrade" in res && res.requiresUpgrade) {
+            setUpgradeTarget({ mode: "grow-draft-limit", name: theme.name });
+          } else {
+            showToast("Draft limit reached", res.message, "error");
+          }
+          void refreshLibrary();
+          return;
+        }
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setUpgradeTarget({
+            mode: "publish-pro",
             name: theme.name,
-            mode: "publish",
           });
           return;
         }
@@ -301,8 +393,8 @@ export default function TemplateGallery({
     if (busyActionId) return;
     if (theme.isPro && !hasProAccess) {
       setUpgradeTarget({
+        mode: "publish-pro",
         name: theme.name,
-        mode: "publish",
       });
       return;
     }
@@ -319,8 +411,8 @@ export default function TemplateGallery({
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setPublishTarget(null);
           setUpgradeTarget({
+            mode: "publish-pro",
             name: target.name,
-            mode: "publish",
           });
           return;
         }
@@ -407,8 +499,8 @@ export default function TemplateGallery({
         if ("requiresUpgrade" in res && res.requiresUpgrade) {
           setVersionsTarget(null);
           setUpgradeTarget({
+            mode: "publish-pro",
             name: versionsTarget.name,
-            mode: "publish",
           });
           return;
         }
@@ -505,6 +597,7 @@ export default function TemplateGallery({
       {publishedTheme && (
         <LiveThemeCard
           theme={publishedTheme}
+          draftQuota={draftQuota}
           hasProAccess={hasProAccess}
           showExpiredProBanner={showExpiredProBanner}
           storeSlug={resolvedStoreSlug}
@@ -523,6 +616,7 @@ export default function TemplateGallery({
       {/* 2. Saved Drafts */}
       <DraftThemesSection
         draftThemes={draftThemes}
+        draftQuota={draftQuota}
         hasProAccess={hasProAccess}
         storeSlug={resolvedStoreSlug}
         busyActionId={busyActionId}
@@ -545,6 +639,7 @@ export default function TemplateGallery({
       {/* 3. Explore Templates */}
       <TemplateCatalogSection
         templates={templates}
+        draftQuota={draftQuota}
         hasProAccess={hasProAccess}
         isTemplateActive={isTemplateActive}
         navigatingId={navigatingId}
@@ -572,7 +667,11 @@ export default function TemplateGallery({
             </button>
             <button
               type="button"
-              disabled={Boolean(navigatingId) || !installTarget}
+              disabled={
+                Boolean(navigatingId) ||
+                !installTarget ||
+                !draftQuota.canCreateDraft
+              }
               onClick={() => {
                 if (installTarget) void proceedInstallOrOpenTemplate(installTarget);
               }}
@@ -614,7 +713,7 @@ export default function TemplateGallery({
         )}
       </ThemeSheetModal>
 
-      {/* Pro Upgrade Modal */}
+      {/* Upgrade Modal (Free Drafts / Grow Draft Limit / Pro Publish) */}
       <ThemeSheetModal
         isOpen={Boolean(upgradeTarget)}
         onClose={() => {
@@ -622,20 +721,61 @@ export default function TemplateGallery({
         }}
         preventClose={Boolean(navigatingId)}
         title={
-          upgradeTarget
-            ? `Unlock ${upgradeTarget.name}`
-            : "Upgrade to Pro"
+          upgradeTarget?.mode === "free-drafts"
+            ? "Upgrade to create draft themes"
+            : upgradeTarget?.mode === "grow-draft-limit"
+              ? "Draft theme limit reached"
+              : upgradeTarget
+                ? `Unlock ${upgradeTarget.name}`
+                : "Upgrade to Pro"
         }
-        subtitle="Pro template"
+        subtitle={
+          upgradeTarget?.mode === "free-drafts"
+            ? "Paid plan required"
+            : upgradeTarget?.mode === "grow-draft-limit"
+              ? `${draftQuota.draftCount} / ${draftQuota.maxDrafts} Draft Themes Used`
+              : "Pro template"
+        }
         icon={<LockIcon className="w-4 h-4" />}
       >
         {upgradeTarget && (
           <div className="space-y-4">
             <p className="text-[13.5px] text-[var(--dash-ink-secondary)] leading-relaxed">
-              Publishing Pro templates requires an active Grow or Pro plan.
-              {upgradeTarget.mode === "catalog"
-                ? " You can upgrade now, or add it as a private draft to preview with your own products first."
-                : " Your products, logo, and brand colors stay intact when you upgrade."}
+              {upgradeTarget.mode === "free-drafts" ? (
+                <>
+                  Draft themes are available exclusively on paid plans. Upgrade
+                  to{" "}
+                  <strong className="font-medium text-[var(--dash-ink)]">
+                    Grow
+                  </strong>{" "}
+                  for up to 2 draft themes or{" "}
+                  <strong className="font-medium text-[var(--dash-ink)]">
+                    Pro
+                  </strong>{" "}
+                  for up to 6 draft themes
+                  {upgradeTarget.name
+                    ? ` to install or duplicate "${upgradeTarget.name}" as a private draft.`
+                    : " to install and duplicate themes privately before publishing."}
+                </>
+              ) : upgradeTarget.mode === "grow-draft-limit" ? (
+                <>
+                  Your Grow plan includes up to{" "}
+                  <strong className="font-medium text-[var(--dash-ink)] tabular-nums">
+                    {draftQuota.maxDrafts}
+                  </strong>{" "}
+                  draft themes, and you currently have{" "}
+                  <strong className="font-medium text-[var(--dash-ink)] tabular-nums">
+                    {draftQuota.draftCount}
+                  </strong>
+                  . Upgrade to{" "}
+                  <strong className="font-medium text-[var(--dash-ink)]">
+                    Pro
+                  </strong>{" "}
+                  to unlock up to 6 draft slots, or delete an unused draft.
+                </>
+              ) : (
+                "Publishing Pro templates requires an active Grow or Pro plan. Your products, logo, and brand colors stay intact when you upgrade."
+              )}
             </p>
 
             <div className="flex flex-col gap-2 pt-1">
@@ -643,32 +783,10 @@ export default function TemplateGallery({
                 href="/dashboard/subscription"
                 className="dash-btn-primary shadow-none h-11 sm:h-10 px-5 inline-flex items-center justify-center text-[13.5px]"
               >
-                View Plans &amp; Upgrade
+                {upgradeTarget.mode === "grow-draft-limit"
+                  ? "Upgrade to Pro"
+                  : "View Plans & Upgrade"}
               </Link>
-
-              {upgradeTarget.mode === "catalog" &&
-                upgradeTarget.templateId && (
-                  <button
-                    type="button"
-                    disabled={Boolean(navigatingId)}
-                    onClick={() => {
-                      const tpl = templates.find(
-                        (item) => item.id === upgradeTarget.templateId,
-                      );
-                      if (tpl) void proceedInstallOrOpenTemplate(tpl);
-                    }}
-                    className="dash-btn-secondary h-11 sm:h-10 px-5 inline-flex items-center justify-center gap-1.5 text-[13.5px] disabled:opacity-50"
-                  >
-                    {navigatingId === upgradeTarget.templateId && (
-                      <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
-                    )}
-                    <span>
-                      {navigatingId === upgradeTarget.templateId
-                        ? "Installing draft…"
-                        : "Try as private draft"}
-                    </span>
-                  </button>
-                )}
 
               <button
                 type="button"

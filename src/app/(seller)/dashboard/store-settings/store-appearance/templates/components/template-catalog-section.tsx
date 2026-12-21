@@ -11,6 +11,7 @@ import {
   SearchIcon,
   XIcon,
 } from "@/src/components/icons";
+import type { StoreDraftQuota } from "@/src/lib/template-access-shared";
 
 const MOTION_EASE = [0.23, 1, 0.32, 1] as const;
 
@@ -29,6 +30,7 @@ type TierFilter = "all" | "free" | "pro";
 
 interface TemplateCatalogSectionProps {
   templates: Template[];
+  draftQuota: StoreDraftQuota;
   hasProAccess: boolean;
   isTemplateActive: (template: Template) => boolean;
   navigatingId: string | null;
@@ -37,6 +39,7 @@ interface TemplateCatalogSectionProps {
 
 export default function TemplateCatalogSection({
   templates,
+  draftQuota,
   hasProAccess,
   isTemplateActive,
   navigatingId,
@@ -151,11 +154,53 @@ export default function TemplateCatalogSection({
             </span>
           </div>
           <p className="dash-body-sm mt-0.5">
-            Select any design to install it as a private draft. Your live store
-            stays unchanged until you publish.
+            {draftQuota.canCreateDraft
+              ? "Select any design to install it as a private draft. Your live store stays unchanged until you publish."
+              : draftQuota.effectivePlan === "FREE"
+                ? "Browse available designs. Draft themes are available exclusively on paid plans."
+                : "Browse available designs. Free up a draft slot or upgrade to install another template."}
           </p>
         </div>
       </div>
+
+      {!draftQuota.canCreateDraft && (
+        <div
+          role="status"
+          className={`mx-4 sm:mx-5 mb-3.5 px-3.5 py-2.5 rounded-[12px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+            draftQuota.isOverLimit
+              ? "bg-[var(--dash-warning-soft)]"
+              : "bg-[var(--dash-brand-soft)]"
+          }`}
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <LockIcon
+              className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                draftQuota.isOverLimit
+                  ? "text-[var(--dash-warning)]"
+                  : "text-[var(--dash-brand)]"
+              }`}
+            />
+            <p className="text-[12px] text-[var(--dash-ink-secondary)] leading-relaxed">
+              {draftQuota.effectivePlan === "FREE"
+                ? "Draft themes are available exclusively on paid plans. Upgrade to Grow (up to 2 drafts) or Pro (up to 6 drafts) to install templates as drafts."
+                : draftQuota.effectivePlan === "GROW"
+                  ? `Draft limit reached (${draftQuota.draftCount} / ${draftQuota.maxDrafts}). Upgrade to Pro for up to 6 draft themes, or delete an unused draft.`
+                  : `Draft limit reached (${draftQuota.draftCount} / ${draftQuota.maxDrafts}). Delete an unused draft to install a new template.`}
+            </p>
+          </div>
+
+          {draftQuota.canUpgradeForMoreDrafts && (
+            <Link
+              href="/dashboard/subscription"
+              className="dash-btn-primary shadow-none min-h-[40px] sm:min-h-0 sm:h-8 px-3.5 inline-flex items-center justify-center text-[12px] whitespace-nowrap shrink-0 active:scale-[0.96] transition-[background-color,transform] duration-150"
+            >
+              {draftQuota.effectivePlan === "GROW"
+                ? "Upgrade to Pro"
+                : "Upgrade plan"}
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Clean Responsive Toolbar */}
       <div className="px-4 sm:px-5 pb-3.5 border-b border-[var(--dash-border)] space-y-3">
@@ -329,6 +374,7 @@ export default function TemplateCatalogSection({
                         <TemplateCard
                           key={template.id}
                           template={template}
+                          draftQuota={draftQuota}
                           isActive={isTemplateActive(template)}
                           isLocked={Boolean(template.isPro && !hasProAccess)}
                           isNavigating={navigatingId === template.id}
@@ -372,6 +418,7 @@ export default function TemplateCatalogSection({
                     <TemplateCard
                       key={template.id}
                       template={template}
+                      draftQuota={draftQuota}
                       isActive={isTemplateActive(template)}
                       isLocked={Boolean(template.isPro && !hasProAccess)}
                       isNavigating={navigatingId === template.id}
@@ -391,6 +438,7 @@ export default function TemplateCatalogSection({
 
 interface TemplateCardProps {
   template: Template;
+  draftQuota: StoreDraftQuota;
   isActive: boolean;
   isLocked: boolean;
   isNavigating: boolean;
@@ -400,6 +448,7 @@ interface TemplateCardProps {
 
 function TemplateCard({
   template,
+  draftQuota,
   isActive,
   isLocked,
   isNavigating,
@@ -408,29 +457,53 @@ function TemplateCard({
 }: TemplateCardProps) {
   const [imgError, setImgError] = useState(false);
 
+  const isDraftBlocked = !draftQuota.canCreateDraft;
+  const isHardDisabled = isDraftBlocked && !draftQuota.canUpgradeForMoreDrafts;
+  const showLockStyle = isLocked || isDraftBlocked;
+
   const actionLabel = isNavigating
     ? "Installing…"
-    : isLocked
-      ? "Unlock Pro"
-      : isActive
-        ? "Install copy"
-        : "Add as draft";
+    : isHardDisabled
+      ? "Draft limit reached"
+      : isDraftBlocked
+        ? draftQuota.effectivePlan === "FREE"
+          ? "Upgrade to install"
+          : "Upgrade for drafts"
+        : isLocked
+          ? "Unlock Pro"
+          : isActive
+            ? "Install copy"
+            : "Add as draft";
+
+  const mobileActionLabel = isNavigating
+    ? "Adding…"
+    : isHardDisabled
+      ? "Limit reached"
+      : isDraftBlocked
+        ? "Upgrade"
+        : isActive
+          ? "Live"
+          : "Select";
 
   return (
     <article className="group min-w-0">
       <button
         type="button"
         onClick={() => onSelect(template.id)}
-        disabled={isAnyNavigating}
+        disabled={isAnyNavigating || isHardDisabled}
         aria-label={
-          isLocked
-            ? `View upgrade options for ${template.name} Pro template`
-            : `Add ${template.name} template as draft`
+          isHardDisabled
+            ? `${template.name} unavailable because your draft theme limit is reached`
+            : isDraftBlocked
+              ? `Upgrade to install ${template.name} as a draft theme`
+              : isLocked
+                ? `View upgrade options for ${template.name} Pro template`
+                : `Add ${template.name} template as draft`
         }
-        className={`w-full h-full flex flex-col rounded-[18px] sm:rounded-[20px] p-1.5 sm:p-2 text-left cursor-pointer active:scale-[0.98] motion-reduce:transform-none transition-[background-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 disabled:cursor-wait ${
-          isActive
-            ? "bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)]/60"
-            : "bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)]/60"
+        className={`w-full h-full flex flex-col rounded-[18px] sm:rounded-[20px] p-1.5 sm:p-2 text-left transition-[background-color,opacity,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 ${
+          isHardDisabled
+            ? "bg-[var(--dash-surface-subtle)] opacity-65 cursor-not-allowed"
+            : "bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)]/60 cursor-pointer active:scale-[0.98] motion-reduce:transform-none disabled:cursor-wait"
         }`}
       >
         {/* Concentric Inner Preview */}
@@ -441,7 +514,9 @@ function TemplateCard({
               alt={`${template.name} storefront preview`}
               loading="lazy"
               onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-top transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] motion-reduce:transform-none"
+              className={`w-full h-full object-cover object-top transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transform-none ${
+                isHardDisabled ? "" : "group-hover:scale-[1.03]"
+              }`}
             />
           ) : (
             <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--dash-ink-muted)] px-3 text-center">
@@ -481,14 +556,14 @@ function TemplateCard({
           >
             <span
               className={`w-full h-9 px-3 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 shadow-md ${
-                isLocked
+                showLockStyle
                   ? "bg-[var(--dash-ink)] text-white"
                   : "bg-[var(--dash-brand)] text-white"
               }`}
             >
               {isNavigating ? (
                 <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
-              ) : isLocked ? (
+              ) : showLockStyle ? (
                 <LockIcon className="w-3 h-3" />
               ) : null}
               <span>{actionLabel}</span>
@@ -499,7 +574,11 @@ function TemplateCard({
         {/* Footer Meta */}
         <span className="block px-1 pt-2.5 pb-1 min-w-0">
           <span className="flex items-center justify-between gap-2">
-            <span className="text-[13px] sm:text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)] group-hover:text-[var(--dash-brand)] truncate transition-colors duration-150">
+            <span
+              className={`text-[13px] sm:text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--dash-ink)] truncate transition-colors duration-150 ${
+                isHardDisabled ? "" : "group-hover:text-[var(--dash-brand)]"
+              }`}
+            >
               {template.name}
             </span>
             <span
@@ -516,8 +595,19 @@ function TemplateCard({
             <span className="text-[11.5px] sm:text-[12px] text-[var(--dash-ink-tertiary)] truncate">
               {template.category}
             </span>
-            <span className="sm:hidden text-[11px] text-[var(--dash-brand)] font-medium shrink-0">
-              {isNavigating ? "Adding…" : isActive ? "Live" : "Select"}
+            <span
+              className={`sm:hidden text-[11px] font-medium shrink-0 inline-flex items-center gap-1 ${
+                isHardDisabled
+                  ? "text-[var(--dash-ink-tertiary)]"
+                  : isDraftBlocked
+                    ? "text-[var(--dash-ink)]"
+                    : "text-[var(--dash-brand)]"
+              }`}
+            >
+              {isDraftBlocked && !isNavigating && (
+                <LockIcon className="w-2.5 h-2.5" />
+              )}
+              <span>{mobileActionLabel}</span>
             </span>
           </span>
         </span>

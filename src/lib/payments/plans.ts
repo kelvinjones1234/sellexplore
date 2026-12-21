@@ -6,7 +6,20 @@
 // Node `--experimental-strip-types` unit tests can all import directly.
 
 export type PaidPlanTier = "GROW" | "PRO";
+export type StorePlanTier = "FREE" | PaidPlanTier;
 export type BillingInterval = "quarterly" | "biannual" | "yearly";
+
+export const DRAFT_THEME_LIMITS_BY_PLAN: Readonly<
+  Record<StorePlanTier, number>
+> = {
+  FREE: 0,
+  GROW: 2,
+  PRO: 6,
+};
+
+export function getDraftThemeLimitForPlan(plan: StorePlanTier): number {
+  return DRAFT_THEME_LIMITS_BY_PLAN[plan] ?? 0;
+}
 
 export const BILLING_INTERVALS = [
   "quarterly",
@@ -97,6 +110,7 @@ export const PAID_PLAN_CATALOG: Record<PaidPlanTier, PaidPlanSpec> = {
     features: [
       "Unlimited products",
       "Advanced storefront themes",
+      "Up to 2 draft themes",
       "Invoices & delivery area zones",
       "Direct online payments via Paystack (T+1)",
       "Priority email support",
@@ -127,6 +141,7 @@ export const PAID_PLAN_CATALOG: Record<PaidPlanTier, PaidPlanSpec> = {
     features: [
       "Everything in Grow",
       "Full storefront customization",
+      "Up to 6 draft themes",
       "Wholesale auto-sync & staff tools",
       "Advanced store analytics & exports",
       "Custom domain support",
@@ -159,6 +174,11 @@ export const PLAN_FEATURE_COMPARISON: readonly PlanComparisonRow[] = [
     label: "Storefront themes & customization",
     grow: "Advanced themes",
     pro: "Full customization",
+  },
+  {
+    label: "Draft themes",
+    grow: "Up to 2",
+    pro: "Up to 6",
   },
   {
     label: "Invoices & delivery zones",

@@ -7,10 +7,15 @@ import { requireAuthStore } from "@/src/lib/auth";
 import { invalidateStoreDesign } from "@/src/lib/cache/invalidate";
 import { assertStoreNotSuspended } from "@/src/lib/store-suspension";
 import {
+  canStoreCreateDraftTheme,
   canStoreInstallOrEditTemplate,
   canStorePublishTemplate,
-  doesStoreHaveProTemplateAccess,
+  evaluateStoreDraftQuota,
+  hasActiveProTemplatePlan,
+  lockStoreDraftThemesInTx,
+  type StoreDraftQuota,
 } from "@/src/lib/template-access";
+import type { StorePlanValue } from "@/src/lib/admin/subscriptions-shared";
 import {
   OS2_SCHEMA_VERSION,
 } from "@/src/lib/schema-version";
@@ -35,7 +40,6 @@ import {
   STANDARD_OS2_PAGES,
 } from "@/src/lib/os2-theme-defaults";
 
-const MAX_DRAFT_THEMES_PER_STORE = 10;
 const CUSTOM_PAGE_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RESERVED_CUSTOM_PAGE_SLUGS = new Set([
   "home",
@@ -203,7 +207,7 @@ export async function listStoreThemesAction() {
     const storeId = auth.store.id;
     await ensureStoreHasPublishedTheme(storeId);
 
-    const [themes, catalogRows, hasProAccess, storeRecord] = await Promise.all([
+    const [themes, catalogRows, storeRecord] = await Promise.all([
       prisma.storeTheme.findMany({
         where: { storeId, status: { in: ["PUBLISHED", "DRAFT"] } },
         orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
@@ -221,12 +225,23 @@ export async function listStoreThemesAction() {
       prisma.template.findMany({
         select: { slug: true, name: true, thumbnail: true, isPro: true },
       }),
-      doesStoreHaveProTemplateAccess(storeId),
       prisma.store.findUnique({
         where: { id: storeId },
-        select: { slug: true },
+        select: {
+          slug: true,
+          plan: true,
+          planStatus: true,
+          planExpiresAt: true,
+        },
       }),
     ]);
+
+    const storeSub = {
+      plan: (storeRecord?.plan ?? "FREE") as StorePlanValue,
+      planStatus: storeRecord?.planStatus ?? "ACTIVE",
+      planExpiresAt: storeRecord?.planExpiresAt ?? null,
+    };
+    const hasProAccess = hasActiveProTemplatePlan(storeSub);
 
     const catalogBySlug = new Map(catalogRows.map((c) => [c.slug, c]));
 
@@ -252,6 +267,10 @@ export async function listStoreThemesAction() {
     const publishedTheme =
       mapped.find((t) => t.status === "PUBLISHED") ?? null;
     const draftThemes = mapped.filter((t) => t.status === "DRAFT");
+    const draftQuota: StoreDraftQuota = evaluateStoreDraftQuota(
+      storeSub,
+      draftThemes.length,
+    );
 
     return {
       success: true as const,
@@ -259,6 +278,7 @@ export async function listStoreThemesAction() {
         publishedTheme,
         draftThemes,
         hasProAccess,
+        draftQuota,
         publishedThemeRequiresUpgrade: Boolean(
           publishedTheme?.isPro && !hasProAccess,
         ),
@@ -335,13 +355,15 @@ export async function installThemeAction(
       };
     }
 
-    const draftCount = await prisma.storeTheme.count({
-      where: { storeId, status: "DRAFT" },
-    });
-    if (draftCount >= MAX_DRAFT_THEMES_PER_STORE) {
+    const preCheck = await canStoreCreateDraftTheme(storeId);
+    if (!preCheck.allowed) {
       return {
         success: false as const,
-        message: `You can keep up to ${MAX_DRAFT_THEMES_PER_STORE} draft themes. Delete an unused draft to add a new theme.`,
+        code: preCheck.code,
+        requiresUpgrade: Boolean(preCheck.requiresUpgrade),
+        upgradeUrl: preCheck.upgradeUrl,
+        draftQuota: preCheck.quota,
+        message: preCheck.reason || "Draft theme limit reached.",
       };
     }
 
@@ -376,7 +398,13 @@ export async function installThemeAction(
     const customLabel = options?.name?.trim().slice(0, 80);
     const themeName = customLabel || manifest.name;
 
-    const created = await prisma.$transaction(async (tx) => {
+    const txResult = await prisma.$transaction(async (tx) => {
+      await lockStoreDraftThemesInTx(tx, storeId);
+      const txCheck = await canStoreCreateDraftTheme(storeId, tx);
+      if (!txCheck.allowed) {
+        return { ok: false as const, denial: txCheck };
+      }
+
       const theme = await tx.storeTheme.create({
         data: {
           storeId,
@@ -411,11 +439,22 @@ export async function installThemeAction(
         })),
       });
 
-      return theme;
+      return { ok: true as const, theme };
     });
 
+    if (!txResult.ok) {
+      return {
+        success: false as const,
+        code: txResult.denial.code,
+        requiresUpgrade: Boolean(txResult.denial.requiresUpgrade),
+        upgradeUrl: txResult.denial.upgradeUrl,
+        draftQuota: txResult.denial.quota,
+        message: txResult.denial.reason || "Draft theme limit reached.",
+      };
+    }
+
     revalidatePath("/dashboard/store-settings/store-appearance/templates");
-    return { success: true as const, data: created };
+    return { success: true as const, data: txResult.theme };
   } catch (error) {
     console.error("[installThemeAction] Error:", error);
     return {
@@ -434,16 +473,6 @@ export async function duplicateThemeAction(storeThemeId: string) {
 
     const storeId = auth.store.id;
     await assertStoreNotSuspended(storeId);
-
-    const draftCount = await prisma.storeTheme.count({
-      where: { storeId, status: "DRAFT" },
-    });
-    if (draftCount >= MAX_DRAFT_THEMES_PER_STORE) {
-      return {
-        success: false as const,
-        message: `You can keep up to ${MAX_DRAFT_THEMES_PER_STORE} draft themes.`,
-      };
-    }
 
     const source = await prisma.storeTheme.findFirst({
       where: { id: storeThemeId, storeId },
@@ -465,9 +494,27 @@ export async function duplicateThemeAction(storeThemeId: string) {
       };
     }
 
+    const preCheck = await canStoreCreateDraftTheme(storeId);
+    if (!preCheck.allowed) {
+      return {
+        success: false as const,
+        code: preCheck.code,
+        requiresUpgrade: Boolean(preCheck.requiresUpgrade),
+        upgradeUrl: preCheck.upgradeUrl,
+        draftQuota: preCheck.quota,
+        message: preCheck.reason || "Draft theme limit reached.",
+      };
+    }
+
     const copyName = `${source.name} (Copy)`.slice(0, 80);
 
-    const duplicated = await prisma.$transaction(async (tx) => {
+    const txResult = await prisma.$transaction(async (tx) => {
+      await lockStoreDraftThemesInTx(tx, storeId);
+      const txCheck = await canStoreCreateDraftTheme(storeId, tx);
+      if (!txCheck.allowed) {
+        return { ok: false as const, denial: txCheck };
+      }
+
       const theme = await tx.storeTheme.create({
         data: {
           storeId,
@@ -499,11 +546,22 @@ export async function duplicateThemeAction(storeThemeId: string) {
         });
       }
 
-      return theme;
+      return { ok: true as const, theme };
     });
 
+    if (!txResult.ok) {
+      return {
+        success: false as const,
+        code: txResult.denial.code,
+        requiresUpgrade: Boolean(txResult.denial.requiresUpgrade),
+        upgradeUrl: txResult.denial.upgradeUrl,
+        draftQuota: txResult.denial.quota,
+        message: txResult.denial.reason || "Draft theme limit reached.",
+      };
+    }
+
     revalidatePath("/dashboard/store-settings/store-appearance/templates");
-    return { success: true as const, data: duplicated };
+    return { success: true as const, data: txResult.theme };
   } catch (error) {
     console.error("[duplicateThemeAction] Error:", error);
     return {
@@ -795,7 +853,28 @@ export async function publishThemeAction(storeThemeId: string) {
       year: "numeric",
     })}`;
 
-    await prisma.$transaction(async (tx) => {
+    const txResult = await prisma.$transaction(async (tx) => {
+      // Publishing an ARCHIVED theme would demote the current live theme into
+      // DRAFT (increasing the draft count by 1). Normal DRAFT -> PUBLISHED
+      // swaps keep the draft count constant and stay allowed after downgrades.
+      if (target.status === "ARCHIVED") {
+        await lockStoreDraftThemesInTx(tx, storeId);
+        const existingLive = await tx.storeTheme.findFirst({
+          where: {
+            storeId,
+            status: "PUBLISHED",
+            id: { not: target.id },
+          },
+          select: { id: true },
+        });
+        if (existingLive) {
+          const txCheck = await canStoreCreateDraftTheme(storeId, tx);
+          if (!txCheck.allowed) {
+            return { ok: false as const, denial: txCheck };
+          }
+        }
+      }
+
       await tx.storeThemeVersion.create({
         data: {
           storeThemeId: target.id,
@@ -838,7 +917,20 @@ export async function publishThemeAction(storeThemeId: string) {
           publishedAt: new Date(),
         },
       });
+
+      return { ok: true as const };
     });
+
+    if (!txResult.ok) {
+      return {
+        success: false as const,
+        code: txResult.denial.code,
+        requiresUpgrade: Boolean(txResult.denial.requiresUpgrade),
+        upgradeUrl: txResult.denial.upgradeUrl,
+        draftQuota: txResult.denial.quota,
+        message: txResult.denial.reason || "Draft theme limit reached.",
+      };
+    }
 
     invalidateStoreDesign(storeId, { source: "action" });
     revalidatePath("/dashboard/store-settings/store-appearance/templates");

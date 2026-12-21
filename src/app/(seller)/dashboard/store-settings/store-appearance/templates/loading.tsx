@@ -41,7 +41,7 @@ export default function TemplatesLoading() {
             <div className="h-4 w-28 rounded-full bg-[var(--dash-surface-inset)]" />
             <div className="h-3 w-64 max-w-[65vw] rounded-full bg-[var(--dash-surface-inset)]" />
           </div>
-          <div className="h-6 w-14 rounded-full bg-[var(--dash-surface-inset)]" />
+          <div className="h-6 w-36 rounded-full bg-[var(--dash-surface-inset)]" />
         </div>
         <div className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">

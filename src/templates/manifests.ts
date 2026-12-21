@@ -5,6 +5,7 @@
 
 import { DEFAULT_TEMPLATE_MANIFEST } from "./default-template/manifest";
 import { ATELIER_DAWN_MANIFEST } from "./atelier-dawn/manifest";
+import { GENTS_MANIFEST } from "./gents/manifest";
 // __TEMPLATE_MANIFEST_IMPORTS__
 import { DEFAULT_TEMPLATE_ID } from "./constants";
 import { isOS2BundleRegistered } from "./os2-registry";
@@ -19,6 +20,7 @@ export { DEFAULT_TEMPLATE_ID };
 export const TEMPLATE_MANIFESTS: Record<string, TemplateManifest> = {
   [DEFAULT_TEMPLATE_MANIFEST.id]: DEFAULT_TEMPLATE_MANIFEST,
   [ATELIER_DAWN_MANIFEST.id]: ATELIER_DAWN_MANIFEST,
+  [GENTS_MANIFEST.id]: GENTS_MANIFEST,
   // __TEMPLATE_MANIFEST_ENTRIES__
 };
 

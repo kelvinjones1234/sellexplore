@@ -101,6 +101,9 @@ function remapNodeId(
   newSectionId: string,
   sectionType: string,
 ): string {
+  if (nodeId.startsWith("$section-")) {
+    return `${newSectionId}-${nodeId.slice("$section-".length)}`;
+  }
   if (sectionType === "about-offer") {
     if (newSectionId === "about-offer") return nodeId;
     if (nodeId.startsWith("about-1-")) {
@@ -143,6 +146,115 @@ export function getOS2SectionDynamicSchema(
     ...node,
     id: remapNodeId(node.id, defaultPrefix, sectionId, instance.type),
   }));
+  const seenNodeIds = new Set<string>(editableNodes.map((n) => n.id));
+  const pushNode = (node: SectionNodeDef) => {
+    if (seenNodeIds.has(node.id)) return;
+    seenNodeIds.add(node.id);
+    editableNodes.push(node);
+  };
+
+  if (instance.blocks && instance.blockOrder && instance.blockOrder.length > 0) {
+    for (const blockId of instance.blockOrder) {
+      const block = instance.blocks[blockId];
+      if (!block || block.disabled) continue;
+
+      if (block.type === "eyebrow") {
+        pushNode({
+          id: `${sectionId}-${blockId}-text`,
+          label: "Eyebrow Label",
+          kind: "text",
+        });
+      } else if (block.type === "heading") {
+        pushNode({
+          id: `${sectionId}-${blockId}-text`,
+          label: "Heading",
+          kind: "heading",
+        });
+      } else if (block.type === "text") {
+        pushNode({
+          id: `${sectionId}-${blockId}-text`,
+          label: "Body Text",
+          kind: "text",
+        });
+      } else if (block.type === "buttons") {
+        pushNode({
+          id: `${sectionId}-${blockId}-primary`,
+          label: "Primary Button",
+          kind: "button",
+        });
+        const secLabel = block.settings?.secondaryLabel;
+        if (typeof secLabel === "string" && secLabel.trim().length > 0) {
+          pushNode({
+            id: `${sectionId}-${blockId}-secondary`,
+            label: "Secondary Button",
+            kind: "button",
+          });
+        }
+      } else if (block.type === "value" || block.type === "pillar") {
+        pushNode({
+          id: `${sectionId}-${blockId}-title`,
+          label: "Pillar Title",
+          kind: "heading",
+        });
+        pushNode({
+          id: `${sectionId}-${blockId}-desc`,
+          label: "Pillar Description",
+          kind: "text",
+        });
+      } else if (block.type === "question") {
+        pushNode({
+          id: `${sectionId}-${blockId}-question`,
+          label: "Question",
+          kind: "heading",
+        });
+        pushNode({
+          id: `${sectionId}-${blockId}-answer`,
+          label: "Answer",
+          kind: "text",
+        });
+      } else if (instance.type === "main-product") {
+        if (block.type === "title") {
+          pushNode({
+            id: `${sectionId}-product-title`,
+            label: "Product Title",
+            kind: "heading",
+            readOnly: true,
+          });
+        } else if (block.type === "price") {
+          pushNode({
+            id: `${sectionId}-product-price`,
+            label: "Product Price",
+            kind: "text",
+            readOnly: true,
+          });
+        } else if (block.type === "description") {
+          pushNode({
+            id: `${sectionId}-product-description`,
+            label: "Product Description",
+            kind: "text",
+            readOnly: true,
+          });
+        } else if (block.type === "variant_picker") {
+          pushNode({
+            id: `${sectionId}-variant-label`,
+            label: "Options Label",
+            kind: "text",
+          });
+        } else if (block.type === "buy_buttons") {
+          pushNode({
+            id: `${sectionId}-buy-add`,
+            label: "Add to Cart Button",
+            kind: "button",
+          });
+          pushNode({
+            id: `${sectionId}-buy-now`,
+            label: "Buy Now Button",
+            kind: "button",
+          });
+        }
+      }
+    }
+  }
 
   const baseSubSections: SectionSubSectionDef[] | undefined =
     os2Schema?.subSections ?? legacyDirect?.subSections;
@@ -625,6 +737,7 @@ export function cloneOS2SectionWithNewId(
 ): OS2SectionInstance {
   const cloned = JSON.parse(JSON.stringify(source)) as OS2SectionInstance;
 
+  const blockIdMap = new Map<string, string>();
   if (cloned.blocks && cloned.blockOrder) {
     const nextBlocks: Record<string, OS2BlockInstance> = {};
     const nextOrder: string[] = [];
@@ -632,6 +745,7 @@ export function cloneOS2SectionWithNewId(
       const b = cloned.blocks[bId];
       if (!b) continue;
       const newBlockId = createOS2InstanceId(b.type);
+      blockIdMap.set(bId, newBlockId);
       nextBlocks[newBlockId] = b;
       nextOrder.push(newBlockId);
     }
@@ -650,12 +764,25 @@ export function cloneOS2SectionWithNewId(
             : oldId;
 
     const remapKey = (k: string) => {
-      if (k.startsWith(`${oldId}-`)) return `${newId}-${k.slice(oldId.length + 1)}`;
-      if (k.startsWith(`${oldId}_`)) return `${newId}_${k.slice(oldId.length + 1)}`;
-      if (oldPrefix !== oldId && k.startsWith(`${oldPrefix}-`)) {
-        return `${newId}-${k.slice(oldPrefix.length + 1)}`;
+      let next = k;
+      if (next.startsWith(`${oldId}-`)) {
+        next = `${newId}-${next.slice(oldId.length + 1)}`;
+      } else if (next.startsWith(`${oldId}_`)) {
+        next = `${newId}_${next.slice(oldId.length + 1)}`;
+      } else if (oldPrefix !== oldId && next.startsWith(`${oldPrefix}-`)) {
+        next = `${newId}-${next.slice(oldPrefix.length + 1)}`;
       }
-      return k;
+      for (const [oldBlockId, newBlockId] of blockIdMap.entries()) {
+        if (next.includes(`-${oldBlockId}-`)) {
+          next = next.replace(`-${oldBlockId}-`, `-${newBlockId}-`);
+          break;
+        }
+        if (next.endsWith(`-${oldBlockId}`)) {
+          next = `${next.slice(0, -oldBlockId.length)}${newBlockId}`;
+          break;
+        }
+      }
+      return next;
     };
 
     const nextCanvas: OS2CanvasLayoutOverlay = {};

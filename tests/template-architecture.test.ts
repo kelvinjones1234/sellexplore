@@ -62,18 +62,22 @@ describe("Code-driven template registry & manifests", () => {
   it("registers default-template and atelier-dawn on unified OS 2.0 loaders", () => {
     assert.equal(isRegisteredTemplate(DEFAULT_TEMPLATE_ID), true);
     assert.equal(isRegisteredTemplate("atelier-dawn"), true);
+    assert.equal(isRegisteredTemplate("gents"), true);
     assert.equal(isRegisteredTemplate("nonexistent-theme"), false);
 
     assert.equal(isOS2BundleRegistered(DEFAULT_TEMPLATE_ID), true);
     assert.equal(isOS2BundleRegistered("atelier-dawn"), true);
+    assert.equal(isOS2BundleRegistered("gents"), true);
 
     const manifests = getAllTemplateManifests();
-    assert.ok(manifests.length >= 2);
+    assert.ok(manifests.length >= 3);
 
     const defaultTpl = getTemplateManifest(DEFAULT_TEMPLATE_ID);
     const atelier = getTemplateManifest("atelier-dawn");
+    const gents = getTemplateManifest("gents");
     assert.equal(isOS2Manifest(defaultTpl), true);
     assert.equal(isOS2Manifest(atelier), true);
+    assert.equal(isOS2Manifest(gents), true);
   });
 
   it("derives Google Fonts from carried-over brand fonts", () => {
@@ -145,13 +149,13 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       "product-detail",
     ];
 
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn"]) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest), `${slug} should be an OS 2.0 manifest`);
 
       const defaultHero = buildDefaultSectionInstance(manifest.os2Sections["hero-banner"]);
       assert.equal(defaultHero.type, "hero-banner");
-      if (slug === "atelier-dawn") {
+      if (slug === "atelier-dawn" || slug === "gents") {
         assert.ok(Array.isArray(defaultHero.blockOrder) && defaultHero.blockOrder.length > 0);
       } else {
         assert.ok((manifest.os2Sections["hero-banner"].editableNodes?.length ?? 0) > 0);
@@ -628,7 +632,7 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
   });
 
   it("builds deep-cloned OS 2.0 factory defaults for default-template and atelier-dawn while preserving custom page routes", () => {
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn"] as const) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"] as const) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest));
 
@@ -1606,5 +1610,138 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
 
     const mappedCategory = mapCategory(built.categories[0]);
     assert.equal(mappedCategory.description, "Tailored coats and overshirts.");
+  });
+
+  it("unifies freeform canvas node synthesis, block-level cloning, and round-trip packing across atelier-dawn and gents", () => {
+    for (const slug of ["atelier-dawn", "gents"] as const) {
+      const manifest = getTemplateManifest(slug);
+      assert.ok(isOS2Manifest(manifest));
+
+      const homeTemplate = JSON.parse(
+        JSON.stringify(manifest.defaultPageTemplates.home),
+      );
+      const heroId = "hero-main";
+      const heroInst = homeTemplate.sections[heroId];
+      assert.ok(heroInst, `${slug} should have hero-main`);
+
+      // 1. Dynamic schema synthesizes block-level canvas nodes automatically
+      const heroSchema = getOS2SectionDynamicSchema(heroId, heroInst, manifest);
+      assert.ok(heroSchema);
+      const headingBlockId = heroInst.blockOrder.find(
+        (id: string) => heroInst.blocks[id]?.type === "heading",
+      );
+      const buttonBlockId = heroInst.blockOrder.find(
+        (id: string) => heroInst.blocks[id]?.type === "buttons",
+      );
+      assert.ok(headingBlockId && buttonBlockId);
+      const headingNodeId = `${heroId}-${headingBlockId}-text`;
+      const buttonNodeId = `${heroId}-${buttonBlockId}-primary`;
+      assert.ok(
+        heroSchema.editableNodes.some((n) => n.id === headingNodeId),
+        `${slug} missing synthesized node ${headingNodeId}`,
+      );
+      assert.ok(
+        heroSchema.editableNodes.some((n) => n.id === buttonNodeId),
+        `${slug} missing synthesized node ${buttonNodeId}`,
+      );
+
+      // 2. $section-... manifest editableNodes remap to concrete sectionId
+      const headerId = manifest.defaultHeaderGroup.order.find(
+        (id) => manifest.defaultHeaderGroup.sections[id]?.type === "header-navbar",
+      );
+      assert.ok(headerId);
+      const headerSchema = getOS2SectionDynamicSchema(
+        headerId,
+        manifest.defaultHeaderGroup.sections[headerId],
+        manifest,
+      );
+      assert.ok(
+        headerSchema?.editableNodes.some((n) => n.id === `${headerId}-brand`),
+        `${slug} missing remapped ${headerId}-brand node`,
+      );
+
+      // 3. Project -> Modify -> Pack -> Validate round-trip preserves freeform canvas edits
+      heroInst.canvas = {
+        content: { [headingNodeId]: "Unified Canvas Heading" },
+        positions: { [headingNodeId]: { desktop: { x: 24, y: 12 } } },
+        sizes: { [headingNodeId]: { desktop: { width: 540, height: 120, fontScale: 1 } } },
+        buttonBackgrounds: { [buttonNodeId]: "#BC5633" },
+      };
+
+      const slices = projectOS2PageIntoFlatSlices(
+        manifest.defaultHeaderGroup,
+        homeTemplate,
+        manifest.defaultFooterGroup,
+        "home",
+      );
+      assert.equal(slices.content[headingNodeId], "Unified Canvas Heading");
+      assert.equal(slices.buttonBackgrounds[buttonNodeId], "#BC5633");
+
+      const packed = packFlatSlicesIntoOS2Containers(
+        {
+          activeTemplateId: slug,
+          activePageKey: "home",
+          globalBrand: manifest.brandDefaults,
+          navigation: [{ label: "Home", href: "/" }],
+          os2SettingsData: { ...manifest.brandDefaults },
+          os2HeaderGroup: manifest.defaultHeaderGroup,
+          os2FooterGroup: manifest.defaultFooterGroup,
+          os2PagesByKey: {
+            home: {
+              pageKey: "home",
+              route: "/",
+              title: "Home",
+              isCustom: false,
+              isPublished: true,
+              templateJson: homeTemplate,
+            },
+          },
+          ...slices,
+          content: {
+            ...slices.content,
+            [headingNodeId]: "Updated Freeform Heading",
+          },
+        },
+        manifest,
+      );
+      const packedHero = packed.activePageTemplate.sections[heroId];
+      assert.equal(
+        packedHero?.canvas?.content?.[headingNodeId],
+        "Updated Freeform Heading",
+      );
+      assert.equal(
+        packedHero?.canvas?.positions?.[headingNodeId]?.desktop?.x,
+        24,
+      );
+      assert.equal(
+        packedHero?.canvas?.sizes?.[headingNodeId]?.desktop?.width,
+        540,
+      );
+      assert.equal(
+        packedHero?.canvas?.buttonBackgrounds?.[buttonNodeId],
+        "#BC5633",
+      );
+      assert.equal(
+        validateOS2PageTemplate(packed.activePageTemplate, manifest).ok,
+        true,
+      );
+
+      // 4. cloneOS2SectionWithNewId remaps both section prefix and block IDs in canvas overlay
+      const clonedHero = cloneOS2SectionWithNewId(packedHero!, heroId, "hero_copy");
+      const clonedHeadingBlockId = clonedHero.blockOrder?.find(
+        (id) => clonedHero.blocks?.[id]?.type === "heading",
+      );
+      assert.ok(clonedHeadingBlockId);
+      assert.notEqual(clonedHeadingBlockId, headingBlockId);
+      const clonedHeadingNodeId = `hero_copy-${clonedHeadingBlockId}-text`;
+      assert.equal(
+        clonedHero.canvas?.content?.[clonedHeadingNodeId],
+        "Updated Freeform Heading",
+      );
+      assert.equal(
+        clonedHero.canvas?.positions?.[clonedHeadingNodeId]?.desktop?.x,
+        24,
+      );
+    }
   });
 });

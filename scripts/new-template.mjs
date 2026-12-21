@@ -148,6 +148,9 @@ const OS2_SECTIONS = {
         default: "/categories",
       },
     ],
+    editableNodes: [
+      { id: "$section-text", label: "Announcement", kind: "text" },
+    ],
     presets: [{ name: "Announcement Bar" }],
   },
 
@@ -177,6 +180,9 @@ const OS2_SECTIONS = {
         label: "Show cart button",
         default: true,
       },
+    ],
+    editableNodes: [
+      { id: "$section-brand", label: "Brand Name", kind: "heading" },
     ],
     presets: [{ name: "Header Navigation" }],
   },
@@ -354,6 +360,11 @@ const OS2_SECTIONS = {
         default: 8,
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Section Heading", kind: "heading" },
+      { id: "$section-subtitle", label: "Subtitle", kind: "text" },
+      { id: "$section-cta", label: "View All Link", kind: "button" },
+    ],
     presets: [{ name: "Featured Collection" }],
   },
 
@@ -399,6 +410,11 @@ const OS2_SECTIONS = {
         default: "/categories",
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Heading", kind: "heading" },
+      { id: "$section-body", label: "Body Copy", kind: "text" },
+      { id: "$section-cta", label: "Action Button", kind: "button" },
+    ],
     presets: [{ name: "Editorial Statement" }],
   },
 
@@ -422,6 +438,10 @@ const OS2_SECTIONS = {
         label: "Show email, phone & address",
         default: true,
       },
+    ],
+    editableNodes: [
+      { id: "$section-brand", label: "Brand Name", kind: "heading" },
+      { id: "$section-tagline", label: "Brand Tagline", kind: "text" },
     ],
     presets: [{ name: "Store Footer" }],
   },
@@ -513,6 +533,9 @@ const OS2_SECTIONS = {
         ],
       },
     ],
+    editableNodes: [
+      { id: "$section-title", label: "Category Title", kind: "heading", readOnly: true },
+    ],
     presets: [{ name: "Category Header & Grid" }],
   },
 
@@ -542,6 +565,9 @@ const OS2_SECTIONS = {
         ],
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Page Heading", kind: "heading" },
+    ],
     presets: [{ name: "Catalog Browser" }],
   },
 
@@ -565,6 +591,10 @@ const OS2_SECTIONS = {
         label: "Brand story",
         default: "",
       },
+    ],
+    editableNodes: [
+      { id: "$section-heading", label: "Page Heading", kind: "heading" },
+      { id: "$section-story", label: "Brand Story", kind: "text" },
     ],
     presets: [{ name: "Brand Story" }],
   },
@@ -964,11 +994,12 @@ import {
   resolveDynamicString,
   resolveStoreCategories,
 } from "@/src/storefront-core/dynamic-sources";
-import { BlockFrame } from "@/src/storefront-core/os2/section-frame";
+import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
-  OS2EditableButton,
-  OS2EditableText,
-} from "@/src/storefront-core/os2/editable-primitives";
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import { PREVIEW_SAMPLE_PRODUCTS } from "@/src/storefront-core/preview-sample-catalog";
 import { formatNaira, type Product } from "@/src/storefront-core/product";
@@ -1105,7 +1136,9 @@ function ProductCard({
 }
 
 export function AnnouncementBarSection({
+  sectionId,
   settings,
+  canvas,
   storeSlug,
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
@@ -1117,6 +1150,22 @@ export function AnnouncementBarSection({
   const linkHref =
     typeof settings.linkHref === "string" ? settings.linkHref.trim() : "";
 
+  const textNodeId = \`\${sectionId}-text\`;
+  const textNode = (
+    <OS2CanvasText
+      id={textNodeId}
+      canvas={canvas}
+      as="span"
+      label="Announcement"
+      defaultText={text}
+      display="inline-block"
+      resizable={false}
+      movable={false}
+      className="text-[11px] @sm:text-xs font-medium truncate whitespace-nowrap"
+      style={{ color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))" }}
+    />
+  );
+
   return (
     <div
       className="w-full py-2 px-4 text-center flex items-center justify-center"
@@ -1125,7 +1174,9 @@ export function AnnouncementBarSection({
         color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
       }}
     >
-      {linkHref ? (
+      {isDesignMode ? (
+        textNode
+      ) : linkHref ? (
         <Link
           href={resolveHref(linkHref)}
           onClick={(e) => {
@@ -1134,21 +1185,27 @@ export function AnnouncementBarSection({
               onNavigateInEditor?.(linkHref);
             }
           }}
-          className="text-[11px] @sm:text-xs font-medium hover:opacity-85 transition-opacity truncate"
+          className="hover:opacity-85 transition-opacity inline-flex items-center max-w-full"
         >
-          {text}
+          {textNode}
         </Link>
       ) : (
-        <span className="text-[11px] @sm:text-xs font-medium truncate">
-          {text}
-        </span>
+        textNode
+      )}
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[textNodeId]}
+        />
       )}
     </div>
   );
 }
 
 export function HeaderNavbarSection({
+  sectionId,
   settings,
+  canvas,
   storeData,
   storeSlug,
   navigation,
@@ -1214,26 +1271,67 @@ export function HeaderNavbarSection({
             )}
           </button>
 
-          <Link
-            href={resolveHref("/")}
-            onClick={(e) => handleNavClick(e, "/")}
-            className="flex items-center gap-2.5 min-w-0"
-          >
-            {showLogo && logoUrl ? (
-              <img
-                src={logoUrl}
-                alt={storeName}
-                className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
-                style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+          {isDesignMode ? (
+            <div className="flex items-center gap-2.5 min-w-0 cursor-default select-none">
+              {showLogo && logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={storeName}
+                  className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
+                  style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                />
+              ) : null}
+              <OS2CanvasText
+                id={\`\${sectionId}-brand\`}
+                canvas={canvas}
+                as="span"
+                label="Brand Name"
+                defaultText={storeName}
+                display="inline-block"
+                resizable={false}
+                movable={false}
+                className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate whitespace-nowrap"
+                style={{
+                  color: "var(--brand-text, #0f0e0d)",
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "600",
+                }}
+                defaults={{ fontWeight: "600" }}
               />
-            ) : null}
-            <span
-              className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate"
-              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            </div>
+          ) : (
+            <Link
+              href={resolveHref("/")}
+              onClick={(e) => handleNavClick(e, "/")}
+              className="flex items-center gap-2.5 min-w-0"
             >
-              {storeName}
-            </span>
-          </Link>
+              {showLogo && logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={storeName}
+                  className="w-8 h-8 object-cover shrink-0 outline outline-1 outline-[var(--brand-border,#e5e7eb)]"
+                  style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                />
+              ) : null}
+              <OS2CanvasText
+                id={\`\${sectionId}-brand\`}
+                canvas={canvas}
+                as="span"
+                label="Brand Name"
+                defaultText={storeName}
+                display="inline-block"
+                resizable={false}
+                movable={false}
+                className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate whitespace-nowrap"
+                style={{
+                  color: "var(--brand-text, #0f0e0d)",
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "600",
+                }}
+                defaults={{ fontWeight: "600" }}
+              />
+            </Link>
+          )}
         </div>
 
         <nav className="hidden @md:flex items-center gap-6">
@@ -1291,14 +1389,16 @@ export function HeaderNavbarSection({
 
 export function HeroBannerSection({
   sectionId,
-  scope,
   settings,
   blocks,
   blockOrder,
+  canvas,
   storeData,
+  storeSlug,
   colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const schemeKey =
     typeof settings.colorScheme === "string"
       ? settings.colorScheme
@@ -1319,6 +1419,17 @@ export function HeroBannerSection({
     categoryName:
       routeEntity.kind === "category" ? routeEntity.category.name : null,
   };
+
+  const mobileIds: string[] = [];
+  for (const blockId of blockOrder) {
+    const block = blocks[blockId];
+    if (!block || block.disabled) continue;
+    if (block.type === "eyebrow" || block.type === "heading" || block.type === "text") {
+      mobileIds.push(\`\${sectionId}-\${blockId}-text\`);
+    } else if (block.type === "buttons") {
+      mobileIds.push(\`\${sectionId}-\${blockId}-primary\`);
+    }
+  }
 
   return (
     <section
@@ -1342,97 +1453,70 @@ export function HeroBannerSection({
               : "items-start text-left max-w-2xl"
           }\`}
         >
-          {blockOrder.map((blockId, idx) => {
+          {blockOrder.map((blockId) => {
             const block = blocks[blockId];
             if (!block || block.disabled) return null;
 
             if (block.type === "eyebrow") {
               const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
               return (
-                <BlockFrame
+                <OS2CanvasText
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  blockType={block.type}
-                  label="Eyebrow"
-                  index={idx}
-                  totalCount={blockOrder.length}
-                  draggableBlock
-                >
-                  <OS2EditableText
-                    value={resolveDynamicString(rawText, ctx)}
-                    rawValue={rawText}
-                    as="p"
-                    scope={scope}
-                    sectionId={sectionId}
-                    blockId={blockId}
-                    settingKey="text"
-                    blockStyle={block.style}
-                    className="text-[11px] @sm:text-xs font-semibold uppercase tracking-[0.14em]"
-                    style={{ color: "var(--brand-secondary, #787574)" }}
-                  />
-                </BlockFrame>
+                  id={\`\${sectionId}-\${blockId}-text\`}
+                  canvas={canvas}
+                  as="p"
+                  label="Eyebrow Label"
+                  defaultText={resolveDynamicString(rawText, ctx)}
+                  className="text-[11px] @sm:text-xs font-semibold uppercase tracking-[0.14em] block"
+                  style={{ color: "var(--brand-secondary, #787574)", fontWeight: "600" }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={100}
+                  maxWidth={480}
+                />
               );
             }
 
             if (block.type === "heading") {
               const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
               return (
-                <BlockFrame
+                <OS2CanvasText
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  blockType={block.type}
+                  id={\`\${sectionId}-\${blockId}-text\`}
+                  canvas={canvas}
+                  as="h1"
                   label="Heading"
-                  index={idx}
-                  totalCount={blockOrder.length}
-                  draggableBlock
-                >
-                  <OS2EditableText
-                    value={resolveDynamicString(rawText, ctx)}
-                    rawValue={rawText}
-                    as="h1"
-                    scope={scope}
-                    sectionId={sectionId}
-                    blockId={blockId}
-                    settingKey="text"
-                    blockStyle={block.style}
-                    className="text-3xl @sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08]"
-                    style={{ fontFamily: "var(--font-heading, inherit)" }}
-                  />
-                </BlockFrame>
+                  defaultText={resolveDynamicString(rawText, ctx)}
+                  className="text-3xl @sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08] block"
+                  style={{
+                    color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+                    fontFamily: "var(--font-heading, inherit)",
+                    fontWeight: "600",
+                  }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={180}
+                  maxWidth={760}
+                />
               );
             }
 
             if (block.type === "text") {
               const rawText = typeof block.settings.text === "string" ? block.settings.text : "";
               return (
-                <BlockFrame
+                <OS2CanvasText
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  blockType={block.type}
-                  label="Text"
-                  index={idx}
-                  totalCount={blockOrder.length}
-                  draggableBlock
-                >
-                  <OS2EditableText
-                    value={resolveDynamicString(rawText, ctx)}
-                    rawValue={rawText}
-                    as="p"
-                    scope={scope}
-                    sectionId={sectionId}
-                    blockId={blockId}
-                    settingKey="text"
-                    multiline
-                    blockStyle={block.style}
-                    className="text-sm @sm:text-base opacity-80 leading-relaxed max-w-xl"
-                  />
-                </BlockFrame>
+                  id={\`\${sectionId}-\${blockId}-text\`}
+                  canvas={canvas}
+                  as="p"
+                  label="Body Text"
+                  defaultText={resolveDynamicString(rawText, ctx)}
+                  className="text-sm @sm:text-base opacity-80 leading-relaxed max-w-xl block"
+                  style={{ color: scheme?.text ?? "var(--brand-text, #0f0e0d)" }}
+                  resizable={true}
+                  minWidth={160}
+                  maxWidth={680}
+                />
               );
             }
 
@@ -1447,34 +1531,26 @@ export function HeroBannerSection({
                   : "/categories";
               if (!pLabel) return null;
               return (
-                <BlockFrame
-                  key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  blockType={block.type}
-                  label="Buttons"
-                  index={idx}
-                  totalCount={blockOrder.length}
-                  draggableBlock
-                  className="pt-2"
-                >
-                  <OS2EditableButton
-                    label={pLabel}
-                    href={pHref}
-                    scope={scope}
-                    sectionId={sectionId}
-                    blockId={blockId}
-                    labelSettingKey="primaryLabel"
-                    blockStyle={block.style}
+                <div key={blockId} className="pt-2">
+                  <OS2CanvasButton
+                    id={\`\${sectionId}-\${blockId}-primary\`}
+                    canvas={canvas}
+                    label="Primary Button"
+                    defaultText={pLabel}
+                    defaultHref={pHref}
+                    storeSlug={storeSlug}
                     className="inline-flex items-center justify-center gap-2 h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                     style={{
                       backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                       color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                       borderRadius: "var(--brand-radius, 0.75rem)",
+                      fontWeight: "600",
                     }}
+                    resizable={true}
+                    minWidth={120}
+                    maxWidth={340}
                   />
-                </BlockFrame>
+                </div>
               );
             }
 
@@ -1482,19 +1558,25 @@ export function HeroBannerSection({
           })}
         </div>
       </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
     </section>
   );
 }
 
 export function FeaturedCollectionSection({
+  sectionId,
   settings,
+  canvas,
   catalog,
   storeSlug,
   isPreview,
   isDesignMode,
 }: OS2SectionRenderProps) {
-  const resolveHref = useStorefrontHref(storeSlug);
-  const { onNavigateInEditor } = useOS2Editor();
   const heading =
     typeof settings.heading === "string" && settings.heading
       ? settings.heading
@@ -1518,6 +1600,10 @@ export function FeaturedCollectionSection({
     usePreviewFallback: isPreview || isDesignMode,
   });
 
+  const headingId = \`\${sectionId}-heading\`;
+  const subtitleId = \`\${sectionId}-subtitle\`;
+  const ctaId = \`\${sectionId}-cta\`;
+
   return (
     <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div
@@ -1525,31 +1611,51 @@ export function FeaturedCollectionSection({
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h2
-              className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em]"
-              style={{ fontFamily: "var(--font-heading, inherit)" }}
-            >
-              {heading}
-            </h2>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <OS2CanvasText
+              id={headingId}
+              canvas={canvas}
+              as="h2"
+              label="Section Heading"
+              defaultText={heading}
+              className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] block"
+              style={{
+                color: "var(--brand-text, #0f0e0d)",
+                fontFamily: "var(--font-heading, inherit)",
+                fontWeight: "600",
+              }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={140}
+              maxWidth={560}
+            />
             {subtitle ? (
-              <p className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] mt-0.5">
-                {subtitle}
-              </p>
+              <OS2CanvasText
+                id={subtitleId}
+                canvas={canvas}
+                as="p"
+                label="Subtitle"
+                defaultText={subtitle}
+                className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] block"
+                style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+                resizable={true}
+                minWidth={140}
+                maxWidth={560}
+              />
             ) : null}
           </div>
-          <Link
-            href={resolveHref("/categories")}
-            onClick={(e) => {
-              if (isDesignMode) {
-                e.preventDefault();
-                onNavigateInEditor?.("/categories");
-              }
-            }}
-            className="text-xs @sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100"
-          >
-            View all
-          </Link>
+          <OS2CanvasButton
+            id={ctaId}
+            canvas={canvas}
+            label="View All Link"
+            defaultText="View all"
+            defaultHref="/categories"
+            storeSlug={storeSlug}
+            className="text-xs @sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100 inline-flex items-center"
+            style={{ color: "var(--brand-text, #0f0e0d)" }}
+            resizable={false}
+            movable={false}
+          />
         </div>
 
         {products.length === 0 ? (
@@ -1577,11 +1683,13 @@ export function FeaturedCollectionSection({
 
 export function RichTextSection({
   sectionId,
-  scope,
   settings,
+  canvas,
   storeData,
+  storeSlug,
   routeEntity,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const centered = settings.alignment !== "left";
   const ctx = {
     storeName: storeData.store_name,
@@ -1591,73 +1699,108 @@ export function RichTextSection({
       routeEntity.kind === "category" ? routeEntity.category.name : null,
   };
 
-  const rawHeading = typeof settings.heading === "string" ? settings.heading : "";
-  const rawBody = typeof settings.body === "string" ? settings.body : "";
-  const rawCtaLabel = typeof settings.ctaLabel === "string" ? settings.ctaLabel : "";
-
-  const heading = resolveDynamicString(rawHeading, ctx);
-  const body = resolveDynamicString(rawBody, ctx);
-  const ctaLabel = resolveDynamicString(rawCtaLabel, ctx);
+  const heading = resolveDynamicString(
+    typeof settings.heading === "string" ? settings.heading : "",
+    ctx,
+  );
+  const body = resolveDynamicString(
+    typeof settings.body === "string" ? settings.body : "",
+    ctx,
+  );
+  const ctaLabel = resolveDynamicString(
+    typeof settings.ctaLabel === "string" ? settings.ctaLabel : "",
+    ctx,
+  );
   const ctaHref =
     typeof settings.ctaHref === "string" && settings.ctaHref
       ? settings.ctaHref
       : "/categories";
 
+  const headingId = \`\${sectionId}-heading\`;
+  const bodyId = \`\${sectionId}-body\`;
+  const ctaId = \`\${sectionId}-cta\`;
+
   return (
     <section className="w-full px-3 @sm:px-6 py-8 @sm:py-14">
       <div
-        className={\`mx-auto max-w-3xl space-y-3 @sm:space-y-4 \${
-          centered ? "text-center" : "text-left"
+        className={\`mx-auto max-w-3xl space-y-3 @sm:space-y-4 flex flex-col \${
+          centered ? "items-center text-center" : "items-start text-left"
         }\`}
       >
         {heading ? (
-          <OS2EditableText
-            value={heading}
-            rawValue={rawHeading}
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
             as="h2"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="heading"
-            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em]"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
+            label="Heading"
+            defaultText={heading}
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] block w-full"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+              textAlign: centered ? "center" : "left",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
           />
         ) : null}
         {body ? (
-          <OS2EditableText
-            value={body}
-            rawValue={rawBody}
+          <OS2CanvasText
+            id={bodyId}
+            canvas={canvas}
             as="p"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="body"
-            multiline
-            className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line"
+            label="Body Copy"
+            defaultText={body}
+            className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line block w-full"
+            style={{
+              color: "var(--brand-text-secondary, #6e6a68)",
+              textAlign: centered ? "center" : "left",
+            }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
           />
         ) : null}
         {ctaLabel ? (
           <div className="pt-2">
-            <OS2EditableButton
-              label={ctaLabel}
-              href={ctaHref}
-              scope={scope}
-              sectionId={sectionId}
-              labelSettingKey="ctaLabel"
+            <OS2CanvasButton
+              id={ctaId}
+              canvas={canvas}
+              label="Action Button"
+              defaultText={ctaLabel}
+              defaultHref={ctaHref}
+              storeSlug={storeSlug}
               className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
               style={{
                 backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                 color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                 borderRadius: "var(--brand-radius, 0.75rem)",
+                fontWeight: "600",
               }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={340}
             />
           </div>
         ) : null}
       </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[headingId, bodyId, ctaId]}
+        />
+      )}
     </section>
   );
 }
 
 export function FooterColumnsSection({
+  sectionId,
   settings,
+  canvas,
   storeData,
   storeSlug,
   navigation,
@@ -1686,15 +1829,35 @@ export function FooterColumnsSection({
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="space-y-2">
-          <p
-            className="text-base font-semibold tracking-[-0.02em]"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            {storeName}
-          </p>
-          <p className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed max-w-xs">
-            {tagline}
-          </p>
+          <OS2CanvasText
+            id={\`\${sectionId}-brand\`}
+            canvas={canvas}
+            as="p"
+            label="Brand Name"
+            defaultText={storeName}
+            className="text-base font-semibold tracking-[-0.02em] block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={100}
+            maxWidth={340}
+          />
+          <OS2CanvasText
+            id={\`\${sectionId}-tagline\`}
+            canvas={canvas}
+            as="p"
+            label="Brand Tagline"
+            defaultText={tagline}
+            className="text-xs @sm:text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed max-w-xs block"
+            style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={380}
+          />
         </div>
 
         <div className="space-y-2">
@@ -1739,10 +1902,10 @@ export function FooterColumnsSection({
 
 export function MainProductSection({
   sectionId,
-  scope,
   settings,
   blocks,
   blockOrder,
+  canvas,
   routeEntity,
   catalog,
   isDesignMode,
@@ -1814,85 +1977,85 @@ export function MainProductSection({
 
             if (block.type === "title") {
               return (
-                <BlockFrame
+                <OS2CanvasText
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
+                  id={\`\${sectionId}-product-title\`}
+                  canvas={canvas}
+                  as="h1"
                   label="Product Title"
-                >
-                  <h1
-                    className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em]"
-                    style={{ fontFamily: "var(--font-heading, inherit)" }}
-                  >
-                    {product.name}
-                  </h1>
-                </BlockFrame>
+                  readOnly={true}
+                  defaultText={product.name}
+                  className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] block"
+                  style={{
+                    color: "var(--brand-text, #0f0e0d)",
+                    fontFamily: "var(--font-heading, inherit)",
+                    fontWeight: "600",
+                  }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={160}
+                  maxWidth={600}
+                />
               );
             }
 
             if (block.type === "price") {
               return (
-                <BlockFrame
+                <OS2CanvasText
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  label="Price"
-                >
-                  <p
-                    className="text-xl @sm:text-2xl font-semibold tabular-nums"
-                    style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
-                  >
-                    {formatNaira(baseEffective)}
-                  </p>
-                </BlockFrame>
+                  id={\`\${sectionId}-product-price\`}
+                  canvas={canvas}
+                  as="p"
+                  label="Product Price"
+                  readOnly={true}
+                  defaultText={formatNaira(baseEffective)}
+                  className="text-xl @sm:text-2xl font-semibold tabular-nums block"
+                  style={{
+                    color: "var(--co-brand, var(--brand-primary, #bc5633))",
+                    fontWeight: "600",
+                  }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={false}
+                  movable={false}
+                />
               );
             }
 
             if (block.type === "variant_picker") {
               if (product.options.length === 0) return null;
               return (
-                <BlockFrame
-                  key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  label="Variant Selector"
-                >
-                  <div className="flex flex-wrap gap-2">
-                    {product.options.map((opt) => {
-                      const active = effectiveSelectedOption === opt.name;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setSelectedOptionName(opt.name)}
-                          className={\`min-h-[40px] px-3.5 text-xs font-medium border transition-colors cursor-pointer \${
-                            active
-                              ? ""
-                              : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
-                          }\`}
-                          style={{
-                            borderRadius: "var(--brand-radius, 0.75rem)",
-                            ...(active
-                              ? {
-                                  backgroundColor:
-                                    "var(--co-brand, var(--brand-primary, #bc5633))",
-                                  color:
-                                    "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
-                                  borderColor:
-                                    "var(--co-brand-border, var(--brand-primary, #bc5633))",
-                                }
-                              : {}),
-                          }}
-                        >
-                          {opt.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </BlockFrame>
+                <div key={blockId} className="flex flex-wrap gap-2">
+                  {product.options.map((opt) => {
+                    const active = effectiveSelectedOption === opt.name;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedOptionName(opt.name)}
+                        className={\`min-h-[40px] px-3.5 text-xs font-medium border transition-colors cursor-pointer \${
+                          active
+                            ? ""
+                            : "border-[var(--brand-border-strong,#d1d5db)] hover:border-[var(--brand-text,#0f0e0d)]"
+                        }\`}
+                        style={{
+                          borderRadius: "var(--brand-radius, 0.75rem)",
+                          ...(active
+                            ? {
+                                backgroundColor:
+                                  "var(--co-brand, var(--brand-primary, #bc5633))",
+                                color:
+                                  "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
+                                borderColor:
+                                  "var(--co-brand-border, var(--brand-primary, #bc5633))",
+                              }
+                            : {}),
+                        }}
+                      >
+                        {opt.name}
+                      </button>
+                    );
+                  })}
+                </div>
               );
             }
 
@@ -1903,122 +2066,123 @@ export function MainProductSection({
                   ? block.settings.ctaLabel
                   : "Add to Cart";
               return (
-                <BlockFrame
-                  key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  label="Buy Buttons"
-                  className="pt-2"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className="inline-flex items-center border border-[var(--brand-border-strong,#d1d5db)] h-11 px-1"
-                      style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setQty((q) => Math.max(1, q - 1))}
-                        aria-label="Decrease quantity"
-                        className="w-8 h-8 inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <MinusIcon className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="w-8 text-center text-sm font-medium tabular-nums">
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQty((q) =>
-                            Math.min(Math.max(1, product.quantity), q + 1),
-                          )
-                        }
-                        aria-label="Increase quantity"
-                        className="w-8 h-8 inline-flex items-center justify-center cursor-pointer"
-                      >
-                        <PlusIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                <div key={blockId} className="pt-2 flex items-center gap-2.5">
+                  <div
+                    className="inline-flex items-center border border-[var(--brand-border-strong,#d1d5db)] h-11 px-1 shrink-0"
+                    style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+                  >
                     <button
                       type="button"
+                      onClick={() => setQty((q) => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                      className="w-8 h-8 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <MinusIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-8 text-center text-sm font-medium tabular-nums">
+                      {qty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQty((q) =>
+                          Math.min(Math.max(1, product.quantity), q + 1),
+                        )
+                      }
+                      aria-label="Increase quantity"
+                      className="w-8 h-8 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <PlusIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <OS2CanvasButton
+                      id={\`\${sectionId}-buy-add\`}
+                      canvas={canvas}
+                      label="Add to Cart Button"
+                      defaultText={
+                        product.quantity <= 0
+                          ? "Sold Out"
+                          : justAdded
+                            ? "Added to Cart"
+                            : ctaLabel
+                      }
+                      supportsLink={false}
                       disabled={product.quantity <= 0}
-                      onClick={handleAdd}
-                      className="flex-1 min-h-[44px] h-11 px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                      onLiveClick={handleAdd}
+                      className="w-full min-h-[44px] h-11 px-5 text-sm font-semibold inline-flex items-center justify-center active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 disabled:opacity-45 cursor-pointer"
                       style={{
+                        display: "block",
+                        width: "100%",
                         backgroundColor:
                           "var(--co-brand, var(--brand-primary, #bc5633))",
                         color:
                           "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
                         borderRadius: "var(--brand-radius, 0.75rem)",
+                        fontWeight: "600",
                       }}
-                    >
-                      {product.quantity <= 0
-                        ? "Sold Out"
-                        : justAdded
-                          ? "Added to Cart"
-                          : ctaLabel}
-                    </button>
+                      resizable={false}
+                      movable={false}
+                    />
                   </div>
-                </BlockFrame>
+                </div>
               );
             }
 
             if (block.type === "description" && product.description) {
               return (
-                <BlockFrame
+                <div
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  label="Description"
                   className="pt-3 border-t border-[var(--brand-border,#e5e7eb)]"
                 >
-                  <p className="text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line">
-                    {product.description}
-                  </p>
-                </BlockFrame>
+                  <OS2CanvasText
+                    id={\`\${sectionId}-product-description\`}
+                    canvas={canvas}
+                    as="p"
+                    label="Product Description"
+                    readOnly={true}
+                    defaultText={product.description}
+                    className="text-sm text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line block"
+                    style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+                    resizable={true}
+                    minWidth={160}
+                    maxWidth={600}
+                  />
+                </div>
               );
             }
 
             if (block.type === "share") {
               return (
-                <BlockFrame
+                <button
                   key={blockId}
-                  scope={scope}
-                  sectionId={sectionId}
-                  blockId={blockId}
-                  label="Share Link"
+                  type="button"
+                  onClick={async () => {
+                    if (typeof window === "undefined") return;
+                    try {
+                      await navigator.clipboard.writeText(
+                        window.location.href,
+                      );
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    } catch {
+                      // Ignore clipboard failures
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--brand-text-secondary,#6e6a68)] hover:text-[var(--brand-text,#0f0e0d)] cursor-pointer"
                 >
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (typeof window === "undefined") return;
-                      try {
-                        await navigator.clipboard.writeText(
-                          window.location.href,
-                        );
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1800);
-                      } catch {
-                        // Ignore clipboard failures
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--brand-text-secondary,#6e6a68)] hover:text-[var(--brand-text,#0f0e0d)] cursor-pointer"
-                  >
-                    {copied ? (
-                      <>
-                        <CheckIcon className="w-3.5 h-3.5" />
-                        <span>Link copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <CopyIcon className="w-3.5 h-3.5" />
-                        <span>Share product link</span>
-                      </>
-                    )}
-                  </button>
-                </BlockFrame>
+                  {copied ? (
+                    <>
+                      <CheckIcon className="w-3.5 h-3.5" />
+                      <span>Link copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="w-3.5 h-3.5" />
+                      <span>Share product link</span>
+                    </>
+                  )}
+                </button>
               );
             }
 
@@ -2026,14 +2190,28 @@ export function MainProductSection({
           })}
         </div>
       </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[
+            \`\${sectionId}-product-title\`,
+            \`\${sectionId}-product-price\`,
+            \`\${sectionId}-product-description\`,
+            \`\${sectionId}-buy-add\`,
+          ]}
+        />
+      )}
     </section>
   );
 }
 
 export function MainCategorySection({
+  sectionId,
   settings,
+  canvas,
   routeEntity,
   storeSlug,
+  isDesignMode,
 }: OS2SectionRenderProps) {
   const categoryName =
     routeEntity.kind === "category"
@@ -2057,12 +2235,24 @@ export function MainCategorySection({
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="pb-4 border-b border-[var(--brand-border,#e5e7eb)] flex items-baseline justify-between gap-4">
-          <h1
-            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em]"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            {categoryName}
-          </h1>
+          <OS2CanvasText
+            id={\`\${sectionId}-title\`}
+            canvas={canvas}
+            as="h1"
+            label="Category Title"
+            readOnly={true}
+            defaultText={categoryName}
+            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em] block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={560}
+          />
           <span className="text-xs @sm:text-sm text-[var(--brand-text-muted,#787574)] tabular-nums shrink-0">
             {products.length} {products.length === 1 ? "item" : "items"}
           </span>
@@ -2097,7 +2287,9 @@ export function MainCategorySection({
 }
 
 export function MainCategoriesIndexSection({
+  sectionId,
   settings,
+  canvas,
   catalog,
   storeSlug,
   isPreview,
@@ -2137,12 +2329,23 @@ export function MainCategoriesIndexSection({
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="flex flex-col @md:flex-row @md:items-end justify-between gap-4">
-          <h1
-            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em]"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            {heading}
-          </h1>
+          <OS2CanvasText
+            id={\`\${sectionId}-heading\`}
+            canvas={canvas}
+            as="h1"
+            label="Page Heading"
+            defaultText={heading}
+            className="text-2xl @sm:text-4xl font-semibold tracking-[-0.03em] block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={560}
+          />
           <div
             className="relative w-full @md:w-72 border border-[var(--brand-border-strong,#d1d5db)] flex items-center px-3 min-h-[44px] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)]"
             style={{ borderRadius: "var(--brand-radius, 9999px)" }}
@@ -2261,10 +2464,13 @@ export function MainCategoriesIndexSection({
 }
 
 export function MainAboutSection({
+  sectionId,
   settings,
+  canvas,
   storeData,
   routeEntity,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -2287,16 +2493,42 @@ export function MainAboutSection({
         className="mx-auto max-w-3xl space-y-4"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <h1
-          className="text-3xl @sm:text-4xl font-semibold tracking-[-0.03em]"
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
-          {heading}
-        </h1>
-        <p className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line max-w-2xl">
-          {story}
-        </p>
+        <OS2CanvasText
+          id={\`\${sectionId}-heading\`}
+          canvas={canvas}
+          as="h1"
+          label="Page Heading"
+          defaultText={heading}
+          className="text-3xl @sm:text-4xl font-semibold tracking-[-0.03em] block"
+          style={{
+            color: "var(--brand-text, #0f0e0d)",
+            fontFamily: "var(--font-heading, inherit)",
+            fontWeight: "600",
+          }}
+          defaults={{ fontWeight: "600" }}
+          resizable={true}
+          minWidth={160}
+          maxWidth={680}
+        />
+        <OS2CanvasText
+          id={\`\${sectionId}-story\`}
+          canvas={canvas}
+          as="p"
+          label="Brand Story"
+          defaultText={story}
+          className="text-sm @sm:text-base text-[var(--brand-text-secondary,#6e6a68)] leading-relaxed whitespace-pre-line max-w-2xl block"
+          style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+          resizable={true}
+          minWidth={160}
+          maxWidth={720}
+        />
       </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[\`\${sectionId}-heading\`, \`\${sectionId}-story\`]}
+        />
+      )}
     </section>
   );
 }

@@ -1,0 +1,876 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { RegistryIcon } from "@/src/builder/registry-icon";
+import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import {
+  resolveCollectionSource,
+  resolveDynamicString,
+  resolveStoreCategories,
+} from "@/src/storefront-core/dynamic-sources";
+import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
+import {
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasIcon,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
+import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+import { GentsProductCard, type GentsBadgeTone } from "./product-card";
+
+export function HeroBannerSection({
+  sectionId,
+  settings,
+  blocks,
+  blockOrder,
+  canvas,
+  storeData,
+  storeSlug,
+  routeEntity,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const ctx = {
+    storeName: storeData.store_name,
+    storeDescription: storeData.description,
+    product: routeEntity.kind === "product" ? routeEntity.product : null,
+    categoryName:
+      routeEntity.kind === "category" ? routeEntity.category.name : null,
+  };
+
+  const backgroundImage =
+    typeof settings.backgroundImage === "string"
+      ? settings.backgroundImage.trim()
+      : "";
+  const isCentered = settings.alignment === "center";
+  const heightClass =
+    settings.height === "compact"
+      ? "min-h-[340px] @md:min-h-[420px] py-12 @md:py-16"
+      : settings.height === "medium"
+        ? "min-h-[420px] @md:min-h-[540px] py-14 @md:py-20"
+        : "min-h-[460px] @md:min-h-[620px] py-16 @md:py-24";
+
+  const overlay = extractOverlayProps(settings, {
+    defaultStyle: "solid",
+    defaultOpacity: 40,
+    defaultColor: "#1A1C1C",
+  });
+
+  const mobileIds: string[] = [];
+  for (const blockId of blockOrder) {
+    const block = blocks[blockId];
+    if (!block || block.disabled) continue;
+    if (block.type === "eyebrow" || block.type === "heading" || block.type === "text") {
+      mobileIds.push(`${sectionId}-${blockId}-text`);
+    } else if (block.type === "buttons") {
+      mobileIds.push(`${sectionId}-${blockId}-primary`);
+    }
+  }
+
+  return (
+    <section
+      className={`relative w-full overflow-hidden flex items-center bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] ${heightClass}`}
+    >
+      {backgroundImage ? (
+        <img
+          src={backgroundImage}
+          alt={storeData.store_name || "Hero editorial"}
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-45 pointer-events-none"
+        />
+      ) : null}
+
+      {renderOverlay(overlay)}
+
+      <div
+        className={`relative z-20 mx-auto w-full px-5 @md:px-10 flex flex-col ${
+          isCentered ? "items-center text-center" : "items-start text-left"
+        }`}
+        style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      >
+        <div
+          className={`flex flex-col gap-5 @md:gap-7 w-full max-w-3xl min-w-0 ${
+            isCentered ? "items-center" : "items-start"
+          }`}
+        >
+          {blockOrder.map((blockId) => {
+            const block = blocks[blockId];
+            if (!block || block.disabled) return null;
+
+            if (block.type === "eyebrow") {
+              const rawText =
+                typeof block.settings.text === "string"
+                  ? block.settings.text
+                  : "";
+              const text = resolveDynamicString(rawText, ctx);
+              return (
+                <OS2CanvasText
+                  key={blockId}
+                  id={`${sectionId}-${blockId}-text`}
+                  canvas={canvas}
+                  as="p"
+                  label="Eyebrow Label"
+                  defaultText={text}
+                  className="text-[10px] @md:text-[11px] font-semibold uppercase tracking-[0.22em] text-white/85 block"
+                  style={{ color: "rgba(255,255,255,0.85)" }}
+                  resizable={true}
+                  minWidth={100}
+                  maxWidth={500}
+                />
+              );
+            }
+
+            if (block.type === "heading") {
+              const rawText =
+                typeof block.settings.text === "string"
+                  ? block.settings.text
+                  : "";
+              const text = resolveDynamicString(rawText, ctx);
+              return (
+                <OS2CanvasText
+                  key={blockId}
+                  id={`${sectionId}-${blockId}-text`}
+                  canvas={canvas}
+                  as="h1"
+                  label="Hero Heading"
+                  defaultText={text}
+                  className="text-white italic uppercase font-semibold tracking-tight leading-[0.94] whitespace-pre-line break-words max-w-full py-1 block"
+                  style={{
+                    color: "#FFFFFF",
+                    fontFamily: "var(--font-heading, inherit)",
+                    fontSize: "clamp(2.4rem, 7.8vw, 6.25rem)",
+                    fontStyle: "italic",
+                    fontWeight: "600",
+                  }}
+                  defaults={{ fontWeight: "600", fontStyle: "italic" }}
+                  resizable={true}
+                  minWidth={200}
+                  maxWidth={960}
+                />
+              );
+            }
+
+            if (block.type === "text") {
+              const rawText =
+                typeof block.settings.text === "string"
+                  ? block.settings.text
+                  : "";
+              const text = resolveDynamicString(rawText, ctx);
+              if (!text) return null;
+              return (
+                <OS2CanvasText
+                  key={blockId}
+                  id={`${sectionId}-${blockId}-text`}
+                  canvas={canvas}
+                  as="p"
+                  label="Hero Copy"
+                  defaultText={text}
+                  className="text-sm @md:text-base text-white/85 leading-relaxed max-w-lg break-words block"
+                  style={{ color: "rgba(255,255,255,0.85)" }}
+                  resizable={true}
+                  minWidth={160}
+                  maxWidth={700}
+                />
+              );
+            }
+
+            if (block.type === "buttons") {
+              const primaryLabel = resolveDynamicString(
+                typeof block.settings.primaryLabel === "string"
+                  ? block.settings.primaryLabel
+                  : "Explore Now",
+                ctx,
+              );
+              const primaryHref =
+                typeof block.settings.primaryHref === "string" &&
+                block.settings.primaryHref
+                  ? block.settings.primaryHref
+                  : "/categories";
+              return (
+                <div key={blockId} className="pt-2 @md:pt-4">
+                  <OS2CanvasButton
+                    id={`${sectionId}-${blockId}-primary`}
+                    canvas={canvas}
+                    label="Primary Button"
+                    defaultText={primaryLabel}
+                    defaultHref={primaryHref}
+                    storeSlug={storeSlug}
+                    className="inline-flex items-center justify-center gap-3 min-h-[44px] px-1 text-white text-xs font-semibold uppercase tracking-[0.18em] border-b border-white/70 hover:border-white transition-colors duration-200"
+                    style={{
+                      color: "#FFFFFF",
+                      fontFamily: "var(--font-body, inherit)",
+                      fontWeight: "600",
+                    }}
+                    resizable={true}
+                    minWidth={100}
+                    maxWidth={360}
+                  />
+                </div>
+              );
+            }
+
+            return null;
+          })}
+        </div>
+      </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
+    </section>
+  );
+}
+
+export function ValuesTickerSection({
+  sectionId,
+  settings,
+  blocks,
+  blockOrder,
+  canvas,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const activeIds = useMemo(
+    () => blockOrder.filter((id) => blocks[id] && !blocks[id].disabled),
+    [blockOrder, blocks],
+  );
+  const autoRotate = settings.autoRotateMobile !== false && !isDesignMode;
+  const [mobileIndex, setMobileIndex] = useState(0);
+
+  useEffect(() => {
+    if (!autoRotate || activeIds.length <= 1) return undefined;
+    const timer = setInterval(() => {
+      setMobileIndex((prev) => (prev + 1) % activeIds.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [autoRotate, activeIds.length]);
+
+  if (activeIds.length === 0) return null;
+
+  const safeMobileIndex = mobileIndex % activeIds.length;
+  const gridColsClass =
+    activeIds.length >= 4
+      ? "@md:grid-cols-4"
+      : activeIds.length === 2
+        ? "@md:grid-cols-2"
+        : "@md:grid-cols-3";
+
+  const mobileIds = activeIds.flatMap((blockId) => [
+    `${sectionId}-${blockId}-icon`,
+    `${sectionId}-${blockId}-title`,
+    `${sectionId}-${blockId}-desc`,
+  ]);
+
+  return (
+    <section
+      className="w-full py-8 bg-[var(--brand-surface-subtle,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden"
+      style={{ color: "var(--brand-text, #171717)" }}
+    >
+      <div
+        className="mx-auto px-5 @md:px-10"
+        style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      >
+        {/* Desktop 3-column grid */}
+        <div className={`hidden @md:grid ${gridColsClass} gap-8 text-left`}>
+          {activeIds.map((blockId) => {
+            const block = blocks[blockId];
+            if (!block) return null;
+            const iconName =
+              typeof block.settings.icon === "string"
+                ? block.settings.icon
+                : "shield-check";
+            const title =
+              typeof block.settings.title === "string"
+                ? block.settings.title
+                : "";
+            const description =
+              typeof block.settings.description === "string"
+                ? block.settings.description
+                : "";
+            return (
+              <div key={blockId} className="flex flex-col items-start gap-3 min-w-0">
+                <OS2CanvasIcon
+                  id={`${sectionId}-${blockId}-icon`}
+                  canvas={canvas}
+                  label="Pillar Icon"
+                  defaultIcon={iconName}
+                  defaultSize={20}
+                  defaultColor="var(--brand-text-muted, #787574)"
+                  resizable={false}
+                  movable={false}
+                />
+                <div className="space-y-1 w-full min-w-0">
+                  <OS2CanvasText
+                    id={`${sectionId}-${blockId}-title`}
+                    canvas={canvas}
+                    as="h3"
+                    label="Pillar Title"
+                    defaultText={title}
+                    className="text-[11px] font-semibold uppercase tracking-[0.16em] block"
+                    style={{
+                      color: "var(--brand-text, #171717)",
+                      fontWeight: "600",
+                    }}
+                    defaults={{ fontWeight: "600" }}
+                    resizable={true}
+                    minWidth={80}
+                    maxWidth={360}
+                  />
+                  <OS2CanvasText
+                    id={`${sectionId}-${blockId}-desc`}
+                    canvas={canvas}
+                    as="p"
+                    label="Pillar Description"
+                    defaultText={description}
+                    className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed break-words block"
+                    style={{ color: "var(--brand-text-muted, #787574)" }}
+                    resizable={true}
+                    minWidth={120}
+                    maxWidth={400}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mobile single-item rotating ticker */}
+        <div className="@md:hidden overflow-hidden">
+          <div
+            className="flex transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${safeMobileIndex * 100}%)` }}
+          >
+            {activeIds.map((blockId) => {
+              const block = blocks[blockId];
+              if (!block) return null;
+              const iconName =
+                typeof block.settings.icon === "string"
+                  ? block.settings.icon
+                  : "shield-check";
+              const title =
+                typeof block.settings.title === "string"
+                  ? block.settings.title
+                  : "";
+              const description =
+                typeof block.settings.description === "string"
+                  ? block.settings.description
+                  : "";
+              return (
+                <div
+                  key={blockId}
+                  className="w-full shrink-0 flex flex-col items-center gap-2.5 text-center px-2"
+                >
+                  <RegistryIcon
+                    name={iconName}
+                    fallback="shield-check"
+                    className="w-5 h-5 text-[var(--brand-text-muted,#787574)] shrink-0"
+                  />
+                  <div className="space-y-1">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em]">
+                      {title}
+                    </h3>
+                    <p className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-[260px] mx-auto">
+                      {description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {activeIds.length > 1 ? (
+            <div className="flex items-center justify-center gap-1.5 mt-4">
+              {activeIds.map((blockId, idx) => (
+                <button
+                  key={blockId}
+                  type="button"
+                  onClick={() => setMobileIndex(idx)}
+                  aria-label={`View value ${idx + 1}`}
+                  className={`h-1.5 rounded-full transition-colors duration-200 cursor-pointer ${
+                    idx === safeMobileIndex
+                      ? "w-5 bg-[var(--brand-text,#171717)]"
+                      : "w-1.5 bg-[var(--brand-border-strong,#CCCCCC)]"
+                  }`}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
+    </section>
+  );
+}
+
+export function EditorialCategoryListSection({
+  sectionId,
+  settings,
+  canvas,
+  catalog,
+  storeSlug,
+  isPreview,
+}: OS2SectionRenderProps) {
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+
+  const maxCategories =
+    typeof settings.maxCategories === "number" && settings.maxCategories > 0
+      ? settings.maxCategories
+      : 6;
+  const description =
+    typeof settings.description === "string" ? settings.description : "";
+  const ctaLabel =
+    typeof settings.ctaLabel === "string" && settings.ctaLabel
+      ? settings.ctaLabel
+      : "View All Products";
+  const ctaHref =
+    typeof settings.ctaHref === "string" && settings.ctaHref
+      ? settings.ctaHref
+      : "/categories";
+
+  const categories = useMemo(() => {
+    const rawCats = resolveStoreCategories(catalog, isPreview || isDesignMode);
+    const counts = new Map<string, number>();
+    for (const p of catalog?.products ?? []) {
+      if (p.categoryId) {
+        counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
+      }
+    }
+    const rawCountById = new Map(
+      (catalog?.categories ?? []).map((c) => [c.id, c.productCount]),
+    );
+    return rawCats.slice(0, maxCategories).map((cat) => ({
+      ...cat,
+      productCount: rawCountById.get(cat.id) ?? counts.get(cat.id) ?? 0,
+    }));
+  }, [catalog, isPreview, isDesignMode, maxCategories]);
+
+  const midpoint = Math.ceil(categories.length / 2);
+  const leftCategories = categories.slice(0, midpoint);
+  const rightCategories = categories.slice(midpoint);
+
+  const descId = `${sectionId}-description`;
+  const ctaId = `${sectionId}-cta`;
+
+  return (
+    <section
+      className="w-full py-12 @md:py-16 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden"
+      style={{ color: "var(--brand-text, #171717)" }}
+    >
+      <div
+        className="mx-auto px-5 @md:px-10"
+        style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      >
+        {categories.length === 0 ? (
+          <div className="py-10 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
+            Add product categories in your dashboard to showcase them here.
+          </div>
+        ) : (
+          <div className="flex flex-col @md:flex-row items-center justify-center gap-6 @md:gap-10 @lg:gap-14 py-4">
+            {/* Left Staggered Column */}
+            <div className="w-full @md:w-1/2 flex flex-col items-center @md:items-end justify-center gap-4 @md:gap-8">
+              {leftCategories.map((cat, i) => (
+                <Link
+                  key={cat.id}
+                  href={resolveHref(`/categories/${cat.slug}`)}
+                  onClick={(e) => {
+                    if (isDesignMode) {
+                      e.preventDefault();
+                      onNavigateInEditor?.(`/categories/${cat.slug}`);
+                    }
+                  }}
+                  className={`group inline-flex items-start transition-transform duration-200 hover:scale-[1.03] active:scale-[0.96] min-w-0 max-w-full ${
+                    i === 1 ? "@md:mr-10 @lg:mr-16" : ""
+                  }`}
+                >
+                  <span
+                    className="text-2xl @sm:text-4xl @lg:text-5xl font-medium tracking-tight uppercase text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 truncate"
+                    style={{ fontFamily: "var(--font-heading, inherit)" }}
+                  >
+                    {cat.name}
+                  </span>
+                  <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
+                    {cat.productCount}
+                  </sup>
+                </Link>
+              ))}
+            </div>
+
+            {/* Right Staggered Column */}
+            {rightCategories.length > 0 ? (
+              <div className="w-full @md:w-1/2 flex flex-col items-center @md:items-start justify-center gap-4 @md:gap-8 @md:mt-6">
+                {rightCategories.map((cat, i) => (
+                  <Link
+                    key={cat.id}
+                    href={resolveHref(`/categories/${cat.slug}`)}
+                    onClick={(e) => {
+                      if (isDesignMode) {
+                        e.preventDefault();
+                        onNavigateInEditor?.(`/categories/${cat.slug}`);
+                      }
+                    }}
+                    className={`group inline-flex items-start transition-transform duration-200 hover:scale-[1.03] active:scale-[0.96] min-w-0 max-w-full ${
+                      i === 1 ? "@md:ml-10 @lg:ml-16" : ""
+                    }`}
+                  >
+                    <span
+                      className="text-2xl @sm:text-4xl @lg:text-5xl font-medium tracking-tight uppercase text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 truncate"
+                      style={{ fontFamily: "var(--font-heading, inherit)" }}
+                    >
+                      {cat.name}
+                    </span>
+                    <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
+                      {cat.productCount}
+                    </sup>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* Bottom Description & Bordered CTA */}
+        <div className="mt-8 pt-8 border-t border-[var(--brand-border,#E5E7EB)] flex flex-col @md:flex-row justify-between items-center gap-5">
+          {description ? (
+            <div className="w-full @md:max-w-sm">
+              <OS2CanvasText
+                id={descId}
+                canvas={canvas}
+                as="p"
+                label="Description"
+                defaultText={description}
+                className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed text-center @md:text-left block"
+                style={{ color: "var(--brand-text-muted, #787574)" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={500}
+              />
+            </div>
+          ) : (
+            <div />
+          )}
+          <OS2CanvasButton
+            id={ctaId}
+            canvas={canvas}
+            label="View All Button"
+            defaultText={ctaLabel}
+            defaultHref={ctaHref}
+            storeSlug={storeSlug}
+            className="inline-flex items-center justify-center min-h-[44px] w-full @md:w-auto px-8 border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,transform] duration-200"
+            style={{
+              color: "var(--brand-text, #171717)",
+              borderColor: "var(--brand-text, #171717)",
+              borderWidth: "1px",
+              borderStyle: "solid",
+              fontWeight: "600",
+            }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={360}
+          />
+        </div>
+      </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[descId, ctaId]}
+        />
+      )}
+    </section>
+  );
+}
+
+export function ProductRailSection({
+  sectionId,
+  settings,
+  canvas,
+  catalog,
+  storeSlug,
+  isPreview,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const heading =
+    typeof settings.heading === "string" && settings.heading
+      ? settings.heading
+      : "Featured";
+  const source =
+    typeof settings.collectionSource === "string"
+      ? settings.collectionSource
+      : "all";
+  const limit =
+    typeof settings.limit === "number" && settings.limit > 0
+      ? settings.limit
+      : 8;
+  const badgeLabel =
+    typeof settings.badgeLabel === "string" ? settings.badgeLabel : "";
+  const badgeTone: GentsBadgeTone =
+    settings.badgeTone === "sale" || settings.badgeTone === "accent"
+      ? settings.badgeTone
+      : "dark";
+  const showPulseDot = settings.showPulseDot === true;
+  const ctaLabel =
+    typeof settings.ctaLabel === "string" ? settings.ctaLabel : "More";
+  const ctaHref =
+    typeof settings.ctaHref === "string" && settings.ctaHref
+      ? settings.ctaHref
+      : "/categories";
+
+  const products = useMemo(
+    () =>
+      resolveCollectionSource(source, catalog, {
+        limit,
+        usePreviewFallback: isPreview || isDesignMode,
+      }),
+    [source, catalog, limit, isPreview, isDesignMode],
+  );
+
+  if (products.length === 0 && !isDesignMode && !isPreview) {
+    return null;
+  }
+
+  const headingId = `${sectionId}-heading`;
+  const ctaId = `${sectionId}-cta`;
+
+  return (
+    <section
+      className="w-full py-12 @md:py-16 bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]"
+      style={{ color: "var(--brand-text, #171717)" }}
+    >
+      <div
+        className="mx-auto px-5 @md:px-10 flex items-center justify-between gap-4 mb-8 @md:mb-10"
+        style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          {showPulseDot ? (
+            <span className="w-2 h-2 bg-[#DC2626] animate-pulse shrink-0" />
+          ) : null}
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Section Heading"
+            defaultText={heading}
+            display="inline-block"
+            className="text-xs font-semibold uppercase tracking-[0.18em] whitespace-nowrap"
+            style={{
+              color: showPulseDot ? "#DC2626" : "var(--brand-text, #171717)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={100}
+            maxWidth={420}
+          />
+        </div>
+
+        {ctaLabel ? (
+          <OS2CanvasButton
+            id={ctaId}
+            canvas={canvas}
+            label="More Button"
+            defaultText={ctaLabel}
+            defaultHref={ctaHref}
+            storeSlug={storeSlug}
+            className="inline-flex items-center justify-center min-h-[40px] px-5 border border-[var(--brand-border-strong,#D1D1D1)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:border-[var(--brand-text,#171717)] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-200 shrink-0"
+            style={{
+              color: "var(--brand-text, #171717)",
+              borderColor: "var(--brand-border-strong, #D1D1D1)",
+              borderWidth: "1px",
+              borderStyle: "solid",
+              fontWeight: "600",
+            }}
+            resizable={true}
+            minWidth={72}
+            maxWidth={220}
+          />
+        ) : null}
+      </div>
+
+      {products.length === 0 ? (
+        <div
+          className="mx-auto px-5 @md:px-10 py-10 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] border border-dashed border-[var(--brand-border-strong,#D1D1D1)]"
+          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+        >
+          No products match &ldquo;{source}&rdquo; yet. Select another source or add products in your dashboard.
+        </div>
+      ) : (
+        <div
+          className="mx-auto px-5 @md:px-10"
+          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+        >
+          <div className="flex overflow-x-auto gap-4 @md:gap-6 pb-4 snap-x snap-mandatory">
+            {products.map((product) => (
+              <div
+                key={product.id}
+                className="w-[172px] @sm:w-[220px] @md:w-[260px] shrink-0 snap-start"
+              >
+                <GentsProductCard
+                  product={product}
+                  storeSlug={storeSlug}
+                  badgeLabel={badgeLabel || undefined}
+                  badgeTone={badgeTone}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[headingId, ctaId]}
+        />
+      )}
+    </section>
+  );
+}
+
+export function TabbedCollectionsSection({
+  sectionId,
+  settings,
+  canvas,
+  catalog,
+  storeSlug,
+  isPreview,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const heading =
+    typeof settings.heading === "string" && settings.heading
+      ? settings.heading
+      : "Featured Collections";
+  const limit =
+    typeof settings.limit === "number" && settings.limit > 0
+      ? settings.limit
+      : 8;
+
+  const categories = useMemo(
+    () => resolveStoreCategories(catalog, isPreview || isDesignMode),
+    [catalog, isPreview, isDesignMode],
+  );
+
+  const tabs = useMemo(
+    () => [
+      { id: "all", label: "All" },
+      ...categories.map((cat) => ({
+        id: `category:${cat.id}`,
+        label: cat.name,
+      })),
+    ],
+    [categories],
+  );
+
+  const [activeTabId, setActiveTabId] = useState("all");
+  const effectiveTab = tabs.some((t) => t.id === activeTabId)
+    ? activeTabId
+    : "all";
+
+  const displayedProducts = useMemo(
+    () =>
+      resolveCollectionSource(effectiveTab, catalog, {
+        limit,
+        usePreviewFallback: isPreview || isDesignMode,
+      }),
+    [effectiveTab, catalog, limit, isPreview, isDesignMode],
+  );
+
+  const headingId = `${sectionId}-heading`;
+
+  return (
+    <section
+      className="w-full py-12 @md:py-16 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]"
+      style={{ color: "var(--brand-text, #171717)" }}
+    >
+      <div
+        className="mx-auto px-5 @md:px-10"
+        style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      >
+        <div className="flex flex-col items-center mb-10 @md:mb-12">
+          <div className="mb-7 max-w-full flex justify-center">
+            <OS2CanvasText
+              id={headingId}
+              canvas={canvas}
+              as="h2"
+              label="Heading"
+              defaultText={heading}
+              display="inline-block"
+              className="text-2xl @md:text-3xl @lg:text-4xl font-medium tracking-tight uppercase text-center"
+              style={{
+                color: "var(--brand-text, #171717)",
+                fontFamily: "var(--font-heading, inherit)",
+                fontWeight: "500",
+              }}
+              defaults={{ fontWeight: "500" }}
+              resizable={true}
+              minWidth={160}
+              maxWidth={680}
+            />
+          </div>
+
+          <div
+            role="tablist"
+            aria-label={heading}
+            className="flex overflow-x-auto gap-6 @md:gap-10 pb-1 max-w-full"
+          >
+            {tabs.map((tab) => {
+              const isActive = tab.id === effectiveTab;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTabId(tab.id)}
+                  className={`shrink-0 min-h-[40px] text-[10px] @md:text-xs font-semibold uppercase tracking-[0.16em] pb-2 border-b-2 transition-colors duration-200 cursor-pointer ${
+                    isActive
+                      ? "text-[var(--brand-text,#171717)] border-[var(--brand-text,#171717)]"
+                      : "text-[var(--brand-text-muted,#787574)] border-transparent hover:text-[var(--brand-text,#171717)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {displayedProducts.length === 0 ? (
+          <div className="py-12 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
+            No items available in this collection yet.
+          </div>
+        ) : (
+          <div className="flex overflow-x-auto gap-4 @md:gap-6 pb-4 snap-x snap-mandatory">
+            {displayedProducts.map((product) => (
+              <div
+                key={product.id}
+                className="w-[172px] @sm:w-[220px] @md:w-[260px] shrink-0 snap-start"
+              >
+                <GentsProductCard product={product} storeSlug={storeSlug} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[headingId]}
+        />
+      )}
+    </section>
+  );
+}

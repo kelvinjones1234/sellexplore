@@ -3,25 +3,27 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon } from "@/src/components/icons";
-import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { resolveDynamicString } from "@/src/storefront-core/dynamic-sources";
+import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
-  OS2EditableButton,
-  OS2EditableText,
-  resolveBlockStyleCss,
-} from "@/src/storefront-core/os2/editable-primitives";
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasIcon,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
-import { BlockFrame } from "@/src/storefront-core/os2/section-frame";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 export function ImageWithTextSection({
   sectionId,
-  scope,
   settings,
+  canvas,
   storeData,
+  storeSlug,
   routeEntity,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const imageUrl =
     typeof settings.imageUrl === "string" ? settings.imageUrl.trim() : "";
   const imageRight = settings.imagePosition === "right";
@@ -33,19 +35,31 @@ export function ImageWithTextSection({
       routeEntity.kind === "category" ? routeEntity.category.name : null,
   };
 
-  const rawEyebrow = typeof settings.eyebrow === "string" ? settings.eyebrow : "";
-  const rawHeading = typeof settings.heading === "string" ? settings.heading : "";
-  const rawBody = typeof settings.body === "string" ? settings.body : "";
-  const rawCtaLabel = typeof settings.ctaLabel === "string" ? settings.ctaLabel : "";
-
-  const eyebrow = resolveDynamicString(rawEyebrow, ctx);
-  const heading = resolveDynamicString(rawHeading, ctx);
-  const body = resolveDynamicString(rawBody, ctx);
-  const ctaLabel = resolveDynamicString(rawCtaLabel, ctx);
+  const eyebrow = resolveDynamicString(
+    typeof settings.eyebrow === "string" ? settings.eyebrow : "",
+    ctx,
+  );
+  const heading = resolveDynamicString(
+    typeof settings.heading === "string" ? settings.heading : "",
+    ctx,
+  );
+  const body = resolveDynamicString(
+    typeof settings.body === "string" ? settings.body : "",
+    ctx,
+  );
+  const ctaLabel = resolveDynamicString(
+    typeof settings.ctaLabel === "string" ? settings.ctaLabel : "",
+    ctx,
+  );
   const ctaHref =
     typeof settings.ctaHref === "string" && settings.ctaHref
       ? settings.ctaHref
       : "/about";
+
+  const eyebrowId = `${sectionId}-eyebrow`;
+  const headingId = `${sectionId}-heading`;
+  const bodyId = `${sectionId}-body`;
+  const ctaId = `${sectionId}-cta`;
 
   return (
     <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
@@ -77,69 +91,95 @@ export function ImageWithTextSection({
 
         <div className={`space-y-3 @sm:space-y-4 min-w-0 ${imageRight ? "@md:order-1" : ""}`}>
           {eyebrow ? (
-            <OS2EditableText
-              value={eyebrow}
-              rawValue={rawEyebrow}
+            <OS2CanvasText
+              id={eyebrowId}
+              canvas={canvas}
               as="p"
-              scope={scope}
-              sectionId={sectionId}
-              settingKey="eyebrow"
-              className="text-[11px] font-semibold uppercase tracking-[0.14em] break-words"
-              style={{ color: "var(--brand-secondary, #787574)" }}
+              label="Eyebrow"
+              defaultText={eyebrow}
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] break-words block"
+              style={{ color: "var(--brand-secondary, #787574)", fontWeight: "600" }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={100}
+              maxWidth={420}
             />
           ) : null}
-          <OS2EditableText
-            value={heading}
-            rawValue={rawHeading}
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
             as="h2"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="heading"
-            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.15] break-words"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
+            label="Heading"
+            defaultText={heading}
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.15] break-words block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={560}
           />
           {body ? (
-            <OS2EditableText
-              value={body}
-              rawValue={rawBody}
+            <OS2CanvasText
+              id={bodyId}
+              canvas={canvas}
               as="p"
-              scope={scope}
-              sectionId={sectionId}
-              settingKey="body"
-              multiline
-              className="text-sm @sm:text-base opacity-75 leading-relaxed break-words"
+              label="Body Copy"
+              defaultText={body}
+              className="text-sm @sm:text-base opacity-75 leading-relaxed break-words block"
+              style={{ color: "var(--brand-text, #0f0e0d)" }}
+              resizable={true}
+              minWidth={160}
+              maxWidth={560}
             />
           ) : null}
           {ctaLabel ? (
             <div className="pt-1">
-              <OS2EditableButton
-                label={ctaLabel}
-                href={ctaHref}
-                scope={scope}
-                sectionId={sectionId}
-                labelSettingKey="ctaLabel"
+              <OS2CanvasButton
+                id={ctaId}
+                canvas={canvas}
+                label="Action Button"
+                defaultText={ctaLabel}
+                defaultHref={ctaHref}
+                storeSlug={storeSlug}
                 className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
                 style={{
                   backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                   color: "var(--co-brand-fg, #ffffff)",
                   borderRadius: "var(--brand-radius, 0.75rem)",
+                  fontWeight: "600",
                 }}
+                resizable={true}
+                minWidth={120}
+                maxWidth={340}
               />
             </div>
           ) : null}
         </div>
       </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[eyebrowId, headingId, bodyId, ctaId]}
+        />
+      )}
     </section>
   );
 }
 
 export function RichTextSection({
   sectionId,
-  scope,
   settings,
+  canvas,
   storeData,
+  storeSlug,
   routeEntity,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const centered = settings.alignment !== "left";
   const ctx = {
     storeName: storeData.store_name,
@@ -149,101 +189,167 @@ export function RichTextSection({
       routeEntity.kind === "category" ? routeEntity.category.name : null,
   };
 
-  const rawHeading = typeof settings.heading === "string" ? settings.heading : "";
-  const rawBody = typeof settings.body === "string" ? settings.body : "";
-  const rawCtaLabel = typeof settings.ctaLabel === "string" ? settings.ctaLabel : "";
-
-  const heading = resolveDynamicString(rawHeading, ctx);
-  const body = resolveDynamicString(rawBody, ctx);
-  const ctaLabel = resolveDynamicString(rawCtaLabel, ctx);
+  const heading = resolveDynamicString(
+    typeof settings.heading === "string" ? settings.heading : "",
+    ctx,
+  );
+  const body = resolveDynamicString(
+    typeof settings.body === "string" ? settings.body : "",
+    ctx,
+  );
+  const ctaLabel = resolveDynamicString(
+    typeof settings.ctaLabel === "string" ? settings.ctaLabel : "",
+    ctx,
+  );
   const ctaHref =
     typeof settings.ctaHref === "string" && settings.ctaHref
       ? settings.ctaHref
       : "/categories";
 
+  const headingId = `${sectionId}-heading`;
+  const bodyId = `${sectionId}-body`;
+  const ctaId = `${sectionId}-cta`;
+
   return (
     <section className="w-full px-3 @sm:px-6 py-8 @sm:py-14">
       <div
-        className={`mx-auto max-w-3xl min-w-0 space-y-3 @sm:space-y-4 ${
-          centered ? "text-center mx-auto" : "text-left"
+        className={`mx-auto max-w-3xl min-w-0 space-y-3 @sm:space-y-4 flex flex-col ${
+          centered ? "items-center text-center" : "items-start text-left"
         }`}
       >
         {heading ? (
-          <OS2EditableText
-            value={heading}
-            rawValue={rawHeading}
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
             as="h2"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="heading"
-            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] break-words"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
+            label="Heading"
+            defaultText={heading}
+            className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] break-words block w-full"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+              textAlign: centered ? "center" : "left",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
           />
         ) : null}
         {body ? (
-          <OS2EditableText
-            value={body}
-            rawValue={rawBody}
+          <OS2CanvasText
+            id={bodyId}
+            canvas={canvas}
             as="p"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="body"
-            multiline
-            className="text-sm @sm:text-base opacity-75 leading-relaxed whitespace-pre-line break-words"
+            label="Body Copy"
+            defaultText={body}
+            className="text-sm @sm:text-base opacity-75 leading-relaxed whitespace-pre-line break-words block w-full"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              textAlign: centered ? "center" : "left",
+            }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
           />
         ) : null}
         {ctaLabel ? (
           <div className="pt-2">
-            <OS2EditableButton
-              label={ctaLabel}
-              href={ctaHref}
-              scope={scope}
-              sectionId={sectionId}
-              labelSettingKey="ctaLabel"
+            <OS2CanvasButton
+              id={ctaId}
+              canvas={canvas}
+              label="Action Button"
+              defaultText={ctaLabel}
+              defaultHref={ctaHref}
+              storeSlug={storeSlug}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full @sm:w-auto px-5 text-sm font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90"
               style={{
                 backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
                 color: "var(--co-brand-fg, #ffffff)",
                 borderRadius: "var(--brand-radius, 0.75rem)",
+                fontWeight: "600",
               }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={340}
             />
           </div>
         ) : null}
       </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[headingId, bodyId, ctaId]}
+        />
+      )}
     </section>
   );
 }
 
 export function FaqAccordionSection({
   sectionId,
-  scope,
   settings,
   blocks,
   blockOrder,
+  canvas,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const [openId, setOpenId] = useState<string | null>(blockOrder[0] ?? null);
   const heading =
     typeof settings.heading === "string" ? settings.heading : "FAQ";
   const subtitle =
     typeof settings.subtitle === "string" ? settings.subtitle : "";
 
+  const headingId = `${sectionId}-heading`;
+  const subtitleId = `${sectionId}-subtitle`;
+  const mobileIds = [headingId, subtitleId];
+  for (const blockId of blockOrder) {
+    const block = blocks[blockId];
+    if (!block || block.disabled || block.type !== "question") continue;
+    mobileIds.push(`${sectionId}-${blockId}-question`, `${sectionId}-${blockId}-answer`);
+  }
+
   return (
     <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
       <div className="mx-auto max-w-3xl space-y-5 min-w-0">
         <div className="space-y-1 min-w-0">
-          <h2
-            className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            {heading}
-          </h2>
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Section Heading"
+            defaultText={heading}
+            className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={640}
+          />
           {subtitle ? (
-            <p className="text-xs @sm:text-sm opacity-65 break-words">{subtitle}</p>
+            <OS2CanvasText
+              id={subtitleId}
+              canvas={canvas}
+              as="p"
+              label="Subtitle"
+              defaultText={subtitle}
+              className="text-xs @sm:text-sm opacity-65 break-words block"
+              style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+              resizable={true}
+              minWidth={140}
+              maxWidth={640}
+            />
           ) : null}
         </div>
 
         <div className="divide-y divide-[var(--brand-border,#e5e7eb)] border-y border-[var(--brand-border,#e5e7eb)]">
-          {blockOrder.map((blockId, idx) => {
+          {blockOrder.map((blockId) => {
             const block = blocks[blockId];
             if (!block || block.disabled || block.type !== "question") return null;
             const isOpen = openId === blockId;
@@ -257,59 +363,89 @@ export function FaqAccordionSection({
                 : "";
 
             return (
-              <BlockFrame
-                key={blockId}
-                scope={scope}
-                sectionId={sectionId}
-                blockId={blockId}
-                blockType={block.type}
-                label={q}
-                index={idx}
-                totalCount={blockOrder.length}
-                draggableBlock
-                className="py-1"
-                style={resolveBlockStyleCss(block.style)}
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenId(isOpen ? null : blockId)}
-                  aria-expanded={isOpen}
-                  className="w-full min-h-[44px] py-3.5 px-1 flex items-center justify-between gap-4 text-left cursor-pointer"
-                >
-                  <span className="text-sm @sm:text-[15px] font-medium min-w-0 break-words">
-                    {q}
-                  </span>
-                  <ChevronDownIcon
-                    className={`w-4 h-4 opacity-60 shrink-0 transition-transform duration-150 ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+              <div key={blockId} className="py-1">
+                <div className="w-full min-h-[44px] py-3 px-1 flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <OS2CanvasText
+                      id={`${sectionId}-${blockId}-question`}
+                      canvas={canvas}
+                      as="span"
+                      label="Question"
+                      defaultText={q}
+                      display="inline-block"
+                      resizable={false}
+                      movable={false}
+                      className="text-sm @sm:text-[15px] font-medium break-words"
+                      style={{
+                        color: "var(--brand-text, #0f0e0d)",
+                        fontWeight: "500",
+                      }}
+                      defaults={{ fontWeight: "500" }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(isOpen ? null : blockId)}
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? `Collapse ${q}` : `Expand ${q}`}
+                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <ChevronDownIcon
+                      className={`w-4 h-4 opacity-60 transition-transform duration-150 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
                 {isOpen && a ? (
-                  <p className="pb-4 px-1 text-xs @sm:text-sm opacity-75 leading-relaxed break-words">
-                    {a}
-                  </p>
+                  <div className="pb-4 px-1">
+                    <OS2CanvasText
+                      id={`${sectionId}-${blockId}-answer`}
+                      canvas={canvas}
+                      as="p"
+                      label="Answer"
+                      defaultText={a}
+                      className="text-xs @sm:text-sm opacity-75 leading-relaxed break-words block"
+                      style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+                      resizable={true}
+                      minWidth={160}
+                      maxWidth={680}
+                    />
+                  </div>
                 ) : null}
-              </BlockFrame>
+              </div>
             );
           })}
         </div>
       </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
     </section>
   );
 }
 
 export function TrustStripSection({
   sectionId,
-  scope,
   blocks,
   blockOrder,
+  canvas,
 }: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
   const activeBlocks = blockOrder
     .map((id) => ({ id, block: blocks[id] }))
     .filter((entry) => entry.block && !entry.block.disabled);
 
   if (activeBlocks.length === 0) return null;
+
+  const mobileIds = activeBlocks.flatMap(({ id }) => [
+    `${sectionId}-${id}-title`,
+    `${sectionId}-${id}-desc`,
+  ]);
 
   return (
     <section className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-6 @sm:py-8">
@@ -317,77 +453,81 @@ export function TrustStripSection({
         className="mx-auto grid grid-cols-1 @sm:grid-cols-3 gap-4 @sm:gap-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        {activeBlocks.map(({ id, block }, idx) => (
-          <BlockFrame
+        {activeBlocks.map(({ id, block }) => (
+          <div
             key={id}
-            scope={scope}
-            sectionId={sectionId}
-            blockId={id}
-            blockType={block.type}
-            label="Value Pillar"
-            index={idx}
-            totalCount={activeBlocks.length}
-            draggableBlock
-            className="p-3 @sm:p-4 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] min-w-0"
+            className="p-3 @sm:p-4 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] min-w-0 space-y-1"
             style={{
               borderRadius: "var(--brand-radius, 0.75rem)",
-              ...resolveBlockStyleCss(block.style),
             }}
           >
             {block.style?.iconName ? (
-              <div
-                className="w-7 h-7 rounded-full flex items-center justify-center mb-2"
-                style={{
-                  backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
-                  color: "var(--co-brand-fg, #ffffff)",
-                }}
-              >
-                <RegistryIcon name={block.style.iconName} className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <div className="mb-2">
+                <OS2CanvasIcon
+                  id={`${sectionId}-${id}-icon`}
+                  canvas={canvas}
+                  label="Pillar Icon"
+                  defaultIcon={block.style.iconName}
+                  defaultSize={18}
+                  defaultColor="var(--co-brand, var(--brand-primary, #bc5633))"
+                  resizable={false}
+                  movable={false}
+                />
               </div>
             ) : null}
-            <OS2EditableText
-              value={
-                typeof block.settings.title === "string"
-                  ? block.settings.title
-                  : "Value"
-              }
-              rawValue={
-                typeof block.settings.title === "string"
-                  ? block.settings.title
-                  : "Value"
-              }
+            <OS2CanvasText
+              id={`${sectionId}-${id}-title`}
+              canvas={canvas}
               as="p"
-              scope={scope}
-              sectionId={sectionId}
-              blockId={id}
-              settingKey="title"
-              blockStyle={block.style}
-              className="text-xs @sm:text-sm font-semibold break-words"
+              label="Pillar Title"
+              defaultText={
+                typeof block.settings.title === "string"
+                  ? block.settings.title
+                  : "Value"
+              }
+              className="text-xs @sm:text-sm font-semibold break-words block"
+              style={{
+                color: "var(--brand-text, #0f0e0d)",
+                fontWeight: "600",
+              }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={100}
+              maxWidth={360}
             />
             {typeof block.settings.caption === "string" &&
             block.settings.caption ? (
-              <OS2EditableText
-                value={block.settings.caption}
-                rawValue={block.settings.caption}
+              <OS2CanvasText
+                id={`${sectionId}-${id}-desc`}
+                canvas={canvas}
                 as="p"
-                scope={scope}
-                sectionId={sectionId}
-                blockId={id}
-                settingKey="caption"
-                className="text-xs opacity-65 mt-0.5 break-words"
+                label="Pillar Description"
+                defaultText={block.settings.caption}
+                className="text-xs opacity-65 break-words block"
+                style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+                resizable={true}
+                minWidth={120}
+                maxWidth={360}
               />
             ) : null}
-          </BlockFrame>
+          </div>
         ))}
       </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
     </section>
   );
 }
 
 export function FooterColumnsSection({
   sectionId,
-  scope,
   settings,
+  canvas,
   storeData,
   storeSlug,
   navigation,
@@ -410,6 +550,9 @@ export function FooterColumnsSection({
           { label: "About", href: "/about" },
         ];
 
+  const brandId = `${sectionId}-brand`;
+  const taglineId = `${sectionId}-tagline`;
+
   return (
     <footer className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-10 @sm:py-12">
       <div
@@ -417,25 +560,34 @@ export function FooterColumnsSection({
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
         <div className="space-y-2 min-w-0">
-          <p
-            className="text-base font-semibold tracking-[-0.02em] break-words"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-          >
-            {storeName}
-          </p>
-          <OS2EditableText
-            value={tagline}
-            rawValue={
-              typeof settings.tagline === "string" && settings.tagline.trim()
-                ? settings.tagline
-                : tagline
-            }
+          <OS2CanvasText
+            id={brandId}
+            canvas={canvas}
             as="p"
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="tagline"
-            multiline
-            className="text-xs @sm:text-sm opacity-70 leading-relaxed max-w-xs break-words"
+            label="Brand Name"
+            defaultText={storeName}
+            className="text-base font-semibold tracking-[-0.02em] break-words block"
+            style={{
+              color: "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={100}
+            maxWidth={340}
+          />
+          <OS2CanvasText
+            id={taglineId}
+            canvas={canvas}
+            as="p"
+            label="Brand Tagline"
+            defaultText={tagline}
+            className="text-xs @sm:text-sm opacity-70 leading-relaxed max-w-xs break-words block"
+            style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={380}
           />
         </div>
 
@@ -492,6 +644,13 @@ export function FooterColumnsSection({
         </span>
         <span className="shrink-0">Powered by Riff</span>
       </div>
+
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[brandId, taglineId]}
+        />
+      )}
     </footer>
   );
 }

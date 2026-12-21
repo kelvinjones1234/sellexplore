@@ -6,15 +6,19 @@ import { MenuIcon, XIcon } from "@/src/components/icons";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
-import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
-  OS2EditableButton,
-  OS2EditableText,
-} from "@/src/storefront-core/os2/editable-primitives";
+  canvasToLayoutShape,
+  OS2CanvasButton,
+  OS2CanvasText,
+} from "@/src/storefront-core/os2/canvas-primitives";
+import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2Scope, OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 export function AnnouncementBarSection({
+  sectionId,
   settings,
+  canvas,
   storeSlug,
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
@@ -36,10 +40,20 @@ export function AnnouncementBarSection({
       ? settings.textColor
       : "var(--brand-bg, #FFFFFF)";
 
+  const textNodeId = `${sectionId}-text`;
   const content = (
-    <span className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate">
-      {text}
-    </span>
+    <OS2CanvasText
+      id={textNodeId}
+      canvas={canvas}
+      as="span"
+      label="Announcement"
+      defaultText={text}
+      display="inline-block"
+      resizable={false}
+      movable={false}
+      className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate whitespace-nowrap"
+      style={{ color: textColor }}
+    />
   );
 
   return (
@@ -47,7 +61,9 @@ export function AnnouncementBarSection({
       className="w-full min-w-0 overflow-hidden py-2 px-4 text-center flex items-center justify-center"
       style={{ backgroundColor, color: textColor }}
     >
-      {linkHref ? (
+      {isDesignMode ? (
+        <div className="inline-flex items-center max-w-full">{content}</div>
+      ) : linkHref ? (
         <Link
           href={resolveHref(linkHref)}
           onClick={(e) => {
@@ -62,6 +78,12 @@ export function AnnouncementBarSection({
         </Link>
       ) : (
         content
+      )}
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[textNodeId]}
+        />
       )}
     </div>
   );
@@ -165,11 +187,12 @@ export function HeaderNavbarSection({
   sectionId,
   scope,
   settings,
+  canvas,
   storeData,
   storeSlug,
   navigation,
 }: OS2SectionRenderProps) {
-  const { isDesignMode, onNavigateInEditor, onSelectTarget } = useOS2Editor();
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const resolveHref = useStorefrontHref(storeSlug);
   const checkout = useOptionalStorefrontCheckout();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -250,6 +273,41 @@ export function HeaderNavbarSection({
         ? "flex-1 justify-end pr-4 @lg:pr-8"
         : "justify-center";
 
+  const brandNodeId = `${sectionId}-brand`;
+  const ctaNodeId = `${sectionId}-cta`;
+  const logoContent = (
+    <>
+      {showLogo && logoUrl ? (
+        <img
+          src={logoUrl}
+          alt={brandLabel}
+          className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
+        />
+      ) : null}
+      {showBrandText || (!showLogo || !logoUrl) ? (
+        <OS2CanvasText
+          id={brandNodeId}
+          canvas={canvas}
+          as="span"
+          label="Brand Name"
+          defaultText={brandLabel}
+          display="inline-block"
+          resizable={false}
+          movable={false}
+          className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate block min-w-0 whitespace-nowrap"
+          style={{
+            display: "inline-block",
+            whiteSpace: "nowrap",
+            color: textColor,
+            fontFamily: "var(--font-heading, inherit)",
+            fontWeight: "600",
+          }}
+          defaults={{ fontWeight: "600" }}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <header
       className={`${sticky && !isDesignMode ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]`}
@@ -280,43 +338,19 @@ export function HeaderNavbarSection({
             )}
           </button>
 
-          <Link
-            href={resolveHref("/")}
-            onClick={(e) => {
-              if (isDesignMode) {
-                e.preventDefault();
-                e.stopPropagation();
-                onSelectTarget?.({ scope, sectionId });
-                return;
-              }
-              setMobileMenuOpen(false);
-            }}
-            className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1 @md:flex-initial"
-          >
-            {showLogo && logoUrl ? (
-              <img
-                src={logoUrl}
-                alt={brandLabel}
-                className="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
-              />
-            ) : null}
-            {showBrandText || (!showLogo || !logoUrl) ? (
-              <OS2EditableText
-                value={brandLabel}
-                rawValue={
-                  typeof settings.brandText === "string"
-                    ? settings.brandText
-                    : brandLabel
-                }
-                as="span"
-                scope={scope}
-                sectionId={sectionId}
-                settingKey="brandText"
-                className="text-base @sm:text-lg font-semibold tracking-[-0.03em] truncate block min-w-0"
-                style={{ fontFamily: "var(--font-heading, inherit)" }}
-              />
-            ) : null}
-          </Link>
+          {isDesignMode ? (
+            <div className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1 @md:flex-initial cursor-default select-none">
+              {logoContent}
+            </div>
+          ) : (
+            <Link
+              href={resolveHref("/")}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 @sm:gap-2.5 min-w-0 flex-1 @md:flex-initial"
+            >
+              {logoContent}
+            </Link>
+          )}
         </div>
 
         <nav className={`hidden @md:flex items-center gap-6 ${navAlignClass}`}>
@@ -345,16 +379,24 @@ export function HeaderNavbarSection({
 
         <div className="flex items-center gap-2 shrink-0">
           {ctaLabel ? (
-            <OS2EditableButton
-              label={ctaLabel}
-              href={ctaHref}
-              scope={scope}
-              sectionId={sectionId}
-              labelSettingKey="ctaLabel"
+            <OS2CanvasButton
+              id={ctaNodeId}
+              canvas={canvas}
+              label="Action Button"
+              defaultText={ctaLabel}
+              defaultHref={ctaHref}
+              storeSlug={storeSlug}
               defaultIconName={ctaIconName}
               defaultIconSize={14}
               className="hidden @sm:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold border border-[var(--brand-border-strong,#d1d5db)] hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-transform duration-150"
-              style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+              style={{
+                borderRadius: "var(--brand-radius, 0.75rem)",
+                color: textColor,
+                fontWeight: "600",
+              }}
+              resizable={true}
+              minWidth={80}
+              maxWidth={260}
             />
           ) : null}
 
@@ -406,6 +448,12 @@ export function HeaderNavbarSection({
             </Link>
           ))}
         </div>
+      )}
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[brandNodeId, ctaNodeId]}
+        />
       )}
     </header>
   );

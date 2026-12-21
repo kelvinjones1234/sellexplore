@@ -41,6 +41,9 @@ const OS2_SECTIONS = {
         default: "",
       },
     ],
+    editableNodes: [
+      { id: "$section-text", label: "Announcement", kind: "text" },
+    ],
     presets: [{ name: "Announcement Bar" }],
   },
 
@@ -151,6 +154,10 @@ const OS2_SECTIONS = {
         label: "Action button icon",
         default: "none",
       },
+    ],
+    editableNodes: [
+      { id: "$section-brand", label: "Brand Name", kind: "heading" },
+      { id: "$section-cta", label: "Action Button", kind: "button" },
     ],
     presets: [{ name: "Header Navigation" }],
   },
@@ -376,6 +383,11 @@ const OS2_SECTIONS = {
         default: "/categories",
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Section Heading", kind: "heading" },
+      { id: "$section-subtitle", label: "Subtitle", kind: "text" },
+      { id: "$section-cta", label: "View All Link", kind: "button" },
+    ],
     presets: [{ name: "Featured Collection" }],
   },
 
@@ -430,6 +442,9 @@ const OS2_SECTIONS = {
         defaultHoverEffect: "lighten",
         showHoverEffect: true,
       },
+    ],
+    editableNodes: [
+      { id: "$section-heading", label: "Section Heading", kind: "heading" },
     ],
     presets: [{ name: "Category Showcase" }],
   },
@@ -489,6 +504,12 @@ const OS2_SECTIONS = {
         default: "/about",
       },
     ],
+    editableNodes: [
+      { id: "$section-eyebrow", label: "Eyebrow", kind: "text" },
+      { id: "$section-heading", label: "Heading", kind: "heading" },
+      { id: "$section-body", label: "Body Copy", kind: "text" },
+      { id: "$section-cta", label: "Action Button", kind: "button" },
+    ],
     presets: [{ name: "Image with Text" }],
   },
 
@@ -534,6 +555,11 @@ const OS2_SECTIONS = {
         default: "/categories",
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Heading", kind: "heading" },
+      { id: "$section-body", label: "Body Copy", kind: "text" },
+      { id: "$section-cta", label: "Action Button", kind: "button" },
+    ],
     presets: [{ name: "Editorial Statement" }],
   },
 
@@ -556,6 +582,10 @@ const OS2_SECTIONS = {
         label: "Subtitle",
         default: "Quick answers on delivery, sizing, and returns",
       },
+    ],
+    editableNodes: [
+      { id: "$section-heading", label: "Section Heading", kind: "heading" },
+      { id: "$section-subtitle", label: "Subtitle", kind: "text" },
     ],
     blocks: [
       {
@@ -682,6 +712,10 @@ const OS2_SECTIONS = {
         default: true,
       },
     ],
+    editableNodes: [
+      { id: "$section-brand", label: "Brand Name", kind: "heading" },
+      { id: "$section-tagline", label: "Brand Tagline", kind: "text" },
+    ],
     presets: [{ name: "Store Footer" }],
   },
 
@@ -710,6 +744,9 @@ const OS2_SECTIONS = {
         label: "Show related products below",
         default: true,
       },
+    ],
+    editableNodes: [
+      { id: "$section-recommended-heading", label: "Recommended Heading", kind: "heading" },
     ],
     blocks: [
       {
@@ -804,6 +841,9 @@ const OS2_SECTIONS = {
         default: true,
       },
     ],
+    editableNodes: [
+      { id: "$section-title", label: "Category Title", kind: "heading", readOnly: true },
+    ],
     presets: [{ name: "Category Header & Grid" }],
   },
 
@@ -839,6 +879,10 @@ const OS2_SECTIONS = {
         ],
       },
     ],
+    editableNodes: [
+      { id: "$section-heading", label: "Page Heading", kind: "heading" },
+      { id: "$section-subtitle", label: "Page Subtitle", kind: "text" },
+    ],
     presets: [{ name: "Catalog Browser" }],
   },
 
@@ -869,6 +913,10 @@ const OS2_SECTIONS = {
         default:
           "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1400&q=80",
       },
+    ],
+    editableNodes: [
+      { id: "$section-heading", label: "Page Heading", kind: "heading" },
+      { id: "$section-story", label: "Brand Story", kind: "text" },
     ],
     presets: [{ name: "Brand Story" }],
   },

@@ -176,6 +176,7 @@ function LiveCanvasText({
           top: 0,
           left: 0,
           width: scaledStyle.width ?? (display === "block" ? "100%" : "max-content"),
+          ...(hasExplicitWidth ? { maxWidth: "none" } : {}),
           ...(hasExplicitHeight
             ? {
                 height: scaledStyle.height,

@@ -219,21 +219,16 @@ export default function EditableText({
     return pb?.[state.activeBreakpoint] ?? pb?.desktop ?? style?.letterSpacing;
   });
 
+  // Strictly read activeBreakpoint geometry (matching CanvasNode) so Desktop
+  // 1920px dimensions never bleed into 375px Mobile autofit constraints.
   const storeWidth = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[state.activeBreakpoint]?.width ??
-      state.sizes[id]?.desktop?.width,
+    (state) => state.sizes[id]?.[state.activeBreakpoint]?.width,
   );
   const storeHeight = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[state.activeBreakpoint]?.height ??
-      state.sizes[id]?.desktop?.height,
+    (state) => state.sizes[id]?.[state.activeBreakpoint]?.height,
   );
   const storeFontScale = useBuilderStore(
-    (state) =>
-      state.sizes[id]?.[state.activeBreakpoint]?.fontScale ??
-      state.sizes[id]?.desktop?.fontScale ??
-      1,
+    (state) => state.sizes[id]?.[state.activeBreakpoint]?.fontScale ?? 1,
   );
 
   const setSelectedBlockId = useBuilderStore(
@@ -250,12 +245,25 @@ export default function EditableText({
     null,
   );
   const [inkInsets, setInkInsets] = useState<TextInkInsets | null>(null);
+  const [liveResizeSize, setLiveResizeSize] = useState<{
+    width: number | undefined;
+    height: number | undefined;
+    fontScale: number;
+  } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLElement>(null);
   const visibleRef = useRef<HTMLElement>(null);
   const inkRafRef = useRef<number | null>(null);
+  const isResizingRef = useRef(false);
+
+  const effectiveWidth = liveResizeSize ? liveResizeSize.width : storeWidth;
+  const effectiveHeight = liveResizeSize ? liveResizeSize.height : storeHeight;
+  const effectiveFontScale = liveResizeSize
+    ? liveResizeSize.fontScale
+    : storeFontScale;
 
   const measureInkNow = useCallback(() => {
+    if (isResizingRef.current) return;
     const boxEl = boxRef.current;
     const textEl = visibleRef.current;
     if (!boxEl || !textEl) return;
@@ -268,22 +276,22 @@ export default function EditableText({
     height: number | undefined;
     fontScale: number;
   }>({
-    width: storeWidth,
-    height: storeHeight,
-    fontScale: storeFontScale,
+    width: effectiveWidth,
+    height: effectiveHeight,
+    fontScale: effectiveFontScale,
   });
 
   useLayoutEffect(() => {
     liveSizeRef.current = {
-      width: storeWidth,
-      height: storeHeight,
-      fontScale: storeFontScale,
+      width: effectiveWidth,
+      height: effectiveHeight,
+      fontScale: effectiveFontScale,
     };
-  }, [storeWidth, storeHeight, storeFontScale]);
+  }, [effectiveWidth, effectiveHeight, effectiveFontScale]);
 
   const authoredFontSizePx =
     activeCustomFontSize ??
-    (baseFontSize != null ? baseFontSize * storeFontScale : null);
+    (baseFontSize != null ? baseFontSize * effectiveFontScale : null);
   const authoredLineHeight = parseAuthoredLineHeight(
     activeLineHeight,
     authoredFontSizePx,
@@ -292,8 +300,8 @@ export default function EditableText({
 
   const restoreInlineFontSize = activeCustomFontSize
     ? `${activeCustomFontSize}px`
-    : storeFontScale !== 1 && baseFontSize != null
-      ? `${baseFontSize * storeFontScale}px`
+    : effectiveFontScale !== 1 && baseFontSize != null
+      ? `${baseFontSize * effectiveFontScale}px`
       : style?.fontSize != null
         ? String(style.fontSize)
         : "";
@@ -311,8 +319,8 @@ export default function EditableText({
   const { scheduleFit, measureMinSize } = useTextBoxAutofit({
     boxRef,
     contentRef: visibleRef,
-    constrainHeight: storeHeight != null,
-    constrainWidth: storeWidth != null,
+    constrainHeight: effectiveHeight != null,
+    constrainWidth: effectiveWidth != null,
     getLiveConstraints,
     authoredFontSizePx,
     authoredLineHeight,
@@ -330,7 +338,7 @@ export default function EditableText({
       : style?.fontStyle,
     letterSpacing: activeLetterSpacing,
     textTransform: activeTextTransform as React.CSSProperties["textTransform"],
-    triggerKey: `${activeBreakpoint}:${storeWidth ?? ""}:${storeHeight ?? ""}:${storeFontScale}`,
+    triggerKey: `${activeBreakpoint}:${effectiveWidth ?? ""}:${effectiveHeight ?? ""}:${effectiveFontScale}`,
     restoreInlineFontSize,
     restoreInlineLineHeight,
     onAfterFit: measureInkNow,
@@ -364,6 +372,7 @@ export default function EditableText({
     storeWidth,
     storeHeight,
     storeFontScale,
+    liveResizeSize,
     baseFontSize,
     baseLineHeight,
     activeBreakpoint,
@@ -677,12 +686,24 @@ export default function EditableText({
       height: number | undefined;
       fontScale: number;
     }) => {
+      isResizingRef.current = true;
       liveSizeRef.current = size;
-      scheduleFit();
-      scheduleInkMeasure();
+      setLiveResizeSize((prev) =>
+        prev &&
+        prev.width === size.width &&
+        prev.height === size.height &&
+        prev.fontScale === size.fontScale
+          ? prev
+          : size,
+      );
     },
-    [scheduleFit, scheduleInkMeasure],
+    [],
   );
+
+  const handleResizeEnd = useCallback(() => {
+    isResizingRef.current = false;
+    setLiveResizeSize(null);
+  }, []);
 
   return (
     <CanvasNode
@@ -692,6 +713,7 @@ export default function EditableText({
       allowInlineEdit={!readOnly}
       measureMinSize={measureMinSize}
       onResizeFrame={handleResizeFrame}
+      onResizeEnd={handleResizeEnd}
       slotContent={slotContent}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
@@ -702,7 +724,7 @@ export default function EditableText({
       selectionPaddingY={0}
       selectionInsets={inkInsets}
     >
-      {({ fontScale, height: liveHeight }) => {
+      {({ fontScale, width: liveWidth, height: liveHeight }) => {
         const computedFontSize =
           fontScale !== 1 && baseFontSize != null
             ? `${baseFontSize * fontScale}px`
@@ -740,6 +762,7 @@ export default function EditableText({
             letterSpacing: `${activeLetterSpacing}px`,
           }),
           width: undefined,
+          ...(liveWidth != null ? { maxWidth: "none" } : {}),
           ...(isEditingThis ? { minWidth: "1ch" } : {}),
           overflowWrap: "break-word",
           wordBreak: "break-word",

@@ -454,8 +454,20 @@ export function measureTextInkInsets(
   const containerDomRect = containerEl.getBoundingClientRect();
   if (containerDomRect.width <= 0 || containerDomRect.height <= 0) return null;
 
-  const scaleX = containerDomRect.width / containerLogicalW;
-  const scaleY = containerDomRect.height / containerLogicalH;
+  // Prefer deriving visual scale from the full #builder-canvas frame (1920px or
+  // 375px logical width) rather than a small container's integer-rounded
+  // offsetWidth/offsetHeight so small text nodes stay sub-pixel accurate across
+  // all zoom levels (25%–150%).
+  const canvasEl = containerEl.closest("#builder-canvas") as HTMLElement | null;
+  let scaleX = containerDomRect.width / containerLogicalW;
+  let scaleY = containerDomRect.height / containerLogicalH;
+  if (canvasEl && canvasEl.offsetWidth > 0 && canvasEl.offsetHeight > 0) {
+    const canvasDomRect = canvasEl.getBoundingClientRect();
+    if (canvasDomRect.width > 0 && canvasDomRect.height > 0) {
+      scaleX = canvasDomRect.width / canvasEl.offsetWidth;
+      scaleY = canvasDomRect.height / canvasEl.offsetHeight;
+    }
+  }
   if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY) || scaleX <= 0 || scaleY <= 0) {
     return null;
   }

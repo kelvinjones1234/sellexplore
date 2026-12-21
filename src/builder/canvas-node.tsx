@@ -18,10 +18,15 @@ import {
 import {
   EMPTY_SNAP_LOCK,
   snapRect,
-  snapResizeRect,
   type SnapLockState,
   type SnapRectInput,
 } from "./utils/snapping";
+import {
+  computeFreeResizeFrame,
+  resolveDisplayDimensions,
+  resolveEffectiveSelectionInsets,
+  type ResizeHandleKey,
+} from "./utils/selection-resize";
 import { snapOverlayController } from "./utils/snap-lines-overlay";
 import {
   computeSelectionChromeGeometry,
@@ -38,7 +43,7 @@ import { MoveIcon } from "@/src/components/icons";
 // 1. CONSTANTS & TYPES
 // ============================================================================
 
-type HandleKey = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+type HandleKey = ResizeHandleKey;
 
 const HANDLE_CURSOR: Record<HandleKey, string> = {
   n: "ns-resize",
@@ -104,20 +109,18 @@ interface ActivePointerSession {
   pointerId: number;
   captureTarget: HTMLElement | null;
   pointerType: "mouse" | "pen" | "touch";
+  breakpoint: "desktop" | "mobile";
   pointerStart: CanvasPoint;
   clientStart: CanvasPoint;
   startRect: CanvasRect;
   startDomRect: CanvasRect;
-  hasTightInsets: boolean;
-  metricPadTop: number;
-  metricPadRight: number;
-  metricPadBottom: number;
-  metricPadLeft: number;
   baseCoords: CanvasPoint;
   startOffsetX: number;
   startOffsetY: number;
   startWidth: number;
   startHeight: number;
+  initialWidth: number | undefined;
+  initialHeight: number | undefined;
   startFontScale: number;
   centerMode: boolean;
   freeMode: boolean;
@@ -126,15 +129,6 @@ interface ActivePointerSession {
   extraContainerLinesY: number[];
   otherRects: SnapRectInput[];
   didMove: boolean;
-}
-
-interface LiveResizeInsets {
-  top: number | null;
-  right: number | null;
-  bottom: number | null;
-  left: number | null;
-  visualWidth: number;
-  visualHeight: number;
 }
 
 // ============================================================================
@@ -440,6 +434,7 @@ export interface CanvasNodeProps {
     height: number | undefined;
     fontScale: number;
   }) => void;
+  onResizeEnd?: () => void;
   onClick?: (e: React.MouseEvent) => void;
   onDoubleClick?: (e: React.MouseEvent) => void;
   className?: string;
@@ -471,6 +466,7 @@ export function CanvasNode({
   cornerMode = "scale",
   measureMinSize,
   onResizeFrame,
+  onResizeEnd,
   onClick,
   onDoubleClick,
   className = "",
@@ -526,9 +522,6 @@ export function CanvasNode({
   );
 
   const [activeHandle, setActiveHandle] = useState<HandleKey | null>(null);
-  const [liveResizeInsets, setLiveResizeInsets] = useState<LiveResizeInsets | null>(
-    null,
-  );
   const [hasPointerSession, setHasPointerSession] = useState(false);
   const [isMoving, setIsMoving] = useState(false);
   const [isNudging, setIsNudging] = useState(false);
@@ -539,6 +532,7 @@ export function CanvasNode({
   const boundsRef = useRef<HTMLSpanElement>(null);
   const rafRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
+  const clickBlockerCleanupRef = useRef<(() => void) | null>(null);
   const sessionRef = useRef<ActivePointerSession | null>(null);
   const prevSnapLockRef = useRef<SnapLockState>(EMPTY_SNAP_LOCK);
   const preDragSnapshot = useRef({
@@ -619,9 +613,42 @@ export function CanvasNode({
 
   const isSelected = selectedBlockId === id;
   const isMobilePreview = activeBreakpoint === "mobile";
-  const resolvedMaxWidth = maxWidth ?? (isMobilePreview ? 420 : 1000);
+  const resolvedMaxWidth = maxWidth ?? (isMobilePreview ? 420 : DESIGN_WIDTH);
   const effectiveSnapIncrement = snapEnabled ? gridSize : 1;
   const invScale = 1 / Math.max(0.25, Math.min(2, canvasVisualScale || 1));
+
+  // Suppress the immediate synthetic `click` fired after a drag or resize
+  // pointerup (whether released inside the node or outside over the workspace)
+  // so dropping a handle never enters text editing or deselects the element.
+  const suppressNextCanvasClick = useCallback(() => {
+    suppressNextClickRef.current = true;
+    clickBlockerCleanupRef.current?.();
+
+    const clear = () => {
+      suppressNextClickRef.current = false;
+      window.removeEventListener("click", handleCaptureClick, true);
+      clearTimeout(timer);
+      if (clickBlockerCleanupRef.current === clear) {
+        clickBlockerCleanupRef.current = null;
+      }
+    };
+
+    const handleCaptureClick = (ev: MouseEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      clear();
+    };
+
+    const timer = setTimeout(clear, 120);
+    window.addEventListener("click", handleCaptureClick, true);
+    clickBlockerCleanupRef.current = clear;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clickBlockerCleanupRef.current?.();
+    };
+  }, []);
 
   // Keep latest reactive values in a ref so active pointer listeners never tear down mid-gesture
   const latestPropsRef = useRef({
@@ -642,6 +669,7 @@ export function CanvasNode({
     updateGeometry,
     measureMinSize,
     onResizeFrame,
+    onResizeEnd,
   });
   useEffect(() => {
     latestPropsRef.current = {
@@ -662,6 +690,7 @@ export function CanvasNode({
       updateGeometry,
       measureMinSize,
       onResizeFrame,
+      onResizeEnd,
     };
   }, [
     snapEnabled,
@@ -681,6 +710,7 @@ export function CanvasNode({
     updateGeometry,
     measureMinSize,
     onResizeFrame,
+    onResizeEnd,
   ]);
 
   const flushNudgeCommit = useCallback(() => {
@@ -867,6 +897,11 @@ export function CanvasNode({
       if (e.pointerType === "touch" && !isSelected && !isDragHandle) return;
       if (isContentEditable && !isDragHandle) return;
 
+      // Prevent native text selection / HTML5 drag which fires pointercancel
+      // and snaps the dragged element back to its pre-drag position.
+      if (e.pointerType !== "touch" || isSelected || isDragHandle) {
+        e.preventDefault();
+      }
       e.stopPropagation();
       flushNudgeCommit();
 
@@ -894,6 +929,8 @@ export function CanvasNode({
       );
 
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      latestPosRef.current = { x: offsetX, y: offsetY };
+      latestSizeRef.current = { width, height, fontScale };
       prevSnapLockRef.current = EMPTY_SNAP_LOCK;
 
       sessionRef.current = {
@@ -907,15 +944,11 @@ export function CanvasNode({
             : e.pointerType === "pen"
               ? "pen"
               : "mouse",
+        breakpoint: activeBreakpoint,
         pointerStart,
         clientStart: { x: e.clientX, y: e.clientY },
         startRect: snapCtx.startRect,
         startDomRect: snapCtx.startDomRect,
-        hasTightInsets: selectionInsets != null,
-        metricPadTop: selectionInsets?.leadingTop ?? 0,
-        metricPadRight: selectionInsets?.sidebearingRight ?? 0,
-        metricPadBottom: selectionInsets?.leadingBottom ?? 0,
-        metricPadLeft: selectionInsets?.sidebearingLeft ?? 0,
         baseCoords: {
           x: snapCtx.startRect.x - offsetX,
           y: snapCtx.startRect.y - offsetY,
@@ -924,6 +957,8 @@ export function CanvasNode({
         startOffsetY: offsetY,
         startWidth: snapCtx.startRect.width,
         startHeight: snapCtx.startRect.height,
+        initialWidth: width,
+        initialHeight: height,
         startFontScale: fontScale,
         centerMode: false,
         freeMode: false,
@@ -944,6 +979,7 @@ export function CanvasNode({
       isSelected,
       flushNudgeCommit,
       id,
+      activeBreakpoint,
       isMobilePreview,
       showGrid,
       width,
@@ -951,7 +987,6 @@ export function CanvasNode({
       fontScale,
       offsetX,
       offsetY,
-      selectionInsets,
     ],
   );
 
@@ -986,6 +1021,8 @@ export function CanvasNode({
       );
 
       preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      latestPosRef.current = { x: offsetX, y: offsetY };
+      latestSizeRef.current = { width, height, fontScale };
       minWidthForFixedHeightRef.current = null;
       prevSnapLockRef.current = EMPTY_SNAP_LOCK;
       setMeasuredWidth(Math.round(snapCtx.startRect.width));
@@ -1001,15 +1038,11 @@ export function CanvasNode({
             : e.pointerType === "pen"
               ? "pen"
               : "mouse",
+        breakpoint: activeBreakpoint,
         pointerStart,
         clientStart: { x: e.clientX, y: e.clientY },
         startRect: snapCtx.startRect,
         startDomRect: snapCtx.startDomRect,
-        hasTightInsets: selectionInsets != null,
-        metricPadTop: selectionInsets?.leadingTop ?? 0,
-        metricPadRight: selectionInsets?.sidebearingRight ?? 0,
-        metricPadBottom: selectionInsets?.leadingBottom ?? 0,
-        metricPadLeft: selectionInsets?.sidebearingLeft ?? 0,
         baseCoords: {
           x: snapCtx.startRect.x - offsetX,
           y: snapCtx.startRect.y - offsetY,
@@ -1018,6 +1051,8 @@ export function CanvasNode({
         startOffsetY: offsetY,
         startWidth: snapCtx.startRect.width,
         startHeight: snapCtx.startRect.height,
+        initialWidth: width,
+        initialHeight: height,
         startFontScale: fontScale,
         centerMode: e.altKey,
         freeMode: e.shiftKey,
@@ -1025,7 +1060,7 @@ export function CanvasNode({
         extraContainerLinesX: snapCtx.extraContainerLinesX,
         extraContainerLinesY: snapCtx.extraContainerLinesY,
         otherRects: snapCtx.otherRects,
-        didMove: true,
+        didMove: false,
       };
 
       setActiveHandle(handle);
@@ -1034,6 +1069,7 @@ export function CanvasNode({
     [
       flushNudgeCommit,
       id,
+      activeBreakpoint,
       isMobilePreview,
       showGrid,
       width,
@@ -1041,7 +1077,6 @@ export function CanvasNode({
       fontScale,
       offsetX,
       offsetY,
-      selectionInsets,
     ],
   );
 
@@ -1069,7 +1104,10 @@ export function CanvasNode({
 
       lastAppliedSample = sample;
       const cfg = latestPropsRef.current;
-      const metrics = measureCanvasMetrics(frame, cfg.canvasVisualScale);
+      const metrics = measureCanvasMetrics(
+        frame,
+        useBuilderStore.getState().canvasVisualScale || cfg.canvasVisualScale,
+      );
 
       // ── MOVE PIPELINE ──
       if (session.kind === "move") {
@@ -1175,6 +1213,15 @@ export function CanvasNode({
       let dx = pointerNow.x - session.pointerStart.x;
       let dy = pointerNow.y - session.pointerStart.y;
 
+      if (!session.didMove) {
+        const clientDist = Math.hypot(
+          sample.clientX - session.clientStart.x,
+          sample.clientY - session.clientStart.y,
+        );
+        if (clientDist < 0.5) return;
+        session.didMove = true;
+      }
+
       const isCenterMode = sample.altKey || session.centerMode;
       if (isCenterMode) {
         dx *= 2;
@@ -1238,345 +1285,64 @@ export function CanvasNode({
         return;
       }
 
-      // Edge / free resize using pure Chunk 2 snapResizeRect in canonical canvas space
-      const activeEdges: ResizeActiveEdges = {
-        top: handle.includes("n"),
-        right: handle.includes("e"),
-        bottom: handle.includes("s"),
-        left: handle.includes("w"),
-      };
-      const resizedX = Boolean(activeEdges.left || activeEdges.right);
-      const resizedY = Boolean(activeEdges.top || activeEdges.bottom);
+      // Edge / freeform resize in canonical logical canvas coordinates.
+      // Explicit resized axes use 0 insets both during drag AND after release
+      // so the selection box tracks the pointer 1:1 with zero snap-back.
+      const res = computeFreeResizeFrame({
+        handle,
+        dx,
+        dy,
+        isCenterMode,
+        startRect: session.startRect,
+        startDomRect: session.startDomRect,
+        startOffsetX: session.startOffsetX,
+        startOffsetY: session.startOffsetY,
+        initialWidth: session.initialWidth,
+        initialHeight: session.initialHeight,
+        startFontScale: session.startFontScale,
+        minWidth: bounds.minWidth,
+        maxWidth: bounds.maxWidth,
+        measureMinSize: cfg.measureMinSize,
+        cachedMinWidthForFixedHeight: minWidthForFixedHeightRef.current,
+        otherRects: session.otherRects,
+        containerRect: session.containerRect,
+        extraContainerLinesX: session.extraContainerLinesX,
+        extraContainerLinesY: session.extraContainerLinesY,
+        zoom: metrics.scale,
+        snapEnabled: !disableSnap,
+        showGrid: cfg.showGrid,
+        gridSize: cfg.gridSize,
+        pointerType: session.pointerType,
+        prevSnapLock: prevSnapLockRef.current,
+      });
 
-      const rawWidth = activeEdges.right
-        ? session.startRect.width + dx
-        : activeEdges.left
-          ? session.startRect.width - dx
-          : session.startRect.width;
-      const rawHeight = activeEdges.bottom
-        ? session.startRect.height + dy
-        : activeEdges.top
-          ? session.startRect.height - dy
-          : session.startRect.height;
+      prevSnapLockRef.current = res.nextLock;
+      minWidthForFixedHeightRef.current = res.nextCachedMinWidthForFixedHeight;
 
-      const cappedRawWidth = resizedX
-        ? Math.min(bounds.maxWidth, Math.max(0, rawWidth))
-        : session.startRect.width;
-      const cappedRawHeight = resizedY
-        ? Math.max(0, rawHeight)
-        : session.startRect.height;
-
-      const rawCanvasCandidate: CanvasRect = {
-        x: activeEdges.left
-          ? session.startRect.x + (session.startRect.width - cappedRawWidth)
-          : session.startRect.x,
-        y: activeEdges.top
-          ? session.startRect.y + (session.startRect.height - cappedRawHeight)
-          : session.startRect.y,
-        width: cappedRawWidth,
-        height: cappedRawHeight,
-      };
-
-      const snapResult = snapResizeRect(
-        rawCanvasCandidate,
-        activeEdges,
-        session.otherRects,
-        session.containerRect,
-        {
-          zoom: metrics.scale,
-          snapEnabled: !disableSnap,
-          showGrid: cfg.showGrid,
-          gridSize: cfg.gridSize,
-          pointerType: session.pointerType,
-          extraContainerLinesX: session.extraContainerLinesX,
-          extraContainerLinesY: session.extraContainerLinesY,
-        },
-        prevSnapLockRef.current,
-      );
-      prevSnapLockRef.current = snapResult.nextLock;
-
-      // Enforce maxWidth cap after snap while keeping opposite edge anchored
-      let snappedWidth = resizedX
-        ? Math.min(bounds.maxWidth, snapResult.rect.width)
-        : session.startRect.width;
-      let snappedHeight = resizedY
-        ? snapResult.rect.height
-        : session.startRect.height;
-
-      let finalWidth: number | undefined;
-      let finalHeight: number | undefined;
-      let finalOffsetX: number;
-      let finalOffsetY: number;
-      let xUnclamped: boolean;
-      let yUnclamped: boolean;
-
-      if (session.hasTightInsets) {
-        const padLeft = session.metricPadLeft;
-        const padRight = session.metricPadRight;
-        const padX = padLeft + padRight;
-        const yScale =
-          session.startRect.height > 0
-            ? Math.min(1, Math.max(0, snappedHeight / session.startRect.height))
-            : 1;
-        const padTop = session.metricPadTop * yScale;
-        const padBottom = session.metricPadBottom * yScale;
-        const padY = padTop + padBottom;
-
-        const minWidthFloor = Math.min(bounds.minWidth, session.startRect.width);
-        let effectiveMinWidth = Math.max(8, minWidthFloor);
-        let effectiveMinHeight = Math.min(24, Math.max(8, session.startRect.height));
-
-        if (cfg.measureMinSize) {
-          const probeDomWidth = resizedX
-            ? Math.max(1, snappedWidth + padX)
-            : Math.max(1, session.startDomRect.width);
-          const measured = cfg.measureMinSize(probeDomWidth);
-          effectiveMinWidth = Math.min(
-            bounds.maxWidth,
-            Math.max(minWidthFloor, Math.max(8, measured.minWidth - padX)),
-          );
-          effectiveMinHeight =
-            measured.minHeight > 0
-              ? Math.max(8, measured.minHeight - padY)
-              : Math.min(24, Math.max(8, session.startRect.height));
-
-          const fixedHeight = preDragSnapshot.current.height;
-          if (
-            resizedX &&
-            !resizedY &&
-            fixedHeight != null &&
-            measured.minHeight > fixedHeight
-          ) {
-            if (minWidthForFixedHeightRef.current === null) {
-              let lo = effectiveMinWidth + padX;
-              let hi = Math.max(lo, session.startDomRect.width);
-              let best = hi;
-              for (let i = 0; i < 8; i += 1) {
-                const mid = (lo + hi) / 2;
-                if (cfg.measureMinSize(mid).minHeight <= fixedHeight) {
-                  best = mid;
-                  hi = mid;
-                } else {
-                  lo = mid;
-                }
-              }
-              minWidthForFixedHeightRef.current = Math.max(8, Math.ceil(best) - padX);
-            }
-            effectiveMinWidth = Math.min(
-              bounds.maxWidth,
-              Math.max(effectiveMinWidth, minWidthForFixedHeightRef.current),
-            );
-          }
-
-          if (resizedX && snappedWidth < effectiveMinWidth) {
-            const remeasured = cfg.measureMinSize(effectiveMinWidth + padX);
-            effectiveMinHeight =
-              remeasured.minHeight > 0
-                ? Math.max(8, remeasured.minHeight - padY)
-                : Math.min(24, Math.max(8, session.startRect.height));
-          }
-        }
-
-        const startVisualRect: AutofitRect = {
-          x: session.startRect.x,
-          y: session.startRect.y,
-          width: session.startRect.width,
-          height: session.startRect.height,
-        };
-        const snappedVisualCandidate: AutofitRect = {
-          x: activeEdges.left
-            ? session.startRect.x + (session.startRect.width - snappedWidth)
-            : session.startRect.x,
-          y: activeEdges.top
-            ? session.startRect.y + (session.startRect.height - snappedHeight)
-            : session.startRect.y,
-          width: snappedWidth,
-          height: snappedHeight,
-        };
-
-        const clamped = clampResizedRectToMinSize(
-          startVisualRect,
-          snappedVisualCandidate,
-          activeEdges,
-          resizedX ? effectiveMinWidth : 0,
-          resizedY ? effectiveMinHeight : 0,
-        );
-
-        xUnclamped =
-          !resizedX || Math.abs(clamped.width - snappedWidth) < 0.01;
-        yUnclamped =
-          !resizedY || Math.abs(clamped.height - snappedHeight) < 0.01;
-
-        const finalYScale =
-          session.startRect.height > 0
-            ? Math.min(1, Math.max(0, clamped.height / session.startRect.height))
-            : 1;
-        const finalPadTop = session.metricPadTop * finalYScale;
-        const finalPadBottom = session.metricPadBottom * finalYScale;
-
-        const targetDomW = Math.round(clamped.width + padLeft + padRight);
-        const targetDomH = Math.round(clamped.height + finalPadTop + finalPadBottom);
-
-        const targetDomX = isCenterMode
-          ? session.startDomRect.x + (session.startDomRect.width - targetDomW) / 2
-          : clamped.x - padLeft;
-        const targetDomY = isCenterMode
-          ? session.startDomRect.y + (session.startDomRect.height - targetDomH) / 2
-          : clamped.y - finalPadTop;
-
-        finalOffsetX = resizedX
-          ? Math.round(session.startOffsetX + (targetDomX - session.startDomRect.x))
-          : session.startOffsetX;
-        finalOffsetY = resizedY
-          ? Math.round(session.startOffsetY + (targetDomY - session.startDomRect.y))
-          : session.startOffsetY;
-
-        finalWidth = resizedX ? targetDomW : preDragSnapshot.current.width;
-        finalHeight = resizedY ? targetDomH : preDragSnapshot.current.height;
-
-        setLiveResizeInsets({
-          top: resizedY ? finalPadTop : null,
-          bottom: resizedY ? finalPadBottom : null,
-          left: resizedX ? padLeft : null,
-          right: resizedX ? padRight : null,
-          visualWidth: Math.round(clamped.width),
-          visualHeight: Math.round(clamped.height),
-        });
-      } else {
-        const snappedOffsetX = activeEdges.left
-          ? session.startOffsetX + (session.startWidth - snappedWidth)
-          : session.startOffsetX;
-        const snappedOffsetY = activeEdges.top
-          ? session.startOffsetY + (session.startHeight - snappedHeight)
-          : session.startOffsetY;
-
-        const startOffsetRect: AutofitRect = {
-          x: session.startOffsetX,
-          y: session.startOffsetY,
-          width: session.startWidth,
-          height: session.startHeight,
-        };
-        const snappedOffsetCandidate: AutofitRect = {
-          x: snappedOffsetX,
-          y: snappedOffsetY,
-          width: snappedWidth,
-          height: snappedHeight,
-        };
-
-        let effectiveMinWidth = bounds.minWidth;
-        let effectiveMinHeight = 24;
-
-        if (cfg.measureMinSize) {
-          const probeWidth = resizedX
-            ? Math.max(bounds.minWidth, snappedWidth)
-            : Math.max(1, session.startWidth);
-          const measured = cfg.measureMinSize(probeWidth);
-          effectiveMinWidth = Math.min(
-            bounds.maxWidth,
-            Math.max(bounds.minWidth, measured.minWidth),
-          );
-          effectiveMinHeight = measured.minHeight > 0 ? measured.minHeight : 24;
-
-          const fixedHeight = preDragSnapshot.current.height;
-          if (
-            resizedX &&
-            !resizedY &&
-            fixedHeight != null &&
-            measured.minHeight > fixedHeight
-          ) {
-            if (minWidthForFixedHeightRef.current === null) {
-              let lo = effectiveMinWidth;
-              let hi = Math.max(effectiveMinWidth, session.startWidth);
-              let best = hi;
-              for (let i = 0; i < 8; i += 1) {
-                const mid = (lo + hi) / 2;
-                if (cfg.measureMinSize(mid).minHeight <= fixedHeight) {
-                  best = mid;
-                  hi = mid;
-                } else {
-                  lo = mid;
-                }
-              }
-              minWidthForFixedHeightRef.current = Math.ceil(best);
-            }
-            effectiveMinWidth = Math.min(
-              bounds.maxWidth,
-              Math.max(effectiveMinWidth, minWidthForFixedHeightRef.current),
-            );
-          }
-
-          if (resizedX && snappedWidth < effectiveMinWidth) {
-            const remeasured = cfg.measureMinSize(effectiveMinWidth);
-            effectiveMinHeight =
-              remeasured.minHeight > 0 ? remeasured.minHeight : 24;
-          }
-        }
-
-        const clamped = clampResizedRectToMinSize(
-          startOffsetRect,
-          snappedOffsetCandidate,
-          activeEdges,
-          resizedX ? effectiveMinWidth : 0,
-          resizedY ? effectiveMinHeight : 0,
-        );
-
-        xUnclamped =
-          !resizedX || Math.abs(clamped.width - snappedWidth) < 0.01;
-        yUnclamped =
-          !resizedY || Math.abs(clamped.height - snappedHeight) < 0.01;
-
-        snappedWidth = Math.round(clamped.width);
-        snappedHeight = Math.round(clamped.height);
-
-        finalOffsetX = isCenterMode
-          ? Math.round(
-              session.startOffsetX - (snappedWidth - session.startWidth) / 2,
-            )
-          : Math.round(clamped.x);
-        finalOffsetY = isCenterMode
-          ? Math.round(
-              session.startOffsetY - (snappedHeight - session.startHeight) / 2,
-            )
-          : Math.round(clamped.y);
-
-        finalWidth = resizedX ? snappedWidth : preDragSnapshot.current.width;
-        finalHeight = resizedY ? snappedHeight : preDragSnapshot.current.height;
-      }
-
-      const filteredGuides = snapResult.guides.filter((g) =>
-        g.axis === "x" ? xUnclamped : yUnclamped,
-      );
-      const filteredSizeGuides = snapResult.sizeGuides.filter((g) =>
-        g.axis === "x" ? xUnclamped : yUnclamped,
-      );
-      const didSnap =
-        !disableSnap &&
-        (filteredGuides.length > 0 || filteredSizeGuides.length > 0);
-
-      if (didSnap) {
+      if (res.didSnap) {
         snapOverlayController.setGuides({
-          guides: filteredGuides,
-          sizeGuides: filteredSizeGuides,
+          guides: res.guides,
+          sizeGuides: res.sizeGuides,
         });
       } else {
         snapOverlayController.clear();
       }
 
-      setWidth(finalWidth);
-      setHeight(finalHeight);
-      setOffsetX(finalOffsetX);
-      setOffsetY(finalOffsetY);
-      setSnapped(didSnap);
-      latestPosRef.current = { x: finalOffsetX, y: finalOffsetY };
+      setWidth(res.width);
+      setHeight(res.height);
+      setOffsetX(res.offsetX);
+      setOffsetY(res.offsetY);
+      setSnapped(res.didSnap);
+      latestPosRef.current = { x: res.offsetX, y: res.offsetY };
       latestSizeRef.current = {
-        width: finalWidth,
-        height: finalHeight,
-        fontScale: session.startFontScale,
+        width: res.width,
+        height: res.height,
+        fontScale: res.fontScale,
       };
       cfg.onResizeFrame?.({
-        width: finalWidth,
-        height: finalHeight,
-        fontScale: session.startFontScale,
+        width: res.width,
+        height: res.height,
+        fontScale: res.fontScale,
       });
     };
 
@@ -1626,8 +1392,10 @@ export function CanvasNode({
 
       const session = sessionRef.current;
       const cfg = latestPropsRef.current;
+      const shouldCommit =
+        commit && (!session || session.breakpoint === cfg.activeBreakpoint);
 
-      if (!commit) {
+      if (!shouldCommit) {
         setWidth(preDragSnapshot.current.width);
         setHeight(preDragSnapshot.current.height);
         setFontScale(preDragSnapshot.current.fontScale);
@@ -1652,50 +1420,52 @@ export function CanvasNode({
           latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
           latestPosRef.current.y !== preDragSnapshot.current.offsetY;
         if (posChanged) {
-          cfg.updatePosition(id, cfg.activeBreakpoint, {
+          cfg.updatePosition(id, session.breakpoint, {
             x: latestPosRef.current.x,
             y: latestPosRef.current.y,
           });
         }
-        suppressNextClickRef.current = true;
-        setTimeout(() => {
-          suppressNextClickRef.current = false;
-        }, 0);
+        suppressNextCanvasClick();
       } else if (session?.kind === "resize") {
-        const movedAnchor =
-          latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
-          latestPosRef.current.y !== preDragSnapshot.current.offsetY;
-        const sizeChanged =
-          latestSizeRef.current.width !== preDragSnapshot.current.width ||
-          latestSizeRef.current.height !== preDragSnapshot.current.height ||
-          latestSizeRef.current.fontScale !== preDragSnapshot.current.fontScale;
+        if (session.didMove) {
+          const movedAnchor =
+            latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
+            latestPosRef.current.y !== preDragSnapshot.current.offsetY;
+          const sizeChanged =
+            latestSizeRef.current.width !== preDragSnapshot.current.width ||
+            latestSizeRef.current.height !== preDragSnapshot.current.height ||
+            latestSizeRef.current.fontScale !== preDragSnapshot.current.fontScale;
 
-        if (movedAnchor) {
-          cfg.updateGeometry(
-            id,
-            cfg.activeBreakpoint,
-            {
+          if (movedAnchor) {
+            cfg.updateGeometry(
+              id,
+              session.breakpoint,
+              {
+                width: latestSizeRef.current.width,
+                height: latestSizeRef.current.height,
+                fontScale: latestSizeRef.current.fontScale,
+              },
+              {
+                x: latestPosRef.current.x,
+                y: latestPosRef.current.y,
+              },
+            );
+          } else if (sizeChanged) {
+            cfg.updateSize(id, session.breakpoint, {
               width: latestSizeRef.current.width,
               height: latestSizeRef.current.height,
               fontScale: latestSizeRef.current.fontScale,
-            },
-            {
-              x: latestPosRef.current.x,
-              y: latestPosRef.current.y,
-            },
-          );
-        } else if (sizeChanged) {
-          cfg.updateSize(id, cfg.activeBreakpoint, {
-            width: latestSizeRef.current.width,
-            height: latestSizeRef.current.height,
-            fontScale: latestSizeRef.current.fontScale,
-          });
+            });
+          }
         }
+        suppressNextCanvasClick();
       }
 
+      if (session?.kind === "resize") {
+        cfg.onResizeEnd?.();
+      }
       sessionRef.current = null;
       setActiveHandle(null);
-      setLiveResizeInsets(null);
       setIsMoving(false);
       setSnapped(false);
       setHasPointerSession(false);
@@ -1775,7 +1545,7 @@ export function CanvasNode({
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
-  }, [hasPointerSession, id]);
+  }, [hasPointerSession, id, suppressNextCanvasClick]);
 
   const isBusy = activeHandle !== null || isMoving;
   const isFullWidth = style?.width === "100%";
@@ -1784,27 +1554,19 @@ export function CanvasNode({
     isFullWidth ||
     (isMobilePreview && !preserveInlineOnMobile);
   const showHighlight = isSelected || isHovering || hoveredBlockId === id;
-  const baseInsetTop = selectionInsets ? selectionInsets.top : -selectionPaddingY;
-  const baseInsetRight = selectionInsets ? selectionInsets.right : -selectionPaddingX;
-  const baseInsetBottom = selectionInsets ? selectionInsets.bottom : -selectionPaddingY;
-  const baseInsetLeft = selectionInsets ? selectionInsets.left : -selectionPaddingX;
 
-  const activeInsetTop =
-    activeHandle !== null && liveResizeInsets?.top != null
-      ? liveResizeInsets.top
-      : baseInsetTop;
-  const activeInsetRight =
-    activeHandle !== null && liveResizeInsets?.right != null
-      ? liveResizeInsets.right
-      : baseInsetRight;
-  const activeInsetBottom =
-    activeHandle !== null && liveResizeInsets?.bottom != null
-      ? liveResizeInsets.bottom
-      : baseInsetBottom;
-  const activeInsetLeft =
-    activeHandle !== null && liveResizeInsets?.left != null
-      ? liveResizeInsets.left
-      : baseInsetLeft;
+  const resolvedInsets = resolveEffectiveSelectionInsets({
+    selectionInsets,
+    selectionPaddingX,
+    selectionPaddingY,
+    hasExplicitWidth: width != null,
+    hasExplicitHeight: height != null,
+    activeHandle,
+  });
+  const activeInsetTop = resolvedInsets.top;
+  const activeInsetRight = resolvedInsets.right;
+  const activeInsetBottom = resolvedInsets.bottom;
+  const activeInsetLeft = resolvedInsets.left;
 
   const borderPx = (isSelected ? 1.5 : 1) * invScale;
   const chrome = computeSelectionChromeGeometry(
@@ -1814,18 +1576,14 @@ export function CanvasNode({
     activeInsetLeft,
     borderPx,
   );
-  const displayWidth =
-    activeHandle !== null && liveResizeInsets
-      ? liveResizeInsets.visualWidth
-      : selectionInsets
-        ? selectionInsets.inkWidth
-        : (width ?? measuredWidth ?? storeWidth);
-  const displayHeight =
-    activeHandle !== null && liveResizeInsets
-      ? liveResizeInsets.visualHeight
-      : selectionInsets
-        ? selectionInsets.inkHeight
-        : height;
+  const { width: displayWidth, height: displayHeight } =
+    resolveDisplayDimensions({
+      width,
+      height,
+      measuredWidth,
+      storeWidth,
+      selectionInsets,
+    });
 
   const handleNodeClick = useCallback(
     (e: React.MouseEvent) => {
@@ -1841,6 +1599,8 @@ export function CanvasNode({
 
   const isDecoupled = slotContent != null;
 
+  const isEditingNode = isSelected && isEditingText;
+
   const interactiveNode = (
     <div
       ref={elementRef}
@@ -1848,6 +1608,7 @@ export function CanvasNode({
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
       onPointerDown={startMove}
+      onDragStart={(e) => e.preventDefault()}
       onClick={handleNodeClick}
       onDoubleClick={onDoubleClick}
       style={{
@@ -1886,7 +1647,7 @@ export function CanvasNode({
             : undefined,
         willChange: isBusy ? "transform" : undefined,
       }}
-      className={`group outline-none ${isBusy || isNudging ? "" : "transition-[width,height,min-height,transform,box-shadow] duration-150 ease-out"} ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy ? "select-none" : ""} ${movable && isSelected && !activeHandle ? "cursor-move" : ""}`}
+      className={`group outline-none ${shouldBeBlock ? "block" : "inline-block"} ${className} ${isBusy || !isEditingNode ? "select-none" : ""} ${movable && isSelected && !activeHandle && !isEditingNode ? "cursor-move touch-none" : ""}`}
     >
       {/* Dynamic Injection of the Child Component (The Picture) */}
       {children({ fontScale, isBusy, isSelected, width, height })}
@@ -1953,7 +1714,9 @@ export function CanvasNode({
               aria-valuenow={Math.round(displayWidth ?? 0)}
               tabIndex={0}
               onPointerDown={startResize(handle)}
-              onDoubleClick={() => {
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
                 if (handle === "nw") resetPositionInStore(id, activeBreakpoint);
                 else resetSizeInStore(id, activeBreakpoint);
               }}
@@ -2017,6 +1780,7 @@ export function CanvasNode({
         <div
           data-drag-handle="true"
           onPointerDown={startMove}
+          onClick={(e) => e.stopPropagation()}
           style={{
             top: `calc(100% - ${chrome.borderBottom}px + ${8 * invScale}px)`,
             left: chrome.centerXExpr,

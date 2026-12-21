@@ -8,13 +8,13 @@ import {
   CheckCircle2Icon,
   ClockIcon,
   ExternalLinkIcon,
-  LayoutTemplateIcon,
   Loader2Icon,
   LockIcon,
   RocketIcon,
   ShieldCheckIcon,
   Trash2Icon,
 } from "@/src/components/icons";
+import TemplateThumbnailImage from "@/src/components/template-thumbnail-image";
 import ConfirmationModal from "@/src/components/confirmation-modal";
 import PageLoader from "@/src/components/page-loader";
 import DashboardPageHeader from "@/src/app/(seller)/components/dashboard-page-header";
@@ -86,23 +86,14 @@ function formatShortDate(iso: string | null): string {
 }
 
 function InstallPreviewRow({ template }: { template: Template }) {
-  const [imgError, setImgError] = useState(false);
-
   return (
     <div className="flex items-center gap-3.5 p-3 rounded-[14px] bg-[var(--dash-surface-subtle)]">
       <div className="w-16 aspect-[4/5] rounded-[10px] overflow-hidden bg-[var(--dash-surface-inset)] outline outline-1 outline-black/10 shrink-0">
-        {template.thumbnail && !imgError ? (
-          <img
-            src={template.thumbnail}
-            alt={`${template.name} preview`}
-            onError={() => setImgError(true)}
-            className="w-full h-full object-cover object-top"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-[var(--dash-ink-muted)]">
-            <LayoutTemplateIcon className="w-5 h-5" />
-          </div>
-        )}
+        <TemplateThumbnailImage
+          src={template.thumbnail}
+          alt={`${template.name} preview`}
+          logoPaddingClassName="p-2.5"
+        />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">

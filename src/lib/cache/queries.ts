@@ -9,6 +9,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { slugify } from "@/src/lib/slugify";
+import { resolveTemplateThumbnail } from "@/src/lib/template-thumbnail";
 import {
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
@@ -1387,7 +1388,7 @@ export async function getCachedPlatformTemplates(): Promise<
       name: template.name,
       slug: template.slug,
       category: template.category?.name || "Uncategorized",
-      thumbnail: template.thumbnail || "",
+      thumbnail: resolveTemplateThumbnail(template.thumbnail),
       isPro: template.isPro,
       isNew: template.isNew,
       engineVersion: 2,

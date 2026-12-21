@@ -17,6 +17,10 @@ import {
 } from "@/src/lib/admin/templates-shared";
 import { queryAdminTemplates } from "@/src/lib/admin/templates";
 import {
+  DEFAULT_TEMPLATE_THUMBNAIL,
+  resolveTemplateThumbnail,
+} from "@/src/lib/template-thumbnail";
+import {
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
   isRegisteredTemplate,
@@ -100,12 +104,9 @@ export async function POST(req: NextRequest) {
 
     const codeManifest = getTemplateManifest(slug);
     const name = rawName || codeManifest.name;
-    const thumbnail =
-      body.thumbnail === undefined
-        ? (codeManifest.previewImage ?? null)
-        : typeof body.thumbnail === "string"
-          ? body.thumbnail.trim() || null
-          : null;
+    const providedThumbnail =
+      typeof body.thumbnail === "string" ? body.thumbnail.trim() : "";
+    const thumbnail = providedThumbnail || DEFAULT_TEMPLATE_THUMBNAIL;
     const rawCategoryId =
       typeof body.categoryId === "string" ? body.categoryId.trim() || null : null;
     const isActive =
@@ -199,7 +200,7 @@ export async function POST(req: NextRequest) {
           id: created.id,
           name: created.name,
           slug: created.slug,
-          thumbnail: created.thumbnail ?? null,
+          thumbnail: resolveTemplateThumbnail(created.thumbnail),
           isActive: created.isActive,
           isPro: created.isPro,
           isNew: created.isNew,

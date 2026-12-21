@@ -11,12 +11,15 @@ import { createPortal } from "react-dom";
 import FloatingLabelInput from "@/src/components/floating-label-input";
 import FloatingLabelSelect from "@/src/components/floating-label-select";
 import {
-  CheckIcon,
-  LayoutTemplateIcon,
   Loader2Icon,
   UploadIcon,
   XIcon,
 } from "@/src/components/icons";
+import TemplateThumbnailImage from "@/src/components/template-thumbnail-image";
+import {
+  DEFAULT_TEMPLATE_THUMBNAIL,
+  isDefaultTemplateThumbnail,
+} from "@/src/lib/template-thumbnail";
 import {
   getRegisteredCodeManifests,
   isValidTemplateSlug,
@@ -117,12 +120,10 @@ function TemplateModalDialog({
     initialTemplate?.categoryId ?? "none",
   );
   const [thumbnail, setThumbnail] = useState(
-    initialTemplate?.thumbnail ??
-      prefill?.previewImage ??
-      initialManifest?.previewImage ??
-      "",
+    initialTemplate && !isDefaultTemplateThumbnail(initialTemplate.thumbnail)
+      ? (initialTemplate.thumbnail ?? "")
+      : "",
   );
-  const [thumbnailError, setThumbnailError] = useState(false);
 
   const [isActive, setIsActive] = useState(initialTemplate?.isActive ?? true);
   const [isPro, setIsPro] = useState(
@@ -165,10 +166,6 @@ function TemplateModalDialog({
     const nextManifest = codeManifests.find((m) => m.slug === nextSlug);
     if (nextManifest && target.mode === "create") {
       setName(nextManifest.name);
-      if (!thumbnail.trim() && nextManifest.previewImage) {
-        setThumbnail(nextManifest.previewImage);
-        setThumbnailError(false);
-      }
       setIsPro(nextManifest.accessTier === "pro");
     }
     if (error) setError(null);
@@ -203,7 +200,6 @@ function TemplateModalDialog({
       }
 
       setThumbnail(payload.url);
-      setThumbnailError(false);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to upload thumbnail.",
@@ -254,7 +250,7 @@ function TemplateModalDialog({
         body: JSON.stringify({
           name: trimmedName,
           slug: normalizedSlug,
-          thumbnail: thumbnail.trim() || null,
+          thumbnail: thumbnail.trim() || DEFAULT_TEMPLATE_THUMBNAIL,
           categoryId: categoryId === "none" ? null : categoryId,
           isActive,
           isPro,
@@ -285,8 +281,8 @@ function TemplateModalDialog({
     return {
       value: m.slug,
       label: alreadyCataloged
-        ? `${m.name} (${m.slug}) · OS 2.0 — Already in catalog`
-        : `${m.name} (${m.slug}) · OS 2.0`,
+        ? `${m.name} (${m.slug}) — Already added`
+        : `${m.name} (${m.slug})`,
       disabled: alreadyCataloged,
     };
   });
@@ -296,11 +292,38 @@ function TemplateModalDialog({
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
 
+  const accessSwitches = [
+    {
+      key: "active",
+      label: "Published in seller gallery",
+      hint: "Sellers can preview and apply this template",
+      checked: isActive,
+      disabled: isCoreDefault || (isOrphaned && !isActive),
+      onToggle: () => setIsActive((v) => !v),
+    },
+    {
+      key: "pro",
+      label: "Pro plan required",
+      hint: "Restricts template to Grow and Pro stores",
+      checked: isPro,
+      disabled: isCoreDefault,
+      onToggle: () => setIsPro((v) => !v),
+    },
+    {
+      key: "new",
+      label: 'Show "New" badge',
+      hint: "Highlights this template as newly released",
+      checked: isNew,
+      disabled: false,
+      onToggle: () => setIsNew((v) => !v),
+    },
+  ] as const;
+
   return createPortal(
-    <div className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5">
+    <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-5">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
         onClick={() => {
           if (!isSubmitting && !isUploading) onClose();
         }}
@@ -309,32 +332,36 @@ function TemplateModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-modal-title"
-        className="relative z-10 w-full max-w-2xl max-h-[92dvh] flex flex-col bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] shadow-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-xl max-h-[92dvh] flex flex-col bg-[var(--dash-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--dash-border-strong)] shadow-xl overflow-hidden"
       >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--dash-border)] flex items-start justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <p className="dash-overline">Code-Driven Template Catalog</p>
-            <h2
-              id="template-modal-title"
-              className="dash-section-title mt-0.5 truncate"
+        {/* Sticky Header */}
+        <div className="px-5 pt-3 sm:pt-4 pb-3.5 border-b border-[var(--dash-border)] shrink-0">
+          <div
+            aria-hidden="true"
+            className="sm:hidden w-9 h-1 rounded-full bg-[var(--dash-border-strong)] mx-auto mb-3"
+          />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="dash-overline">Template Catalog</p>
+              <h2
+                id="template-modal-title"
+                className="dash-section-title mt-0.5 truncate"
+              >
+                {target.mode === "edit"
+                  ? "Edit template"
+                  : "Add template to catalog"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting || isUploading}
+              aria-label="Close template modal"
+              className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 -mr-2 -mt-1.5 sm:mr-0 sm:mt-0 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,color,transform] duration-150 shrink-0 cursor-pointer"
             >
-              {target.mode === "edit"
-                ? `Edit "${target.template.name}"`
-                : prefill
-                  ? `Add "${prefill.name}" to catalog`
-                  : "Register code template"}
-            </h2>
+              <XIcon className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting || isUploading}
-            aria-label="Close template modal"
-            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Scrollable Body */}
@@ -346,7 +373,7 @@ function TemplateModalDialog({
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)]"
+              className="p-3.5 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)]"
             >
               <p className="text-[13px] font-medium text-[var(--dash-ink)]">
                 {error}
@@ -354,11 +381,12 @@ function TemplateModalDialog({
             </div>
           )}
 
-          {/* Registered Code Manifest */}
+          {/* Section 1: Code Template Source */}
           <div className="space-y-2.5">
+            <p className="dash-overline">Code template source</p>
             <FloatingLabelSelect
               name="template-manifest-slug"
-              placeholder="Code manifest (src/templates/<slug>)"
+              placeholder="Select code template"
               value={slug}
               disabled={isCoreDefault || isInUse || Boolean(prefill)}
               onChange={(val) => handleSelectManifest(String(val))}
@@ -366,26 +394,21 @@ function TemplateModalDialog({
             />
 
             {selectedManifest && (
-              <div className="p-3.5 rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-medium text-[var(--dash-ink)]">
-                      Code Bundle Details · v{selectedManifest.version}
-                    </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-[var(--dash-brand)] text-white">
-                      OS 2.0 Unified Engine
-                    </span>
-                  </div>
-                  <span className="font-mono text-[11px] text-[var(--dash-ink-tertiary)]">
+              <div className="p-3 rounded-[12px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11.5px] text-[var(--dash-ink-secondary)]">
                     src/templates/{selectedManifest.slug}
                   </span>
+                  <span className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
+                    v{selectedManifest.version} ·{" "}
+                    {selectedManifest.sectionsCount}{" "}
+                    {selectedManifest.sectionsCount === 1
+                      ? "section"
+                      : "sections"}
+                  </span>
                 </div>
-                <p className="text-[12px] text-[var(--dash-ink-secondary)]">
+                <p className="text-[12px] text-[var(--dash-ink-tertiary)] line-clamp-2">
                   {selectedManifest.description}
-                </p>
-                <p className="text-[11px] text-[var(--dash-ink-tertiary)] tabular-nums">
-                  {selectedManifest.sectionsCount} home sections defined in code (
-                  {selectedManifest.defaultSections.join(", ")})
                 </p>
               </div>
             )}
@@ -393,172 +416,156 @@ function TemplateModalDialog({
             {(isCoreDefault || isInUse) && (
               <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
                 {isCoreDefault
-                  ? "The core default-template slug is locked."
-                  : "Manifest slug cannot be changed while active stores use this template."}
+                  ? "The default fallback template slug cannot be changed."
+                  : "Slug cannot be changed while stores are using this template."}
               </p>
             )}
           </div>
 
-          {/* Display Name & Category */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FloatingLabelInput
-              name="template-name"
-              placeholder="Gallery display name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (error) setError(null);
-              }}
-              required
-            />
-            <FloatingLabelSelect
-              name="template-category"
-              placeholder="Category"
-              value={categoryId}
-              onChange={(val) => setCategoryId(String(val))}
-              options={categoryOptions}
-            />
-          </div>
+          {/* Section 2: Gallery Listing & Thumbnail */}
+          <div className="pt-4 border-t border-[var(--dash-border)] space-y-3.5">
+            <p className="dash-overline">Gallery listing &amp; thumbnail</p>
 
-          {/* Thumbnail Upload + URL Fallback */}
-          <div className="pt-4 border-t border-[var(--dash-border)] space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="dash-overline">Gallery Thumbnail</p>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                className="dash-btn-secondary shadow-none h-8 px-3 inline-flex items-center gap-1.5 text-[12px]"
-              >
-                {isUploading ? (
-                  <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <UploadIcon className="w-3.5 h-3.5" />
-                )}
-                <span>{isUploading ? "Uploading..." : "Upload image"}</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                className="hidden"
-                onChange={handleThumbnailUpload}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FloatingLabelInput
+                name="template-name"
+                placeholder="Display name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (error) setError(null);
+                }}
+                required
+              />
+              <FloatingLabelSelect
+                name="template-category"
+                placeholder="Category"
+                value={categoryId}
+                onChange={(val) => setCategoryId(String(val))}
+                options={categoryOptions}
               />
             </div>
 
-            <div className="flex items-start gap-3.5">
-              <div className="w-16 aspect-[4/5] rounded-[10px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] overflow-hidden shrink-0 flex items-center justify-center">
-                {thumbnail && !thumbnailError ? (
-                  <img
-                    src={thumbnail}
-                    alt="Template thumbnail preview"
-                    onError={() => setThumbnailError(true)}
-                    className="w-full h-full object-cover object-top"
-                  />
-                ) : (
-                  <LayoutTemplateIcon className="w-5 h-5 text-[var(--dash-ink-muted)]" />
-                )}
+            <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/50 p-3.5 flex items-start gap-3.5">
+              <div className="w-20 aspect-[4/5] rounded-[10px] ring-1 ring-inset ring-black/10 bg-[var(--dash-surface)] overflow-hidden shrink-0">
+                <TemplateThumbnailImage
+                  src={thumbnail || DEFAULT_TEMPLATE_THUMBNAIL}
+                  alt="Template thumbnail preview"
+                  logoPaddingClassName="p-2.5"
+                />
               </div>
-              <div className="flex-1 min-w-0 space-y-1.5">
+
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                    className="dash-btn-secondary shadow-none min-h-[40px] sm:min-h-0 sm:h-8 px-3 inline-flex items-center gap-1.5 text-[12px]"
+                  >
+                    {isUploading ? (
+                      <Loader2Icon className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <UploadIcon className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isUploading ? "Uploading…" : "Upload image"}</span>
+                  </button>
+                  {thumbnail.trim() ? (
+                    <button
+                      type="button"
+                      disabled={isUploading}
+                      onClick={() => setThumbnail("")}
+                      className="min-h-[40px] sm:min-h-0 px-2 text-[12px] font-medium text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-danger)] transition-colors cursor-pointer"
+                    >
+                      Reset to logo
+                    </button>
+                  ) : (
+                    <span className="text-[11.5px] font-medium text-[var(--dash-ink-tertiary)]">
+                      Using default logo
+                    </span>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    className="hidden"
+                    onChange={handleThumbnailUpload}
+                  />
+                </div>
+
                 <FloatingLabelInput
                   name="template-thumbnail-url"
-                  placeholder="Thumbnail URL (R2 upload or static path)"
+                  placeholder="Or paste custom image URL"
                   value={thumbnail}
-                  onChange={(e) => {
-                    setThumbnail(e.target.value);
-                    setThumbnailError(false);
-                  }}
+                  onChange={(e) => setThumbnail(e.target.value)}
                 />
                 <p className="text-[11px] text-[var(--dash-ink-tertiary)]">
-                  Recommended 4:5 portrait image (JPG, PNG, WebP up to 5MB).
+                  Defaults to the Riff logo until you upload or paste a custom
+                  4:5 image.
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Availability & Tier Flags */}
+          {/* Section 3: Visibility & Access */}
           <div className="pt-4 border-t border-[var(--dash-border)] space-y-2.5">
-            <p className="dash-overline">Availability &amp; Tier</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {(
-                [
-                  {
-                    label: "Active in gallery",
-                    hint: "Visible to sellers",
-                    checked: isActive,
-                    disabled: isCoreDefault || (isOrphaned && !isActive),
-                    onToggle: () => setIsActive((v) => !v),
-                  },
-                  {
-                    label: "Pro template",
-                    hint: "Requires Grow / Pro",
-                    checked: isPro,
-                    disabled: isCoreDefault,
-                    onToggle: () => setIsPro((v) => !v),
-                  },
-                  {
-                    label: "New badge",
-                    hint: "Highlights card",
-                    checked: isNew,
-                    disabled: false,
-                    onToggle: () => setIsNew((v) => !v),
-                  },
-                ] as const
-              ).map((item) => (
+            <p className="dash-overline">Visibility &amp; access</p>
+
+            <div className="rounded-[12px] border border-[var(--dash-border)] divide-y divide-[var(--dash-border)] bg-[var(--dash-surface)] overflow-hidden">
+              {accessSwitches.map((item) => (
                 <button
-                  key={item.label}
+                  key={item.key}
                   type="button"
                   role="switch"
                   aria-checked={item.checked}
                   disabled={item.disabled}
                   onClick={item.onToggle}
-                  className={`min-h-[44px] p-3 rounded-[10px] border text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                    item.checked
-                      ? "bg-[var(--dash-ink)] border-[var(--dash-ink)] text-white"
-                      : "bg-[var(--dash-surface)] border-[var(--dash-border-strong)] text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
-                  }`}
+                  className="w-full min-h-[56px] px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--dash-surface-subtle)]/70 transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-[var(--dash-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-medium">
+                  <div className="min-w-0">
+                    <span className="block text-[13px] font-medium text-[var(--dash-ink)]">
                       {item.label}
                     </span>
-                    <span
-                      className={`w-4 h-4 rounded-full inline-flex items-center justify-center ${
-                        item.checked
-                          ? "bg-[var(--dash-brand)] text-white"
-                          : "bg-[var(--dash-surface-inset)] text-transparent"
-                      }`}
-                    >
-                      <CheckIcon className="w-2.5 h-2.5" />
+                    <span className="block text-[11.5px] text-[var(--dash-ink-tertiary)] mt-0.5">
+                      {item.hint}
                     </span>
                   </div>
+
                   <span
-                    className={`block text-[11px] mt-0.5 ${
+                    aria-hidden="true"
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 ${
                       item.checked
-                        ? "text-[var(--dash-ink-muted)]"
-                        : "text-[var(--dash-ink-tertiary)]"
+                        ? "bg-[var(--dash-brand)]"
+                        : "bg-[var(--dash-border-strong)]"
                     }`}
                   >
-                    {item.hint}
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                        item.checked ? "translate-x-[18px]" : "translate-x-[2px]"
+                      }`}
+                    />
                   </span>
                 </button>
               ))}
             </div>
+
             {isCoreDefault && (
               <p className="text-[11.5px] text-[var(--dash-ink-tertiary)]">
-                Protected fallback template — Default Template must remain Published and Free so storefronts always have a safe fallback.
+                Default Template must stay Published and Free so every
+                storefront always has a safe fallback.
               </p>
             )}
             {isOrphaned && (
               <p className="text-[11.5px] text-[var(--dash-danger)]">
-                Code bundle missing from registry — cannot be published.
+                Code bundle is missing from the registry, so this template
+                cannot be published.
               </p>
             )}
           </div>
         </form>
 
-        {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[var(--dash-border)] bg-[var(--dash-surface)] flex items-center justify-end gap-2.5 shrink-0">
+        {/* Sticky Footer */}
+        <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-[var(--dash-border)] bg-[var(--dash-surface)] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -571,7 +578,7 @@ function TemplateModalDialog({
             type="submit"
             form="admin-template-form"
             disabled={isSubmitting || isUploading}
-            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {isSubmitting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
             <span>

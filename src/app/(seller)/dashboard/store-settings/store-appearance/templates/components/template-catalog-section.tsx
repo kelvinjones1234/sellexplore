@@ -5,12 +5,12 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeftIcon,
-  LayoutTemplateIcon,
   Loader2Icon,
   LockIcon,
   SearchIcon,
   XIcon,
 } from "@/src/components/icons";
+import TemplateThumbnailImage from "@/src/components/template-thumbnail-image";
 import type { StoreDraftQuota } from "@/src/lib/template-access-shared";
 
 const MOTION_EASE = [0.23, 1, 0.32, 1] as const;
@@ -455,8 +455,6 @@ function TemplateCard({
   isAnyNavigating,
   onSelect,
 }: TemplateCardProps) {
-  const [imgError, setImgError] = useState(false);
-
   const isDraftBlocked = !draftQuota.canCreateDraft;
   const isHardDisabled = isDraftBlocked && !draftQuota.canUpgradeForMoreDrafts;
   const showLockStyle = isLocked || isDraftBlocked;
@@ -508,24 +506,15 @@ function TemplateCard({
       >
         {/* Concentric Inner Preview */}
         <span className="relative block aspect-[4/5] w-full rounded-[12px] sm:rounded-[14px] overflow-hidden bg-[var(--dash-surface-inset)] outline outline-1 outline-black/10">
-          {template.thumbnail && !imgError ? (
-            <img
-              src={template.thumbnail}
-              alt={`${template.name} storefront preview`}
-              loading="lazy"
-              onError={() => setImgError(true)}
-              className={`w-full h-full object-cover object-top transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transform-none ${
-                isHardDisabled ? "" : "group-hover:scale-[1.03]"
-              }`}
-            />
-          ) : (
-            <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--dash-ink-muted)] px-3 text-center">
-              <LayoutTemplateIcon className="w-6 h-6" strokeWidth={1.5} />
-              <span className="text-[11.5px] font-medium">
-                Preview unavailable
-              </span>
-            </span>
-          )}
+          <TemplateThumbnailImage
+            src={template.thumbnail}
+            alt={`${template.name} storefront preview`}
+            loading="lazy"
+            logoPaddingClassName="p-6 sm:p-8"
+            className={`transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transform-none ${
+              isHardDisabled ? "" : "group-hover:scale-[1.03]"
+            }`}
+          />
 
           {/* Minimal Corner Badges */}
           {isActive ? (

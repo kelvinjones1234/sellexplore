@@ -16,6 +16,10 @@ import {
   normalizeTemplateSlug,
 } from "@/src/lib/admin/templates-shared";
 import {
+  DEFAULT_TEMPLATE_THUMBNAIL,
+  resolveTemplateThumbnail,
+} from "@/src/lib/template-thumbnail";
+import {
   DEFAULT_TEMPLATE_ID,
   isRegisteredTemplate,
 } from "@/src/templates/manifests";
@@ -129,10 +133,10 @@ export async function PATCH(
 
     const nextThumbnail =
       body.thumbnail === undefined
-        ? existing.thumbnail
-        : typeof body.thumbnail === "string"
-          ? body.thumbnail.trim() || null
-          : null;
+        ? resolveTemplateThumbnail(existing.thumbnail)
+        : typeof body.thumbnail === "string" && body.thumbnail.trim()
+          ? body.thumbnail.trim()
+          : DEFAULT_TEMPLATE_THUMBNAIL;
     if (nextThumbnail && !isValidTemplateThumbnailUrl(nextThumbnail)) {
       return NextResponse.json(
         {
@@ -255,7 +259,7 @@ export async function PATCH(
           id: updated.id,
           name: updated.name,
           slug: updated.slug,
-          thumbnail: updated.thumbnail ?? null,
+          thumbnail: resolveTemplateThumbnail(updated.thumbnail),
           isActive: updated.isActive,
           isPro: updated.isPro,
           isNew: updated.isNew,

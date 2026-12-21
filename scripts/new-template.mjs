@@ -788,7 +788,7 @@ export const ${constPrefix}_MANIFEST: TemplateManifestV2 = {
   description: ${safeDesc},
   version: 1,
   engineVersion: 2,
-  previewImage: "/templates/default-template.png",
+  previewImage: "/logo-orange.svg",
   accessTier: ${escapeLiteral(tier)},
   googleFonts: [
     "Plus Jakarta Sans:wght@500;600;700",

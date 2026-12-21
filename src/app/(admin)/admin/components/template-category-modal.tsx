@@ -168,10 +168,10 @@ function TemplateCategoryModalDialog({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-[#0F0E0D] opacity-55"
+        className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
         onClick={() => {
           if (!isSubmitting) onClose();
         }}
@@ -180,34 +180,44 @@ function TemplateCategoryModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="template-category-modal-title"
-        className="relative z-10 w-full max-w-md bg-[var(--dash-surface)] rounded-[16px] border border-[var(--dash-border-strong)] p-5 sm:p-6 shadow-xl"
+        className="relative z-10 w-full max-w-md max-h-[92dvh] flex flex-col bg-[var(--dash-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--dash-border-strong)] shadow-xl overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="min-w-0">
-            <p className="dash-overline">Template Catalog</p>
-            <h2
-              id="template-category-modal-title"
-              className="dash-section-title mt-0.5 truncate"
+        <div className="px-5 pt-3 sm:pt-5 pb-3.5 border-b border-[var(--dash-border)] shrink-0">
+          <div
+            aria-hidden="true"
+            className="sm:hidden w-9 h-1 rounded-full bg-[var(--dash-border-strong)] mx-auto mb-3"
+          />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="dash-overline">Template Catalog</p>
+              <h2
+                id="template-category-modal-title"
+                className="dash-section-title mt-0.5 truncate"
+              >
+                {target.mode === "edit" ? "Edit category" : "New category"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              aria-label="Close modal"
+              className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 -mr-2 -mt-1.5 sm:mr-0 sm:mt-0 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,color,transform] duration-150 shrink-0 cursor-pointer"
             >
-              {target.mode === "edit" ? "Edit category" : "New template category"}
-            </h2>
+              <XIcon className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            aria-label="Close modal"
-            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center text-[var(--dash-ink-tertiary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 shrink-0"
-          >
-            <XIcon className="w-4 h-4" />
-          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form
+          id="admin-template-category-form"
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"
+        >
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-[10px] bg-[var(--dash-surface)] border border-[var(--dash-border-strong)] border-l-4 border-l-[var(--dash-danger)]"
+              className="p-3 rounded-[10px] bg-[var(--dash-danger-soft)] border border-[var(--dash-danger-border)]"
             >
               <p className="text-[12.5px] font-medium text-[var(--dash-ink)]">
                 {error}
@@ -223,13 +233,19 @@ function TemplateCategoryModalDialog({
             required
           />
 
-          <FloatingLabelInput
-            name="template-category-slug"
-            placeholder="URL slug (e.g. fashion-beauty)"
-            value={slug}
-            onChange={(e) => handleSlugChange(e.target.value)}
-            required
-          />
+          <div className="space-y-1.5">
+            <FloatingLabelInput
+              name="template-category-slug"
+              placeholder="URL slug (e.g. fashion-beauty)"
+              value={slug}
+              onChange={(e) => handleSlugChange(e.target.value)}
+              required
+            />
+            <p className="text-[11px] text-[var(--dash-ink-tertiary)]">
+              Used in gallery filters and URLs — lowercase letters and hyphens
+              only.
+            </p>
+          </div>
 
           <FloatingLabelTextarea
             name="template-category-description"
@@ -238,28 +254,29 @@ function TemplateCategoryModalDialog({
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
           />
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center gap-2 disabled:opacity-60"
-            >
-              {isSubmitting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
-              <span>
-                {target.mode === "edit" ? "Save category" : "Create category"}
-              </span>
-            </button>
-          </div>
         </form>
+
+        <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-[var(--dash-border)] bg-[var(--dash-surface)] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="dash-btn-secondary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="admin-template-category-form"
+            disabled={isSubmitting}
+            className="dash-btn-primary shadow-none min-h-[44px] sm:min-h-0 sm:h-9 px-4 inline-flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {isSubmitting && <Loader2Icon className="w-3.5 h-3.5 animate-spin" />}
+            <span>
+              {target.mode === "edit" ? "Save category" : "Create category"}
+            </span>
+          </button>
+        </div>
       </div>
     </div>,
     document.body,

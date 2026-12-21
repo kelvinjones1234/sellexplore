@@ -25,6 +25,7 @@ import {
   validateOS2SectionGroup,
   validateOS2SettingsData,
 } from "@/src/lib/validate-payload";
+import { resolveTemplateThumbnail } from "@/src/lib/template-thumbnail";
 import {
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
@@ -256,7 +257,7 @@ export async function listStoreThemesAction() {
         status: t.status,
         engineVersion: 2,
         isPro: cat?.isPro ?? manifest.accessTier === "pro",
-        thumbnail: cat?.thumbnail || manifest.previewImage || null,
+        thumbnail: resolveTemplateThumbnail(cat?.thumbnail),
         publishedAt: t.publishedAt ? t.publishedAt.toISOString() : null,
         updatedAt: t.updatedAt.toISOString(),
         versionsCount: t._count.versions,

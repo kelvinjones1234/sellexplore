@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   CopyIcon,
   EditIcon,
   ExternalLinkIcon,
-  LayoutTemplateIcon,
   LockIcon,
   PaletteIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
 } from "@/src/components/icons";
+import TemplateThumbnailImage from "@/src/components/template-thumbnail-image";
 import type { StoreThemeSummaryDTO } from "@/src/actions/theme-library.actions";
 import type { StoreDraftQuota } from "@/src/lib/template-access-shared";
 import { getStoreUrl } from "@/src/lib/site";
@@ -44,8 +43,6 @@ export default function LiveThemeCard({
   onOpenVersions,
   formatDate,
 }: LiveThemeCardProps) {
-  const [imgError, setImgError] = useState(false);
-
   const editorHref = `/dashboard/themes/${encodeURIComponent(theme.id)}`;
   const publishedDate = formatDate(theme.publishedAt);
   const metaParts = [
@@ -102,19 +99,12 @@ export default function LiveThemeCard({
           aria-label={`Customize ${theme.name}`}
           className="group relative aspect-[16/10] w-full rounded-[12px] overflow-hidden bg-[var(--dash-surface-subtle)] outline outline-1 outline-black/10 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2"
         >
-          {theme.thumbnail && !imgError ? (
-            <img
-              src={theme.thumbnail}
-              alt={`${theme.name} live theme preview`}
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-top transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] motion-reduce:transform-none"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--dash-ink-muted)]">
-              <LayoutTemplateIcon className="w-6 h-6" strokeWidth={1.5} />
-              <span className="text-[11.5px] font-medium">Preview unavailable</span>
-            </div>
-          )}
+          <TemplateThumbnailImage
+            src={theme.thumbnail}
+            alt={`${theme.name} live theme preview`}
+            logoPaddingClassName="p-6"
+            className="transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] motion-reduce:transform-none"
+          />
 
           {/* Single Status Overlay Chip */}
           <span

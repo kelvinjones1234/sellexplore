@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
+import { resolveTemplateThumbnail } from "@/src/lib/template-thumbnail";
 import {
   getAllTemplateManifests,
   isRegisteredTemplate,
@@ -175,7 +176,7 @@ export async function queryAdminTemplates(
       id: row.id,
       name: row.name,
       slug: row.slug,
-      thumbnail: row.thumbnail ?? null,
+      thumbnail: resolveTemplateThumbnail(row.thumbnail),
       isActive: row.isActive,
       isPro: row.isPro,
       isNew: row.isNew,

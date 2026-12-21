@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   CopyIcon,
@@ -12,6 +11,7 @@ import {
   PaletteIcon,
   Trash2Icon,
 } from "@/src/components/icons";
+import TemplateThumbnailImage from "@/src/components/template-thumbnail-image";
 import type { StoreThemeSummaryDTO } from "@/src/actions/theme-library.actions";
 import {
   formatDraftThemeUsageLabel,
@@ -294,8 +294,6 @@ function DraftThemeRow({
   onDelete,
   formatDate,
 }: DraftThemeRowProps) {
-  const [imgError, setImgError] = useState(false);
-
   const isPublishing = busyActionId === `pub:${draft.id}`;
   const isDuplicating = busyActionId === `dup:${draft.id}`;
   const isAnyBusy = Boolean(busyActionId);
@@ -363,18 +361,11 @@ function DraftThemeRow({
           aria-label={`Customize ${draft.name}`}
           className="w-20 sm:w-24 aspect-[16/10] rounded-[10px] overflow-hidden bg-[var(--dash-surface-subtle)] outline outline-1 outline-black/10 shrink-0 block"
         >
-          {draft.thumbnail && !imgError ? (
-            <img
-              src={draft.thumbnail}
-              alt={`${draft.name} draft preview`}
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-top"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-[var(--dash-ink-muted)]">
-              <LayoutTemplateIcon className="w-4 h-4" />
-            </div>
-          )}
+          <TemplateThumbnailImage
+            src={draft.thumbnail}
+            alt={`${draft.name} draft preview`}
+            logoPaddingClassName="p-2.5"
+          />
         </Link>
 
         <div className="min-w-0 space-y-1">

@@ -9,6 +9,7 @@ import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
   OS2CanvasButton,
+  OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
@@ -106,6 +107,7 @@ export function EditorialSpotlightSection({
   const eyebrowId = `${sectionId}-eyebrow`;
   const headingId = `${sectionId}-heading`;
   const bodyId = `${sectionId}-body`;
+  const markerId = `${sectionId}-cta-marker`;
   const ctaId = `${sectionId}-cta`;
 
   return (
@@ -197,10 +199,18 @@ export function EditorialSpotlightSection({
           {ctaLabel ? (
             <div className="pt-2">
               <span className="inline-flex items-center gap-3 group">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 transition-transform duration-200 group-hover:scale-125"
-                  style={{ backgroundColor: scheme.text }}
+                <OS2CanvasIcon
+                  id={markerId}
+                  canvas={canvas}
+                  label="Action Marker"
+                  defaultIcon="square"
+                  defaultSize={8}
+                  defaultColor={scheme.text}
+                  minWidth={4}
+                  maxWidth={64}
+                  resizable={true}
+                  movable={true}
+                  wrapperClassName="transition-transform duration-200 group-hover:scale-125"
                 />
                 <OS2CanvasButton
                   id={ctaId}
@@ -224,7 +234,7 @@ export function EditorialSpotlightSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[eyebrowId, headingId, bodyId, ctaId]}
+          ids={[eyebrowId, headingId, bodyId, markerId, ctaId]}
         />
       )}
     </section>
@@ -389,7 +399,9 @@ export function DualLookbookSection({
     typeof settings.image2Url === "string" ? settings.image2Url.trim() : "";
 
   const eyebrowId = `${sectionId}-eyebrow`;
+  const slashId = `${sectionId}-slash`;
   const headingId = `${sectionId}-heading`;
+  const editionId = `${sectionId}-edition`;
   const bodyId = `${sectionId}-body`;
   const ctaId = `${sectionId}-cta`;
 
@@ -429,12 +441,25 @@ export function DualLookbookSection({
         <div className="grid grid-cols-1 @lg:grid-cols-2 gap-10 @lg:gap-20 items-start">
           <div className="space-y-6 max-w-md min-w-0">
             <div className="flex items-start flex-wrap gap-1">
-              <span
+              <OS2CanvasText
+                id={slashId}
+                canvas={canvas}
+                as="span"
+                label="Slash Accent"
+                defaultText="/"
+                display="inline-block"
                 className="text-2xl @md:text-4xl font-light opacity-50 leading-[1.05]"
-                style={{ fontFamily: "var(--font-heading, inherit)" }}
-              >
-                /
-              </span>
+                style={{
+                  color: scheme.text,
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "300",
+                }}
+                defaults={{ fontWeight: "300" }}
+                resizable={true}
+                movable={true}
+                minWidth={16}
+                maxWidth={120}
+              />
               <OS2CanvasText
                 id={headingId}
                 canvas={canvas}
@@ -454,9 +479,20 @@ export function DualLookbookSection({
                 maxWidth={460}
               />
               {editionTag ? (
-                <sup className="text-[11px] font-normal opacity-60 align-top ml-1.5 mt-1 tracking-normal">
-                  {editionTag}
-                </sup>
+                <OS2CanvasText
+                  id={editionId}
+                  canvas={canvas}
+                  as="span"
+                  label="Edition Tag"
+                  defaultText={editionTag}
+                  display="inline-block"
+                  className="text-[11px] font-normal opacity-60 leading-none ml-1.5 mt-1 tracking-normal whitespace-nowrap"
+                  style={{ color: scheme.text }}
+                  resizable={true}
+                  movable={true}
+                  minWidth={28}
+                  maxWidth={160}
+                />
               ) : null}
             </div>
 
@@ -536,7 +572,7 @@ export function DualLookbookSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[eyebrowId, headingId, bodyId, ctaId]}
+          ids={[eyebrowId, slashId, headingId, editionId, bodyId, ctaId]}
         />
       )}
     </section>
@@ -579,6 +615,7 @@ export function SocialStripSection({
     (id) => blocks[id] && !blocks[id].disabled,
   );
 
+  const iconId = `${sectionId}-icon`;
   const handleId = `${sectionId}-handle`;
   const linkId = `${sectionId}-link`;
 
@@ -592,7 +629,18 @@ export function SocialStripSection({
         style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
       >
         <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.16em]">
-          <InstagramIcon className="w-4 h-4 shrink-0" />
+          <OS2CanvasIcon
+            id={iconId}
+            canvas={canvas}
+            label="Social Icon"
+            defaultIcon="instagram"
+            defaultSize={16}
+            defaultColor="var(--brand-text, #171717)"
+            minWidth={8}
+            maxWidth={64}
+            resizable={true}
+            movable={true}
+          />
           <OS2CanvasText
             id={handleId}
             canvas={canvas}
@@ -669,7 +717,7 @@ export function SocialStripSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[handleId, linkId]}
+          ids={[iconId, handleId, linkId]}
         />
       )}
     </section>

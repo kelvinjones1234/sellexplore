@@ -182,7 +182,7 @@ export interface FreeResizeFrameResult {
   nextCachedMinWidthForFixedHeight: number | null;
 }
 
-const PERSISTED_MIN_DIM_PX = 12;
+const PERSISTED_MIN_DIM_PX = 4;
 
 /**
  * Computes one frame of freeform edge or corner resizing for any CanvasNode

@@ -51,7 +51,7 @@ export function StorefrontIcon({
   const boxHeight = explicitHeight ?? cfg.size + cfg.padding * 2;
   const glyphSize =
     explicitWidth != null || explicitHeight != null
-      ? Math.max(12, Math.round(Math.min(boxWidth, boxHeight) - cfg.padding * 2))
+      ? Math.max(4, Math.round(Math.min(boxWidth, boxHeight) - cfg.padding * 2))
       : cfg.size;
 
   const resolvedStyle: React.CSSProperties = {
@@ -89,7 +89,7 @@ export function StorefrontIcon({
       wrapperClassName={wrapperClassName}
       placeholder={
         <span
-          className={`inline-flex items-center justify-center ${className}`}
+          className={`flex items-center justify-center ${className}`}
           style={{
             width: `${slotSquare}px`,
             height: `${slotSquare}px`,

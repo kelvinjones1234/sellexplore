@@ -97,7 +97,7 @@ export default function IconQuickBar({
             updateIconSize(
               selectedBlockId,
               activeBreakpoint,
-              Math.max(12, Math.round(currentIconSize) - 2),
+              Math.max(4, Math.round(currentIconSize) - 2),
             );
           }}
           className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"

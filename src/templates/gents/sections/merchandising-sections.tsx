@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { RegistryIcon } from "@/src/builder/registry-icon";
+import { StorefrontIcon } from "@/src/storefront-core/storefront-icon";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import {
   resolveCollectionSource,
@@ -303,8 +303,10 @@ export function ValuesTickerSection({
                   defaultIcon={iconName}
                   defaultSize={20}
                   defaultColor="var(--brand-text-muted, #787574)"
-                  resizable={false}
-                  movable={false}
+                  minWidth={8}
+                  maxWidth={72}
+                  resizable={true}
+                  movable={true}
                 />
                 <div className="space-y-1 w-full min-w-0">
                   <OS2CanvasText
@@ -367,10 +369,14 @@ export function ValuesTickerSection({
                   key={blockId}
                   className="w-full shrink-0 flex flex-col items-center gap-2.5 text-center px-2"
                 >
-                  <RegistryIcon
-                    name={iconName}
-                    fallback="shield-check"
-                    className="w-5 h-5 text-[var(--brand-text-muted,#787574)] shrink-0"
+                  <StorefrontIcon
+                    layout={canvasToLayoutShape(canvas)}
+                    id={`${sectionId}-${blockId}-icon`}
+                    defaults={{
+                      name: iconName,
+                      size: 20,
+                      color: "var(--brand-text-muted, #787574)",
+                    }}
                   />
                   <div className="space-y-1">
                     <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em]">
@@ -641,6 +647,7 @@ export function ProductRailSection({
     return null;
   }
 
+  const pulseDotId = `${sectionId}-pulse-dot`;
   const headingId = `${sectionId}-heading`;
   const ctaId = `${sectionId}-cta`;
 
@@ -655,7 +662,19 @@ export function ProductRailSection({
       >
         <div className="flex items-center gap-2.5 min-w-0">
           {showPulseDot ? (
-            <span className="w-2 h-2 bg-[#DC2626] animate-pulse shrink-0" />
+            <OS2CanvasIcon
+              id={pulseDotId}
+              canvas={canvas}
+              label="Status Indicator"
+              defaultIcon="square"
+              defaultSize={8}
+              defaultColor="#DC2626"
+              minWidth={4}
+              maxWidth={64}
+              resizable={true}
+              movable={true}
+              wrapperClassName="animate-pulse"
+            />
           ) : null}
           <OS2CanvasText
             id={headingId}
@@ -732,7 +751,7 @@ export function ProductRailSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[headingId, ctaId]}
+          ids={showPulseDot ? [pulseDotId, headingId, ctaId] : [headingId, ctaId]}
         />
       )}
     </section>

@@ -1049,7 +1049,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   updateIconSize(
                     blockId,
                     activeBreakpoint,
-                    Math.max(12, Math.round(currentIconSize) - 2),
+                    Math.max(4, Math.round(currentIconSize) - 2),
                   )
                 }
                 className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
@@ -1058,7 +1058,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
               </button>
               <input
                 type="number"
-                min={12}
+                min={4}
                 max={128}
                 value={Math.round(currentIconSize)}
                 onChange={(e) => {
@@ -1067,7 +1067,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     updateIconSize(
                       blockId,
                       activeBreakpoint,
-                      Math.max(12, Math.min(128, n)),
+                      Math.max(4, Math.min(128, n)),
                     );
                   }
                 }}
@@ -1236,11 +1236,12 @@ function ElementInspector({ blockId }: { blockId: string }) {
             <span className="block text-[10px] text-[var(--dash-ink-tertiary)] mb-1">
               Corner Radius
             </span>
-            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
+            <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[8px] bg-[var(--dash-surface-inset)] border border-[var(--dash-border)]">
               {[
-                { label: "Sharp", val: "4px" },
-                { label: "Soft", val: "12px" },
-                { label: "Circle", val: "9999px" },
+                { label: "0", val: "0px" },
+                { label: "4", val: "4px" },
+                { label: "12", val: "12px" },
+                { label: "Full", val: "9999px" },
               ].map((r) => (
                 <button
                   key={r.val}

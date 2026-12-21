@@ -8,17 +8,11 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CompassIcon,
   CopyIcon,
-  ExploreGridIcon,
-  LayersIcon,
   MailIcon,
   MinusIcon,
   PlusIcon,
   SearchIcon,
-  ShieldCheckIcon,
-  ShieldIcon,
-  TruckIcon,
   XIcon,
 } from "@/src/components/icons";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
@@ -40,6 +34,7 @@ import { formatNaira, type Product } from "@/src/storefront-core/product";
 import {
   canvasToLayoutShape,
   OS2CanvasButton,
+  OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
@@ -153,13 +148,17 @@ export function MainAboutSection({
     philosophyEyebrow: `${sectionId}-philosophy-eyebrow`,
     philosophyHeading: `${sectionId}-philosophy-heading`,
     philosophyBody: `${sectionId}-philosophy-body`,
+    philosophyMarker: `${sectionId}-philosophy-marker`,
     philosophyCta: `${sectionId}-philosophy-cta`,
     pillarsLabel: `${sectionId}-pillars-label`,
     pillarsStatement: `${sectionId}-pillars-statement`,
+    pillar1Icon: `${sectionId}-pillar-1-icon`,
     pillar1Title: `${sectionId}-pillar-1-title`,
     pillar1Body: `${sectionId}-pillar-1-body`,
+    pillar2Icon: `${sectionId}-pillar-2-icon`,
     pillar2Title: `${sectionId}-pillar-2-title`,
     pillar2Body: `${sectionId}-pillar-2-body`,
+    pillar3Icon: `${sectionId}-pillar-3-icon`,
     pillar3Title: `${sectionId}-pillar-3-title`,
     pillar3Body: `${sectionId}-pillar-3-body`,
     ctaHeading: `${sectionId}-cta-heading`,
@@ -316,7 +315,19 @@ export function MainAboutSection({
             />
             <div className="pt-2">
               <span className="inline-flex items-center gap-3 group">
-                <span className="h-2 w-2 bg-[var(--brand-text,#171717)] group-hover:scale-125 transition-transform duration-200 shrink-0" />
+                <OS2CanvasIcon
+                  id={ids.philosophyMarker}
+                  canvas={canvas}
+                  label="Philosophy Marker"
+                  defaultIcon="square"
+                  defaultSize={8}
+                  defaultColor="var(--brand-text, #171717)"
+                  minWidth={4}
+                  maxWidth={64}
+                  resizable={true}
+                  movable={true}
+                  wrapperClassName="transition-transform duration-200 group-hover:scale-125"
+                />
                 <OS2CanvasButton
                   id={ids.philosophyCta}
                   canvas={canvas}
@@ -386,32 +397,49 @@ export function MainAboutSection({
           <div className="grid grid-cols-1 @md:grid-cols-3 gap-10 @lg:gap-14">
             {[
               {
-                Icon: ShieldIcon,
+                iconId: ids.pillar1Icon,
+                iconLabel: "Pillar 1 Icon",
+                defaultIcon: "shield",
                 titleId: ids.pillar1Title,
                 bodyId: ids.pillar1Body,
                 title: str("pillar1Title", "Uncompromising Quality"),
                 body: str("pillar1Body"),
               },
               {
-                Icon: LayersIcon,
+                iconId: ids.pillar2Icon,
+                iconLabel: "Pillar 2 Icon",
+                defaultIcon: "layers",
                 titleId: ids.pillar2Title,
                 bodyId: ids.pillar2Body,
                 title: str("pillar2Title", "Purposeful Design"),
                 body: str("pillar2Body"),
               },
               {
-                Icon: CompassIcon,
+                iconId: ids.pillar3Icon,
+                iconLabel: "Pillar 3 Icon",
+                defaultIcon: "compass",
                 titleId: ids.pillar3Title,
                 bodyId: ids.pillar3Body,
                 title: str("pillar3Title", "Timeless Style"),
                 body: str("pillar3Body"),
               },
-            ].map(({ Icon, titleId, bodyId, title, body }) => (
+            ].map(({ iconId, iconLabel, defaultIcon, titleId, bodyId, title, body }) => (
               <div
                 key={titleId}
                 className="flex flex-col items-start gap-5 border-t border-[var(--brand-border,#E5E7EB)] pt-7 min-w-0"
               >
-                <Icon className="w-6 h-6 shrink-0" />
+                <OS2CanvasIcon
+                  id={iconId}
+                  canvas={canvas}
+                  label={iconLabel}
+                  defaultIcon={defaultIcon}
+                  defaultSize={24}
+                  defaultColor="var(--brand-text, #171717)"
+                  minWidth={8}
+                  maxWidth={72}
+                  resizable={true}
+                  movable={true}
+                />
                 <div className="space-y-2.5 w-full min-w-0">
                   <OS2CanvasText
                     id={titleId}
@@ -639,6 +667,8 @@ export function MainCategoriesIndexSection({
     startIndex + ITEMS_PER_PAGE,
   );
 
+  const eyebrowIconId = `${sectionId}-eyebrow-icon`;
+  const eyebrowId = `${sectionId}-eyebrow`;
   const headingId = `${sectionId}-heading`;
   const subtitleId = `${sectionId}-subtitle`;
 
@@ -654,14 +684,35 @@ export function MainCategoriesIndexSection({
           style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
         >
           <div className="inline-flex items-center gap-2 text-[var(--brand-text-muted,#787574)]">
-            {view === "collections" ? (
-              <LayersIcon className="w-3.5 h-3.5" />
-            ) : (
-              <ExploreGridIcon className="w-3.5 h-3.5" />
-            )}
-            <span className="text-[9px] font-semibold uppercase tracking-[0.26em]">
-              {view === "collections" ? "Curated Index" : "Full Catalogue"}
-            </span>
+            <OS2CanvasIcon
+              id={eyebrowIconId}
+              canvas={canvas}
+              label="Eyebrow Icon"
+              defaultIcon={view === "collections" ? "layers" : "explore-grid"}
+              defaultSize={14}
+              defaultColor="var(--brand-text-muted, #787574)"
+              minWidth={6}
+              maxWidth={48}
+              resizable={true}
+              movable={true}
+            />
+            <OS2CanvasText
+              id={eyebrowId}
+              canvas={canvas}
+              as="span"
+              label="Eyebrow Label"
+              defaultText={view === "collections" ? "Curated Index" : "Full Catalogue"}
+              display="inline-block"
+              className="text-[9px] font-semibold uppercase tracking-[0.26em] whitespace-nowrap"
+              style={{
+                color: "var(--brand-text-muted, #787574)",
+                fontWeight: "600",
+              }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={80}
+              maxWidth={320}
+            />
           </div>
 
           <OS2CanvasText
@@ -936,7 +987,7 @@ export function MainCategoriesIndexSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[headingId, subtitleId]}
+          ids={[eyebrowIconId, eyebrowId, headingId, subtitleId]}
         />
       )}
     </div>
@@ -994,6 +1045,8 @@ export function MainCategorySection({
   const startIndex = (safePage - 1) * itemsPerPage;
   const pageItems = filteredProducts.slice(startIndex, startIndex + itemsPerPage);
 
+  const eyebrowIconId = `${sectionId}-eyebrow-icon`;
+  const eyebrowId = `${sectionId}-eyebrow`;
   const titleId = `${sectionId}-title`;
 
   return (
@@ -1008,10 +1061,35 @@ export function MainCategorySection({
           style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
         >
           <div className="inline-flex items-center justify-center gap-2 text-[var(--brand-text-muted,#787574)] mb-4">
-            <LayersIcon className="w-3.5 h-3.5" />
-            <span className="text-[9px] font-semibold uppercase tracking-[0.26em]">
-              Collection
-            </span>
+            <OS2CanvasIcon
+              id={eyebrowIconId}
+              canvas={canvas}
+              label="Eyebrow Icon"
+              defaultIcon="layers"
+              defaultSize={14}
+              defaultColor="var(--brand-text-muted, #787574)"
+              minWidth={6}
+              maxWidth={48}
+              resizable={true}
+              movable={true}
+            />
+            <OS2CanvasText
+              id={eyebrowId}
+              canvas={canvas}
+              as="span"
+              label="Eyebrow Label"
+              defaultText="Collection"
+              display="inline-block"
+              className="text-[9px] font-semibold uppercase tracking-[0.26em] whitespace-nowrap"
+              style={{
+                color: "var(--brand-text-muted, #787574)",
+                fontWeight: "600",
+              }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={80}
+              maxWidth={320}
+            />
           </div>
 
           <div className="mb-8 flex justify-center">
@@ -1139,7 +1217,7 @@ export function MainCategorySection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[titleId]}
+          ids={[eyebrowIconId, eyebrowId, titleId]}
         />
       )}
     </div>
@@ -1271,6 +1349,10 @@ export function MainProductSection({
   const variantLabelId = `${sectionId}-variant-label`;
   const buyAddId = `${sectionId}-buy-add`;
   const buyNowId = `${sectionId}-buy-now`;
+  const trust1IconId = `${sectionId}-trust-1-icon`;
+  const trust1LabelId = `${sectionId}-trust-1-label`;
+  const trust2IconId = `${sectionId}-trust-2-icon`;
+  const trust2LabelId = `${sectionId}-trust-2-label`;
   const recEyebrowId = `${sectionId}-recommended-eyebrow`;
   const recHeadingId = `${sectionId}-recommended-heading`;
 
@@ -1645,16 +1727,66 @@ export function MainProductSection({
                     className="grid grid-cols-1 @sm:grid-cols-2 gap-3 py-5 border-y border-[var(--brand-border,#E5E7EB)]"
                   >
                     <div className="flex items-center gap-3">
-                      <TruckIcon className="w-4 h-4 text-[var(--brand-text-muted,#787574)] shrink-0" />
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--brand-text-muted,#787574)]">
-                        Fast Nationwide Delivery
-                      </span>
+                      <OS2CanvasIcon
+                        id={trust1IconId}
+                        canvas={canvas}
+                        label="Trust Badge 1 Icon"
+                        defaultIcon="truck"
+                        defaultSize={16}
+                        defaultColor="var(--brand-text-muted, #787574)"
+                        minWidth={8}
+                        maxWidth={48}
+                        resizable={true}
+                        movable={true}
+                      />
+                      <OS2CanvasText
+                        id={trust1LabelId}
+                        canvas={canvas}
+                        as="span"
+                        label="Trust Badge 1 Label"
+                        defaultText="Fast Nationwide Delivery"
+                        display="inline-block"
+                        className="text-[10px] font-semibold uppercase tracking-[0.15em]"
+                        style={{
+                          color: "var(--brand-text-muted, #787574)",
+                          fontWeight: "600",
+                        }}
+                        defaults={{ fontWeight: "600" }}
+                        resizable={true}
+                        minWidth={80}
+                        maxWidth={280}
+                      />
                     </div>
                     <div className="flex items-center gap-3">
-                      <ShieldCheckIcon className="w-4 h-4 text-[var(--brand-text-muted,#787574)] shrink-0" />
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[var(--brand-text-muted,#787574)]">
-                        2-Year Warranty
-                      </span>
+                      <OS2CanvasIcon
+                        id={trust2IconId}
+                        canvas={canvas}
+                        label="Trust Badge 2 Icon"
+                        defaultIcon="shield-check"
+                        defaultSize={16}
+                        defaultColor="var(--brand-text-muted, #787574)"
+                        minWidth={8}
+                        maxWidth={48}
+                        resizable={true}
+                        movable={true}
+                      />
+                      <OS2CanvasText
+                        id={trust2LabelId}
+                        canvas={canvas}
+                        as="span"
+                        label="Trust Badge 2 Label"
+                        defaultText="2-Year Warranty"
+                        display="inline-block"
+                        className="text-[10px] font-semibold uppercase tracking-[0.15em]"
+                        style={{
+                          color: "var(--brand-text-muted, #787574)",
+                          fontWeight: "600",
+                        }}
+                        defaults={{ fontWeight: "600" }}
+                        resizable={true}
+                        minWidth={80}
+                        maxWidth={280}
+                      />
                     </div>
                   </div>
                 );
@@ -1832,6 +1964,10 @@ export function MainProductSection({
             variantLabelId,
             buyAddId,
             buyNowId,
+            trust1IconId,
+            trust1LabelId,
+            trust2IconId,
+            trust2LabelId,
             recEyebrowId,
             recHeadingId,
           ]}

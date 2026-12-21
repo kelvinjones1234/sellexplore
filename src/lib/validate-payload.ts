@@ -283,8 +283,8 @@ function sanitizeIconStyleEntry(raw: unknown): OS2IconNodeStyle | undefined {
   if (borderRadius) out.borderRadius = borderRadius;
   if (isPlainObject(raw.size)) {
     const sizeOut: { desktop?: number; mobile?: number } = {};
-    const dSize = clampFinite(raw.size.desktop, 8, 256, true);
-    const mSize = clampFinite(raw.size.mobile, 8, 256, true);
+    const dSize = clampFinite(raw.size.desktop, 4, 256, true);
+    const mSize = clampFinite(raw.size.mobile, 4, 256, true);
     if (dSize !== undefined) sizeOut.desktop = dSize;
     if (mSize !== undefined) sizeOut.mobile = mSize;
     if (sizeOut.desktop !== undefined || sizeOut.mobile !== undefined) {
@@ -398,8 +398,8 @@ export function sanitizeOS2CanvasLayoutOverlay(
 
   const sizes = sanitizeBreakpointMap(raw.sizes, (v) => {
     if (!isPlainObject(v)) return undefined;
-    const width = clampFinite(v.width, 12, 3000, true);
-    const height = clampFinite(v.height, 12, 3000, true);
+    const width = clampFinite(v.width, 4, 3000, true);
+    const height = clampFinite(v.height, 4, 3000, true);
     const fontScale = clampFinite(v.fontScale, 0.25, 4) ?? 1;
     return {
       ...(width !== undefined ? { width } : {}),

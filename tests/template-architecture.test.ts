@@ -1744,4 +1744,259 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       );
     }
   });
+
+  it("exposes editable markers, accent glyphs, and sub-12px icon sizing on gents", () => {
+    const manifest = getTemplateManifest("gents");
+    assert.ok(isOS2Manifest(manifest));
+
+    const homeTemplate = JSON.parse(
+      JSON.stringify(manifest.defaultPageTemplates.home),
+    );
+    const aboutTemplate = JSON.parse(
+      JSON.stringify(manifest.defaultPageTemplates.about),
+    );
+    const categoriesIndexTemplate = JSON.parse(
+      JSON.stringify(manifest.defaultPageTemplates["categories-index"]),
+    );
+    const categoryDetailTemplate = JSON.parse(
+      JSON.stringify(manifest.defaultPageTemplates["category-detail"]),
+    );
+    const productDetailTemplate = JSON.parse(
+      JSON.stringify(manifest.defaultPageTemplates["product-detail"]),
+    );
+
+    const spotlightSchema = getOS2SectionDynamicSchema(
+      "spotlight-grooming",
+      homeTemplate.sections["spotlight-grooming"],
+      manifest,
+    );
+    const markerNode = spotlightSchema?.editableNodes.find(
+      (n) => n.id === "spotlight-grooming-cta-marker",
+    );
+    assert.ok(markerNode, "spotlight-grooming should expose cta-marker node");
+    assert.equal(markerNode.kind, "icon");
+    assert.equal(markerNode.defaultIconName, "square");
+
+    const flashSaleSchema = getOS2SectionDynamicSchema(
+      "rail-flash-sale",
+      homeTemplate.sections["rail-flash-sale"],
+      manifest,
+    );
+    assert.ok(
+      flashSaleSchema?.editableNodes.some(
+        (n) => n.id === "rail-flash-sale-pulse-dot" && n.kind === "icon",
+      ),
+      "rail-flash-sale with showPulseDot should expose pulse-dot icon node",
+    );
+
+    const newArrivalsSchema = getOS2SectionDynamicSchema(
+      "rail-new-arrivals",
+      homeTemplate.sections["rail-new-arrivals"],
+      manifest,
+    );
+    assert.equal(
+      newArrivalsSchema?.editableNodes.some(
+        (n) => n.id === "rail-new-arrivals-pulse-dot",
+      ),
+      false,
+      "rail-new-arrivals without showPulseDot should not expose pulse-dot node",
+    );
+
+    const valuesSchema = getOS2SectionDynamicSchema(
+      "values-main",
+      homeTemplate.sections["values-main"],
+      manifest,
+    );
+    assert.ok(
+      valuesSchema?.editableNodes.some(
+        (n) => n.id === "values-main-val-1-icon" && n.kind === "icon",
+      ),
+      "values-main should synthesize block icon nodes",
+    );
+
+    const socialSchema = getOS2SectionDynamicSchema(
+      "social-gallery",
+      homeTemplate.sections["social-gallery"],
+      manifest,
+    );
+    assert.ok(
+      socialSchema?.editableNodes.some(
+        (n) => n.id === "social-gallery-icon" && n.kind === "icon",
+      ),
+      "social-gallery should expose social icon node",
+    );
+
+    const lookbookSchema = getOS2SectionDynamicSchema(
+      "lookbook-resort",
+      homeTemplate.sections["lookbook-resort"],
+      manifest,
+    );
+    assert.ok(
+      lookbookSchema?.editableNodes.some(
+        (n) => n.id === "lookbook-resort-slash",
+      ),
+      "lookbook-resort should expose slash accent node",
+    );
+    assert.ok(
+      lookbookSchema?.editableNodes.some(
+        (n) => n.id === "lookbook-resort-edition",
+      ),
+      "lookbook-resort should expose edition tag node",
+    );
+
+    const aboutSchema = getOS2SectionDynamicSchema(
+      "about-core",
+      aboutTemplate.sections["about-core"],
+      manifest,
+    );
+    for (const expectedId of [
+      "about-core-philosophy-marker",
+      "about-core-pillar-1-icon",
+      "about-core-pillar-2-icon",
+      "about-core-pillar-3-icon",
+    ]) {
+      assert.ok(
+        aboutSchema?.editableNodes.some(
+          (n) => n.id === expectedId && n.kind === "icon",
+        ),
+        `about-core missing icon node ${expectedId}`,
+      );
+    }
+
+    const catIndexId = categoriesIndexTemplate.order[0];
+    const catIndexSchema = getOS2SectionDynamicSchema(
+      catIndexId,
+      categoriesIndexTemplate.sections[catIndexId],
+      manifest,
+    );
+    assert.ok(
+      catIndexSchema?.editableNodes.some(
+        (n) => n.id === `${catIndexId}-eyebrow-icon` && n.kind === "icon",
+      ),
+    );
+    assert.ok(
+      catIndexSchema?.editableNodes.some(
+        (n) => n.id === `${catIndexId}-eyebrow`,
+      ),
+    );
+
+    const catDetailId = categoryDetailTemplate.order[0];
+    const catDetailSchema = getOS2SectionDynamicSchema(
+      catDetailId,
+      categoryDetailTemplate.sections[catDetailId],
+      manifest,
+    );
+    assert.ok(
+      catDetailSchema?.editableNodes.some(
+        (n) => n.id === `${catDetailId}-eyebrow-icon` && n.kind === "icon",
+      ),
+    );
+
+    const productId = productDetailTemplate.order[0];
+    const productSchema = getOS2SectionDynamicSchema(
+      productId,
+      productDetailTemplate.sections[productId],
+      manifest,
+    );
+    for (const suffix of [
+      "trust-1-icon",
+      "trust-1-label",
+      "trust-2-icon",
+      "trust-2-label",
+    ]) {
+      assert.ok(
+        productSchema?.editableNodes.some(
+          (n) => n.id === `${productId}-${suffix}`,
+        ),
+        `main-product missing ${productId}-${suffix}`,
+      );
+    }
+
+    // Round-trip sub-12px marker icon props & sizes without clamping to 12px
+    const markerId = "spotlight-grooming-cta-marker";
+    homeTemplate.sections["spotlight-grooming"].canvas = {
+      iconProps: {
+        [markerId]: {
+          name: "dot",
+          color: "#BC5633",
+          size: { desktop: 6, mobile: 6 },
+        },
+      },
+      sizes: {
+        [markerId]: { desktop: { width: 8, height: 8, fontScale: 1 } },
+      },
+    };
+
+    const slices = projectOS2PageIntoFlatSlices(
+      manifest.defaultHeaderGroup,
+      homeTemplate,
+      manifest.defaultFooterGroup,
+      "home",
+    );
+    const packed = packFlatSlicesIntoOS2Containers(
+      {
+        activeTemplateId: "gents",
+        activePageKey: "home",
+        globalBrand: manifest.brandDefaults,
+        navigation: [{ label: "Home", href: "/" }],
+        os2SettingsData: { ...manifest.brandDefaults },
+        os2HeaderGroup: manifest.defaultHeaderGroup,
+        os2FooterGroup: manifest.defaultFooterGroup,
+        os2PagesByKey: {
+          home: {
+            pageKey: "home",
+            route: "/",
+            title: "Home",
+            isCustom: false,
+            isPublished: true,
+            templateJson: homeTemplate,
+          },
+        },
+        ...slices,
+      },
+      manifest,
+    );
+    const validated = validateOS2PageTemplate(
+      packed.activePageTemplate,
+      manifest,
+    );
+    assert.equal(validated.ok, true);
+    const savedSpotlight = validated.value?.sections["spotlight-grooming"];
+    assert.equal(savedSpotlight?.canvas?.iconProps?.[markerId]?.name, "dot");
+    assert.equal(
+      savedSpotlight?.canvas?.iconProps?.[markerId]?.color,
+      "#BC5633",
+    );
+    assert.equal(
+      savedSpotlight?.canvas?.iconProps?.[markerId]?.size?.desktop,
+      6,
+    );
+    assert.equal(
+      savedSpotlight?.canvas?.iconProps?.[markerId]?.size?.mobile,
+      6,
+    );
+    assert.equal(
+      savedSpotlight?.canvas?.sizes?.[markerId]?.desktop?.width,
+      8,
+    );
+    assert.equal(
+      savedSpotlight?.canvas?.sizes?.[markerId]?.desktop?.height,
+      8,
+    );
+
+    const clonedSpotlight = cloneOS2SectionWithNewId(
+      savedSpotlight!,
+      "spotlight-grooming",
+      "spotlight_copy",
+    );
+    assert.equal(
+      clonedSpotlight.canvas?.iconProps?.["spotlight_copy-cta-marker"]?.name,
+      "dot",
+    );
+    assert.equal(
+      clonedSpotlight.canvas?.sizes?.["spotlight_copy-cta-marker"]?.desktop
+        ?.width,
+      8,
+    );
+  });
 });

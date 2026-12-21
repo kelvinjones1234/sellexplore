@@ -1431,3 +1431,52 @@ export const CompassIcon = (props: IconProps) => (
     <circle cx="11.4" cy="11.6" r="1.25" fill="currentColor" />
   </SoftIcon>
 );
+
+export const SquareFilledIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="0" y="0" width="24" height="24" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const CircleFilledIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle cx="12" cy="12" r="12" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const DiamondFilledIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <polygon points="12,0 24,12 12,24 0,12" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const DashLineIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect x="0" y="9.5" width="24" height="5" fill="currentColor" />
+  </SoftIcon>
+);
+
+export const SquareOutlineIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <rect
+      x="2"
+      y="2"
+      width="20"
+      height="20"
+      stroke="currentColor"
+      strokeWidth={2.5}
+    />
+  </SoftIcon>
+);
+
+export const CircleOutlineIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <circle
+      cx="12"
+      cy="12"
+      r="9.5"
+      stroke="currentColor"
+      strokeWidth={2.5}
+    />
+  </SoftIcon>
+);

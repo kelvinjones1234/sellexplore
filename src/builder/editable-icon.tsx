@@ -88,7 +88,7 @@ export default function EditableIcon({
   const boxWidth = storedSize?.width ?? effectiveSize + effectivePadding * 2;
   const boxHeight = storedSize?.height ?? effectiveSize + effectivePadding * 2;
   const glyphSize = hasBoxOverride
-    ? Math.max(12, Math.round(Math.min(boxWidth, boxHeight) - effectivePadding * 2))
+    ? Math.max(4, Math.round(Math.min(boxWidth, boxHeight) - effectivePadding * 2))
     : effectiveSize;
 
   const hasIcon = Boolean(getIconComponent(effectiveName, defaultIcon));
@@ -121,7 +121,7 @@ export default function EditableIcon({
       lineHeight: 1,
       letterSpacing: 0,
       color: cssColorToHex(
-        effectiveColor || cs?.color,
+        hasExplicitColor ? effectiveColor : cs?.color || effectiveColor,
         "#0F0E0D",
       ),
       fontFamily: "Inter, sans-serif",
@@ -146,6 +146,7 @@ export default function EditableIcon({
     effectivePadding,
     effectiveRotation,
     effectiveOpacity,
+    hasExplicitColor,
     effectiveColor,
     hasExplicitBg,
     effectiveBg,
@@ -185,9 +186,10 @@ export default function EditableIcon({
   );
 
   const defaultSlotSize = defaultSize + defaultPadding * 2;
+  const needsHitAreaExtension = boxWidth < 24 || boxHeight < 24;
   const slotContent = (
     <span
-      className={`inline-flex items-center justify-center ${className}`}
+      className={`flex items-center justify-center ${className}`}
       style={{
         width: `${defaultSlotSize}px`,
         height: `${defaultSlotSize}px`,
@@ -256,11 +258,14 @@ export default function EditableIcon({
           data-snap-target="icon"
           role="img"
           aria-label={label}
-          className={`inline-flex items-center justify-center shrink-0 select-none ${
+          className={`relative inline-flex items-center justify-center shrink-0 select-none ${
             isSelected ? "cursor-move" : "cursor-pointer"
           } ${className}`}
           style={containerStyle}
         >
+          {needsHitAreaExtension && (
+            <span aria-hidden="true" className="absolute -inset-2" />
+          )}
           {hasIcon && (
             <RegistryIcon
               name={effectiveName}

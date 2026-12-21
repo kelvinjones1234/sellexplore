@@ -15,11 +15,15 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CircleFilledIcon,
+  CircleOutlineIcon,
   ClockIcon,
   CompassIcon,
   CopyIcon,
   CreditCardIcon,
   CrownIcon,
+  DashLineIcon,
+  DiamondFilledIcon,
   DownloadIcon,
   ExploreGridIcon,
   ExternalLinkIcon,
@@ -59,6 +63,8 @@ import {
   ShoppingBagIcon,
   ShoppingCartIcon,
   SparklesIcon,
+  SquareFilledIcon,
+  SquareOutlineIcon,
   StarIcon,
   StoreIcon,
   SunIcon,
@@ -74,6 +80,7 @@ import {
 
 export type IconCategory =
   | "all"
+  | "shapes"
   | "commerce"
   | "arrows"
   | "badges"
@@ -82,6 +89,7 @@ export type IconCategory =
 
 export const ICON_CATEGORIES: { id: IconCategory; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "shapes", label: "Shapes" },
   { id: "commerce", label: "Commerce" },
   { id: "arrows", label: "Arrows" },
   { id: "badges", label: "Badges" },
@@ -98,6 +106,50 @@ export interface IconRegistryEntry {
 }
 
 export const ICON_LIST: IconRegistryEntry[] = [
+  // Shapes & Markers
+  {
+    name: "square",
+    label: "Solid Square",
+    category: "shapes",
+    keywords: ["square", "box", "block", "marker", "bullet", "accent", "shape", "dot"],
+    component: SquareFilledIcon,
+  },
+  {
+    name: "dot",
+    label: "Solid Dot",
+    category: "shapes",
+    keywords: ["circle", "dot", "bullet", "marker", "status", "pulse", "shape"],
+    component: CircleFilledIcon,
+  },
+  {
+    name: "diamond",
+    label: "Solid Diamond",
+    category: "shapes",
+    keywords: ["diamond", "rhombus", "accent", "marker", "shape"],
+    component: DiamondFilledIcon,
+  },
+  {
+    name: "dash",
+    label: "Accent Bar",
+    category: "shapes",
+    keywords: ["line", "dash", "bar", "rule", "divider", "minus", "shape"],
+    component: DashLineIcon,
+  },
+  {
+    name: "square-outline",
+    label: "Square Outline",
+    category: "shapes",
+    keywords: ["square", "box", "frame", "outline", "shape"],
+    component: SquareOutlineIcon,
+  },
+  {
+    name: "circle-outline",
+    label: "Circle Outline",
+    category: "shapes",
+    keywords: ["circle", "ring", "outline", "dot", "shape"],
+    component: CircleOutlineIcon,
+  },
+
   // Commerce
   {
     name: "shopping-bag",

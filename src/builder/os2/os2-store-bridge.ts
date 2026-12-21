@@ -153,6 +153,18 @@ export function getOS2SectionDynamicSchema(
     editableNodes.push(node);
   };
 
+  if (
+    instance.type === "product-rail" &&
+    instance.settings?.showPulseDot === true
+  ) {
+    pushNode({
+      id: `${sectionId}-pulse-dot`,
+      label: "Status Indicator",
+      kind: "icon",
+      defaultIconName: "square",
+    });
+  }
+
   if (instance.blocks && instance.blockOrder && instance.blockOrder.length > 0) {
     for (const blockId of instance.blockOrder) {
       const block = instance.blocks[blockId];
@@ -191,6 +203,23 @@ export function getOS2SectionDynamicSchema(
           });
         }
       } else if (block.type === "value" || block.type === "pillar") {
+        if (
+          block.type === "value" ||
+          block.settings?.icon ||
+          block.style?.iconName
+        ) {
+          pushNode({
+            id: `${sectionId}-${blockId}-icon`,
+            label: "Pillar Icon",
+            kind: "icon",
+            defaultIconName:
+              (typeof block.settings?.icon === "string" &&
+                block.settings.icon) ||
+              (typeof block.style?.iconName === "string" &&
+                block.style.iconName) ||
+              "shield-check",
+          });
+        }
         pushNode({
           id: `${sectionId}-${blockId}-title`,
           label: "Pillar Title",
@@ -250,6 +279,29 @@ export function getOS2SectionDynamicSchema(
             id: `${sectionId}-buy-now`,
             label: "Buy Now Button",
             kind: "button",
+          });
+        } else if (block.type === "trust_badges") {
+          pushNode({
+            id: `${sectionId}-trust-1-icon`,
+            label: "Trust Badge 1 Icon",
+            kind: "icon",
+            defaultIconName: "truck",
+          });
+          pushNode({
+            id: `${sectionId}-trust-1-label`,
+            label: "Trust Badge 1 Label",
+            kind: "text",
+          });
+          pushNode({
+            id: `${sectionId}-trust-2-icon`,
+            label: "Trust Badge 2 Icon",
+            kind: "icon",
+            defaultIconName: "shield-check",
+          });
+          pushNode({
+            id: `${sectionId}-trust-2-label`,
+            label: "Trust Badge 2 Label",
+            kind: "text",
           });
         }
       }

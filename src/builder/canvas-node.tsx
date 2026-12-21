@@ -358,7 +358,10 @@ function computeCornerResize(
   };
   const measured = measureMinSize?.(newWidth);
   const effectiveMinW = Math.max(bounds.minWidth, measured?.minWidth ?? 0);
-  const effectiveMinH = Math.max(24, measured?.minHeight ?? 0);
+  const effectiveMinH = Math.max(
+    Math.min(24, bounds.minWidth),
+    measured?.minHeight ?? 0,
+  );
   const clamped = clampResizedRectToMinSize(
     startRect,
     candidateRect,
@@ -1302,6 +1305,7 @@ export function CanvasNode({
         startFontScale: session.startFontScale,
         minWidth: bounds.minWidth,
         maxWidth: bounds.maxWidth,
+        minHeight: Math.min(24, bounds.minWidth),
         measureMinSize: cfg.measureMinSize,
         cachedMinWidthForFixedHeight: minWidthForFixedHeightRef.current,
         otherRects: session.otherRects,

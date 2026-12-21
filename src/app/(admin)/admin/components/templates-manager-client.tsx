@@ -739,12 +739,7 @@ export default function TemplatesManagerClient({
             }`}
           >
             <div className="flex items-center gap-1.5">
-              {card.active && (
-                <span
-                  aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full bg-[var(--dash-brand)] shrink-0"
-                />
-              )}
+              
               <p
                 className={`dash-overline truncate ${
                   card.active ? "!text-[var(--dash-brand)]" : ""

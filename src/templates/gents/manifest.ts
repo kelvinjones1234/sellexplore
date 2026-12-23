@@ -1764,7 +1764,7 @@ export const GENTS_MANIFEST: TemplateManifestV2 = {
     "Sharp monochrome menswear and lifestyle storefront with monumental editorial headlines, staggered category index, spotlight splits, and live search.",
   version: 1,
   engineVersion: 2,
-  previewImage: "/templates/gents/hero.jpg",
+  previewImage: "/templates/gents.png",
   accessTier: "free",
   googleFonts: [
     "Plus Jakarta Sans:ital,wght@0,500;0,600;0,700;1,500;1,700",

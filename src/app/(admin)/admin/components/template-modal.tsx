@@ -119,11 +119,20 @@ function TemplateModalDialog({
   const [categoryId, setCategoryId] = useState<string>(
     initialTemplate?.categoryId ?? "none",
   );
-  const [thumbnail, setThumbnail] = useState(
-    initialTemplate && !isDefaultTemplateThumbnail(initialTemplate.thumbnail)
-      ? (initialTemplate.thumbnail ?? "")
-      : "",
-  );
+  const initialManifestPreview =
+    prefill?.previewImage ?? initialManifest?.previewImage ?? "";
+
+  const [thumbnail, setThumbnail] = useState(() => {
+    if (initialTemplate) {
+      return !isDefaultTemplateThumbnail(initialTemplate.thumbnail)
+        ? (initialTemplate.thumbnail ?? "")
+        : "";
+    }
+    return initialManifestPreview &&
+      !isDefaultTemplateThumbnail(initialManifestPreview)
+      ? initialManifestPreview
+      : "";
+  });
 
   const [isActive, setIsActive] = useState(initialTemplate?.isActive ?? true);
   const [isPro, setIsPro] = useState(
@@ -162,11 +171,20 @@ function TemplateModalDialog({
   }, [isSubmitting, isUploading, onClose]);
 
   const handleSelectManifest = (nextSlug: string) => {
+    const prevPreview = selectedManifest?.previewImage ?? "";
     setSlug(nextSlug);
     const nextManifest = codeManifests.find((m) => m.slug === nextSlug);
     if (nextManifest && target.mode === "create") {
       setName(nextManifest.name);
       setIsPro(nextManifest.accessTier === "pro");
+      if (!thumbnail.trim() || thumbnail.trim() === prevPreview) {
+        const nextPreview = nextManifest.previewImage ?? "";
+        setThumbnail(
+          nextPreview && !isDefaultTemplateThumbnail(nextPreview)
+            ? nextPreview
+            : "",
+        );
+      }
     }
     if (error) setError(null);
   };
@@ -447,10 +465,11 @@ function TemplateModalDialog({
             </div>
 
             <div className="rounded-[12px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)]/50 p-3.5 flex items-start gap-3.5">
-              <div className="w-20 aspect-[4/5] rounded-[10px] ring-1 ring-inset ring-black/10 bg-[var(--dash-surface)] overflow-hidden shrink-0">
+              <div className="w-20 aspect-[4/5] rounded-[10px] outline outline-1 -outline-offset-1 outline-black/10 bg-[var(--dash-surface)] overflow-hidden shrink-0 flex items-center justify-center">
                 <TemplateThumbnailImage
                   src={thumbnail || DEFAULT_TEMPLATE_THUMBNAIL}
                   alt="Template thumbnail preview"
+                  fit="contain"
                   logoPaddingClassName="p-2.5"
                 />
               </div>

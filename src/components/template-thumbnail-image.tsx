@@ -11,6 +11,7 @@ interface TemplateThumbnailImageProps {
   src: string | null | undefined;
   alt: string;
   loading?: "eager" | "lazy";
+  fit?: "cover" | "contain";
   className?: string;
   logoPaddingClassName?: string;
   logoBgClassName?: string;
@@ -20,6 +21,7 @@ export function TemplateThumbnailImage({
   src,
   alt,
   loading,
+  fit = "cover",
   className = "",
   logoPaddingClassName = "p-4",
   logoBgClassName = "bg-[var(--dash-brand-soft)]/55",
@@ -29,6 +31,10 @@ export function TemplateThumbnailImage({
   const resolvedSrc = resolveTemplateThumbnail(src);
   const showDefaultLogo =
     isDefaultTemplateThumbnail(resolvedSrc) || failedSrc === resolvedSrc;
+  const fitClassName =
+    fit === "contain"
+      ? "object-contain object-center"
+      : "object-cover object-top";
 
   if (showDefaultLogo) {
     return (
@@ -51,7 +57,7 @@ export function TemplateThumbnailImage({
       alt={alt}
       loading={loading}
       onError={() => setFailedSrc(resolvedSrc)}
-      className={`w-full h-full object-cover object-top ${className}`.trim()}
+      className={`w-full h-full ${fitClassName} ${className}`.trim()}
     />
   );
 }

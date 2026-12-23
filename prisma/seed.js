@@ -118,8 +118,45 @@ async function main() {
     },
   });
 
+  const minimalistCategory = await prisma.templateCategory.upsert({
+    where: { slug: "minimalist" },
+    update: {
+      name: "Minimalist",
+      description: "For simplicity and class",
+    },
+    create: {
+      name: "Minimalist",
+      slug: "minimalist",
+      description: "For simplicity and class",
+    },
+  });
+
+  const gentsTemplate = await prisma.template.upsert({
+    where: { slug: "gents" },
+    update: {
+      name: "Gents",
+      thumbnail: "/templates/gents.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: minimalistCategory.id,
+    },
+    create: {
+      name: "Gents",
+      slug: "gents",
+      thumbnail: "/templates/gents.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: minimalistCategory.id,
+    },
+  });
+
   console.log(
     `Upserted template category "${marketplaceCategory.slug}" (${marketplaceCategory.id}) and template "${defaultTemplate.slug}" (${defaultTemplate.id}).`,
+  );
+  console.log(
+    `Upserted template category "${minimalistCategory.slug}" (${minimalistCategory.id}) and template "${gentsTemplate.slug}" (${gentsTemplate.id}).`,
   );
 }
 

@@ -106,7 +106,10 @@ export async function POST(req: NextRequest) {
     const name = rawName || codeManifest.name;
     const providedThumbnail =
       typeof body.thumbnail === "string" ? body.thumbnail.trim() : "";
-    const thumbnail = providedThumbnail || DEFAULT_TEMPLATE_THUMBNAIL;
+    const thumbnail =
+      providedThumbnail ||
+      codeManifest.previewImage?.trim() ||
+      DEFAULT_TEMPLATE_THUMBNAIL;
     const rawCategoryId =
       typeof body.categoryId === "string" ? body.categoryId.trim() || null : null;
     const isActive =

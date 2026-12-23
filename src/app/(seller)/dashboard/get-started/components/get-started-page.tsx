@@ -528,7 +528,7 @@ const GetStartedPage = ({ initialData, initialError }: GetStartedPageProps) => {
                 {HOW_IT_WORKS_STEPS.map((item) => (
                   <div
                     key={item.step}
-                    className="rounded-[10px] bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] p-3.5 flex flex-col justify-between gap-3"
+                    className="rounded-[10px] bg-[var(--dash-surface-subtle)] p-3.5 flex flex-col justify-between gap-3"
                   >
                     <div>
                       <span className="text-[11px] font-semibold tabular-nums tracking-[0.04em] text-[var(--dash-brand)]">

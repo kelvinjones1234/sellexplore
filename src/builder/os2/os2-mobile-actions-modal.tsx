@@ -280,7 +280,7 @@ export default function OS2MobileActionsModal({
                   type="button"
                   aria-label="Close studio actions"
                   onClick={onClose}
-                  className="relative w-9 h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 inline-flex items-center justify-center shrink-0 cursor-pointer after:content-[''] after:absolute after:-inset-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)]"
+                  className="relative w-9 h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 inline-flex items-center justify-center shrink-0 cursor-pointer after:content-[''] after:absolute after:-inset-1 focus-visible:outline-none"
                 >
                   <XIcon className="w-4 h-4" />
                 </button>
@@ -460,7 +460,7 @@ export default function OS2MobileActionsModal({
                     onClose();
                     onResetPage();
                   }}
-                  className="w-full min-h-[44px] px-3.5 rounded-[14px] border border-[var(--dash-border)] bg-[var(--dash-surface)] shadow-[0_1px_3px_rgba(15,14,13,0.05)] hover:bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] hover:text-white text-[13px] font-medium text-[var(--dash-danger)] inline-flex items-center justify-between gap-2 active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] cursor-pointer"
+                  className="w-full min-h-[44px] px-3.5 rounded-[14px] border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05)] bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] text-white text-[13px] font-medium inline-flex items-center justify-between gap-2 active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] cursor-pointer"
                 >
                   <span>Reset this page</span>
                   <RefreshCwIcon className="w-4 h-4" />

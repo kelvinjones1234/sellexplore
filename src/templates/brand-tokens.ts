@@ -47,6 +47,13 @@ function sanitizeContainerWidth(value: unknown, fallback = "1200px"): string {
   return fallback;
 }
 
+function sanitizeSectionSpacing(
+  value: unknown,
+): "compact" | "normal" | "spacious" {
+  if (value === "compact" || value === "spacious") return value;
+  return "normal";
+}
+
 /**
  * Derives a complete, 100% solid (zero-alpha), contrast-safe CSS custom
  * property map from a merchant's brand settings and template manifest defaults.
@@ -70,6 +77,7 @@ export function buildStorefrontThemeTokens({
     borderRadius: string;
     navbarHeight: string;
     containerWidth: string;
+    sectionSpacing: "compact" | "normal" | "spacious";
     logoUrl: string;
   };
 } {
@@ -139,6 +147,19 @@ export function buildStorefrontThemeTokens({
     ),
   );
   const containerWidth = sanitizeContainerWidth(settingsData?.containerWidth);
+  const sectionSpacing = sanitizeSectionSpacing(settingsData?.sectionSpacing);
+  const sectionPyMobile =
+    sectionSpacing === "compact"
+      ? "1.25rem"
+      : sectionSpacing === "spacious"
+        ? "3rem"
+        : "2rem";
+  const sectionPyDesktop =
+    sectionSpacing === "compact"
+      ? "2.25rem"
+      : sectionSpacing === "spacious"
+        ? "5.5rem"
+        : "3.75rem";
   const safeLogo =
     sanitizeStorefrontUrl(storeLogo, "") || RIFF_BRAND_ASSETS.logoOrangeSvg;
 
@@ -207,6 +228,9 @@ export function buildStorefrontThemeTokens({
     "--radius-storefront": resolvedRadius,
     "--navbar-height": resolvedNavHeight,
     "--os2-container-max": containerWidth,
+    "--layout-frame-width": containerWidth,
+    "--brand-section-py-mobile": sectionPyMobile,
+    "--brand-section-py-desktop": sectionPyDesktop,
   } as React.CSSProperties;
 
   return {
@@ -222,6 +246,7 @@ export function buildStorefrontThemeTokens({
       borderRadius: resolvedRadius,
       navbarHeight: resolvedNavHeight,
       containerWidth,
+      sectionSpacing,
       logoUrl: safeLogo,
     },
   };

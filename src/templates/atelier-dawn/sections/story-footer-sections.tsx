@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon } from "@/src/components/icons";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { resolveDynamicString } from "@/src/storefront-core/dynamic-sources";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
@@ -14,7 +15,14 @@ import {
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import { StorefrontSocialLinks } from "@/src/storefront-core/os2/social-links";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+
+function readPaddingY(value: unknown, fallback = "py-7 @sm:py-12"): string {
+  if (value === "compact") return "py-4 @sm:py-7";
+  if (value === "spacious") return "py-10 @sm:py-16";
+  return fallback;
+}
 
 export function ImageWithTextSection({
   sectionId,
@@ -23,12 +31,29 @@ export function ImageWithTextSection({
   canvas,
   storeData,
   storeSlug,
+  colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const imageUrl =
     typeof settings.imageUrl === "string" ? settings.imageUrl.trim() : "";
   const imageRight = settings.imagePosition === "right";
+  const imageAspectClass =
+    settings.imageAspect === "square"
+      ? "aspect-square"
+      : settings.imageAspect === "portrait"
+        ? "aspect-[4/5]"
+        : "aspect-[4/3]";
+  const showCta = settings.showCta !== false;
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -64,12 +89,17 @@ export function ImageWithTextSection({
   const ctaId = `${sectionId}-cta`;
 
   return (
-    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
+    <section
+      className={`w-full px-3 @sm:px-6 ${readPaddingY(settings.paddingY)}`}
+      style={bgColor ? { backgroundColor: bgColor } : undefined}
+    >
       <div
-        className="mx-auto grid grid-cols-1 @md:grid-cols-2 gap-6 @sm:gap-10 items-center bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] p-4 @sm:p-8"
+        className="mx-auto grid grid-cols-1 @md:grid-cols-2 gap-6 @sm:gap-10 items-center border border-[var(--brand-border,#e5e7eb)] p-4 @sm:p-8"
         style={{
           maxWidth: "var(--os2-container-max, 1200px)",
           borderRadius: "var(--brand-radius, 1rem)",
+          backgroundColor: scheme?.surface ?? "var(--brand-surface, #ffffff)",
+          color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
         }}
       >
         <OS2EditableImage
@@ -82,7 +112,7 @@ export function ImageWithTextSection({
           alt={heading || "Feature media"}
           loading="lazy"
           decoding="async"
-          className={`aspect-[4/3] w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)] ${
+          className={`${imageAspectClass} w-full overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] outline outline-1 outline-[var(--brand-border,#e5e7eb)] ${
             imageRight ? "@md:order-2" : ""
           }`}
           imgClassName="w-full h-full object-cover"
@@ -138,7 +168,7 @@ export function ImageWithTextSection({
               maxWidth={560}
             />
           ) : null}
-          {ctaLabel ? (
+          {showCta && ctaLabel ? (
             <div className="pt-1">
               <OS2CanvasButton
                 id={ctaId}
@@ -179,10 +209,32 @@ export function RichTextSection({
   canvas,
   storeData,
   storeSlug,
+  colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
-  const centered = settings.alignment !== "left";
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const alignment =
+    settings.alignment === "left"
+      ? "left"
+      : settings.alignment === "right"
+        ? "right"
+        : "center";
+  const alignClass =
+    alignment === "left"
+      ? "items-start text-left"
+      : alignment === "right"
+        ? "items-end text-right"
+        : "items-center text-center";
+  const showCta = settings.showCta !== false;
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -213,11 +265,12 @@ export function RichTextSection({
   const ctaId = `${sectionId}-cta`;
 
   return (
-    <section className="w-full px-3 @sm:px-6 py-8 @sm:py-14">
+    <section
+      className={`w-full px-3 @sm:px-6 ${readPaddingY(settings.paddingY, "py-8 @sm:py-14")}`}
+      style={bgColor ? { backgroundColor: bgColor } : undefined}
+    >
       <div
-        className={`mx-auto max-w-3xl min-w-0 space-y-3 @sm:space-y-4 flex flex-col ${
-          centered ? "items-center text-center" : "items-start text-left"
-        }`}
+        className={`mx-auto max-w-3xl min-w-0 space-y-3 @sm:space-y-4 flex flex-col ${alignClass}`}
       >
         {heading ? (
           <OS2CanvasText
@@ -228,10 +281,10 @@ export function RichTextSection({
             defaultText={heading}
             className="text-2xl @sm:text-3xl font-semibold tracking-[-0.03em] break-words block w-full"
             style={{
-              color: "var(--brand-text, #0f0e0d)",
+              color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
               fontFamily: "var(--font-heading, inherit)",
               fontWeight: "600",
-              textAlign: centered ? "center" : "left",
+              textAlign: alignment,
             }}
             defaults={{ fontWeight: "600" }}
             resizable={true}
@@ -248,15 +301,15 @@ export function RichTextSection({
             defaultText={body}
             className="text-sm @sm:text-base opacity-75 leading-relaxed whitespace-pre-line break-words block w-full"
             style={{
-              color: "var(--brand-text, #0f0e0d)",
-              textAlign: centered ? "center" : "left",
+              color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+              textAlign: alignment,
             }}
             resizable={true}
             minWidth={160}
             maxWidth={720}
           />
         ) : null}
-        {ctaLabel ? (
+        {showCta && ctaLabel ? (
           <div className="pt-2">
             <OS2CanvasButton
               id={ctaId}
@@ -296,9 +349,22 @@ export function FaqAccordionSection({
   blocks,
   blockOrder,
   canvas,
+  colorSchemes,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
-  const [openId, setOpenId] = useState<string | null>(blockOrder[0] ?? null);
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const defaultOpenFirst = settings.defaultOpenFirst !== false;
+  const [openId, setOpenId] = useState<string | null>(
+    defaultOpenFirst ? (blockOrder[0] ?? null) : null,
+  );
   const heading =
     typeof settings.heading === "string" ? settings.heading : "FAQ";
   const subtitle =
@@ -314,7 +380,13 @@ export function FaqAccordionSection({
   }
 
   return (
-    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
+    <section
+      className={`w-full px-3 @sm:px-6 ${readPaddingY(settings.paddingY)}`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        ...(scheme?.text ? { color: scheme.text } : {}),
+      }}
+    >
       <div className="mx-auto max-w-3xl space-y-5 min-w-0">
         <div className="space-y-1 min-w-0">
           <OS2CanvasText
@@ -433,87 +505,166 @@ export function FaqAccordionSection({
 
 export function TrustStripSection({
   sectionId,
+  settings,
   blocks,
   blockOrder,
   canvas,
+  colorSchemes,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const heading =
+    typeof settings.heading === "string" ? settings.heading.trim() : "";
+  const colsClass =
+    settings.columns === "2"
+      ? "grid-cols-1 @sm:grid-cols-2"
+      : settings.columns === "4"
+        ? "grid-cols-1 @sm:grid-cols-2 @lg:grid-cols-4"
+        : "grid-cols-1 @sm:grid-cols-3";
   const activeBlocks = blockOrder
     .map((id) => ({ id, block: blocks[id] }))
     .filter((entry) => entry.block && !entry.block.disabled);
 
   if (activeBlocks.length === 0) return null;
 
-  const mobileIds = activeBlocks.flatMap(({ id }) => [
-    `${sectionId}-${id}-title`,
-    `${sectionId}-${id}-desc`,
-  ]);
+  const headingId = `${sectionId}-heading`;
+  const mobileIds = [
+    ...(heading ? [headingId] : []),
+    ...activeBlocks.flatMap(({ id }) => [
+      `${sectionId}-${id}-title`,
+      `${sectionId}-${id}-desc`,
+    ]),
+  ];
 
   return (
-    <section className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-6 @sm:py-8">
+    <section
+      className={`w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 ${readPaddingY(settings.paddingY, "py-6 @sm:py-8")}`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        ...(scheme?.text ? { color: scheme.text } : {}),
+      }}
+    >
       <div
-        className="mx-auto grid grid-cols-1 @sm:grid-cols-3 gap-4 @sm:gap-6"
+        className="mx-auto space-y-4"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        {activeBlocks.map(({ id, block }) => (
-          <div
-            key={id}
-            className="p-3 @sm:p-4 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] min-w-0 space-y-1"
+        {heading ? (
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Section Heading"
+            defaultText={heading}
+            className="text-lg @sm:text-xl font-semibold tracking-[-0.02em] block"
             style={{
-              borderRadius: "var(--brand-radius, 0.75rem)",
+              color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
             }}
-          >
-            {block.style?.iconName ? (
-              <div className="mb-2">
-                <OS2CanvasIcon
-                  id={`${sectionId}-${id}-icon`}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={560}
+          />
+        ) : null}
+
+        <div className={`grid ${colsClass} gap-4 @sm:gap-6`}>
+          {activeBlocks.map(({ id, block }) => {
+            const settingIcon =
+              typeof block.settings.icon === "string" &&
+              block.settings.icon &&
+              block.settings.icon !== "none"
+                ? block.settings.icon
+                : "";
+            const iconName = block.style?.iconName || settingIcon;
+
+            return (
+              <div
+                key={id}
+                className="p-3 @sm:p-4 border border-[var(--brand-border,#e5e7eb)] min-w-0 space-y-1"
+                style={{
+                  borderRadius: "var(--brand-radius, 0.75rem)",
+                  backgroundColor:
+                    scheme?.surface ?? "var(--brand-surface, #ffffff)",
+                  color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+                }}
+              >
+                {iconName ? (
+                  <div className="mb-2">
+                    {block.style?.iconName ? (
+                      <OS2CanvasIcon
+                        id={`${sectionId}-${id}-icon`}
+                        canvas={canvas}
+                        label="Pillar Icon"
+                        defaultIcon={iconName}
+                        defaultSize={18}
+                        defaultColor="var(--co-brand, var(--brand-primary, #bc5633))"
+                        resizable={false}
+                        movable={false}
+                      />
+                    ) : (
+                      <RegistryIcon
+                        name={iconName}
+                        fallback="shield-check"
+                        className="w-[18px] h-[18px]"
+                        style={{
+                          color:
+                            "var(--co-brand, var(--brand-primary, #bc5633))",
+                        }}
+                      />
+                    )}
+                  </div>
+                ) : null}
+                <OS2CanvasText
+                  id={`${sectionId}-${id}-title`}
                   canvas={canvas}
-                  label="Pillar Icon"
-                  defaultIcon={block.style.iconName}
-                  defaultSize={18}
-                  defaultColor="var(--co-brand, var(--brand-primary, #bc5633))"
-                  resizable={false}
-                  movable={false}
+                  as="p"
+                  label="Pillar Title"
+                  defaultText={
+                    typeof block.settings.title === "string"
+                      ? block.settings.title
+                      : "Value"
+                  }
+                  className="text-xs @sm:text-sm font-semibold break-words block"
+                  style={{
+                    color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+                    fontWeight: "600",
+                  }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={100}
+                  maxWidth={360}
                 />
+                {typeof block.settings.caption === "string" &&
+                block.settings.caption ? (
+                  <OS2CanvasText
+                    id={`${sectionId}-${id}-desc`}
+                    canvas={canvas}
+                    as="p"
+                    label="Pillar Description"
+                    defaultText={block.settings.caption}
+                    className="text-xs opacity-65 break-words block"
+                    style={{
+                      color:
+                        scheme?.text ?? "var(--brand-text-secondary, #6e6a68)",
+                    }}
+                    resizable={true}
+                    minWidth={120}
+                    maxWidth={360}
+                  />
+                ) : null}
               </div>
-            ) : null}
-            <OS2CanvasText
-              id={`${sectionId}-${id}-title`}
-              canvas={canvas}
-              as="p"
-              label="Pillar Title"
-              defaultText={
-                typeof block.settings.title === "string"
-                  ? block.settings.title
-                  : "Value"
-              }
-              className="text-xs @sm:text-sm font-semibold break-words block"
-              style={{
-                color: "var(--brand-text, #0f0e0d)",
-                fontWeight: "600",
-              }}
-              defaults={{ fontWeight: "600" }}
-              resizable={true}
-              minWidth={100}
-              maxWidth={360}
-            />
-            {typeof block.settings.caption === "string" &&
-            block.settings.caption ? (
-              <OS2CanvasText
-                id={`${sectionId}-${id}-desc`}
-                canvas={canvas}
-                as="p"
-                label="Pillar Description"
-                defaultText={block.settings.caption}
-                className="text-xs opacity-65 break-words block"
-                style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
-                resizable={true}
-                minWidth={120}
-                maxWidth={360}
-              />
-            ) : null}
-          </div>
-        ))}
+            );
+          })}
+        </div>
       </div>
 
       {!isDesignMode && (
@@ -528,20 +679,79 @@ export function TrustStripSection({
 
 export function FooterColumnsSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
   storeSlug,
   navigation,
+  colorSchemes,
 }: OS2SectionRenderProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const textColor =
+    typeof settings.textColor === "string" && settings.textColor.trim()
+      ? settings.textColor.trim()
+      : scheme?.text;
+  const borderColor =
+    typeof settings.borderColor === "string" && settings.borderColor.trim()
+      ? settings.borderColor.trim()
+      : undefined;
+
   const storeName = storeData.store_name || "My Store";
+  const showLogo = settings.showLogo === true;
+  const customLogo =
+    typeof settings.logoUrl === "string" ? settings.logoUrl.trim() : "";
+  const storeLogo =
+    typeof storeData.logo === "string" ? storeData.logo.trim() : "";
+  const effectiveLogo = customLogo || storeLogo;
+
   const tagline =
     (typeof settings.tagline === "string" && settings.tagline.trim()) ||
     storeData.description ||
     "Curated products crafted for thoughtful living.";
+  const navHeading =
+    typeof settings.navHeading === "string" && settings.navHeading.trim()
+      ? settings.navHeading.trim()
+      : "Explore";
+  const contactHeading =
+    typeof settings.contactHeading === "string" &&
+    settings.contactHeading.trim()
+      ? settings.contactHeading.trim()
+      : "Contact";
   const showContact = settings.showContact !== false;
+  const emailValue =
+    (typeof settings.emailOverride === "string" &&
+      settings.emailOverride.trim()) ||
+    storeData.contactEmail ||
+    "";
+  const phoneValue =
+    (typeof settings.phoneOverride === "string" &&
+      settings.phoneOverride.trim()) ||
+    storeData.phone ||
+    "";
+  const addressValue =
+    (typeof settings.addressOverride === "string" &&
+      settings.addressOverride.trim()) ||
+    (typeof storeData.address === "string" ? storeData.address : "");
+  const copyrightDefault =
+    typeof settings.copyrightText === "string" && settings.copyrightText.trim()
+      ? settings.copyrightText.trim()
+      : `© ${new Date().getFullYear()} ${storeName}. All rights reserved.`;
+  const showPoweredBy = settings.showPoweredBy !== false;
+  const poweredByText =
+    typeof settings.poweredByText === "string" && settings.poweredByText.trim()
+      ? settings.poweredByText.trim()
+      : "Powered by Riff";
 
   const navItems =
     navigation.length > 0
@@ -554,14 +764,37 @@ export function FooterColumnsSection({
 
   const brandId = `${sectionId}-brand`;
   const taglineId = `${sectionId}-tagline`;
+  const navHeadingId = `${sectionId}-nav-heading`;
+  const contactHeadingId = `${sectionId}-contact-heading`;
+  const copyrightId = `${sectionId}-copyright`;
 
   return (
-    <footer className="w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-10 @sm:py-12">
+    <footer
+      className={`w-full border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 ${readPaddingY(settings.paddingY, "py-10 @sm:py-12")}`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        ...(textColor ? { color: textColor } : {}),
+        ...(borderColor ? { borderColor } : {}),
+      }}
+    >
       <div
-        className="mx-auto grid grid-cols-1 @md:grid-cols-3 gap-8"
+        className={`mx-auto grid grid-cols-1 ${showContact ? "@md:grid-cols-3" : "@md:grid-cols-2"} gap-8`}
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <div className="space-y-2 min-w-0">
+        <div className="space-y-3 min-w-0">
+          {showLogo && effectiveLogo ? (
+            <OS2EditableImage
+              variant="logo"
+              scope={scope}
+              sectionId={sectionId}
+              settingKey="logoUrl"
+              label="Footer Logo"
+              fallbackUrl={storeLogo}
+              src={effectiveLogo}
+              alt={storeName}
+              imgClassName="h-8 w-auto max-w-[140px] object-contain"
+            />
+          ) : null}
           <OS2CanvasText
             id={brandId}
             canvas={canvas}
@@ -570,7 +803,7 @@ export function FooterColumnsSection({
             defaultText={storeName}
             className="text-base font-semibold tracking-[-0.02em] break-words block"
             style={{
-              color: "var(--brand-text, #0f0e0d)",
+              color: textColor ?? "var(--brand-text, #0f0e0d)",
               fontFamily: "var(--font-heading, inherit)",
               fontWeight: "600",
             }}
@@ -586,17 +819,37 @@ export function FooterColumnsSection({
             label="Brand Tagline"
             defaultText={tagline}
             className="text-xs @sm:text-sm opacity-70 leading-relaxed max-w-xs break-words block"
-            style={{ color: "var(--brand-text-secondary, #6e6a68)" }}
+            style={{
+              color: textColor ?? "var(--brand-text-secondary, #6e6a68)",
+            }}
             resizable={true}
             minWidth={140}
             maxWidth={380}
           />
+          <StorefrontSocialLinks
+            settings={settings}
+            storeData={storeData}
+            isDesignMode={isDesignMode}
+            className="flex flex-wrap items-center gap-1.5 pt-1"
+          />
         </div>
 
         <div className="space-y-2 min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
-            Explore
-          </p>
+          <OS2CanvasText
+            id={navHeadingId}
+            canvas={canvas}
+            as="p"
+            label="Navigation Heading"
+            defaultText={navHeading}
+            className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55 block"
+            style={{
+              color: textColor ?? "var(--brand-text, #0f0e0d)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={false}
+            movable={false}
+          />
           <ul className="space-y-1">
             {navItems.map((item, idx) => (
               <li key={`ftr-${item.label}-${item.href}-${idx}`}>
@@ -619,38 +872,66 @@ export function FooterColumnsSection({
 
         {showContact ? (
           <div className="space-y-2 text-xs @sm:text-sm opacity-75 min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-55">
-              Contact
-            </p>
-            {storeData.contactEmail ? (
-              <p className="break-all">{storeData.contactEmail}</p>
+            <OS2CanvasText
+              id={contactHeadingId}
+              canvas={canvas}
+              as="p"
+              label="Contact Heading"
+              defaultText={contactHeading}
+              className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-75 block"
+              style={{
+                color: textColor ?? "var(--brand-text, #0f0e0d)",
+                fontWeight: "600",
+              }}
+              defaults={{ fontWeight: "600" }}
+              resizable={false}
+              movable={false}
+            />
+            {emailValue ? <p className="break-all">{emailValue}</p> : null}
+            {phoneValue ? (
+              <p className="break-words tabular-nums">{phoneValue}</p>
             ) : null}
-            {storeData.phone ? (
-              <p className="break-words tabular-nums">{storeData.phone}</p>
-            ) : null}
-            {typeof storeData.address === "string" && storeData.address ? (
-              <p className="break-words">{storeData.address}</p>
+            {addressValue ? (
+              <p className="break-words">{addressValue}</p>
             ) : null}
           </div>
-        ) : (
-          <div />
-        )}
+        ) : null}
       </div>
 
       <div
-        className="mx-auto mt-8 pt-6 border-t border-[var(--brand-border,#e5e7eb)] flex flex-col @sm:flex-row items-start @sm:items-center justify-between gap-2 text-[11px] text-[var(--brand-text-muted,#787574)] min-w-0"
-        style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+        className="mx-auto mt-8 pt-6 border-t border-[var(--brand-border,#e5e7eb)] flex flex-col @sm:flex-row items-start @sm:items-center justify-between gap-2 text-[11px] opacity-75 min-w-0"
+        style={{
+          maxWidth: "var(--os2-container-max, 1200px)",
+          ...(borderColor ? { borderColor } : {}),
+        }}
       >
-        <span className="break-words">
-          © {new Date().getFullYear()} {storeName}. All rights reserved.
-        </span>
-        <span className="shrink-0">Powered by Riff</span>
+        <OS2CanvasText
+          id={copyrightId}
+          canvas={canvas}
+          as="span"
+          label="Copyright Line"
+          defaultText={copyrightDefault}
+          display="inline-block"
+          resizable={false}
+          movable={false}
+          className="break-words"
+          style={{
+            color: textColor ?? "var(--brand-text-muted, #787574)",
+          }}
+        />
+        {showPoweredBy ? <span className="shrink-0">{poweredByText}</span> : null}
       </div>
 
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[brandId, taglineId]}
+          ids={[
+            brandId,
+            taglineId,
+            navHeadingId,
+            contactHeadingId,
+            copyrightId,
+          ]}
         />
       )}
     </footer>

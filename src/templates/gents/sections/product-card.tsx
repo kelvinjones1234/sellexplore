@@ -14,11 +14,21 @@ import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 
 export type GentsBadgeTone = "dark" | "sale" | "accent";
 
+export interface GentsProductCardOptions {
+  showQuickAdd?: boolean;
+  showBadges?: boolean;
+  quickAddLabel?: string;
+  selectOptionsLabel?: string;
+  soldOutLabel?: string;
+  imageAspect?: "editorial" | "portrait" | "square";
+}
+
 export interface GentsProductCardProps {
   product: UIProduct;
   storeSlug: string;
   badgeLabel?: string;
   badgeTone?: GentsBadgeTone;
+  cardOptions?: GentsProductCardOptions;
   onAfterAction?: () => void;
 }
 
@@ -27,11 +37,25 @@ export const GentsProductCard = memo(function GentsProductCard({
   storeSlug,
   badgeLabel,
   badgeTone = "dark",
+  cardOptions,
   onAfterAction,
 }: GentsProductCardProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const checkout = useOptionalStorefrontCheckout();
+
+  const showQuickAdd = cardOptions?.showQuickAdd !== false;
+  const showBadges = cardOptions?.showBadges !== false;
+  const quickAddLabel = cardOptions?.quickAddLabel?.trim() || "Quick Add";
+  const selectOptionsLabel =
+    cardOptions?.selectOptionsLabel?.trim() || "Select Options";
+  const soldOutLabel = cardOptions?.soldOutLabel?.trim() || "Sold Out";
+  const aspectClass =
+    cardOptions?.imageAspect === "square"
+      ? "aspect-square"
+      : cardOptions?.imageAspect === "portrait"
+        ? "aspect-[4/5]"
+        : "aspect-[3/4] @sm:aspect-[4/5]";
 
   const options = Array.isArray(product.options) ? product.options : [];
   const hasOptions = options.length > 0;
@@ -58,10 +82,10 @@ export const GentsProductCard = memo(function GentsProductCard({
     .reduce((sum, item) => sum + item.quantity, 0);
 
   const actionLabel = hasOptions
-    ? "Select Options"
+    ? selectOptionsLabel
     : inBagQty > 0
-      ? `Quick Add (${inBagQty})`
-      : "Quick Add";
+      ? `${quickAddLabel} (${inBagQty})`
+      : quickAddLabel;
 
   const handleQuickAction = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -113,15 +137,18 @@ export const GentsProductCard = memo(function GentsProductCard({
         }}
         className="flex flex-col flex-1 min-w-0"
       >
-        <div className="aspect-[3/4] @sm:aspect-[4/5] w-full bg-[var(--brand-surface-subtle,#EFEFEF)] relative overflow-hidden outline outline-1 outline-black/10">
+        <div
+          className={`${aspectClass} w-full bg-[var(--brand-surface-subtle,#EFEFEF)] relative overflow-hidden outline outline-1 outline-black/10`}
+          style={{ borderRadius: "var(--brand-radius, 0px)" }}
+        >
           {/* Status / Promo Badge */}
-          {isSoldOut ? (
+          {showBadges && isSoldOut ? (
             <div className="absolute top-2.5 left-2.5 @sm:top-3 @sm:left-3 z-20">
-              <span className="inline-block bg-[#FFFFFF] text-[#171717] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] border border-black/10">
-                Sold Out
+              <span className="inline-block bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] border border-[var(--brand-border,rgba(0,0,0,0.1))]">
+                {soldOutLabel}
               </span>
             </div>
-          ) : resolvedBadge ? (
+          ) : showBadges && resolvedBadge ? (
             <div className="absolute top-2.5 left-2.5 @sm:top-3 @sm:left-3 z-20">
               <span
                 className="inline-block px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em]"
@@ -152,7 +179,7 @@ export const GentsProductCard = memo(function GentsProductCard({
           </div>
 
           {/* Desktop Slide-Up Quick Add Bar */}
-          {!isSoldOut ? (
+          {showQuickAdd && !isSoldOut ? (
             <div className="hidden @md:block absolute bottom-0 left-0 right-0 z-20 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0 group-focus-within:translate-y-0">
               <button
                 type="button"
@@ -201,20 +228,26 @@ export const GentsProductCard = memo(function GentsProductCard({
       </Link>
 
       {/* Mobile Always-Visible Quick Add Control (no hover dependency) */}
-      {!isSoldOut ? (
-        <button
-          type="button"
-          onClick={handleQuickAction}
-          aria-label={`${actionLabel}: ${product.name}`}
-          className="@md:hidden mt-2.5 w-full min-h-[44px] px-2 border border-[var(--brand-border-strong,#D1D1D1)] bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.14em] hover:border-[var(--brand-text,#171717)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer"
-        >
-          {actionLabel}
-        </button>
-      ) : (
-        <span className="@md:hidden mt-2.5 w-full min-h-[44px] px-2 inline-flex items-center justify-center border border-[var(--brand-border,#EBEBEB)] bg-[var(--brand-surface-subtle,#F2F4F5)] text-[var(--brand-text-muted,#787574)] text-[10px] font-semibold uppercase tracking-[0.14em]">
-          Sold Out
-        </span>
-      )}
+      {showQuickAdd ? (
+        !isSoldOut ? (
+          <button
+            type="button"
+            onClick={handleQuickAction}
+            aria-label={`${actionLabel}: ${product.name}`}
+            className="@md:hidden mt-2.5 w-full min-h-[44px] px-2 border border-[var(--brand-border-strong,#D1D1D1)] bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.14em] hover:border-[var(--brand-text,#171717)] active:scale-[0.96] transition-[background-color,border-color,transform] duration-150 cursor-pointer"
+            style={{ borderRadius: "var(--brand-radius, 0px)" }}
+          >
+            {actionLabel}
+          </button>
+        ) : (
+          <span
+            className="@md:hidden mt-2.5 w-full min-h-[44px] px-2 inline-flex items-center justify-center border border-[var(--brand-border,#EBEBEB)] bg-[var(--brand-surface-subtle,#F2F4F5)] text-[var(--brand-text-muted,#787574)] text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ borderRadius: "var(--brand-radius, 0px)" }}
+          >
+            {soldOutLabel}
+          </span>
+        )
+      ) : null}
     </article>
   );
 });

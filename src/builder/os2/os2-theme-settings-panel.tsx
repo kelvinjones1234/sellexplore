@@ -206,6 +206,25 @@ export default function OS2ThemeSettingsPanel({
                 );
               }
 
+              if (field.type === "textarea" || field.type === "richtext") {
+                return (
+                  <label key={field.id} className="block space-y-1">
+                    <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+                      {field.label}
+                    </span>
+                    <textarea
+                      rows={3}
+                      value={String(current)}
+                      placeholder={field.placeholder}
+                      onChange={(e) =>
+                        updateOS2ThemeSetting(field.id, e.target.value)
+                      }
+                      className="w-full p-2 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)] resize-y"
+                    />
+                  </label>
+                );
+              }
+
               return (
                 <label key={field.id} className="block space-y-1">
                   <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
@@ -214,6 +233,7 @@ export default function OS2ThemeSettingsPanel({
                   <input
                     type="text"
                     value={String(current)}
+                    placeholder={field.placeholder}
                     onChange={(e) =>
                       updateOS2ThemeSetting(field.id, e.target.value)
                     }

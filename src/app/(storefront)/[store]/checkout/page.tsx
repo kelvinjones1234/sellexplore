@@ -55,6 +55,7 @@ export default async function UnifiedCheckoutPage({
         whatsappPhone: config.whatsappPhone ?? null,
         areas: config.success ? config.areas : [],
       }}
+      surfaceCopy={resolvedTheme.surfaceCopy}
     />
   );
 }

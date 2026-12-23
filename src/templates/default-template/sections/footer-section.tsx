@@ -2,19 +2,16 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  InstagramIcon,
-  LinkedinIcon,
-  TwitterIcon,
-} from "@/src/components/icons";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
-import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
+import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
+import { MobileLayoutStyles, paddingYClass } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
   OS2CanvasIcon,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
-import { sanitizeStorefrontUrl } from "@/src/templates/os2-normalizer";
+import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
+import { StorefrontSocialLinks } from "@/src/storefront-core/os2/social-links";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 
 const DEFAULT_LINKS = [
@@ -25,6 +22,7 @@ const DEFAULT_LINKS = [
 
 export function FooterSection({
   sectionId,
+  scope,
   settings,
   canvas,
   storeData,
@@ -43,8 +41,38 @@ export function FooterSection({
     typeof settings.borderColor === "string" && settings.borderColor
       ? settings.borderColor
       : "var(--brand-border, #e5e7eb)";
+  const textColor =
+    typeof settings.textColor === "string" && settings.textColor
+      ? settings.textColor
+      : "var(--brand-text, #1f2937)";
+  const secondaryTextColor =
+    typeof settings.textColor === "string" && settings.textColor
+      ? settings.textColor
+      : "var(--color-text-secondary, #4b5563)";
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const showLogo = settings.showLogo === true;
+  const logoHeight =
+    typeof settings.logoHeight === "number" && Number.isFinite(settings.logoHeight)
+      ? Math.min(56, Math.max(24, settings.logoHeight))
+      : 36;
+  const storeLogo =
+    typeof storeData.logo === "string" && storeData.logo.trim()
+      ? storeData.logo.trim()
+      : RIFF_BRAND_ASSETS.logoOrangeSvg;
+  const footerLogo =
+    typeof settings.logoUrl === "string" && settings.logoUrl.trim()
+      ? settings.logoUrl.trim()
+      : storeLogo;
   const showContact = settings.showContact !== false;
-  const showSocials = settings.showSocials !== false;
+  const navHeadingDefault =
+    typeof settings.navHeading === "string" && settings.navHeading.trim()
+      ? settings.navHeading.trim()
+      : "Navigation";
+  const contactHeadingDefault =
+    typeof settings.contactHeading === "string" && settings.contactHeading.trim()
+      ? settings.contactHeading.trim()
+      : "Contact";
   const customCopyright =
     typeof settings.copyrightText === "string"
       ? settings.copyrightText.trim()
@@ -59,12 +87,6 @@ export function FooterSection({
   const address = typeof storeData.address === "string" ? storeData.address : "";
 
   const navItems = navigation.length > 0 ? navigation : DEFAULT_LINKS;
-  const socialLinks =
-    storeData.socialLinks &&
-    typeof storeData.socialLinks === "object" &&
-    !Array.isArray(storeData.socialLinks)
-      ? (storeData.socialLinks as Record<string, string>)
-      : undefined;
 
   const cleanBrandName = brandName.replace("_", "");
   const defaultCopyright = `© ${currentYear} ${cleanBrandName}. ${
@@ -111,28 +133,47 @@ export function FooterSection({
 
   return (
     <footer
-      className="w-full py-12 px-4 mt-12 transition-colors duration-200"
+      className={`w-full px-4 mt-12 transition-colors duration-200 ${paddingYClass(paddingY)}`}
       style={
         {
           fontFamily: "var(--font-body, inherit)",
           backgroundColor: bgColor,
+          color: textColor,
           borderTop: `1px solid ${borderColor}`,
           "--footer-accent": "var(--color-brand-primary, #f97316)",
         } as React.CSSProperties
       }
     >
-      <div className="max-w-[1200px] mx-auto">
-        <div className="grid grid-cols-1 @md:grid-cols-2 @lg:grid-cols-4 gap-8 mb-12">
+      <div className="max-w-[var(--os2-container-max,1200px)] mx-auto">
+        <div
+          className={`grid grid-cols-1 @md:grid-cols-2 ${
+            showContact ? "@lg:grid-cols-3" : "@lg:grid-cols-2"
+          } gap-8 mb-12`}
+        >
           {/* Column 1: Brand Info */}
-          <div className="flex flex-col gap-4 min-w-0">
+          <div className="flex flex-col gap-4 min-w-0 items-start">
+            {showLogo && footerLogo ? (
+              <OS2EditableImage
+                variant="logo"
+                scope={scope}
+                sectionId={sectionId}
+                settingKey="logoUrl"
+                label="Footer Logo"
+                fallbackUrl={storeLogo}
+                src={footerLogo}
+                alt={`${brandName} Logo`}
+                imgClassName="w-auto object-contain shrink-0"
+                imgStyle={{ height: `${logoHeight}px` }}
+              />
+            ) : null}
             <OS2CanvasText
               id={brandId}
               canvas={canvas}
               as="h3"
               defaultText={brandName}
-              className="text-xl font-semibold text-[var(--brand-text,#1f2937)] block break-words"
+              className="text-xl font-semibold block break-words"
               style={{
-                color: "var(--brand-text, #1f2937)",
+                color: textColor,
                 fontFamily: "var(--font-heading, inherit)",
               }}
               defaults={{ fontWeight: "600" }}
@@ -145,9 +186,9 @@ export function FooterSection({
               canvas={canvas}
               as="p"
               defaultText={description}
-              className="text-sm text-[var(--color-text-secondary,#4b5563)] leading-relaxed block break-words"
+              className="text-sm leading-relaxed block break-words opacity-85"
               style={{
-                color: "var(--color-text-secondary, #4b5563)",
+                color: secondaryTextColor,
                 fontFamily: "var(--font-body, inherit)",
               }}
               defaults={{ fontWeight: "normal" }}
@@ -163,10 +204,10 @@ export function FooterSection({
               id={navHeadingId}
               canvas={canvas}
               as="h4"
-              defaultText="Navigation"
-              className="font-semibold text-[var(--brand-text,#1f2937)] block"
+              defaultText={navHeadingDefault}
+              className="font-semibold block"
               style={{
-                color: "var(--brand-text, #1f2937)",
+                color: textColor,
                 fontFamily: "var(--font-heading, inherit)",
               }}
               defaults={{ fontWeight: "600" }}
@@ -174,7 +215,10 @@ export function FooterSection({
               minWidth={80}
               maxWidth={260}
             />
-            <ul className="flex flex-col gap-2 text-sm text-[var(--color-text-secondary,#4b5563)]">
+            <ul
+              className="flex flex-col gap-2 text-sm opacity-85"
+              style={{ color: secondaryTextColor }}
+            >
               {navItems.map((item, idx) =>
                 isDesignMode ? (
                   <li key={`${item.href}-${idx}`} className="cursor-default select-none break-words">
@@ -201,10 +245,10 @@ export function FooterSection({
                 id={contactHeadingId}
                 canvas={canvas}
                 as="h4"
-                defaultText="Contact"
-                className="font-semibold text-[var(--brand-text,#1f2937)] block"
+                defaultText={contactHeadingDefault}
+                className="font-semibold block"
                 style={{
-                  color: "var(--brand-text, #1f2937)",
+                  color: textColor,
                   fontFamily: "var(--font-heading, inherit)",
                 }}
                 defaults={{ fontWeight: "600" }}
@@ -212,7 +256,10 @@ export function FooterSection({
                 minWidth={80}
                 maxWidth={260}
               />
-              <ul className="flex flex-col gap-3 text-sm text-[var(--color-text-secondary,#4b5563)]">
+              <ul
+                className="flex flex-col gap-3 text-sm opacity-85"
+                style={{ color: secondaryTextColor }}
+              >
                 {contactItems.map((item) => {
                   const isHidden = Boolean(layout?.isHidden?.[item.textId]);
                   if (!isDesignMode && isHidden) {
@@ -237,9 +284,9 @@ export function FooterSection({
                         defaultText={item.defaultText}
                         display="block"
                         wrapperClassName="min-w-0 flex-1"
-                        className="text-sm text-[var(--color-text-secondary,#4b5563)] block min-w-0 flex-1 break-words"
+                        className="text-sm block min-w-0 flex-1 break-words"
                         style={{
-                          color: "var(--color-text-secondary, #4b5563)",
+                          color: secondaryTextColor,
                           fontFamily: "var(--font-body, inherit)",
                         }}
                         defaults={{ fontWeight: "normal" }}
@@ -266,9 +313,9 @@ export function FooterSection({
             as="p"
             defaultText={defaultCopyright}
             display="inline-block"
-            className="text-xs text-[var(--color-text-muted,#9ca3af)] block break-words max-w-full"
+            className="text-xs block break-words max-w-full opacity-70"
             style={{
-              color: "var(--color-text-muted, #9ca3af)",
+              color: secondaryTextColor,
               fontFamily: "var(--font-body, inherit)",
             }}
             defaults={{ fontWeight: "normal" }}
@@ -277,57 +324,14 @@ export function FooterSection({
             maxWidth={560}
           />
 
-          {showSocials && (
-            <div className="flex items-center gap-4 text-[var(--color-text-secondary,#4b5563)]">
-              {isDesignMode ? (
-                <>
-                  <InstagramIcon className="cursor-default w-[18px] h-[18px]" />
-                  <TwitterIcon className="cursor-default w-[18px] h-[18px]" />
-                  <LinkedinIcon className="cursor-default w-[18px] h-[18px]" />
-                </>
-              ) : (
-                [
-                  {
-                    key: "instagram",
-                    href: socialLinks?.instagram,
-                    Icon: InstagramIcon,
-                    label: "Instagram",
-                  },
-                  {
-                    key: "twitter",
-                    href: socialLinks?.twitter,
-                    Icon: TwitterIcon,
-                    label: "Twitter",
-                  },
-                  {
-                    key: "linkedin",
-                    href: socialLinks?.linkedin,
-                    Icon: LinkedinIcon,
-                    label: "LinkedIn",
-                  },
-                ].map(({ key, href, Icon, label }) => {
-                  const safeHref = sanitizeStorefrontUrl(href, "");
-                  return safeHref ? (
-                    <a
-                      key={key}
-                      href={safeHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={label}
-                      className="hover:text-[var(--footer-accent)] transition-colors"
-                    >
-                      <Icon className="w-[18px] h-[18px]" />
-                    </a>
-                  ) : (
-                    <Icon
-                      key={key}
-                      className="hover:text-[var(--footer-accent)] transition-colors w-[18px] h-[18px]"
-                    />
-                  );
-                })
-              )}
-            </div>
-          )}
+          <StorefrontSocialLinks
+            settings={settings}
+            storeData={storeData}
+            isDesignMode={isDesignMode}
+            className="flex items-center gap-1"
+            linkClassName="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full hover:text-[var(--footer-accent)] active:scale-[0.96] transition-[color,transform] duration-150"
+            iconClassName="w-[18px] h-[18px]"
+          />
         </div>
       </div>
 

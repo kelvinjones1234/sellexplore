@@ -1,10 +1,80 @@
 import { buildOverlayOS2Settings } from "@/src/storefront-core/overlay-config";
+import { buildSocialLinkOS2Settings } from "@/src/storefront-core/os2/social-links-config";
+import { buildStorefrontSurfaceSettingsGroups } from "@/src/templates/storefront-surface-settings";
 import type {
   OS2PageTemplateJson,
   OS2SectionGroupJson,
   OS2SectionSchema,
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
+
+const GENTS_PADDING_Y_SETTING: OS2SectionSchema["settings"][number] = {
+  id: "paddingY",
+  type: "select",
+  label: "Vertical spacing",
+  default: "normal",
+  options: [
+    { value: "compact", label: "Compact" },
+    { value: "normal", label: "Standard" },
+    { value: "spacious", label: "Spacious" },
+  ],
+};
+
+const GENTS_COLOR_SCHEME_SETTING: OS2SectionSchema["settings"][number] = {
+  id: "colorScheme",
+  type: "color_scheme",
+  label: "Color scheme",
+  default: "scheme-1",
+  options: [
+    { value: "scheme-1", label: "Gallery Off-White" },
+    { value: "scheme-2", label: "Warm Linen" },
+    { value: "scheme-3", label: "Charcoal Reserve" },
+  ],
+};
+
+const GENTS_CARD_OPTION_SETTINGS: OS2SectionSchema["settings"] = [
+  {
+    id: "showQuickAdd",
+    type: "checkbox",
+    label: "Show quick add button",
+    default: true,
+  },
+  {
+    id: "showBadges",
+    type: "checkbox",
+    label: "Show status & promo badges",
+    default: true,
+  },
+  {
+    id: "cardImageAspect",
+    type: "select",
+    label: "Card image ratio",
+    default: "editorial",
+    options: [
+      { value: "editorial", label: "Editorial (3:4 / 4:5)" },
+      { value: "portrait", label: "Portrait (4:5)" },
+      { value: "square", label: "Square (1:1)" },
+    ],
+  },
+  {
+    id: "quickAddLabel",
+    type: "text",
+    label: "Quick add label",
+    default: "Quick Add",
+  },
+  {
+    id: "selectOptionsLabel",
+    type: "text",
+    label: "Select options label",
+    default: "Select Options",
+  },
+  {
+    id: "soldOutLabel",
+    type: "text",
+    label: "Sold out label",
+    default: "Sold Out",
+  },
+];
 
 const OS2_SECTIONS = {
   "announcement-bar": {
@@ -54,6 +124,19 @@ const OS2_SECTIONS = {
         label: "Text color",
         default: "",
       },
+      {
+        id: "showArrows",
+        type: "checkbox",
+        label: "Show carousel arrows",
+        default: true,
+      },
+      {
+        id: "autoRotate",
+        type: "checkbox",
+        label: "Auto-rotate messages",
+        default: false,
+      },
+      GENTS_PADDING_Y_SETTING,
     ],
     editableNodes: [
       { id: "$section-text", label: "Announcement", kind: "text" },
@@ -88,6 +171,25 @@ const OS2_SECTIONS = {
         label: "Custom logo image",
         placeholder: "Leave blank to use your store logo",
         default: "",
+      },
+      {
+        id: "logoHeight",
+        type: "range",
+        label: "Logo height (px)",
+        min: 20,
+        max: 56,
+        step: 2,
+        default: 36,
+      },
+      {
+        id: "navAlignment",
+        type: "select",
+        label: "Desktop link alignment",
+        default: "left",
+        options: [
+          { value: "left", label: "Left" },
+          { value: "center", label: "Center" },
+        ],
       },
       {
         id: "showBrandText",
@@ -132,6 +234,78 @@ const OS2_SECTIONS = {
         label: "Border color",
         default: "",
       },
+      {
+        id: "searchLabel",
+        type: "text",
+        label: "Search button label",
+        default: "Search",
+      },
+      {
+        id: "bagLabel",
+        type: "text",
+        label: "Bag button label",
+        default: "Bag",
+      },
+      {
+        id: "mobileMenuTitle",
+        type: "text",
+        label: "Mobile menu title",
+        default: "Menu",
+      },
+      {
+        id: "showCurrencyBadge",
+        type: "checkbox",
+        label: "Show currency badge in menu",
+        default: true,
+      },
+      {
+        id: "currencyLabel",
+        type: "text",
+        label: "Currency label",
+        default: "NGN",
+      },
+      {
+        id: "searchPlaceholder",
+        type: "text",
+        label: "Search placeholder",
+        default: "SEARCH PRODUCTS, CATEGORIES...",
+      },
+      {
+        id: "searchEmptyText",
+        type: "text",
+        label: "Empty search message",
+        default: "No products found",
+      },
+      {
+        id: "searchMinCharsText",
+        type: "text",
+        label: "Search prompt text",
+        default: "Type at least 2 characters to search",
+      },
+      {
+        id: "searchViewAllLabel",
+        type: "text",
+        label: "Search view all label",
+        default: "View All",
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show action link",
+        default: false,
+      },
+      {
+        id: "ctaLabel",
+        type: "text",
+        label: "Action link label",
+        default: "",
+      },
+      {
+        id: "ctaHref",
+        type: "url",
+        label: "Action link URL",
+        default: "/categories",
+      },
     ],
     editableNodes: [
       { id: "$section-brand", label: "Brand Name", kind: "heading" },
@@ -144,34 +318,21 @@ const OS2_SECTIONS = {
     name: "Editorial Footer",
     category: "Layout",
     description:
-      "Newsletter sign-up band above a structured editorial footer with store navigation and contact details.",
+      "Structured editorial footer with store navigation, social links, and contact details.",
     limit: 1,
     enabledOn: { groups: ["footer"] },
     settings: [
       {
-        id: "showNewsletter",
+        id: "showLogo",
         type: "checkbox",
-        label: "Show newsletter band",
-        default: true,
+        label: "Show footer logo",
+        default: false,
       },
       {
-        id: "newsletterHeading",
-        type: "text",
-        label: "Newsletter heading",
-        default: "Join the Journey",
-      },
-      {
-        id: "newsletterBody",
-        type: "textarea",
-        label: "Newsletter description",
-        default:
-          "Subscribe to receive updates on new arrivals, exclusive releases, and editorial curations.",
-      },
-      {
-        id: "newsletterButtonLabel",
-        type: "text",
-        label: "Newsletter button label",
-        default: "Subscribe",
+        id: "logoUrl",
+        type: "image_picker",
+        label: "Custom footer logo",
+        default: "",
       },
       {
         id: "tagline",
@@ -181,17 +342,75 @@ const OS2_SECTIONS = {
         default: "",
       },
       {
+        id: "navHeading",
+        type: "text",
+        label: "Navigation heading",
+        default: "Explore",
+      },
+      {
         id: "showContact",
         type: "checkbox",
         label: "Show contact details",
         default: true,
       },
+      {
+        id: "contactHeading",
+        type: "text",
+        label: "Contact heading",
+        default: "Concierge",
+      },
+      {
+        id: "showAddress",
+        type: "checkbox",
+        label: "Show store address",
+        default: true,
+      },
+      {
+        id: "copyrightText",
+        type: "text",
+        label: "Copyright override",
+        default: "",
+      },
+      {
+        id: "showCurrency",
+        type: "checkbox",
+        label: "Show currency label",
+        default: true,
+      },
+      {
+        id: "currencyLabel",
+        type: "text",
+        label: "Currency label",
+        default: "NGN",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      {
+        id: "textColor",
+        type: "color",
+        label: "Text color",
+        default: "",
+      },
+      {
+        id: "borderColor",
+        type: "color",
+        label: "Border color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
+      ...buildSocialLinkOS2Settings(),
     ],
     editableNodes: [
-      { id: "$section-newsletter-heading", label: "Newsletter Heading", kind: "heading" },
-      { id: "$section-newsletter-body", label: "Newsletter Description", kind: "text" },
       { id: "$section-brand", label: "Brand Name", kind: "heading" },
       { id: "$section-tagline", label: "Brand Tagline", kind: "text" },
+      { id: "$section-nav-heading", label: "Navigation Heading", kind: "text" },
+      { id: "$section-contact-heading", label: "Contact Heading", kind: "text" },
+      { id: "$section-copyright", label: "Copyright Line", kind: "text" },
     ],
     presets: [{ name: "Editorial Footer" }],
   },
@@ -210,6 +429,21 @@ const OS2_SECTIONS = {
         label: "Background image",
         placeholder: "/templates/gents/hero.jpg",
         default: "/templates/gents/hero.jpg",
+      },
+      {
+        id: "imageOpacity",
+        type: "range",
+        label: "Image opacity (%)",
+        min: 10,
+        max: 100,
+        step: 5,
+        default: 45,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Fallback background color",
+        default: "",
       },
       ...buildOverlayOS2Settings({
         defaultStyle: "solid",
@@ -238,6 +472,7 @@ const OS2_SECTIONS = {
           { value: "tall", label: "Editorial Tall" },
         ],
       },
+      GENTS_PADDING_Y_SETTING,
     ],
     blocks: [
       {
@@ -296,6 +531,18 @@ const OS2_SECTIONS = {
             label: "Button link",
             default: "/categories",
           },
+          {
+            id: "secondaryLabel",
+            type: "text",
+            label: "Secondary button label",
+            default: "",
+          },
+          {
+            id: "secondaryHref",
+            type: "url",
+            label: "Secondary button link",
+            default: "/about",
+          },
         ],
       },
     ],
@@ -338,6 +585,14 @@ const OS2_SECTIONS = {
         label: "Auto-rotate on mobile",
         default: true,
       },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
     ],
     blocks: [
       {
@@ -436,6 +691,32 @@ const OS2_SECTIONS = {
         step: 1,
         default: 6,
       },
+      {
+        id: "showCounts",
+        type: "checkbox",
+        label: "Show product counts",
+        default: true,
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show view all button",
+        default: true,
+      },
+      {
+        id: "emptyText",
+        type: "text",
+        label: "Empty state text",
+        default: "Add product categories in your dashboard to showcase them here.",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
     ],
     editableNodes: [
       { id: "$section-description", label: "Description", kind: "text" },
@@ -488,6 +769,18 @@ const OS2_SECTIONS = {
         default: false,
       },
       {
+        id: "pulseColor",
+        type: "color",
+        label: "Pulse indicator color",
+        default: "#DC2626",
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show more button",
+        default: true,
+      },
+      {
         id: "ctaLabel",
         type: "text",
         label: "Button label",
@@ -500,6 +793,12 @@ const OS2_SECTIONS = {
         default: "/categories",
       },
       {
+        id: "emptyText",
+        type: "text",
+        label: "Empty state message",
+        default: "No products match this source yet.",
+      },
+      {
         id: "limit",
         type: "range",
         label: "Maximum products",
@@ -508,6 +807,15 @@ const OS2_SECTIONS = {
         step: 1,
         default: 8,
       },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
+      ...GENTS_CARD_OPTION_SETTINGS,
     ],
     editableNodes: [
       { id: "$section-heading", label: "Section Heading", kind: "heading" },
@@ -571,6 +879,36 @@ const OS2_SECTIONS = {
         ],
       },
       {
+        id: "imageAspect",
+        type: "select",
+        label: "Image aspect ratio",
+        default: "4/5",
+        options: [
+          { value: "4/5", label: "Portrait (4:5)" },
+          { value: "square", label: "Square (1:1)" },
+          { value: "4/3", label: "Landscape (4:3)" },
+        ],
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show action link",
+        default: true,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background override",
+        default: "",
+      },
+      {
+        id: "textColor",
+        type: "color",
+        label: "Text color override",
+        default: "",
+      },
+      GENTS_PADDING_Y_SETTING,
+      {
         id: "colorScheme",
         type: "color_scheme",
         label: "Color scheme",
@@ -619,6 +957,33 @@ const OS2_SECTIONS = {
         step: 1,
         default: 8,
       },
+      {
+        id: "showAllTab",
+        type: "checkbox",
+        label: "Show 'All' tab",
+        default: true,
+      },
+      {
+        id: "allTabLabel",
+        type: "text",
+        label: "'All' tab label",
+        default: "All",
+      },
+      {
+        id: "emptyText",
+        type: "text",
+        label: "Empty state text",
+        default: "No items available in this collection yet.",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
+      ...GENTS_CARD_OPTION_SETTINGS,
     ],
     editableNodes: [
       { id: "$section-heading", label: "Heading", kind: "heading" },
@@ -675,6 +1040,14 @@ const OS2_SECTIONS = {
         label: "Highlight 3",
         default: "TIMELESS STYLE",
       },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
     ],
     editableNodes: [
       { id: "$section-label", label: "Side Label", kind: "text" },
@@ -742,6 +1115,48 @@ const OS2_SECTIONS = {
           "https://images.unsplash.com/photo-1562183241-b937e95585b6?auto=format&fit=crop&q=80&w=800",
       },
       {
+        id: "imageHeight",
+        type: "select",
+        label: "Gallery height",
+        default: "medium",
+        options: [
+          { value: "compact", label: "Compact" },
+          { value: "medium", label: "Balanced" },
+          { value: "tall", label: "Tall" },
+        ],
+      },
+      {
+        id: "showSlashAccent",
+        type: "checkbox",
+        label: "Show slash accent",
+        default: true,
+      },
+      {
+        id: "showEditionTag",
+        type: "checkbox",
+        label: "Show edition tag",
+        default: true,
+      },
+      {
+        id: "showCta",
+        type: "checkbox",
+        label: "Show action button",
+        default: true,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background override",
+        default: "",
+      },
+      {
+        id: "textColor",
+        type: "color",
+        label: "Text color override",
+        default: "",
+      },
+      GENTS_PADDING_Y_SETTING,
+      {
         id: "colorScheme",
         type: "color_scheme",
         label: "Color scheme",
@@ -790,6 +1205,26 @@ const OS2_SECTIONS = {
         label: "Profile URL",
         default: "https://instagram.com",
       },
+      {
+        id: "showProfileLink",
+        type: "checkbox",
+        label: "Show profile link",
+        default: true,
+      },
+      {
+        id: "hoverIcon",
+        type: "icon_picker",
+        label: "Tile hover icon",
+        default: "instagram",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
     ],
     editableNodes: [
       {
@@ -879,6 +1314,152 @@ const OS2_SECTIONS = {
     ],
   },
 
+  "rich-text": {
+    type: "rich-text",
+    name: "Editorial Statement",
+    category: "Story",
+    description: "Focused monochrome typography block for notes, policies, or announcements.",
+    settings: [
+      {
+        id: "eyebrow",
+        type: "text",
+        label: "Eyebrow label",
+        default: "",
+      },
+      {
+        id: "heading",
+        type: "text",
+        label: "Heading",
+        default: "Built with Intention",
+      },
+      {
+        id: "body",
+        type: "richtext",
+        label: "Statement copy",
+        default: "Share brand ethos, sizing notes, or shipping details in clean editorial type.",
+      },
+      {
+        id: "alignment",
+        type: "select",
+        label: "Alignment",
+        default: "center",
+        options: [
+          { value: "left", label: "Left" },
+          { value: "center", label: "Centered" },
+          { value: "right", label: "Right" },
+        ],
+      },
+      {
+        id: "ctaLabel",
+        type: "text",
+        label: "Optional CTA label",
+        default: "",
+      },
+      {
+        id: "ctaHref",
+        type: "url",
+        label: "Optional CTA link",
+        default: "/categories",
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
+    ],
+    editableNodes: [
+      { id: "$section-eyebrow", label: "Eyebrow", kind: "text" },
+      { id: "$section-heading", label: "Heading", kind: "heading" },
+      { id: "$section-body", label: "Body Copy", kind: "text" },
+      { id: "$section-cta", label: "Action Button", kind: "button" },
+    ],
+    presets: [{ name: "Editorial Statement" }],
+  },
+
+  "faq-accordion": {
+    type: "faq-accordion",
+    name: "FAQ Accordion",
+    category: "Trust",
+    description: "Expandable monochrome editorial questions and answers.",
+    maxBlocks: 12,
+    settings: [
+      {
+        id: "heading",
+        type: "text",
+        label: "Heading",
+        default: "Frequently Asked Questions",
+      },
+      {
+        id: "subtitle",
+        type: "text",
+        label: "Subtitle",
+        default: "Answers on delivery, sizing, and care",
+      },
+      {
+        id: "defaultOpenFirst",
+        type: "checkbox",
+        label: "Open first question by default",
+        default: true,
+      },
+      {
+        id: "backgroundColor",
+        type: "color",
+        label: "Background color",
+        default: "",
+      },
+      GENTS_COLOR_SCHEME_SETTING,
+      GENTS_PADDING_Y_SETTING,
+    ],
+    editableNodes: [
+      { id: "$section-heading", label: "Heading", kind: "heading" },
+      { id: "$section-subtitle", label: "Subtitle", kind: "text" },
+    ],
+    blocks: [
+      {
+        type: "question",
+        name: "Question Item",
+        settings: [
+          {
+            id: "question",
+            type: "text",
+            label: "Question",
+            default: "How fast is delivery?",
+          },
+          {
+            id: "answer",
+            type: "textarea",
+            label: "Answer",
+            default: "Orders ship within 1–3 business days with tracking updates sent directly to you.",
+          },
+        ],
+      },
+    ],
+    presets: [
+      {
+        name: "FAQ Accordion",
+        blocks: [
+          {
+            type: "question",
+            settings: {
+              question: "How fast is delivery?",
+              answer: "Orders ship within 1–3 business days with tracking updates sent directly to you.",
+            },
+          },
+          {
+            type: "question",
+            settings: {
+              question: "What is your return policy?",
+              answer: "Unworn items in original condition may be exchanged or returned within 30 days.",
+            },
+          },
+        ],
+      },
+    ],
+  },
+
   "main-about": {
     type: "main-about",
     name: "Editorial About Story",
@@ -887,7 +1468,86 @@ const OS2_SECTIONS = {
       "Multi-band brand story page with hero, manifesto, philosophy split, pillars, and concierge CTA.",
     limit: 1,
     enabledOn: { templates: ["about"] },
+    maxBlocks: 6,
+    blocks: [
+      {
+        type: "pillar",
+        name: "Brand Pillar",
+        settings: [
+          {
+            id: "icon",
+            type: "icon_picker",
+            label: "Icon",
+            default: "shield",
+          },
+          {
+            id: "title",
+            type: "text",
+            label: "Title",
+            default: "Uncompromising Quality",
+          },
+          {
+            id: "body",
+            type: "textarea",
+            label: "Description",
+            default: "Built to endure with intentional materials and refined craft.",
+          },
+        ],
+      },
+    ],
     settings: [
+      { id: "showHero", type: "checkbox", label: "Show hero band", default: true },
+      { id: "showManifesto", type: "checkbox", label: "Show manifesto band", default: true },
+      { id: "showPhilosophy", type: "checkbox", label: "Show philosophy band", default: true },
+      { id: "showPillars", type: "checkbox", label: "Show pillars band", default: true },
+      { id: "showConcierge", type: "checkbox", label: "Show concierge CTA band", default: true },
+      {
+        id: "heroImageOpacity",
+        type: "range",
+        label: "Hero image opacity (%)",
+        min: 10,
+        max: 100,
+        step: 5,
+        default: 40,
+      },
+      ...buildOverlayOS2Settings({
+        defaultStyle: "solid",
+        defaultOpacity: 35,
+        defaultColor: "#000000",
+        label: "Hero Overlay",
+      }),
+      {
+        id: "philosophyCtaLabel",
+        type: "text",
+        label: "Philosophy link label",
+        default: "Explore The Collection",
+      },
+      {
+        id: "philosophyCtaHref",
+        type: "url",
+        label: "Philosophy link URL",
+        default: "/categories",
+      },
+      {
+        id: "ctaButtonHref",
+        type: "url",
+        label: "Concierge button URL override",
+        placeholder: "Leave blank to use store email",
+        default: "",
+      },
+      {
+        id: "journalCtaLabel",
+        type: "text",
+        label: "Secondary card button label",
+        default: "Browse Collection",
+      },
+      {
+        id: "conciergeBgColor",
+        type: "color",
+        label: "Concierge band background",
+        default: "",
+      },
+      GENTS_PADDING_Y_SETTING,
       {
         id: "heroTitle",
         type: "textarea",
@@ -1152,6 +1812,22 @@ const OS2_SECTIONS = {
           { value: "4", label: "4 Columns" },
         ],
       },
+      { id: "showViewSwitcher", type: "checkbox", label: "Show Collections / All toggle", default: true },
+      { id: "collectionsTabLabel", type: "text", label: "Collections tab label", default: "Collections" },
+      { id: "allProductsTabLabel", type: "text", label: "All products tab label", default: "All Products" },
+      { id: "allProductsHeading", type: "text", label: "All products heading", default: "All Products" },
+      { id: "collectionsEyebrow", type: "text", label: "Collections eyebrow", default: "Curated Index" },
+      { id: "allProductsEyebrow", type: "text", label: "All products eyebrow", default: "Full Catalogue" },
+      { id: "showSearchBar", type: "checkbox", label: "Show search bar", default: true },
+      { id: "searchPlaceholder", type: "text", label: "Search placeholder", default: "SEARCH BY NAME OR CATEGORY..." },
+      { id: "itemsPerPage", type: "range", label: "Products per page", min: 4, max: 24, step: 4, default: 12 },
+      { id: "collectionCtaLabel", type: "text", label: "Collection card link label", default: "Explore Collection" },
+      { id: "emptyCollectionsTitle", type: "text", label: "Empty collections title", default: "No Collections Found" },
+      { id: "emptyCollectionsBody", type: "text", label: "Empty collections message", default: "We are currently updating our catalog. Please check back soon." },
+      { id: "emptyProductsText", type: "text", label: "No products found text", default: "No products found." },
+      { id: "backgroundColor", type: "color", label: "Background color", default: "" },
+      GENTS_PADDING_Y_SETTING,
+      ...GENTS_CARD_OPTION_SETTINGS,
     ],
     editableNodes: [
       {
@@ -1196,6 +1872,17 @@ const OS2_SECTIONS = {
         step: 4,
         default: 8,
       },
+      { id: "showBreadcrumb", type: "checkbox", label: "Show breadcrumb", default: false },
+      { id: "showDescription", type: "checkbox", label: "Show collection description", default: true },
+      { id: "showItemCount", type: "checkbox", label: "Show product count", default: true },
+      { id: "showBanner", type: "checkbox", label: "Show banner image", default: false },
+      { id: "fallbackBannerImage", type: "image_picker", label: "Fallback banner image", default: "" },
+      { id: "showSearchBar", type: "checkbox", label: "Show search bar", default: true },
+      { id: "searchPlaceholder", type: "text", label: "Search placeholder", default: "" },
+      { id: "emptyText", type: "text", label: "Empty collection text", default: "No products found in this collection." },
+      { id: "backgroundColor", type: "color", label: "Background color", default: "" },
+      GENTS_PADDING_Y_SETTING,
+      ...GENTS_CARD_OPTION_SETTINGS,
     ],
     editableNodes: [
       {
@@ -1236,6 +1923,15 @@ const OS2_SECTIONS = {
         label: "Show related products rail",
         default: true,
       },
+      { id: "recommendedEyebrow", type: "text", label: "Related eyebrow", default: "Complete The Look" },
+      { id: "recommendedHeading", type: "text", label: "Related heading", default: "You May Also Like" },
+      { id: "recommendedLimit", type: "range", label: "Related products limit", min: 2, max: 8, step: 1, default: 4 },
+      { id: "showBreadcrumb", type: "checkbox", label: "Show breadcrumb bar", default: true },
+      { id: "breadcrumbHomeLabel", type: "text", label: "Breadcrumb home label", default: "Home" },
+      { id: "showImageCounter", type: "checkbox", label: "Show gallery image counter", default: true },
+      { id: "showStickyMobileBar", type: "checkbox", label: "Show sticky mobile buy bar", default: true },
+      { id: "showShipping", type: "checkbox", label: "Show shipping accordion", default: true },
+      { id: "shippingTitle", type: "text", label: "Shipping accordion title", default: "Shipping & Returns" },
       {
         id: "shippingContent",
         type: "textarea",
@@ -1243,6 +1939,8 @@ const OS2_SECTIONS = {
         default:
           "Free shipping on qualifying orders. Delivery within 3-5 business days. 30-day return policy for unworn items with original tags attached.",
       },
+      { id: "showWarranty", type: "checkbox", label: "Show warranty accordion", default: true },
+      { id: "warrantyTitle", type: "text", label: "Warranty accordion title", default: "Warranty" },
       {
         id: "warrantyContent",
         type: "textarea",
@@ -1250,6 +1948,8 @@ const OS2_SECTIONS = {
         default:
           "Backed by our 2-Year durability guarantee. We will repair or replace any manufacturing defects.",
       },
+      { id: "backgroundColor", type: "color", label: "Background color", default: "" },
+      GENTS_PADDING_Y_SETTING,
     ],
     editableNodes: [
       { id: "$section-recommended-eyebrow", label: "Related Eyebrow", kind: "text" },
@@ -1284,6 +1984,24 @@ const OS2_SECTIONS = {
             default: "Add to Cart",
           },
           {
+            id: "addedLabel",
+            type: "text",
+            label: "Added confirmation label",
+            default: "Added to Bag",
+          },
+          {
+            id: "soldOutLabel",
+            type: "text",
+            label: "Sold out label",
+            default: "Out of Stock",
+          },
+          {
+            id: "showBuyNow",
+            type: "checkbox",
+            label: "Show Buy It Now button",
+            default: true,
+          },
+          {
             id: "buyNowLabel",
             type: "text",
             label: "Buy now button label",
@@ -1293,7 +2011,17 @@ const OS2_SECTIONS = {
       },
       { type: "trust_badges", name: "Trust Badges", limit: 1, settings: [] },
       { type: "accordions", name: "Shipping & Warranty", limit: 1, settings: [] },
-      { type: "share", name: "Share Link", limit: 1, settings: [] },
+      {
+        type: "share",
+        name: "Share Link",
+        limit: 1,
+        settings: [
+          { id: "label", type: "text", label: "Copy link label", default: "Share Product" },
+          { id: "copiedLabel", type: "text", label: "Copied label", default: "Link Copied" },
+          { id: "showWhatsApp", type: "checkbox", label: "Show WhatsApp share", default: true },
+          { id: "whatsappLabel", type: "text", label: "WhatsApp share label", default: "Share on WhatsApp" },
+        ],
+      },
     ],
     presets: [
       {
@@ -1348,11 +2076,6 @@ const DEFAULT_FOOTER_GROUP: OS2SectionGroupJson = {
     "footer-1": {
       type: "footer-columns",
       settings: {
-        showNewsletter: true,
-        newsletterHeading: "Join the Journey",
-        newsletterBody:
-          "Subscribe to receive updates on new arrivals, exclusive releases, and editorial curations.",
-        newsletterButtonLabel: "Subscribe",
         tagline: "",
         showContact: true,
       },
@@ -1937,8 +2660,20 @@ export const GENTS_MANIFEST: TemplateManifestV2 = {
             { value: "1320px", label: "Wide (1320px)" },
           ],
         },
+        {
+          id: "sectionSpacing",
+          type: "select",
+          label: "Section rhythm",
+          default: "normal",
+          options: [
+            { value: "compact", label: "Compact" },
+            { value: "normal", label: "Standard" },
+            { value: "spacious", label: "Spacious" },
+          ],
+        },
       ],
     },
+    ...buildStorefrontSurfaceSettingsGroups(),
   ],
   os2Sections: OS2_SECTIONS,
   defaultHeaderGroup: DEFAULT_HEADER_GROUP,

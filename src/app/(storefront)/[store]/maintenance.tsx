@@ -1,4 +1,8 @@
 import Image from "next/image";
+import {
+  DEFAULT_STOREFRONT_SURFACE_COPY,
+  type StorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
 
 interface MaintenancePageProps {
   storeName: string;
@@ -7,6 +11,7 @@ interface MaintenancePageProps {
   phone: string | null;
   message?: string | null;
   themeStyles: Record<string, string>;
+  surfaceCopy?: Partial<StorefrontSurfaceCopy>;
 }
 
 export default function MaintenancePage({
@@ -16,8 +21,10 @@ export default function MaintenancePage({
   phone,
   message,
   themeStyles,
+  surfaceCopy: surfaceCopyProp,
 }: MaintenancePageProps) {
   const contact = contactEmail || phone;
+  const copy = { ...DEFAULT_STOREFRONT_SURFACE_COPY, ...surfaceCopyProp };
 
   return (
     <div
@@ -45,7 +52,7 @@ export default function MaintenancePage({
         </div>
 
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-          We&apos;ll be right back
+          {copy.maintenanceHeading}
         </h1>
 
         <p className="mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
@@ -63,7 +70,7 @@ export default function MaintenancePage({
 
         {contact && (
           <p className="mt-6 text-xs text-[var(--color-text-secondary)]">
-            Questions? Reach us at{" "}
+            {copy.maintenanceContactPrefix}{" "}
             <span className="font-medium text-[var(--color-brand-primary)]">
               {contact}
             </span>
@@ -75,7 +82,7 @@ export default function MaintenancePage({
             className="w-1.5 h-1.5 rounded-full animate-pulse"
             style={{ backgroundColor: themeStyles["--color-brand-primary"] }}
           />
-          Under maintenance
+          {copy.maintenanceStatusBadge}
         </div>
       </div>
 

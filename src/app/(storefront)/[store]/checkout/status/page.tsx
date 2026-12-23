@@ -89,6 +89,7 @@ export default async function CheckoutStatusPage({
       }
       wasCancelled={cancelled === "1"}
       initialOrder={resolvedOrder}
+      surfaceCopy={resolvedTheme.surfaceCopy}
     />
   );
 }

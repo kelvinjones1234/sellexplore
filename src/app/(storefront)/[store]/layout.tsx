@@ -33,6 +33,7 @@ import {
 } from "@/src/lib/seo/metadata";
 import { StorefrontRoutingProvider } from "@/src/context/storefront-routing-context";
 import { StorefrontTracker } from "@/src/storefront-core/analytics/storefront-tracker";
+import { extractStorefrontSurfaceCopy } from "@/src/templates/storefront-surface-settings";
 import MaintenancePage from "./maintenance";
 import StoreSuspendedPage from "./suspended";
 
@@ -163,6 +164,9 @@ export default async function PublicStoreLayout({
   const activeTemplateId = design.templateId || DEFAULT_TEMPLATE_ID;
 
   const manifest = getTemplateManifest(activeTemplateId);
+  const surfaceCopy = extractStorefrontSurfaceCopy(
+    globalTemplate as Record<string, unknown>,
+  );
   const { cssVars: themeStyles, resolved } = buildStorefrontThemeTokens({
     settingsData: globalTemplate as Record<string, unknown>,
     brandDefaults: manifest.brandDefaults,
@@ -182,6 +186,7 @@ export default async function PublicStoreLayout({
         contactEmail={storeShell.contactEmail}
         phone={storeShell.phone}
         themeStyles={themeStyles as Record<string, string>}
+        surfaceCopy={surfaceCopy}
       />
     );
   }
@@ -286,6 +291,7 @@ export default async function PublicStoreLayout({
             borderRadius: resolved.borderRadiusKey,
           }}
           themeTokens={checkoutThemeTokens}
+          surfaceCopy={surfaceCopy}
           className="flex flex-col flex-1 w-full min-w-0"
         >
           {children}

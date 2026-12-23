@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { InstagramIcon } from "@/src/components/icons";
+import { ChevronDownIcon } from "@/src/components/icons";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { resolveDynamicString } from "@/src/storefront-core/dynamic-sources";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
@@ -14,10 +15,17 @@ import {
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import { StorefrontSocialLinks } from "@/src/storefront-core/os2/social-links";
 import type {
   OS2ColorScheme,
   OS2SectionRenderProps,
 } from "@/src/templates/os2.types";
+
+function readEditorialPaddingY(value: unknown, fallback = "py-14 @md:py-20"): string {
+  if (value === "compact") return "py-8 @md:py-12";
+  if (value === "spacious") return "py-20 @md:py-28";
+  return fallback;
+}
 
 function resolveScheme(
   schemeId: unknown,
@@ -81,7 +89,24 @@ export function EditorialSpotlightSection({
   };
 
   const scheme = resolveScheme(settings.colorScheme, colorSchemes);
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
+  const textOverride =
+    typeof settings.textColor === "string" && settings.textColor.trim()
+      ? settings.textColor.trim()
+      : "";
+  const effectiveBg = bgOverride || scheme.background;
+  const effectiveText = textOverride || scheme.text;
   const imageRight = settings.imagePosition === "right";
+  const imageAspectClass =
+    settings.imageAspect === "square"
+      ? "aspect-square"
+      : settings.imageAspect === "4/3"
+        ? "aspect-[4/3]"
+        : "aspect-[4/5]";
+  const showCta = settings.showCta !== false;
   const imageUrl =
     typeof settings.imageUrl === "string" ? settings.imageUrl.trim() : "";
 
@@ -116,8 +141,8 @@ export function EditorialSpotlightSection({
     <section
       className="w-full border-b"
       style={{
-        backgroundColor: scheme.background,
-        color: scheme.text,
+        backgroundColor: effectiveBg,
+        color: effectiveText,
         borderColor: scheme.isDark
           ? "rgba(255,255,255,0.14)"
           : "var(--brand-border, #E5E7EB)",
@@ -135,7 +160,7 @@ export function EditorialSpotlightSection({
           alt={heading || "Editorial feature"}
           loading="lazy"
           decoding="async"
-          className={`aspect-[4/5] w-full overflow-hidden relative group ${
+          className={`${imageAspectClass} w-full overflow-hidden relative group ${
             imageRight ? "@md:order-2" : "@md:order-1"
           }`}
           imgClassName="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
@@ -144,7 +169,7 @@ export function EditorialSpotlightSection({
 
         {/* Copy Half */}
         <div
-          className={`px-6 py-10 @md:px-12 @lg:px-16 @md:py-16 space-y-5 @md:space-y-7 min-w-0 ${
+          className={`px-6 ${readEditorialPaddingY(settings.paddingY, "py-10 @md:py-16")} @md:px-12 @lg:px-16 space-y-5 @md:space-y-7 min-w-0 ${
             imageRight ? "@md:order-1" : "@md:order-2"
           }`}
         >
@@ -156,7 +181,7 @@ export function EditorialSpotlightSection({
               label="Eyebrow"
               defaultText={eyebrow}
               className="text-[10px] font-semibold uppercase tracking-[0.2em] opacity-65 block"
-              style={{ color: scheme.text, fontWeight: "600" }}
+              style={{ color: effectiveText, fontWeight: "600" }}
               defaults={{ fontWeight: "600" }}
               resizable={true}
               minWidth={100}
@@ -172,7 +197,7 @@ export function EditorialSpotlightSection({
             defaultText={heading}
             className="uppercase italic font-medium leading-[0.94] tracking-tight whitespace-pre-line break-words text-3xl @sm:text-5xl @lg:text-6xl block"
             style={{
-              color: scheme.text,
+              color: effectiveText,
               fontFamily: "var(--font-heading, inherit)",
               fontStyle: "italic",
               fontWeight: "500",
@@ -191,14 +216,14 @@ export function EditorialSpotlightSection({
               label="Description"
               defaultText={body}
               className="text-sm leading-relaxed max-w-md opacity-75 break-words block"
-              style={{ color: scheme.text }}
+              style={{ color: effectiveText }}
               resizable={true}
               minWidth={160}
               maxWidth={560}
             />
           ) : null}
 
-          {ctaLabel ? (
+          {showCta && ctaLabel ? (
             <div className="pt-2">
               <span className="inline-flex items-center gap-3 group">
                 <OS2CanvasIcon
@@ -207,7 +232,7 @@ export function EditorialSpotlightSection({
                   label="Action Marker"
                   defaultIcon="square"
                   defaultSize={8}
-                  defaultColor={scheme.text}
+                  defaultColor={effectiveText}
                   minWidth={4}
                   maxWidth={64}
                   resizable={true}
@@ -222,7 +247,7 @@ export function EditorialSpotlightSection({
                   defaultHref={ctaHref}
                   storeSlug={storeSlug}
                   className="inline-flex items-center min-h-[40px] text-xs font-semibold uppercase tracking-[0.18em] border-b border-transparent hover:border-current transition-colors duration-200"
-                  style={{ color: scheme.text, fontWeight: "600" }}
+                  style={{ color: effectiveText, fontWeight: "600" }}
                   resizable={true}
                   minWidth={100}
                   maxWidth={360}
@@ -248,9 +273,23 @@ export function BrandManifestoSection({
   settings,
   canvas,
   storeData,
+  colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const scheme =
+    typeof settings.colorScheme === "string" && settings.colorScheme !== "scheme-1"
+      ? resolveScheme(settings.colorScheme, colorSchemes)
+      : undefined;
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const effectiveText = scheme?.text ?? "var(--brand-text, #171717)";
+  const mutedText = scheme?.isDark
+    ? "rgba(255,255,255,0.52)"
+    : "var(--brand-text-muted, #787574)";
+
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -299,11 +338,18 @@ export function BrandManifestoSection({
 
   const labelId = `${sectionId}-label`;
   const statementId = `${sectionId}-statement`;
+  const hasSingleOverride = Boolean(
+    typeof canvas?.content?.[statementId] === "string" &&
+      canvas.content[statementId].trim().length > 0,
+  );
 
   return (
     <section
-      className="w-full py-14 @md:py-20 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readEditorialPaddingY(settings.paddingY)} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]`}
+      style={{
+        ...(bgOverride ? { backgroundColor: bgOverride } : {}),
+        color: effectiveText,
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10 flex flex-col @md:flex-row gap-6 @md:gap-16 @lg:gap-24"
@@ -317,7 +363,7 @@ export function BrandManifestoSection({
             label="Side Label"
             defaultText={label}
             className="text-xs font-semibold uppercase tracking-[0.18em] block"
-            style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
+            style={{ color: effectiveText, fontWeight: "600" }}
             defaults={{ fontWeight: "600" }}
             resizable={true}
             minWidth={80}
@@ -332,9 +378,35 @@ export function BrandManifestoSection({
             as="h2"
             label="Manifesto Statement"
             defaultText={combinedStatement}
+            renderLiveContent={
+              hasSingleOverride
+                ? undefined
+                : () => (
+                    <>
+                      {prefixText ? (
+                        <span style={{ color: mutedText }}>{prefixText} </span>
+                      ) : null}
+                      {highlight1 ? (
+                        <span style={{ color: effectiveText }}>{highlight1}</span>
+                      ) : null}
+                      {middleText ? (
+                        <span style={{ color: mutedText }}>{middleText} </span>
+                      ) : null}
+                      {highlight2 ? (
+                        <span style={{ color: effectiveText }}>{highlight2}</span>
+                      ) : null}
+                      {suffixText ? (
+                        <span style={{ color: mutedText }}>{suffixText} </span>
+                      ) : null}
+                      {highlight3 ? (
+                        <span style={{ color: effectiveText }}>{highlight3}.</span>
+                      ) : null}
+                    </>
+                  )
+            }
             className="text-xl @sm:text-2xl @md:text-4xl @lg:text-5xl font-medium leading-[1.22] uppercase tracking-tight break-words block"
             style={{
-              color: "var(--brand-text, #171717)",
+              color: effectiveText,
               fontFamily: "var(--font-heading, inherit)",
               fontWeight: "500",
             }}
@@ -376,6 +448,25 @@ export function DualLookbookSection({
   };
 
   const scheme = resolveScheme(settings.colorScheme ?? "scheme-2", colorSchemes);
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
+  const textOverride =
+    typeof settings.textColor === "string" && settings.textColor.trim()
+      ? settings.textColor.trim()
+      : "";
+  const effectiveBg = bgOverride || scheme.background;
+  const effectiveText = textOverride || scheme.text;
+  const showSlashAccent = settings.showSlashAccent !== false;
+  const showEditionTag = settings.showEditionTag !== false;
+  const showCta = settings.showCta !== false;
+  const galleryHeightClass =
+    settings.imageHeight === "compact"
+      ? "h-[200px] @sm:h-[270px] @md:h-[330px]"
+      : settings.imageHeight === "tall"
+        ? "h-[300px] @sm:h-[420px] @md:h-[520px]"
+        : "h-[240px] @sm:h-[340px] @md:h-[420px]";
   const eyebrow = resolveDynamicString(
     typeof settings.eyebrow === "string" ? settings.eyebrow : "",
     ctx,
@@ -410,10 +501,10 @@ export function DualLookbookSection({
 
   return (
     <section
-      className="w-full py-14 @md:py-20 border-b"
+      className={`w-full ${readEditorialPaddingY(settings.paddingY)} border-b`}
       style={{
-        backgroundColor: scheme.background,
-        color: scheme.text,
+        backgroundColor: effectiveBg,
+        color: effectiveText,
         borderColor: scheme.isDark
           ? "rgba(255,255,255,0.14)"
           : "var(--brand-border, #E5E7EB)",
@@ -432,7 +523,7 @@ export function DualLookbookSection({
               label="Top Label"
               defaultText={eyebrow}
               className="text-xs font-semibold uppercase tracking-[0.18em] block"
-              style={{ color: scheme.text, fontWeight: "600" }}
+              style={{ color: effectiveText, fontWeight: "600" }}
               defaults={{ fontWeight: "600" }}
               resizable={true}
               minWidth={120}
@@ -444,25 +535,27 @@ export function DualLookbookSection({
         <div className="grid grid-cols-1 @lg:grid-cols-2 gap-10 @lg:gap-20 items-start">
           <div className="space-y-6 max-w-md min-w-0">
             <div className="flex items-start flex-wrap gap-1">
-              <OS2CanvasText
-                id={slashId}
-                canvas={canvas}
-                as="span"
-                label="Slash Accent"
-                defaultText="/"
-                display="inline-block"
-                className="text-2xl @md:text-4xl font-light opacity-50 leading-[1.05]"
-                style={{
-                  color: scheme.text,
-                  fontFamily: "var(--font-heading, inherit)",
-                  fontWeight: "300",
-                }}
-                defaults={{ fontWeight: "300" }}
-                resizable={true}
-                movable={true}
-                minWidth={16}
-                maxWidth={120}
-              />
+              {showSlashAccent ? (
+                <OS2CanvasText
+                  id={slashId}
+                  canvas={canvas}
+                  as="span"
+                  label="Slash Accent"
+                  defaultText="/"
+                  display="inline-block"
+                  className="text-2xl @md:text-4xl font-light opacity-50 leading-[1.05]"
+                  style={{
+                    color: effectiveText,
+                    fontFamily: "var(--font-heading, inherit)",
+                    fontWeight: "300",
+                  }}
+                  defaults={{ fontWeight: "300" }}
+                  resizable={true}
+                  movable={true}
+                  minWidth={16}
+                  maxWidth={120}
+                />
+              ) : null}
               <OS2CanvasText
                 id={headingId}
                 canvas={canvas}
@@ -472,7 +565,7 @@ export function DualLookbookSection({
                 display="inline-block"
                 className="text-2xl @md:text-4xl font-medium uppercase leading-[1.05] tracking-tight break-words"
                 style={{
-                  color: scheme.text,
+                  color: effectiveText,
                   fontFamily: "var(--font-heading, inherit)",
                   fontWeight: "500",
                 }}
@@ -481,7 +574,7 @@ export function DualLookbookSection({
                 minWidth={120}
                 maxWidth={460}
               />
-              {editionTag ? (
+              {showEditionTag && editionTag ? (
                 <OS2CanvasText
                   id={editionId}
                   canvas={canvas}
@@ -490,7 +583,7 @@ export function DualLookbookSection({
                   defaultText={editionTag}
                   display="inline-block"
                   className="text-[11px] font-normal opacity-60 leading-none ml-1.5 mt-1 tracking-normal whitespace-nowrap"
-                  style={{ color: scheme.text }}
+                  style={{ color: effectiveText }}
                   resizable={true}
                   movable={true}
                   minWidth={28}
@@ -507,14 +600,14 @@ export function DualLookbookSection({
                 label="Description"
                 defaultText={body}
                 className="text-sm leading-relaxed opacity-75 break-words block"
-                style={{ color: scheme.text }}
+                style={{ color: effectiveText }}
                 resizable={true}
                 minWidth={160}
                 maxWidth={500}
               />
             ) : null}
 
-            {ctaLabel ? (
+            {showCta && ctaLabel ? (
               <div className="pt-2">
                 <OS2CanvasButton
                   id={ctaId}
@@ -525,8 +618,8 @@ export function DualLookbookSection({
                   storeSlug={storeSlug}
                   className="inline-flex items-center justify-center min-h-[44px] px-8 border border-current text-[10px] font-semibold uppercase tracking-[0.18em] hover:opacity-75 active:scale-[0.96] transition-[opacity,transform] duration-200"
                   style={{
-                    color: scheme.text,
-                    borderColor: scheme.text,
+                    color: effectiveText,
+                    borderColor: effectiveText,
                     borderWidth: "1px",
                     borderStyle: "solid",
                     fontWeight: "600",
@@ -539,7 +632,7 @@ export function DualLookbookSection({
             ) : null}
           </div>
 
-          <div className="flex gap-3 @sm:gap-4 h-[240px] @sm:h-[340px] @md:h-[420px]">
+          <div className={`flex gap-3 @sm:gap-4 ${galleryHeightClass}`}>
             <OS2EditableImage
               scope={scope}
               sectionId={sectionId}
@@ -591,9 +684,20 @@ export function SocialStripSection({
   canvas,
   storeData,
   storeSlug,
+  colorSchemes,
   routeEntity,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const scheme =
+    typeof settings.colorScheme === "string" && settings.colorScheme !== "scheme-1"
+      ? resolveScheme(settings.colorScheme, colorSchemes)
+      : undefined;
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const effectiveText = scheme?.text ?? "var(--brand-text, #171717)";
+  const showProfileLink = settings.showProfileLink !== false;
   const ctx = {
     storeName: storeData.store_name,
     storeDescription: storeData.description,
@@ -622,11 +726,19 @@ export function SocialStripSection({
   const iconId = `${sectionId}-icon`;
   const handleId = `${sectionId}-handle`;
   const linkId = `${sectionId}-link`;
+  const resolvedHoverIcon =
+    canvas?.iconProps?.[iconId]?.name ||
+    (typeof settings.hoverIcon === "string" && settings.hoverIcon.trim()
+      ? settings.hoverIcon.trim()
+      : "instagram");
 
   return (
     <section
-      className="w-full pt-12 @md:pt-16 pb-4 bg-[var(--brand-surface,#FFFFFF)] overflow-hidden"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readEditorialPaddingY(settings.paddingY, "pt-12 @md:pt-16 pb-4")} bg-[var(--brand-surface,#FFFFFF)] overflow-hidden`}
+      style={{
+        ...(bgOverride ? { backgroundColor: bgOverride } : {}),
+        color: effectiveText,
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10 flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-3 mb-8"
@@ -637,9 +749,9 @@ export function SocialStripSection({
             id={iconId}
             canvas={canvas}
             label="Social Icon"
-            defaultIcon="instagram"
+            defaultIcon={resolvedHoverIcon}
             defaultSize={16}
-            defaultColor="var(--brand-text, #171717)"
+            defaultColor={effectiveText}
             minWidth={8}
             maxWidth={64}
             resizable={true}
@@ -655,23 +767,25 @@ export function SocialStripSection({
             resizable={false}
             movable={false}
             className="text-xs font-semibold uppercase tracking-[0.16em] whitespace-nowrap"
-            style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
+            style={{ color: effectiveText, fontWeight: "600" }}
             defaults={{ fontWeight: "600" }}
           />
         </div>
 
-        <OS2CanvasButton
-          id={linkId}
-          canvas={canvas}
-          label="Profile Link"
-          defaultText={linkLabel}
-          defaultHref={profileHref}
-          storeSlug={storeSlug}
-          className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)] border-b border-transparent hover:border-current pb-0.5 transition-colors duration-200 inline-flex items-center"
-          style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
-          resizable={false}
-          movable={false}
-        />
+        {showProfileLink ? (
+          <OS2CanvasButton
+            id={linkId}
+            canvas={canvas}
+            label="Profile Link"
+            defaultText={linkLabel}
+            defaultHref={profileHref}
+            storeSlug={storeSlug}
+            className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)] border-b border-transparent hover:border-current pb-0.5 transition-colors duration-200 inline-flex items-center"
+            style={{ color: scheme?.isDark ? "rgba(255,255,255,0.75)" : "var(--brand-text-muted, #787574)", fontWeight: "600" }}
+            resizable={false}
+            movable={false}
+          />
+        ) : null}
       </div>
 
       {activeIds.length > 0 ? (
@@ -730,7 +844,11 @@ export function SocialStripSection({
                   />
                 ) : null}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors duration-300 flex items-center justify-center">
-                  <InstagramIcon className="w-7 h-7 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <RegistryIcon
+                    name={resolvedHoverIcon}
+                    fallback="instagram"
+                    className="w-7 h-7 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  />
                 </div>
               </a>
             );
@@ -748,48 +866,389 @@ export function SocialStripSection({
   );
 }
 
-export function FooterColumnsSection({
+export function RichTextSection({
   sectionId,
   settings,
   canvas,
   storeData,
   storeSlug,
+  colorSchemes,
+  routeEntity,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const scheme =
+    typeof settings.colorScheme === "string" && settings.colorScheme !== "scheme-1"
+      ? resolveScheme(settings.colorScheme, colorSchemes)
+      : undefined;
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const effectiveText = scheme?.text ?? "var(--brand-text, #171717)";
+  const alignment =
+    settings.alignment === "left"
+      ? "left"
+      : settings.alignment === "right"
+        ? "right"
+        : "center";
+  const alignClass =
+    alignment === "left"
+      ? "items-start text-left"
+      : alignment === "right"
+        ? "items-end text-right"
+        : "items-center text-center";
+  const ctx = {
+    storeName: storeData.store_name,
+    storeDescription: storeData.description,
+    product: routeEntity.kind === "product" ? routeEntity.product : null,
+    categoryName:
+      routeEntity.kind === "category" ? routeEntity.category.name : null,
+  };
+
+  const eyebrow = resolveDynamicString(
+    typeof settings.eyebrow === "string" ? settings.eyebrow : "",
+    ctx,
+  );
+  const heading = resolveDynamicString(
+    typeof settings.heading === "string" ? settings.heading : "",
+    ctx,
+  );
+  const body = resolveDynamicString(
+    typeof settings.body === "string" ? settings.body : "",
+    ctx,
+  );
+  const ctaLabel = resolveDynamicString(
+    typeof settings.ctaLabel === "string" ? settings.ctaLabel : "",
+    ctx,
+  );
+  const ctaHref =
+    typeof settings.ctaHref === "string" && settings.ctaHref
+      ? settings.ctaHref
+      : "/categories";
+
+  const eyebrowId = `${sectionId}-eyebrow`;
+  const headingId = `${sectionId}-heading`;
+  const bodyId = `${sectionId}-body`;
+  const ctaId = `${sectionId}-cta`;
+
+  return (
+    <section
+      className={`w-full px-5 @md:px-10 ${readEditorialPaddingY(settings.paddingY)} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]`}
+      style={{
+        ...(bgOverride ? { backgroundColor: bgOverride } : {}),
+        color: effectiveText,
+      }}
+    >
+      <div className={`mx-auto max-w-3xl flex flex-col gap-4 ${alignClass}`}>
+        {eyebrow ? (
+          <OS2CanvasText
+            id={eyebrowId}
+            canvas={canvas}
+            as="p"
+            label="Eyebrow"
+            defaultText={eyebrow}
+            className="text-[10px] font-semibold uppercase tracking-[0.2em] opacity-65 block"
+            style={{ color: effectiveText, fontWeight: "600" }}
+            defaults={{ fontWeight: "600" }}
+            resizable={false}
+            movable={false}
+          />
+        ) : null}
+        {heading ? (
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Heading"
+            defaultText={heading}
+            className="text-2xl @md:text-4xl font-medium uppercase tracking-tight block w-full"
+            style={{
+              color: effectiveText,
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "500",
+              textAlign: alignment,
+            }}
+            defaults={{ fontWeight: "500" }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
+          />
+        ) : null}
+        {body ? (
+          <OS2CanvasText
+            id={bodyId}
+            canvas={canvas}
+            as="p"
+            label="Body Copy"
+            defaultText={body}
+            className="text-sm leading-relaxed opacity-75 whitespace-pre-line block w-full"
+            style={{ color: effectiveText, textAlign: alignment }}
+            resizable={true}
+            minWidth={160}
+            maxWidth={720}
+          />
+        ) : null}
+        {ctaLabel ? (
+          <div className="pt-2">
+            <OS2CanvasButton
+              id={ctaId}
+              canvas={canvas}
+              label="Action Button"
+              defaultText={ctaLabel}
+              defaultHref={ctaHref}
+              storeSlug={storeSlug}
+              className="inline-flex items-center justify-center min-h-[44px] px-8 border border-current text-[10px] font-semibold uppercase tracking-[0.18em] hover:opacity-75 transition-opacity"
+              style={{
+                color: effectiveText,
+                borderColor: effectiveText,
+                borderWidth: "1px",
+                borderStyle: "solid",
+                fontWeight: "600",
+              }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={340}
+            />
+          </div>
+        ) : null}
+      </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[eyebrowId, headingId, bodyId, ctaId]}
+        />
+      )}
+    </section>
+  );
+}
+
+export function FaqAccordionSection({
+  sectionId,
+  settings,
+  blocks,
+  blockOrder,
+  canvas,
+  colorSchemes,
+}: OS2SectionRenderProps) {
+  const { isDesignMode } = useOS2Editor();
+  const scheme =
+    typeof settings.colorScheme === "string" && settings.colorScheme !== "scheme-1"
+      ? resolveScheme(settings.colorScheme, colorSchemes)
+      : undefined;
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const effectiveText = scheme?.text ?? "var(--brand-text, #171717)";
+  const defaultOpenFirst = settings.defaultOpenFirst !== false;
+  const [openId, setOpenId] = useState<string | null>(
+    defaultOpenFirst ? (blockOrder[0] ?? null) : null,
+  );
+  const heading =
+    typeof settings.heading === "string" ? settings.heading : "FAQ";
+  const subtitle =
+    typeof settings.subtitle === "string" ? settings.subtitle : "";
+
+  const headingId = `${sectionId}-heading`;
+  const subtitleId = `${sectionId}-subtitle`;
+  const mobileIds = [headingId, subtitleId];
+  for (const blockId of blockOrder) {
+    const block = blocks[blockId];
+    if (!block || block.disabled || block.type !== "question") continue;
+    mobileIds.push(`${sectionId}-${blockId}-question`, `${sectionId}-${blockId}-answer`);
+  }
+
+  return (
+    <section
+      className={`w-full px-5 @md:px-10 ${readEditorialPaddingY(settings.paddingY)} bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]`}
+      style={{
+        ...(bgOverride ? { backgroundColor: bgOverride } : {}),
+        color: effectiveText,
+      }}
+    >
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div className="space-y-1.5">
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Heading"
+            defaultText={heading}
+            className="text-2xl @md:text-3xl font-medium uppercase tracking-tight block"
+            style={{
+              color: effectiveText,
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "500",
+            }}
+            defaults={{ fontWeight: "500" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={640}
+          />
+          {subtitle ? (
+            <OS2CanvasText
+              id={subtitleId}
+              canvas={canvas}
+              as="p"
+              label="Subtitle"
+              defaultText={subtitle}
+              className="text-xs opacity-65 block"
+              style={{ color: effectiveText }}
+              resizable={false}
+              movable={false}
+            />
+          ) : null}
+        </div>
+
+        <div className="divide-y divide-[var(--brand-border,#E5E7EB)] border-y border-[var(--brand-border,#E5E7EB)]">
+          {blockOrder.map((blockId) => {
+            const block = blocks[blockId];
+            if (!block || block.disabled || block.type !== "question") return null;
+            const isOpen = openId === blockId;
+            const q =
+              typeof block.settings.question === "string"
+                ? block.settings.question
+                : "Question";
+            const a =
+              typeof block.settings.answer === "string"
+                ? block.settings.answer
+                : "";
+
+            return (
+              <div key={blockId} className="py-1">
+                <div className="w-full min-h-[44px] py-3.5 flex items-center justify-between gap-4">
+                  <OS2CanvasText
+                    id={`${sectionId}-${blockId}-question`}
+                    canvas={canvas}
+                    as="span"
+                    label="Question"
+                    defaultText={q}
+                    display="inline-block"
+                    resizable={false}
+                    movable={false}
+                    className="text-xs font-semibold uppercase tracking-[0.14em]"
+                    style={{ color: effectiveText, fontWeight: "600" }}
+                    defaults={{ fontWeight: "600" }}
+                  />
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? `Collapse ${q}` : `Expand ${q}`}
+                    onClick={() => setOpenId(isOpen ? null : blockId)}
+                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronDownIcon
+                      className={`w-4 h-4 opacity-60 transition-transform duration-150 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
+                {isOpen && a ? (
+                  <div className="pb-4">
+                    <OS2CanvasText
+                      id={`${sectionId}-${blockId}-answer`}
+                      canvas={canvas}
+                      as="p"
+                      label="Answer"
+                      defaultText={a}
+                      className="text-xs leading-relaxed opacity-75 block"
+                      style={{ color: effectiveText }}
+                      resizable={false}
+                      movable={false}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={mobileIds}
+        />
+      )}
+    </section>
+  );
+}
+
+export function FooterColumnsSection({
+  sectionId,
+  scope,
+  settings,
+  canvas,
+  storeData,
+  storeSlug,
   navigation,
+  colorSchemes,
 }: OS2SectionRenderProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
 
-  const showNewsletter = settings.showNewsletter !== false;
-  const newsletterHeading =
-    typeof settings.newsletterHeading === "string" && settings.newsletterHeading
-      ? settings.newsletterHeading
-      : "Join the Journey";
-  const newsletterBody =
-    typeof settings.newsletterBody === "string"
-      ? settings.newsletterBody
-      : "";
-  const newsletterButtonLabel =
-    typeof settings.newsletterButtonLabel === "string" &&
-    settings.newsletterButtonLabel
-      ? settings.newsletterButtonLabel
-      : "Subscribe";
+  const scheme =
+    typeof settings.colorScheme === "string" && settings.colorScheme !== "scheme-1"
+      ? resolveScheme(settings.colorScheme, colorSchemes)
+      : undefined;
+  const bgOverride =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const textOverride =
+    typeof settings.textColor === "string" && settings.textColor.trim()
+      ? settings.textColor.trim()
+      : scheme?.text;
+  const borderOverride =
+    typeof settings.borderColor === "string" && settings.borderColor.trim()
+      ? settings.borderColor.trim()
+      : undefined;
+  const effectiveText = textOverride ?? "var(--brand-text, #171717)";
 
   const storeName =
     typeof storeData.store_name === "string" && storeData.store_name.trim()
       ? storeData.store_name.trim()
       : "Store";
+  const showLogo = settings.showLogo === true;
+  const customLogo =
+    typeof settings.logoUrl === "string" ? settings.logoUrl.trim() : "";
+  const storeLogo =
+    typeof storeData.logo === "string" ? storeData.logo.trim() : "";
+  const effectiveLogo = customLogo || storeLogo;
+
   const tagline =
     typeof settings.tagline === "string" && settings.tagline.trim()
       ? settings.tagline.trim()
       : typeof storeData.description === "string" && storeData.description.trim()
         ? storeData.description.trim()
         : "Curated essentials built for timeless utility and calm confidence.";
+  const navHeading =
+    typeof settings.navHeading === "string" && settings.navHeading.trim()
+      ? settings.navHeading.trim()
+      : "Explore";
   const showContact = settings.showContact !== false;
+  const contactHeading =
+    typeof settings.contactHeading === "string" &&
+    settings.contactHeading.trim()
+      ? settings.contactHeading.trim()
+      : "Concierge";
+  const showAddress = settings.showAddress !== false;
   const contactEmail =
     typeof storeData.contactEmail === "string" ? storeData.contactEmail : "";
   const phone = typeof storeData.phone === "string" ? storeData.phone : "";
+  const address =
+    showAddress && typeof storeData.address === "string"
+      ? storeData.address
+      : "";
+  const copyrightDefault =
+    typeof settings.copyrightText === "string" && settings.copyrightText.trim()
+      ? settings.copyrightText.trim()
+      : `© ${new Date().getFullYear()} ${storeName}. All rights reserved.`;
+  const showCurrency = settings.showCurrency !== false;
+  const currencyLabel =
+    typeof settings.currencyLabel === "string" && settings.currencyLabel.trim()
+      ? settings.currencyLabel.trim()
+      : "NGN";
 
   const links =
     Array.isArray(navigation) && navigation.length > 0
@@ -800,103 +1259,44 @@ export function FooterColumnsSection({
           { label: "About", href: "/about" },
         ];
 
-  const handleSubscribe = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail("");
-  };
-
-  const nlHeadingId = `${sectionId}-newsletter-heading`;
-  const nlBodyId = `${sectionId}-newsletter-body`;
   const brandId = `${sectionId}-brand`;
   const taglineId = `${sectionId}-tagline`;
+  const navHeadingId = `${sectionId}-nav-heading`;
+  const contactHeadingId = `${sectionId}-contact-heading`;
+  const copyrightId = `${sectionId}-copyright`;
 
   return (
     <footer
       className="w-full bg-[var(--brand-bg,#FAFAFA)] border-t border-[var(--brand-border,#E5E7EB)]"
-      style={{ color: "var(--brand-text, #171717)" }}
+      style={{
+        ...(bgOverride ? { backgroundColor: bgOverride } : {}),
+        color: effectiveText,
+        ...(borderOverride ? { borderColor: borderOverride } : {}),
+      }}
     >
-      {showNewsletter ? (
-        <div className="py-16 @md:py-24 px-5 @md:px-10 border-b border-[var(--brand-border,#E5E7EB)]">
-          <div className="mx-auto max-w-2xl text-center space-y-6 flex flex-col items-center">
-            <OS2CanvasText
-              id={nlHeadingId}
-              canvas={canvas}
-              as="h2"
-              label="Newsletter Heading"
-              defaultText={newsletterHeading}
-              className="text-3xl @md:text-5xl font-medium tracking-tight uppercase block w-full text-center"
-              style={{
-                color: "var(--brand-text, #171717)",
-                fontFamily: "var(--font-heading, inherit)",
-                fontWeight: "500",
-                textAlign: "center",
-              }}
-              defaults={{ fontWeight: "500" }}
-              resizable={true}
-              minWidth={180}
-              maxWidth={680}
-            />
-            {newsletterBody ? (
-              <OS2CanvasText
-                id={nlBodyId}
-                canvas={canvas}
-                as="p"
-                label="Newsletter Description"
-                defaultText={newsletterBody}
-                className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-md mx-auto block text-center"
-                style={{
-                  color: "var(--brand-text-muted, #787574)",
-                  textAlign: "center",
-                }}
-                resizable={true}
-                minWidth={180}
-                maxWidth={560}
-              />
-            ) : null}
-
-            {subscribed ? (
-              <p className="py-4 px-6 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand-text,#171717)] border border-[var(--brand-border-strong,#D1D1D1)] bg-[var(--brand-surface,#FFFFFF)] max-w-md mx-auto">
-                Thank you for subscribing to {storeName}.
-              </p>
-            ) : (
-              <form
-                onSubmit={handleSubscribe}
-                className="flex flex-col @sm:flex-row gap-3 max-w-md mx-auto w-full pt-2"
-              >
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="YOUR EMAIL ADDRESS"
-                  aria-label="Email address"
-                  className="flex-1 min-h-[48px] px-5 bg-[var(--brand-surface,#FFFFFF)] border border-[var(--brand-border-strong,#CCCCCC)] text-[11px] font-semibold tracking-[0.14em] uppercase focus:outline-none focus:border-[var(--brand-text,#171717)] transition-colors placeholder:text-[var(--brand-text-muted,#9CA3AF)]"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[48px] px-8 border border-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:opacity-85 active:scale-[0.96] transition-[opacity,transform] duration-200 whitespace-nowrap cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--brand-text, #171717)",
-                    color: "var(--brand-bg, #FFFFFF)",
-                  }}
-                >
-                  {newsletterButtonLabel}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      ) : null}
-
       {/* Structured Editorial Footer Columns */}
       <div
-        className="mx-auto px-5 @md:px-10 py-12 @md:py-16"
+        className={`mx-auto px-5 @md:px-10 ${readEditorialPaddingY(settings.paddingY, "py-12 @md:py-16")}`}
         style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
       >
-        <div className="grid grid-cols-1 @md:grid-cols-3 gap-10 pb-10 border-b border-[var(--brand-border,#E5E7EB)]">
+        <div
+          className={`grid grid-cols-1 ${showContact && (contactEmail || phone || address) ? "@md:grid-cols-3" : "@md:grid-cols-2"} gap-10 pb-10 border-b border-[var(--brand-border,#E5E7EB)]`}
+          style={borderOverride ? { borderColor: borderOverride } : undefined}
+        >
           <div className="space-y-3 min-w-0">
+            {showLogo && effectiveLogo ? (
+              <OS2EditableImage
+                variant="logo"
+                scope={scope}
+                sectionId={sectionId}
+                settingKey="logoUrl"
+                label="Footer Logo"
+                fallbackUrl={storeLogo}
+                src={effectiveLogo}
+                alt={storeName}
+                imgClassName="h-8 w-auto max-w-[140px] object-contain"
+              />
+            ) : null}
             <OS2CanvasText
               id={brandId}
               canvas={canvas}
@@ -905,7 +1305,7 @@ export function FooterColumnsSection({
               defaultText={storeName}
               className="text-sm font-semibold uppercase tracking-[0.2em] block"
               style={{
-                color: "var(--brand-text, #171717)",
+                color: effectiveText,
                 fontFamily: "var(--font-heading, inherit)",
                 fontWeight: "600",
               }}
@@ -920,18 +1320,33 @@ export function FooterColumnsSection({
               as="p"
               label="Brand Tagline"
               defaultText={tagline}
-              className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-xs break-words block"
-              style={{ color: "var(--brand-text-muted, #787574)" }}
+              className="text-xs opacity-70 leading-relaxed max-w-xs break-words block"
+              style={{ color: effectiveText }}
               resizable={true}
               minWidth={140}
               maxWidth={380}
             />
+            <StorefrontSocialLinks
+              settings={settings}
+              storeData={storeData}
+              isDesignMode={isDesignMode}
+              className="flex flex-wrap items-center gap-1.5 pt-1"
+            />
           </div>
 
           <div className="space-y-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)]">
-              Explore
-            </p>
+            <OS2CanvasText
+              id={navHeadingId}
+              canvas={canvas}
+              as="p"
+              label="Navigation Heading"
+              defaultText={navHeading}
+              className="text-[10px] font-semibold uppercase tracking-[0.18em] opacity-65 block"
+              style={{ color: effectiveText, fontWeight: "600" }}
+              defaults={{ fontWeight: "600" }}
+              resizable={false}
+              movable={false}
+            />
             <ul className="space-y-2">
               {links.map((item, idx) => (
                 <li key={`${item.href}-${idx}`}>
@@ -952,38 +1367,62 @@ export function FooterColumnsSection({
             </ul>
           </div>
 
-          {showContact && (contactEmail || phone) ? (
+          {showContact && (contactEmail || phone || address) ? (
             <div className="space-y-3 min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)]">
-                Concierge
-              </p>
-              <div className="space-y-1.5 text-xs text-[var(--brand-text-muted,#787574)] break-words">
+              <OS2CanvasText
+                id={contactHeadingId}
+                canvas={canvas}
+                as="p"
+                label="Contact Heading"
+                defaultText={contactHeading}
+                className="text-[10px] font-semibold uppercase tracking-[0.18em] opacity-65 block"
+                style={{ color: effectiveText, fontWeight: "600" }}
+                defaults={{ fontWeight: "600" }}
+                resizable={false}
+                movable={false}
+              />
+              <div className="space-y-1.5 text-xs opacity-75 break-words">
                 {contactEmail ? (
                   <a
                     href={`mailto:${contactEmail}`}
-                    className="block hover:text-[var(--brand-text,#171717)] transition-colors"
+                    className="block hover:opacity-100 transition-opacity"
                   >
                     {contactEmail}
                   </a>
                 ) : null}
                 {phone ? <p className="tabular-nums">{phone}</p> : null}
+                {address ? <p className="break-words">{address}</p> : null}
               </div>
             </div>
           ) : null}
         </div>
 
-        <div className="pt-6 flex flex-col @sm:flex-row items-center justify-between gap-3 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
-          <span>
-            &copy; {new Date().getFullYear()} {storeName}. All rights reserved.
-          </span>
-          <span>NGN</span>
+        <div className="pt-6 flex flex-col @sm:flex-row items-center justify-between gap-3 text-[10px] font-medium uppercase tracking-[0.16em] opacity-70">
+          <OS2CanvasText
+            id={copyrightId}
+            canvas={canvas}
+            as="span"
+            label="Copyright Line"
+            defaultText={copyrightDefault}
+            display="inline-block"
+            resizable={false}
+            movable={false}
+            style={{ color: effectiveText }}
+          />
+          {showCurrency ? <span>{currencyLabel}</span> : null}
         </div>
       </div>
 
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[nlHeadingId, nlBodyId, brandId, taglineId]}
+          ids={[
+            brandId,
+            taglineId,
+            navHeadingId,
+            contactHeadingId,
+            copyrightId,
+          ]}
         />
       )}
     </footer>

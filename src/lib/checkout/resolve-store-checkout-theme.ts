@@ -16,11 +16,16 @@ import {
   buildCheckoutThemeTokens,
   type CheckoutThemeTokens,
 } from "@/src/lib/checkout/theme-tokens";
+import {
+  extractStorefrontSurfaceCopy,
+  type StorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
 
 interface GlobalTemplateAppearance {
   primaryColor?: string;
   secondaryColor?: string;
   borderRadius?: string;
+  [key: string]: unknown;
 }
 
 export interface ResolvedStoreCheckoutTheme {
@@ -34,6 +39,7 @@ export interface ResolvedStoreCheckoutTheme {
     borderRadius: string;
   };
   themeTokens: CheckoutThemeTokens;
+  surfaceCopy: StorefrontSurfaceCopy;
 }
 
 /**
@@ -76,6 +82,7 @@ export async function resolveStoreCheckoutTheme(
     accentColor,
     borderRadius,
   });
+  const surfaceCopy = extractStorefrontSurfaceCopy(globalTemplate);
 
   return {
     store: {
@@ -88,5 +95,6 @@ export async function resolveStoreCheckoutTheme(
       borderRadius,
     },
     themeTokens,
+    surfaceCopy,
   };
 }

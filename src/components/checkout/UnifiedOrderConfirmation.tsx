@@ -42,6 +42,11 @@ import {
   type CheckoutOrderStatusSnapshot,
 } from "@/src/actions/checkout.actions";
 
+import {
+  DEFAULT_STOREFRONT_SURFACE_COPY,
+  type StorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
+
 export interface UnifiedOrderConfirmationProps {
   storeSlug: string;
   storeName: string;
@@ -51,6 +56,7 @@ export interface UnifiedOrderConfirmationProps {
   paystackReference: string | null;
   wasCancelled?: boolean;
   initialOrder: CheckoutOrderStatusSnapshot;
+  surfaceCopy?: Partial<StorefrontSurfaceCopy>;
 }
 
 function formatSnapshotMoney(amount: string, currency: string): string {
@@ -100,9 +106,14 @@ export function UnifiedOrderConfirmation({
   paystackReference,
   wasCancelled = false,
   initialOrder,
+  surfaceCopy: surfaceCopyProp,
 }: UnifiedOrderConfirmationProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const storeHomeHref = resolveHref("/");
+  const surfaceCopy = {
+    ...DEFAULT_STOREFRONT_SURFACE_COPY,
+    ...surfaceCopyProp,
+  };
 
   const storefrontCheckout = useOptionalStorefrontCheckout();
 
@@ -466,6 +477,11 @@ export function UnifiedOrderConfirmation({
                   </div>
                 ) : confirmationState === "confirmed" ? (
                   <div className="space-y-2.5">
+                    {surfaceCopy.orderThankYouNote ? (
+                      <div className="rounded-xl border border-[#EBEBEB] bg-[#F9FAFB] px-4 py-3 text-[12.5px] leading-relaxed text-[#52525B]">
+                        {surfaceCopy.orderThankYouNote}
+                      </div>
+                    ) : null}
                     {whatsappHref && (
                       <a
                         href={whatsappHref}
@@ -482,7 +498,10 @@ export function UnifiedOrderConfirmation({
                         className="w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--co-brand)] text-[var(--co-brand-fg)] border border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] text-[13px] font-semibold active:scale-[0.96] motion-reduce:active:scale-100 touch-manipulation transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)]"
                       >
                         <MessageCircleIcon className="w-4 h-4 shrink-0" />
-                        <span>Message Store on WhatsApp</span>
+                        <span>
+                          {surfaceCopy.orderSupportLabel ||
+                            "Message Store on WhatsApp"}
+                        </span>
                       </a>
                     )}
 

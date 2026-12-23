@@ -10,11 +10,13 @@ import {
   ChevronRightIcon,
   CopyIcon,
   MailIcon,
+  MessageCircleIcon,
   MinusIcon,
   PlusIcon,
   SearchIcon,
   XIcon,
 } from "@/src/components/icons";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import {
@@ -43,8 +45,48 @@ import {
   useOS2ImageEditTrigger,
 } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import {
+  extractOverlayProps,
+  renderOverlay,
+} from "@/src/storefront-core/overlay-presets";
+import { useResolvedContent } from "@/src/storefront-core/use-scaled-text-style";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
-import { GentsProductCard } from "./product-card";
+import {
+  GentsProductCard,
+  type GentsProductCardOptions,
+} from "./product-card";
+
+function readGentsCorePaddingY(value: unknown, fallback = "py-12 @md:py-16"): string {
+  if (value === "compact") return "py-7 @md:py-10";
+  if (value === "spacious") return "py-16 @md:py-24";
+  return fallback;
+}
+
+function readGentsCoreCardOptions(
+  settings: Record<string, unknown>,
+): GentsProductCardOptions {
+  return {
+    showQuickAdd: settings.showQuickAdd !== false,
+    showBadges: settings.showBadges !== false,
+    quickAddLabel:
+      typeof settings.quickAddLabel === "string"
+        ? settings.quickAddLabel
+        : "Quick Add",
+    selectOptionsLabel:
+      typeof settings.selectOptionsLabel === "string"
+        ? settings.selectOptionsLabel
+        : "Select Options",
+    soldOutLabel:
+      typeof settings.soldOutLabel === "string"
+        ? settings.soldOutLabel
+        : "Sold Out",
+    imageAspect:
+      settings.cardImageAspect === "square" ||
+      settings.cardImageAspect === "portrait"
+        ? settings.cardImageAspect
+        : "editorial",
+  };
+}
 
 const SAMPLE_DETAIL_PRODUCT: Product = {
   id: "sample-gents-product",
@@ -98,6 +140,8 @@ export function MainAboutSection({
   sectionId,
   scope,
   settings,
+  blocks,
+  blockOrder,
   canvas,
   storeData,
   storeSlug,
@@ -127,27 +171,71 @@ export function MainAboutSection({
       ctx,
     );
 
+  const showHero = settings.showHero !== false;
+  const showManifesto = settings.showManifesto !== false;
+  const showPhilosophy = settings.showPhilosophy !== false;
+  const showPillars = settings.showPillars !== false;
+  const showConcierge = settings.showConcierge !== false;
+
   const heroImage =
     typeof settings.heroImage === "string"
       ? settings.heroImage.trim()
       : "/templates/gents/hero.jpg";
+  const heroImageOpacity =
+    typeof settings.heroImageOpacity === "number" &&
+    Number.isFinite(settings.heroImageOpacity)
+      ? Math.min(1, Math.max(0.1, settings.heroImageOpacity / 100))
+      : 0.4;
+  const heroOverlay = extractOverlayProps(settings, {
+    defaultStyle: "solid",
+    defaultOpacity: 35,
+    defaultColor: "#000000",
+  });
   const philosophyImage =
     typeof settings.philosophyImage === "string"
       ? settings.philosophyImage.trim()
       : "/templates/gents/about-curation.jpg";
+  const philosophyCtaLabel = str("philosophyCtaLabel", "Explore The Collection");
+  const philosophyCtaHref =
+    typeof settings.philosophyCtaHref === "string" &&
+    settings.philosophyCtaHref.trim()
+      ? settings.philosophyCtaHref.trim()
+      : "/categories";
   const journalHref =
     typeof settings.journalHref === "string" && settings.journalHref.trim()
       ? settings.journalHref.trim()
       : "/categories";
+  const journalCtaLabel = str("journalCtaLabel", "Browse Collection");
   const contactEmail =
     typeof storeData.contactEmail === "string" ? storeData.contactEmail.trim() : "";
+  const ctaButtonHref =
+    typeof settings.ctaButtonHref === "string" && settings.ctaButtonHref.trim()
+      ? settings.ctaButtonHref.trim()
+      : contactEmail
+        ? `mailto:${contactEmail}`
+        : "/categories";
+  const conciergeBgColor =
+    typeof settings.conciergeBgColor === "string" &&
+    settings.conciergeBgColor.trim()
+      ? settings.conciergeBgColor.trim()
+      : "#171717";
+  const bandPaddingY = readGentsCorePaddingY(
+    settings.paddingY,
+    "py-16 @md:py-24",
+  );
+
+  const manifestoPrefix = str("manifestoPrefix");
+  const manifestoHighlight1 = str("manifestoHighlight1");
+  const manifestoMiddle = str("manifestoMiddle");
+  const manifestoHighlight2 = str("manifestoHighlight2");
+  const manifestoSuffix = str("manifestoSuffix");
 
   const manifestoStatement = [
-    str("manifestoPrefix"),
-    str("manifestoHighlight1"),
-    str("manifestoMiddle"),
-    str("manifestoHighlight2"),
-    str("manifestoSuffix"),
+    manifestoPrefix,
+    manifestoHighlight1,
+    manifestoMiddle,
+    manifestoHighlight2,
+    manifestoSuffix,
   ]
     .filter(Boolean)
     .join(" ")
@@ -184,443 +272,567 @@ export function MainAboutSection({
     journalCta: `${sectionId}-journal-cta`,
   };
 
+  const hasManifestoOverride = Boolean(
+    typeof canvas?.content?.[ids.manifestoBody] === "string" &&
+      canvas.content[ids.manifestoBody].trim().length > 0,
+  );
+
+  const composablePillarIds = blockOrder.filter(
+    (id) => blocks[id] && !blocks[id].disabled && blocks[id].type === "pillar",
+  );
+  const useComposablePillars = composablePillarIds.length > 0;
+  const mobileIds = [
+    ...Object.values(ids),
+    ...composablePillarIds.flatMap((bid) => [
+      `${sectionId}-${bid}-icon`,
+      `${sectionId}-${bid}-title`,
+      `${sectionId}-${bid}-body`,
+    ]),
+  ];
+
   return (
     <div
       className="w-full bg-[var(--brand-bg,#FAFAFA)]"
       style={{ color: "var(--brand-text, #171717)" }}
     >
       {/* 1. Dramatic Hero */}
-      <section
-        data-os2-image-trigger={isDesignMode ? "true" : undefined}
-        onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
-        className={`group/os2img relative w-full min-h-[420px] @md:min-h-[560px] bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] overflow-hidden flex items-center py-16 ${
-          isDesignMode ? "cursor-pointer" : ""
-        } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
-      >
-        {isDesignMode && (
-          <OS2ImageEditBadge
-            position="top-right"
-            hasImage={Boolean(heroImage)}
-            label={heroImage ? "Edit image" : "Add hero image"}
-            isActive={isActiveImageTarget}
-            invScale={invScale}
-            onClick={(e) => openImageEditor(e, false)}
-          />
-        )}
-        {heroImage ? (
-          <img
-            src={heroImage}
-            alt={storeData.store_name || "About hero"}
-            decoding="async"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
-          />
-        ) : null}
-        <div className="absolute inset-0 bg-black/35 pointer-events-none" />
-        <div
-          className="relative z-10 mx-auto w-full px-5 @md:px-10 space-y-8"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+      {showHero ? (
+        <section
+          data-os2-image-trigger={isDesignMode ? "true" : undefined}
+          onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+          className={`group/os2img relative w-full min-h-[420px] @md:min-h-[560px] bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] overflow-hidden flex items-center py-16 ${
+            isDesignMode ? "cursor-pointer" : ""
+          } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
         >
-          <OS2CanvasText
-            id={ids.heroTitle}
-            canvas={canvas}
-            as="h1"
-            label="Hero Title"
-            defaultText={str("heroTitle", "/More Than\nA Store.\nA Standard.")}
-            className="text-white uppercase font-semibold tracking-tight leading-[0.92] whitespace-pre-line break-words max-w-[16ch] block"
-            style={{
-              color: "#FFFFFF",
-              fontFamily: "var(--font-heading, inherit)",
-              fontSize: "clamp(2.5rem, 8vw, 6.25rem)",
-              fontWeight: "600",
-            }}
-            defaults={{ fontWeight: "600" }}
-            resizable={true}
-            minWidth={200}
-            maxWidth={960}
-          />
-          <OS2CanvasText
-            id={ids.heroCta}
-            canvas={canvas}
-            as="p"
-            label="Hero Label"
-            defaultText={str("heroCtaLabel", "Discover Our Vision")}
-            className="text-white/90 text-xs font-semibold uppercase tracking-[0.18em] block"
-            style={{ color: "rgba(255,255,255,0.9)", fontWeight: "600" }}
-            defaults={{ fontWeight: "600" }}
-            resizable={true}
-            minWidth={120}
-            maxWidth={420}
-          />
-        </div>
-      </section>
-
-      {/* 2. The Manifesto */}
-      <section className="py-16 @md:py-24 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]">
-        <div
-          className="mx-auto px-5 @md:px-10 flex flex-col @md:flex-row gap-6 @md:gap-16 @lg:gap-24"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
-        >
-          <div className="@md:w-1/4 shrink-0">
-            <OS2CanvasText
-              id={ids.manifestoLabel}
-              canvas={canvas}
-              as="h2"
-              label="Manifesto Label"
-              defaultText={str("manifestoLabel", "The Manifesto")}
-              className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] block"
-              style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
-              defaults={{ fontWeight: "600" }}
-              resizable={true}
-              minWidth={100}
-              maxWidth={280}
+          {isDesignMode && (
+            <OS2ImageEditBadge
+              position="top-right"
+              hasImage={Boolean(heroImage)}
+              label={heroImage ? "Edit image" : "Add hero image"}
+              isActive={isActiveImageTarget}
+              invScale={invScale}
+              onClick={(e) => openImageEditor(e, false)}
             />
-          </div>
-          <div className="@md:w-3/4 max-w-5xl min-w-0">
+          )}
+          {heroImage ? (
+            <img
+              src={heroImage}
+              alt={storeData.store_name || "About hero"}
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+              style={{ opacity: heroImageOpacity }}
+            />
+          ) : null}
+          {renderOverlay(heroOverlay)}
+          <div
+            className="relative z-10 mx-auto w-full px-5 @md:px-10 space-y-8"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
             <OS2CanvasText
-              id={ids.manifestoBody}
+              id={ids.heroTitle}
               canvas={canvas}
-              as="h2"
-              label="Manifesto Statement"
-              defaultText={manifestoStatement}
-              className="text-xl @sm:text-2xl @md:text-4xl @lg:text-5xl font-medium leading-[1.16] uppercase tracking-tight break-words block"
+              as="h1"
+              label="Hero Title"
+              defaultText={str("heroTitle", "/More Than\nA Store.\nA Standard.")}
+              className="text-white uppercase font-semibold tracking-tight leading-[0.92] whitespace-pre-line break-words max-w-[16ch] block"
               style={{
-                color: "var(--brand-text, #171717)",
+                color: "#FFFFFF",
                 fontFamily: "var(--font-heading, inherit)",
-                fontWeight: "500",
+                fontSize: "clamp(2.5rem, 8vw, 6.25rem)",
+                fontWeight: "600",
               }}
-              defaults={{ fontWeight: "500" }}
+              defaults={{ fontWeight: "600" }}
               resizable={true}
               minWidth={200}
               maxWidth={960}
             />
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Our Philosophy 50/50 Split */}
-      <section className="py-14 @md:py-20 bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]">
-        <div
-          className="mx-auto px-5 @md:px-10 grid grid-cols-1 @md:grid-cols-2 gap-10 @lg:gap-20 items-center"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
-        >
-          <div className="order-2 @md:order-1 space-y-5 @md:space-y-7 min-w-0">
             <OS2CanvasText
-              id={ids.philosophyEyebrow}
+              id={ids.heroCta}
               canvas={canvas}
               as="p"
-              label="Philosophy Eyebrow"
-              defaultText={str("philosophyEyebrow", "Our Philosophy")}
-              className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] block"
-              style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
-              defaults={{ fontWeight: "600" }}
-              resizable={true}
-              minWidth={100}
-              maxWidth={360}
-            />
-            <OS2CanvasText
-              id={ids.philosophyHeading}
-              canvas={canvas}
-              as="h2"
-              label="Philosophy Heading"
-              defaultText={str("philosophyHeading", "INTENTIONAL\nLIVING")}
-              className="text-4xl @sm:text-5xl @lg:text-6xl font-medium uppercase leading-[0.94] tracking-tight whitespace-pre-line break-words block"
-              style={{
-                color: "var(--brand-text, #171717)",
-                fontFamily: "var(--font-heading, inherit)",
-                fontWeight: "500",
-              }}
-              defaults={{ fontWeight: "500" }}
-              resizable={true}
-              minWidth={160}
-              maxWidth={600}
-            />
-            <OS2CanvasText
-              id={ids.philosophyBody}
-              canvas={canvas}
-              as="p"
-              label="Philosophy Copy"
-              defaultText={str("philosophyBody")}
-              className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-md block"
-              style={{ color: "var(--brand-text-muted, #787574)" }}
-              resizable={true}
-              minWidth={160}
-              maxWidth={560}
-            />
-            <div className="pt-2">
-              <span className="inline-flex items-center gap-3 group">
-                <OS2CanvasIcon
-                  id={ids.philosophyMarker}
-                  canvas={canvas}
-                  label="Philosophy Marker"
-                  defaultIcon="square"
-                  defaultSize={8}
-                  defaultColor="var(--brand-text, #171717)"
-                  minWidth={4}
-                  maxWidth={64}
-                  resizable={true}
-                  movable={true}
-                  wrapperClassName="transition-transform duration-200 group-hover:scale-125"
-                />
-                <OS2CanvasButton
-                  id={ids.philosophyCta}
-                  canvas={canvas}
-                  label="Philosophy Link"
-                  defaultText="Explore The Collection"
-                  defaultHref="/categories"
-                  storeSlug={storeSlug}
-                  className="inline-flex items-center min-h-[40px] text-xs font-semibold uppercase tracking-[0.18em] border-b border-transparent hover:border-current transition-colors"
-                  style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
-                  resizable={true}
-                  minWidth={120}
-                  maxWidth={340}
-                />
-              </span>
-            </div>
-          </div>
-
-          <OS2EditableImage
-            scope={scope}
-            sectionId={sectionId}
-            settingKey="philosophyImage"
-            label="Philosophy Image"
-            defaultUrl="/templates/gents/about-curation.jpg"
-            src={philosophyImage}
-            alt="Philosophy curation"
-            loading="lazy"
-            decoding="async"
-            className="order-1 @md:order-2 aspect-[4/5] w-full overflow-hidden bg-[var(--brand-surface-subtle,#E5E7EB)] outline outline-1 outline-black/10 group"
-            imgClassName="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-          />
-        </div>
-      </section>
-
-      {/* 4. Pillars of the Brand */}
-      <section className="py-16 @md:py-24 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]">
-        <div
-          className="mx-auto px-5 @md:px-10"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
-        >
-          <div className="flex flex-col @md:flex-row justify-between items-start gap-6 mb-14 @md:mb-20">
-            <OS2CanvasText
-              id={ids.pillarsLabel}
-              canvas={canvas}
-              as="h2"
-              label="Pillars Label"
-              defaultText={str("pillarsLabel", "Pillars of the Brand")}
-              className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] shrink-0 block"
-              style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
+              label="Hero Label"
+              defaultText={str("heroCtaLabel", "Discover Our Vision")}
+              className="text-white/90 text-xs font-semibold uppercase tracking-[0.18em] block"
+              style={{ color: "rgba(255,255,255,0.9)", fontWeight: "600" }}
               defaults={{ fontWeight: "600" }}
               resizable={true}
               minWidth={120}
-              maxWidth={320}
-            />
-            <OS2CanvasText
-              id={ids.pillarsStatement}
-              canvas={canvas}
-              as="h3"
-              label="Pillars Statement"
-              defaultText={str("pillarsStatement")}
-              className="text-lg @md:text-2xl uppercase tracking-tight max-w-lg leading-snug block"
-              style={{
-                color: "var(--brand-text, #171717)",
-                fontFamily: "var(--font-heading, inherit)",
-              }}
-              resizable={true}
-              minWidth={180}
-              maxWidth={640}
+              maxWidth={420}
             />
           </div>
+        </section>
+      ) : null}
 
-          <div className="grid grid-cols-1 @md:grid-cols-3 gap-10 @lg:gap-14">
-            {[
-              {
-                iconId: ids.pillar1Icon,
-                iconLabel: "Pillar 1 Icon",
-                defaultIcon: "shield",
-                titleId: ids.pillar1Title,
-                bodyId: ids.pillar1Body,
-                title: str("pillar1Title", "Uncompromising Quality"),
-                body: str("pillar1Body"),
-              },
-              {
-                iconId: ids.pillar2Icon,
-                iconLabel: "Pillar 2 Icon",
-                defaultIcon: "layers",
-                titleId: ids.pillar2Title,
-                bodyId: ids.pillar2Body,
-                title: str("pillar2Title", "Purposeful Design"),
-                body: str("pillar2Body"),
-              },
-              {
-                iconId: ids.pillar3Icon,
-                iconLabel: "Pillar 3 Icon",
-                defaultIcon: "compass",
-                titleId: ids.pillar3Title,
-                bodyId: ids.pillar3Body,
-                title: str("pillar3Title", "Timeless Style"),
-                body: str("pillar3Body"),
-              },
-            ].map(({ iconId, iconLabel, defaultIcon, titleId, bodyId, title, body }) => (
-              <div
-                key={titleId}
-                className="flex flex-col items-start gap-5 border-t border-[var(--brand-border,#E5E7EB)] pt-7 min-w-0"
-              >
-                <OS2CanvasIcon
-                  id={iconId}
-                  canvas={canvas}
-                  label={iconLabel}
-                  defaultIcon={defaultIcon}
-                  defaultSize={24}
-                  defaultColor="var(--brand-text, #171717)"
-                  minWidth={8}
-                  maxWidth={72}
-                  resizable={true}
-                  movable={true}
-                />
-                <div className="space-y-2.5 w-full min-w-0">
-                  <OS2CanvasText
-                    id={titleId}
-                    canvas={canvas}
-                    as="h3"
-                    label="Pillar Title"
-                    defaultText={title}
-                    className="text-xs font-semibold uppercase tracking-[0.16em] block"
-                    style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
-                    defaults={{ fontWeight: "600" }}
-                    resizable={true}
-                    minWidth={100}
-                    maxWidth={360}
-                  />
-                  <OS2CanvasText
-                    id={bodyId}
-                    canvas={canvas}
-                    as="p"
-                    label="Pillar Copy"
-                    defaultText={body}
-                    className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed block"
-                    style={{ color: "var(--brand-text-muted, #787574)" }}
-                    resizable={true}
-                    minWidth={140}
-                    maxWidth={400}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Dark Concierge CTA & Editorial Card */}
-      <section className="py-16 @md:py-24 bg-[#171717] text-white">
-        <div
-          className="mx-auto px-5 @md:px-10 grid grid-cols-1 @md:grid-cols-2 gap-12 items-center"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
-        >
-          <div className="space-y-6">
-            <OS2CanvasText
-              id={ids.ctaHeading}
-              canvas={canvas}
-              as="h2"
-              label="Concierge Heading"
-              defaultText={str("ctaHeading", "ELEVATE\nYOUR\nSTANDARD")}
-              className="text-4xl @sm:text-5xl @lg:text-6xl font-medium tracking-tight uppercase leading-[0.94] whitespace-pre-line block"
-              style={{
-                color: "#FFFFFF",
-                fontFamily: "var(--font-heading, inherit)",
-                fontWeight: "500",
-              }}
-              defaults={{ fontWeight: "500" }}
-              resizable={true}
-              minWidth={160}
-              maxWidth={560}
-            />
-            <OS2CanvasText
-              id={ids.ctaBody}
-              canvas={canvas}
-              as="p"
-              label="Concierge Copy"
-              defaultText={str("ctaBody")}
-              className="text-sm text-white/70 leading-relaxed max-w-md block"
-              style={{ color: "rgba(255,255,255,0.7)" }}
-              resizable={true}
-              minWidth={160}
-              maxWidth={480}
-            />
-            <OS2CanvasButton
-              id={ids.conciergeCta}
-              canvas={canvas}
-              label="Concierge Button"
-              defaultText={str("ctaButtonLabel", "Contact Concierge")}
-              defaultHref={contactEmail ? `mailto:${contactEmail}` : "/categories"}
-              storeSlug={storeSlug}
-              icon={<MailIcon className="w-4 h-4 shrink-0" />}
-              iconPosition="left"
-              className="inline-flex items-center gap-3 min-h-[48px] px-8 bg-white text-[#171717] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-white/90 active:scale-[0.96] transition-[background-color,transform] duration-200"
-              style={{
-                backgroundColor: "#FFFFFF",
-                color: "#171717",
-                fontWeight: "600",
-              }}
-              resizable={true}
-              minWidth={140}
-              maxWidth={360}
-            />
-          </div>
-
-          <div className="flex @md:justify-end">
-            <div className="w-full max-w-md border border-white/20 p-7 @md:p-8 space-y-5">
+      {/* 2. The Manifesto */}
+      {showManifesto ? (
+        <section className={`${bandPaddingY} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]`}>
+          <div
+            className="mx-auto px-5 @md:px-10 flex flex-col @md:flex-row gap-6 @md:gap-16 @lg:gap-24"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <div className="@md:w-1/4 shrink-0">
               <OS2CanvasText
-                id={ids.journalHeading}
+                id={ids.manifestoLabel}
                 canvas={canvas}
-                as="h3"
-                label="Catalog Card Label"
-                defaultText={str("journalHeading", "Visit Our Catalog")}
-                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60 block"
-                style={{ color: "rgba(255,255,255,0.6)", fontWeight: "600" }}
+                as="h2"
+                label="Manifesto Label"
+                defaultText={str("manifestoLabel", "The Manifesto")}
+                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] block"
+                style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
+                defaults={{ fontWeight: "600" }}
+                resizable={true}
+                minWidth={100}
+                maxWidth={280}
+              />
+            </div>
+            <div className="@md:w-3/4 max-w-5xl min-w-0">
+              <OS2CanvasText
+                id={ids.manifestoBody}
+                canvas={canvas}
+                as="h2"
+                label="Manifesto Statement"
+                defaultText={manifestoStatement}
+                renderLiveContent={
+                  hasManifestoOverride
+                    ? undefined
+                    : () => (
+                        <>
+                          {manifestoPrefix ? (
+                            <span style={{ color: "var(--brand-text-muted, #787574)" }}>
+                              {manifestoPrefix}{" "}
+                            </span>
+                          ) : null}
+                          {manifestoHighlight1 ? (
+                            <span style={{ color: "var(--brand-text, #171717)" }}>
+                              {manifestoHighlight1}
+                            </span>
+                          ) : null}
+                          {manifestoMiddle ? (
+                            <span style={{ color: "var(--brand-text-muted, #787574)" }}>
+                              {manifestoMiddle}{" "}
+                            </span>
+                          ) : null}
+                          {manifestoHighlight2 ? (
+                            <span style={{ color: "var(--brand-text, #171717)" }}>
+                              {manifestoHighlight2}{" "}
+                            </span>
+                          ) : null}
+                          {manifestoSuffix ? (
+                            <span style={{ color: "var(--brand-text-muted, #787574)" }}>
+                              {manifestoSuffix}
+                            </span>
+                          ) : null}
+                        </>
+                      )
+                }
+                className="text-xl @sm:text-2xl @md:text-4xl @lg:text-5xl font-medium leading-[1.16] uppercase tracking-tight break-words block"
+                style={{
+                  color: "var(--brand-text, #171717)",
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "500",
+                }}
+                defaults={{ fontWeight: "500" }}
+                resizable={true}
+                minWidth={200}
+                maxWidth={960}
+              />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* 3. Our Philosophy 50/50 Split */}
+      {showPhilosophy ? (
+        <section className={`${readGentsCorePaddingY(settings.paddingY, "py-14 @md:py-20")} bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]`}>
+          <div
+            className="mx-auto px-5 @md:px-10 grid grid-cols-1 @md:grid-cols-2 gap-10 @lg:gap-20 items-center"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <div className="order-2 @md:order-1 space-y-5 @md:space-y-7 min-w-0">
+              <OS2CanvasText
+                id={ids.philosophyEyebrow}
+                canvas={canvas}
+                as="p"
+                label="Philosophy Eyebrow"
+                defaultText={str("philosophyEyebrow", "Our Philosophy")}
+                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] block"
+                style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
                 defaults={{ fontWeight: "600" }}
                 resizable={true}
                 minWidth={100}
                 maxWidth={360}
               />
               <OS2CanvasText
-                id={ids.journalBody}
+                id={ids.philosophyHeading}
+                canvas={canvas}
+                as="h2"
+                label="Philosophy Heading"
+                defaultText={str("philosophyHeading", "INTENTIONAL\nLIVING")}
+                className="text-4xl @sm:text-5xl @lg:text-6xl font-medium uppercase leading-[0.94] tracking-tight whitespace-pre-line break-words block"
+                style={{
+                  color: "var(--brand-text, #171717)",
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "500",
+                }}
+                defaults={{ fontWeight: "500" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={600}
+              />
+              <OS2CanvasText
+                id={ids.philosophyBody}
                 canvas={canvas}
                 as="p"
-                label="Catalog Card Copy"
-                defaultText={str("journalBody")}
-                className="text-lg uppercase tracking-tight leading-snug block"
+                label="Philosophy Copy"
+                defaultText={str("philosophyBody")}
+                className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-md block"
+                style={{ color: "var(--brand-text-muted, #787574)" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={560}
+              />
+              {philosophyCtaLabel ? (
+                <div className="pt-2">
+                  <span className="inline-flex items-center gap-3 group">
+                    <OS2CanvasIcon
+                      id={ids.philosophyMarker}
+                      canvas={canvas}
+                      label="Philosophy Marker"
+                      defaultIcon="square"
+                      defaultSize={8}
+                      defaultColor="var(--brand-text, #171717)"
+                      minWidth={4}
+                      maxWidth={64}
+                      resizable={true}
+                      movable={true}
+                      wrapperClassName="transition-transform duration-200 group-hover:scale-125"
+                    />
+                    <OS2CanvasButton
+                      id={ids.philosophyCta}
+                      canvas={canvas}
+                      label="Philosophy Link"
+                      defaultText={philosophyCtaLabel}
+                      defaultHref={philosophyCtaHref}
+                      storeSlug={storeSlug}
+                      className="inline-flex items-center min-h-[40px] text-xs font-semibold uppercase tracking-[0.18em] border-b border-transparent hover:border-current transition-colors"
+                      style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
+                      resizable={true}
+                      minWidth={120}
+                      maxWidth={340}
+                    />
+                  </span>
+                </div>
+              ) : null}
+            </div>
+
+            <OS2EditableImage
+              scope={scope}
+              sectionId={sectionId}
+              settingKey="philosophyImage"
+              label="Philosophy Image"
+              defaultUrl="/templates/gents/about-curation.jpg"
+              src={philosophyImage}
+              alt="Philosophy curation"
+              loading="lazy"
+              decoding="async"
+              className="order-1 @md:order-2 aspect-[4/5] w-full overflow-hidden bg-[var(--brand-surface-subtle,#E5E7EB)] outline outline-1 outline-black/10 group"
+              imgClassName="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {/* 4. Pillars of the Brand */}
+      {showPillars ? (
+        <section className={`${bandPaddingY} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]`}>
+          <div
+            className="mx-auto px-5 @md:px-10"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <div className="flex flex-col @md:flex-row justify-between items-start gap-6 mb-14 @md:mb-20">
+              <OS2CanvasText
+                id={ids.pillarsLabel}
+                canvas={canvas}
+                as="h2"
+                label="Pillars Label"
+                defaultText={str("pillarsLabel", "Pillars of the Brand")}
+                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] shrink-0 block"
+                style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
+                defaults={{ fontWeight: "600" }}
+                resizable={true}
+                minWidth={120}
+                maxWidth={320}
+              />
+              <OS2CanvasText
+                id={ids.pillarsStatement}
+                canvas={canvas}
+                as="h3"
+                label="Pillars Statement"
+                defaultText={str("pillarsStatement")}
+                className="text-lg @md:text-2xl uppercase tracking-tight max-w-lg leading-snug block"
                 style={{
-                  color: "#FFFFFF",
+                  color: "var(--brand-text, #171717)",
                   fontFamily: "var(--font-heading, inherit)",
                 }}
                 resizable={true}
-                minWidth={140}
-                maxWidth={400}
-              />
-              <OS2CanvasButton
-                id={ids.journalCta}
-                canvas={canvas}
-                label="Catalog Card Link"
-                defaultText="Browse Collection"
-                defaultHref={journalHref}
-                storeSlug={storeSlug}
-                icon={<ArrowRightIcon className="w-3.5 h-3.5 shrink-0" />}
-                iconPosition="right"
-                className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] hover:text-white/70 transition-colors pt-2"
-                style={{ color: "#FFFFFF", fontWeight: "600" }}
-                resizable={true}
-                minWidth={120}
-                maxWidth={300}
+                minWidth={180}
+                maxWidth={640}
               />
             </div>
+
+            <div className="grid grid-cols-1 @md:grid-cols-3 gap-10 @lg:gap-14">
+              {useComposablePillars
+                ? composablePillarIds.map((bid) => {
+                    const block = blocks[bid];
+                    if (!block) return null;
+                    const bIcon =
+                      typeof block.settings.icon === "string" && block.settings.icon
+                        ? block.settings.icon
+                        : "shield";
+                    const bTitle =
+                      typeof block.settings.title === "string"
+                        ? block.settings.title
+                        : "Pillar";
+                    const bBody =
+                      typeof block.settings.body === "string"
+                        ? block.settings.body
+                        : "";
+                    return (
+                      <div
+                        key={bid}
+                        className="flex flex-col items-start gap-5 border-t border-[var(--brand-border,#E5E7EB)] pt-7 min-w-0"
+                      >
+                        <RegistryIcon
+                          name={bIcon}
+                          fallback="shield"
+                          className="w-6 h-6"
+                          style={{ color: "var(--brand-text, #171717)" }}
+                        />
+                        <div className="space-y-2.5 w-full min-w-0">
+                          <OS2CanvasText
+                            id={`${sectionId}-${bid}-title`}
+                            canvas={canvas}
+                            as="h3"
+                            label="Pillar Title"
+                            defaultText={bTitle}
+                            className="text-xs font-semibold uppercase tracking-[0.16em] block"
+                            style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
+                            defaults={{ fontWeight: "600" }}
+                            resizable={true}
+                            minWidth={100}
+                            maxWidth={360}
+                          />
+                          <OS2CanvasText
+                            id={`${sectionId}-${bid}-body`}
+                            canvas={canvas}
+                            as="p"
+                            label="Pillar Copy"
+                            defaultText={bBody}
+                            className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed block"
+                            style={{ color: "var(--brand-text-muted, #787574)" }}
+                            resizable={true}
+                            minWidth={140}
+                            maxWidth={400}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })
+                : [
+                    {
+                      iconId: ids.pillar1Icon,
+                      iconLabel: "Pillar 1 Icon",
+                      defaultIcon: "shield",
+                      titleId: ids.pillar1Title,
+                      bodyId: ids.pillar1Body,
+                      title: str("pillar1Title", "Uncompromising Quality"),
+                      body: str("pillar1Body"),
+                    },
+                    {
+                      iconId: ids.pillar2Icon,
+                      iconLabel: "Pillar 2 Icon",
+                      defaultIcon: "layers",
+                      titleId: ids.pillar2Title,
+                      bodyId: ids.pillar2Body,
+                      title: str("pillar2Title", "Purposeful Design"),
+                      body: str("pillar2Body"),
+                    },
+                    {
+                      iconId: ids.pillar3Icon,
+                      iconLabel: "Pillar 3 Icon",
+                      defaultIcon: "compass",
+                      titleId: ids.pillar3Title,
+                      bodyId: ids.pillar3Body,
+                      title: str("pillar3Title", "Timeless Style"),
+                      body: str("pillar3Body"),
+                    },
+                  ].map(({ iconId, iconLabel, defaultIcon, titleId, bodyId, title, body }) => (
+                    <div
+                      key={titleId}
+                      className="flex flex-col items-start gap-5 border-t border-[var(--brand-border,#E5E7EB)] pt-7 min-w-0"
+                    >
+                      <OS2CanvasIcon
+                        id={iconId}
+                        canvas={canvas}
+                        label={iconLabel}
+                        defaultIcon={defaultIcon}
+                        defaultSize={24}
+                        defaultColor="var(--brand-text, #171717)"
+                        minWidth={8}
+                        maxWidth={72}
+                        resizable={true}
+                        movable={true}
+                      />
+                      <div className="space-y-2.5 w-full min-w-0">
+                        <OS2CanvasText
+                          id={titleId}
+                          canvas={canvas}
+                          as="h3"
+                          label="Pillar Title"
+                          defaultText={title}
+                          className="text-xs font-semibold uppercase tracking-[0.16em] block"
+                          style={{ color: "var(--brand-text, #171717)", fontWeight: "600" }}
+                          defaults={{ fontWeight: "600" }}
+                          resizable={true}
+                          minWidth={100}
+                          maxWidth={360}
+                        />
+                        <OS2CanvasText
+                          id={bodyId}
+                          canvas={canvas}
+                          as="p"
+                          label="Pillar Copy"
+                          defaultText={body}
+                          className="text-sm text-[var(--brand-text-muted,#787574)] leading-relaxed block"
+                          style={{ color: "var(--brand-text-muted, #787574)" }}
+                          resizable={true}
+                          minWidth={140}
+                          maxWidth={400}
+                        />
+                      </div>
+                    </div>
+                  ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
+
+      {/* 5. Dark Concierge CTA & Editorial Card */}
+      {showConcierge ? (
+        <section
+          className={`${bandPaddingY} text-white`}
+          style={{ backgroundColor: conciergeBgColor }}
+        >
+          <div
+            className="mx-auto px-5 @md:px-10 grid grid-cols-1 @md:grid-cols-2 gap-12 items-center"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <div className="space-y-6">
+              <OS2CanvasText
+                id={ids.ctaHeading}
+                canvas={canvas}
+                as="h2"
+                label="Concierge Heading"
+                defaultText={str("ctaHeading", "ELEVATE\nYOUR\nSTANDARD")}
+                className="text-4xl @sm:text-5xl @lg:text-6xl font-medium tracking-tight uppercase leading-[0.94] whitespace-pre-line block"
+                style={{
+                  color: "#FFFFFF",
+                  fontFamily: "var(--font-heading, inherit)",
+                  fontWeight: "500",
+                }}
+                defaults={{ fontWeight: "500" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={560}
+              />
+              <OS2CanvasText
+                id={ids.ctaBody}
+                canvas={canvas}
+                as="p"
+                label="Concierge Copy"
+                defaultText={str("ctaBody")}
+                className="text-sm text-white/70 leading-relaxed max-w-md block"
+                style={{ color: "rgba(255,255,255,0.7)" }}
+                resizable={true}
+                minWidth={160}
+                maxWidth={480}
+              />
+              <OS2CanvasButton
+                id={ids.conciergeCta}
+                canvas={canvas}
+                label="Concierge Button"
+                defaultText={str("ctaButtonLabel", "Contact Concierge")}
+                defaultHref={ctaButtonHref}
+                storeSlug={storeSlug}
+                icon={<MailIcon className="w-4 h-4 shrink-0" />}
+                iconPosition="left"
+                className="inline-flex items-center gap-3 min-h-[48px] px-8 bg-white text-[#171717] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-white/90 active:scale-[0.96] transition-[background-color,transform] duration-200"
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  color: "#171717",
+                  fontWeight: "600",
+                }}
+                resizable={true}
+                minWidth={140}
+                maxWidth={360}
+              />
+            </div>
+
+            <div className="flex @md:justify-end">
+              <div className="w-full max-w-md border border-white/20 p-7 @md:p-8 space-y-5">
+                <OS2CanvasText
+                  id={ids.journalHeading}
+                  canvas={canvas}
+                  as="h3"
+                  label="Catalog Card Label"
+                  defaultText={str("journalHeading", "Visit Our Catalog")}
+                  className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60 block"
+                  style={{ color: "rgba(255,255,255,0.6)", fontWeight: "600" }}
+                  defaults={{ fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={100}
+                  maxWidth={360}
+                />
+                <OS2CanvasText
+                  id={ids.journalBody}
+                  canvas={canvas}
+                  as="p"
+                  label="Catalog Card Copy"
+                  defaultText={str("journalBody")}
+                  className="text-lg uppercase tracking-tight leading-snug block"
+                  style={{
+                    color: "#FFFFFF",
+                    fontFamily: "var(--font-heading, inherit)",
+                  }}
+                  resizable={true}
+                  minWidth={140}
+                  maxWidth={400}
+                />
+                <OS2CanvasButton
+                  id={ids.journalCta}
+                  canvas={canvas}
+                  label="Catalog Card Link"
+                  defaultText={journalCtaLabel}
+                  defaultHref={journalHref}
+                  storeSlug={storeSlug}
+                  icon={<ArrowRightIcon className="w-3.5 h-3.5 shrink-0" />}
+                  iconPosition="right"
+                  className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] hover:text-white/70 transition-colors pt-2"
+                  style={{ color: "#FFFFFF", fontWeight: "600" }}
+                  resizable={true}
+                  minWidth={120}
+                  maxWidth={300}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={Object.values(ids)}
+          ids={mobileIds}
         />
       )}
     </div>
@@ -656,7 +868,67 @@ export function MainCategoriesIndexSection({
   const [view, setView] = useState<"collections" | "all-products">(defaultView);
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 12;
+  const ITEMS_PER_PAGE =
+    typeof settings.itemsPerPage === "number" && settings.itemsPerPage > 0
+      ? Math.floor(settings.itemsPerPage)
+      : 12;
+  const showViewSwitcher = settings.showViewSwitcher !== false;
+  const collectionsTabLabel =
+    typeof settings.collectionsTabLabel === "string" &&
+    settings.collectionsTabLabel.trim()
+      ? settings.collectionsTabLabel.trim()
+      : "Collections";
+  const allProductsTabLabel =
+    typeof settings.allProductsTabLabel === "string" &&
+    settings.allProductsTabLabel.trim()
+      ? settings.allProductsTabLabel.trim()
+      : "All Products";
+  const allProductsHeading =
+    typeof settings.allProductsHeading === "string" &&
+    settings.allProductsHeading.trim()
+      ? settings.allProductsHeading.trim()
+      : "All Products";
+  const collectionsEyebrow =
+    typeof settings.collectionsEyebrow === "string" &&
+    settings.collectionsEyebrow.trim()
+      ? settings.collectionsEyebrow.trim()
+      : "Curated Index";
+  const allProductsEyebrow =
+    typeof settings.allProductsEyebrow === "string" &&
+    settings.allProductsEyebrow.trim()
+      ? settings.allProductsEyebrow.trim()
+      : "Full Catalogue";
+  const showSearchBar = settings.showSearchBar !== false;
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" &&
+    settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "SEARCH BY NAME OR CATEGORY...";
+  const collectionCtaLabel =
+    typeof settings.collectionCtaLabel === "string" &&
+    settings.collectionCtaLabel.trim()
+      ? settings.collectionCtaLabel.trim()
+      : "Explore Collection";
+  const emptyCollectionsTitle =
+    typeof settings.emptyCollectionsTitle === "string" &&
+    settings.emptyCollectionsTitle.trim()
+      ? settings.emptyCollectionsTitle.trim()
+      : "No Collections Found";
+  const emptyCollectionsBody =
+    typeof settings.emptyCollectionsBody === "string" &&
+    settings.emptyCollectionsBody.trim()
+      ? settings.emptyCollectionsBody.trim()
+      : "We are currently updating our catalog. Please check back soon.";
+  const emptyProductsText =
+    typeof settings.emptyProductsText === "string" &&
+    settings.emptyProductsText.trim()
+      ? settings.emptyProductsText.trim()
+      : "No products found.";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
+  const cardOptions = readGentsCoreCardOptions(settings);
 
   const categories = useMemo(() => {
     const rawCats = resolveStoreCategories(catalog, isPreview || isDesignMode);
@@ -712,12 +984,15 @@ export function MainCategoriesIndexSection({
   return (
     <div
       className="w-full min-h-[60vh] bg-[var(--brand-bg,#FAFAFA)]"
-      style={{ color: "var(--brand-text, #171717)" }}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: "var(--brand-text, #171717)",
+      }}
     >
       {/* Header */}
       <header className="border-b border-[var(--brand-border,#E5E7EB)] bg-[var(--brand-surface,#FFFFFF)]">
         <div
-          className="mx-auto px-5 @md:px-10 py-12 @md:py-20 flex flex-col items-center text-center space-y-5"
+          className={`mx-auto px-5 @md:px-10 ${readGentsCorePaddingY(settings.paddingY, "py-12 @md:py-20")} flex flex-col items-center text-center space-y-5`}
           style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
         >
           <div className="inline-flex items-center gap-2 text-[var(--brand-text-muted,#787574)]">
@@ -738,7 +1013,9 @@ export function MainCategoriesIndexSection({
               canvas={canvas}
               as="span"
               label="Eyebrow Label"
-              defaultText={view === "collections" ? "Curated Index" : "Full Catalogue"}
+              defaultText={
+                view === "collections" ? collectionsEyebrow : allProductsEyebrow
+              }
               display="inline-block"
               className="text-[9px] font-semibold uppercase tracking-[0.26em] whitespace-nowrap"
               style={{
@@ -757,7 +1034,7 @@ export function MainCategoriesIndexSection({
             canvas={canvas}
             as="h1"
             label="Page Heading"
-            defaultText={view === "collections" ? heading : "All Products"}
+            defaultText={view === "collections" ? heading : allProductsHeading}
             className="text-3xl @sm:text-5xl @lg:text-6xl font-medium tracking-tight uppercase leading-[0.95] block text-center w-full"
             style={{
               color: "var(--brand-text, #171717)",
@@ -790,44 +1067,46 @@ export function MainCategoriesIndexSection({
           ) : null}
 
           {/* Clean View Switcher */}
-          <div className="inline-flex border border-[var(--brand-border-strong,#D1D1D1)] bg-[var(--brand-bg,#FAFAFA)] p-1 mt-2">
-            <button
-              type="button"
-              onClick={() => setView("collections")}
-              className={`min-h-[38px] px-5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150 cursor-pointer ${
-                view === "collections"
-                  ? "bg-[var(--brand-text,#171717)] text-[var(--brand-bg,#FFFFFF)]"
-                  : "text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)]"
-              }`}
-            >
-              Collections
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("all-products")}
-              className={`min-h-[38px] px-5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150 cursor-pointer ${
-                view === "all-products"
-                  ? "bg-[var(--brand-text,#171717)] text-[var(--brand-bg,#FFFFFF)]"
-                  : "text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)]"
-              }`}
-            >
-              All Products
-            </button>
-          </div>
+          {showViewSwitcher ? (
+            <div className="inline-flex border border-[var(--brand-border-strong,#D1D1D1)] bg-[var(--brand-bg,#FAFAFA)] p-1 mt-2">
+              <button
+                type="button"
+                onClick={() => setView("collections")}
+                className={`min-h-[38px] px-5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150 cursor-pointer ${
+                  view === "collections"
+                    ? "bg-[var(--brand-text,#171717)] text-[var(--brand-bg,#FFFFFF)]"
+                    : "text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)]"
+                }`}
+              >
+                {collectionsTabLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("all-products")}
+                className={`min-h-[38px] px-5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150 cursor-pointer ${
+                  view === "all-products"
+                    ? "bg-[var(--brand-text,#171717)] text-[var(--brand-bg,#FFFFFF)]"
+                    : "text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)]"
+                }`}
+              >
+                {allProductsTabLabel}
+              </button>
+            </div>
+          ) : null}
 
-          {view === "all-products" ? (
+          {showSearchBar && view === "all-products" ? (
             <div className="relative w-full max-w-md pt-3">
               <SearchIcon className="absolute left-4 top-[calc(50%+6px)] -translate-y-1/2 w-4 h-4 text-[var(--brand-text-muted,#9CA3AF)] pointer-events-none" />
               <input
                 type="text"
-                placeholder="SEARCH BY NAME OR CATEGORY..."
+                placeholder={searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
                 aria-label="Search all products"
-                className="w-full min-h-[46px] bg-[var(--brand-bg,#FAFAFA)] border border-[var(--brand-border,#E5E7EB)] pl-11 pr-11 text-[10px] font-semibold tracking-[0.14em] uppercase focus:outline-none focus:border-[var(--brand-text,#171717)] transition-colors placeholder:text-[var(--brand-text-muted,#9CA3AF)]"
+                className="w-full min-h-[46px] bg-[var(--brand-bg,#FAFAFA)] border border-[var(--brand-border,#E5E7EB)] pl-11 pr-11 text-base @sm:text-[10px] font-semibold tracking-[0.14em] uppercase focus:outline-none focus:border-[var(--brand-text,#171717)] transition-colors placeholder:text-[var(--brand-text-muted,#9CA3AF)]"
               />
               {searchQuery ? (
                 <button
@@ -856,10 +1135,10 @@ export function MainCategoriesIndexSection({
                 className="text-xl uppercase tracking-[0.16em]"
                 style={{ fontFamily: "var(--font-heading, inherit)" }}
               >
-                No Collections Found
+                {emptyCollectionsTitle}
               </h2>
               <p className="text-sm text-[var(--brand-text-muted,#787574)] max-w-md mx-auto">
-                We are currently updating our catalog. Please check back soon.
+                {emptyCollectionsBody}
               </p>
               <Link
                 href={resolveHref("/")}
@@ -939,7 +1218,7 @@ export function MainCategoriesIndexSection({
                         }}
                         className="inline-flex items-center gap-3 min-h-[40px] text-[10px] font-semibold uppercase tracking-[0.2em] border-b border-[var(--brand-text,#171717)] pb-1.5 hover:opacity-65 transition-opacity duration-200"
                       >
-                        <span>Explore Collection</span>
+                        <span>{collectionCtaLabel}</span>
                         <ArrowRightIcon className="w-3.5 h-3.5 shrink-0" />
                       </Link>
                     </div>
@@ -957,7 +1236,7 @@ export function MainCategoriesIndexSection({
           >
             {pageItems.length === 0 ? (
               <div className="py-20 text-center uppercase text-[10px] font-semibold tracking-[0.18em] text-[var(--brand-text-muted,#787574)]">
-                No products found.
+                {emptyProductsText}
               </div>
             ) : (
               <div className={`grid ${columnsClass} gap-x-4 gap-y-12 @sm:gap-x-6 @sm:gap-y-16`}>
@@ -966,6 +1245,7 @@ export function MainCategoriesIndexSection({
                     key={product.id}
                     product={product}
                     storeSlug={storeSlug}
+                    cardOptions={cardOptions}
                   />
                 ))}
               </div>
@@ -1040,7 +1320,8 @@ export function MainCategorySection({
   storeSlug,
   isPreview,
 }: OS2SectionRenderProps) {
-  const { isDesignMode } = useOS2Editor();
+  const resolveHref = useStorefrontHref(storeSlug);
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -1054,12 +1335,40 @@ export function MainCategorySection({
       : settings.columns === "3"
         ? "grid-cols-2 @md:grid-cols-3"
         : "grid-cols-2 @sm:grid-cols-3 @lg:grid-cols-4";
+  const showBreadcrumb = settings.showBreadcrumb === true;
+  const showDescription = settings.showDescription !== false;
+  const showItemCount = settings.showItemCount !== false;
+  const showBanner = settings.showBanner === true;
+  const fallbackBannerImage =
+    typeof settings.fallbackBannerImage === "string"
+      ? settings.fallbackBannerImage.trim()
+      : "";
+  const showSearchBar = settings.showSearchBar !== false;
+  const emptyText =
+    typeof settings.emptyText === "string" && settings.emptyText.trim()
+      ? settings.emptyText.trim()
+      : "No products found in this collection.";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
+  const cardOptions = readGentsCoreCardOptions(settings);
 
   const categoryName =
     routeEntity.kind === "category"
       ? routeEntity.category.name
       : resolveStoreCategories(catalog, isPreview || isDesignMode)[0]?.name ??
         "Collection";
+  const categoryDescription =
+    routeEntity.kind === "category" ? routeEntity.category.description : "";
+  const categoryImage =
+    routeEntity.kind === "category" ? routeEntity.category.image : null;
+  const effectiveBanner = categoryImage || fallbackBannerImage;
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" &&
+    settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : `SEARCH ${categoryName.toUpperCase()}...`;
 
   const sourceProducts: UIProduct[] = useMemo(() => {
     if (routeEntity.kind === "category") return routeEntity.products;
@@ -1089,10 +1398,62 @@ export function MainCategorySection({
   return (
     <div
       className="w-full min-h-[60vh] bg-[var(--brand-surface,#FFFFFF)] flex flex-col"
-      style={{ color: "var(--brand-text, #171717)" }}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: "var(--brand-text, #171717)",
+      }}
     >
+      {showBreadcrumb ? (
+        <div className="border-b border-[var(--brand-border,#EBEBEB)] bg-[var(--brand-bg,#FAFAFA)]">
+          <nav
+            className="mx-auto px-5 @md:px-10 py-3 text-[9px] @sm:text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] flex items-center gap-2"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <Link
+              href={resolveHref("/")}
+              onClick={(e) => {
+                if (isDesignMode) {
+                  e.preventDefault();
+                  onNavigateInEditor?.("/");
+                }
+              }}
+              className="hover:text-[var(--brand-text,#171717)]"
+            >
+              Home
+            </Link>
+            <span>/</span>
+            <Link
+              href={resolveHref("/categories")}
+              onClick={(e) => {
+                if (isDesignMode) {
+                  e.preventDefault();
+                  onNavigateInEditor?.("/categories");
+                }
+              }}
+              className="hover:text-[var(--brand-text,#171717)]"
+            >
+              Collections
+            </Link>
+            <span>/</span>
+            <span className="text-[var(--brand-text,#171717)] truncate">
+              {categoryName}
+            </span>
+          </nav>
+        </div>
+      ) : null}
+
+      {showBanner && effectiveBanner ? (
+        <div className="w-full aspect-[21/7] max-h-[320px] overflow-hidden bg-[var(--brand-surface-subtle,#EFEFEF)]">
+          <img
+            src={effectiveBanner}
+            alt={categoryName}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      ) : null}
+
       {/* Centered Collection Header */}
-      <header className="pt-14 @md:pt-20 pb-12 @md:pb-16 border-b border-[var(--brand-border,#EBEBEB)]">
+      <header className={`${readGentsCorePaddingY(settings.paddingY, "pt-14 @md:pt-20 pb-12 @md:pb-16")} border-b border-[var(--brand-border,#EBEBEB)]`}>
         <div
           className="mx-auto px-5 @md:px-10 text-center"
           style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
@@ -1129,7 +1490,7 @@ export function MainCategorySection({
             />
           </div>
 
-          <div className="mb-8 flex justify-center">
+          <div className="mb-4 flex justify-center">
             <OS2CanvasText
               id={titleId}
               canvas={canvas}
@@ -1151,33 +1512,48 @@ export function MainCategorySection({
             />
           </div>
 
-          <div className="relative max-w-md mx-auto">
-            <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--brand-text-muted,#9CA3AF)] pointer-events-none" />
-            <input
-              type="text"
-              placeholder={`SEARCH ${categoryName.toUpperCase()}...`}
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              aria-label={`Search ${categoryName}`}
-              className="w-full min-h-[46px] bg-[var(--brand-bg,#FAFAFA)] border border-[var(--brand-border,#E5E7EB)] pl-11 pr-11 text-[10px] font-semibold tracking-[0.14em] uppercase focus:outline-none focus:border-[var(--brand-text,#171717)] transition-colors placeholder:text-[var(--brand-text-muted,#9CA3AF)]"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
+          {showDescription && categoryDescription ? (
+            <p className="text-xs @sm:text-sm text-[var(--brand-text-muted,#787574)] max-w-xl mx-auto mb-3 leading-relaxed">
+              {categoryDescription}
+            </p>
+          ) : null}
+
+          {showItemCount ? (
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] tabular-nums mb-6">
+              {filteredProducts.length}{" "}
+              {filteredProducts.length === 1 ? "Piece" : "Pieces"}
+            </p>
+          ) : null}
+
+          {showSearchBar ? (
+            <div className="relative max-w-md mx-auto">
+              <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--brand-text-muted,#9CA3AF)] pointer-events-none" />
+              <input
+                type="text"
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-[var(--brand-text-muted,#9CA3AF)] hover:text-[var(--brand-text,#171717)] cursor-pointer"
-              >
-                <XIcon className="w-4 h-4" />
-              </button>
-            ) : null}
-          </div>
+                aria-label={`Search ${categoryName}`}
+                className="w-full min-h-[46px] bg-[var(--brand-bg,#FAFAFA)] border border-[var(--brand-border,#E5E7EB)] pl-11 pr-11 text-base @sm:text-[10px] font-semibold tracking-[0.14em] uppercase focus:outline-none focus:border-[var(--brand-text,#171717)] transition-colors placeholder:text-[var(--brand-text-muted,#9CA3AF)]"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-[var(--brand-text-muted,#9CA3AF)] hover:text-[var(--brand-text,#171717)] cursor-pointer"
+                >
+                  <XIcon className="w-4 h-4" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -1188,7 +1564,7 @@ export function MainCategorySection({
       >
         {pageItems.length === 0 ? (
           <div className="py-20 text-center uppercase text-[10px] font-semibold tracking-[0.18em] text-[var(--brand-text-muted,#787574)]">
-            No products found in this collection.
+            {emptyText}
           </div>
         ) : (
           <div className={`grid ${columnsClass} gap-x-4 gap-y-12 @sm:gap-x-6 @sm:gap-y-16`}>
@@ -1197,6 +1573,7 @@ export function MainCategorySection({
                 key={product.id}
                 product={product}
                 storeSlug={storeSlug}
+                cardOptions={cardOptions}
               />
             ))}
           </div>
@@ -1285,15 +1662,22 @@ export function MainProductSection({
     return SAMPLE_DETAIL_PRODUCT;
   }, [routeEntity, firstCatalogProduct]);
 
+  const recommendedLimit =
+    typeof settings.recommendedLimit === "number" &&
+    Number.isFinite(settings.recommendedLimit)
+      ? Math.max(1, Math.min(8, settings.recommendedLimit))
+      : 4;
   const recommendedUI: UIProduct[] = useMemo(() => {
     if (routeEntity.kind === "product" && routeEntity.recommended.length > 0) {
-      return routeEntity.recommended.map(detailProductToUIProduct);
+      return routeEntity.recommended
+        .slice(0, recommendedLimit)
+        .map(detailProductToUIProduct);
     }
     if (isPreview || isDesignMode) {
-      return PREVIEW_SAMPLE_PRODUCTS.slice(0, 4);
+      return PREVIEW_SAMPLE_PRODUCTS.slice(0, recommendedLimit);
     }
     return [];
-  }, [routeEntity, isPreview, isDesignMode]);
+  }, [routeEntity, recommendedLimit, isPreview, isDesignMode]);
 
   const [selectedOptionName, setSelectedOptionName] = useState(
     product.options[0]?.name ?? "",
@@ -1331,6 +1715,34 @@ export function MainProductSection({
       ? "aspect-square"
       : "aspect-[4/5] @lg:aspect-[3/4]";
   const showRecommended = settings.showRecommended !== false;
+  const recommendedEyebrow =
+    typeof settings.recommendedEyebrow === "string" &&
+    settings.recommendedEyebrow.trim()
+      ? settings.recommendedEyebrow.trim()
+      : "Complete The Look";
+  const recommendedHeading =
+    typeof settings.recommendedHeading === "string" &&
+    settings.recommendedHeading.trim()
+      ? settings.recommendedHeading.trim()
+      : "You May Also Like";
+  const showBreadcrumb = settings.showBreadcrumb !== false;
+  const breadcrumbHomeLabel =
+    typeof settings.breadcrumbHomeLabel === "string" &&
+    settings.breadcrumbHomeLabel.trim()
+      ? settings.breadcrumbHomeLabel.trim()
+      : "Home";
+  const showImageCounter = settings.showImageCounter !== false;
+  const showStickyMobileBar = settings.showStickyMobileBar !== false;
+  const showShipping = settings.showShipping !== false;
+  const shippingTitle =
+    typeof settings.shippingTitle === "string" && settings.shippingTitle.trim()
+      ? settings.shippingTitle.trim()
+      : "Shipping & Returns";
+  const showWarranty = settings.showWarranty !== false;
+  const warrantyTitle =
+    typeof settings.warrantyTitle === "string" && settings.warrantyTitle.trim()
+      ? settings.warrantyTitle.trim()
+      : "Warranty";
   const shippingContent =
     typeof settings.shippingContent === "string" && settings.shippingContent
       ? settings.shippingContent
@@ -1339,6 +1751,40 @@ export function MainProductSection({
     typeof settings.warrantyContent === "string" && settings.warrantyContent
       ? settings.warrantyContent
       : "Backed by our 2-Year durability guarantee. We will repair or replace any manufacturing defects.";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
+
+  const buyBlock = blockOrder
+    .map((id) => blocks[id])
+    .find((b) => b && !b.disabled && b.type === "buy_buttons");
+  const buyAddLabelSetting =
+    typeof buyBlock?.settings.ctaLabel === "string" &&
+    buyBlock.settings.ctaLabel.trim()
+      ? buyBlock.settings.ctaLabel.trim()
+      : "Add to Cart";
+  const buyAddedLabelSetting =
+    typeof buyBlock?.settings.addedLabel === "string" &&
+    buyBlock.settings.addedLabel.trim()
+      ? buyBlock.settings.addedLabel.trim()
+      : "Added to Bag";
+  const buySoldOutLabelSetting =
+    typeof buyBlock?.settings.soldOutLabel === "string" &&
+    buyBlock.settings.soldOutLabel.trim()
+      ? buyBlock.settings.soldOutLabel.trim()
+      : "Out of Stock";
+  const showBuyNowSetting = buyBlock?.settings.showBuyNow !== false;
+  const buyNowLabelSetting =
+    typeof buyBlock?.settings.buyNowLabel === "string" &&
+    buyBlock.settings.buyNowLabel.trim()
+      ? buyBlock.settings.buyNowLabel.trim()
+      : "Buy It Now";
+
+  const whatsappShareHref =
+    typeof window !== "undefined"
+      ? `https://wa.me/?text=${encodeURIComponent(`${product.name} — ${window.location.href}`)}`
+      : `https://wa.me/?text=${encodeURIComponent(product.name)}`;
 
   const handleGalleryScroll = () => {
     const el = galleryRef.current;
@@ -1392,57 +1838,73 @@ export function MainProductSection({
   const trust2LabelId = `${sectionId}-trust-2-label`;
   const recEyebrowId = `${sectionId}-recommended-eyebrow`;
   const recHeadingId = `${sectionId}-recommended-heading`;
+  const layoutShape = canvasToLayoutShape(canvas);
+  const resolvedStickyAdd = useResolvedContent(
+    layoutShape,
+    buyAddId,
+    buyAddLabelSetting,
+  );
+  const resolvedStickyBuyNow = useResolvedContent(
+    layoutShape,
+    buyNowId,
+    buyNowLabelSetting,
+  );
 
   return (
     <div
       className={`w-full bg-[var(--brand-bg,#FAFAFA)] ${
-        isDesignMode ? "pb-10" : "pb-24 @lg:pb-12"
+        isDesignMode || !showStickyMobileBar ? "pb-10" : "pb-24 @lg:pb-12"
       }`}
-      style={{ color: "var(--brand-text, #171717)" }}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: "var(--brand-text, #171717)",
+      }}
     >
       {/* Breadcrumbs */}
-      <div className="border-b border-[var(--brand-border,#E5E7EB)] bg-[var(--brand-surface,#FFFFFF)]">
-        <div
-          className="mx-auto px-5 @md:px-10 py-3.5 overflow-x-auto"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
-        >
-          <nav className="text-[9px] @sm:text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] flex items-center gap-2 whitespace-nowrap min-w-max">
-            <Link
-              href={resolveHref("/")}
-              onClick={(e) => {
-                if (isDesignMode) {
-                  e.preventDefault();
-                  onNavigateInEditor?.("/");
-                }
-              }}
-              className="hover:text-[var(--brand-text,#171717)] transition-colors"
-            >
-              Home
-            </Link>
-            <span>/</span>
-            <Link
-              href={resolveHref("/categories")}
-              onClick={(e) => {
-                if (isDesignMode) {
-                  e.preventDefault();
-                  onNavigateInEditor?.("/categories");
-                }
-              }}
-              className="hover:text-[var(--brand-text,#171717)] transition-colors"
-            >
-              {categoryLabel}
-            </Link>
-            <span>/</span>
-            <span className="text-[var(--brand-text,#171717)] truncate max-w-[200px]">
-              {product.name}
-            </span>
-          </nav>
+      {showBreadcrumb ? (
+        <div className="border-b border-[var(--brand-border,#E5E7EB)] bg-[var(--brand-surface,#FFFFFF)]">
+          <div
+            className="mx-auto px-5 @md:px-10 py-3.5 overflow-x-auto"
+            style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          >
+            <nav className="text-[9px] @sm:text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] flex items-center gap-2 whitespace-nowrap min-w-max">
+              <Link
+                href={resolveHref("/")}
+                onClick={(e) => {
+                  if (isDesignMode) {
+                    e.preventDefault();
+                    onNavigateInEditor?.("/");
+                  }
+                }}
+                className="hover:text-[var(--brand-text,#171717)] transition-colors"
+              >
+                {breadcrumbHomeLabel}
+              </Link>
+              <span>/</span>
+              <Link
+                href={resolveHref("/categories")}
+                onClick={(e) => {
+                  if (isDesignMode) {
+                    e.preventDefault();
+                    onNavigateInEditor?.("/categories");
+                  }
+                }}
+                className="hover:text-[var(--brand-text,#171717)] transition-colors"
+              >
+                {categoryLabel}
+              </Link>
+              <span>/</span>
+              <span className="text-[var(--brand-text,#171717)] truncate max-w-[200px]">
+                {product.name}
+              </span>
+            </nav>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Main 60/40 Product Split */}
       <section
-        className="mx-auto px-5 @md:px-10 py-6 @md:py-12 @lg:py-16"
+        className={`mx-auto px-5 @md:px-10 ${readGentsCorePaddingY(settings.paddingY, "py-6 @md:py-12 @lg:py-16")}`}
         style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
       >
         <div className="flex flex-col @lg:flex-row gap-8 @md:gap-12 @lg:gap-16 items-start">
@@ -1485,7 +1947,7 @@ export function MainProductSection({
                     onClick={() => scrollToSlide(Math.max(0, safeImageIdx - 1))}
                     disabled={safeImageIdx === 0}
                     aria-label="Previous image"
-                    className="hidden @lg:flex absolute top-1/2 left-4 -translate-y-1/2 w-10 h-10 bg-white text-[#171717] items-center justify-center border border-black/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 disabled:opacity-0 cursor-pointer"
+                    className="hidden @lg:flex absolute top-1/2 left-4 -translate-y-1/2 w-10 h-10 bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] items-center justify-center border border-[var(--brand-border,rgba(0,0,0,0.1))] opacity-0 group-hover:opacity-100 transition-opacity duration-200 disabled:opacity-0 cursor-pointer"
                   >
                     <ChevronLeftIcon className="w-4 h-4" />
                   </button>
@@ -1496,7 +1958,7 @@ export function MainProductSection({
                     }
                     disabled={safeImageIdx === images.length - 1}
                     aria-label="Next image"
-                    className="hidden @lg:flex absolute top-1/2 right-4 -translate-y-1/2 w-10 h-10 bg-white text-[#171717] items-center justify-center border border-black/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 disabled:opacity-0 cursor-pointer"
+                    className="hidden @lg:flex absolute top-1/2 right-4 -translate-y-1/2 w-10 h-10 bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] items-center justify-center border border-[var(--brand-border,rgba(0,0,0,0.1))] opacity-0 group-hover:opacity-100 transition-opacity duration-200 disabled:opacity-0 cursor-pointer"
                   >
                     <ChevronRightIcon className="w-4 h-4" />
                   </button>
@@ -1509,8 +1971,8 @@ export function MainProductSection({
                         aria-label={`View image ${i + 1}`}
                         className={`h-1.5 rounded-full transition-colors duration-200 cursor-pointer ${
                           safeImageIdx === i
-                            ? "w-5 bg-[#171717]"
-                            : "w-1.5 bg-white/80 hover:bg-white"
+                            ? "w-5 bg-[var(--brand-text,#171717)]"
+                            : "w-1.5 bg-[var(--brand-surface,#FFFFFF)]/80 hover:bg-[var(--brand-surface,#FFFFFF)]"
                         }`}
                       />
                     ))}
@@ -1518,8 +1980,8 @@ export function MainProductSection({
                 </>
               ) : null}
 
-              {images.length > 0 ? (
-                <div className="absolute top-4 right-4 bg-white text-[#171717] px-3 py-1 text-[10px] font-semibold tracking-[0.16em] tabular-nums border border-black/10">
+              {showImageCounter && images.length > 0 ? (
+                <div className="absolute top-4 right-4 bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#171717)] px-3 py-1 text-[10px] font-semibold tracking-[0.16em] tabular-nums border border-[var(--brand-border,rgba(0,0,0,0.1))]">
                   {safeImageIdx + 1} / {images.length}
                 </div>
               ) : null}
@@ -1665,15 +2127,6 @@ export function MainProductSection({
               }
 
               if (block.type === "buy_buttons") {
-                const ctaLabel =
-                  typeof block.settings.ctaLabel === "string" && block.settings.ctaLabel
-                    ? block.settings.ctaLabel
-                    : "Add to Cart";
-                const buyNowLabel =
-                  typeof block.settings.buyNowLabel === "string" &&
-                  block.settings.buyNowLabel
-                    ? block.settings.buyNowLabel
-                    : "Buy It Now";
                 return (
                   <div key={blockId} className="space-y-3 pt-1">
                     <div className="flex gap-3 h-12 @sm:h-14">
@@ -1710,10 +2163,10 @@ export function MainProductSection({
                           label="Add to Cart Button"
                           defaultText={
                             isOutOfStock
-                              ? "Out of Stock"
+                              ? buySoldOutLabelSetting
                               : justAdded
-                                ? "Added to Bag"
-                                : ctaLabel
+                                ? buyAddedLabelSetting
+                                : buyAddLabelSetting
                           }
                           supportsLink={false}
                           disabled={isOutOfStock}
@@ -1732,27 +2185,29 @@ export function MainProductSection({
                       </div>
                     </div>
 
-                    <OS2CanvasButton
-                      id={buyNowId}
-                      canvas={canvas}
-                      label="Buy Now Button"
-                      defaultText={buyNowLabel}
-                      supportsLink={false}
-                      disabled={isOutOfStock}
-                      onLiveClick={handleBuyNow}
-                      className="flex items-center justify-center w-full h-12 @sm:h-14 border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,transform] duration-200 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        color: "var(--brand-text, #171717)",
-                        borderColor: "var(--brand-text, #171717)",
-                        borderWidth: "1px",
-                        borderStyle: "solid",
-                        fontWeight: "600",
-                      }}
-                      resizable={false}
-                      movable={false}
-                    />
+                    {showBuyNowSetting ? (
+                      <OS2CanvasButton
+                        id={buyNowId}
+                        canvas={canvas}
+                        label="Buy Now Button"
+                        defaultText={buyNowLabelSetting}
+                        supportsLink={false}
+                        disabled={isOutOfStock}
+                        onLiveClick={handleBuyNow}
+                        className="flex items-center justify-center w-full h-12 @sm:h-14 border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,transform] duration-200 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          color: "var(--brand-text, #171717)",
+                          borderColor: "var(--brand-text, #171717)",
+                          borderWidth: "1px",
+                          borderStyle: "solid",
+                          fontWeight: "600",
+                        }}
+                        resizable={false}
+                        movable={false}
+                      />
+                    ) : null}
                   </div>
                 );
               }
@@ -1831,17 +2286,26 @@ export function MainProductSection({
 
               if (block.type === "accordions") {
                 const items = [
-                  {
-                    id: "shipping",
-                    title: "Shipping & Returns",
-                    content: shippingContent,
-                  },
-                  {
-                    id: "warranty",
-                    title: "Warranty",
-                    content: warrantyContent,
-                  },
+                  ...(showShipping
+                    ? [
+                        {
+                          id: "shipping",
+                          title: shippingTitle,
+                          content: shippingContent,
+                        },
+                      ]
+                    : []),
+                  ...(showWarranty
+                    ? [
+                        {
+                          id: "warranty",
+                          title: warrantyTitle,
+                          content: warrantyContent,
+                        },
+                      ]
+                    : []),
                 ];
+                if (items.length === 0) return null;
                 return (
                   <div key={blockId}>
                     {items.map((item) => {
@@ -1881,20 +2345,51 @@ export function MainProductSection({
               }
 
               if (block.type === "share") {
+                const shareLabel =
+                  typeof block.settings.label === "string" &&
+                  block.settings.label.trim()
+                    ? block.settings.label.trim()
+                    : "Share Product";
+                const copiedLabel =
+                  typeof block.settings.copiedLabel === "string" &&
+                  block.settings.copiedLabel.trim()
+                    ? block.settings.copiedLabel.trim()
+                    : "Link Copied";
+                const showWhatsApp = block.settings.showWhatsApp !== false;
+                const whatsappLabel =
+                  typeof block.settings.whatsappLabel === "string" &&
+                  block.settings.whatsappLabel.trim()
+                    ? block.settings.whatsappLabel.trim()
+                    : "Share on WhatsApp";
                 return (
-                  <button
-                    key={blockId}
-                    type="button"
-                    onClick={handleShare}
-                    className="inline-flex items-center gap-2 min-h-[40px] text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)] transition-colors cursor-pointer"
-                  >
-                    {copied ? (
-                      <CheckIcon className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <CopyIcon className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span>{copied ? "Link Copied" : "Share Product"}</span>
-                  </button>
+                  <div key={blockId} className="flex flex-wrap items-center gap-5">
+                    <button
+                      type="button"
+                      onClick={handleShare}
+                      className="inline-flex items-center gap-2 min-h-[40px] text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)] transition-colors cursor-pointer"
+                    >
+                      {copied ? (
+                        <CheckIcon className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <CopyIcon className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{copied ? copiedLabel : shareLabel}</span>
+                    </button>
+                    {showWhatsApp ? (
+                      <a
+                        href={whatsappShareHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          if (isDesignMode) e.preventDefault();
+                        }}
+                        className="inline-flex items-center gap-2 min-h-[40px] text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] hover:text-[var(--brand-text,#171717)] transition-colors"
+                      >
+                        <MessageCircleIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{whatsappLabel}</span>
+                      </a>
+                    ) : null}
+                  </div>
                 );
               }
 
@@ -1917,7 +2412,7 @@ export function MainProductSection({
                 canvas={canvas}
                 as="p"
                 label="Related Eyebrow"
-                defaultText="Complete The Look"
+                defaultText={recommendedEyebrow}
                 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)] block"
                 style={{ color: "var(--brand-text-muted, #787574)", fontWeight: "600" }}
                 defaults={{ fontWeight: "600" }}
@@ -1930,7 +2425,7 @@ export function MainProductSection({
                 canvas={canvas}
                 as="h2"
                 label="Related Heading"
-                defaultText="You May Also Like"
+                defaultText={recommendedHeading}
                 className="text-2xl @sm:text-3xl @md:text-4xl font-medium tracking-tight uppercase block"
                 style={{
                   color: "var(--brand-text, #171717)",
@@ -1959,7 +2454,7 @@ export function MainProductSection({
       ) : null}
 
       {/* Sticky Mobile CTA Bar (Live storefront only) */}
-      {!isDesignMode ? (
+      {!isDesignMode && showStickyMobileBar ? (
         <div
           className="fixed bottom-0 left-0 right-0 z-40 @lg:hidden border-t px-4 py-3 flex gap-2.5 shadow-lg"
           style={{
@@ -1974,20 +2469,26 @@ export function MainProductSection({
             disabled={isOutOfStock}
             className="flex-1 min-h-[46px] border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.16em] active:scale-[0.96] transition-transform disabled:opacity-45 cursor-pointer"
           >
-            {isOutOfStock ? "Sold Out" : justAdded ? "Added" : "Add to Cart"}
+            {isOutOfStock
+              ? buySoldOutLabelSetting
+              : justAdded
+                ? buyAddedLabelSetting
+                : resolvedStickyAdd}
           </button>
-          <button
-            type="button"
-            onClick={handleBuyNow}
-            disabled={isOutOfStock}
-            className="flex-1 min-h-[46px] text-[10px] font-semibold uppercase tracking-[0.16em] active:scale-[0.96] transition-transform disabled:opacity-45 cursor-pointer"
-            style={{
-              backgroundColor: "var(--brand-text, #171717)",
-              color: "var(--brand-bg, #FFFFFF)",
-            }}
-          >
-            Buy It Now
-          </button>
+          {showBuyNowSetting ? (
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={isOutOfStock}
+              className="flex-1 min-h-[46px] text-[10px] font-semibold uppercase tracking-[0.16em] active:scale-[0.96] transition-transform disabled:opacity-45 cursor-pointer"
+              style={{
+                backgroundColor: "var(--brand-text, #171717)",
+                color: "var(--brand-bg, #FFFFFF)",
+              }}
+            >
+              {resolvedStickyBuyNow}
+            </button>
+          ) : null}
         </div>
       ) : null}
 

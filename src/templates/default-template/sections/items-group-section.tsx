@@ -340,8 +340,22 @@ export function ItemsGroupSection({
   const featuredCardId = `${sectionId}-featured`;
   const recentCardId = `${sectionId}-recent`;
 
-  const formatCountLabel = (count: number) =>
-    `${count} ${count === 1 ? "Item" : "Items"} Available`;
+  const countSuffix =
+    typeof settings.countSuffix === "string" && settings.countSuffix.trim()
+      ? settings.countSuffix.trim()
+      : "Items Available";
+  const formatCountLabel = (count: number) => `${count} ${countSuffix}`;
+  const showAllCard = settings.showAllCard !== false;
+  const showFeaturedCard = settings.showFeaturedCard !== false;
+  const showRecentCard = settings.showRecentCard !== false;
+  const heightClass =
+    settings.height === "compact"
+      ? "@lg:h-[480px]"
+      : settings.height === "tall"
+        ? "@lg:h-[720px]"
+        : "@lg:h-[600px]";
+  const showRightCol = showFeaturedCard || showRecentCard;
+  if (!showAllCard && !showRightCol) return null;
 
   let resolvedAll: CardItem = DEFAULT_ALL_ITEMS;
   let resolvedFeatured: CardItem = DEFAULT_FEATURED;
@@ -395,41 +409,59 @@ export function ItemsGroupSection({
   return (
     <div className="w-full" style={{ backgroundColor }}>
       <div
-        className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+        className={`w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-4 ${paddingYClass(paddingY)}`}
         style={{
           fontFamily: "var(--font-body, inherit)",
         }}
       >
-        <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 @lg:gap-6 @lg:h-[600px]">
-          <BentoCard
-            id={allCardId}
-            scope={scope}
-            parentSectionId={sectionId}
-            item={resolvedAll}
-            canvas={canvas}
-            storeSlug={storeSlug}
-            isLarge
-          />
-          <div className="grid grid-cols-2 @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full">
+        <div
+          className={`grid grid-cols-1 ${
+            showAllCard && showRightCol ? "@lg:grid-cols-2" : ""
+          } gap-4 @lg:gap-6 ${heightClass}`}
+        >
+          {showAllCard && (
             <BentoCard
-              id={featuredCardId}
+              id={allCardId}
               scope={scope}
               parentSectionId={sectionId}
-              item={resolvedFeatured}
+              item={resolvedAll}
               canvas={canvas}
               storeSlug={storeSlug}
-              isMedium
+              isLarge
             />
-            <BentoCard
-              id={recentCardId}
-              scope={scope}
-              parentSectionId={sectionId}
-              item={resolvedRecent}
-              canvas={canvas}
-              storeSlug={storeSlug}
-              isMedium
-            />
-          </div>
+          )}
+          {showRightCol && (
+            <div
+              className={`grid ${
+                showFeaturedCard && showRecentCard ? "grid-cols-2" : "grid-cols-1"
+              } @lg:flex @lg:flex-col gap-4 @lg:gap-6 h-full`}
+            >
+              {showFeaturedCard && (
+                <BentoCard
+                  id={featuredCardId}
+                  scope={scope}
+                  parentSectionId={sectionId}
+                  item={resolvedFeatured}
+                  canvas={canvas}
+                  storeSlug={storeSlug}
+                  isMedium={showRecentCard}
+                  isLarge={!showRecentCard}
+                />
+              )}
+              {showRecentCard && (
+                <BentoCard
+                  id={recentCardId}
+                  scope={scope}
+                  parentSectionId={sectionId}
+                  item={resolvedRecent}
+                  canvas={canvas}
+                  storeSlug={storeSlug}
+                  isMedium={showFeaturedCard}
+                  isLarge={!showFeaturedCard}
+                />
+              )}
+            </div>
+          )}
         </div>
         {!isDesignMode && (
           <MobileLayoutStyles

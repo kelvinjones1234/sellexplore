@@ -146,6 +146,35 @@ export function HeroBannerSection({
     settings.backgroundAnimation,
     "crossfade",
   );
+  const heroBgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : undefined;
+  const heroHeadline =
+    typeof settings.headline === "string" && settings.headline.trim()
+      ? settings.headline.trim()
+      : "Elevate Your Lifestyle";
+  const heroSubheading =
+    typeof settings.subheading === "string" && settings.subheading.trim()
+      ? settings.subheading.trim()
+      : "Experience the perfect blend of style and quality with our curated essentials.";
+  const primaryCtaLabel =
+    typeof settings.primaryCtaLabel === "string" && settings.primaryCtaLabel.trim()
+      ? settings.primaryCtaLabel.trim()
+      : "Shop Collection";
+  const primaryCtaHref =
+    typeof settings.primaryCtaHref === "string" && settings.primaryCtaHref.trim()
+      ? settings.primaryCtaHref.trim()
+      : "/categories";
+  const showSecondaryCta = settings.showSecondaryCta !== false;
+  const secondaryCtaLabel =
+    typeof settings.secondaryCtaLabel === "string" && settings.secondaryCtaLabel.trim()
+      ? settings.secondaryCtaLabel.trim()
+      : "Learn More";
+  const secondaryCtaHref =
+    typeof settings.secondaryCtaHref === "string" && settings.secondaryCtaHref.trim()
+      ? settings.secondaryCtaHref.trim()
+      : "/about";
   const heroOverlay = extractOverlayProps(settings, {
     defaultStyle: "frosted-glass",
     defaultOpacity: 55,
@@ -174,6 +203,7 @@ export function HeroBannerSection({
     <section
       data-os2-image-trigger={isDesignMode ? "true" : undefined}
       onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
+      style={heroBgColor ? { backgroundColor: heroBgColor } : undefined}
       className={`group/os2img relative w-full ${height} overflow-hidden @container ${
         isDesignMode ? "cursor-pointer" : ""
       } ${
@@ -247,7 +277,7 @@ export function HeroBannerSection({
                   id={headlineId}
                   canvas={canvas}
                   as="h1"
-                  defaultText="Elevate Your Lifestyle"
+                  defaultText={heroHeadline}
                   className={`${HERO_TYPE_SCALE.headline} break-words max-w-full`}
                   style={{
                     color: "#f8fafc",
@@ -265,7 +295,7 @@ export function HeroBannerSection({
                   id={subheadingId}
                   canvas={canvas}
                   as="p"
-                  defaultText="Experience the perfect blend of style and quality with our curated essentials."
+                  defaultText={heroSubheading}
                   className={`${HERO_TYPE_SCALE.subheading} ${textMargin} break-words max-w-full`}
                   style={{
                     color: "#cbd5e1",
@@ -284,8 +314,8 @@ export function HeroBannerSection({
                 <OS2CanvasButton
                   id={btn1Id}
                   canvas={canvas}
-                  defaultText="Shop Collection"
-                  defaultHref="/categories"
+                  defaultText={primaryCtaLabel}
+                  defaultHref={primaryCtaHref}
                   storeSlug={storeSlug}
                   defaultIconName="shopping-bag"
                   icon={<ShoppingBagIcon className="shrink-0 w-5 h-5" />}
@@ -301,23 +331,25 @@ export function HeroBannerSection({
                   minWidth={120}
                   maxWidth={400}
                 />
-                <OS2CanvasButton
-                  id={btn2Id}
-                  canvas={canvas}
-                  defaultText="Learn More"
-                  defaultHref="/about"
-                  storeSlug={storeSlug}
-                  className="flex items-center justify-center gap-2 min-h-[44px] max-w-full px-6 @sm:px-10 py-3.5 @sm:py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
-                  style={{
-                    color: "var(--co-brand-fg, #ffffff)",
-                    backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
-                    fontFamily: "var(--font-body, inherit)",
-                    fontWeight: "600",
-                  }}
-                  resizable={true}
-                  minWidth={120}
-                  maxWidth={400}
-                />
+                {showSecondaryCta && (
+                  <OS2CanvasButton
+                    id={btn2Id}
+                    canvas={canvas}
+                    defaultText={secondaryCtaLabel}
+                    defaultHref={secondaryCtaHref}
+                    storeSlug={storeSlug}
+                    className="flex items-center justify-center gap-2 min-h-[44px] max-w-full px-6 @sm:px-10 py-3.5 @sm:py-4 rounded-full transition-[transform,box-shadow,background-color,color] duration-200 shadow-md pointer-events-auto"
+                    style={{
+                      color: "var(--co-brand-fg, #ffffff)",
+                      backgroundColor: "var(--co-brand, var(--brand-primary, #f97316))",
+                      fontFamily: "var(--font-body, inherit)",
+                      fontWeight: "600",
+                    }}
+                    resizable={true}
+                    minWidth={120}
+                    maxWidth={400}
+                  />
+                )}
               </div>
             </div>
           </div>

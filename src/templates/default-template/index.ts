@@ -2,7 +2,10 @@
 
 import { createOS2ThemeBundle } from "@/src/templates/os2.types";
 import type { DefaultTemplateSectionType } from "./manifest";
-import { HeaderNavbarSection } from "./sections/navbar-section";
+import {
+  AnnouncementBarSection,
+  HeaderNavbarSection,
+} from "./sections/navbar-section";
 import { HeroBannerSection } from "./sections/hero-section";
 import { ItemsGroupSection } from "./sections/items-group-section";
 import { FeaturedProductsSection } from "./sections/featured-section";
@@ -22,6 +25,7 @@ import {
 
 const DEFAULT_TEMPLATE_OS2_BUNDLE =
   createOS2ThemeBundle<DefaultTemplateSectionType>("default-template", {
+    "announcement-bar": AnnouncementBarSection,
     "header-navbar": HeaderNavbarSection,
     "hero-banner": HeroBannerSection,
     "items-group": ItemsGroupSection,

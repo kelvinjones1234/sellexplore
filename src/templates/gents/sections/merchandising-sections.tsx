@@ -10,6 +10,8 @@ import {
   resolveStoreCategories,
 } from "@/src/storefront-core/dynamic-sources";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
+import { resolveTextStyles } from "@/src/storefront-core/layout-utils";
+import { useResolvedContent } from "@/src/storefront-core/use-scaled-text-style";
 import {
   extractOverlayProps,
   renderOverlay,
@@ -25,8 +27,106 @@ import {
   useOS2ImageEditTrigger,
 } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
-import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
-import { GentsProductCard, type GentsBadgeTone } from "./product-card";
+import type { OS2ColorScheme, OS2SectionRenderProps } from "@/src/templates/os2.types";
+import {
+  GentsProductCard,
+  type GentsBadgeTone,
+  type GentsProductCardOptions,
+} from "./product-card";
+
+function readGentsPaddingY(value: unknown, fallback = "py-12 @md:py-16"): string {
+  if (value === "compact") return "py-7 @md:py-10";
+  if (value === "spacious") return "py-16 @md:py-24";
+  return fallback;
+}
+
+function readGentsCardOptions(
+  settings: Record<string, unknown>,
+): GentsProductCardOptions {
+  return {
+    showQuickAdd: settings.showQuickAdd !== false,
+    showBadges: settings.showBadges !== false,
+    quickAddLabel:
+      typeof settings.quickAddLabel === "string"
+        ? settings.quickAddLabel
+        : "Quick Add",
+    selectOptionsLabel:
+      typeof settings.selectOptionsLabel === "string"
+        ? settings.selectOptionsLabel
+        : "Select Options",
+    soldOutLabel:
+      typeof settings.soldOutLabel === "string"
+        ? settings.soldOutLabel
+        : "Sold Out",
+    imageAspect:
+      settings.cardImageAspect === "square" ||
+      settings.cardImageAspect === "portrait"
+        ? settings.cardImageAspect
+        : "editorial",
+  };
+}
+
+function resolveGentsScheme(
+  schemeId: unknown,
+  colorSchemes?: Record<string, OS2ColorScheme>,
+) {
+  const key = typeof schemeId === "string" ? schemeId : "scheme-1";
+  if (key === "scheme-1") return undefined;
+  return colorSchemes?.[key];
+}
+
+function MobileValueTickerSlide({
+  layout,
+  iconId,
+  titleId,
+  descId,
+  iconName,
+  title,
+  description,
+}: {
+  layout: ReturnType<typeof canvasToLayoutShape>;
+  iconId: string;
+  titleId: string;
+  descId: string;
+  iconName: string;
+  title: string;
+  description: string;
+}) {
+  const resolvedTitle = useResolvedContent(layout, titleId, title);
+  const resolvedDesc = useResolvedContent(layout, descId, description);
+  const titleStyles = resolveTextStyles(layout, titleId, undefined, {
+    fontWeight: "600",
+  });
+  const descStyles = resolveTextStyles(layout, descId);
+
+  return (
+    <div className="w-full shrink-0 flex flex-col items-center gap-2.5 text-center px-2">
+      <StorefrontIcon
+        layout={layout}
+        id={iconId}
+        defaults={{
+          name: iconName,
+          size: 20,
+          color: "var(--brand-text-muted, #787574)",
+        }}
+      />
+      <div className="space-y-1">
+        <h3
+          className="text-[11px] font-semibold uppercase tracking-[0.16em]"
+          style={titleStyles}
+        >
+          {resolvedTitle}
+        </h3>
+        <p
+          className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-[260px] mx-auto"
+          style={descStyles}
+        >
+          {resolvedDesc}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export function HeroBannerSection({
   sectionId,
@@ -61,6 +161,15 @@ export function HeroBannerSection({
     typeof settings.backgroundImage === "string"
       ? settings.backgroundImage.trim()
       : "";
+  const imageOpacity =
+    typeof settings.imageOpacity === "number" &&
+    Number.isFinite(settings.imageOpacity)
+      ? Math.min(1, Math.max(0.1, settings.imageOpacity / 100))
+      : 0.45;
+  const heroBgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : "";
   const isCentered = settings.alignment === "center";
   const heightClass =
     settings.height === "compact"
@@ -82,7 +191,10 @@ export function HeroBannerSection({
     if (block.type === "eyebrow" || block.type === "heading" || block.type === "text") {
       mobileIds.push(`${sectionId}-${blockId}-text`);
     } else if (block.type === "buttons") {
-      mobileIds.push(`${sectionId}-${blockId}-primary`);
+      mobileIds.push(
+        `${sectionId}-${blockId}-primary`,
+        `${sectionId}-${blockId}-secondary`,
+      );
     }
   }
 
@@ -90,9 +202,10 @@ export function HeroBannerSection({
     <section
       data-os2-image-trigger={isDesignMode ? "true" : undefined}
       onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
-      className={`group/os2img relative w-full overflow-hidden flex items-center bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742] ${heightClass} ${
+      className={`group/os2img relative w-full overflow-hidden flex items-center ${heroBgColor ? "" : "bg-gradient-to-tr from-[#1A1C1C] via-[#2F3A39] to-[#4A4742]"} ${heightClass} ${
         isDesignMode ? "cursor-pointer" : ""
       } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
+      style={heroBgColor ? { backgroundColor: heroBgColor } : undefined}
     >
       {isDesignMode && (
         <OS2ImageEditBadge
@@ -109,7 +222,8 @@ export function HeroBannerSection({
           src={backgroundImage}
           alt={storeData.store_name || "Hero editorial"}
           decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-45 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+          style={{ opacity: imageOpacity }}
         />
       ) : null}
 
@@ -219,8 +333,24 @@ export function HeroBannerSection({
                 block.settings.primaryHref
                   ? block.settings.primaryHref
                   : "/categories";
+              const secondaryLabel = resolveDynamicString(
+                typeof block.settings.secondaryLabel === "string"
+                  ? block.settings.secondaryLabel
+                  : "",
+                ctx,
+              );
+              const secondaryHref =
+                typeof block.settings.secondaryHref === "string" &&
+                block.settings.secondaryHref
+                  ? block.settings.secondaryHref
+                  : "/about";
               return (
-                <div key={blockId} className="pt-2 @md:pt-4">
+                <div
+                  key={blockId}
+                  className={`pt-2 @md:pt-4 flex flex-wrap items-center gap-6 ${
+                    isCentered ? "justify-center" : ""
+                  }`}
+                >
                   <OS2CanvasButton
                     id={`${sectionId}-${blockId}-primary`}
                     canvas={canvas}
@@ -238,6 +368,25 @@ export function HeroBannerSection({
                     minWidth={100}
                     maxWidth={360}
                   />
+                  {secondaryLabel ? (
+                    <OS2CanvasButton
+                      id={`${sectionId}-${blockId}-secondary`}
+                      canvas={canvas}
+                      label="Secondary Button"
+                      defaultText={secondaryLabel}
+                      defaultHref={secondaryHref}
+                      storeSlug={storeSlug}
+                      className="inline-flex items-center justify-center gap-3 min-h-[44px] px-5 border border-white/60 text-white text-xs font-semibold uppercase tracking-[0.18em] hover:border-white transition-colors duration-200"
+                      style={{
+                        color: "#FFFFFF",
+                        fontFamily: "var(--font-body, inherit)",
+                        fontWeight: "600",
+                      }}
+                      resizable={true}
+                      minWidth={100}
+                      maxWidth={360}
+                    />
+                  ) : null}
                 </div>
               );
             }
@@ -263,8 +412,14 @@ export function ValuesTickerSection({
   blocks,
   blockOrder,
   canvas,
+  colorSchemes,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const scheme = resolveGentsScheme(settings.colorScheme, colorSchemes);
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const activeIds = useMemo(
     () => blockOrder.filter((id) => blocks[id] && !blocks[id].disabled),
     [blockOrder, blocks],
@@ -295,11 +450,15 @@ export function ValuesTickerSection({
     `${sectionId}-${blockId}-title`,
     `${sectionId}-${blockId}-desc`,
   ]);
+  const layoutShape = canvasToLayoutShape(canvas);
 
   return (
     <section
-      className="w-full py-8 bg-[var(--brand-surface-subtle,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readGentsPaddingY(settings.paddingY, "py-8")} bg-[var(--brand-surface-subtle,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: scheme?.text ?? "var(--brand-text, #171717)",
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10"
@@ -393,28 +552,16 @@ export function ValuesTickerSection({
                   ? block.settings.description
                   : "";
               return (
-                <div
+                <MobileValueTickerSlide
                   key={blockId}
-                  className="w-full shrink-0 flex flex-col items-center gap-2.5 text-center px-2"
-                >
-                  <StorefrontIcon
-                    layout={canvasToLayoutShape(canvas)}
-                    id={`${sectionId}-${blockId}-icon`}
-                    defaults={{
-                      name: iconName,
-                      size: 20,
-                      color: "var(--brand-text-muted, #787574)",
-                    }}
-                  />
-                  <div className="space-y-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em]">
-                      {title}
-                    </h3>
-                    <p className="text-xs text-[var(--brand-text-muted,#787574)] leading-relaxed max-w-[260px] mx-auto">
-                      {description}
-                    </p>
-                  </div>
-                </div>
+                  layout={layoutShape}
+                  iconId={`${sectionId}-${blockId}-icon`}
+                  titleId={`${sectionId}-${blockId}-title`}
+                  descId={`${sectionId}-${blockId}-desc`}
+                  iconName={iconName}
+                  title={title}
+                  description={description}
+                />
               );
             })}
           </div>
@@ -454,10 +601,22 @@ export function EditorialCategoryListSection({
   canvas,
   catalog,
   storeSlug,
+  colorSchemes,
   isPreview,
 }: OS2SectionRenderProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const scheme = resolveGentsScheme(settings.colorScheme, colorSchemes);
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
+  const showCounts = settings.showCounts !== false;
+  const showCta = settings.showCta !== false;
+  const emptyText =
+    typeof settings.emptyText === "string" && settings.emptyText.trim()
+      ? settings.emptyText.trim()
+      : "Add product categories in your dashboard to showcase them here.";
 
   const maxCategories =
     typeof settings.maxCategories === "number" && settings.maxCategories > 0
@@ -500,8 +659,11 @@ export function EditorialCategoryListSection({
 
   return (
     <section
-      className="w-full py-12 @md:py-16 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readGentsPaddingY(settings.paddingY)} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)] overflow-hidden`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: scheme?.text ?? "var(--brand-text, #171717)",
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10"
@@ -509,7 +671,7 @@ export function EditorialCategoryListSection({
       >
         {categories.length === 0 ? (
           <div className="py-10 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
-            Add product categories in your dashboard to showcase them here.
+            {emptyText}
           </div>
         ) : (
           <div className="flex flex-col @md:flex-row items-center justify-center gap-6 @md:gap-10 @lg:gap-14 py-4">
@@ -535,9 +697,11 @@ export function EditorialCategoryListSection({
                   >
                     {cat.name}
                   </span>
-                  <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
-                    {cat.productCount}
-                  </sup>
+                  {showCounts ? (
+                    <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
+                      {cat.productCount}
+                    </sup>
+                  ) : null}
                 </Link>
               ))}
             </div>
@@ -565,9 +729,11 @@ export function EditorialCategoryListSection({
                     >
                       {cat.name}
                     </span>
-                    <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
-                      {cat.productCount}
-                    </sup>
+                    {showCounts ? (
+                      <sup className="text-[10px] @sm:text-xs font-medium ml-1.5 mt-1.5 @md:mt-2.5 tabular-nums text-[var(--brand-text-muted,#A3A3A3)] group-hover:text-[var(--brand-text,#171717)] transition-colors duration-200 shrink-0">
+                        {cat.productCount}
+                      </sup>
+                    ) : null}
                   </Link>
                 ))}
               </div>
@@ -595,25 +761,27 @@ export function EditorialCategoryListSection({
           ) : (
             <div />
           )}
-          <OS2CanvasButton
-            id={ctaId}
-            canvas={canvas}
-            label="View All Button"
-            defaultText={ctaLabel}
-            defaultHref={ctaHref}
-            storeSlug={storeSlug}
-            className="inline-flex items-center justify-center min-h-[44px] w-full @md:w-auto px-8 border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,transform] duration-200"
-            style={{
-              color: "var(--brand-text, #171717)",
-              borderColor: "var(--brand-text, #171717)",
-              borderWidth: "1px",
-              borderStyle: "solid",
-              fontWeight: "600",
-            }}
-            resizable={true}
-            minWidth={140}
-            maxWidth={360}
-          />
+          {showCta ? (
+            <OS2CanvasButton
+              id={ctaId}
+              canvas={canvas}
+              label="View All Button"
+              defaultText={ctaLabel}
+              defaultHref={ctaHref}
+              storeSlug={storeSlug}
+              className="inline-flex items-center justify-center min-h-[44px] w-full @md:w-auto px-8 border border-[var(--brand-text,#171717)] text-[var(--brand-text,#171717)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,transform] duration-200"
+              style={{
+                color: scheme?.text ?? "var(--brand-text, #171717)",
+                borderColor: scheme?.text ?? "var(--brand-text, #171717)",
+                borderWidth: "1px",
+                borderStyle: "solid",
+                fontWeight: "600",
+              }}
+              resizable={true}
+              minWidth={140}
+              maxWidth={360}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -633,9 +801,15 @@ export function ProductRailSection({
   canvas,
   catalog,
   storeSlug,
+  colorSchemes,
   isPreview,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const scheme = resolveGentsScheme(settings.colorScheme, colorSchemes);
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const heading =
     typeof settings.heading === "string" && settings.heading
       ? settings.heading
@@ -655,12 +829,22 @@ export function ProductRailSection({
       ? settings.badgeTone
       : "dark";
   const showPulseDot = settings.showPulseDot === true;
+  const pulseColor =
+    typeof settings.pulseColor === "string" && settings.pulseColor.trim()
+      ? settings.pulseColor.trim()
+      : "#DC2626";
+  const showCta = settings.showCta !== false;
   const ctaLabel =
     typeof settings.ctaLabel === "string" ? settings.ctaLabel : "More";
   const ctaHref =
     typeof settings.ctaHref === "string" && settings.ctaHref
       ? settings.ctaHref
       : "/categories";
+  const emptyText =
+    typeof settings.emptyText === "string" && settings.emptyText.trim()
+      ? settings.emptyText.trim()
+      : `No products match "${source}" yet.`;
+  const cardOptions = readGentsCardOptions(settings);
 
   const products = useMemo(
     () =>
@@ -681,8 +865,11 @@ export function ProductRailSection({
 
   return (
     <section
-      className="w-full py-12 @md:py-16 bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readGentsPaddingY(settings.paddingY)} bg-[var(--brand-bg,#FAFAFA)] border-b border-[var(--brand-border,#E5E7EB)]`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: scheme?.text ?? "var(--brand-text, #171717)",
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10 flex items-center justify-between gap-4 mb-8 @md:mb-10"
@@ -696,7 +883,7 @@ export function ProductRailSection({
               label="Status Indicator"
               defaultIcon="square"
               defaultSize={8}
-              defaultColor="#DC2626"
+              defaultColor={pulseColor}
               minWidth={4}
               maxWidth={64}
               resizable={true}
@@ -713,7 +900,9 @@ export function ProductRailSection({
             display="inline-block"
             className="text-xs font-semibold uppercase tracking-[0.18em] whitespace-nowrap"
             style={{
-              color: showPulseDot ? "#DC2626" : "var(--brand-text, #171717)",
+              color: showPulseDot
+                ? pulseColor
+                : (scheme?.text ?? "var(--brand-text, #171717)"),
               fontWeight: "600",
             }}
             defaults={{ fontWeight: "600" }}
@@ -723,7 +912,7 @@ export function ProductRailSection({
           />
         </div>
 
-        {ctaLabel ? (
+        {showCta && ctaLabel ? (
           <OS2CanvasButton
             id={ctaId}
             canvas={canvas}
@@ -733,7 +922,7 @@ export function ProductRailSection({
             storeSlug={storeSlug}
             className="inline-flex items-center justify-center min-h-[40px] px-5 border border-[var(--brand-border-strong,#D1D1D1)] text-[10px] font-semibold uppercase tracking-[0.18em] hover:border-[var(--brand-text,#171717)] hover:bg-[var(--brand-text,#171717)] hover:text-[var(--brand-bg,#FFFFFF)] active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-200 shrink-0"
             style={{
-              color: "var(--brand-text, #171717)",
+              color: scheme?.text ?? "var(--brand-text, #171717)",
               borderColor: "var(--brand-border-strong, #D1D1D1)",
               borderWidth: "1px",
               borderStyle: "solid",
@@ -751,7 +940,7 @@ export function ProductRailSection({
           className="mx-auto px-5 @md:px-10 py-10 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] border border-dashed border-[var(--brand-border-strong,#D1D1D1)]"
           style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
         >
-          No products match &ldquo;{source}&rdquo; yet. Select another source or add products in your dashboard.
+          {emptyText}
         </div>
       ) : (
         <div
@@ -769,6 +958,7 @@ export function ProductRailSection({
                   storeSlug={storeSlug}
                   badgeLabel={badgeLabel || undefined}
                   badgeTone={badgeTone}
+                  cardOptions={cardOptions}
                 />
               </div>
             ))}
@@ -792,9 +982,15 @@ export function TabbedCollectionsSection({
   canvas,
   catalog,
   storeSlug,
+  colorSchemes,
   isPreview,
 }: OS2SectionRenderProps) {
   const { isDesignMode } = useOS2Editor();
+  const scheme = resolveGentsScheme(settings.colorScheme, colorSchemes);
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const heading =
     typeof settings.heading === "string" && settings.heading
       ? settings.heading
@@ -803,6 +999,16 @@ export function TabbedCollectionsSection({
     typeof settings.limit === "number" && settings.limit > 0
       ? settings.limit
       : 8;
+  const showAllTab = settings.showAllTab !== false;
+  const allTabLabel =
+    typeof settings.allTabLabel === "string" && settings.allTabLabel.trim()
+      ? settings.allTabLabel.trim()
+      : "All";
+  const emptyText =
+    typeof settings.emptyText === "string" && settings.emptyText.trim()
+      ? settings.emptyText.trim()
+      : "No items available in this collection yet.";
+  const cardOptions = readGentsCardOptions(settings);
 
   const categories = useMemo(
     () => resolveStoreCategories(catalog, isPreview || isDesignMode),
@@ -811,19 +1017,19 @@ export function TabbedCollectionsSection({
 
   const tabs = useMemo(
     () => [
-      { id: "all", label: "All" },
+      ...(showAllTab ? [{ id: "all", label: allTabLabel }] : []),
       ...categories.map((cat) => ({
         id: `category:${cat.id}`,
         label: cat.name,
       })),
     ],
-    [categories],
+    [categories, showAllTab, allTabLabel],
   );
 
   const [activeTabId, setActiveTabId] = useState("all");
   const effectiveTab = tabs.some((t) => t.id === activeTabId)
     ? activeTabId
-    : "all";
+    : (tabs[0]?.id ?? "all");
 
   const displayedProducts = useMemo(
     () =>
@@ -838,8 +1044,11 @@ export function TabbedCollectionsSection({
 
   return (
     <section
-      className="w-full py-12 @md:py-16 bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]"
-      style={{ color: "var(--brand-text, #171717)" }}
+      className={`w-full ${readGentsPaddingY(settings.paddingY)} bg-[var(--brand-surface,#FFFFFF)] border-b border-[var(--brand-border,#E5E7EB)]`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        color: scheme?.text ?? "var(--brand-text, #171717)",
+      }}
     >
       <div
         className="mx-auto px-5 @md:px-10"
@@ -896,7 +1105,7 @@ export function TabbedCollectionsSection({
 
         {displayedProducts.length === 0 ? (
           <div className="py-12 text-center text-xs uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
-            No items available in this collection yet.
+            {emptyText}
           </div>
         ) : (
           <div className="flex overflow-x-auto gap-4 @md:gap-6 pb-4 snap-x snap-mandatory">
@@ -905,7 +1114,11 @@ export function TabbedCollectionsSection({
                 key={product.id}
                 className="w-[172px] @sm:w-[220px] @md:w-[260px] shrink-0 snap-start"
               >
-                <GentsProductCard product={product} storeSlug={storeSlug} />
+                <GentsProductCard
+                  product={product}
+                  storeSlug={storeSlug}
+                  cardOptions={cardOptions}
+                />
               </div>
             ))}
           </div>

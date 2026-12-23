@@ -21,6 +21,7 @@ import {
   useStorefrontCheckout,
   type QuickVariantIntent,
 } from "@/src/components/checkout/StorefrontCheckoutProvider";
+import type { StorefrontSurfaceCopy } from "@/src/templates/storefront-surface-settings";
 import {
   acquireBodyScrollLock,
   CHECKOUT_FONT_FAMILY,
@@ -75,6 +76,7 @@ interface QuickVariantModalDialogProps {
   product: CheckoutProductInput;
   intent: QuickVariantIntent;
   cartItems: CheckoutCartItem[];
+  surfaceCopy: StorefrontSurfaceCopy;
   onClose: () => void;
   onAddToBag: (variant: CheckoutVariant | null, qty: number) => void;
   onBuyNow: (variant: CheckoutVariant | null, qty: number) => void;
@@ -84,6 +86,7 @@ function QuickVariantModalDialog({
   product,
   intent,
   cartItems,
+  surfaceCopy,
   onClose,
   onAddToBag,
   onBuyNow,
@@ -203,7 +206,7 @@ function QuickVariantModalDialog({
   const stockPill =
     effectiveStock <= 0
       ? {
-          label: "Sold Out",
+          label: surfaceCopy.variantSoldOutLabel,
           className: "bg-[#DC2626] text-[#FFFFFF] border-[#DC2626]",
         }
       : effectiveStock <= 5
@@ -235,10 +238,10 @@ function QuickVariantModalDialog({
   };
 
   const ctaLabel = isSoldOut
-    ? "Sold Out"
+    ? surfaceCopy.variantSoldOutLabel
     : intent === "buy_now"
-      ? `Buy Now ${formatCheckoutNaira(lineTotal)}`
-      : `Add to Bag ${formatCheckoutNaira(lineTotal)}`;
+      ? `${surfaceCopy.variantBuyNowCta} ${formatCheckoutNaira(lineTotal)}`
+      : `${surfaceCopy.variantAddCta} ${formatCheckoutNaira(lineTotal)}`;
 
   const panelInitial = prefersReducedMotion
     ? { opacity: 0 }
@@ -353,7 +356,7 @@ function QuickVariantModalDialog({
             <div>
               <div className="flex items-center justify-between gap-2 mb-2.5 min-w-0">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#71717A] shrink-0">
-                  Select Option
+                  {surfaceCopy.variantOptionLabel}
                 </span>
                 {selectedVariant && (
                   <span className="text-[12px] font-semibold text-[#111827] truncate">
@@ -388,12 +391,13 @@ function QuickVariantModalDialog({
                       aria-checked={isSelected}
                       disabled={isVariantSoldOut}
                       onClick={() => handleSelectVariant(variant)}
+                      style={{ borderRadius: "var(--co-radius, 10px)" }}
                       className={
                         isVariantSoldOut
-                          ? "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-medium border rounded-[10px] touch-manipulation bg-[#F4F5F7] text-[#9CA3AF] border-[#E5E7EB] line-through cursor-not-allowed"
+                          ? "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-medium border touch-manipulation bg-[#F4F5F7] text-[#9CA3AF] border-[#E5E7EB] line-through cursor-not-allowed"
                           : isSelected
-                            ? "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-semibold border rounded-[10px] touch-manipulation bg-[var(--co-brand)] text-[var(--co-brand-fg)] border-[var(--co-brand-border)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
-                            : "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-medium border rounded-[10px] touch-manipulation bg-[#FFFFFF] text-[#111827] border-[#D4D4D8] hover:bg-[#F4F5F7] hover:border-[#A1A1AA] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+                            ? "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-semibold border touch-manipulation bg-[var(--co-brand)] text-[var(--co-brand-fg)] border-[var(--co-brand-border)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+                            : "min-h-[38px] sm:min-h-[40px] w-full min-w-0 px-2.5 py-1.5 inline-flex items-center justify-center gap-1 text-[12px] font-medium border touch-manipulation bg-[#FFFFFF] text-[#111827] border-[#D4D4D8] hover:bg-[#F4F5F7] hover:border-[#A1A1AA] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
                       }
                     >
                       <span className="truncate">{variant.name}</span>
@@ -416,7 +420,7 @@ function QuickVariantModalDialog({
           <div className="rounded-[12px] bg-[#F7F8FA] border border-[#E5E7EB] px-3.5 py-2.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-[12px] font-semibold text-[#111827]">
-                Quantity
+                {surfaceCopy.variantQuantityLabel}
               </span>
               {quantityInBag > 0 && (
                 <span className="block text-[11px] text-[#71717A] tabular-nums truncate">
@@ -464,10 +468,11 @@ function QuickVariantModalDialog({
             type="button"
             disabled={isSoldOut || (options.length > 0 && !selectedVariant)}
             onClick={handleSubmit}
+            style={{ borderRadius: "var(--co-radius, 12px)" }}
             className={
               isSoldOut
-                ? "w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-[12px] text-[13px] font-semibold tabular-nums border bg-[#F4F5F7] text-[#9CA3AF] border-[#E5E7EB] cursor-not-allowed"
-                : "w-full h-11 px-4 inline-flex items-center justify-center gap-2 rounded-[12px] text-[13px] font-semibold tabular-nums border bg-[var(--co-brand)] text-[var(--co-brand-fg)] border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+                ? "w-full h-11 px-4 inline-flex items-center justify-center gap-2 text-[13px] font-semibold tabular-nums border bg-[#F4F5F7] text-[#9CA3AF] border-[#E5E7EB] cursor-not-allowed"
+                : "w-full h-11 px-4 inline-flex items-center justify-center gap-2 text-[13px] font-semibold tabular-nums border bg-[var(--co-brand)] text-[var(--co-brand-fg)] border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
             }
           >
             {ctaLabel}
@@ -478,9 +483,10 @@ function QuickVariantModalDialog({
               type="button"
               disabled={options.length > 0 && !selectedVariant}
               onClick={() => onBuyNow(selectedVariant, clampedQty)}
-              className="w-full h-10 px-4 inline-flex items-center justify-center rounded-[12px] text-[12px] font-semibold border border-[#D4D4D8] bg-[#FFFFFF] text-[#111827] hover:bg-[#F4F5F7] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+              style={{ borderRadius: "var(--co-radius, 12px)" }}
+              className="w-full h-10 px-4 inline-flex items-center justify-center text-[12px] font-semibold border border-[#D4D4D8] bg-[#FFFFFF] text-[#111827] hover:bg-[#F4F5F7] active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
             >
-              Buy Now
+              {surfaceCopy.variantBuyNowCta}
             </button>
           )}
         </div>
@@ -496,6 +502,7 @@ export function QuickVariantModal({
     quickVariantProduct,
     quickVariantIntent,
     items,
+    surfaceCopy,
     addItem,
     buyNow,
     openCart,
@@ -536,6 +543,7 @@ export function QuickVariantModal({
           product={quickVariantProduct}
           intent={quickVariantIntent}
           cartItems={items}
+          surfaceCopy={surfaceCopy}
           onClose={closeQuickVariant}
           onAddToBag={handleAddToBag}
           onBuyNow={handleBuyNow}

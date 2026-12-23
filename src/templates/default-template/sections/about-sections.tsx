@@ -16,6 +16,7 @@ import {
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
 import {
+  OS2EditableImage,
   OS2ImageEditBadge,
   useOS2ImageEditTrigger,
 } from "@/src/storefront-core/os2/editable-image";
@@ -198,6 +199,13 @@ export function AboutHeroSection({
   const heroHeight =
     (settings.height as string | undefined) ||
     "h-[35vh] min-h-[300px] @lg:h-[45vh]";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--color-bg-primary)";
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const showIntro = settings.showIntro !== false;
 
   const [heroIndex, setHeroIndex] = useState(0);
   const safeHeroIndex = heroImages.length > 0 ? heroIndex % heroImages.length : 0;
@@ -216,7 +224,7 @@ export function AboutHeroSection({
   const layout = canvasToLayoutShape(canvas);
 
   return (
-    <div className="@container w-full bg-[var(--color-bg-primary)]">
+    <div className="@container w-full" style={{ backgroundColor: bgColor }}>
       <div
         data-os2-image-trigger={isDesignMode ? "true" : undefined}
         onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
@@ -277,20 +285,24 @@ export function AboutHeroSection({
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-4 @sm:px-8 @lg:px-12 pt-12 @lg:pt-20 pointer-events-auto">
-        <div className="max-w-3xl mb-12 @lg:mb-16 min-w-0">
-          <OS2CanvasText
-            id={introId}
-            canvas={canvas}
-            as="h2"
-            defaultText={defaults.intro}
-            className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight block break-words"
-            resizable={true}
-            minWidth={300}
-            maxWidth={900}
-          />
+      {showIntro && (
+        <div
+          className={`max-w-[var(--os2-container-max,1200px)] mx-auto px-4 @sm:px-8 @lg:px-12 ${paddingYClass(paddingY)} pointer-events-auto`}
+        >
+          <div className="max-w-3xl min-w-0">
+            <OS2CanvasText
+              id={introId}
+              canvas={canvas}
+              as="h2"
+              defaultText={defaults.intro}
+              className="text-2xl @md:text-3xl @lg:text-4xl text-[var(--color-text-primary)] leading-snug @lg:leading-tight tracking-tight block break-words"
+              resizable={true}
+              minWidth={300}
+              maxWidth={900}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {!isDesignMode && <MobileLayoutStyles layout={layout} ids={[titleId, introId]} />}
     </div>
@@ -301,36 +313,81 @@ export function AboutGallerySection({
   sectionId,
   scope,
   settings,
+  blocks,
+  blockOrder,
   canvas,
   isDesignMode,
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
   const galleryCols = Number(settings.columns ?? 4);
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--color-bg-primary)";
+
+  const activeBlocks = (blockOrder ?? [])
+    .map((id) => ({ id, block: blocks?.[id] }))
+    .filter((entry) => entry.block && !entry.block.disabled);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 @sm:px-8 @lg:px-12">
+    <div className="w-full" style={{ backgroundColor: bgColor }}>
       <div
-        className={`${masonryColsClass(galleryCols)} gap-4 @lg:gap-6 space-y-4 @lg:space-y-6`}
+        className={`max-w-[var(--os2-container-max,1200px)] mx-auto px-4 @sm:px-8 @lg:px-12 ${paddingYClass(paddingY)}`}
       >
-        {ABOUT_MASONRY_IMAGES.map((img, idx) => {
-          const cardId = `${sectionId}-${idx}`;
-          const cardProps =
-            (isDesignMode
-              ? editor.activeSectionProps?.[cardId]
-              : canvas?.subSections?.[cardId]) ?? {};
-          return (
-            <GalleryCard
-              key={cardId}
-              id={cardId}
-              scope={scope}
-              parentSectionId={sectionId}
-              cardLabel={`Gallery Image ${idx + 1}`}
-              defaultImg={img.src}
-              aspect={img.aspect}
-              cardProps={cardProps}
-            />
-          );
-        })}
+        <div
+          className={`${masonryColsClass(galleryCols)} gap-4 @lg:gap-6 space-y-4 @lg:space-y-6`}
+        >
+          {activeBlocks.length > 0
+            ? activeBlocks.map(({ id, block }, idx) => {
+                const imgUrl =
+                  typeof block?.settings.imageUrl === "string"
+                    ? block.settings.imageUrl.trim()
+                    : "";
+                const alt =
+                  typeof block?.settings.alt === "string" && block.settings.alt
+                    ? block.settings.alt
+                    : `Gallery ${idx + 1}`;
+                const aspect =
+                  typeof block?.settings.aspect === "string" && block.settings.aspect
+                    ? block.settings.aspect
+                    : "aspect-[4/5]";
+                return (
+                  <OS2EditableImage
+                    key={id}
+                    scope={scope}
+                    sectionId={sectionId}
+                    blockId={id}
+                    settingKey="imageUrl"
+                    label={`Gallery Image ${idx + 1}`}
+                    src={imgUrl || ABOUT_MASONRY_IMAGES[idx % ABOUT_MASONRY_IMAGES.length].src}
+                    alt={alt}
+                    className={`break-inside-avoid w-full overflow-hidden rounded-[var(--radius-storefront,12px)] bg-[#f1f5f9] ${aspect}`}
+                    imgClassName="w-full h-full object-cover"
+                  />
+                );
+              })
+            : ABOUT_MASONRY_IMAGES.map((img, idx) => {
+                const cardId = `${sectionId}-${idx}`;
+                const cardProps =
+                  (isDesignMode
+                    ? editor.activeSectionProps?.[cardId]
+                    : canvas?.subSections?.[cardId]) ?? {};
+                return (
+                  <GalleryCard
+                    key={cardId}
+                    id={cardId}
+                    scope={scope}
+                    parentSectionId={sectionId}
+                    cardLabel={`Gallery Image ${idx + 1}`}
+                    defaultImg={img.src}
+                    aspect={img.aspect}
+                    cardProps={cardProps}
+                  />
+                );
+              })}
+        </div>
       </div>
     </div>
   );
@@ -346,6 +403,12 @@ export function AboutOfferSection({
   const defaults = resolveAboutDefaults(storeData.store_name || "");
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--color-bg-primary)";
+  const showTopBorder = settings.showTopBorder !== false;
+  const showEyebrow = settings.showEyebrow !== false;
 
   const nodePrefix = sectionId === "about-offer" ? "about-1" : sectionId;
   const challengeLabelId = `${nodePrefix}-challenge-label`;
@@ -355,20 +418,25 @@ export function AboutOfferSection({
   const layout = canvasToLayoutShape(canvas);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 @sm:px-8 @lg:px-12 pb-24">
-      <div
-        className={`mt-20 @lg:mt-32 border-t border-[var(--color-border-default)] ${paddingYClass(paddingY)}`}
-      >
-        <div className="grid grid-cols-1 @md:grid-cols-12 gap-8 @lg:gap-16">
-          <div className="@md:col-span-4 flex flex-col items-start gap-2 min-w-0">
-            <OS2CanvasText
-              id={challengeLabelId}
-              canvas={canvas}
-              as="span"
-              defaultText={defaults.challengeLabel}
-              className="text-xs uppercase tracking-widest text-[var(--color-text-muted)] block break-words"
-              resizable={false}
-            />
+    <div className="w-full" style={{ backgroundColor: bgColor }}>
+      <div className="max-w-[var(--os2-container-max,1200px)] mx-auto px-4 @sm:px-8 @lg:px-12 pb-24">
+        <div
+          className={`mt-12 @lg:mt-20 ${
+            showTopBorder ? "border-t border-[var(--color-border-default)]" : ""
+          } ${paddingYClass(paddingY)}`}
+        >
+          <div className="grid grid-cols-1 @md:grid-cols-12 gap-8 @lg:gap-16">
+            <div className="@md:col-span-4 flex flex-col items-start gap-2 min-w-0">
+              {showEyebrow && (
+                <OS2CanvasText
+                  id={challengeLabelId}
+                  canvas={canvas}
+                  as="span"
+                  defaultText={defaults.challengeLabel}
+                  className="text-xs uppercase tracking-widest text-[var(--color-text-muted)] block break-words"
+                  resizable={false}
+                />
+              )}
             <OS2CanvasText
               id={offerTitleId}
               canvas={canvas}
@@ -411,6 +479,7 @@ export function AboutOfferSection({
           ids={[challengeLabelId, offerTitleId, offerDescId, offerStoryId]}
         />
       )}
+    </div>
     </div>
   );
 }

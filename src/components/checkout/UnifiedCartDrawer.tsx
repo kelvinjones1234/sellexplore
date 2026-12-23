@@ -15,6 +15,7 @@ import {
 import type { CheckoutCartItem } from "@/src/lib/checkout/cart-engine";
 import { useStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
+import type { StorefrontSurfaceCopy } from "@/src/templates/storefront-surface-settings";
 import {
   acquireBodyScrollLock,
   CHECKOUT_FONT_FAMILY,
@@ -33,6 +34,7 @@ interface UnifiedCartDrawerPanelProps {
   itemCount: number;
   subtotal: number;
   checkoutHref: string;
+  surfaceCopy: StorefrontSurfaceCopy;
   onClose: () => void;
   onUpdateQty: (lineKey: string, qty: number) => void;
   onRemoveItem: (lineKey: string) => void;
@@ -50,6 +52,7 @@ function UnifiedCartDrawerPanel({
   itemCount,
   subtotal,
   checkoutHref,
+  surfaceCopy,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -182,7 +185,7 @@ function UnifiedCartDrawerPanel({
               id={headingId}
               className="text-[16px] font-semibold tracking-[-0.025em] text-[#111827] truncate"
             >
-              Shopping Bag
+              {surfaceCopy.cartHeading}
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-[#F4F5F7] text-[#111827] text-[12px] font-semibold tabular-nums shrink-0">
               {itemCount}
@@ -207,17 +210,18 @@ function UnifiedCartDrawerPanel({
                 <ShoppingBagIcon className="w-6 h-6" />
               </div>
               <p className="text-[16px] font-semibold tracking-[-0.02em] text-[#111827]">
-                Your bag is empty
+                {surfaceCopy.cartEmptyTitle}
               </p>
               <p className="mt-1 text-[13px] text-[#71717A] max-w-[26ch]">
-                Browse the store and add items to get started.
+                {surfaceCopy.cartEmptyBody}
               </p>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-5 h-11 px-6 inline-flex items-center justify-center rounded-xl bg-[var(--co-brand)] text-[var(--co-brand-fg)] border border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] text-[14px] font-semibold active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
+                style={{ borderRadius: "var(--co-radius, 12px)" }}
+                className="mt-5 h-11 px-6 inline-flex items-center justify-center bg-[var(--co-brand)] text-[var(--co-brand-fg)] border border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] text-[14px] font-semibold active:scale-[0.96] motion-reduce:active:scale-100 transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF]"
               >
-                Continue Shopping
+                {surfaceCopy.cartEmptyCta}
               </button>
             </div>
           ) : (
@@ -349,7 +353,7 @@ function UnifiedCartDrawerPanel({
 
             <div className="mt-1 flex items-center gap-1.5 text-[12px] text-[#71717A] min-w-0">
               <TruckIcon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Delivery calculated at checkout</span>
+              <span className="truncate">{surfaceCopy.cartDeliveryNote}</span>
             </div>
 
             <button
@@ -357,9 +361,12 @@ function UnifiedCartDrawerPanel({
               disabled={isNavigating}
               aria-busy={isNavigating}
               onClick={handleProceedToCheckout}
-              className="mt-4 w-full h-12 px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--co-brand)] text-[var(--co-brand-fg)] border border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-[var(--co-brand)] text-[14px] font-semibold active:scale-[0.96] disabled:active:scale-100 motion-reduce:active:scale-100 transition-[background-color,opacity,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F9FAFB]"
+              style={{ borderRadius: "var(--co-radius, 12px)" }}
+              className="mt-4 w-full h-12 px-5 inline-flex items-center justify-center gap-2 bg-[var(--co-brand)] text-[var(--co-brand-fg)] border border-[var(--co-brand-border)] hover:bg-[var(--co-brand-hover)] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-[var(--co-brand)] text-[14px] font-semibold active:scale-[0.96] disabled:active:scale-100 motion-reduce:active:scale-100 transition-[background-color,opacity,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F9FAFB]"
             >
-              <span>{isNavigating ? "Opening checkout..." : "Proceed to Checkout"}</span>
+              <span>
+                {isNavigating ? "Opening checkout..." : surfaceCopy.cartCheckoutCta}
+              </span>
             </button>
 
             <button
@@ -367,7 +374,7 @@ function UnifiedCartDrawerPanel({
               onClick={onClose}
               className="mt-2 w-full h-9 rounded-lg text-[13px] font-medium text-[#52525B] hover:text-[#111827] hover:bg-[#EBEBEB] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--co-brand-border)]"
             >
-              Continue shopping
+              {surfaceCopy.cartContinueLabel}
             </button>
           </div>
         )}
@@ -383,6 +390,7 @@ export function UnifiedCartDrawer({ checkoutHref }: UnifiedCartDrawerProps) {
     itemCount,
     subtotal,
     isCartOpen,
+    surfaceCopy,
     closeCart,
     updateQty,
     removeItem,
@@ -399,6 +407,7 @@ export function UnifiedCartDrawer({ checkoutHref }: UnifiedCartDrawerProps) {
           itemCount={itemCount}
           subtotal={subtotal}
           checkoutHref={resolvedCheckoutHref}
+          surfaceCopy={surfaceCopy}
           onClose={closeCart}
           onUpdateQty={updateQty}
           onRemoveItem={removeItem}

@@ -17,6 +17,7 @@ import { mapProduct } from "@/src/storefront-core/catalog";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
+  OS2CanvasButton,
   OS2CanvasText,
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
@@ -44,6 +45,23 @@ export function AnnouncementBarSection({
   }, [settings.text, settings.text2, settings.text3]);
 
   const [index, setIndex] = useState(0);
+  const autoRotate = settings.autoRotate === true;
+  const showArrows = settings.showArrows !== false;
+  const paddingYClass =
+    settings.paddingY === "compact"
+      ? "py-0.5"
+      : settings.paddingY === "spacious"
+        ? "py-2.5"
+        : "py-1";
+
+  useEffect(() => {
+    if (isDesignMode || !autoRotate || messages.length <= 1) return undefined;
+    const timer = window.setInterval(() => {
+      setIndex((prev) => (prev + 1) % messages.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [isDesignMode, autoRotate, messages.length]);
+
   const safeIndex = index % messages.length;
   const currentMessage = messages[safeIndex];
   const hasMultiple = messages.length > 1;
@@ -87,22 +105,26 @@ export function AnnouncementBarSection({
 
   return (
     <div
-      className="w-full min-w-0 overflow-hidden border-b border-[var(--brand-border,#E5E7EB)] flex items-center justify-between py-1 px-2 @md:px-8"
+      className={`w-full min-w-0 overflow-hidden border-b border-[var(--brand-border,#E5E7EB)] flex items-center justify-between ${paddingYClass} px-2 @md:px-8`}
       style={{ backgroundColor, color: textColor }}
     >
-      <button
-        type="button"
-        onClick={goPrev}
-        disabled={!hasMultiple}
-        aria-label="Previous announcement"
-        className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center shrink-0 transition-opacity duration-150 ${
-          hasMultiple
-            ? "hover:opacity-60 active:scale-[0.96] cursor-pointer"
-            : "opacity-30 cursor-default"
-        }`}
-      >
-        <ArrowLeftIcon className="w-3.5 h-3.5" />
-      </button>
+      {showArrows ? (
+        <button
+          type="button"
+          onClick={goPrev}
+          disabled={!hasMultiple}
+          aria-label="Previous announcement"
+          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center shrink-0 transition-opacity duration-150 ${
+            hasMultiple
+              ? "hover:opacity-60 active:scale-[0.96] cursor-pointer"
+              : "opacity-30 cursor-default"
+          }`}
+        >
+          <ArrowLeftIcon className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <span className="w-4 shrink-0" />
+      )}
 
       {isDesignMode ? (
         <div className="min-w-0 flex-1 inline-flex items-center justify-center">
@@ -127,19 +149,23 @@ export function AnnouncementBarSection({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={goNext}
-        disabled={!hasMultiple}
-        aria-label="Next announcement"
-        className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center shrink-0 transition-opacity duration-150 ${
-          hasMultiple
-            ? "hover:opacity-60 active:scale-[0.96] cursor-pointer"
-            : "opacity-30 cursor-default"
-        }`}
-      >
-        <ArrowRightIcon className="w-3.5 h-3.5" />
-      </button>
+      {showArrows ? (
+        <button
+          type="button"
+          onClick={goNext}
+          disabled={!hasMultiple}
+          aria-label="Next announcement"
+          className={`min-w-[36px] min-h-[36px] inline-flex items-center justify-center shrink-0 transition-opacity duration-150 ${
+            hasMultiple
+              ? "hover:opacity-60 active:scale-[0.96] cursor-pointer"
+              : "opacity-30 cursor-default"
+          }`}
+        >
+          <ArrowRightIcon className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <span className="w-4 shrink-0" />
+      )}
 
       {!isDesignMode && (
         <MobileLayoutStyles
@@ -258,9 +284,63 @@ export function HeaderNavbarSection({
 
   const isSticky = settings.sticky !== false;
   const showLogo = settings.showLogo !== false;
+  const logoHeight =
+    typeof settings.logoHeight === "number" &&
+    Number.isFinite(settings.logoHeight)
+      ? Math.min(56, Math.max(20, settings.logoHeight))
+      : 36;
+  const navAlignment =
+    settings.navAlignment === "center" ? "justify-center" : "justify-start";
   const showBrandText = settings.showBrandText === true;
   const showSearch = settings.showSearch !== false;
   const showCartButton = settings.showCartButton !== false;
+  const searchLabel =
+    typeof settings.searchLabel === "string" && settings.searchLabel.trim()
+      ? settings.searchLabel.trim()
+      : "Search";
+  const bagLabel =
+    typeof settings.bagLabel === "string" && settings.bagLabel.trim()
+      ? settings.bagLabel.trim()
+      : "Bag";
+  const mobileMenuTitle =
+    typeof settings.mobileMenuTitle === "string" &&
+    settings.mobileMenuTitle.trim()
+      ? settings.mobileMenuTitle.trim()
+      : "Menu";
+  const showCurrencyBadge = settings.showCurrencyBadge !== false;
+  const currencyLabel =
+    typeof settings.currencyLabel === "string" && settings.currencyLabel.trim()
+      ? settings.currencyLabel.trim()
+      : "NGN";
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" &&
+    settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "SEARCH PRODUCTS, CATEGORIES...";
+  const searchEmptyText =
+    typeof settings.searchEmptyText === "string" &&
+    settings.searchEmptyText.trim()
+      ? settings.searchEmptyText.trim()
+      : "No products found";
+  const searchMinCharsText =
+    typeof settings.searchMinCharsText === "string" &&
+    settings.searchMinCharsText.trim()
+      ? settings.searchMinCharsText.trim()
+      : "Type at least 2 characters to search";
+  const searchViewAllLabel =
+    typeof settings.searchViewAllLabel === "string" &&
+    settings.searchViewAllLabel.trim()
+      ? settings.searchViewAllLabel.trim()
+      : "View All";
+  const showCta = settings.showCta === true;
+  const ctaLabel =
+    showCta && typeof settings.ctaLabel === "string"
+      ? settings.ctaLabel.trim()
+      : "";
+  const ctaHref =
+    typeof settings.ctaHref === "string" && settings.ctaHref.trim()
+      ? settings.ctaHref.trim()
+      : "/categories";
 
   const storeName =
     typeof storeData.store_name === "string" && storeData.store_name.trim()
@@ -388,7 +468,11 @@ export function HeaderNavbarSection({
             e.currentTarget.dataset.fallbackApplied = "true";
             e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
           }}
-          imgClassName="h-9 @md:h-10 w-auto max-w-[140px] object-contain"
+          imgClassName="w-auto max-w-[160px] object-contain"
+          imgStyle={{
+            height: `${logoHeight}px`,
+            maxHeight: "calc(var(--navbar-height, 64px) - 12px)",
+          }}
         />
       ) : null}
       {showBrandText || !showLogo || !effectiveLogoUrl ? (
@@ -426,8 +510,11 @@ export function HeaderNavbarSection({
         }}
       >
         <div
-          className="mx-auto flex items-center justify-between px-4 @md:px-8 h-16 relative"
-          style={{ maxWidth: "var(--os2-container-max, 1280px)" }}
+          className="mx-auto flex items-center justify-between px-4 @md:px-8 relative"
+          style={{
+            maxWidth: "var(--os2-container-max, 1280px)",
+            minHeight: "var(--navbar-height, 64px)",
+          }}
         >
           {/* LEFT: Mobile controls / Desktop links */}
           <div className="flex items-center justify-start flex-1 gap-1 @md:gap-6 min-w-0">
@@ -459,9 +546,9 @@ export function HeaderNavbarSection({
 
             <nav
               aria-label="Main navigation"
-              className="hidden @md:flex items-center gap-6 @lg:gap-8 min-w-0 overflow-hidden"
+              className={`hidden @md:flex flex-wrap items-center gap-x-5 gap-y-1.5 min-w-0 ${navAlignment}`}
             >
-              {navLinks.slice(0, 5).map((item, idx) => {
+              {navLinks.map((item, idx) => {
                 const resolvedHref = resolveHref(item.href);
                 if (isDesignMode) {
                   return (
@@ -505,8 +592,23 @@ export function HeaderNavbarSection({
             )}
           </div>
 
-          {/* RIGHT: Desktop Search + Bag */}
-          <div className="flex items-center justify-end flex-1 gap-1 @md:gap-5 min-w-0">
+          {/* RIGHT: Desktop Search + CTA + Bag */}
+          <div className="flex items-center justify-end flex-1 gap-1 @md:gap-4 min-w-0">
+            {ctaLabel ? (
+              <OS2CanvasButton
+                id={`${sectionId}-cta`}
+                canvas={canvas}
+                label="Action Link"
+                defaultText={ctaLabel}
+                defaultHref={ctaHref}
+                storeSlug={storeSlug}
+                className="hidden @lg:inline-flex items-center min-h-[36px] px-3 border border-current text-[10px] font-semibold uppercase tracking-[0.14em] hover:opacity-70 transition-opacity whitespace-nowrap"
+                style={{ color: textColor, fontWeight: "600" }}
+                resizable={false}
+                movable={false}
+              />
+            ) : null}
+
             {showSearch ? (
               <button
                 type="button"
@@ -518,7 +620,7 @@ export function HeaderNavbarSection({
                 className="hidden @md:inline-flex items-center gap-1.5 min-h-[40px] px-2 text-[11px] font-medium uppercase tracking-[0.14em] hover:opacity-60 active:scale-[0.96] transition-[opacity,transform] duration-150 cursor-pointer"
               >
                 <SearchIcon className="w-4 h-4 shrink-0" />
-                <span className="hidden @lg:inline">Search</span>
+                <span className="hidden @lg:inline">{searchLabel}</span>
               </button>
             ) : null}
 
@@ -548,7 +650,7 @@ export function HeaderNavbarSection({
                     </span>
                   ) : null}
                 </span>
-                <span className="hidden @lg:inline">Bag</span>
+                <span className="hidden @lg:inline">{bagLabel}</span>
               </button>
             ) : null}
           </div>
@@ -574,9 +676,9 @@ export function HeaderNavbarSection({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="SEARCH PRODUCTS, CATEGORIES..."
+                placeholder={searchPlaceholder}
                 aria-label="Search store products"
-                className="w-full min-h-[40px] bg-transparent text-xs @md:text-sm font-semibold uppercase tracking-[0.14em] placeholder:text-[var(--brand-text-muted,#9CA3AF)] focus:outline-none"
+                className="w-full min-h-[40px] bg-transparent text-base @md:text-sm font-semibold uppercase tracking-[0.14em] placeholder:text-[var(--brand-text-muted,#9CA3AF)] focus:outline-none"
               />
               {searchQuery ? (
                 <button
@@ -603,7 +705,7 @@ export function HeaderNavbarSection({
             >
               {searchQuery.trim().length < 2 ? (
                 <p className="py-10 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-text-muted,#787574)]">
-                  Type at least 2 characters to search
+                  {searchMinCharsText}
                 </p>
               ) : searchResults.length > 0 ? (
                 <div>
@@ -616,7 +718,7 @@ export function HeaderNavbarSection({
                       onClick={(e) => handleLinkClick(e, "/categories", closeSearch)}
                       className="text-[10px] font-semibold uppercase tracking-[0.16em] border-b border-current pb-0.5 hover:opacity-60 transition-opacity shrink-0"
                     >
-                      View All
+                      {searchViewAllLabel}
                     </Link>
                   </div>
                   <div className="grid grid-cols-2 @md:grid-cols-4 gap-3 @md:gap-5">
@@ -634,7 +736,7 @@ export function HeaderNavbarSection({
                 <div className="py-10 flex flex-col items-center justify-center gap-3 text-[var(--brand-text-muted,#787574)]">
                   <SearchIcon className="w-5 h-5 opacity-50" />
                   <span className="text-[10px] font-semibold uppercase tracking-[0.18em]">
-                    No products found
+                    {searchEmptyText}
                   </span>
                 </div>
               )}
@@ -677,7 +779,7 @@ export function HeaderNavbarSection({
               }}
             >
               <span className="text-xs font-semibold uppercase tracking-[0.2em]">
-                Menu
+                {mobileMenuTitle}
               </span>
               <button
                 type="button"
@@ -715,14 +817,16 @@ export function HeaderNavbarSection({
               <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)] truncate pr-2">
                 {storeName}
               </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
-                  Currency
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">
-                  NGN
-                </span>
-              </div>
+              {showCurrencyBadge ? (
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-text-muted,#787574)]">
+                    Currency
+                  </span>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">
+                    {currencyLabel}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </aside>
         </>

@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MenuIcon, XIcon } from "@/src/components/icons";
+import { useRouter } from "next/navigation";
+import { MenuIcon, SearchIcon, XIcon } from "@/src/components/icons";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
+import { mapProduct } from "@/src/storefront-core/catalog";
+import { formatNaira } from "@/src/storefront-core/product";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
@@ -25,10 +28,27 @@ export function AnnouncementBarSection({
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const resolveHref = useStorefrontHref(storeSlug);
-  const text =
-    typeof settings.text === "string" && settings.text.trim()
-      ? settings.text
-      : "Complimentary delivery on curated orders this week";
+  const messages = useMemo(() => {
+    const first =
+      typeof settings.text === "string" && settings.text.trim()
+        ? settings.text.trim()
+        : "Complimentary delivery on curated orders this week";
+    const second = typeof settings.text2 === "string" ? settings.text2.trim() : "";
+    const third = typeof settings.text3 === "string" ? settings.text3.trim() : "";
+    return [first, second, third].filter((m) => m.length > 0);
+  }, [settings.text, settings.text2, settings.text3]);
+
+  const [activeIdx, setActiveIdx] = useState(0);
+  useEffect(() => {
+    if (isDesignMode || messages.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIdx((i) => (i + 1) % messages.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [isDesignMode, messages.length]);
+
+  const safeIdx = activeIdx < messages.length ? activeIdx : 0;
+  const text = messages[safeIdx];
   const linkHref =
     typeof settings.linkHref === "string" && settings.linkHref.trim()
       ? settings.linkHref.trim()
@@ -41,26 +61,46 @@ export function AnnouncementBarSection({
     typeof settings.textColor === "string" && settings.textColor
       ? settings.textColor
       : "var(--brand-bg, #FFFFFF)";
+  const iconName =
+    typeof settings.icon === "string" && settings.icon && settings.icon !== "none"
+      ? settings.icon
+      : "";
+  const paddingYClass =
+    settings.paddingY === "compact"
+      ? "py-1.5"
+      : settings.paddingY === "spacious"
+        ? "py-3"
+        : "py-2";
 
   const textNodeId = `${sectionId}-text`;
   const content = (
-    <OS2CanvasText
-      id={textNodeId}
-      canvas={canvas}
-      as="span"
-      label="Announcement"
-      defaultText={text}
-      display="inline-block"
-      resizable={false}
-      movable={false}
-      className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate whitespace-nowrap"
-      style={{ color: textColor }}
-    />
+    <span className="inline-flex items-center gap-1.5 max-w-full">
+      {iconName ? (
+        <RegistryIcon
+          name={iconName}
+          fallback="sparkles"
+          className="w-3.5 h-3.5 shrink-0"
+          strokeWidth={1.75}
+        />
+      ) : null}
+      <OS2CanvasText
+        id={textNodeId}
+        canvas={canvas}
+        as="span"
+        label="Announcement"
+        defaultText={text}
+        display="inline-block"
+        resizable={false}
+        movable={false}
+        className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate whitespace-nowrap"
+        style={{ color: textColor }}
+      />
+    </span>
   );
 
   return (
     <div
-      className="w-full min-w-0 overflow-hidden py-2 px-4 text-center flex items-center justify-center"
+      className={`w-full min-w-0 overflow-hidden ${paddingYClass} px-4 text-center flex items-center justify-center`}
       style={{ backgroundColor, color: textColor }}
     >
       {isDesignMode ? (
@@ -193,16 +233,52 @@ export function HeaderNavbarSection({
   storeData,
   storeSlug,
   navigation,
+  catalog,
 }: OS2SectionRenderProps) {
   const { isDesignMode, onNavigateInEditor } = useOS2Editor();
   const resolveHref = useStorefrontHref(storeSlug);
+  const router = useRouter();
   const checkout = useOptionalStorefrontCheckout();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchOpen && !isDesignMode) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen, isDesignMode]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchOpen]);
 
   const sticky = settings.sticky !== false;
   const showLogo = settings.showLogo !== false;
+  const logoHeight =
+    typeof settings.logoHeight === "number" &&
+    Number.isFinite(settings.logoHeight)
+      ? Math.min(56, Math.max(20, settings.logoHeight))
+      : 32;
+  const borderWidth =
+    settings.borderWidth === "0px" || settings.borderWidth === "2px"
+      ? settings.borderWidth
+      : "1px";
+  const showSearch = settings.showSearch !== false;
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" &&
+    settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "Search products...";
   const showBrandText = settings.showBrandText === true;
   const showCartButton = settings.showCartButton !== false;
+  const showCta = settings.showCta !== false;
   const navAlignment =
     settings.navAlignment === "left" || settings.navAlignment === "right"
       ? settings.navAlignment
@@ -227,8 +303,37 @@ export function HeaderNavbarSection({
     typeof settings.cartButtonRadius === "string" && settings.cartButtonRadius
       ? settings.cartButtonRadius
       : "var(--brand-radius, 0.75rem)";
+  const cartButtonBgColor =
+    typeof settings.cartButtonBgColor === "string" &&
+    settings.cartButtonBgColor.trim()
+      ? settings.cartButtonBgColor.trim()
+      : "var(--co-brand, var(--brand-primary, #bc5633))";
+  const cartButtonTextColor =
+    typeof settings.cartButtonTextColor === "string" &&
+    settings.cartButtonTextColor.trim()
+      ? settings.cartButtonTextColor.trim()
+      : "var(--co-brand-fg, var(--color-on-brand, #ffffff))";
   const ctaLabel =
-    typeof settings.ctaLabel === "string" ? settings.ctaLabel.trim() : "";
+    showCta && typeof settings.ctaLabel === "string"
+      ? settings.ctaLabel.trim()
+      : "";
+
+  const allProducts = useMemo(
+    () => (catalog?.products ?? []).map(mapProduct),
+    [catalog?.products],
+  );
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return allProducts
+      .filter((p) => {
+        const nameMatch = p.name.toLowerCase().includes(q);
+        const catMatch = (p.category ?? "").toLowerCase().includes(q);
+        return nameMatch || catMatch;
+      })
+      .slice(0, 6);
+  }, [allProducts, searchQuery]);
   const ctaHref =
     typeof settings.ctaHref === "string" && settings.ctaHref.trim()
       ? settings.ctaHref.trim()
@@ -303,7 +408,11 @@ export function HeaderNavbarSection({
             e.currentTarget.dataset.fallbackApplied = "true";
             e.currentTarget.src = RIFF_BRAND_ASSETS.logoOrangeSvg;
           }}
-          imgClassName="h-8 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto max-w-[140px] object-contain shrink-0"
+          imgClassName="w-auto max-w-[160px] object-contain shrink-0"
+          imgStyle={{
+            height: `${logoHeight}px`,
+            maxHeight: "calc(var(--navbar-height, 64px) - 12px)",
+          }}
         />
       ) : null}
       {showBrandText || (!showLogo || !effectiveLogoUrl) ? (
@@ -332,10 +441,12 @@ export function HeaderNavbarSection({
 
   return (
     <header
-      className={`${sticky && !isDesignMode ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-b border-[var(--brand-border,#e5e7eb)]`}
+      className={`${sticky && !isDesignMode ? "sticky top-[var(--preview-banner-height,0px)] z-30" : "relative z-20"} w-full border-[var(--brand-border,#e5e7eb)]`}
       style={{
         backgroundColor,
         color: textColor,
+        borderBottomWidth: borderWidth,
+        borderBottomStyle: borderWidth === "0px" ? "none" : "solid",
         ...(borderColor ? { borderColor } : {}),
       }}
     >
@@ -400,6 +511,26 @@ export function HeaderNavbarSection({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {showSearch ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (!isDesignMode) {
+                  setSearchOpen((prev) => !prev);
+                  setMobileMenuOpen(false);
+                }
+              }}
+              aria-label={searchOpen ? "Close search" : "Search products"}
+              className="min-w-[44px] min-h-[44px] @sm:min-w-[38px] @sm:min-h-[38px] rounded-full inline-flex items-center justify-center hover:bg-[var(--brand-surface-hover,#f2f4f5)] active:scale-[0.96] transition-transform cursor-pointer shrink-0"
+            >
+              {searchOpen ? (
+                <XIcon className="w-4 h-4" strokeWidth={1.75} />
+              ) : (
+                <SearchIcon className="w-4 h-4" strokeWidth={1.75} />
+              )}
+            </button>
+          ) : null}
+
           {ctaLabel ? (
             <OS2CanvasButton
               id={ctaNodeId}
@@ -433,8 +564,8 @@ export function HeaderNavbarSection({
               aria-label="Open cart"
               className="inline-flex items-center justify-center gap-2 min-h-[44px] @sm:min-h-0 @sm:h-10 px-3.5 text-xs font-semibold active:scale-[0.96] transition-[opacity,transform] duration-150 hover:opacity-90 cursor-pointer shrink-0"
               style={{
-                backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
-                color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
+                backgroundColor: cartButtonBgColor,
+                color: cartButtonTextColor,
                 borderRadius: cartButtonRadius,
               }}
             >
@@ -453,6 +584,108 @@ export function HeaderNavbarSection({
           )}
         </div>
       </div>
+
+      {searchOpen && !isDesignMode && (
+        <div
+          className="border-t border-[var(--brand-border,#e5e7eb)] px-3 @sm:px-6 py-3"
+          style={{ backgroundColor }}
+        >
+          <div
+            className="mx-auto space-y-2.5"
+            style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = searchQuery.trim();
+                setSearchOpen(false);
+                router.push(
+                  resolveHref(
+                    q ? `/categories?q=${encodeURIComponent(q)}` : "/categories",
+                  ),
+                );
+              }}
+              className="flex items-center gap-2 border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#ffffff)] px-3 min-h-[44px]"
+              style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
+            >
+              <SearchIcon className="w-4 h-4 opacity-55 shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                className="w-full bg-transparent text-base @sm:text-sm outline-none text-[var(--brand-text,#0f0e0d)]"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </form>
+
+            {searchQuery.trim() && (
+              <div className="divide-y divide-[var(--brand-border,#e5e7eb)] border border-[var(--brand-border,#e5e7eb)] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)] overflow-hidden" style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}>
+                {searchResults.length > 0 ? (
+                  <>
+                    {searchResults.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={resolveHref(`/p/${p.slug || p.id}`)}
+                        onClick={() => setSearchOpen(false)}
+                        className="flex items-center gap-3 px-3 py-2.5 hover:bg-[var(--brand-surface-hover,#f2f4f5)] transition-colors"
+                      >
+                        {p.image ? (
+                          <img
+                            src={p.image}
+                            alt={p.name}
+                            className="w-10 h-10 object-cover rounded shrink-0 bg-[var(--brand-surface-subtle,#f2f4f5)]"
+                          />
+                        ) : (
+                          <span className="w-10 h-10 rounded shrink-0 bg-[var(--brand-surface-subtle,#f2f4f5)]" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium truncate">
+                            {p.name}
+                          </span>
+                          {p.category ? (
+                            <span className="block text-[11px] opacity-60 truncate">
+                              {p.category}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums shrink-0">
+                          {formatNaira(p.discount_price ?? p.price)}
+                        </span>
+                      </Link>
+                    ))}
+                    <Link
+                      href={resolveHref(
+                        `/categories?q=${encodeURIComponent(searchQuery.trim())}`,
+                      )}
+                      onClick={() => setSearchOpen(false)}
+                      className="block px-3 py-2.5 text-center text-xs font-semibold hover:bg-[var(--brand-surface-hover,#f2f4f5)]"
+                      style={{ color: "var(--brand-primary, #bc5633)" }}
+                    >
+                      View all results for &ldquo;{searchQuery.trim()}&rdquo;
+                    </Link>
+                  </>
+                ) : (
+                  <p className="px-3 py-4 text-center text-xs opacity-65">
+                    No products match &ldquo;{searchQuery.trim()}&rdquo;.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {mobileMenuOpen && (
         <div

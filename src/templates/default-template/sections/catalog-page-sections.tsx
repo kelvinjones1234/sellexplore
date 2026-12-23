@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CheckIcon,
@@ -27,7 +27,6 @@ import { getProductUrl } from "@/src/lib/site";
 import { buildProductWhatsAppShareUrl } from "@/src/lib/whatsapp";
 import { formatNaira } from "@/src/storefront-core/product";
 import { mapProduct, type UIProduct } from "@/src/storefront-core/catalog";
-import { BUILDER_CANVAS_WIDTH, DESIGN_WIDTH } from "@/src/storefront-core/design-constants";
 import {
   catalogProductToDetailProduct,
   resolveCollectionSource,
@@ -54,13 +53,12 @@ import {
 } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { Product } from "@/src/storefront-core/product";
-import { useMediaQuery } from "@/src/storefront-core/use-scaled-text-style";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 import {
   DEFAULT_CATEGORY,
   DEFAULT_CATEGORY_PRODUCTS,
 } from "../shared/category-detail-defaults";
-import ProductCard from "./product-card";
+import ProductCard, { type ProductCardDisplayOptions } from "./product-card";
 
 const DEFAULT_BANNER_IMAGE =
   "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600";
@@ -105,7 +103,17 @@ export function CategoriesPageSection({
   const resolveStoreHref = useStorefrontHref(storeSlug);
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | number>("all");
+  const [currentPage, setCurrentPage] = useState(1);
   const [heroIndex, setHeroIndex] = useState(0);
+
+  useEffect(() => {
+    if (isDesignMode || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const initialQ = params.get("q");
+    if (!initialQ) return;
+    const rafId = window.requestAnimationFrame(() => setQuery(initialQ));
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isDesignMode]);
 
   const isSampleForced = isDesignMode && editor.previewDataMode === "sample";
   const effectiveCatalog = isSampleForced ? null : catalog;
@@ -145,6 +153,55 @@ export function CategoriesPageSection({
     "min-h-[240px] @md:min-h-[320px] @lg:min-h-[35vh]";
   const columns = Number(settings.columns ?? 5);
   const showSearchBar = settings.showSearchBar !== false;
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--color-bg-primary)";
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const showBreadcrumb = settings.showBreadcrumb !== false;
+  const showSubtitle = settings.showSubtitle !== false;
+  const showResultsCount = settings.showResultsCount !== false;
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" && settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "Search products...";
+  const filterPlaceholder =
+    typeof settings.filterPlaceholder === "string" && settings.filterPlaceholder.trim()
+      ? settings.filterPlaceholder.trim()
+      : "Filter by category";
+  const allCategoriesLabel =
+    typeof settings.allCategoriesLabel === "string" && settings.allCategoriesLabel.trim()
+      ? settings.allCategoriesLabel.trim()
+      : "All Categories";
+  const clearFiltersLabel =
+    typeof settings.clearFiltersLabel === "string" && settings.clearFiltersLabel.trim()
+      ? settings.clearFiltersLabel.trim()
+      : "Clear all filters";
+  const emptyCatalogTitle =
+    typeof settings.emptyCatalogTitle === "string" && settings.emptyCatalogTitle.trim()
+      ? settings.emptyCatalogTitle.trim()
+      : "Catalog is being stocked";
+  const emptyCatalogBody =
+    typeof settings.emptyCatalogBody === "string" && settings.emptyCatalogBody.trim()
+      ? settings.emptyCatalogBody.trim()
+      : "This store hasn't added products yet. Check back soon.";
+  const itemsPerPage =
+    typeof settings.itemsPerPage === "number" && settings.itemsPerPage > 0
+      ? Math.round(settings.itemsPerPage)
+      : 0;
+  const cardOptions: ProductCardDisplayOptions = {
+    showDiscountBadge: settings.showDiscountBadge !== false,
+    showCategoryLabel: settings.showCategoryLabel !== false,
+    showQuickAdd: settings.showQuickAdd !== false,
+    addLabel: typeof settings.addLabel === "string" ? settings.addLabel : undefined,
+    selectLabel: typeof settings.selectLabel === "string" ? settings.selectLabel : undefined,
+    soldOutLabel: typeof settings.soldOutLabel === "string" ? settings.soldOutLabel : undefined,
+    imageAspect:
+      settings.cardImageAspect === "square" || settings.cardImageAspect === "portrait"
+        ? settings.cardImageAspect
+        : "default",
+  };
 
   const rawPos = settings.position;
   const posCfg: { desktop?: string; mobile?: string } =
@@ -178,10 +235,10 @@ export function CategoriesPageSection({
 
   const filterOptions = useMemo(
     () => [
-      { value: "all", label: "All Categories" },
+      { value: "all", label: allCategoriesLabel },
       ...resolvedCategories.map((c) => ({ value: c.name, label: c.name })),
     ],
-    [resolvedCategories],
+    [resolvedCategories, allCategoriesLabel],
   );
 
   const effectiveCategory =
@@ -209,6 +266,14 @@ export function CategoriesPageSection({
       : resolvedCategories.find((c) => c.name === effectiveCategory)?.name ??
         "Products";
 
+  const totalPages =
+    itemsPerPage > 0 ? Math.max(1, Math.ceil(filteredProducts.length / itemsPerPage)) : 1;
+  const safePage = Math.min(currentPage, totalPages);
+  const displayedProducts =
+    itemsPerPage > 0
+      ? filteredProducts.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage)
+      : filteredProducts;
+
   const breadcrumbId = `${sectionId}-breadcrumb`;
   const titleId = `${sectionId}-title`;
   const subtitleId = `${sectionId}-subtitle`;
@@ -221,7 +286,8 @@ export function CategoriesPageSection({
     <div
       className={`@container w-full h-full ${
         isDesignMode ? "min-h-full" : "min-h-screen"
-      } bg-[var(--color-bg-primary)] pb-24 text-[var(--color-text-primary)]`}
+      } pb-24 text-[var(--color-text-primary)]`}
+      style={{ backgroundColor: bgColor }}
     >
       {/* Header / Hero Banner */}
       <div
@@ -272,38 +338,40 @@ export function CategoriesPageSection({
         </div>
 
         <div
-          className={`relative z-20 max-w-[1200px] w-full mx-auto px-4 @sm:px-6 py-10 @md:py-14 flex flex-col justify-center ${bannerAlign}`}
+          className={`relative z-20 max-w-[var(--os2-container-max,1200px)] w-full mx-auto px-4 @sm:px-6 py-10 @md:py-14 flex flex-col justify-center ${bannerAlign}`}
         >
-          <OS2CanvasText
-            id={breadcrumbId}
-            canvas={canvas}
-            as="nav"
-            ariaLabel="Breadcrumb"
-            label="Breadcrumb"
-            readOnly={true}
-            defaultText="Home / Categories"
-            display="inline-block"
-            wrapperClassName="mb-4 max-w-full"
-            className="text-xs uppercase tracking-wider font-semibold block"
-            style={{ color: "rgba(255, 255, 255, 0.75)" }}
-            defaults={{ fontWeight: "600" }}
-            resizable={false}
-            movable={false}
-            renderLiveContent={() => (
-              <span className="inline-flex items-center gap-1.5">
-                <Link
-                  href={resolveStoreHref("/")}
-                  className="hover:opacity-100 opacity-85 transition-opacity"
-                >
-                  Home
-                </Link>
-                <span aria-hidden className="opacity-55">
-                  /
+          {showBreadcrumb && (
+            <OS2CanvasText
+              id={breadcrumbId}
+              canvas={canvas}
+              as="nav"
+              ariaLabel="Breadcrumb"
+              label="Breadcrumb"
+              readOnly={true}
+              defaultText="Home / Categories"
+              display="inline-block"
+              wrapperClassName="mb-4 max-w-full"
+              className="text-xs uppercase tracking-wider font-semibold block"
+              style={{ color: "rgba(255, 255, 255, 0.75)" }}
+              defaults={{ fontWeight: "600" }}
+              resizable={false}
+              movable={false}
+              renderLiveContent={() => (
+                <span className="inline-flex items-center gap-1.5">
+                  <Link
+                    href={resolveStoreHref("/")}
+                    className="hover:opacity-100 opacity-85 transition-opacity"
+                  >
+                    Home
+                  </Link>
+                  <span aria-hidden className="opacity-55">
+                    /
+                  </span>
+                  <span>Categories</span>
                 </span>
-                <span>Categories</span>
-              </span>
-            )}
-          />
+              )}
+            />
+          )}
 
           <OS2CanvasText
             id={titleId}
@@ -317,16 +385,18 @@ export function CategoriesPageSection({
             maxWidth={800}
           />
 
-          <OS2CanvasText
-            id={subtitleId}
-            canvas={canvas}
-            as="p"
-            defaultText="Explore every category and find exactly what you're looking for."
-            className="max-w-2xl text-sm @sm:text-base @md:text-lg text-white/90 drop-shadow-sm leading-relaxed block"
-            resizable={true}
-            minWidth={200}
-            maxWidth={700}
-          />
+          {showSubtitle && (
+            <OS2CanvasText
+              id={subtitleId}
+              canvas={canvas}
+              as="p"
+              defaultText="Explore every category and find exactly what you're looking for."
+              className="max-w-2xl text-sm @sm:text-base @md:text-lg text-white/90 drop-shadow-sm leading-relaxed block"
+              resizable={true}
+              minWidth={200}
+              maxWidth={700}
+            />
+          )}
         </div>
       </div>
 
@@ -337,20 +407,26 @@ export function CategoriesPageSection({
             isDesignMode ? "relative" : "sticky top-0"
           } z-30 border-b border-[var(--brand-border,var(--color-border-default,#e5e7eb))] bg-[var(--brand-bg,#ffffff)] shadow-sm`}
         >
-          <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-3.5 flex flex-col gap-3 @md:flex-row @md:items-center @md:gap-5">
+          <div className="max-w-[var(--os2-container-max,1200px)] mx-auto px-4 @sm:px-6 py-3.5 flex flex-col gap-3 @md:flex-row @md:items-center @md:gap-5">
             <div className="relative flex-1 min-w-0">
               <FloatingLabelInput
                 type="text"
                 name="productSearch"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search products..."
-                aria-label="Search products"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
               />
               {query ? (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    setCurrentPage(1);
+                  }}
                   aria-label="Clear search"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-[var(--brand-surface-hover,#f1f5f9)] text-[var(--brand-text-muted,#9ca3af)] transition-colors"
                 >
@@ -368,8 +444,11 @@ export function CategoriesPageSection({
               <FloatingLabelSelect
                 name="categoryFilter"
                 value={effectiveCategory}
-                onChange={(value) => setSelectedCategory(value)}
-                placeholder="Filter by category"
+                onChange={(value) => {
+                  setSelectedCategory(value);
+                  setCurrentPage(1);
+                }}
+                placeholder={filterPlaceholder}
                 options={filterOptions}
               />
             </div>
@@ -377,7 +456,7 @@ export function CategoriesPageSection({
         </div>
       )}
 
-      <div className="max-w-[1200px] mx-auto px-4 @sm:px-6 py-8 @md:py-10">
+      <div className={`max-w-[var(--os2-container-max,1200px)] mx-auto px-4 @sm:px-6 ${paddingYClass(paddingY)}`}>
         <div>
           <div className="flex flex-col @sm:flex-row @sm:items-end justify-between mb-6 gap-2">
             <OS2CanvasText
@@ -393,21 +472,23 @@ export function CategoriesPageSection({
               resizable={false}
               movable={false}
             />
-            <OS2CanvasText
-              id={resultsCountId}
-              canvas={canvas}
-              as="span"
-              label="Results Count"
-              readOnly={true}
-              defaultText={`Showing ${filteredProducts.length} ${
-                filteredProducts.length === 1 ? "result" : "results"
-              }`}
-              display="inline-block"
-              className="text-sm font-medium text-[var(--brand-text-muted,#6b7280)] tabular-nums shrink-0"
-              defaults={{ fontWeight: "500" }}
-              resizable={false}
-              movable={false}
-            />
+            {showResultsCount && (
+              <OS2CanvasText
+                id={resultsCountId}
+                canvas={canvas}
+                as="span"
+                label="Results Count"
+                readOnly={true}
+                defaultText={`Showing ${filteredProducts.length} ${
+                  filteredProducts.length === 1 ? "result" : "results"
+                }`}
+                display="inline-block"
+                className="text-sm font-medium text-[var(--brand-text-muted,#6b7280)] tabular-nums shrink-0"
+                defaults={{ fontWeight: "500" }}
+                resizable={false}
+                movable={false}
+              />
+            )}
           </div>
 
           {resolvedProducts.length === 0 ? (
@@ -416,10 +497,10 @@ export function CategoriesPageSection({
                 <PackageOpenIcon className="w-10 h-10 text-[var(--brand-text-muted,#9ca3af)]" />
               </div>
               <p className="text-[var(--brand-text,#1f2937)] text-base font-semibold">
-                Catalog is being stocked
+                {emptyCatalogTitle}
               </p>
               <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs @sm:text-sm mt-1 max-w-sm">
-                This store hasn&apos;t added products yet. Check back soon.
+                {emptyCatalogBody}
               </p>
             </div>
           ) : filteredProducts.length === 0 ? (
@@ -442,6 +523,7 @@ export function CategoriesPageSection({
                   onClick={() => {
                     setQuery("");
                     setSelectedCategory("all");
+                    setCurrentPage(1);
                   }}
                   className="mt-5 min-h-[44px] px-5 py-2 text-sm font-semibold rounded-full hover:opacity-90 transition-opacity shadow-sm cursor-pointer"
                   style={{
@@ -449,21 +531,57 @@ export function CategoriesPageSection({
                     color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
                   }}
                 >
-                  Clear all filters
+                  {clearFiltersLabel}
                 </button>
               )}
             </div>
           ) : (
-            <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
-              {filteredProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  storeSlug={storeSlug}
-                  isDesignMode={isDesignMode}
-                />
-              ))}
-            </div>
+            <>
+              <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
+                {displayedProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    storeSlug={storeSlug}
+                    isDesignMode={isDesignMode}
+                    cardOptions={cardOptions}
+                  />
+                ))}
+              </div>
+              {itemsPerPage > 0 && totalPages > 1 && (
+                <div className="mt-10 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      if (typeof window !== "undefined") {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
+                    className="min-h-[40px] px-4 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#ffffff)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-3 text-xs font-medium text-[var(--brand-text-secondary,#4b5563)] tabular-nums">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      if (typeof window !== "undefined") {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
+                    className="min-h-[40px] px-4 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#ffffff)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -497,11 +615,41 @@ export function MainCategorySection({
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
   const resolveStoreHref = useStorefrontHref(storeSlug);
-  const isMobile = useMediaQuery("(max-width: 767.98px)");
+  const [categoryQuery, setCategoryQuery] = useState("");
 
   const columns = Number(settings.columns ?? 5);
   const showBreadcrumb = settings.showBreadcrumb !== false;
   const showItemCount = settings.showItemCount !== false;
+  const showDescription = settings.showDescription !== false;
+  const showSearchBar = settings.showSearchBar === true;
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" && settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "Search category...";
+  const emptyMessage =
+    typeof settings.emptyMessage === "string" && settings.emptyMessage.trim()
+      ? settings.emptyMessage.trim()
+      : "No items in this category yet.";
+  const emptyBackLabel =
+    typeof settings.emptyBackLabel === "string" && settings.emptyBackLabel.trim()
+      ? settings.emptyBackLabel.trim()
+      : "Back to home";
+  const emptyBackHref =
+    typeof settings.emptyBackHref === "string" && settings.emptyBackHref.trim()
+      ? settings.emptyBackHref.trim()
+      : "/";
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--color-bg-primary)";
+  const paddingY =
+    typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const bannerPadClass =
+    settings.bannerHeight === "compact"
+      ? "py-10 @sm:py-12"
+      : settings.bannerHeight === "tall"
+        ? "py-20 @sm:py-28"
+        : "py-14 @sm:py-20";
   const categoryOverlay = extractOverlayProps(settings, {
     defaultStyle: "scrim",
     defaultOpacity: 75,
@@ -532,6 +680,12 @@ export function MainCategorySection({
     );
   }
 
+  const visibleGridProducts = categoryQuery.trim()
+    ? gridProducts.filter((p) =>
+        p.name.toLowerCase().includes(categoryQuery.trim().toLowerCase()),
+      )
+    : gridProducts;
+
   const fallbackBanner =
     (Array.isArray(settings.backgroundImages) &&
       (settings.backgroundImages[0] as string)) ||
@@ -557,43 +711,13 @@ export function MainCategorySection({
   const descId = `${sectionId}-description`;
   const itemCountId = `${sectionId}-item-count`;
 
-  const descPosY = canvas?.positions?.[descId]?.desktop?.y;
-  const heroContentRef = useRef<HTMLDivElement | null>(null);
-  const descNodeRef = useRef<HTMLParagraphElement | null>(null);
-  const [descOffset, setDescOffset] = useState<{ x: number; y: number } | null>(null);
-  const descOffsetRef = useRef({ x: 0, y: 0 });
-
-  useLayoutEffect(() => {
-    if (isDesignMode || isMobile) return;
-    if (!descPosY) return;
-    const container = heroContentRef.current;
-    const el = descNodeRef.current;
-    if (!container || !el) return;
-    const apply = () => {
-      if (window.matchMedia("(max-width: 767.98px)").matches) return;
-      const cr = container.getBoundingClientRect();
-      const er = el.getBoundingClientRect();
-      const rawLeft = er.left - descOffsetRef.current.x;
-      const next = {
-        x: Math.max(0, cr.left + 16 - rawLeft) * 0,
-        y: descPosY,
-      };
-      descOffsetRef.current = next;
-      setDescOffset(next);
-    };
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro.observe(container);
-    return () => ro.disconnect();
-  }, [isDesignMode, isMobile, descPosY]);
-
-  void BUILDER_CANVAS_WIDTH;
-  void DESIGN_WIDTH;
-
   return (
     <div
-      className="w-full min-h-[60vh] bg-[var(--color-bg-primary)] @container"
-      style={{ paddingTop: "calc(var(--navbar-height, 64px) + 4rem)" }}
+      className="w-full min-h-[60vh] @container"
+      style={{
+        backgroundColor: bgColor,
+        paddingTop: "calc(var(--navbar-height, 64px) + 4rem)",
+      }}
     >
       {/* Category header / banner */}
       <div
@@ -632,8 +756,7 @@ export function MainCategorySection({
           }}
         >
           <div
-            ref={heroContentRef}
-            className="max-w-[var(--layout-frame-width)] mx-auto py-14 @sm:py-20"
+            className={`max-w-[var(--layout-frame-width,1200px)] mx-auto ${bannerPadClass}`}
           >
           {showBreadcrumb && (
             <OS2CanvasText
@@ -690,28 +813,19 @@ export function MainCategorySection({
             minWidth={160}
             maxWidth={700}
           />
-          {catDescription && (
-            <div
-              ref={descNodeRef}
-              style={
-                !isMobile && descOffset
-                  ? { transform: `translate(${descOffset.x}px, ${descOffset.y}px)` }
-                  : undefined
-              }
-            >
-              <OS2CanvasText
-                id={descId}
-                canvas={canvas}
-                as="p"
-                label="Category Description"
-                readOnly={true}
-                defaultText={catDescription}
-                className="max-w-xl text-sm @sm:text-base opacity-90 block break-words"
-                resizable={true}
-                minWidth={200}
-                maxWidth={600}
-              />
-            </div>
+          {showDescription && catDescription && (
+            <OS2CanvasText
+              id={descId}
+              canvas={canvas}
+              as="p"
+              label="Category Description"
+              readOnly={true}
+              defaultText={catDescription}
+              className="max-w-xl text-sm @sm:text-base opacity-90 block break-words"
+              resizable={true}
+              minWidth={200}
+              maxWidth={600}
+            />
           )}
           {showItemCount && (
             <OS2CanvasText
@@ -720,8 +834,8 @@ export function MainCategorySection({
               as="p"
               label="Item Count"
               readOnly={true}
-              defaultText={`${gridProducts.length} ${
-                gridProducts.length === 1 ? "item" : "items"
+              defaultText={`${visibleGridProducts.length} ${
+                visibleGridProducts.length === 1 ? "item" : "items"
               }`}
               display="inline-block"
               wrapperClassName="mt-2 block max-w-full"
@@ -737,27 +851,51 @@ export function MainCategorySection({
       </div>
 
       {/* Product grid */}
-      <section className="w-full px-4 @md:px-8 py-8">
-        <div className="max-w-[var(--layout-frame-width)] mx-auto">
-        {gridProducts.length === 0 ? (
+      <section className={`w-full px-4 @md:px-8 ${paddingYClass(paddingY)}`}>
+        <div className="max-w-[var(--layout-frame-width,1200px)] mx-auto space-y-6">
+        {showSearchBar && (
+          <div className="relative max-w-sm">
+            <FloatingLabelInput
+              type="text"
+              name="categorySearch"
+              value={categoryQuery}
+              onChange={(e) => setCategoryQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+            />
+            {categoryQuery ? (
+              <button
+                type="button"
+                onClick={() => setCategoryQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-[var(--brand-surface-hover,#f1f5f9)] text-[var(--brand-text-muted,#9ca3af)]"
+              >
+                <XIcon className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <SearchIcon className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--brand-text-muted,#9ca3af)]" />
+            )}
+          </div>
+        )}
+        {visibleGridProducts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-lg border border-[var(--brand-border,#e5e7eb)]">
             <PackageOpenIcon className="w-12 h-12 text-[var(--brand-text-muted,#9ca3af)] mb-3" />
             <p className="text-[var(--brand-text-secondary,#4b5563)] text-sm font-medium">
-              No items in this category yet.
+              {emptyMessage}
             </p>
             {!isDesignMode && (
               <Link
-                href={resolveStoreHref("/")}
+                href={resolveStoreHref(emptyBackHref)}
                 className="mt-4 text-sm font-semibold hover:opacity-80 transition-opacity"
                 style={{ color: "var(--color-brand-primary)" }}
               >
-                Back to home
+                {emptyBackLabel}
               </Link>
             )}
           </div>
         ) : (
           <div className={`grid ${gridColsClass(columns)} gap-4 @sm:gap-6`}>
-            {gridProducts.map((product) => (
+            {visibleGridProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -888,6 +1026,7 @@ export function MainProductSection({
   isDesignMode,
 }: OS2SectionRenderProps) {
   const editor = useOS2Editor();
+  const resolveHref = useStorefrontHref(storeSlug);
   const checkout = useOptionalStorefrontCheckout();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
@@ -1044,6 +1183,45 @@ export function MainProductSection({
   const showCategoryBadge = settings.showCategoryBadge !== false;
   const showDescription = settings.showDescription !== false;
   const showRecommended = settings.showRecommended !== false;
+  const showBreadcrumb = settings.showBreadcrumb === true;
+  const showOptions = settings.showOptions !== false;
+  const showBuyNow = settings.showBuyNow !== false;
+  const showShareButtons = settings.showShareButtons !== false;
+  const showDiscountBadge = settings.showDiscountBadge !== false;
+  const buyNowLabel =
+    typeof settings.buyNowLabel === "string" && settings.buyNowLabel.trim()
+      ? settings.buyNowLabel.trim()
+      : "Buy Now";
+  const stockBadgeSuffix =
+    typeof settings.stockBadgeSuffix === "string" && settings.stockBadgeSuffix.trim()
+      ? settings.stockBadgeSuffix.trim()
+      : "IN STOCK";
+  const soldOutLabel =
+    typeof settings.soldOutLabel === "string" && settings.soldOutLabel.trim()
+      ? settings.soldOutLabel.trim()
+      : "Sold Out";
+  const optionsButtonLabel =
+    typeof settings.optionsButtonLabel === "string" && settings.optionsButtonLabel.trim()
+      ? settings.optionsButtonLabel.trim()
+      : "Select Variant";
+  const copyLinkLabel =
+    typeof settings.copyLinkLabel === "string" && settings.copyLinkLabel.trim()
+      ? settings.copyLinkLabel.trim()
+      : "Copy link";
+  const whatsappShareLabel =
+    typeof settings.whatsappShareLabel === "string" && settings.whatsappShareLabel.trim()
+      ? settings.whatsappShareLabel.trim()
+      : "Share on WhatsApp";
+  const recommendedLimit =
+    typeof settings.recommendedLimit === "number" && settings.recommendedLimit > 0
+      ? Math.round(settings.recommendedLimit)
+      : 4;
+  const galleryImgHeightClass =
+    settings.galleryAspect === "square"
+      ? "aspect-square"
+      : settings.galleryAspect === "portrait"
+        ? "aspect-[4/5]"
+        : "h-[350px] @lg:h-[500px]";
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
@@ -1070,6 +1248,7 @@ export function MainProductSection({
   const descHeadingId = `${sectionId}-desc-heading`;
   const optionsHeadingId = `${sectionId}-options-heading`;
   const ctaId = `${sectionId}-cta`;
+  const buyNowId = `${sectionId}-buy-now`;
   const recommendedHeadingId = `${sectionId}-recommended-heading`;
   const layout = canvasToLayoutShape(canvas);
 
@@ -1087,7 +1266,25 @@ export function MainProductSection({
       {/* ────── MAIN PRODUCT ────── */}
       {/* Same frame + gutters as the floating navbar so both edges line up. */}
       <div className="w-full px-4 @md:px-8">
-        <div className="max-w-[var(--layout-frame-width)] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
+        {showBreadcrumb && (
+          <nav
+            aria-label="Breadcrumb"
+            className="max-w-[var(--layout-frame-width,1200px)] mx-auto mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--brand-text-muted,#6b7280)]"
+          >
+            <Link href={resolveHref("/")} className="hover:text-[var(--brand-text,#1f2937)]">
+              Home
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href={resolveHref("/categories")} className="hover:text-[var(--brand-text,#1f2937)]">
+              {activeProduct.category?.name || "Catalog"}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-[var(--brand-text,#1f2937)] font-medium truncate">
+              {activeProduct.name}
+            </span>
+          </nav>
+        )}
+        <div className="max-w-[var(--layout-frame-width,1200px)] mx-auto w-full flex flex-col @lg:flex-row gap-8 @lg:gap-12">
           {/* LEFT – IMAGES */}
           <div
             className={`relative bg-[var(--brand-surface-subtle,#f8fbfd)] py-6 px-4 @lg:px-6 rounded-[var(--radius-storefront,16px)] ${leftColClass}`}
@@ -1127,7 +1324,7 @@ export function MainProductSection({
               <img
                 src={mainImage}
                 alt={activeProduct.name}
-                className="w-full h-[350px] @lg:h-[500px] object-cover"
+                className={`w-full ${galleryImgHeightClass} object-cover`}
               />
             </div>
 
@@ -1190,7 +1387,7 @@ export function MainProductSection({
                   resizable={false}
                   movable={false}
                 />
-                {hasDiscount && (
+                {hasDiscount && showDiscountBadge && (
                   <>
                     <span className="text-sm text-[var(--color-text-muted,#9ca3af)] line-through tabular-nums">
                       ₦ {price.toLocaleString()}
@@ -1233,12 +1430,18 @@ export function MainProductSection({
             {(showStockBadge || showCategoryBadge) && (
               <div className="flex flex-wrap gap-3">
                 {showStockBadge && (
-                  <span className="bg-green-100 text-green-800 text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full tabular-nums">
-                    {activeProduct.quantity ?? 0} IN STOCK
+                  <span className="bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text,#1f2937)] border border-[var(--brand-border-strong,#d1d5db)] text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full tabular-nums">
+                    {activeProduct.quantity ?? 0} {stockBadgeSuffix}
                   </span>
                 )}
                 {showCategoryBadge && (
-                  <span className="bg-blue-100 text-blue-800 text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full">
+                  <span
+                    className="text-[10px] uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full"
+                    style={{
+                      backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                      color: "var(--co-brand-fg, #ffffff)",
+                    }}
+                  >
                     {activeProduct.category?.name ?? "Product"}
                   </span>
                 )}
@@ -1273,6 +1476,7 @@ export function MainProductSection({
               </div>
             )}
 
+            {showOptions && (
             <div className="space-y-3 pt-4">
               <div className="flex items-center justify-between gap-3">
                 <OS2CanvasText
@@ -1311,7 +1515,7 @@ export function MainProductSection({
                       <div className="bg-slate-600 rounded-sm" />
                     </div>
                     <span className="text-sm font-semibold text-[var(--brand-text,#1f2937)]">
-                      Select Variant
+                      {optionsButtonLabel}
                     </span>
                   </div>
                   <span className="text-xs font-medium text-[var(--brand-text-secondary,#6b7280)] bg-[var(--brand-surface-subtle,#f1f5f9)] px-2 py-1 rounded-md tabular-nums">
@@ -1328,7 +1532,7 @@ export function MainProductSection({
                       <div className="bg-slate-600 rounded-sm" />
                     </div>
                     <span className="text-sm font-semibold text-[var(--brand-text,#1f2937)]">
-                      {hasOptions ? "Select Variant" : "No Options"}
+                      {hasOptions ? optionsButtonLabel : "No Options"}
                     </span>
                   </div>
                   {hasOptions && (
@@ -1339,6 +1543,7 @@ export function MainProductSection({
                 </div>
               )}
             </div>
+            )}
 
             {/* UNIFIED CALL TO ACTION */}
             <div className="pt-8 mt-auto w-full space-y-2.5">
@@ -1348,7 +1553,7 @@ export function MainProductSection({
                   disabled
                   className="w-full min-h-[44px] py-4 rounded-[var(--co-radius,var(--radius-storefront,12px))] text-sm font-semibold bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] cursor-not-allowed"
                 >
-                  Sold Out
+                  {soldOutLabel}
                 </button>
               ) : !isDesignMode && totalQuantity > 0 && !hasOptions ? (
                 <div className="w-full flex justify-center">
@@ -1399,24 +1604,38 @@ export function MainProductSection({
                 />
               )}
 
-              {(!outOfStock || isDesignMode) && (
-                <button
-                  type="button"
+              {showBuyNow && (!outOfStock || isDesignMode) && (
+                <OS2CanvasButton
+                  id={buyNowId}
+                  canvas={canvas}
+                  label="Buy Now Button"
+                  defaultText={buyNowLabel}
+                  supportsLink={false}
                   disabled={!isDesignMode && outOfStock}
-                  onClick={handleBuyNow}
-                  className="w-full min-h-[44px] py-3.5 px-5 rounded-[var(--co-radius,var(--radius-storefront,12px))] border border-[var(--co-brand-border,var(--color-brand-primary))] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)] hover:bg-[var(--brand-surface-hover,#f8fafc)] text-sm font-semibold active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Buy Now
-                </button>
+                  onLiveClick={handleBuyNow}
+                  className="w-full min-h-[44px] py-3.5 px-5 rounded-[var(--co-radius,var(--radius-storefront,12px))] border border-[var(--co-brand-border,var(--color-brand-primary))] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#0f0e0d)] hover:bg-[var(--brand-surface-hover,#f8fafc)] text-sm font-semibold active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    color: "var(--brand-text, #0f0e0d)",
+                    borderColor: "var(--co-brand-border, var(--color-brand-primary))",
+                    borderWidth: "1px",
+                    borderStyle: "solid",
+                    fontFamily: "var(--font-body, inherit)",
+                    fontWeight: "600",
+                  }}
+                  resizable={false}
+                  movable={false}
+                />
               )}
             </div>
 
-            {/* Share actions (live storefront) */}
-            {!isDesignMode && canonicalShareUrl && (
+            {/* Share actions (live + design preview) */}
+            {showShareButtons && (canonicalShareUrl || isDesignMode) && (
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={handleCopyShareLink}
+                  onClick={isDesignMode ? undefined : handleCopyShareLink}
                   aria-label="Copy product link"
                   className="inline-flex items-center gap-1.5 min-h-[44px] @md:min-h-0 @md:h-9 px-3.5 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#f8fbfd)] text-xs font-medium text-[var(--brand-text,#1f2937)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
@@ -1431,21 +1650,22 @@ export function MainProductSection({
                   ) : (
                     <>
                       <CopyIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                      <span>Copy link</span>
+                      <span>{copyLinkLabel}</span>
                     </>
                   )}
                 </button>
-                {whatsappShareHref && (
+                {(whatsappShareHref || isDesignMode) && (
                   <a
-                    href={whatsappShareHref}
+                    href={whatsappShareHref || "#"}
                     data-analytics-product-id={activeProduct.id}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Share product on WhatsApp"
+                    target={isDesignMode ? undefined : "_blank"}
+                    rel={isDesignMode ? undefined : "noopener noreferrer"}
+                    onClick={isDesignMode ? (e) => e.preventDefault() : undefined}
+                    aria-label={whatsappShareLabel}
                     className="inline-flex items-center gap-1.5 min-h-[44px] @md:min-h-0 @md:h-9 px-3.5 rounded-full border border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface,#f8fbfd)] text-xs font-medium text-[var(--brand-text,#1f2937)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] active:scale-[0.96] transition-[background-color,transform] duration-150"
                   >
                     <MessageCircleIcon className="w-3.5 h-3.5" strokeWidth={1.6} />
-                    <span>Share on WhatsApp</span>
+                    <span>{whatsappShareLabel}</span>
                   </a>
                 )}
               </div>
@@ -1457,7 +1677,7 @@ export function MainProductSection({
       {/* RECOMMENDED PRODUCTS */}
       {showRecommended && activeRecommended.length > 0 && (
         <div className="w-full px-4 @md:px-8">
-          <div className="max-w-[var(--layout-frame-width)] mx-auto mt-16 @lg:mt-24 mb-8 border-t border-[var(--brand-border,#e5e7eb)] pt-10 @container">
+          <div className="max-w-[var(--layout-frame-width,1200px)] mx-auto mt-16 @lg:mt-24 mb-8 border-t border-[var(--brand-border,#e5e7eb)] pt-10 @container">
             <OS2CanvasText
               id={recommendedHeadingId}
               canvas={canvas}
@@ -1473,7 +1693,7 @@ export function MainProductSection({
             <div
               className={`grid ${gridColsClass(recommendedColumns)} gap-4 @sm:gap-6`}
             >
-              {activeRecommended.map((rec) => (
+              {activeRecommended.slice(0, recommendedLimit).map((rec) => (
                 <ProductCard
                   key={rec.id}
                   product={rec}
@@ -1496,6 +1716,7 @@ export function MainProductSection({
             descHeadingId,
             optionsHeadingId,
             ctaId,
+            buyNowId,
             recommendedHeadingId,
           ]}
         />
@@ -1520,6 +1741,18 @@ export function RichTextSection({
       ? settings.backgroundColor
       : "var(--brand-bg, #ffffff)";
   const showCta = settings.showCta !== false;
+  const alignment =
+    settings.alignment === "center"
+      ? "items-center text-center"
+      : settings.alignment === "right"
+        ? "items-end text-right"
+        : "items-start text-left";
+  const maxWidthClass =
+    settings.maxWidth === "narrow"
+      ? "max-w-[680px]"
+      : settings.maxWidth === "wide"
+        ? "max-w-[1200px]"
+        : "max-w-[900px]";
 
   const headingDefault =
     routeEntity.kind === "custom-page" && routeEntity.title
@@ -1540,7 +1773,7 @@ export function RichTextSection({
         fontFamily: "var(--font-body, inherit)",
       }}
     >
-      <div className="max-w-[900px] mx-auto px-4 @sm:px-6 flex flex-col items-start gap-5 min-w-0">
+      <div className={`${maxWidthClass} mx-auto px-4 @sm:px-6 flex flex-col gap-5 min-w-0 ${alignment}`}>
         <OS2CanvasText
           id={headingId}
           canvas={canvas}

@@ -6,6 +6,7 @@ import {
   buildCheckoutThemeTokens,
   type CheckoutThemeTokens,
 } from "@/src/lib/checkout/theme-tokens";
+import type { StorefrontSurfaceCopy } from "@/src/templates/storefront-surface-settings";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { StorefrontCheckoutProvider } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { QuickVariantModal } from "@/src/components/checkout/QuickVariantModal";
@@ -25,6 +26,7 @@ export interface StorefrontCheckoutShellStore {
 export interface StorefrontCheckoutShellProps {
   store: StorefrontCheckoutShellStore;
   themeTokens?: CheckoutThemeTokens;
+  surfaceCopy?: Partial<StorefrontSurfaceCopy>;
   onNavigateToCheckout?: () => void;
   className?: string;
   children: React.ReactNode;
@@ -33,6 +35,7 @@ export interface StorefrontCheckoutShellProps {
 export function StorefrontCheckoutShell({
   store,
   themeTokens,
+  surfaceCopy,
   onNavigateToCheckout,
   className,
   children,
@@ -70,6 +73,7 @@ export function StorefrontCheckoutShell({
       primaryColor={store.primaryColor ?? resolvedTokens["--co-brand"]}
       accentColor={store.accentColor ?? resolvedTokens["--co-accent"]}
       borderRadius={store.borderRadius ?? resolvedTokens["--co-radius"]}
+      surfaceCopy={surfaceCopy}
       onNavigateToCheckout={handleNavigateToCheckout}
     >
       <div

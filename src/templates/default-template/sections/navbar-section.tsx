@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MenuIcon, SearchIcon, XIcon } from "@/src/components/icons";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import { RIFF_BRAND_ASSETS } from "@/src/lib/brand/logo";
+import { buildProductPath } from "@/src/lib/site";
+import { mapProduct } from "@/src/storefront-core/catalog";
+import { formatNaira } from "@/src/storefront-core/product";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
@@ -15,11 +20,116 @@ import {
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { OS2EditableImage } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
+import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
 import type {
   OS2CanvasLayoutOverlay,
   OS2Scope,
   OS2SectionRenderProps,
 } from "@/src/templates/os2.types";
+
+export function AnnouncementBarSection({
+  sectionId,
+  settings,
+  canvas,
+  storeSlug,
+}: OS2SectionRenderProps) {
+  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
+  const resolveHref = useStorefrontHref(storeSlug);
+  const messages = useMemo(() => {
+    const list = [settings.text, settings.text2, settings.text3]
+      .filter((m): m is string => typeof m === "string" && m.trim().length > 0)
+      .map((m) => m.trim());
+    return list.length > 0
+      ? list
+      : ["Free shipping on qualifying orders this week"];
+  }, [settings.text, settings.text2, settings.text3]);
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (isDesignMode || messages.length <= 1) return;
+    const timer = setInterval(() => {
+      setIndex((prev) => (prev + 1) % messages.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [isDesignMode, messages.length]);
+
+  const currentMessage = messages[index % messages.length];
+  const linkHref =
+    typeof settings.linkHref === "string" && settings.linkHref.trim()
+      ? settings.linkHref.trim()
+      : "";
+  const iconName =
+    typeof settings.icon === "string" && settings.icon && settings.icon !== "none"
+      ? settings.icon
+      : "";
+  const padClass =
+    settings.paddingY === "spacious"
+      ? "py-3.5"
+      : settings.paddingY === "normal"
+        ? "py-2.5"
+        : "py-2";
+  const backgroundColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor
+      ? settings.backgroundColor
+      : "var(--brand-text, #0F0E0D)";
+  const textColor =
+    typeof settings.textColor === "string" && settings.textColor
+      ? settings.textColor
+      : "var(--brand-bg, #FFFFFF)";
+  const textNodeId = `${sectionId}-text`;
+
+  const content = (
+    <span className="inline-flex items-center gap-2 max-w-full min-w-0">
+      {iconName ? (
+        <RegistryIcon name={iconName} className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+      ) : null}
+      <OS2CanvasText
+        id={textNodeId}
+        canvas={canvas}
+        as="span"
+        label="Announcement"
+        defaultText={currentMessage}
+        display="inline-block"
+        resizable={false}
+        movable={false}
+        className="text-[11px] @sm:text-xs font-medium tracking-[-0.01em] truncate whitespace-nowrap"
+        style={{ color: textColor }}
+      />
+    </span>
+  );
+
+  return (
+    <div
+      className={`w-full min-w-0 overflow-hidden px-4 text-center flex items-center justify-center ${padClass}`}
+      style={{ backgroundColor, color: textColor }}
+    >
+      {isDesignMode ? (
+        content
+      ) : linkHref ? (
+        <Link
+          href={resolveHref(linkHref)}
+          onClick={(e) => {
+            if (isDesignMode) {
+              e.preventDefault();
+              onNavigateInEditor?.(linkHref);
+            }
+          }}
+          className="hover:opacity-85 transition-opacity inline-flex items-center max-w-full"
+        >
+          {content}
+        </Link>
+      ) : (
+        content
+      )}
+      {!isDesignMode && (
+        <MobileLayoutStyles
+          layout={canvasToLayoutShape(canvas)}
+          ids={[textNodeId]}
+        />
+      )}
+    </div>
+  );
+}
 
 interface NavItem {
   label: string;
@@ -124,6 +234,7 @@ const Logo: React.FC<{
   storeName: string;
   logoUrl?: string;
   fallbackLogoUrl?: string;
+  logoHeight?: number;
   brandDisplay: "auto" | "logo-and-text" | "text-only";
   textColor: string;
   isBuilder?: boolean;
@@ -136,6 +247,7 @@ const Logo: React.FC<{
   storeName,
   logoUrl,
   fallbackLogoUrl,
+  logoHeight = 40,
   brandDisplay,
   textColor,
   isBuilder = false,
@@ -161,7 +273,8 @@ const Logo: React.FC<{
           hint="Overrides your Store Settings logo for this theme."
           src={logoUrl}
           alt={`${storeName} Logo`}
-          imgClassName="h-10 max-h-[calc(var(--navbar-height,64px)-16px)] w-auto object-contain shrink-0"
+          imgClassName="max-h-[calc(var(--navbar-height,64px)-12px)] w-auto object-contain shrink-0"
+          imgStyle={{ height: `${logoHeight}px` }}
           onError={(e) => {
             if (e.currentTarget.dataset.fallbackApplied) return;
             e.currentTarget.dataset.fallbackApplied = "true";
@@ -254,6 +367,7 @@ const MobileNavbar: React.FC<{
   backgroundColor: string;
   textColor: string;
   borderColor: string;
+  menuTitle?: string;
   storeSlug?: string;
 }> = ({
   isOpen,
@@ -262,6 +376,7 @@ const MobileNavbar: React.FC<{
   backgroundColor,
   textColor,
   borderColor,
+  menuTitle = "Navigation",
   storeSlug,
 }) => {
   const resolveHref = useStorefrontHref(storeSlug);
@@ -290,7 +405,7 @@ const MobileNavbar: React.FC<{
             style={{ borderColor }}
             className="flex items-center justify-between pt-[1.6rem] pb-3 px-5 border-b"
           >
-            <h2 className="text-sm font-semibold opacity-80">Navigation</h2>
+            <h2 className="text-sm font-semibold opacity-80">{menuTitle}</h2>
             <button
               type="button"
               onClick={toggleMenu}
@@ -335,10 +450,14 @@ const Nav: React.FC<{
   storeName: string;
   logoUrl?: string;
   fallbackLogoUrl?: string;
+  logoHeight?: number;
   toggleMobileMenu: () => void;
   isSearchOpen: boolean;
   setIsSearchOpen: (val: boolean) => void;
+  searchPlaceholder?: string;
+  catalog?: StoreCatalogData | null;
   navItems: NavItem[];
+  navGap?: string;
   cartCount: number;
   navAlignment: "left" | "center" | "right";
   brandDisplay: "auto" | "logo-and-text" | "text-only";
@@ -357,10 +476,14 @@ const Nav: React.FC<{
   storeName,
   logoUrl,
   fallbackLogoUrl,
+  logoHeight = 40,
   toggleMobileMenu,
   isSearchOpen,
   setIsSearchOpen,
+  searchPlaceholder = "Search products...",
+  catalog,
   navItems,
+  navGap = "normal",
   cartCount,
   navAlignment,
   brandDisplay,
@@ -374,7 +497,29 @@ const Nav: React.FC<{
   storeSlug,
 }) => {
   const searchRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const resolveHref = useStorefrontHref(storeSlug);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !catalog?.products?.length) return [];
+    return catalog.products
+      .map(mapProduct)
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.category ?? "").toLowerCase().includes(q),
+      )
+      .slice(0, 6);
+  }, [catalog, searchQuery]);
+
+  const navGapClass =
+    navGap === "compact"
+      ? "space-x-5"
+      : navGap === "spacious"
+        ? "space-x-10"
+        : "space-x-8";
 
   const brandNodeId = `${sectionId}-brand`;
   const searchIconId = `${sectionId}-search-icon`;
@@ -407,6 +552,7 @@ const Nav: React.FC<{
           storeName={storeName}
           logoUrl={logoUrl}
           fallbackLogoUrl={fallbackLogoUrl}
+          logoHeight={logoHeight}
           brandDisplay={brandDisplay}
           textColor={textColor}
           isBuilder={isBuilder}
@@ -416,7 +562,7 @@ const Nav: React.FC<{
 
       <nav
         aria-hidden={isSearchOpen || undefined}
-        className={`hidden @md:flex flex-1 ${justifyNavClass} items-center space-x-8 transition-opacity duration-150 ${
+        className={`hidden @md:flex flex-1 ${justifyNavClass} items-center ${navGapClass} transition-opacity duration-150 ${
           isSearchOpen ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
@@ -590,32 +736,119 @@ const Nav: React.FC<{
           style={{ backgroundColor, color: textColor, borderRadius }}
           className="absolute inset-0 z-50 flex items-center px-4 @sm:px-6"
         >
-          <div className="flex items-center w-full gap-2">
+          <form
+            className="flex items-center w-full gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = searchQuery.trim();
+              setIsSearchOpen(false);
+              router.push(
+                resolveHref(q ? `/categories?q=${encodeURIComponent(q)}` : "/categories"),
+              );
+            }}
+          >
             <SearchIcon className="opacity-60 shrink-0 w-[18px] h-[18px]" />
             <input
               type="text"
-              placeholder="Search products..."
-              aria-label="Search products"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setIsSearchOpen(false);
+                  setSearchQuery("");
                 }
               }}
-              onBlur={() => setTimeout(() => setIsSearchOpen(false), 150)}
+              onBlur={() => setTimeout(() => setIsSearchOpen(false), 180)}
               style={{ color: textColor }}
-              className="w-full bg-transparent border-none outline-none text-sm placeholder:opacity-55 py-2"
+              className="w-full bg-transparent border-none outline-none text-base @sm:text-sm placeholder:opacity-55 py-2"
             />
+            {searchQuery ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setSearchQuery("")}
+                className="text-xs font-medium opacity-70 hover:opacity-100 px-2"
+              >
+                Clear
+              </button>
+            ) : null}
             <button
               type="button"
               aria-label="Close search"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setIsSearchOpen(false)}
+              onClick={() => {
+                setIsSearchOpen(false);
+                setSearchQuery("");
+              }}
               className="p-1.5 rounded-full opacity-75 hover:opacity-100 transition-opacity"
             >
               <XIcon className="w-[18px] h-[18px]" />
             </button>
-          </div>
+          </form>
+
+          {searchQuery.trim().length > 0 && (
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-[var(--brand-border,#e5e7eb)] bg-[var(--brand-surface,#ffffff)] text-[var(--brand-text,#1f2937)] shadow-xl overflow-hidden z-50"
+            >
+              {searchResults.length > 0 ? (
+                <ul className="divide-y divide-[var(--brand-border,#e5e7eb)] max-h-[60vh] overflow-y-auto">
+                  {searchResults.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        href={resolveHref(
+                          item.slug ? buildProductPath(item.slug) : "/categories",
+                        )}
+                        onClick={() => {
+                          setIsSearchOpen(false);
+                          setSearchQuery("");
+                        }}
+                        className="flex items-center gap-3 px-4 py-2.5 hover:bg-[var(--brand-surface-hover,#f1f5f9)] transition-colors"
+                      >
+                        <div className="w-10 h-10 rounded-lg overflow-hidden bg-[var(--brand-surface-subtle,#f2f4f5)] shrink-0">
+                          {item.image ? (
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium truncate">{item.name}</p>
+                          <p className="text-xs text-[var(--brand-text-muted,#6b7280)] tabular-nums">
+                            {formatNaira(item.discount_price ?? item.price)}
+                          </p>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <Link
+                      href={resolveHref(
+                        `/categories?q=${encodeURIComponent(searchQuery.trim())}`,
+                      )}
+                      onClick={() => {
+                        setIsSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      className="block px-4 py-2.5 text-center text-xs font-semibold text-[var(--color-brand-primary,#f97316)] hover:bg-[var(--brand-surface-hover,#f1f5f9)] transition-colors"
+                    >
+                      View all results for &ldquo;{searchQuery.trim()}&rdquo;
+                    </Link>
+                  </li>
+                </ul>
+              ) : (
+                <p className="px-4 py-5 text-center text-sm text-[var(--brand-text-muted,#6b7280)]">
+                  No products matching &ldquo;{searchQuery.trim()}&rdquo;
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -628,6 +861,7 @@ export function HeaderNavbarSection({
   settings,
   canvas,
   storeData,
+  catalog,
   storeSlug,
   navigation,
   isDesignMode,
@@ -678,6 +912,20 @@ export function HeaderNavbarSection({
   const showSearch = settings.showSearch !== false;
   const showCart = settings.showCart !== false;
   const showCta = settings.showCta === true;
+  const isSticky = settings.sticky !== false;
+  const logoHeight =
+    typeof settings.logoHeight === "number" && Number.isFinite(settings.logoHeight)
+      ? Math.min(56, Math.max(24, settings.logoHeight))
+      : 40;
+  const navGap = typeof settings.navGap === "string" ? settings.navGap : "normal";
+  const searchPlaceholder =
+    typeof settings.searchPlaceholder === "string" && settings.searchPlaceholder.trim()
+      ? settings.searchPlaceholder.trim()
+      : "Search products...";
+  const mobileMenuTitle =
+    typeof settings.mobileMenuTitle === "string" && settings.mobileMenuTitle.trim()
+      ? settings.mobileMenuTitle.trim()
+      : "Navigation";
 
   const cartCount = isDesignMode ? 0 : (checkout?.itemCount ?? 0);
   const storeName = storeData.store_name || "My Store";
@@ -716,10 +964,10 @@ export function HeaderNavbarSection({
   return (
     <>
       <div
-        className={`${isDesignMode ? "absolute" : "fixed"} left-0 w-full z-50 flex justify-center pointer-events-none @container ${
+        className={`${isDesignMode ? "absolute" : isSticky ? "fixed" : "relative"} left-0 w-full z-50 flex justify-center pointer-events-none @container ${
           barStyle === "floating" ? "px-4 @md:px-8" : "px-0"
         }`}
-        style={{ top: "var(--preview-banner-height, 0px)" }}
+        style={{ top: isSticky || isDesignMode ? "var(--preview-banner-height, 0px)" : undefined }}
       >
         <header
           data-section-id={sectionId}
@@ -760,7 +1008,7 @@ export function HeaderNavbarSection({
             barStyle === "floating"
               ? "mt-4 @md:mt-6 max-w-[var(--layout-frame-width)] shadow-sm"
               : "mt-0 max-w-none shadow-xs"
-          } ${isDesignMode ? "overflow-visible" : "overflow-hidden"} transition-[box-shadow] pointer-events-auto ${
+          } ${isDesignMode || (showSearch && isSearchOpen) ? "overflow-visible" : "overflow-hidden"} transition-[box-shadow] pointer-events-auto ${
             isDesignMode
               ? isSelected
                 ? "ring-2 ring-[#BC5633] ring-inset cursor-pointer"
@@ -795,10 +1043,14 @@ export function HeaderNavbarSection({
             storeName={storeName}
             logoUrl={effectiveLogoUrl}
             fallbackLogoUrl={storeLogo}
+            logoHeight={logoHeight}
             toggleMobileMenu={toggleMobileMenu}
             isSearchOpen={isSearchOpen}
             setIsSearchOpen={setIsSearchOpen}
+            searchPlaceholder={searchPlaceholder}
+            catalog={catalog}
             navItems={navItems}
+            navGap={navGap}
             cartCount={cartCount}
             navAlignment={navAlignment}
             brandDisplay={brandDisplay}
@@ -822,6 +1074,7 @@ export function HeaderNavbarSection({
             backgroundColor={backgroundColor}
             textColor={textColor}
             borderColor={borderColor}
+            menuTitle={mobileMenuTitle}
             storeSlug={storeSlug}
           />
           <MobileLayoutStyles

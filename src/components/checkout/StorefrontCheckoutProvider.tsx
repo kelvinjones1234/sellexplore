@@ -30,6 +30,11 @@ import {
   buildCheckoutThemeTokens,
   type CheckoutThemeTokens,
 } from "@/src/lib/checkout/theme-tokens";
+import {
+  DEFAULT_STOREFRONT_SURFACE_COPY,
+  extractStorefrontSurfaceCopy,
+  type StorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
 import { trackStoreEvent } from "@/src/storefront-core/analytics/track";
 
 export type {
@@ -70,6 +75,7 @@ export interface StorefrontCheckoutContextValue {
   quickVariantIntent: QuickVariantIntent;
   toasts: CheckoutToast[];
   themeTokens: CheckoutThemeTokens;
+  surfaceCopy: StorefrontSurfaceCopy;
   addItem: (item: AddCartItemInput) => CartMutationResult;
   updateQty: (lineKey: string, qty: number) => CartMutationResult;
   removeItem: (lineKey: string) => void;
@@ -95,6 +101,7 @@ export interface StorefrontCheckoutProviderProps {
   primaryColor?: string | null;
   accentColor?: string | null;
   borderRadius?: string | null;
+  surfaceCopy?: Partial<StorefrontSurfaceCopy>;
   /** Optional navigation hook invoked by `buyNow` once the item is ready. */
   onNavigateToCheckout?: () => void;
   children: React.ReactNode;
@@ -177,6 +184,7 @@ export function StorefrontCheckoutProvider({
   primaryColor,
   accentColor,
   borderRadius,
+  surfaceCopy: surfaceCopyProp,
   onNavigateToCheckout,
   children,
 }: StorefrontCheckoutProviderProps) {
@@ -428,6 +436,17 @@ export function StorefrontCheckoutProvider({
     [primaryColor, accentColor, borderRadius],
   );
 
+  const surfaceCopy = useMemo<StorefrontSurfaceCopy>(
+    () =>
+      surfaceCopyProp
+        ? extractStorefrontSurfaceCopy({
+            ...DEFAULT_STOREFRONT_SURFACE_COPY,
+            ...surfaceCopyProp,
+          })
+        : DEFAULT_STOREFRONT_SURFACE_COPY,
+    [surfaceCopyProp],
+  );
+
   const itemCount = useMemo(() => calculateCartItemCount(items), [items]);
   const subtotalKobo = useMemo(() => calculateCartSubtotalKobo(items), [items]);
   const subtotal = useMemo(() => calculateCartSubtotal(items), [items]);
@@ -445,6 +464,7 @@ export function StorefrontCheckoutProvider({
       quickVariantIntent,
       toasts,
       themeTokens,
+      surfaceCopy,
       addItem,
       updateQty,
       removeItem,
@@ -468,6 +488,7 @@ export function StorefrontCheckoutProvider({
       quickVariantIntent,
       toasts,
       themeTokens,
+      surfaceCopy,
       addItem,
       updateQty,
       removeItem,

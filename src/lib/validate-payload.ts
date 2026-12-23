@@ -42,6 +42,8 @@ const GLOBAL_TEMPLATE_KEYS = new Set([
   "bodyFont",
   "borderRadius",
   "navbarHeight",
+  "containerWidth",
+  "sectionSpacing",
 ]);
 
 const MAX_NAV_ITEMS = 20;
@@ -141,7 +143,8 @@ function sanitizeSettingValue(
       const max = schema.max ?? Infinity;
       return Math.min(max, Math.max(min, num));
     }
-    case "select": {
+    case "select":
+    case "color_scheme": {
       const val = typeof raw === "string" ? raw : String(raw ?? "");
       if (schema.options && schema.options.length > 0) {
         const allowed = schema.options.some((opt) => opt.value === val);

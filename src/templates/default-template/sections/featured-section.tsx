@@ -19,7 +19,7 @@ import {
 } from "@/src/storefront-core/os2/canvas-primitives";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
-import ProductCard from "./product-card";
+import ProductCard, { type ProductCardDisplayOptions } from "./product-card";
 
 export const DESIGN_MODE_FEATURED_PRODUCT_LIMIT = 12;
 
@@ -136,8 +136,16 @@ export function FeaturedProductsSection({
   const hasLiveProducts =
     !isSampleForced && (catalog?.products?.length ?? 0) > 0;
 
-  const resolvedProducts = resolveCollectionSource("featured", effectiveCatalog, {
-    limit: hasLiveProducts ? undefined : 5,
+  const collectionSource =
+    typeof settings.collectionSource === "string" && settings.collectionSource
+      ? settings.collectionSource
+      : "featured";
+  const maxLimit =
+    typeof settings.limit === "number" && settings.limit > 0
+      ? settings.limit
+      : undefined;
+  const resolvedProducts = resolveCollectionSource(collectionSource, effectiveCatalog, {
+    limit: maxLimit ?? (hasLiveProducts ? undefined : 5),
     usePreviewFallback: useSampleFallback,
   });
   const resolvedHotDeals = resolveCollectionSource("hot-deals", effectiveCatalog, {
@@ -150,12 +158,45 @@ export function FeaturedProductsSection({
   const columns = Number(settings.columns ?? 5);
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const showFeaturedGrid = settings.showFeaturedGrid !== false;
   const showCategoryFilter = settings.showCategoryFilter !== false;
   const showHotDeals = settings.showHotDeals !== false;
   const bgColor =
     typeof settings.backgroundColor === "string" && settings.backgroundColor
       ? settings.backgroundColor
       : "var(--brand-bg, #ffffff)";
+  const filterPlaceholder =
+    typeof settings.filterPlaceholder === "string" && settings.filterPlaceholder.trim()
+      ? settings.filterPlaceholder.trim()
+      : "Filter by category";
+  const emptyTitle =
+    typeof settings.emptyTitle === "string" && settings.emptyTitle.trim()
+      ? settings.emptyTitle.trim()
+      : "New products coming soon";
+  const emptyBody =
+    typeof settings.emptyBody === "string" && settings.emptyBody.trim()
+      ? settings.emptyBody.trim()
+      : "Check back shortly — this store is stocking its catalog.";
+  const emptyFilterResetLabel =
+    typeof settings.emptyFilterResetLabel === "string" && settings.emptyFilterResetLabel.trim()
+      ? settings.emptyFilterResetLabel.trim()
+      : "Show all";
+  const hotDealsEmptyText =
+    typeof settings.hotDealsEmptyText === "string" && settings.hotDealsEmptyText.trim()
+      ? settings.hotDealsEmptyText.trim()
+      : "No hot deals available right now.";
+  const cardOptions: ProductCardDisplayOptions = {
+    showDiscountBadge: settings.showDiscountBadge !== false,
+    showCategoryLabel: settings.showCategoryLabel !== false,
+    showQuickAdd: settings.showQuickAdd !== false,
+    addLabel: typeof settings.addLabel === "string" ? settings.addLabel : undefined,
+    selectLabel: typeof settings.selectLabel === "string" ? settings.selectLabel : undefined,
+    soldOutLabel: typeof settings.soldOutLabel === "string" ? settings.soldOutLabel : undefined,
+    imageAspect:
+      settings.cardImageAspect === "square" || settings.cardImageAspect === "portrait"
+        ? settings.cardImageAspect
+        : "default",
+  };
 
   const filteredProducts = resolvedProducts.filter((product) => {
     if (selectedCategory === "all") return true;
@@ -180,10 +221,10 @@ export function FeaturedProductsSection({
   const hotDealsTitleNodeId = `${sectionId}-hot-deals-title`;
   const layout = canvasToLayoutShape(canvas);
 
-  if (resolvedProducts.length === 0) {
+  if (showFeaturedGrid && resolvedProducts.length === 0) {
     return (
       <div
-        className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)}`}
+        className={`w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-4 ${paddingYClass(paddingY)}`}
         style={{
           fontFamily: "var(--font-body, inherit)",
           backgroundColor: bgColor,
@@ -194,10 +235,10 @@ export function FeaturedProductsSection({
             <HeartIcon className="w-12 h-12 opacity-50" />
           </div>
           <p className="text-[var(--brand-text,#1f2937)] text-base font-semibold">
-            New products coming soon
+            {emptyTitle}
           </p>
           <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs @sm:text-sm max-w-sm mx-auto">
-            Check back shortly — this store is stocking its catalog.
+            {emptyBody}
           </p>
         </div>
       </div>
@@ -206,96 +247,99 @@ export function FeaturedProductsSection({
 
   return (
     <div style={{ backgroundColor: bgColor }}>
-      <div
-        className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)} relative`}
-        style={{ fontFamily: "var(--font-body, inherit)" }}
-      >
-        <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
-          <OS2CanvasText
-            id={titleNodeId}
-            canvas={canvas}
-            as="h2"
-            defaultText="Featured Items"
-            display="inline-block"
-            className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
-            style={{ fontFamily: "var(--font-heading, inherit)" }}
-            defaults={{ fontWeight: "600" }}
-            resizable={true}
-            minWidth={120}
-            maxWidth={400}
-          />
+      {showFeaturedGrid && (
+        <div
+          className={`w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-4 ${paddingYClass(paddingY)} relative`}
+          style={{ fontFamily: "var(--font-body, inherit)" }}
+        >
+          <div className="flex flex-col @sm:flex-row justify-between items-start @sm:items-center gap-4 mb-6">
+            <OS2CanvasText
+              id={titleNodeId}
+              canvas={canvas}
+              as="h2"
+              defaultText="Featured Items"
+              display="inline-block"
+              className="text-sm @md:text-lg font-semibold text-[var(--color-brand-primary,#f97316)] block"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+              defaults={{ fontWeight: "600" }}
+              resizable={true}
+              minWidth={120}
+              maxWidth={400}
+            />
 
-          {showCategoryFilter && (
-            <div className="w-full @sm:w-[12rem] @md:w-[20rem]">
-              {isDesignMode ? (
-                <CanvasSelect
-                  value={selectedCategory}
-                  onChange={(value) => setSelectedCategory(value)}
-                  placeholder="Filter by category"
-                  options={resolvedCategoryOptions}
-                />
-              ) : (
-                <FloatingLabelSelect
-                  name="categoryFilter"
-                  value={selectedCategory}
-                  onChange={(value) => setSelectedCategory(value)}
-                  placeholder="Filter by category"
-                  options={resolvedCategoryOptions}
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        {filteredProducts.length === 0 ? (
-          <div className="py-10 px-4 text-center rounded-lg border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f8fbfd)] space-y-3">
-            <p className="text-sm font-medium text-[var(--brand-text-secondary,#4b5563)]">
-              No products in &ldquo;{String(selectedCategory)}&rdquo; yet.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("all")}
-              className="min-h-[44px] px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center cursor-pointer"
-              style={{
-                backgroundColor: "var(--co-brand, var(--color-brand-primary))",
-                color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
-              }}
-            >
-              Show all
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
-              {visibleFeaturedProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  storeSlug={storeSlug}
-                  isDesignMode={isDesignMode}
-                />
-              ))}
-            </div>
-            {isFeaturedCapped && (
-              <div
-                data-builder-ui="true"
-                role="note"
-                className="mt-4 flex items-center justify-center"
-              >
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--dash-surface-subtle,#f8f9fa)] border border-[var(--dash-border,#e5e7eb)] text-[11px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink-tertiary,#6e6a68)]">
-                  Editor preview: showing {visibleFeaturedProducts.length} of{" "}
-                  {filteredProducts.length} products (all{" "}
-                  {filteredProducts.length} appear on your live store)
-                </span>
+            {showCategoryFilter && (
+              <div className="w-full @sm:w-[12rem] @md:w-[20rem]">
+                {isDesignMode ? (
+                  <CanvasSelect
+                    value={selectedCategory}
+                    onChange={(value) => setSelectedCategory(value)}
+                    placeholder={filterPlaceholder}
+                    options={resolvedCategoryOptions}
+                  />
+                ) : (
+                  <FloatingLabelSelect
+                    name="categoryFilter"
+                    value={selectedCategory}
+                    onChange={(value) => setSelectedCategory(value)}
+                    placeholder={filterPlaceholder}
+                    options={resolvedCategoryOptions}
+                  />
+                )}
               </div>
             )}
-          </>
-        )}
-      </div>
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-lg border border-dashed border-[var(--brand-border-strong,#d1d5db)] bg-[var(--brand-surface-subtle,#f8fbfd)] space-y-3">
+              <p className="text-sm font-medium text-[var(--brand-text-secondary,#4b5563)]">
+                No products in &ldquo;{String(selectedCategory)}&rdquo; yet.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("all")}
+                className="min-h-[44px] px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center cursor-pointer"
+                style={{
+                  backgroundColor: "var(--co-brand, var(--color-brand-primary))",
+                  color: "var(--co-brand-fg, var(--color-on-brand, #ffffff))",
+                }}
+              >
+                {emptyFilterResetLabel}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className={`grid ${gridColsClass(columns)} gap-3 @sm:gap-6`}>
+                {visibleFeaturedProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    storeSlug={storeSlug}
+                    isDesignMode={isDesignMode}
+                    cardOptions={cardOptions}
+                  />
+                ))}
+              </div>
+              {isFeaturedCapped && (
+                <div
+                  data-builder-ui="true"
+                  role="note"
+                  className="mt-4 flex items-center justify-center"
+                >
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--dash-surface-subtle,#f8f9fa)] border border-[var(--dash-border,#e5e7eb)] text-[11px] font-medium tracking-[-0.01em] tabular-nums text-[var(--dash-ink-tertiary,#6e6a68)]">
+                    Editor preview: showing {visibleFeaturedProducts.length} of{" "}
+                    {filteredProducts.length} products (all{" "}
+                    {filteredProducts.length} appear on your live store)
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {showHotDeals && resolvedHotDeals.length > 0 ? (
         <section
-          className={`w-full max-w-[1200px] mx-auto px-4 ${paddingYClass(paddingY)} relative`}
+          className={`w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-4 ${paddingYClass(paddingY)} relative`}
           style={{ fontFamily: "var(--font-body, inherit)" }}
         >
           <OS2CanvasText
@@ -319,6 +363,7 @@ export function FeaturedProductsSection({
                 product={product}
                 storeSlug={storeSlug}
                 isDesignMode={isDesignMode}
+                cardOptions={cardOptions}
               />
             ))}
           </div>
@@ -338,13 +383,13 @@ export function FeaturedProductsSection({
         </section>
       ) : !isDesignMode && showHotDeals && resolvedHotDeals.length === 0 ? null : showHotDeals && resolvedHotDeals.length === 0 ? (
         <section
-          className={`w-full max-w-[1200px] mx-auto px-4 pb-8`}
+          className="w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-4 pb-8"
           style={{ fontFamily: "var(--font-body, inherit)" }}
         >
           <div className="flex flex-col items-center justify-center py-8 bg-[var(--brand-surface-subtle,#f8fbfd)] rounded-lg border border-[var(--brand-border,#e5e7eb)]">
             <PackageOpenIcon className="w-10 h-10 text-[var(--brand-text-muted,#9ca3af)] mb-2" />
             <p className="text-[var(--brand-text-secondary,#4b5563)] text-xs font-medium">
-              No hot deals available right now.
+              {hotDealsEmptyText}
             </p>
           </div>
         </section>

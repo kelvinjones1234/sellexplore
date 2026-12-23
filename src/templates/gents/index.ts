@@ -17,7 +17,9 @@ import {
   BrandManifestoSection,
   DualLookbookSection,
   EditorialSpotlightSection,
+  FaqAccordionSection,
   FooterColumnsSection,
+  RichTextSection,
   SocialStripSection,
 } from "./sections/editorial-sections";
 import {
@@ -40,6 +42,8 @@ const GentsBundle = createOS2ThemeBundle<GentsSectionType>("gents", {
   "brand-manifesto": BrandManifestoSection,
   "dual-lookbook": DualLookbookSection,
   "social-strip": SocialStripSection,
+  "rich-text": RichTextSection,
+  "faq-accordion": FaqAccordionSection,
   "main-about": MainAboutSection,
   "main-categories-index": MainCategoriesIndexSection,
   "main-category": MainCategorySection,

@@ -2,13 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { PlusIcon } from "@/src/components/icons";
-import { useOptionalStorefrontCheckout } from "@/src/components/checkout/StorefrontCheckoutProvider";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
-import {
-  buildCartItemFromProduct,
-  type CheckoutProductInput,
-} from "@/src/lib/checkout/cart-engine";
 import {
   resolveCollectionSource,
   resolveDynamicString,
@@ -18,8 +12,6 @@ import {
   extractOverlayProps,
   renderOverlay,
 } from "@/src/storefront-core/overlay-presets";
-import type { UIProduct } from "@/src/storefront-core/catalog";
-import { formatNaira } from "@/src/storefront-core/product";
 import { MobileLayoutStyles } from "@/src/storefront-core/layout-utils";
 import {
   canvasToLayoutShape,
@@ -32,131 +24,39 @@ import {
 } from "@/src/storefront-core/os2/editable-image";
 import { useOS2Editor } from "@/src/storefront-core/os2/editor-context";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
+import {
+  AtelierProductCard,
+  type AtelierProductCardOptions,
+} from "./product-card";
 
-function ProductCard({
-  product,
-  storeSlug,
-}: {
-  product: UIProduct;
-  storeSlug: string;
-}) {
-  const resolveHref = useStorefrontHref(storeSlug);
-  const { isDesignMode, onNavigateInEditor } = useOS2Editor();
-  const checkout = useOptionalStorefrontCheckout();
-  const effectivePrice = product.discount_price ?? product.price;
-  const hasDiscount =
-    product.discount_price !== null && product.discount_price < product.price;
-  const options = Array.isArray(product.options) ? product.options : [];
-  const hasOptions = options.length > 0;
-  const isSoldOut = !product.available || product.quantity <= 0;
+function readPaddingY(value: unknown, fallback = "py-7 @sm:py-12"): string {
+  if (value === "compact") return "py-4 @sm:py-7";
+  if (value === "spacious") return "py-10 @sm:py-16";
+  return fallback;
+}
 
-  const checkoutProduct: CheckoutProductInput = {
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    price: product.price,
-    discount_price: product.discount_price,
-    quantity: product.quantity,
-    image: product.image,
-    options,
+function readCardOptions(
+  settings: Record<string, unknown>,
+): AtelierProductCardOptions {
+  return {
+    showQuickAdd: settings.showQuickAdd !== false,
+    showDiscount: settings.showDiscount !== false,
+    addLabel:
+      typeof settings.cardAddLabel === "string" ? settings.cardAddLabel : "Add",
+    selectLabel:
+      typeof settings.cardSelectLabel === "string"
+        ? settings.cardSelectLabel
+        : "Select",
+    soldOutLabel:
+      typeof settings.cardSoldOutLabel === "string"
+        ? settings.cardSoldOutLabel
+        : "Sold out",
+    imageAspect:
+      settings.cardImageAspect === "square" ||
+      settings.cardImageAspect === "landscape"
+        ? settings.cardImageAspect
+        : "portrait",
   };
-
-  const inBagQty = (checkout?.items ?? [])
-    .filter((item) => item.productId === product.id)
-    .reduce((sum, item) => sum + item.quantity, 0);
-
-  const handleQuickAction = () => {
-    if (isDesignMode || !checkout || isSoldOut) return;
-    if (hasOptions) {
-      checkout.openQuickVariant(checkoutProduct, "add_to_cart");
-    } else {
-      checkout.addItem(buildCartItemFromProduct(checkoutProduct, null, 1));
-    }
-  };
-
-  return (
-    <article
-      className="group flex flex-col p-1.5 @sm:p-2 bg-[var(--brand-surface,#ffffff)] border border-[var(--brand-border,#e5e7eb)] text-[var(--brand-text,#0f0e0d)] shadow-sm hover:shadow-md transition-shadow duration-150 min-w-0"
-      style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
-    >
-      <Link
-        href={resolveHref(`/p/${product.slug || product.id}`)}
-        onClick={(e) => {
-          if (isDesignMode) {
-            e.preventDefault();
-            onNavigateInEditor?.("/product/[id]");
-          }
-        }}
-        className="block min-w-0"
-      >
-        <div
-          className="aspect-[4/5] w-full bg-[var(--brand-surface-subtle,#f2f4f5)] overflow-hidden outline outline-1 outline-[var(--brand-border,#e5e7eb)] relative"
-          style={{
-            borderRadius: "calc(var(--brand-radius, 0.75rem) * 0.75)",
-          }}
-        >
-          {product.image ? (
-            <img
-              src={product.image}
-              alt={product.name}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : null}
-          {isSoldOut ? (
-            <span className="absolute top-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-[#0F0E0D] text-white text-[10px] font-semibold tracking-wide">
-              Sold out
-            </span>
-          ) : null}
-        </div>
-        <div className="px-1.5 pt-2.5 text-[var(--brand-text,#0f0e0d)] min-w-0">
-          <p className="text-xs @sm:text-sm font-medium tracking-[-0.014em] line-clamp-1 break-words">
-            {product.name}
-          </p>
-        </div>
-      </Link>
-
-      <div className="px-1.5 pt-1.5 pb-1 mt-auto flex flex-col @sm:flex-row @sm:items-center @sm:justify-between gap-2 min-w-0 text-[var(--brand-text,#0f0e0d)]">
-        <div className="flex flex-col min-w-0 tabular-nums">
-          <span
-            className="text-xs @sm:text-sm font-semibold truncate"
-            style={{ color: "var(--co-brand, var(--brand-primary, #bc5633))" }}
-          >
-            {formatNaira(effectivePrice)}
-          </span>
-          {hasDiscount ? (
-            <span className="text-[11px] text-[var(--brand-text-muted,#787574)] line-through truncate">
-              {formatNaira(product.price)}
-            </span>
-          ) : null}
-        </div>
-
-        {isSoldOut ? (
-          <span className="inline-flex items-center justify-center min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 text-[11px] font-medium bg-[var(--brand-surface-subtle,#f2f4f5)] text-[var(--brand-text-muted,#787574)] border border-[var(--brand-border,#ebebeb)] rounded-full shrink-0">
-            Sold out
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={handleQuickAction}
-            aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to bag`}
-            className="min-h-[44px] @sm:min-h-[36px] w-full @sm:w-auto px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-semibold tabular-nums shrink-0 active:scale-[0.96] transition-[background-color,opacity,transform] duration-150 hover:opacity-90 cursor-pointer"
-            style={{
-              backgroundColor: "var(--co-brand, var(--brand-primary, #bc5633))",
-              color: "var(--co-brand-fg, var(--brand-on-primary, #ffffff))",
-              borderRadius: "var(--co-radius, var(--brand-radius, 0.75rem))",
-            }}
-          >
-            <PlusIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {hasOptions ? "Select" : inBagQty > 0 ? `Add (${inBagQty})` : "Add"}
-            </span>
-          </button>
-        )}
-      </div>
-    </article>
-  );
 }
 
 export function HeroBannerSection({
@@ -190,6 +90,21 @@ export function HeroBannerSection({
     typeof settings.backgroundImage === "string"
       ? settings.backgroundImage.trim()
       : "";
+  const fullWidth = settings.fullWidth === true;
+  const showBorder = settings.showBorder !== false;
+  const customTextColor =
+    typeof settings.textColor === "string" && settings.textColor.trim()
+      ? settings.textColor.trim()
+      : "";
+  const resolvedTextColor =
+    customTextColor ||
+    (bgImage ? "#FFFFFF" : (scheme?.text ?? "var(--brand-text, #0f0e0d)"));
+  const paddingYClass =
+    settings.paddingY === "compact"
+      ? "py-2 @sm:py-3"
+      : settings.paddingY === "spacious"
+        ? "py-8 @sm:py-12"
+        : "pt-5 @sm:pt-7 pb-3 @sm:pb-4";
   const heroOverlay = extractOverlayProps(settings, {
     defaultStyle: "solid",
     defaultOpacity: 35,
@@ -224,24 +139,22 @@ export function HeroBannerSection({
 
   return (
     <section
-      className="w-full px-3 @sm:px-6 pt-5 @sm:pt-7 pb-3 @sm:pb-4"
+      className={`w-full ${fullWidth ? "" : "px-3 @sm:px-6"} ${paddingYClass}`}
       style={{ fontFamily: "var(--font-body, inherit)" }}
     >
       <div
         data-os2-image-trigger={isDesignMode ? "true" : undefined}
         onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
-        className={`group/os2img relative mx-auto overflow-hidden border border-[var(--brand-border,#e5e7eb)] px-4 @sm:px-12 ${height} ${
+        className={`group/os2img relative mx-auto overflow-hidden ${showBorder && !fullWidth ? "border border-[var(--brand-border,#e5e7eb)]" : ""} px-4 @sm:px-12 ${height} ${
           isDesignMode ? "cursor-pointer" : ""
         } ${isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""}`}
         style={{
-          maxWidth: "var(--os2-container-max, 1200px)",
-          borderRadius: "var(--brand-radius, 1rem)",
+          maxWidth: fullWidth ? "100%" : "var(--os2-container-max, 1200px)",
+          borderRadius: fullWidth ? "0px" : "var(--brand-radius, 1rem)",
           backgroundColor: bgImage
             ? "#0F0E0D"
             : (scheme?.surface ?? "var(--brand-surface-subtle, #f2f4f5)"),
-          color: bgImage
-            ? "#FFFFFF"
-            : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
+          color: resolvedTextColor,
         }}
       >
         {isDesignMode && (
@@ -316,7 +229,7 @@ export function HeroBannerSection({
                   defaultText={resolveDynamicString(rawText, ctx)}
                   className="text-3xl @sm:text-5xl font-semibold tracking-[-0.04em] leading-[1.08] break-words block"
                   style={{
-                    color: bgImage ? "#FFFFFF" : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
+                    color: resolvedTextColor,
                     fontFamily: "var(--font-heading, inherit)",
                     fontWeight: "600",
                   }}
@@ -340,7 +253,7 @@ export function HeroBannerSection({
                   defaultText={resolveDynamicString(rawText, ctx)}
                   className="text-sm @sm:text-base opacity-80 leading-relaxed max-w-xl break-words block"
                   style={{
-                    color: bgImage ? "#FFFFFF" : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
+                    color: resolvedTextColor,
                   }}
                   resizable={true}
                   minWidth={160}
@@ -414,7 +327,7 @@ export function HeroBannerSection({
                         borderWidth: "1px",
                         borderStyle: "solid",
                         borderColor: bgImage ? "#FFFFFF" : "var(--brand-border-strong, #d1d5db)",
-                        color: bgImage ? "#FFFFFF" : (scheme?.text ?? "var(--brand-text, #0f0e0d)"),
+                        color: resolvedTextColor,
                       }}
                       resizable={true}
                       minWidth={120}
@@ -446,9 +359,19 @@ export function FeaturedCollectionSection({
   canvas,
   catalog,
   storeSlug,
+  colorSchemes,
   isPreview,
   isDesignMode,
 }: OS2SectionRenderProps) {
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const heading =
     typeof settings.heading === "string" && settings.heading
       ? settings.heading
@@ -467,10 +390,27 @@ export function FeaturedCollectionSection({
         ? "grid-cols-2 @md:grid-cols-3"
         : "grid-cols-2 @md:grid-cols-4";
   const showViewAll = settings.showViewAll !== false;
+  const viewAllLabel =
+    typeof settings.viewAllLabel === "string" && settings.viewAllLabel.trim()
+      ? settings.viewAllLabel.trim()
+      : "View all";
   const viewAllHref =
     typeof settings.viewAllHref === "string" && settings.viewAllHref
       ? settings.viewAllHref
       : "/categories";
+  const emptyTitle =
+    typeof settings.emptyTitle === "string" && settings.emptyTitle.trim()
+      ? settings.emptyTitle.trim()
+      : source === "all"
+        ? "New arrivals coming soon"
+        : "No items in this collection yet";
+  const emptyBody =
+    typeof settings.emptyBody === "string" && settings.emptyBody.trim()
+      ? settings.emptyBody.trim()
+      : source === "all"
+        ? "Check back shortly — this store is currently stocking its catalog."
+        : "Browse all categories or check back soon for new additions.";
+  const cardOptions = readCardOptions(settings);
 
   const products = resolveCollectionSource(source, catalog, {
     limit,
@@ -482,7 +422,13 @@ export function FeaturedCollectionSection({
   const ctaId = `${sectionId}-cta`;
 
   return (
-    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
+    <section
+      className={`w-full px-3 @sm:px-6 ${readPaddingY(settings.paddingY)}`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        ...(scheme?.text ? { color: scheme.text } : {}),
+      }}
+    >
       <div
         className="mx-auto space-y-4 @sm:space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
@@ -526,11 +472,11 @@ export function FeaturedCollectionSection({
               id={ctaId}
               canvas={canvas}
               label="View All Link"
-              defaultText="View all"
+              defaultText={viewAllLabel}
               defaultHref={viewAllHref}
               storeSlug={storeSlug}
               className="text-xs @sm:text-sm font-medium shrink-0 underline underline-offset-4 opacity-80 hover:opacity-100 inline-flex items-center"
-              style={{ color: "var(--brand-text, #0f0e0d)" }}
+              style={{ color: scheme?.text ?? "var(--brand-text, #0f0e0d)" }}
               resizable={false}
               movable={false}
             />
@@ -543,23 +489,20 @@ export function FeaturedCollectionSection({
             style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
           >
             <p className="text-sm font-semibold text-[var(--brand-text,#0f0e0d)]">
-              {source === "all"
-                ? "New arrivals coming soon"
-                : "No items in this collection yet"}
+              {emptyTitle}
             </p>
             <p className="text-xs text-[var(--brand-text-secondary,#6e6a68)] max-w-sm mx-auto">
-              {source === "all"
-                ? "Check back shortly — this store is currently stocking its catalog."
-                : "Browse all categories or check back soon for new additions."}
+              {emptyBody}
             </p>
           </div>
         ) : (
           <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
             {products.map((product) => (
-              <ProductCard
+              <AtelierProductCard
                 key={product.id}
                 product={product}
                 storeSlug={storeSlug}
+                cardOptions={cardOptions}
               />
             ))}
           </div>
@@ -581,15 +524,27 @@ export function CategoryGridSection({
   canvas,
   catalog,
   storeSlug,
+  colorSchemes,
   isPreview,
   isDesignMode,
 }: OS2SectionRenderProps) {
   const resolveHref = useStorefrontHref(storeSlug);
   const { onNavigateInEditor } = useOS2Editor();
+  const schemeKey =
+    typeof settings.colorScheme === "string"
+      ? settings.colorScheme
+      : "scheme-1";
+  const scheme = schemeKey === "scheme-1" ? undefined : colorSchemes?.[schemeKey];
+  const bgColor =
+    typeof settings.backgroundColor === "string" && settings.backgroundColor.trim()
+      ? settings.backgroundColor.trim()
+      : scheme?.background;
   const heading =
     typeof settings.heading === "string" && settings.heading
       ? settings.heading
       : "Shop by Category";
+  const subtitle =
+    typeof settings.subtitle === "string" ? settings.subtitle.trim() : "";
   const limit = typeof settings.limit === "number" ? settings.limit : 6;
   const cols =
     settings.columns === "2"
@@ -597,6 +552,15 @@ export function CategoryGridSection({
       : settings.columns === "4"
         ? "grid-cols-2 @md:grid-cols-4"
         : "grid-cols-2 @md:grid-cols-3";
+  const aspectClass =
+    settings.cardAspect === "wide"
+      ? "aspect-[4/3]"
+      : settings.cardAspect === "square"
+        ? "aspect-square"
+        : settings.cardAspect === "portrait"
+          ? "aspect-[4/5]"
+          : "aspect-[16/10]";
+  const showCardArrow = settings.showCardArrow !== false;
 
   const categories = resolveStoreCategories(
     catalog,
@@ -614,30 +578,53 @@ export function CategoryGridSection({
   if (categories.length === 0) return null;
 
   const headingId = `${sectionId}-heading`;
+  const subtitleId = `${sectionId}-subtitle`;
 
   return (
-    <section className="w-full px-3 @sm:px-6 py-7 @sm:py-12">
+    <section
+      className={`w-full px-3 @sm:px-6 ${readPaddingY(settings.paddingY)}`}
+      style={{
+        ...(bgColor ? { backgroundColor: bgColor } : {}),
+        ...(scheme?.text ? { color: scheme.text } : {}),
+      }}
+    >
       <div
         className="mx-auto space-y-4 @sm:space-y-6"
         style={{ maxWidth: "var(--os2-container-max, 1200px)" }}
       >
-        <OS2CanvasText
-          id={headingId}
-          canvas={canvas}
-          as="h2"
-          label="Section Heading"
-          defaultText={heading}
-          className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words block"
-          style={{
-            color: "var(--brand-text, #0f0e0d)",
-            fontFamily: "var(--font-heading, inherit)",
-            fontWeight: "600",
-          }}
-          defaults={{ fontWeight: "600" }}
-          resizable={true}
-          minWidth={140}
-          maxWidth={560}
-        />
+        <div className="space-y-0.5 min-w-0">
+          <OS2CanvasText
+            id={headingId}
+            canvas={canvas}
+            as="h2"
+            label="Section Heading"
+            defaultText={heading}
+            className="text-lg @sm:text-2xl font-semibold tracking-[-0.03em] break-words block"
+            style={{
+              color: scheme?.text ?? "var(--brand-text, #0f0e0d)",
+              fontFamily: "var(--font-heading, inherit)",
+              fontWeight: "600",
+            }}
+            defaults={{ fontWeight: "600" }}
+            resizable={true}
+            minWidth={140}
+            maxWidth={560}
+          />
+          {subtitle ? (
+            <OS2CanvasText
+              id={subtitleId}
+              canvas={canvas}
+              as="p"
+              label="Subtitle"
+              defaultText={subtitle}
+              className="text-xs @sm:text-sm opacity-65 break-words block"
+              style={{ color: scheme?.text ?? "var(--brand-text-secondary, #6e6a68)" }}
+              resizable={true}
+              minWidth={140}
+              maxWidth={560}
+            />
+          ) : null}
+        </div>
         <div className={`grid ${cols} gap-2.5 @sm:gap-4`}>
           {categories.map((cat) => (
             <Link
@@ -649,7 +636,7 @@ export function CategoryGridSection({
                   onNavigateInEditor?.("/categories/[slug]");
                 }
               }}
-              className="group relative aspect-[16/10] overflow-hidden border border-[var(--brand-border,#e5e7eb)] bg-[var(--brand-surface-subtle,#f2f4f5)] active:scale-[0.98] transition-transform duration-150 min-w-0"
+              className={`group relative ${aspectClass} overflow-hidden border border-[var(--brand-border,#e5e7eb)] bg-[var(--brand-surface-subtle,#f2f4f5)] active:scale-[0.98] transition-transform duration-150 min-w-0`}
               style={{ borderRadius: "var(--brand-radius, 0.75rem)" }}
             >
               {cat.image ? (
@@ -668,7 +655,9 @@ export function CategoryGridSection({
                 <span className="text-sm font-semibold tracking-[-0.01em] truncate">
                   {cat.name}
                 </span>
-                <span className="text-xs opacity-80 shrink-0">→</span>
+                {showCardArrow ? (
+                  <span className="text-xs opacity-80 shrink-0">→</span>
+                ) : null}
               </div>
             </Link>
           ))}
@@ -677,7 +666,7 @@ export function CategoryGridSection({
       {!isDesignMode && (
         <MobileLayoutStyles
           layout={canvasToLayoutShape(canvas)}
-          ids={[headingId]}
+          ids={[headingId, subtitleId]}
         />
       )}
     </section>

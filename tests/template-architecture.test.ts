@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
+  buildStorefrontThemeTokens,
   collectOS2GoogleFonts,
   deriveGoogleFontsFromBrand,
   getAllTemplateManifests,
@@ -49,6 +50,10 @@ import {
   resolveStoreCategories,
 } from "@/src/storefront-core/dynamic-sources";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+import {
+  DEFAULT_STOREFRONT_SURFACE_COPY,
+  extractStorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
 import {
   OVERLAY_SETTING_KEYS,
   OVERLAY_TYPE_OPTIONS,
@@ -2185,5 +2190,294 @@ describe("Editable image settings validation across all templates", () => {
       gentsValidated.value?.sections["about-1"]?.settings.philosophyImage,
       "https://cdn.example.com/g-philosophy.jpg",
     );
+  });
+});
+
+describe("Expanded customizability, social links, surface copy, and section spacing", () => {
+  it("validates factory defaults and new social/surface/spacing settings across all 3 templates", () => {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
+      const manifest = getTemplateManifest(slug);
+      assert.ok(isOS2Manifest(manifest), `${slug} must be OS 2.0`);
+
+      const defaults = buildFactoryOS2ThemeDefaults(manifest);
+      const settingsRes = validateOS2SettingsData(defaults.settingsData, manifest);
+      assert.equal(settingsRes.ok, true, `${slug} factory settings must validate`);
+
+      const customSettingsRes = validateOS2SettingsData(
+        {
+          ...defaults.settingsData,
+          containerWidth: "1320px",
+          sectionSpacing: "spacious",
+          cartHeading: "Your Selection",
+          checkoutAnnouncement: "Same-day dispatch before 2 PM",
+          checkoutShowDeliveryNote: false,
+          maintenanceHeading: "Refreshing the shop",
+          unavailableHeading: "Currently Sold Out",
+        },
+        manifest,
+      );
+      assert.equal(customSettingsRes.ok, true, `${slug} custom settings must validate`);
+      assert.equal(customSettingsRes.value?.containerWidth, "1320px");
+      assert.equal(customSettingsRes.value?.sectionSpacing, "spacious");
+      assert.equal(customSettingsRes.value?.cartHeading, "Your Selection");
+      assert.equal(
+        customSettingsRes.value?.checkoutAnnouncement,
+        "Same-day dispatch before 2 PM",
+      );
+      assert.equal(customSettingsRes.value?.checkoutShowDeliveryNote, false);
+      assert.equal(
+        customSettingsRes.value?.maintenanceHeading,
+        "Refreshing the shop",
+      );
+      assert.equal(
+        customSettingsRes.value?.unavailableHeading,
+        "Currently Sold Out",
+      );
+
+      assert.equal(
+        validateOS2SectionGroup(defaults.headerGroup, manifest, "header").ok,
+        true,
+        `${slug} default header must validate`,
+      );
+      assert.equal(
+        validateOS2SectionGroup(defaults.footerGroup, manifest, "footer").ok,
+        true,
+        `${slug} default footer must validate`,
+      );
+
+      // Footer social links accept valid URLs and strip unsafe schemes
+      const footerType = slug === DEFAULT_TEMPLATE_ID ? "footer" : "footer-columns";
+      const footerSocialRes = validateOS2SectionGroup(
+        {
+          order: ["footer-1"],
+          sections: {
+            "footer-1": {
+              type: footerType,
+              settings: {
+                showSocials: true,
+                socialInstagram: "https://instagram.com/riffstore",
+                socialWhatsapp: "https://wa.me/2348000000000",
+                socialTwitter: "javascript:alert(1)",
+                socialFacebook: "https://facebook.com/riffstore",
+                socialTiktok: "https://tiktok.com/@riffstore",
+                socialLinkedin: "https://linkedin.com/company/riffstore",
+              },
+            },
+          },
+        },
+        manifest,
+        "footer",
+      );
+      assert.equal(footerSocialRes.ok, true);
+      const savedFooter = footerSocialRes.value?.sections["footer-1"]?.settings;
+      assert.equal(savedFooter?.socialInstagram, "https://instagram.com/riffstore");
+      assert.equal(savedFooter?.socialWhatsapp, "https://wa.me/2348000000000");
+      assert.equal(savedFooter?.socialTwitter, "");
+      assert.equal(savedFooter?.socialFacebook, "https://facebook.com/riffstore");
+      assert.equal(savedFooter?.socialTiktok, "https://tiktok.com/@riffstore");
+      assert.equal(
+        savedFooter?.socialLinkedin,
+        "https://linkedin.com/company/riffstore",
+      );
+    }
+  });
+
+  it("registers default-template announcement-bar and gents rich-text / faq-accordion", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.ok(isOS2Manifest(defaultManifest));
+    assert.ok(defaultManifest.os2Sections["announcement-bar"]);
+    assert.equal(
+      isSectionAllowedInTarget(
+        defaultManifest.os2Sections["announcement-bar"],
+        { scope: "header", pageKey: "home" },
+        [],
+        {},
+      ),
+      true,
+    );
+    const annRes = validateOS2SectionGroup(
+      {
+        order: ["announcement-1"],
+        sections: {
+          "announcement-1": {
+            type: "announcement-bar",
+            settings: {
+              text: "Free nationwide shipping",
+              linkHref: "/categories",
+            },
+          },
+        },
+      },
+      defaultManifest,
+      "header",
+    );
+    assert.equal(annRes.ok, true);
+
+    const gentsManifest = getTemplateManifest("gents");
+    assert.ok(isOS2Manifest(gentsManifest));
+    assert.ok(gentsManifest.os2Sections["rich-text"]);
+    assert.ok(gentsManifest.os2Sections["faq-accordion"]);
+    const gentsPageRes = validateOS2PageTemplate(
+      {
+        order: ["rt-1", "faq-1"],
+        sections: {
+          "rt-1": buildDefaultSectionInstance(gentsManifest.os2Sections["rich-text"]),
+          "faq-1": buildDefaultSectionInstance(gentsManifest.os2Sections["faq-accordion"]),
+        },
+      },
+      gentsManifest,
+    );
+    assert.equal(gentsPageRes.ok, true);
+  });
+
+  it("validates default-template about-gallery composable image blocks and preserves legacy subSections", () => {
+    const defaultManifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    assert.ok(isOS2Manifest(defaultManifest));
+    const blockRes = validateOS2PageTemplate(
+      {
+        order: ["about-gallery"],
+        sections: {
+          "about-gallery": {
+            type: "about-gallery",
+            settings: {},
+            blocks: {
+              "img-1": {
+                type: "image",
+                settings: {
+                  imageUrl: "https://cdn.example.com/lookbook-1.jpg",
+                  alt: "Studio Look 1",
+                },
+              },
+            },
+            blockOrder: ["img-1"],
+            canvas: {
+              subSections: {
+                "about-gallery-0": {
+                  overlayStyle: "scrim",
+                  overlayOpacity: 40,
+                },
+              },
+            },
+          },
+        },
+      },
+      defaultManifest,
+    );
+    assert.equal(blockRes.ok, true);
+    const saved = blockRes.value?.sections["about-gallery"];
+    assert.equal(
+      saved?.blocks?.["img-1"]?.settings.imageUrl,
+      "https://cdn.example.com/lookbook-1.jpg",
+    );
+    assert.equal(
+      saved?.canvas?.subSections?.["about-gallery-0"]?.overlayStyle,
+      "scrim",
+    );
+  });
+
+  it("emits sectionSpacing and containerWidth tokens in buildStorefrontThemeTokens", () => {
+    const manifest = getTemplateManifest(DEFAULT_TEMPLATE_ID);
+    const compact = buildStorefrontThemeTokens({
+      settingsData: { sectionSpacing: "compact", containerWidth: "1080px" },
+      brandDefaults: manifest.brandDefaults,
+    });
+    const compactVars = compact.cssVars as Record<string, string>;
+    assert.equal(compact.resolved.sectionSpacing, "compact");
+    assert.equal(compactVars["--brand-section-py-mobile"], "1.25rem");
+    assert.equal(compactVars["--brand-section-py-desktop"], "2.25rem");
+    assert.equal(compactVars["--layout-frame-width"], "1080px");
+
+    const spacious = buildStorefrontThemeTokens({
+      settingsData: { sectionSpacing: "spacious", containerWidth: "1320px" },
+      brandDefaults: manifest.brandDefaults,
+    });
+    const spaciousVars = spacious.cssVars as Record<string, string>;
+    assert.equal(spacious.resolved.sectionSpacing, "spacious");
+    assert.equal(spaciousVars["--brand-section-py-mobile"], "3rem");
+    assert.equal(spaciousVars["--brand-section-py-desktop"], "5.5rem");
+    assert.equal(spaciousVars["--layout-frame-width"], "1320px");
+  });
+
+  it("extracts storefront surface copy with safe defaults and overrides", () => {
+    const defaults = extractStorefrontSurfaceCopy(undefined);
+    assert.deepEqual(defaults, DEFAULT_STOREFRONT_SURFACE_COPY);
+
+    const overridden = extractStorefrontSurfaceCopy({
+      cartHeading: "Your Tote",
+      checkoutAnnouncement: "Orders ship Monday",
+      checkoutShowDeliveryNote: false,
+      unavailableBody: "Sold out for the season.",
+    });
+    assert.equal(overridden.cartHeading, "Your Tote");
+    assert.equal(overridden.checkoutAnnouncement, "Orders ship Monday");
+    assert.equal(overridden.checkoutShowDeliveryNote, false);
+    assert.equal(overridden.unavailableBody, "Sold out for the season.");
+    assert.equal(
+      overridden.cartEmptyTitle,
+      DEFAULT_STOREFRONT_SURFACE_COPY.cartEmptyTitle,
+    );
+  });
+
+  it("removes newsletter settings and editable nodes from gents footer-columns and strips legacy keys", () => {
+    const gentsManifest = getTemplateManifest("gents");
+    assert.ok(isOS2Manifest(gentsManifest));
+
+    const footerSchema = gentsManifest.os2Sections["footer-columns"];
+    assert.ok(footerSchema);
+    assert.equal(
+      footerSchema.settings.some(
+        (s) => s.id === "showNewsletter" || s.id.startsWith("newsletter"),
+      ),
+      false,
+      "footer-columns schema must not expose newsletter settings",
+    );
+    assert.equal(
+      (footerSchema.editableNodes ?? []).some((n) =>
+        n.id.includes("newsletter"),
+      ),
+      false,
+      "footer-columns schema must not expose newsletter editable nodes",
+    );
+
+    const defaultFooterSettings =
+      gentsManifest.defaultFooterGroup.sections["footer-1"]?.settings ?? {};
+    for (const key of Object.keys(defaultFooterSettings)) {
+      assert.equal(
+        key === "showNewsletter" || key.startsWith("newsletter"),
+        false,
+        `default footer-1 settings must not include ${key}`,
+      );
+    }
+
+    const legacyValidation = validateOS2SectionGroup(
+      {
+        order: ["footer-1"],
+        sections: {
+          "footer-1": {
+            type: "footer-columns",
+            settings: {
+              showNewsletter: true,
+              newsletterHeading: "Join the Journey",
+              newsletterBody:
+                "Subscribe to receive updates on new arrivals, exclusive releases, and editorial curations.",
+              newsletterButtonLabel: "Subscribe",
+              tagline: "Kept tagline",
+              showContact: true,
+            },
+          },
+        },
+      },
+      gentsManifest,
+      "footer",
+    );
+    assert.equal(legacyValidation.ok, true);
+    const savedSettings =
+      legacyValidation.value?.sections["footer-1"]?.settings ?? {};
+    assert.equal(savedSettings.tagline, "Kept tagline");
+    assert.equal(savedSettings.showContact, true);
+    assert.equal("showNewsletter" in savedSettings, false);
+    assert.equal("newsletterHeading" in savedSettings, false);
+    assert.equal("newsletterBody" in savedSettings, false);
+    assert.equal("newsletterButtonLabel" in savedSettings, false);
   });
 });

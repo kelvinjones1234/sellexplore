@@ -3,11 +3,11 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import {
-  ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   LayersIcon,
 } from "@/src/components/icons";
+import { RegistryIcon } from "@/src/builder/registry-icon";
 import { useStorefrontHref } from "@/src/context/storefront-routing-context";
 import {
   resolveCollectionSource,
@@ -48,19 +48,43 @@ export function CategoriesRailSection({
   const effectiveCatalog = isSampleForced ? null : catalog;
   const useSampleFallback = isDesignMode ? true : Boolean(isPreview);
 
+  const maxCategories =
+    typeof settings.maxCategories === "number" && settings.maxCategories > 0
+      ? settings.maxCategories
+      : 12;
+  const recentLimit =
+    typeof settings.recentLimit === "number" && settings.recentLimit > 0
+      ? settings.recentLimit
+      : 5;
   const resolvedCategories = resolveStoreCategories(
     effectiveCatalog,
     useSampleFallback,
-  );
+  ).slice(0, maxCategories);
   const resolvedRecent = resolveCollectionSource("recent", effectiveCatalog, {
-    limit: 5,
+    limit: recentLimit,
     usePreviewFallback: useSampleFallback,
   });
 
   const columns = Number(settings.columns ?? 5);
   const paddingY =
     typeof settings.paddingY === "string" ? settings.paddingY : "normal";
+  const showCategoriesRail = settings.showCategoriesRail !== false;
+  const showScrollArrows = settings.showScrollArrows !== false;
   const showRecentlyAdded = settings.showRecentlyAdded !== false;
+  const cardLinkLabel =
+    typeof settings.cardLinkLabel === "string" && settings.cardLinkLabel.trim()
+      ? settings.cardLinkLabel.trim()
+      : "Explore";
+  const cardLinkIcon =
+    typeof settings.cardLinkIcon === "string" && settings.cardLinkIcon
+      ? settings.cardLinkIcon
+      : "arrow-right";
+  const cardImageHeightClass =
+    settings.cardImageAspect === "square"
+      ? "aspect-square"
+      : settings.cardImageAspect === "wide"
+        ? "aspect-[16/10]"
+        : "h-32 @sm:h-40";
   const catOverlay = extractOverlayProps(settings, {
     defaultStyle: "none",
     defaultOpacity: 40,
@@ -71,7 +95,12 @@ export function CategoriesRailSection({
       ? settings.backgroundColor
       : "var(--brand-bg, #ffffff)";
 
-  if (!resolvedCategories.length) return null;
+  if (!showCategoriesRail && (!showRecentlyAdded || !resolvedRecent.length)) {
+    return null;
+  }
+  if (showCategoriesRail && !resolvedCategories.length && (!showRecentlyAdded || !resolvedRecent.length)) {
+    return null;
+  }
 
   const handleScroll = (direction: "left" | "right") => {
     if (!scrollContainerRef.current) return;
@@ -90,8 +119,9 @@ export function CategoriesRailSection({
 
   return (
     <div style={{ backgroundColor: bgColor }}>
+      {showCategoriesRail && resolvedCategories.length > 0 && (
       <section
-        className={`w-full max-w-[1200px] mx-auto ${paddingYClass(paddingY)}`}
+        className={`w-full max-w-[var(--os2-container-max,1200px)] mx-auto ${paddingYClass(paddingY)}`}
         style={{
           fontFamily: "var(--font-body, inherit)",
           backgroundColor: bgColor,
@@ -112,26 +142,28 @@ export function CategoriesRailSection({
             maxWidth={400}
           />
 
-          <div className="flex gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleScroll("left")}
-              className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
-              aria-label="Scroll left"
-              style={{ fontFamily: "var(--font-body, inherit)" }}
-            >
-              <ChevronLeftIcon className="w-4 h-4 @md:w-5 @md:h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScroll("right")}
-              className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
-              aria-label="Scroll right"
-              style={{ fontFamily: "var(--font-body, inherit)" }}
-            >
-              <ChevronRightIcon className="w-4 h-4 @md:w-5 @md:h-5" />
-            </button>
-          </div>
+          {showScrollArrows && (
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleScroll("left")}
+                className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+                aria-label="Scroll left"
+                style={{ fontFamily: "var(--font-body, inherit)" }}
+              >
+                <ChevronLeftIcon className="w-4 h-4 @md:w-5 @md:h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScroll("right")}
+                className="w-11 h-11 @md:w-10 @md:h-10 flex items-center justify-center rounded-full bg-[var(--brand-surface,#f8fbfd)] border border-[var(--brand-border,#e5e7eb)] hover:border-[var(--color-brand-primary,#f97316)] text-[var(--brand-text,#1f2937)] hover:text-[var(--color-brand-primary,#f97316)] active:scale-95 transition-[border-color,color,transform] duration-150 shadow-sm cursor-pointer"
+                aria-label="Scroll right"
+                style={{ fontFamily: "var(--font-body, inherit)" }}
+              >
+                <ChevronRightIcon className="w-4 h-4 @md:w-5 @md:h-5" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="w-full">
@@ -142,7 +174,7 @@ export function CategoriesRailSection({
             {resolvedCategories.map((cat) => {
               const cardInner = (
                 <>
-                  <div className="h-32 @sm:h-40 relative bg-[var(--brand-surface-subtle,#f8fbfd)]">
+                  <div className={`${cardImageHeightClass} relative bg-[var(--brand-surface-subtle,#f8fbfd)]`}>
                     <div className="absolute inset-0 bg-[var(--color-brand-primary,#f97316)] opacity-10" />
                     {cat.image ? (
                       <img
@@ -185,11 +217,13 @@ export function CategoriesRailSection({
                         className="text-xs font-semibold text-[var(--brand-text-muted,#9ca3af)] group-hover:text-[var(--color-brand-primary,#f97316)] transition-colors"
                         style={{ fontFamily: "var(--font-body, inherit)" }}
                       >
-                        Explore
+                        {cardLinkLabel}
                       </span>
-                      <div className="w-6 h-6 rounded-full bg-[var(--brand-surface-subtle,#f1f5f9)] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--co-brand,var(--color-brand-primary,#f97316))] group-hover:text-[var(--co-brand-fg,var(--brand-on-primary,#ffffff))] transition-[background-color,color] duration-300">
-                        <ArrowRightIcon className="-ml-0.5 w-3 h-3" />
-                      </div>
+                      {cardLinkIcon !== "none" && (
+                        <div className="w-6 h-6 rounded-full bg-[var(--brand-surface-subtle,#f1f5f9)] flex items-center justify-center text-[var(--color-brand-primary,#f97316)] group-hover:bg-[var(--co-brand,var(--color-brand-primary,#f97316))] group-hover:text-[var(--co-brand-fg,var(--brand-on-primary,#ffffff))] transition-[background-color,color] duration-300">
+                          <RegistryIcon name={cardLinkIcon} fallback="arrow-right" className="w-3 h-3" />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>
@@ -219,10 +253,11 @@ export function CategoriesRailSection({
           </div>
         </div>
       </section>
+      )}
 
       {showRecentlyAdded && resolvedRecent.length > 0 && (
         <section
-          className="w-full max-w-[1200px] mx-auto px-0 pb-10"
+          className="w-full max-w-[var(--os2-container-max,1200px)] mx-auto px-0 pb-10"
           style={{ fontFamily: "var(--font-body, inherit)" }}
         >
           <div className="mb-6 px-4 @sm:px-6">

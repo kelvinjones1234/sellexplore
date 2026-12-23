@@ -7,7 +7,6 @@ import { RiffLogo } from "@/src/components/riff-logo";
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
-  ArrowRightIcon,
   CheckCircle2Icon,
   CheckIcon,
   ChevronDownIcon,
@@ -83,9 +82,15 @@ export interface UnifiedCheckoutInitialConfig {
   areas: UnifiedCheckoutAreaOption[];
 }
 
+import {
+  DEFAULT_STOREFRONT_SURFACE_COPY,
+  type StorefrontSurfaceCopy,
+} from "@/src/templates/storefront-surface-settings";
+
 export interface UnifiedCheckoutFlowProps {
   store: UnifiedCheckoutStoreInfo;
   initialConfig: UnifiedCheckoutInitialConfig;
+  surfaceCopy?: Partial<StorefrontSurfaceCopy>;
 }
 
 type CheckoutFlowStep = "details" | "payment";
@@ -131,10 +136,15 @@ const SUBMIT_STAGE_LABELS: Record<Exclude<SubmitStage, null>, string> = {
 export function UnifiedCheckoutFlow({
   store,
   initialConfig,
+  surfaceCopy: surfaceCopyProp,
 }: UnifiedCheckoutFlowProps) {
   const router = useRouter();
   const resolveHref = useStorefrontHref(store.slug);
   const storeHomeHref = resolveHref("/");
+  const surfaceCopy = {
+    ...DEFAULT_STOREFRONT_SURFACE_COPY,
+    ...surfaceCopyProp,
+  };
 
   const { items, itemCount, subtotalKobo, updateQty, removeItem, clearCart } =
     useStorefrontCheckout();
@@ -588,11 +598,13 @@ export function UnifiedCheckoutFlow({
 
   const primaryCtaLabel = isSubmitting
     ? SUBMIT_STAGE_LABELS[submitStage!]
-    : effectivePaymentChoice === "online"
-      ? `Pay ${formatCheckoutNaira(totals.total)}`
-      : initialConfig.whatsappPhone
-        ? "Complete Order on WhatsApp"
-        : `Place Order · ${formatCheckoutNaira(totals.total)}`;
+    : surfaceCopy.checkoutPlaceOrderLabel
+      ? surfaceCopy.checkoutPlaceOrderLabel
+      : effectivePaymentChoice === "online"
+        ? `Pay ${formatCheckoutNaira(totals.total)}`
+        : initialConfig.whatsappPhone
+          ? "Complete Order on WhatsApp"
+          : `Place Order · ${formatCheckoutNaira(totals.total)}`;
 
   const renderOrderSummaryContent = () => (
     <div className="space-y-4">
@@ -880,6 +892,11 @@ export function UnifiedCheckoutFlow({
 
       {/* Main Content */}
       <main className="flex-1 mx-auto w-full max-w-[1040px] px-4 sm:px-6 pt-5 sm:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-14">
+        {surfaceCopy.checkoutAnnouncement ? (
+          <div className="mb-5 rounded-xl border border-[var(--co-brand-border)] bg-[#FFFFFF] px-4 py-3 text-[13px] font-medium text-[#111827] text-center">
+            {surfaceCopy.checkoutAnnouncement}
+          </div>
+        ) : null}
         {items.length === 0 && !orderCompleted ? (
           <section className="mx-auto max-w-md rounded-2xl bg-[#FFFFFF] p-6 sm:p-8 text-center">
             <div className="w-14 h-14 mx-auto flex items-center justify-center text-[#71717A]">
@@ -1121,20 +1138,22 @@ export function UnifiedCheckoutFlow({
                         />
                       </div>
 
-                      <FloatingLabelTextarea
-                        id="co-deliveryNote"
-                        name="deliveryNote"
-                        rows={2}
-                        placeholder="Delivery note (optional)"
-                        value={values.deliveryNote ?? ""}
-                        onChange={(e) =>
-                          handleFieldChange("deliveryNote", e.target.value)
-                        }
-                        onBlur={() => handleFieldBlur("deliveryNote")}
-                        aria-invalid={Boolean(errors.deliveryNote)}
-                        error={errors.deliveryNote ?? undefined}
-                        className="text-[16px] sm:text-sm"
-                      />
+                      {surfaceCopy.checkoutShowDeliveryNote !== false ? (
+                        <FloatingLabelTextarea
+                          id="co-deliveryNote"
+                          name="deliveryNote"
+                          rows={2}
+                          placeholder="Delivery note (optional)"
+                          value={values.deliveryNote ?? ""}
+                          onChange={(e) =>
+                            handleFieldChange("deliveryNote", e.target.value)
+                          }
+                          onBlur={() => handleFieldBlur("deliveryNote")}
+                          aria-invalid={Boolean(errors.deliveryNote)}
+                          error={errors.deliveryNote ?? undefined}
+                          className="text-[16px] sm:text-sm"
+                        />
+                      ) : null}
                     </div>
 
                     {/* Desktop Continue CTA */}

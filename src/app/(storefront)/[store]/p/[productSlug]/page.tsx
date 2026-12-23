@@ -21,11 +21,14 @@ import {
 import { buildCatalogFromStore } from "@/src/storefront-core/catalog";
 import { flattenOptions, Product } from "@/src/storefront-core/product";
 import {
+  buildStorefrontThemeTokens,
   DEFAULT_TEMPLATE_ID,
   getTemplateManifest,
   isOS2Manifest,
   loadOS2ThemeBundle,
 } from "@/src/templates/registry";
+import { migrateGlobalTemplate } from "@/src/lib/schema-version";
+import { extractStorefrontSurfaceCopy } from "@/src/templates/storefront-surface-settings";
 import { extractOS2ThemeProps } from "@/src/lib/storefront-os2-helper";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
 import { isPreviewRequest, resolvePreviewThemeId } from "@/src/lib/preview";
@@ -211,10 +214,24 @@ export default async function StoreProductPage({
     : await getCachedStoreProductBySlug(store.id, currentProductSlug);
 
   if (result.status === "unavailable") {
+    const unavailableGlobal = migrateGlobalTemplate(
+      design.globalTemplate ?? {},
+      design.schemaVersion,
+    ) as Record<string, unknown>;
+    const unavailableManifest = getTemplateManifest(
+      design.templateId || DEFAULT_TEMPLATE_ID,
+    );
+    const { cssVars: unavailableThemeStyles } = buildStorefrontThemeTokens({
+      settingsData: unavailableGlobal,
+      brandDefaults: unavailableManifest.brandDefaults,
+      storeLogo: store.logo,
+    });
     return (
       <ProductUnavailablePage
         storeName={store.store_name}
         storeSlug={store.slug}
+        themeStyles={unavailableThemeStyles as Record<string, string>}
+        surfaceCopy={extractStorefrontSurfaceCopy(unavailableGlobal)}
       />
     );
   }

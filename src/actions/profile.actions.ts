@@ -12,6 +12,7 @@ import {
   verifyPassword,
 } from "@/src/lib/auth/password";
 import { signPasswordRotationToken } from "@/src/lib/auth/tokens";
+import { combineFullName, resolveUserNames } from "@/src/lib/auth/validation";
 import { sendSecurityAlertEmail } from "@/src/lib/email/notifications";
 import { normalizeSellerNotifications } from "@/src/lib/whatsapp/cloud-order-alert";
 
@@ -43,11 +44,22 @@ async function getAuthUser() {
   return user;
 }
 
-function splitName(fullName: string, firstName?: string | null, lastName?: string | null) {
-  if (firstName || lastName) {
-    return `${firstName ?? ""} ${lastName ?? ""}`.trim();
-  }
-  return fullName;
+function toProfileData(
+  user: {
+    name: string;
+    firstName: string | null;
+    lastName: string | null;
+    bio: string | null;
+  },
+  notifications: Record<string, boolean>,
+): ProfileData {
+  const { firstName, lastName } = resolveUserNames(user);
+  return {
+    firstName,
+    lastName,
+    bio: user.bio ?? "",
+    notifications,
+  };
 }
 
 function parseSafeNotifications(input: unknown): Record<string, boolean> {
@@ -93,13 +105,7 @@ export async function getProfileAction(): Promise<{
 
     return {
       success: true,
-      profile: {
-        // Default the first name to the store name (set at registration).
-        firstName: user.firstName ?? user.name ?? "",
-        lastName: user.lastName ?? "",
-        bio: user.bio ?? "",
-        notifications,
-      },
+      profile: toProfileData(user, notifications),
     };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
@@ -122,9 +128,15 @@ export async function updateProfileAction(
   try {
     const user = await getAuthUser();
 
-    const firstName = input.firstName?.trim();
-    const lastName = input.lastName?.trim();
-    const bio = input.bio?.trim() || null;
+    const firstName =
+      input.firstName !== undefined
+        ? input.firstName.trim().replace(/\s+/g, " ")
+        : undefined;
+    const lastName =
+      input.lastName !== undefined
+        ? input.lastName.trim().replace(/\s+/g, " ")
+        : undefined;
+    const bio = input.bio !== undefined ? input.bio.trim() || null : undefined;
 
     if (firstName !== undefined && firstName.length < 1) {
       throw new Error("First name is required.");
@@ -132,16 +144,19 @@ export async function updateProfileAction(
 
     const data: {
       firstName?: string;
-      lastName?: string;
+      lastName?: string | null;
       bio?: string | null;
       name?: string;
     } = {};
 
     if (firstName !== undefined) data.firstName = firstName;
-    if (lastName !== undefined) data.lastName = lastName;
+    if (lastName !== undefined) data.lastName = lastName || null;
     if (bio !== undefined) data.bio = bio;
 
-    data.name = splitName(user.name, data.firstName ?? user.firstName, data.lastName ?? user.lastName);
+    const nextFirstName = firstName !== undefined ? firstName : user.firstName;
+    const nextLastName =
+      lastName !== undefined ? lastName || null : user.lastName;
+    data.name = combineFullName(user.name, nextFirstName, nextLastName);
 
     const updated = await prisma.user.update({
       where: { id: user.id },
@@ -154,12 +169,10 @@ export async function updateProfileAction(
 
     return {
       success: true,
-      profile: {
-        firstName: updated.firstName ?? updated.name ?? "",
-        lastName: updated.lastName ?? "",
-        bio: updated.bio ?? "",
-        notifications: normalizeSellerNotifications(updated.notifications),
-      },
+      profile: toProfileData(
+        updated,
+        normalizeSellerNotifications(updated.notifications),
+      ),
     };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };
@@ -265,12 +278,7 @@ export async function updateNotificationsAction(input: {
 
     return {
       success: true,
-      profile: {
-        firstName: updated.firstName ?? updated.name ?? "",
-        lastName: updated.lastName ?? "",
-        bio: updated.bio ?? "",
-        notifications: sanitizedNotifications,
-      },
+      profile: toProfileData(updated, sanitizedNotifications),
     };
   } catch (error: unknown) {
     return { success: false, error: errorMessage(error) };

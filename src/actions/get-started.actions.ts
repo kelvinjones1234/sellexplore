@@ -3,6 +3,7 @@
 import { prisma } from "@/src/lib/prisma";
 import { errorMessage } from "@/src/lib/error-message";
 import { requireAuthStore } from "@/src/lib/auth";
+import { splitFullName } from "@/src/lib/auth/validation";
 
 // ----------------------------------------------------------------------
 // HELPER: Authenticated user + store
@@ -118,7 +119,7 @@ export async function getSetupProgressAction(): Promise<{
         progress_percentage: progressPercentage,
         completed_count: completedCount,
         total_steps: totalSteps,
-        user_name: user.firstName || user.name || "",
+        user_name: user.firstName?.trim() || splitFullName(user.name).firstName,
         store_slug: store.slug,
       },
     };

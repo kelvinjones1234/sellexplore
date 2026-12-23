@@ -1,4 +1,5 @@
 import { prisma } from "@/src/lib/prisma";
+import { splitFullName } from "@/src/lib/auth/validation";
 import { abandonStaleOrders } from "@/src/lib/orders/order.service";
 
 export const SELLER_DASHBOARD_RANGES = ["7d", "30d", "90d", "all"] as const;
@@ -767,7 +768,7 @@ export async function getSellerDashboardData(params: {
     range,
     generatedAt: now.toISOString(),
     seller: {
-      firstName: user.firstName || user.name || "",
+      firstName: user.firstName?.trim() || splitFullName(user.name).firstName,
       name: user.name || "",
     },
     store: {

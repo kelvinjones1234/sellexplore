@@ -8,6 +8,7 @@ import { checkRateLimit, getClientIp } from "@/src/lib/auth/rate-limit";
 import {
   isValidEmail,
   normalizeEmail,
+  splitFullName,
   validateFullName,
   validatePassword,
 } from "@/src/lib/auth/validation";
@@ -113,11 +114,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { firstName, lastName } = splitFullName(nameCheck.value);
+
     const createdUser = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
         name: nameCheck.value,
+        firstName: firstName || null,
+        lastName: lastName || null,
         notifications: { new_order: true },
       },
       select: { id: true, email: true, name: true },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/src/lib/auth";
 import { sanitizeCallbackUrl } from "@/src/lib/auth/redirect";
+import { splitFullName } from "@/src/lib/auth/validation";
 import { prisma } from "@/src/lib/prisma";
 import OnboardingClient, { type OnboardingNiche } from "./onboarding-client";
 
@@ -71,7 +72,7 @@ export default async function OnboardingPage({
     <OnboardingClient
       userId={user.id}
       userEmail={user.email}
-      userFirstName={user.firstName || user.name || ""}
+      userFirstName={user.firstName?.trim() || splitFullName(user.name).firstName}
       initialEmailVerified={
         Boolean(user.emailVerifiedAt || verifiedToken) || emailVerifiedParam
       }

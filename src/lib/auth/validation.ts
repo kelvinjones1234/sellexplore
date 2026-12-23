@@ -50,18 +50,62 @@ export function validatePassword(
   return { valid: true };
 }
 
+function normalizeNamePart(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/\s+/g, " ");
+}
+
 export function validateFullName(
   name: unknown,
 ): { valid: true; value: string } | { valid: false; error: string } {
-  const trimmed = typeof name === "string" ? name.trim() : "";
-  if (trimmed.length < MIN_NAME_LENGTH) {
+  const normalized = normalizeNamePart(name);
+  if (normalized.length < MIN_NAME_LENGTH) {
     return { valid: false, error: "Enter your full name." };
   }
-  if (trimmed.length > MAX_NAME_LENGTH) {
+  if (normalized.length > MAX_NAME_LENGTH) {
     return {
       valid: false,
       error: `Full name must be ${MAX_NAME_LENGTH} characters or fewer.`,
     };
   }
-  return { valid: true, value: trimmed };
+  return { valid: true, value: normalized };
+}
+
+export function splitFullName(fullName: string | null | undefined): {
+  firstName: string;
+  lastName: string;
+} {
+  const normalized = normalizeNamePart(fullName);
+  if (!normalized) {
+    return { firstName: "", lastName: "" };
+  }
+  const [firstName, ...rest] = normalized.split(" ");
+  return {
+    firstName,
+    lastName: rest.join(" "),
+  };
+}
+
+export function resolveUserNames(user: {
+  name?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}): { firstName: string; lastName: string } {
+  const firstName = normalizeNamePart(user.firstName);
+  const lastName = normalizeNamePart(user.lastName);
+  if (firstName || lastName) {
+    return { firstName, lastName };
+  }
+  return splitFullName(user.name);
+}
+
+export function combineFullName(
+  fallbackFullName: string,
+  firstName?: string | null,
+  lastName?: string | null,
+): string {
+  const combined = [normalizeNamePart(firstName), normalizeNamePart(lastName)]
+    .filter(Boolean)
+    .join(" ");
+  return combined || normalizeNamePart(fallbackFullName);
 }

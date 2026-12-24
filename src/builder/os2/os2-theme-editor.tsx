@@ -45,16 +45,18 @@ import {
   MOBILE_DESIGN_WIDTH,
 } from "@/src/storefront-core/design-constants";
 import { OS2ThemeRenderer } from "@/src/storefront-core/os2/theme-renderer";
-import type {
-  OS2EditableImageTarget,
-  OS2EditorContextValue,
-  OS2SelectionTarget,
+import {
+  sanitizeBuilderUrl,
+  type OS2EditableImageTarget,
+  type OS2EditorContextValue,
+  type OS2SelectionTarget,
 } from "@/src/storefront-core/os2/editor-context";
 import { PREVIEW_SAMPLE_PRODUCTS } from "@/src/storefront-core/preview-sample-catalog";
 import {
+  STOREFRONT_FONTS,
   buildGoogleFontsHref,
   buildStorefrontThemeTokens,
-  collectOS2GoogleFonts,
+  collectStorefrontFontValues,
   getTemplateManifest,
   loadOS2ThemeBundle,
 } from "@/src/templates/registry";
@@ -119,6 +121,12 @@ import OS2StudioTopBar from "./os2-studio-top-bar";
 import OS2ToolBody from "./os2-tool-body";
 
 export type { OS2ThemeEditorProps };
+
+// Batched stylesheet for the curated font catalog so every font picker option
+// previews accurately in its real typeface and canvas switches are instant.
+const BUILDER_CATALOG_FONTS_HREF = buildGoogleFontsHref(
+  STOREFRONT_FONTS.map((font) => font.id),
+);
 
 export default function OS2ThemeEditor({
   storeThemeId,
@@ -203,6 +211,7 @@ export default function OS2ThemeEditor({
   const [creatingPage, setCreatingPage] = useState(false);
 
   // ── Unified Builder + OS 2.0 Store Selectors ──
+  const os2Mode = useBuilderStore((s) => s.os2Mode);
   const currentStatus = useBuilderStore((s) => s.themeStatus);
   const os2SettingsData = useBuilderStore((s) => s.os2SettingsData);
   const os2HeaderGroup = useBuilderStore((s) => s.os2HeaderGroup);
@@ -221,6 +230,7 @@ export default function OS2ThemeEditor({
   const showGrid = useBuilderStore((s) => s.showGrid);
   const snapEnabled = useBuilderStore((s) => s.snapEnabled);
   const gridSize = useBuilderStore((s) => s.gridSize);
+  const linksDisabled = useBuilderStore((s) => s.linksDisabled);
 
   const hydrateOS2Theme = useBuilderStore((s) => s.hydrateOS2Theme);
   const switchOS2Page = useBuilderStore((s) => s.switchOS2Page);
@@ -238,6 +248,7 @@ export default function OS2ThemeEditor({
   const setShowGrid = useBuilderStore((s) => s.setShowGrid);
   const setSnapEnabled = useBuilderStore((s) => s.setSnapEnabled);
   const setGridSize = useBuilderStore((s) => s.setGridSize);
+  const toggleLinksDisabled = useBuilderStore((s) => s.toggleLinksDisabled);
   const setCanvasVisualScale = useBuilderStore((s) => s.setCanvasVisualScale);
   const addOS2Section = useBuilderStore((s) => s.addOS2Section);
   const moveOS2Section = useBuilderStore((s) => s.moveOS2Section);
@@ -1321,28 +1332,138 @@ export default function OS2ThemeEditor({
   );
 
   const handleNavigateInEditor = useCallback(
-    (href: string) => {
-      const normalized = href.split("?")[0].trim() || "/";
+    (href: string): boolean => {
+      const safe = sanitizeBuilderUrl(href);
+      if (!safe) return false;
+      let pathOnly = safe.split("#")[0].split("?")[0].trim() || "/";
+      if (storeSlug) {
+        const rawPrefix = `/${storeSlug}`;
+        const encPrefix = `/${encodeURIComponent(storeSlug)}`;
+        if (pathOnly === rawPrefix || pathOnly === encPrefix) {
+          pathOnly = "/";
+        } else if (pathOnly.startsWith(`${rawPrefix}/`)) {
+          pathOnly = pathOnly.slice(rawPrefix.length);
+        } else if (pathOnly.startsWith(`${encPrefix}/`)) {
+          pathOnly = pathOnly.slice(encPrefix.length);
+        }
+      }
+      const normalized = pathOnly.replace(/\/+$/, "") || "/";
+      const pagesByKey = useBuilderStore.getState().os2PagesByKey;
+      const selectIfPresent = (pageKey: string): boolean => {
+        if (!pagesByKey[pageKey]) return false;
+        handleSelectPage(pageKey);
+        return true;
+      };
       if (normalized === "/") {
-        handleSelectPage("home");
-      } else if (normalized === "/about") {
-        handleSelectPage("about");
-      } else if (normalized === "/categories") {
-        handleSelectPage("categories-index");
-      } else if (normalized.startsWith("/categories/")) {
-        handleSelectPage("category-detail");
-      } else if (
-        normalized.startsWith("/p/") ||
-        normalized.startsWith("/product/")
+        return selectIfPresent("home");
+      }
+      if (normalized === "/about") {
+        return selectIfPresent("about");
+      }
+      if (
+        normalized === "/categories" ||
+        normalized === "/catalog" ||
+        normalized === "/collections" ||
+        normalized === "/products" ||
+        normalized === "/shop"
       ) {
-        handleSelectPage("product-detail");
-      } else if (normalized.startsWith("/pages/")) {
+        return selectIfPresent("categories-index");
+      }
+      if (
+        normalized.startsWith("/categories/") ||
+        normalized.startsWith("/collections/") ||
+        normalized.startsWith("/category/")
+      ) {
+        return selectIfPresent("category-detail");
+      }
+      if (
+        normalized.startsWith("/p/") ||
+        normalized.startsWith("/product/") ||
+        normalized.startsWith("/products/")
+      ) {
+        return selectIfPresent("product-detail");
+      }
+      if (normalized.startsWith("/pages/")) {
         const slug = normalized.slice("/pages/".length).split("/")[0];
-        const match = useBuilderStore.getState().os2PagesByKey[`page:${slug}`];
-        if (match) handleSelectPage(match.pageKey);
+        return selectIfPresent(`page:${slug}`);
+      }
+      return false;
+    },
+    [handleSelectPage, storeSlug],
+  );
+
+  const handleInteractiveAnchorNavigation = useCallback(
+    (anchor: HTMLAnchorElement) => {
+      const rawHref = (anchor.getAttribute("href") || "").trim();
+      const safeHref = sanitizeBuilderUrl(rawHref);
+      if (!safeHref) return;
+      if (safeHref.startsWith("#")) {
+        const hashId = safeHref.slice(1);
+        if (hashId && canvasRef.current) {
+          const escaped =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(hashId)
+              : hashId.replace(/[^a-zA-Z0-9_-]/g, "");
+          const el = canvasRef.current.querySelector<HTMLElement>(
+            `#${escaped}`,
+          );
+          el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        return;
+      }
+      if (
+        /^(?:https?:|mailto:|tel:|wa\.me(?:\/|$))/i.test(safeHref) ||
+        safeHref.startsWith("//")
+      ) {
+        showToast("External link", safeHref, "info");
+        return;
+      }
+      const switched = handleNavigateInEditor(safeHref);
+      if (!switched) {
+        showToast("Link destination", safeHref, "info");
       }
     },
-    [handleSelectPage],
+    [handleNavigateInEditor, showToast],
+  );
+
+  const handleToggleLinksDisabled = useCallback(() => {
+    setActiveImageTarget(null);
+    toggleLinksDisabled();
+  }, [toggleLinksDisabled]);
+
+  const selectEnclosingOS2Target = useCallback(
+    (el: HTMLElement) => {
+      const blockEl = el.closest<HTMLElement>("[data-os2-target]");
+      if (blockEl) {
+        const raw = blockEl.getAttribute("data-os2-target") || "";
+        const [scope, sectionId, blockId] = raw.split(":");
+        if (
+          (scope === "header" || scope === "page" || scope === "footer") &&
+          sectionId &&
+          blockId
+        ) {
+          setSelectedOS2Block({
+            scope,
+            sectionId,
+            blockId,
+          });
+          return;
+        }
+      }
+      const sectionEl = el.closest<HTMLElement>("[data-os2-section]");
+      if (sectionEl) {
+        const raw = sectionEl.getAttribute("data-os2-section") || "";
+        const [scope, sectionId] = raw.split(":");
+        if (
+          (scope === "header" || scope === "page" || scope === "footer") &&
+          sectionId
+        ) {
+          setSelectedSectionId(sectionId);
+          setSelectedScope(scope);
+        }
+      }
+    },
+    [setSelectedOS2Block, setSelectedScope, setSelectedSectionId],
   );
 
   // Publishing, Rollback & Custom Pages
@@ -1598,6 +1719,47 @@ export default function OS2ThemeEditor({
   const activePageTitle = activePage?.title;
   const activePageTemplate = activePage?.templateJson ?? EMPTY_OS2_CONTAINER;
 
+  // Keep Interactive Mode (linksDisabled === false) strictly in sync with live
+  // flat canvas slices (positions, sizes, baseSlots, fontSize, fontFamily, etc.)
+  // without re-rendering during Edit Mode drags or creating undo/autosave noise.
+  const [interactiveCanvasRev, setInteractiveCanvasRev] = useState(0);
+  useEffect(() => {
+    if (linksDisabled) return;
+    return useBuilderStore.subscribe((nextState, prevState) => {
+      if (hasPersistedOS2StateChanged(nextState, prevState)) {
+        setInteractiveCanvasRev((v) => v + 1);
+      }
+    });
+  }, [linksDisabled]);
+
+  const renderedContainers = useMemo(() => {
+    void interactiveCanvasRev;
+    if (linksDisabled || !os2Mode) {
+      return {
+        headerGroup: os2HeaderGroup,
+        pageTemplate: activePageTemplate,
+        footerGroup: os2FooterGroup,
+      };
+    }
+    const packed = packFlatSlicesIntoOS2Containers(
+      useBuilderStore.getState(),
+      manifest,
+    );
+    return {
+      headerGroup: packed.headerGroup,
+      pageTemplate: packed.activePageTemplate,
+      footerGroup: packed.footerGroup,
+    };
+  }, [
+    linksDisabled,
+    os2Mode,
+    interactiveCanvasRev,
+    os2HeaderGroup,
+    activePageTemplate,
+    os2FooterGroup,
+    manifest,
+  ]);
+
   useEffect(() => {
     const raf = requestAnimationFrame(measureCanvasHeight);
     return () => cancelAnimationFrame(raf);
@@ -1715,14 +1877,20 @@ export default function OS2ThemeEditor({
   const extraFlatFonts = Object.values(fontFamily).filter(
     (f): f is string => typeof f === "string" && f.length > 0,
   );
-  const builderFontsHref = buildGoogleFontsHref([
-    ...collectOS2GoogleFonts(
-      mergedSettingsData,
-      [os2HeaderGroup, activePageTemplate, os2FooterGroup],
-      manifest.googleFonts,
-    ),
-    ...extraFlatFonts,
-  ]);
+  const builderFontsHref =
+    BUILDER_CATALOG_FONTS_HREF ??
+    buildGoogleFontsHref(
+      collectStorefrontFontValues({
+        headingFont: resolvedTokens.headingFont,
+        bodyFont: resolvedTokens.bodyFont,
+        sections: [
+          ...Object.values(renderedContainers.headerGroup.sections),
+          ...Object.values(renderedContainers.pageTemplate.sections),
+          ...Object.values(renderedContainers.footerGroup.sections),
+        ],
+        extraFonts: [...(manifest.googleFonts ?? []), ...extraFlatFonts],
+      }),
+    );
 
   const activeRoute = activePage?.route || "/";
   const cleanPreviewPath = (() => {
@@ -1956,6 +2124,9 @@ export default function OS2ThemeEditor({
   const editorContextValue = useMemo<OS2EditorContextValue>(
     () => ({
       isDesignMode: true,
+      linksDisabled,
+      activePageKey,
+      activeBreakpoint: device,
       previewDataMode,
       activeSectionProps: sectionProps,
       selectedSubSectionId: selectedSectionId,
@@ -2072,6 +2243,7 @@ export default function OS2ThemeEditor({
         );
       },
       onNavigateInEditor: (href) => {
+        if (useBuilderStore.getState().linksDisabled) return;
         editorActionsRef.current.handleNavigateInEditor(href);
       },
       onUpdateNavItem: (idx, patch) => {
@@ -2086,6 +2258,9 @@ export default function OS2ThemeEditor({
       },
     }),
     [
+      linksDisabled,
+      activePageKey,
+      device,
       previewDataMode,
       sectionProps,
       selectedSectionId,
@@ -2175,6 +2350,7 @@ export default function OS2ThemeEditor({
         canRedo={futureStates.length > 0}
         showGrid={showGrid}
         snapEnabled={snapEnabled}
+        linksDisabled={linksDisabled}
         autosaveStatus={autosaveStatus}
         isPublishedProLocked={isPublishedProLocked}
         previewHref={previewHref}
@@ -2216,6 +2392,7 @@ export default function OS2ThemeEditor({
         onRedo={() => redo()}
         onToggleGrid={() => setShowGrid(!showGrid)}
         onToggleSnap={() => setSnapEnabled(!snapEnabled)}
+        onToggleLinksDisabled={handleToggleLinksDisabled}
         onManualSave={handleManualSave}
         onOpenResetConfirm={() => setResetConfirmOpen(true)}
         onOpenPreview={handleOpenPreview}
@@ -2330,14 +2507,56 @@ export default function OS2ThemeEditor({
                 <div
                   id="builder-canvas"
                   ref={canvasRef}
+                  data-links-disabled={linksDisabled ? "true" : "false"}
+                  onDragStartCapture={(e) => {
+                    if (!linksDisabled) return;
+                    const target = e.target as HTMLElement | null;
+                    if (!target || target.closest('[data-builder-ui="true"]')) {
+                      return;
+                    }
+                    if (
+                      target.closest("a[href], area[href]") &&
+                      !target.closest('[draggable="true"]')
+                    ) {
+                      e.preventDefault();
+                    }
+                  }}
                   onClickCapture={(e) => {
                     const target = e.target as HTMLElement | null;
                     if (!target || target.closest('[data-builder-ui="true"]')) {
                       return;
                     }
-                    if (target.closest("a[href], area[href]")) {
-                      e.preventDefault();
+
+                    const anchor = target.closest<HTMLAnchorElement>(
+                      "a[href], area[href]",
+                    );
+
+                    if (linksDisabled) {
+                      const isEditableTarget = Boolean(
+                        target.closest(
+                          '[data-layout-node], [data-canvas-node-id], [data-os2-inline-edit="true"], [data-os2-image-trigger="true"], [data-os2-editable-image="true"], [contenteditable="true"]',
+                        ),
+                      );
+                      if (isEditableTarget) {
+                        if (anchor) e.preventDefault();
+                        return;
+                      }
+                      const interactiveEl = target.closest<HTMLElement>(
+                        'a[href], area[href], button, [role="button"], input[type="submit"], input[type="button"]',
+                      );
+                      if (interactiveEl) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        selectEnclosingOS2Target(interactiveEl);
+                      }
+                      return;
                     }
+
+                    // Interactive / Follow Links Mode: keep navigation inside builder
+                    if (!anchor) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleInteractiveAnchorNavigation(anchor);
                   }}
                   onAuxClickCapture={(e) => {
                     const target = e.target as HTMLElement | null;
@@ -2346,16 +2565,41 @@ export default function OS2ThemeEditor({
                     }
                     if (target.closest("a[href], area[href]")) {
                       e.preventDefault();
+                      e.stopPropagation();
                     }
                   }}
                   onKeyDownCapture={(e) => {
-                    if (e.key !== "Enter") return;
                     const target = e.target as HTMLElement | null;
-                    if (!target || target.closest('[data-builder-ui="true"]')) {
+                    if (
+                      !target ||
+                      target.closest('[data-builder-ui="true"]') ||
+                      target.closest('[contenteditable="true"]')
+                    ) {
                       return;
                     }
-                    if (target.closest("a[href], area[href]")) {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    const anchor = target.closest<HTMLAnchorElement>(
+                      "a[href], area[href]",
+                    );
+                    if (anchor) {
                       e.preventDefault();
+                      e.stopPropagation();
+                      if (!linksDisabled && e.key === "Enter") {
+                        handleInteractiveAnchorNavigation(anchor);
+                      }
+                      return;
+                    }
+                    if (
+                      linksDisabled &&
+                      !target.closest(
+                        '[data-layout-node], [data-canvas-node-id], [data-os2-inline-edit="true"], [data-os2-image-trigger="true"], [data-os2-editable-image="true"]',
+                      ) &&
+                      target.closest(
+                        'button, [role="button"], input[type="submit"], input[type="button"]',
+                      )
+                    ) {
+                      e.preventDefault();
+                      e.stopPropagation();
                     }
                   }}
                   onSubmitCapture={(e) => {
@@ -2364,6 +2608,9 @@ export default function OS2ThemeEditor({
                       return;
                     }
                     e.preventDefault();
+                    if (linksDisabled) {
+                      e.stopPropagation();
+                    }
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -2376,7 +2623,7 @@ export default function OS2ThemeEditor({
                       setActiveImageTarget(null);
                     }
                   }}
-                  className="template-light relative origin-top-left overflow-x-clip bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased @container"
+                  className="template-light relative origin-top-left overflow-x-clip bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased @container"
                   style={
                     {
                       ...storefrontCssVars,
@@ -2413,9 +2660,9 @@ export default function OS2ThemeEditor({
                         storeSlug={storeSlug}
                         navigation={navigation}
                         settingsData={mergedSettingsData}
-                        headerGroup={os2HeaderGroup}
-                        pageTemplate={activePageTemplate}
-                        footerGroup={os2FooterGroup}
+                        headerGroup={renderedContainers.headerGroup}
+                        pageTemplate={renderedContainers.pageTemplate}
+                        footerGroup={renderedContainers.footerGroup}
                         routeEntity={routeEntity}
                         isPreview={true}
                         editorContext={editorContextValue}
@@ -2521,6 +2768,8 @@ export default function OS2ThemeEditor({
         onToggleGrid={() => setShowGrid(!showGrid)}
         snapEnabled={snapEnabled}
         onToggleSnap={() => setSnapEnabled(!snapEnabled)}
+        linksDisabled={linksDisabled}
+        onToggleLinksDisabled={handleToggleLinksDisabled}
         previewDataMode={previewDataMode}
         onPreviewDataModeChange={setPreviewDataMode}
         onResetPage={() => setResetConfirmOpen(true)}

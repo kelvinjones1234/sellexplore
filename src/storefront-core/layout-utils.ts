@@ -1,6 +1,7 @@
 import React from "react";
 import { LAYOUT_REFERENCE_WIDTH } from "./design-constants";
 import type { IconStyleConfig } from "@/src/builder/store/use-builder-store";
+import { resolveFontCssFamily } from "@/src/templates/font-registry";
 
 export type LayoutBreakpoint = "desktop" | "mobile";
 
@@ -21,6 +22,10 @@ export interface LayoutNodeSize {
   width?: number;
   height?: number;
   fontScale?: number;
+}
+export interface LayoutNodeBaseSlot {
+  width: number;
+  height: number;
 }
 export interface LayoutNodeBounds {
   x?: number;
@@ -62,6 +67,10 @@ export interface LayoutShape {
     Partial<Record<LayoutBreakpoint, LayoutNodePosition>>
   >;
   sizes?: Record<string, Partial<Record<LayoutBreakpoint, LayoutNodeSize>>>;
+  baseSlots?: Record<
+    string,
+    Partial<Record<LayoutBreakpoint, LayoutNodeBaseSlot>>
+  >;
   elementBounds?: Record<
     string,
     Partial<Record<LayoutBreakpoint, LayoutNodeBounds>>
@@ -79,7 +88,13 @@ export interface LayoutShape {
   [key: string]: unknown;
 }
 
-const desktop = (v?: Record<string, unknown>): unknown => v?.desktop;
+function pickBreakpointValue<T>(
+  v: Partial<Record<LayoutBreakpoint, T>> | undefined,
+  breakpoint: LayoutBreakpoint,
+): T | undefined {
+  if (!v) return undefined;
+  return breakpoint === "mobile" ? (v.mobile ?? v.desktop) : v.desktop;
+}
 
 export function resolveContent(
   layout: LayoutShape | null | undefined,
@@ -108,6 +123,7 @@ export function resolveTextStyles(
   id: string,
   fallbackColor?: string,
   defaults?: TextStyleDefaults,
+  breakpoint: LayoutBreakpoint = "desktop",
 ): React.CSSProperties {
   const style: React.CSSProperties = {};
 
@@ -122,9 +138,11 @@ export function resolveTextStyles(
   if (layout.textColor?.[id]) style.color = layout.textColor[id];
   else if (fallbackColor) style.color = fallbackColor;
 
-  if (layout.fontFamily?.[id]) style.fontFamily = layout.fontFamily[id];
+  if (layout.fontFamily?.[id]) {
+    style.fontFamily = resolveFontCssFamily(layout.fontFamily[id]);
+  }
 
-  const fontSize = desktop(layout.fontSize?.[id]);
+  const fontSize = pickBreakpointValue(layout.fontSize?.[id], breakpoint);
   if (fontSize != null) style.fontSize = `${fontSize}px`;
 
   // A persisted textFormats array is the source of truth for weight, style,
@@ -145,18 +163,22 @@ export function resolveTextStyles(
       style.textDecoration = defaults.textDecoration;
   }
 
-  const textTransform = desktop(layout.textTransform?.[id]);
-  if (textTransform)
-    style.textTransform = textTransform as React.CSSProperties["textTransform"];
+  const textTransform = pickBreakpointValue(
+    layout.textTransform?.[id],
+    breakpoint,
+  );
+  if (textTransform) style.textTransform = textTransform;
 
-  const textAlign = desktop(layout.textAlign?.[id]);
-  if (textAlign)
-    style.textAlign = textAlign as React.CSSProperties["textAlign"];
+  const textAlign = pickBreakpointValue(layout.textAlign?.[id], breakpoint);
+  if (textAlign) style.textAlign = textAlign;
 
-  const lineHeight = desktop(layout.lineHeight?.[id]);
-  if (lineHeight != null) style.lineHeight = lineHeight as number;
+  const lineHeight = pickBreakpointValue(layout.lineHeight?.[id], breakpoint);
+  if (lineHeight != null) style.lineHeight = lineHeight;
 
-  const letterSpacing = desktop(layout.letterSpacing?.[id]);
+  const letterSpacing = pickBreakpointValue(
+    layout.letterSpacing?.[id],
+    breakpoint,
+  );
   if (letterSpacing != null) style.letterSpacing = `${letterSpacing}px`;
 
   return style;
@@ -234,11 +256,18 @@ export function resolveElementStyles(
   defaults?: TextStyleDefaults,
   aliases?: string[],
   _referenceWidth: number = LAYOUT_REFERENCE_WIDTH,
+  breakpoint: LayoutBreakpoint = "desktop",
 ): React.CSSProperties {
-  const style = resolveTextStyles(layout, id, fallbackColor, defaults);
+  const style = resolveTextStyles(
+    layout,
+    id,
+    fallbackColor,
+    defaults,
+    breakpoint,
+  );
   if (!layout) return style;
 
-  const spatial = resolveSpatial(layout, id, "desktop", aliases);
+  const spatial = resolveSpatial(layout, id, breakpoint, aliases);
 
   if (!spatial.hasData) {
     style.position = "relative";
@@ -252,13 +281,11 @@ export function resolveElementStyles(
   style.zIndex = 30;
   style.margin = "0px";
 
-  const transforms: string[] = [];
-  if (spatial.translateX != null || spatial.translateY != null) {
-    transforms.push(
-      `translate(${spatial.translateX ?? 0}px, ${spatial.translateY ?? 0}px)`,
-    );
+  const tx = spatial.translateX ?? 0;
+  const ty = spatial.translateY ?? 0;
+  if (tx !== 0 || ty !== 0) {
+    style.transform = `translate(${tx}px, ${ty}px)`;
   }
-  if (transforms.length) style.transform = transforms.join(" ");
 
   if (spatial.width != null) style.width = `${spatial.width}px`;
   if (spatial.height != null) style.height = `${spatial.height}px`;
@@ -355,14 +382,12 @@ export function resolveSpatialStyles(
   if (!layout) return style;
 
   const spatial = resolveSpatial(layout, id, breakpoint);
-  const transforms: string[] = [];
+  const tx = spatial.translateX ?? 0;
+  const ty = spatial.translateY ?? 0;
 
-  if (spatial.translateX != null || spatial.translateY != null) {
-    transforms.push(
-      `translate(${spatial.translateX ?? 0}px, ${spatial.translateY ?? 0}px)`,
-    );
+  if (tx !== 0 || ty !== 0) {
+    style.transform = `translate(${tx}px, ${ty}px)`;
   }
-  if (transforms.length) style.transform = transforms.join(" ");
 
   if (spatial.width != null) style.width = `${spatial.width}px`;
   if (spatial.height != null) style.height = `${spatial.height}px`;
@@ -407,6 +432,47 @@ export function resolveFontScale(
   if (!layout) return undefined;
   const scale = layout.sizes?.[id]?.[breakpoint]?.fontScale;
   return scale != null && Number.isFinite(scale) ? scale : undefined;
+}
+
+export function resolveBaseSlot(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  breakpoint: LayoutBreakpoint = "desktop",
+): LayoutNodeBaseSlot | undefined {
+  const slot = layout?.baseSlots?.[id]?.[breakpoint];
+  if (
+    slot &&
+    typeof slot.width === "number" &&
+    Number.isFinite(slot.width) &&
+    slot.width > 0 &&
+    typeof slot.height === "number" &&
+    Number.isFinite(slot.height) &&
+    slot.height > 0
+  ) {
+    return slot;
+  }
+  return undefined;
+}
+
+export function hasBreakpointSpatialOverride(
+  layout: LayoutShape | null | undefined,
+  id: string,
+  breakpoint: LayoutBreakpoint = "desktop",
+): boolean {
+  if (!layout) return false;
+  const pos = layout.positions?.[id]?.[breakpoint];
+  if (pos && ((pos.x ?? 0) !== 0 || (pos.y ?? 0) !== 0)) return true;
+  const size = layout.sizes?.[id]?.[breakpoint];
+  if (
+    size &&
+    (size.width != null ||
+      size.height != null ||
+      (size.fontScale != null && size.fontScale !== 1))
+  ) {
+    return true;
+  }
+  if (layout.fontSize?.[id]?.[breakpoint] != null) return true;
+  return false;
 }
 
 export function MobileLayoutStyles({

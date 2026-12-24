@@ -267,6 +267,17 @@ html:has(.admin-dash) {
     color: var(--color-text-primary);
     font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   }
+  .template-light {
+    font-family: var(--font-body, 'Inter', sans-serif);
+  }
+  .template-light h1,
+  .template-light h2,
+  .template-light h3,
+  .template-light h4,
+  .template-light h5,
+  .template-light h6 {
+    font-family: var(--font-heading, var(--font-body, 'Inter', sans-serif));
+  }
 }
 
 @layer utilities {

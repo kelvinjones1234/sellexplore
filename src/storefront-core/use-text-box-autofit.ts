@@ -354,7 +354,7 @@ export function useTextBoxAutofit(
       cancelled = true;
       fonts.removeEventListener?.("loadingdone", handleFontsLoaded);
     };
-  }, [scheduleFit]);
+  }, [scheduleFit, options.fontFamily]);
 
   return { scheduleFit, fitNow, measureMinSize };
 }

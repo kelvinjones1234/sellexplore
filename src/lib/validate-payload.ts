@@ -24,6 +24,9 @@ import {
   VALID_OVERLAY_STYLES,
 } from "@/src/storefront-core/overlay-config";
 import { sanitizeStorefrontUrl } from "@/src/templates/os2-normalizer";
+import { resolveFontCssFamily } from "@/src/templates/font-registry";
+
+const FONT_SETTING_IDS = new Set(["headingFont", "bodyFont", "fontFamily"]);
 
 export interface ValidationResult<T> {
   ok: boolean;
@@ -146,6 +149,14 @@ function sanitizeSettingValue(
     case "select":
     case "color_scheme": {
       const val = typeof raw === "string" ? raw : String(raw ?? "");
+      if (FONT_SETTING_IDS.has(schema.id)) {
+        const trimmed = val.trim();
+        if (!trimmed) return "";
+        return resolveFontCssFamily(
+          trimmed,
+          typeof schema.default === "string" ? schema.default : "",
+        );
+      }
       if (schema.options && schema.options.length > 0) {
         const allowed = schema.options.some((opt) => opt.value === val);
         return allowed ? val : (schema.default ?? schema.options[0].value);
@@ -168,7 +179,12 @@ function sanitizeSettingValue(
     }
     case "font_picker": {
       if (typeof raw !== "string") return schema.default ?? "";
-      return raw.replace(/[;{}<>]/g, "").trim().slice(0, 120);
+      const trimmed = raw.trim();
+      if (!trimmed) return "";
+      return resolveFontCssFamily(
+        trimmed,
+        typeof schema.default === "string" ? schema.default : "",
+      );
     }
     default:
       if (typeof raw === "string") return raw.slice(0, 8000);
@@ -324,7 +340,9 @@ export function sanitizeOS2CanvasLayoutOverlay(
 
   const fontFamily = sanitizeFlatNodeMap(raw.fontFamily, (v) => {
     if (typeof v !== "string") return undefined;
-    const clean = v.replace(/[;{}<>]/g, "").trim().slice(0, 120);
+    const trimmed = v.trim();
+    if (!trimmed) return undefined;
+    const clean = resolveFontCssFamily(trimmed, "");
     return clean || undefined;
   });
   if (fontFamily) out.fontFamily = fontFamily;
@@ -532,8 +550,11 @@ export function sanitizeBlockStyle(raw: unknown): OS2BlockStyle | undefined {
   if (borderWidth) out.borderWidth = borderWidth;
 
   if (typeof raw.fontFamily === "string") {
-    const cleanFont = raw.fontFamily.replace(/[;{}<>]/g, "").trim().slice(0, 120);
-    if (cleanFont) out.fontFamily = cleanFont;
+    const trimmed = raw.fontFamily.trim();
+    if (trimmed) {
+      const cleanFont = resolveFontCssFamily(trimmed, "");
+      if (cleanFont) out.fontFamily = cleanFont;
+    }
   }
 
   if (raw.fontSize !== undefined) {
@@ -787,7 +808,9 @@ export function validateOS2SettingsData(
 
   for (const [key, entry] of Object.entries(value)) {
     if (GLOBAL_TEMPLATE_KEYS.has(key) && typeof entry === "string") {
-      cleaned[key] = entry.slice(0, 200);
+      cleaned[key] = FONT_SETTING_IDS.has(key)
+        ? resolveFontCssFamily(entry, entry.slice(0, 120))
+        : entry.slice(0, 200);
       continue;
     }
     const fieldSchema = schemaMap.get(key);

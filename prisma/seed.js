@@ -152,11 +152,35 @@ async function main() {
     },
   });
 
+  const msales1Template = await prisma.template.upsert({
+    where: { slug: "msales1" },
+    update: {
+      name: "MSales1",
+      thumbnail: "/templates/msales1.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: minimalistCategory.id,
+    },
+    create: {
+      name: "MSales1",
+      slug: "msales1",
+      thumbnail: "/templates/msales1.png",
+      isActive: true,
+      isPro: false,
+      isNew: true,
+      categoryId: minimalistCategory.id,
+    },
+  });
+
   console.log(
     `Upserted template category "${marketplaceCategory.slug}" (${marketplaceCategory.id}) and template "${defaultTemplate.slug}" (${defaultTemplate.id}).`,
   );
   console.log(
     `Upserted template category "${minimalistCategory.slug}" (${minimalistCategory.id}) and template "${gentsTemplate.slug}" (${gentsTemplate.id}).`,
+  );
+  console.log(
+    `Upserted template "${msales1Template.slug}" (${msales1Template.id}) under "${minimalistCategory.slug}".`,
   );
 }
 

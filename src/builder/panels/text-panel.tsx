@@ -15,6 +15,7 @@ import {
   UnderlineIcon,
 } from "@/src/components/icons";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import { getOS2SectionDynamicSchema } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import {
@@ -29,21 +30,6 @@ interface TextPanelProps {
   activePage: string;
   onInspectSelection?: () => void;
 }
-
-const FONT_FAMILY_OPTIONS = [
-  { value: "", label: "Inherit Brand Font" },
-  { value: "Inter, sans-serif", label: "Inter" },
-  {
-    value: "'Plus Jakarta Sans', Inter, sans-serif",
-    label: "Plus Jakarta Sans",
-  },
-  { value: "'Playfair Display', serif", label: "Playfair Display" },
-  { value: "'DM Sans', Inter, sans-serif", label: "DM Sans" },
-  { value: "'Space Grotesk', sans-serif", label: "Space Grotesk" },
-  { value: "'Merriweather', serif", label: "Merriweather" },
-  { value: "system-ui, -apple-system, sans-serif", label: "System UI" },
-  { value: "ui-monospace, SFMono-Regular, monospace", label: "Monospace" },
-];
 
 export default function TextPanel({
   activePage,
@@ -135,7 +121,8 @@ export default function TextPanel({
   const supportsLink = isSelectedButton && metrics?.supportsLink !== false;
 
   const currentSize = selectedBlockId
-    ? (fontSize[selectedBlockId]?.[activeBreakpoint] ??
+    ? (metrics?.liveFontSize ??
+      fontSize[selectedBlockId]?.[activeBreakpoint] ??
       fontSize[selectedBlockId]?.desktop ??
       metrics?.fontSize ??
       16)
@@ -262,26 +249,19 @@ export default function TextPanel({
             </label>
           )}
 
-          <label className="block space-y-1">
-            <span className="text-[10.5px] text-[var(--dash-ink-tertiary)]">
+          <div className="space-y-1">
+            <span className="block text-[10.5px] text-[var(--dash-ink-tertiary)]">
               Typeface
             </span>
-            <select
-              name={`text-panel-font-${selectedBlockId}`}
-              aria-label="Typeface"
+            <FontPickerPopover
+              label="Typeface"
+              allowInherit={true}
               value={fontFamily[selectedBlockId] || ""}
-              onChange={(e) =>
-                updateFontFamily(selectedBlockId, e.target.value)
+              onChange={(cssFamily) =>
+                updateFontFamily(selectedBlockId, cssFamily)
               }
-              className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
-            >
-              {FONT_FAMILY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -296,7 +276,7 @@ export default function TextPanel({
                     updateFontSize(
                       selectedBlockId,
                       activeBreakpoint,
-                      Math.max(10, Math.round(currentSize) - 1),
+                      Math.max(8, Math.round(currentSize) - 1),
                     )
                   }
                   className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"
@@ -305,8 +285,8 @@ export default function TextPanel({
                 </button>
                 <input
                   type="number"
-                  min={10}
-                  max={120}
+                  min={8}
+                  max={160}
                   value={Math.round(currentSize)}
                   onChange={(e) => {
                     const n = parseFloat(e.target.value);
@@ -314,7 +294,7 @@ export default function TextPanel({
                       updateFontSize(
                         selectedBlockId,
                         activeBreakpoint,
-                        Math.max(10, Math.min(120, n)),
+                        Math.max(8, Math.min(160, n)),
                       );
                     }
                   }}
@@ -327,7 +307,7 @@ export default function TextPanel({
                     updateFontSize(
                       selectedBlockId,
                       activeBreakpoint,
-                      Math.min(120, Math.round(currentSize) + 1),
+                      Math.min(160, Math.round(currentSize) + 1),
                     )
                   }
                   className="w-9 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] active:scale-[0.96] transition-transform"

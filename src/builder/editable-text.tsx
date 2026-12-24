@@ -7,7 +7,13 @@ import {
   setNodeRuntimeMetrics,
 } from "@/src/builder/store/node-runtime-registry";
 import { useTextBoxAutofit } from "@/src/storefront-core/use-text-box-autofit";
-import { CanvasNode, CanvasNodeProps } from "./canvas-node";
+import { snapshotRichTextChildFontSizes } from "@/src/storefront-core/text-corner-scale";
+import { resolveFontCssFamily } from "@/src/templates/font-registry";
+import {
+  CanvasNode,
+  type CanvasNodeProps,
+  type TextCornerScaleSnapshot,
+} from "./canvas-node";
 import {
   domRectToCanvasRect,
   measureCanvasMetrics,
@@ -102,6 +108,7 @@ export interface EditableTextProps extends Omit<
   as?: React.ElementType;
   defaultText: string;
   readOnly?: boolean;
+  singleLine?: boolean;
   ariaLabel?: string;
 }
 
@@ -110,6 +117,7 @@ export default function EditableText({
   as: Tag = "p",
   defaultText,
   readOnly = false,
+  singleLine = false,
   ariaLabel,
   className = "",
   style,
@@ -126,7 +134,10 @@ export default function EditableText({
     return state.content[id] ?? defaultText;
   });
 
-  const activeFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
+  const rawActiveFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
+  const activeFontFamily = rawActiveFontFamily
+    ? resolveFontCssFamily(rawActiveFontFamily, rawActiveFontFamily)
+    : undefined;
 
   const activeTextTransform = useBuilderStore((state) => {
     const pb = state.textTransform?.[id];
@@ -249,6 +260,8 @@ export default function EditableText({
     width: number | undefined;
     height: number | undefined;
     fontScale: number;
+    fontSizePx?: number;
+    lineHeight?: number;
   } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLElement>(null);
@@ -261,6 +274,9 @@ export default function EditableText({
   const effectiveFontScale = liveResizeSize
     ? liveResizeSize.fontScale
     : storeFontScale;
+  const liveFontSizePx = liveResizeSize?.fontSizePx;
+  const liveLineHeight = liveResizeSize?.lineHeight;
+  const effectiveLineHeight = liveLineHeight ?? activeLineHeight;
 
   const measureInkNow = useCallback(() => {
     if (isResizingRef.current) return;
@@ -290,23 +306,27 @@ export default function EditableText({
   }, [effectiveWidth, effectiveHeight, effectiveFontScale]);
 
   const authoredFontSizePx =
+    liveFontSizePx ??
     activeCustomFontSize ??
     (baseFontSize != null ? baseFontSize * effectiveFontScale : null);
   const authoredLineHeight = parseAuthoredLineHeight(
-    activeLineHeight,
+    effectiveLineHeight,
     authoredFontSizePx,
     baseLineHeight,
   );
 
-  const restoreInlineFontSize = activeCustomFontSize
-    ? `${activeCustomFontSize}px`
-    : effectiveFontScale !== 1 && baseFontSize != null
-      ? `${baseFontSize * effectiveFontScale}px`
-      : style?.fontSize != null
-        ? String(style.fontSize)
-        : "";
+  const restoreInlineFontSize =
+    liveFontSizePx != null
+      ? `${liveFontSizePx}px`
+      : activeCustomFontSize
+        ? `${activeCustomFontSize}px`
+        : effectiveFontScale !== 1 && baseFontSize != null
+          ? `${baseFontSize * effectiveFontScale}px`
+          : style?.fontSize != null
+            ? String(style.fontSize)
+            : "";
   const restoreInlineLineHeight =
-    activeLineHeight != null ? String(activeLineHeight) : "";
+    effectiveLineHeight != null ? String(effectiveLineHeight) : "";
 
   const getLiveConstraints = useCallback(
     () => ({
@@ -338,7 +358,7 @@ export default function EditableText({
       : style?.fontStyle,
     letterSpacing: activeLetterSpacing,
     textTransform: activeTextTransform as React.CSSProperties["textTransform"],
-    triggerKey: `${activeBreakpoint}:${effectiveWidth ?? ""}:${effectiveHeight ?? ""}:${effectiveFontScale}`,
+    triggerKey: `${activeBreakpoint}:${effectiveWidth ?? ""}:${effectiveHeight ?? ""}:${effectiveFontScale}:${authoredFontSizePx ?? ""}:${effectiveLineHeight ?? ""}`,
     restoreInlineFontSize,
     restoreInlineLineHeight,
     onAfterFit: measureInkNow,
@@ -474,6 +494,7 @@ export default function EditableText({
       fontSize: Math.round(
         Number.isFinite(reportedFontSize) ? reportedFontSize : 16,
       ),
+      liveFontSize: liveFontSizePx,
       lineHeight: reportedLineHeight,
       letterSpacing: computedLetterSpacing,
       color: cssColorToHex(
@@ -494,6 +515,8 @@ export default function EditableText({
     authoredFontSizePx,
     authoredLineHeight,
     activeCustomFontSize,
+    liveFontSizePx,
+    liveLineHeight,
     activeLineHeight,
     activeLetterSpacing,
     activeTextColor,
@@ -586,43 +609,93 @@ export default function EditableText({
   const handleInput = useCallback(
     (e: React.FormEvent<HTMLElement>) => {
       if (readOnly) return;
-      updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+      updateContent(
+        id,
+        normalizeInlineText(e.currentTarget, singleLine),
+        activeBreakpoint,
+      );
       scheduleFit();
       scheduleInkMeasure();
     },
-    [id, activeBreakpoint, readOnly, updateContent, scheduleFit, scheduleInkMeasure],
+    [
+      id,
+      activeBreakpoint,
+      readOnly,
+      singleLine,
+      updateContent,
+      scheduleFit,
+      scheduleInkMeasure,
+    ],
   );
 
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLElement>) => {
       if (readOnly) return;
-      updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+      updateContent(
+        id,
+        normalizeInlineText(e.currentTarget, singleLine),
+        activeBreakpoint,
+      );
       setIsEditingText(false);
     },
-    [id, activeBreakpoint, readOnly, updateContent, setIsEditingText],
+    [id, activeBreakpoint, readOnly, singleLine, updateContent, setIsEditingText],
   );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
-      if (e.key === "Escape" || ((e.metaKey || e.ctrlKey) && e.key === "Enter")) {
+      if (e.key === " " && isEditingThis) {
+        e.stopPropagation();
+        return;
+      }
+      if (
+        e.key === "Escape" ||
+        (singleLine && e.key === "Enter") ||
+        ((e.metaKey || e.ctrlKey) && e.key === "Enter")
+      ) {
         e.preventDefault();
         e.stopPropagation();
         if (!readOnly) {
-          updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
+          updateContent(
+            id,
+            normalizeInlineText(e.currentTarget, singleLine),
+            activeBreakpoint,
+          );
         }
         setIsEditingText(false);
         e.currentTarget.blur();
       }
     },
-    [id, activeBreakpoint, readOnly, updateContent, setIsEditingText],
+    [
+      id,
+      activeBreakpoint,
+      isEditingThis,
+      readOnly,
+      singleLine,
+      updateContent,
+      setIsEditingText,
+    ],
   );
 
-  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLElement>) => {
-    insertPlainTextOnPaste(e, false);
-    updateContent(id, normalizeInlineText(e.currentTarget, false), activeBreakpoint);
-    scheduleFit();
-    scheduleInkMeasure();
-  }, [id, activeBreakpoint, updateContent, scheduleFit, scheduleInkMeasure]);
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLElement>) => {
+      insertPlainTextOnPaste(e, singleLine);
+      updateContent(
+        id,
+        normalizeInlineText(e.currentTarget, singleLine),
+        activeBreakpoint,
+      );
+      scheduleFit();
+      scheduleInkMeasure();
+    },
+    [
+      id,
+      activeBreakpoint,
+      singleLine,
+      updateContent,
+      scheduleFit,
+      scheduleInkMeasure,
+    ],
+  );
 
   const alignSelfFromTextAlign =
     textAlign === "left"
@@ -642,8 +715,11 @@ export default function EditableText({
     ...(style?.zIndex != null ? { zIndex: style.zIndex } : {}),
   };
 
+  const SafeTag: React.ElementType =
+    Tag === "button" || Tag === "a" ? "span" : Tag;
+
   const slotContent = (
-    <Tag
+    <SafeTag
       className={`${className} w-fit max-w-full`}
       style={{
         ...style,
@@ -678,22 +754,84 @@ export default function EditableText({
       }}
     >
       {textValue || "\u00A0"}
-    </Tag>
+    </SafeTag>
   );
+
+  const getCornerScaleSnapshot = useCallback((): TextCornerScaleSnapshot => {
+    let startFontSizePx =
+      activeCustomFontSize ??
+      (baseFontSize != null ? baseFontSize * storeFontScale : null);
+    if (
+      (startFontSizePx == null ||
+        !Number.isFinite(startFontSizePx) ||
+        startFontSizePx <= 0) &&
+      visibleRef.current
+    ) {
+      const computed = parseFloat(getComputedStyle(visibleRef.current).fontSize);
+      if (Number.isFinite(computed) && computed > 0) {
+        startFontSizePx = computed;
+      }
+    }
+    const resolvedStartFontSize =
+      startFontSizePx != null &&
+      Number.isFinite(startFontSizePx) &&
+      startFontSizePx > 0
+        ? startFontSizePx
+        : 16;
+
+    const isAlreadyUnitlessLineHeight =
+      (typeof activeLineHeight === "number" &&
+        Number.isFinite(activeLineHeight) &&
+        activeLineHeight > 0) ||
+      (typeof activeLineHeight === "string" &&
+        /^\s*[0-9]+(?:\.[0-9]+)?\s*$/.test(activeLineHeight));
+    const unitlessLineHeight =
+      !isAlreadyUnitlessLineHeight &&
+      typeof baseLineHeight === "number" &&
+      Number.isFinite(baseLineHeight) &&
+      baseLineHeight > 0
+        ? Math.round(baseLineHeight * 100) / 100
+        : undefined;
+
+    const richTextChildren = snapshotRichTextChildFontSizes(
+      visibleRef.current,
+      resolvedStartFontSize,
+    );
+
+    return {
+      startFontSizePx: resolvedStartFontSize,
+      unitlessLineHeight,
+      richTextChildren,
+    };
+  }, [
+    activeCustomFontSize,
+    baseFontSize,
+    storeFontScale,
+    activeLineHeight,
+    baseLineHeight,
+  ]);
 
   const handleResizeFrame = useCallback(
     (size: {
       width: number | undefined;
       height: number | undefined;
       fontScale: number;
+      fontSizePx?: number;
+      lineHeight?: number;
     }) => {
       isResizingRef.current = true;
-      liveSizeRef.current = size;
+      liveSizeRef.current = {
+        width: size.width,
+        height: size.height,
+        fontScale: size.fontScale,
+      };
       setLiveResizeSize((prev) =>
         prev &&
         prev.width === size.width &&
         prev.height === size.height &&
-        prev.fontScale === size.fontScale
+        prev.fontScale === size.fontScale &&
+        prev.fontSizePx === size.fontSizePx &&
+        prev.lineHeight === size.lineHeight
           ? prev
           : size,
       );
@@ -710,7 +848,8 @@ export default function EditableText({
     <CanvasNode
       id={id}
       label={elementLabel}
-      cornerMode="free"
+      cornerMode="text-scale"
+      getCornerScaleSnapshot={getCornerScaleSnapshot}
       allowInlineEdit={!readOnly}
       measureMinSize={measureMinSize}
       onResizeFrame={handleResizeFrame}
@@ -750,15 +889,18 @@ export default function EditableText({
                   : "none",
               }
             : {}),
-          fontSize: activeCustomFontSize
-            ? `${activeCustomFontSize}px`
-            : computedFontSize,
+          fontSize:
+            liveFontSizePx != null
+              ? `${liveFontSizePx}px`
+              : activeCustomFontSize
+                ? `${activeCustomFontSize}px`
+                : computedFontSize,
           fontFamily: activeFontFamily || style?.fontFamily || defaultFont,
           textTransform:
             activeTextTransform as React.CSSProperties["textTransform"],
           textAlign: textAlign as React.CSSProperties["textAlign"],
           color: activeTextColor || style?.color || "inherit",
-          ...(activeLineHeight != null && { lineHeight: activeLineHeight }),
+          ...(effectiveLineHeight != null && { lineHeight: effectiveLineHeight }),
           ...(activeLetterSpacing != null && {
             letterSpacing: `${activeLetterSpacing}px`,
           }),
@@ -776,7 +918,7 @@ export default function EditableText({
 
         return (
           <>
-            <Tag
+            <SafeTag
               data-snap-target="text"
               ref={(node: HTMLElement | null) => {
                 probeRef.current = node;
@@ -794,7 +936,7 @@ export default function EditableText({
               }}
             >
               {textValue}
-            </Tag>
+            </SafeTag>
 
             {/* Note: {isEditingThis ? editingState.seed : textValue} keeps DOM untouched during inline input */}
             <div
@@ -806,10 +948,22 @@ export default function EditableText({
                 boxSizing: "border-box",
               }}
             >
-              <Tag
+              <SafeTag
                 data-snap-target="text"
                 data-layout-node={id}
+                data-os2-inline-editing={isEditingThis ? "true" : undefined}
+                role={
+                  Tag === "button"
+                    ? "button"
+                    : Tag === "a"
+                      ? "link"
+                      : undefined
+                }
                 aria-label={ariaLabel}
+                draggable={false}
+                onDragStart={(e: React.DragEvent<HTMLElement>) => {
+                  e.preventDefault();
+                }}
                 ref={(node: HTMLElement | null) => {
                   visibleRef.current = node;
                 }}
@@ -819,11 +973,17 @@ export default function EditableText({
                 onPaste={handlePaste}
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
+                onKeyUp={(e: React.KeyboardEvent<HTMLElement>) => {
+                  if (isEditingThis && e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
                 style={{ display: "block", ...computedStyle, boxSizing: "border-box" }} // The visible tag still gets the full computed styles
                 className={`${className} w-full outline-none ${isEditingThis && !readOnly ? "cursor-text" : "cursor-move"}`}
               >
                 {isEditingThis ? editingState.seed : textValue}
-              </Tag>
+              </SafeTag>
             </div>
           </>
         );

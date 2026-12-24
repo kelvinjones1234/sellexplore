@@ -30,6 +30,15 @@ import {
   type OS2SelectedBlockTarget,
 } from "@/src/builder/os2/os2-store-bridge";
 import type { StoreCatalogData } from "@/src/actions/store-catalog.actions";
+import {
+  isLinkSettingKey,
+  sanitizeBuilderUrl,
+} from "@/src/storefront-core/os2/editor-context";
+import {
+  buildAtomicGeometryPatch,
+  normalizeBaseSlot,
+  type GeometryBaseSlotState,
+} from "@/src/builder/utils/selection-resize";
 
 export type Breakpoint = "desktop" | "mobile";
 export type Alignment = "left" | "center" | "right" | "justify";
@@ -208,6 +217,7 @@ interface BuilderState {
     string,
     Partial<Record<Breakpoint, { x: number; y: number }>>
   >;
+  baseSlots: Record<string, Partial<Record<Breakpoint, GeometryBaseSlotState>>>;
 
   textAlign: Record<string, Partial<Record<Breakpoint, Alignment>>>;
   textFormats: Record<string, string[]>;
@@ -240,6 +250,9 @@ interface BuilderState {
   setSnapEnabled: (val: boolean) => void;
   gridSize: 4 | 8 | 16;
   setGridSize: (size: 4 | 8 | 16) => void;
+  linksDisabled: boolean;
+  setLinksDisabled: (val: boolean) => void;
+  toggleLinksDisabled: () => void;
   canvasVisualScale: number;
   setCanvasVisualScale: (scale: number) => void;
   pendingIconPickerId: string | null;
@@ -274,12 +287,15 @@ interface BuilderState {
     id: string,
     breakpoint: Breakpoint,
     size: Partial<SizeState>,
+    baseSlot?: GeometryBaseSlotState,
   ) => void;
   updateGeometry: (
     id: string,
     breakpoint: Breakpoint,
     size: Partial<SizeState>,
     pos?: { x?: number; y?: number },
+    typography?: { fontSize?: number; lineHeight?: number },
+    baseSlot?: GeometryBaseSlotState,
   ) => void;
   resetSize: (id: string, breakpoint: Breakpoint) => void;
   getSize: (id: string, breakpoint: Breakpoint) => SizeState | undefined;
@@ -287,6 +303,7 @@ interface BuilderState {
     id: string,
     breakpoint: Breakpoint,
     pos: { x?: number; y?: number },
+    baseSlot?: GeometryBaseSlotState,
   ) => void;
   resetPosition: (id: string, breakpoint: Breakpoint) => void;
   getPosition: (
@@ -477,6 +494,8 @@ function applyPatchToRecord(
   for (const [key, val] of Object.entries(patch)) {
     if (val === undefined) {
       delete next[key];
+    } else if (typeof val === "string" && isLinkSettingKey(key)) {
+      next[key] = sanitizeBuilderUrl(val);
     } else {
       next[key] = val;
     }
@@ -561,11 +580,17 @@ export const useBuilderStore = create<BuilderState>()(
         set({ navigation: withNavIds(items) }, false, "setNavigation"),
       updateNavItem: (index, patch) =>
         set(
-          (state) => ({
-            navigation: state.navigation.map((item, i) =>
-              i === index ? { ...item, ...patch } : item,
-            ),
-          }),
+          (state) => {
+            const safePatch =
+              typeof patch.href === "string"
+                ? { ...patch, href: sanitizeBuilderUrl(patch.href) || "/" }
+                : patch;
+            return {
+              navigation: state.navigation.map((item, i) =>
+                i === index ? { ...item, ...safePatch } : item,
+              ),
+            };
+          },
           false,
           "updateNavItem",
         ),
@@ -730,6 +755,7 @@ export const useBuilderStore = create<BuilderState>()(
       mobileContent: {},
       sizes: {},
       positions: {},
+      baseSlots: {},
       textAlign: {},
       textFormats: {},
       lineHeight: {},
@@ -763,6 +789,53 @@ export const useBuilderStore = create<BuilderState>()(
         set({ snapEnabled: val }, false, "setSnapEnabled"),
       gridSize: 8,
       setGridSize: (size) => set({ gridSize: size }, false, "setGridSize"),
+      linksDisabled: true,
+      setLinksDisabled: (val) =>
+        set(
+          (state) => {
+            if (state.linksDisabled === val) return {};
+            return {
+              linksDisabled: val,
+              ...(val
+                ? {}
+                : {
+                    selectedBlockId: null,
+                    selectedSectionId: null,
+                    selectedScope: null,
+                    selectedOS2Block: null,
+                    hoveredBlockId: null,
+                    hoveredSectionId: null,
+                    activeSnapLines: [],
+                    isEditingText: false,
+                  }),
+            };
+          },
+          false,
+          "setLinksDisabled",
+        ),
+      toggleLinksDisabled: () =>
+        set(
+          (state) => {
+            const next = !state.linksDisabled;
+            return {
+              linksDisabled: next,
+              ...(next
+                ? {}
+                : {
+                    selectedBlockId: null,
+                    selectedSectionId: null,
+                    selectedScope: null,
+                    selectedOS2Block: null,
+                    hoveredBlockId: null,
+                    hoveredSectionId: null,
+                    activeSnapLines: [],
+                    isEditingText: false,
+                  }),
+            };
+          },
+          false,
+          "toggleLinksDisabled",
+        ),
       canvasVisualScale: 1,
       setCanvasVisualScale: (scale) =>
         set({ canvasVisualScale: scale }, false, "setCanvasVisualScale"),
@@ -826,7 +899,10 @@ export const useBuilderStore = create<BuilderState>()(
       updateButtonLink: (id, url) =>
         set(
           (state) => ({
-            buttonLinks: { ...state.buttonLinks, [id]: url },
+            buttonLinks: {
+              ...state.buttonLinks,
+              [id]: sanitizeBuilderUrl(url),
+            },
           }),
           false,
           "updateButtonLink",
@@ -954,10 +1030,23 @@ export const useBuilderStore = create<BuilderState>()(
           return state.mobileContent[id];
         return state.content[id] ?? defaultText;
       },
-      updateSize: (id, breakpoint, size) =>
+      updateSize: (id, breakpoint, size, baseSlot) =>
         set(
           (state) => {
             const prev = state.sizes[id]?.[breakpoint] ?? DEFAULT_SIZE;
+            const normalizedSlot = normalizeBaseSlot(baseSlot);
+            const nextBaseSlots =
+              normalizedSlot && !state.baseSlots[id]?.[breakpoint]
+                ? {
+                    baseSlots: {
+                      ...state.baseSlots,
+                      [id]: {
+                        ...state.baseSlots[id],
+                        [breakpoint]: normalizedSlot,
+                      },
+                    },
+                  }
+                : {};
             return {
               sizes: {
                 ...state.sizes,
@@ -966,55 +1055,69 @@ export const useBuilderStore = create<BuilderState>()(
                   [breakpoint]: { ...prev, ...size },
                 },
               },
+              ...nextBaseSlots,
             };
           },
           false,
           "updateSize",
         ),
-      updateGeometry: (id, breakpoint, size, pos) =>
+      updateGeometry: (id, breakpoint, size, pos, typography, baseSlot) =>
         set(
-          (state) => {
-            const prevSize = state.sizes[id]?.[breakpoint] ?? DEFAULT_SIZE;
-            const nextSizes = {
-              ...state.sizes,
-              [id]: {
-                ...state.sizes[id],
-                [breakpoint]: { ...prevSize, ...size },
-              },
-            };
-            if (!pos) return { sizes: nextSizes };
-            const prevPos = state.positions[id]?.[breakpoint] ?? { x: 0, y: 0 };
-            return {
-              sizes: nextSizes,
-              positions: {
-                ...state.positions,
-                [id]: {
-                  ...state.positions[id],
-                  [breakpoint]: { ...prevPos, ...pos },
-                },
-              },
-            };
-          },
+          (state) =>
+            buildAtomicGeometryPatch(
+              state,
+              id,
+              breakpoint,
+              size,
+              pos,
+              typography,
+              baseSlot,
+            ),
           false,
           "updateGeometry",
         ),
       resetSize: (id, breakpoint) =>
         set(
-          (state) => ({
-            sizes: {
-              ...state.sizes,
-              [id]: { ...state.sizes[id], [breakpoint]: { ...DEFAULT_SIZE } },
-            },
-          }),
+          (state) => {
+            const pos = state.positions[id]?.[breakpoint];
+            const hasPos = pos != null && (pos.x !== 0 || pos.y !== 0);
+            const nextBaseSlots = { ...state.baseSlots };
+            if (!hasPos && nextBaseSlots[id]?.[breakpoint]) {
+              const bpSlots = { ...nextBaseSlots[id] };
+              delete bpSlots[breakpoint];
+              if (Object.keys(bpSlots).length === 0) delete nextBaseSlots[id];
+              else nextBaseSlots[id] = bpSlots;
+            }
+            return {
+              sizes: {
+                ...state.sizes,
+                [id]: { ...state.sizes[id], [breakpoint]: { ...DEFAULT_SIZE } },
+              },
+              baseSlots: nextBaseSlots,
+            };
+          },
           false,
           "resetSize",
         ),
       getSize: (id, breakpoint) => get().sizes[id]?.[breakpoint],
 
-      updatePosition: (id, breakpoint, pos) =>
+      updatePosition: (id, breakpoint, pos, baseSlot) =>
         set(
           (state) => {
             const prev = state.positions[id]?.[breakpoint] ?? { x: 0, y: 0 };
+            const normalizedSlot = normalizeBaseSlot(baseSlot);
+            const nextBaseSlots =
+              normalizedSlot && !state.baseSlots[id]?.[breakpoint]
+                ? {
+                    baseSlots: {
+                      ...state.baseSlots,
+                      [id]: {
+                        ...state.baseSlots[id],
+                        [breakpoint]: normalizedSlot,
+                      },
+                    },
+                  }
+                : {};
             return {
               positions: {
                 ...state.positions,
@@ -1023,6 +1126,7 @@ export const useBuilderStore = create<BuilderState>()(
                   [breakpoint]: { ...prev, ...pos },
                 },
               },
+              ...nextBaseSlots,
             };
           },
           false,
@@ -1031,12 +1135,26 @@ export const useBuilderStore = create<BuilderState>()(
 
       resetPosition: (id, breakpoint) =>
         set(
-          (state) => ({
-            positions: {
-              ...state.positions,
-              [id]: { ...state.positions[id], [breakpoint]: { x: 0, y: 0 } },
-            },
-          }),
+          (state) => {
+            const sz = state.sizes[id]?.[breakpoint];
+            const hasSize =
+              sz != null &&
+              (sz.width != null || sz.height != null || sz.fontScale !== 1);
+            const nextBaseSlots = { ...state.baseSlots };
+            if (!hasSize && nextBaseSlots[id]?.[breakpoint]) {
+              const bpSlots = { ...nextBaseSlots[id] };
+              delete bpSlots[breakpoint];
+              if (Object.keys(bpSlots).length === 0) delete nextBaseSlots[id];
+              else nextBaseSlots[id] = bpSlots;
+            }
+            return {
+              positions: {
+                ...state.positions,
+                [id]: { ...state.positions[id], [breakpoint]: { x: 0, y: 0 } },
+              },
+              baseSlots: nextBaseSlots,
+            };
+          },
           false,
           "resetPosition",
         ),
@@ -1164,7 +1282,18 @@ export const useBuilderStore = create<BuilderState>()(
               if (Object.keys(bpSize).length === 0) delete nextSize[id];
               else nextSize[id] = bpSize;
             }
-            return { positions: nextPos, sizes: nextSize };
+            const nextBaseSlots = { ...state.baseSlots };
+            if (nextBaseSlots[id]) {
+              const bpSlots = { ...nextBaseSlots[id] };
+              delete bpSlots[breakpoint];
+              if (Object.keys(bpSlots).length === 0) delete nextBaseSlots[id];
+              else nextBaseSlots[id] = bpSlots;
+            }
+            return {
+              positions: nextPos,
+              sizes: nextSize,
+              baseSlots: nextBaseSlots,
+            };
           },
           false,
           "resetElementGeometry",
@@ -1256,7 +1385,10 @@ export const useBuilderStore = create<BuilderState>()(
 
   updateSectionProp: (sectionId, propKey, value) =>
     set(
-      (state) => applySectionPropsBatch(state, [sectionId], { [propKey]: value }),
+      (state) =>
+        applySectionPropsBatch(state, [sectionId], {
+          [propKey]: value,
+        }),
       false,
       "updateSectionProp",
     ),
@@ -1341,6 +1473,7 @@ export const useBuilderStore = create<BuilderState>()(
       mobileContent: initialData.mobileContent || {},
       positions: initialData.positions || {},
       sizes: initialData.sizes || {},
+      baseSlots: initialData.baseSlots || {},
       elementBounds: initialData.elementBounds || {},
       textColor: initialData.textColor || {},
       fontFamily: initialData.fontFamily || {},
@@ -1371,6 +1504,7 @@ export const useBuilderStore = create<BuilderState>()(
       mobileContent: state.mobileContent,
       positions: state.positions,
       sizes: state.sizes,
+      baseSlots: state.baseSlots,
       elementBounds: state.elementBounds,
       textColor: state.textColor,
       fontFamily: state.fontFamily,
@@ -1459,6 +1593,7 @@ export const useBuilderStore = create<BuilderState>()(
               iconProps: {},
               sizes: {},
               positions: {},
+              baseSlots: {},
               zIndex: {},
               isHidden: {},
               elementBounds: {},
@@ -1513,6 +1648,7 @@ export const useBuilderStore = create<BuilderState>()(
               "iconProps",
               "sizes",
               "positions",
+              "baseSlots",
               "zIndex",
               "isHidden",
               "elementBounds",
@@ -2219,8 +2355,12 @@ export const useBuilderStore = create<BuilderState>()(
 
       updateOS2BlockSetting: (scope, sectionId, blockId, key, value) =>
         set(
-          (state) =>
-            updateContainerForScope(state, scope, (container) => {
+          (state) => {
+            const safeValue =
+              typeof value === "string" && isLinkSettingKey(key)
+                ? sanitizeBuilderUrl(value)
+                : value;
+            return updateContainerForScope(state, scope, (container) => {
               const target = container.sections[sectionId];
               const block = target?.blocks?.[blockId];
               if (!target || !block) return container;
@@ -2234,13 +2374,14 @@ export const useBuilderStore = create<BuilderState>()(
                       ...target.blocks,
                       [blockId]: {
                         ...block,
-                        settings: { ...block.settings, [key]: value },
+                        settings: { ...block.settings, [key]: safeValue },
                       },
                     },
                   },
                 },
               };
-            }),
+            });
+          },
           false,
           "updateOS2BlockSetting",
         ),
@@ -2474,6 +2615,7 @@ export const useBuilderStore = create<BuilderState>()(
           showGrid,
           snapEnabled,
           gridSize,
+          linksDisabled,
           canvasVisualScale,
           storeInfo,
           activeTemplateId,

@@ -25,6 +25,7 @@ import {
   type TextTransform,
 } from "@/src/builder/store/use-builder-store";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import {
   ButtonBorderPopover,
@@ -63,6 +64,7 @@ export default function ElementQuickBar({
   const activeBreakpoint = useBuilderStore((s) => s.activeBreakpoint);
   const globalBrand = useBuilderStore((s) => s.globalBrand);
 
+  const fontFamily = useBuilderStore((s) => s.fontFamily[selectedBlockId]);
   const fontSize = useBuilderStore((s) => s.fontSize[selectedBlockId]);
   const lineHeight = useBuilderStore((s) => s.lineHeight[selectedBlockId]);
   const letterSpacing = useBuilderStore(
@@ -88,6 +90,7 @@ export default function ElementQuickBar({
   const iconConfig = useBuilderStore((s) => s.iconProps?.[selectedBlockId]);
 
   const setTextFormat = useBuilderStore((s) => s.setTextFormat);
+  const updateFontFamily = useBuilderStore((s) => s.updateFontFamily);
   const updateFontSize = useBuilderStore((s) => s.updateFontSize);
   const updateLineHeight = useBuilderStore((s) => s.updateLineHeight);
   const updateLetterSpacing = useBuilderStore((s) => s.updateLetterSpacing);
@@ -114,6 +117,7 @@ export default function ElementQuickBar({
   const [borderPopoverOpen, setBorderPopoverOpen] = useState(false);
   const [spacingPopoverOpen, setSpacingPopoverOpen] = useState(false);
   const [casePopoverOpen, setCasePopoverOpen] = useState(false);
+  const [fontPopoverOpen, setFontPopoverOpen] = useState(false);
 
   const [popoverCoords, setPopoverCoords] = useState({ top: 0, left: 12 });
   const [borderPopoverCoords, setBorderPopoverCoords] = useState({
@@ -180,6 +184,7 @@ export default function ElementQuickBar({
     selectedBlockId.includes("btn");
   const formats = metrics?.formats ?? [];
   const currentFontSize =
+    metrics?.liveFontSize ??
     fontSize?.[activeBreakpoint] ??
     fontSize?.desktop ??
     metrics?.fontSize ??
@@ -223,6 +228,7 @@ export default function ElementQuickBar({
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
     }
     setLinkPopoverOpen((prev) => !prev);
   };
@@ -235,6 +241,7 @@ export default function ElementQuickBar({
       setLinkPopoverOpen(false);
       setSpacingPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
     }
     setBorderPopoverOpen((prev) => !prev);
   };
@@ -247,6 +254,7 @@ export default function ElementQuickBar({
       setLinkPopoverOpen(false);
       setBorderPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
       onIconPickerOpenChange(false);
     }
     setSpacingPopoverOpen((prev) => !prev);
@@ -260,9 +268,21 @@ export default function ElementQuickBar({
       setLinkPopoverOpen(false);
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
+      setFontPopoverOpen(false);
       onIconPickerOpenChange(false);
     }
     setCasePopoverOpen((prev) => !prev);
+  };
+
+  const handleFontOpenChange = (open: boolean) => {
+    if (open) {
+      setLinkPopoverOpen(false);
+      setBorderPopoverOpen(false);
+      setSpacingPopoverOpen(false);
+      setCasePopoverOpen(false);
+      onIconPickerOpenChange(false);
+    }
+    setFontPopoverOpen(open);
   };
 
   const handleIconOpenChange = (open: boolean) => {
@@ -271,6 +291,7 @@ export default function ElementQuickBar({
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
     }
     onIconPickerOpenChange(open);
   };
@@ -338,6 +359,17 @@ export default function ElementQuickBar({
 
       <QuickBarDivider />
 
+      {/* Font family picker */}
+      <FontPickerPopover
+        variant="compact"
+        label="Typeface"
+        allowInherit={true}
+        value={fontFamily || ""}
+        open={fontPopoverOpen}
+        onOpenChange={handleFontOpenChange}
+        onChange={(cssFamily) => updateFontFamily(selectedBlockId, cssFamily)}
+      />
+
       {/* Font size stepper */}
       <div className="flex items-center gap-0.5 bg-[var(--dash-surface-subtle)] border border-[var(--dash-border-strong)] rounded-[7px] px-1 h-8 sm:h-7 shrink-0">
         <button
@@ -349,7 +381,7 @@ export default function ElementQuickBar({
             updateFontSize(
               selectedBlockId,
               activeBreakpoint,
-              Math.max(10, Math.round(currentFontSize) - 2),
+              Math.max(8, Math.round(currentFontSize) - 2),
             );
           }}
           className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
@@ -368,7 +400,7 @@ export default function ElementQuickBar({
             updateFontSize(
               selectedBlockId,
               activeBreakpoint,
-              Math.min(120, Math.round(currentFontSize) + 2),
+              Math.min(160, Math.round(currentFontSize) + 2),
             );
           }}
           className="w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center rounded text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] active:scale-[0.96] transition-transform"
@@ -526,6 +558,7 @@ export default function ElementQuickBar({
           setBorderPopoverOpen(false);
           setSpacingPopoverOpen(false);
           setCasePopoverOpen(false);
+          setFontPopoverOpen(false);
           onIconPickerOpenChange(false);
         }}
       />

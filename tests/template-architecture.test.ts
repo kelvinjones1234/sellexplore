@@ -68,21 +68,25 @@ describe("Code-driven template registry & manifests", () => {
     assert.equal(isRegisteredTemplate(DEFAULT_TEMPLATE_ID), true);
     assert.equal(isRegisteredTemplate("atelier-dawn"), true);
     assert.equal(isRegisteredTemplate("gents"), true);
+    assert.equal(isRegisteredTemplate("msales1"), true);
     assert.equal(isRegisteredTemplate("nonexistent-theme"), false);
 
     assert.equal(isOS2BundleRegistered(DEFAULT_TEMPLATE_ID), true);
     assert.equal(isOS2BundleRegistered("atelier-dawn"), true);
     assert.equal(isOS2BundleRegistered("gents"), true);
+    assert.equal(isOS2BundleRegistered("msales1"), true);
 
     const manifests = getAllTemplateManifests();
-    assert.ok(manifests.length >= 3);
+    assert.ok(manifests.length >= 4);
 
     const defaultTpl = getTemplateManifest(DEFAULT_TEMPLATE_ID);
     const atelier = getTemplateManifest("atelier-dawn");
     const gents = getTemplateManifest("gents");
+    const msales1 = getTemplateManifest("msales1");
     assert.equal(isOS2Manifest(defaultTpl), true);
     assert.equal(isOS2Manifest(atelier), true);
     assert.equal(isOS2Manifest(gents), true);
+    assert.equal(isOS2Manifest(msales1), true);
   });
 
   it("derives Google Fonts from carried-over brand fonts", () => {
@@ -154,13 +158,13 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
       "product-detail",
     ];
 
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents", "msales1"]) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest), `${slug} should be an OS 2.0 manifest`);
 
       const defaultHero = buildDefaultSectionInstance(manifest.os2Sections["hero-banner"]);
       assert.equal(defaultHero.type, "hero-banner");
-      if (slug === "atelier-dawn" || slug === "gents") {
+      if (slug === "atelier-dawn" || slug === "gents" || slug === "msales1") {
         assert.ok(Array.isArray(defaultHero.blockOrder) && defaultHero.blockOrder.length > 0);
       } else {
         assert.ok((manifest.os2Sections["hero-banner"].editableNodes?.length ?? 0) > 0);
@@ -637,7 +641,7 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
   });
 
   it("builds deep-cloned OS 2.0 factory defaults for default-template and atelier-dawn while preserving custom page routes", () => {
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"] as const) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents", "msales1"] as const) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest));
 
@@ -2008,7 +2012,7 @@ describe("OS 2.0 schema validation & dynamic sources", () => {
 
 describe("Editable image settings validation across all templates", () => {
   it("validates and persists logoUrl on header-navbar and rejects unsafe URLs", () => {
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents", "msales1"]) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest));
       const navbarSchema = manifest.os2Sections["header-navbar"];
@@ -2195,7 +2199,7 @@ describe("Editable image settings validation across all templates", () => {
 
 describe("Expanded customizability, social links, surface copy, and section spacing", () => {
   it("validates factory defaults and new social/surface/spacing settings across all 3 templates", () => {
-    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents"]) {
+    for (const slug of [DEFAULT_TEMPLATE_ID, "atelier-dawn", "gents", "msales1"]) {
       const manifest = getTemplateManifest(slug);
       assert.ok(isOS2Manifest(manifest), `${slug} must be OS 2.0`);
 
@@ -2479,5 +2483,137 @@ describe("Expanded customizability, social links, surface copy, and section spac
     assert.equal("newsletterHeading" in savedSettings, false);
     assert.equal("newsletterBody" in savedSettings, false);
     assert.equal("newsletterButtonLabel" in savedSettings, false);
+  });
+});
+
+describe("msales1 template manifest & assets", () => {
+  it("loads Open Sans via deriveGoogleFontsFromBrand and buildGoogleFontsHref", () => {
+    const fonts = deriveGoogleFontsFromBrand(
+      {
+        headingFont: "'Open Sans', Inter, sans-serif",
+        bodyFont: "'Open Sans', Inter, sans-serif",
+      },
+      ["Inter:wght@400;500;600"],
+    );
+    assert.ok(fonts.some((f) => f.includes("Open+Sans")));
+    const href = buildGoogleFontsHref(fonts);
+    assert.ok(
+      href &&
+        (href.includes("Open+Sans") || href.includes("Open%2BSans")),
+    );
+  });
+
+  it("contains zero DJI branding and uses only local existing public images in defaults", () => {
+    const manifest = getTemplateManifest("msales1");
+    assert.ok(isOS2Manifest(manifest));
+    const serialized = JSON.stringify(manifest);
+    assert.equal(/\bdji\b/i.test(serialized), false, "msales1 manifest must not contain DJI copy");
+    assert.equal(manifest.previewImage, "/templates/msales1.png");
+    assert.equal(manifest.accessTier, "free");
+
+    const imageKeys = new Set([
+      "imageUrl",
+      "compareImageUrl",
+      "card1ImageUrl",
+      "card2ImageUrl",
+      "heroImage",
+      "storyImage",
+    ]);
+
+    const walk = (node: unknown, pathLabel: string) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        node.forEach((item, idx) => walk(item, `${pathLabel}[${idx}]`));
+        return;
+      }
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (imageKeys.has(k) && typeof v === "string" && v.trim().length > 0) {
+          assert.equal(
+            v.startsWith("/"),
+            true,
+            `${pathLabel}.${k} should use a local public asset, got: ${v}`,
+          );
+          assert.equal(
+            /^https?:\/\//i.test(v),
+            false,
+            `${pathLabel}.${k} should not use an external URL, got: ${v}`,
+          );
+        } else {
+          walk(v, `${pathLabel}.${k}`);
+        }
+      }
+    };
+
+    walk(manifest.defaultPageTemplates, "defaultPageTemplates");
+    walk(manifest.os2Sections, "os2Sections");
+  });
+
+  it("validates and persists editable image fields across hero-banner, editorial-duo, and main-about", () => {
+    const manifest = getTemplateManifest("msales1");
+    assert.ok(isOS2Manifest(manifest));
+
+    const res = validateOS2PageTemplate(
+      {
+        order: ["hero-1", "duo-1", "about-1"],
+        sections: {
+          "hero-1": {
+            type: "hero-banner",
+            settings: {
+              height: "tall",
+            },
+            blocks: {
+              "s-1": {
+                type: "slide",
+                settings: {
+                  eyebrow: "New",
+                  titleStrong: "STUDIO",
+                  titleLight: " ONE",
+                  subtitle: "Built right.",
+                  imageUrl: "https://cdn.example.com/msales-hero.jpg",
+                },
+              },
+            },
+            blockOrder: ["s-1"],
+          },
+          "duo-1": {
+            type: "editorial-duo",
+            settings: {
+              card1ImageUrl: "https://cdn.example.com/msales-duo-1.jpg",
+              card2ImageUrl: "https://cdn.example.com/msales-duo-2.jpg",
+            },
+          },
+          "about-1": {
+            type: "main-about",
+            settings: {
+              heroImage: "https://cdn.example.com/msales-about-hero.jpg",
+              storyImage: "https://cdn.example.com/msales-about-story.jpg",
+            },
+          },
+        },
+      },
+      manifest,
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(
+      res.value?.sections["hero-1"]?.blocks?.["s-1"]?.settings.imageUrl,
+      "https://cdn.example.com/msales-hero.jpg",
+    );
+    assert.equal(
+      res.value?.sections["duo-1"]?.settings.card1ImageUrl,
+      "https://cdn.example.com/msales-duo-1.jpg",
+    );
+    assert.equal(
+      res.value?.sections["duo-1"]?.settings.card2ImageUrl,
+      "https://cdn.example.com/msales-duo-2.jpg",
+    );
+    assert.equal(
+      res.value?.sections["about-1"]?.settings.heroImage,
+      "https://cdn.example.com/msales-about-hero.jpg",
+    );
+    assert.equal(
+      res.value?.sections["about-1"]?.settings.storyImage,
+      "https://cdn.example.com/msales-about-story.jpg",
+    );
   });
 });

@@ -204,7 +204,7 @@ export function HeroBannerSection({
       data-os2-image-trigger={isDesignMode ? "true" : undefined}
       onClick={isDesignMode ? (e) => openImageEditor(e, true) : undefined}
       style={heroBgColor ? { backgroundColor: heroBgColor } : undefined}
-      className={`group/os2img relative w-full ${height} overflow-hidden @container ${
+      className={`group/os2img relative w-full ${height} overflow-x-clip @container ${
         isDesignMode ? "cursor-pointer" : ""
       } ${
         isActiveImageTarget ? "ring-2 ring-[#BC5633] ring-inset" : ""
@@ -223,7 +223,7 @@ export function HeroBannerSection({
           onClick={(e) => openImageEditor(e, false)}
         />
       )}
-      <div className="absolute inset-0 z-0 pointer-events-none">
+      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         {images.length > 0 && (
           <div className="absolute inset-0 bg-black">
             {images.map((img, idx) => {
@@ -258,7 +258,7 @@ export function HeroBannerSection({
         })}
       </div>
 
-      <div className="relative z-20 h-full w-full flex items-center justify-center overflow-hidden">
+      <div className="relative z-20 h-full w-full flex items-center justify-center">
         <div
           className="@container flex flex-col justify-center"
           style={{

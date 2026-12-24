@@ -24,6 +24,7 @@ import {
   type TextTransform,
 } from "@/src/builder/store/use-builder-store";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import type {
   OS2BlockStyle,
@@ -91,6 +92,7 @@ export default function OS2BlockQuickBar({
   const [borderPopoverOpen, setBorderPopoverOpen] = useState(false);
   const [spacingPopoverOpen, setSpacingPopoverOpen] = useState(false);
   const [casePopoverOpen, setCasePopoverOpen] = useState(false);
+  const [fontPopoverOpen, setFontPopoverOpen] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
 
   const [borderPopoverCoords, setBorderPopoverCoords] = useState({
@@ -234,6 +236,7 @@ export default function OS2BlockQuickBar({
       );
       setSpacingPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
     }
     setBorderPopoverOpen((prev) => !prev);
   };
@@ -245,6 +248,7 @@ export default function OS2BlockQuickBar({
       );
       setBorderPopoverOpen(false);
       setCasePopoverOpen(false);
+      setFontPopoverOpen(false);
       setIconPickerOpen(false);
     }
     setSpacingPopoverOpen((prev) => !prev);
@@ -257,6 +261,7 @@ export default function OS2BlockQuickBar({
       );
       setBorderPopoverOpen(false);
       setSpacingPopoverOpen(false);
+      setFontPopoverOpen(false);
       setIconPickerOpen(false);
     }
     setCasePopoverOpen((prev) => !prev);
@@ -356,6 +361,26 @@ export default function OS2BlockQuickBar({
           </button>
 
           <QuickBarDivider />
+
+          <FontPickerPopover
+            variant="compact"
+            label="Font family"
+            allowInherit={true}
+            value={blockStyle.fontFamily ?? ""}
+            open={fontPopoverOpen}
+            onOpenChange={(open) => {
+              if (open) {
+                setBorderPopoverOpen(false);
+                setSpacingPopoverOpen(false);
+                setCasePopoverOpen(false);
+                setIconPickerOpen(false);
+              }
+              setFontPopoverOpen(open);
+            }}
+            onChange={(cssFamily) =>
+              patchStyle({ fontFamily: cssFamily || undefined })
+            }
+          />
 
           <button
             type="button"
@@ -470,6 +495,7 @@ export default function OS2BlockQuickBar({
               setBorderPopoverOpen(false);
               setSpacingPopoverOpen(false);
               setCasePopoverOpen(false);
+              setFontPopoverOpen(false);
             }
             setIconPickerOpen(open);
             if (pendingIconPickerId) requestOpenIconPicker(null);
@@ -593,6 +619,7 @@ export default function OS2BlockQuickBar({
           setBorderPopoverOpen(false);
           setSpacingPopoverOpen(false);
           setCasePopoverOpen(false);
+          setFontPopoverOpen(false);
           setIconPickerOpen(false);
           if (pendingIconPickerId) requestOpenIconPicker(null);
         }}

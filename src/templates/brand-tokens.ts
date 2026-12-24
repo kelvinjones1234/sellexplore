@@ -15,6 +15,7 @@ import {
 } from "@/src/lib/checkout/theme-tokens";
 import { resolveNavbarHeight } from "@/src/storefront-core/layout-utils";
 import type { GlobalBrandDefaults } from "@/src/templates/template.types";
+import { resolveFontCssFamily } from "./font-registry";
 import { sanitizeStorefrontUrl } from "./os2-normalizer";
 
 export interface StorefrontThemeTokenInput {
@@ -33,11 +34,6 @@ function pickNonEmptyString(
     return val.trim();
   }
   return fallback;
-}
-
-function sanitizeFontToken(value: string, fallback: string): string {
-  const cleaned = value.replace(/[;{}<>]/g, "").trim().slice(0, 120);
-  return cleaned || fallback;
 }
 
 function sanitizeContainerWidth(value: unknown, fallback = "1200px"): string {
@@ -117,21 +113,21 @@ export function buildStorefrontThemeTokens({
   );
   const secondaryHex = normalizeHexColor(rawSecondary, "#787574");
 
-  const headingFont = sanitizeFontToken(
+  const headingFont = resolveFontCssFamily(
     pickNonEmptyString(
       settingsData,
       "headingFont",
-      brandDefaults.headingFont || "Inter, sans-serif",
+      brandDefaults.headingFont || "'Inter', sans-serif",
     ),
-    "Inter, sans-serif",
+    "'Inter', sans-serif",
   );
-  const bodyFont = sanitizeFontToken(
+  const bodyFont = resolveFontCssFamily(
     pickNonEmptyString(
       settingsData,
       "bodyFont",
-      brandDefaults.bodyFont || "Inter, sans-serif",
+      brandDefaults.bodyFont || "'Inter', sans-serif",
     ),
-    "Inter, sans-serif",
+    "'Inter', sans-serif",
   );
 
   const borderRadiusKey = pickNonEmptyString(

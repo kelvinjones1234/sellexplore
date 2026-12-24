@@ -17,6 +17,8 @@ export interface EffectiveNodeMetrics {
   iconPosition?: "left" | "right";
   formats: string[];
   fontSize: number;
+  /** Transient live font size (px) during active corner-handle text scaling. */
+  liveFontSize?: number;
   lineHeight: number;
   letterSpacing: number;
   color: string;
@@ -58,6 +60,7 @@ function sameMetrics(
     a.iconOpacity === b.iconOpacity &&
     a.iconPosition === b.iconPosition &&
     a.fontSize === b.fontSize &&
+    a.liveFontSize === b.liveFontSize &&
     a.lineHeight === b.lineHeight &&
     a.letterSpacing === b.letterSpacing &&
     a.color === b.color &&

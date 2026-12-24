@@ -12,6 +12,7 @@ import {
 } from "framer-motion";
 import {
   ExternalLinkIcon,
+  LinkIcon,
   Loader2Icon,
   LockIcon,
   MonitorIcon,
@@ -24,6 +25,7 @@ import {
   SmartphoneIcon,
   SquareDashedIcon,
   UndoIcon,
+  UnlinkIcon,
   XIcon,
 } from "@/src/components/icons";
 
@@ -58,6 +60,8 @@ export interface OS2MobileActionsModalProps {
   onToggleGrid: () => void;
   snapEnabled: boolean;
   onToggleSnap: () => void;
+  linksDisabled: boolean;
+  onToggleLinksDisabled: () => void;
   previewDataMode: "live" | "sample";
   onPreviewDataModeChange: (mode: "live" | "sample") => void;
   onResetPage: () => void;
@@ -100,6 +104,8 @@ export default function OS2MobileActionsModal({
   onToggleGrid,
   snapEnabled,
   onToggleSnap,
+  linksDisabled,
+  onToggleLinksDisabled,
   previewDataMode,
   onPreviewDataModeChange,
   onResetPage,
@@ -388,6 +394,39 @@ export default function OS2MobileActionsModal({
                 <p className="text-[11px] font-medium tracking-[0.01em] text-[var(--dash-ink-tertiary)] px-1">
                   Canvas &amp; Data
                 </p>
+
+                <button
+                  type="button"
+                  aria-pressed={linksDisabled}
+                  onClick={onToggleLinksDisabled}
+                  className={`w-full min-h-[44px] px-3.5 rounded-[14px] text-[12.5px] inline-flex items-center justify-between gap-2 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
+                    linksDisabled
+                      ? "bg-[var(--dash-brand)] text-white font-semibold border border-[var(--dash-brand)]"
+                      : "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-medium border border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    {linksDisabled ? (
+                      <UnlinkIcon className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <LinkIcon className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {linksDisabled
+                        ? "Links Disabled (Click to Edit)"
+                        : "Interactive Links (Click to Navigate)"}
+                    </span>
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${
+                      linksDisabled
+                        ? "bg-[#A34828] text-white"
+                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
+                    }`}
+                  >
+                    {linksDisabled ? "Edit" : "Live"}
+                  </span>
+                </button>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button

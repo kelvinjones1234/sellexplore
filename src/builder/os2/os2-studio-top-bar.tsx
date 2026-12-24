@@ -7,6 +7,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ExternalLinkIcon,
+  LinkIcon,
   Loader2Icon,
   LockIcon,
   MinusIcon,
@@ -21,6 +22,7 @@ import {
   SquareDashedIcon,
   Trash2Icon,
   UndoIcon,
+  UnlinkIcon,
 } from "@/src/components/icons";
 import {
   ZOOM_PRESETS,
@@ -49,6 +51,7 @@ export interface OS2StudioTopBarProps {
   canRedo: boolean;
   showGrid: boolean;
   snapEnabled: boolean;
+  linksDisabled: boolean;
   autosaveStatus: AutosaveStatus;
   isPublishedProLocked: boolean;
   previewHref: string | null;
@@ -68,6 +71,7 @@ export interface OS2StudioTopBarProps {
   onRedo: () => void;
   onToggleGrid: () => void;
   onToggleSnap: () => void;
+  onToggleLinksDisabled: () => void;
   onManualSave: () => void;
   onOpenResetConfirm: () => void;
   onOpenPreview: (e: React.MouseEvent<HTMLAnchorElement>) => void | Promise<void>;
@@ -95,6 +99,7 @@ export default function OS2StudioTopBar({
   canRedo,
   showGrid,
   snapEnabled,
+  linksDisabled,
   autosaveStatus,
   isPublishedProLocked,
   previewHref,
@@ -114,6 +119,7 @@ export default function OS2StudioTopBar({
   onRedo,
   onToggleGrid,
   onToggleSnap,
+  onToggleLinksDisabled,
   onManualSave,
   onOpenResetConfirm,
   onOpenPreview,
@@ -358,6 +364,37 @@ export default function OS2StudioTopBar({
             <RedoIcon className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {/* Link-Lock / Interactive Mode Toggle */}
+        <button
+          type="button"
+          aria-pressed={linksDisabled}
+          aria-label={
+            linksDisabled
+              ? "Links Disabled (Click to Edit). Switch to Interactive Links"
+              : "Interactive Links (Click to Navigate). Switch to Edit Mode"
+          }
+          title={
+            linksDisabled
+              ? "Links Disabled (Click to Edit)"
+              : "Interactive Links (Click to Navigate)"
+          }
+          onClick={onToggleLinksDisabled}
+          className={`hidden sm:inline-flex min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 rounded-full border items-center gap-1 text-[11px] font-medium active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-1 cursor-pointer shrink-0 ${
+            linksDisabled
+              ? "bg-[var(--dash-brand)] text-white border-[var(--dash-brand)]"
+              : "bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
+          }`}
+        >
+          {linksDisabled ? (
+            <UnlinkIcon className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <LinkIcon className="w-3.5 h-3.5 shrink-0" />
+          )}
+          <span className="hidden xl:inline whitespace-nowrap">
+            {linksDisabled ? "Links Off" : "Interactive"}
+          </span>
+        </button>
 
         {/* Precision Grid & Snap */}
         <div className="hidden lg:flex items-center gap-1 pl-0.5">

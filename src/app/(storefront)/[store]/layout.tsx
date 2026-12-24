@@ -8,10 +8,12 @@ import { headers } from "next/headers";
 import {
   buildGoogleFontsHref,
   buildStorefrontThemeTokens,
+  collectStorefrontFontValues,
   DEFAULT_TEMPLATE_ID,
-  deriveGoogleFontsFromBrand,
   getTemplateManifest,
+  type FontScannableSection,
 } from "@/src/templates/registry";
+import { normalizeOS2Container } from "@/src/templates/os2-normalizer";
 import {
   getCachedStoreShellBySlug,
   resolveStorefrontDesign,
@@ -197,17 +199,34 @@ export default async function PublicStoreLayout({
     : isDraftPreview
       ? "preview=1"
       : null;
+  const allStorefrontSections: FontScannableSection[] = [];
+  for (const rawContainer of [
+    design.headerGroup,
+    design.footerGroup,
+    ...design.pages.map((p) => p.layout),
+  ]) {
+    const normalized = normalizeOS2Container(rawContainer);
+    for (const section of Object.values(normalized.sections)) {
+      allStorefrontSections.push(section);
+    }
+  }
   const fontsHref = buildGoogleFontsHref(
-    deriveGoogleFontsFromBrand(globalTemplate, manifest.googleFonts),
+    collectStorefrontFontValues({
+      headingFont: resolved.headingFont,
+      bodyFont: resolved.bodyFont,
+      sections: allStorefrontSections,
+      extraFonts: manifest.googleFonts,
+    }),
   );
 
   return (
     <div
       style={{
         ...themeStyles,
+        fontFamily: resolved.bodyFont,
         "--preview-banner-height": hasPreviewBanner ? "40px" : "0px",
       } as React.CSSProperties}
-      className={`template-light flex flex-col w-full min-h-screen overflow-x-clip font-sans bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased ${hasPreviewBanner ? "pt-[var(--preview-banner-height,0px)]" : ""}`}
+      className={`template-light flex flex-col w-full min-h-screen overflow-x-clip bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased ${hasPreviewBanner ? "pt-[var(--preview-banner-height,0px)]" : ""}`}
     >
       {fontsHref && (
         <link rel="stylesheet" href={fontsHref} precedence="default" />

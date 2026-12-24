@@ -3,21 +3,8 @@
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
 import { CheckIcon, RefreshCwIcon } from "@/src/components/icons";
 import ColorPickerPopover from "./color-picker-popover";
+import FontPickerPopover from "./font-picker-popover";
 import NavbarHeightControl from "./navbar-height-control";
-
-const FONT_OPTIONS = [
-  { label: "Inter (Clean Sans)", value: "Inter, sans-serif" },
-  {
-    label: "Plus Jakarta Sans",
-    value: "'Plus Jakarta Sans', Inter, sans-serif",
-  },
-  { label: "Playfair Display (Serif)", value: "'Playfair Display', serif" },
-  { label: "DM Sans (Geometric)", value: "'DM Sans', Inter, sans-serif" },
-  { label: "Space Grotesk", value: "'Space Grotesk', sans-serif" },
-  { label: "Merriweather (Editorial)", value: "'Merriweather', serif" },
-  { label: "System UI", value: "system-ui, -apple-system, sans-serif" },
-  { label: "Monospace", value: "ui-monospace, SFMono-Regular, monospace" },
-];
 
 const PRIMARY_SWATCHES = [
   "#BC5633",
@@ -135,50 +122,28 @@ const BrandSettings = () => {
       {/* Typography */}
       <div className="pt-3.5 border-t border-[var(--dash-border)] space-y-2.5">
         <p className="dash-overline">Typography</p>
-        <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+        <div className="space-y-1">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
             Heading font
           </span>
-          <select
-            name="headingFont"
-            aria-label="Heading font"
+          <FontPickerPopover
+            label="Heading font"
             value={globalBrand.headingFont}
-            onChange={(e) => updateGlobalBrand("headingFont", e.target.value)}
-            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
-          >
-            {FONT_OPTIONS.map((font) => (
-              <option
-                key={font.value}
-                value={font.value}
-                style={{ fontFamily: font.value }}
-              >
-                {font.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+            onChange={(cssFamily) =>
+              updateGlobalBrand("headingFont", cssFamily)
+            }
+          />
+        </div>
+        <div className="space-y-1">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
             Body font
           </span>
-          <select
-            name="bodyFont"
-            aria-label="Body font"
+          <FontPickerPopover
+            label="Body font"
             value={globalBrand.bodyFont}
-            onChange={(e) => updateGlobalBrand("bodyFont", e.target.value)}
-            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
-          >
-            {FONT_OPTIONS.map((font) => (
-              <option
-                key={font.value}
-                value={font.value}
-                style={{ fontFamily: font.value }}
-              >
-                {font.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(cssFamily) => updateGlobalBrand("bodyFont", cssFamily)}
+          />
+        </div>
       </div>
 
       {/* Corner Radius */}

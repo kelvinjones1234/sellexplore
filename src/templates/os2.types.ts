@@ -102,6 +102,11 @@ export interface OS2IconNodeStyle {
   position?: "left" | "right";
 }
 
+export interface OS2BaseSlot {
+  width: number;
+  height: number;
+}
+
 export interface OS2CanvasLayoutOverlay {
   content?: Record<string, string>;
   mobileContent?: Record<string, string>;
@@ -143,6 +148,13 @@ export interface OS2CanvasLayoutOverlay {
     {
       desktop?: { width?: number; height?: number; fontScale: number };
       mobile?: { width?: number; height?: number; fontScale: number };
+    }
+  >;
+  baseSlots?: Record<
+    string,
+    {
+      desktop?: OS2BaseSlot;
+      mobile?: OS2BaseSlot;
     }
   >;
   zIndex?: Record<string, number>;

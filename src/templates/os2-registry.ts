@@ -7,6 +7,8 @@ const OS2_THEME_LOADERS: Record<string, () => Promise<TemplateOS2Bundle>> = {
     import("./atelier-dawn").then((m) => m.default),
   "gents": () =>
     import("./gents").then((m) => m.default),
+  "msales1": () =>
+    import("./msales1").then((m) => m.default),
   // __OS2_THEME_LOADERS__
 };
 

@@ -5,6 +5,8 @@ import { getIconComponent } from "@/src/builder/icon-registry";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { DecoupledNode } from "./decoupled-node";
 import {
+  hasBreakpointSpatialOverride,
+  resolveBaseSlot,
   resolveIconConfig,
   resolveSpatialStyles,
   type IconConfigDefaults,
@@ -17,6 +19,7 @@ interface StorefrontIconProps {
   layout: LayoutShape | null | undefined;
   id: string;
   defaults: IconConfigDefaults;
+  breakpoint?: LayoutBreakpoint;
   className?: string;
   wrapperClassName?: string;
   style?: React.CSSProperties;
@@ -27,13 +30,14 @@ export function StorefrontIcon({
   layout,
   id,
   defaults,
+  breakpoint,
   className = "",
   wrapperClassName = "",
   style,
   ariaLabel,
 }: StorefrontIconProps) {
   const isMobile = useMediaQuery("(max-width: 767.98px)");
-  const bp: LayoutBreakpoint = isMobile ? "mobile" : "desktop";
+  const bp: LayoutBreakpoint = breakpoint ?? (isMobile ? "mobile" : "desktop");
 
   const cfg = resolveIconConfig(layout, id, defaults, bp);
   const spatial = resolveSpatialStyles(layout, id, bp);
@@ -55,6 +59,7 @@ export function StorefrontIcon({
       : cfg.size;
 
   const resolvedStyle: React.CSSProperties = {
+    ...style,
     position: "absolute",
     top: 0,
     left: 0,
@@ -79,14 +84,18 @@ export function StorefrontIcon({
         ? { borderWidth: "0px", borderStyle: "none" }
         : {}),
     ...spatial,
-    ...style,
   };
+
+  const activeBaseSlot = hasBreakpointSpatialOverride(layout, id, bp)
+    ? resolveBaseSlot(layout, id, bp)
+    : undefined;
 
   return (
     <DecoupledNode
       hidden={Boolean(layout?.isHidden?.[id])}
       display="inline-block"
       wrapperClassName={wrapperClassName}
+      baseSlot={activeBaseSlot}
       placeholder={
         <span
           className={`flex items-center justify-center ${className}`}

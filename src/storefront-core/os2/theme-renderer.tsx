@@ -7,7 +7,7 @@ import {
   DEFAULT_TEMPLATE_ID,
   buildGoogleFontsHref,
   buildStorefrontThemeTokens,
-  collectOS2GoogleFonts,
+  collectStorefrontFontValues,
   getTemplateManifest,
   isOS2Manifest,
 } from "@/src/templates/registry";
@@ -219,11 +219,12 @@ function OS2ThemeRendererInner({
 
   const resolvedManifest = resolveOS2Manifest(templateId ?? bundle.id, manifest);
   const mergedSettings = normalizeOS2SettingsData(settingsData, resolvedManifest);
-  const { cssVars: themeVars } = buildStorefrontThemeTokens({
-    settingsData: mergedSettings,
-    brandDefaults: resolvedManifest.brandDefaults,
-    storeLogo: safeStoreData.logo,
-  });
+  const { cssVars: themeVars, resolved: resolvedTokens } =
+    buildStorefrontThemeTokens({
+      settingsData: mergedSettings,
+      brandDefaults: resolvedManifest.brandDefaults,
+      storeLogo: safeStoreData.logo,
+    });
 
   const normalizedHeader = normalizeOS2Container(headerGroup);
   const normalizedPage = normalizeOS2Container(pageTemplate);
@@ -352,13 +353,20 @@ function OS2ThemeRendererInner({
     hoveredTarget: null,
   };
 
-  const extraFontsHref = buildGoogleFontsHref(
-    collectOS2GoogleFonts(
-      mergedSettings,
-      [normalizedHeader, normalizedPage, normalizedFooter],
-      resolvedManifest.googleFonts,
-    ),
-  );
+  const extraFontsHref = isDesignMode
+    ? null
+    : buildGoogleFontsHref(
+        collectStorefrontFontValues({
+          headingFont: resolvedTokens.headingFont,
+          bodyFont: resolvedTokens.bodyFont,
+          sections: [
+            ...Object.values(normalizedHeader.sections),
+            ...Object.values(normalizedPage.sections),
+            ...Object.values(normalizedFooter.sections),
+          ],
+          extraFonts: resolvedManifest.googleFonts,
+        }),
+      );
 
   return (
     <OS2EditorProvider value={contextValue}>
@@ -366,7 +374,10 @@ function OS2ThemeRendererInner({
         <link rel="stylesheet" href={extraFontsHref} precedence="default" />
       ) : null}
       <div
-        style={themeVars}
+        style={{
+          ...themeVars,
+          fontFamily: resolvedTokens.bodyFont,
+        }}
         className={`flex flex-col w-full overflow-x-clip bg-[var(--brand-bg,#ffffff)] text-[var(--brand-text,#0f0e0d)] antialiased ${
           isDesignMode ? "min-h-full" : "min-h-screen"
         }`}

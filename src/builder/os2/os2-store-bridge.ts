@@ -2,6 +2,7 @@ import { getTemplateManifest } from "@/src/templates/manifests";
 import {
   buildDefaultSectionInstance,
   createOS2InstanceId,
+  type OS2BaseSlot,
   type OS2BlockInstance,
   type OS2CanvasLayoutOverlay,
   type OS2PageTemplateJson,
@@ -60,6 +61,7 @@ export const CANVAS_OVERLAY_KEYS = [
   "iconProps",
   "positions",
   "sizes",
+  "baseSlots",
   "zIndex",
   "isHidden",
 ] as const satisfies readonly (keyof OS2CanvasLayoutOverlay)[];
@@ -480,6 +482,7 @@ export interface ProjectedFlatSlices {
   positions: Record<string, any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sizes: Record<string, any>;
+  baseSlots: Record<string, Partial<Record<"desktop" | "mobile", OS2BaseSlot>>>;
   zIndex: Record<string, number>;
   isHidden: Record<string, boolean>;
 }
@@ -509,6 +512,7 @@ export function createEmptyFlatSlices(
     iconProps: {},
     positions: {},
     sizes: {},
+    baseSlots: {},
     zIndex: {},
     isHidden: {},
   };
@@ -596,6 +600,7 @@ export interface PackableBuilderState {
   positions: Record<string, any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sizes: Record<string, any>;
+  baseSlots?: Record<string, Partial<Record<"desktop" | "mobile", OS2BaseSlot>>>;
   zIndex: Record<string, number>;
   isHidden: Record<string, boolean>;
 }

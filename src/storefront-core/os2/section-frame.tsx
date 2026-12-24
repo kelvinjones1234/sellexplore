@@ -46,6 +46,7 @@ export function SectionFrame({
 }: SectionFrameProps) {
   const {
     isDesignMode,
+    linksDisabled = true,
     elementSelectorMode,
     canvasVisualScale = 1,
     selectedTarget,
@@ -66,15 +67,20 @@ export function SectionFrame({
     null,
   );
 
-  if (!isDesignMode || (floatingOverlay && !disabled)) {
-    if (floatingOverlay && isDesignMode) {
+  const isEditChromeActive = isDesignMode && linksDisabled;
+
+  if (!isEditChromeActive || (floatingOverlay && !disabled)) {
+    if (disabled && isDesignMode && !linksDisabled) {
+      return null;
+    }
+    if (floatingOverlay && isEditChromeActive) {
       return <>{children}</>;
     }
     return (
       <div
         data-section-id={sectionId}
         data-section-type={sectionType}
-        className="w-full @container"
+        className={`${scope === "header" ? "relative z-40 " : ""}w-full @container`}
       >
         {children}
       </div>
@@ -188,7 +194,7 @@ export function SectionFrame({
           <EyeOffIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
           <span className="truncate">{label} (hidden)</span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div data-builder-ui="true" className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -275,6 +281,7 @@ export function SectionFrame({
       {/* Compact Solid Section Pill (top-left, zoom-invariant; structural actions live in FloatingQuickBar) */}
       {(isSelected || isHovered || elementSelectorMode) && (
         <div
+          data-builder-ui="true"
           onClick={(e) => e.stopPropagation()}
           style={{ transform: `scale(${invScale})` }}
           className={`absolute top-2 left-2 max-w-[calc(100%-16px)] z-40 origin-top-left inline-flex items-center gap-1 rounded-full text-white px-2 py-0.5 shadow-sm border ${
@@ -320,6 +327,7 @@ export function SectionFrame({
 
       {isSelected && scope === "page" && onOpenInsertModal && (
         <div
+          data-builder-ui="true"
           className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-40 origin-center"
           style={{ transform: `translateX(-50%) scale(${invScale})` }}
           onClick={(e) => e.stopPropagation()}
@@ -365,6 +373,7 @@ export function BlockFrame({
 }: BlockFrameProps) {
   const {
     isDesignMode,
+    linksDisabled = true,
     elementSelectorMode,
     selectedTarget,
     onSelectTarget,
@@ -374,7 +383,7 @@ export function BlockFrame({
 
   const [dragHighlight, setDragHighlight] = useState(false);
 
-  if (!isDesignMode) {
+  if (!isDesignMode || !linksDisabled) {
     return (
       <div className={className} style={style}>
         {children}

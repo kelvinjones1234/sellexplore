@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import type {
+  OS2BaseSlot,
   OS2BlockInstance,
   OS2CanvasLayoutOverlay,
   OS2SectionInstance,
@@ -13,9 +14,23 @@ import type {
   OS2SettingSchema,
 } from "@/src/templates/os2.types";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
+import { resolveFontCssFamily } from "./font-registry";
 
 const MAX_RENDER_SECTIONS = 40;
 const MAX_RENDER_BLOCKS = 32;
+
+const FONT_SETTING_IDS = new Set(["headingFont", "bodyFont", "fontFamily"]);
+
+function isFontSettingField(field: OS2SettingSchema): boolean {
+  return field.type === "font_picker" || FONT_SETTING_IDS.has(field.id);
+}
+
+function sanitizeOptionalFontValue(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return resolveFontCssFamily(trimmed, "");
+}
 
 const NavItemSchema = z.object({
   label: z.string(),
@@ -93,6 +108,19 @@ function normalizeSettingField(
         : [];
     }
     return effectiveFallback;
+  }
+
+  if (isFontSettingField(field)) {
+    const fallbackStr =
+      typeof effectiveFallback === "string"
+        ? resolveFontCssFamily(effectiveFallback, "")
+        : "";
+    if (typeof rawValue === "string") {
+      const trimmed = rawValue.trim();
+      if (!trimmed) return "";
+      return resolveFontCssFamily(trimmed, fallbackStr);
+    }
+    return fallbackStr;
   }
 
   switch (field.type) {
@@ -227,6 +255,23 @@ function sanitizeCanvasOverlay(
   if (!isPlainRecord(rawCanvas)) return undefined;
   const canvas = { ...(rawCanvas as OS2CanvasLayoutOverlay) };
 
+  if ("fontFamily" in canvas) {
+    if (isPlainRecord(canvas.fontFamily)) {
+      const cleanFonts: Record<string, string> = {};
+      for (const [nodeId, rawFont] of Object.entries(canvas.fontFamily)) {
+        const clean = sanitizeOptionalFontValue(rawFont);
+        if (clean) cleanFonts[nodeId] = clean;
+      }
+      if (Object.keys(cleanFonts).length > 0) {
+        canvas.fontFamily = cleanFonts;
+      } else {
+        delete canvas.fontFamily;
+      }
+    } else {
+      delete canvas.fontFamily;
+    }
+  }
+
   if (isPlainRecord(canvas.buttonLinks)) {
     const cleanLinks: Record<string, string> = {};
     for (const [nodeId, rawHref] of Object.entries(canvas.buttonLinks)) {
@@ -292,6 +337,52 @@ function sanitizeCanvasOverlay(
       if (next.desktop || next.mobile) cleanTransform[nodeId] = next;
     }
     canvas.textTransform = cleanTransform;
+  }
+
+  if ("baseSlots" in canvas) {
+    if (isPlainRecord(canvas.baseSlots)) {
+      const cleanBaseSlots: Record<
+        string,
+        { desktop?: OS2BaseSlot; mobile?: OS2BaseSlot }
+      > = {};
+      const sanitizeSlotDim = (rawSlot: unknown): OS2BaseSlot | undefined => {
+        if (!isPlainRecord(rawSlot)) return undefined;
+        const w = rawSlot.width;
+        const h = rawSlot.height;
+        if (
+          typeof w !== "number" ||
+          !Number.isFinite(w) ||
+          w <= 0 ||
+          typeof h !== "number" ||
+          !Number.isFinite(h) ||
+          h <= 0
+        ) {
+          return undefined;
+        }
+        return {
+          width: Math.round(w * 100) / 100,
+          height: Math.round(h * 100) / 100,
+        };
+      };
+      for (const [nodeId, rawEntry] of Object.entries(canvas.baseSlots)) {
+        if (!isPlainRecord(rawEntry)) continue;
+        const desktopSlot = sanitizeSlotDim(rawEntry.desktop);
+        const mobileSlot = sanitizeSlotDim(rawEntry.mobile);
+        if (desktopSlot || mobileSlot) {
+          cleanBaseSlots[nodeId] = {
+            ...(desktopSlot ? { desktop: desktopSlot } : {}),
+            ...(mobileSlot ? { mobile: mobileSlot } : {}),
+          };
+        }
+      }
+      if (Object.keys(cleanBaseSlots).length > 0) {
+        canvas.baseSlots = cleanBaseSlots;
+      } else {
+        delete canvas.baseSlots;
+      }
+    } else {
+      delete canvas.baseSlots;
+    }
   }
 
   return canvas;
@@ -378,6 +469,18 @@ export function normalizeOS2SectionInstance(
       continue;
     }
     const blockSchema = blockSchemaByType.get(rawBlock.type);
+    const sanitizedBlockStyle = isPlainRecord(rawBlock.style)
+      ? (() => {
+          const styleCopy = { ...(rawBlock.style as OS2BlockInstance["style"]) };
+          if (typeof styleCopy.fontFamily === "string") {
+            const cleanFont = sanitizeOptionalFontValue(styleCopy.fontFamily);
+            if (cleanFont) styleCopy.fontFamily = cleanFont;
+            else delete styleCopy.fontFamily;
+          }
+          return styleCopy;
+        })()
+      : undefined;
+
     blocks[blockId] = {
       type: rawBlock.type,
       disabled: Boolean(rawBlock.disabled),
@@ -385,9 +488,7 @@ export function normalizeOS2SectionInstance(
         rawBlock.settings,
         blockSchema?.settings ?? [],
       ),
-      ...(isPlainRecord(rawBlock.style)
-        ? { style: rawBlock.style as OS2BlockInstance["style"] }
-        : {}),
+      ...(sanitizedBlockStyle ? { style: sanitizedBlockStyle } : {}),
     };
     blockOrder.push(blockId);
     seenBlocks.add(blockId);

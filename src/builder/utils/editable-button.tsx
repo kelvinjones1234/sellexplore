@@ -9,6 +9,7 @@ import {
 import { getIconComponent } from "@/src/builder/icon-registry";
 import { RegistryIcon } from "@/src/builder/registry-icon";
 import { LinkIcon } from "@/src/components/icons";
+import { resolveFontCssFamily } from "@/src/templates/font-registry";
 import {
   useCallback,
   useLayoutEffect,
@@ -91,7 +92,10 @@ export default function EditableButton({
     return state.content[id] ?? defaultText;
   });
 
-  const activeFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
+  const rawActiveFontFamily = useBuilderStore((state) => state.fontFamily?.[id]);
+  const activeFontFamily = rawActiveFontFamily
+    ? resolveFontCssFamily(rawActiveFontFamily, rawActiveFontFamily)
+    : undefined;
   const activeTextAlign = useBuilderStore((state) => {
     const pb = state.textAlign?.[id];
     return pb?.[state.activeBreakpoint] ?? pb?.desktop;
@@ -595,9 +599,14 @@ export default function EditableButton({
             <div
               role="button"
               tabIndex={0}
+              draggable={false}
               data-snap-target="button"
               data-layout-node={id}
+              data-os2-inline-editing={isEditingThis ? "true" : undefined}
               style={computedStyle}
+              onDragStart={(e) => {
+                if (isEditingThis) e.preventDefault();
+              }}
               onMouseDown={(e) => {
                 if (isEditingThis && e.target !== visibleRef.current) {
                   e.preventDefault();
@@ -609,12 +618,20 @@ export default function EditableButton({
               {effectiveIconPos === "left" && interactiveIconNode}
               <span
                 ref={visibleRef}
+                draggable={false}
                 contentEditable={isEditingThis}
                 suppressContentEditableWarning={true}
+                onDragStart={(e) => e.preventDefault()}
                 onInput={handleInput}
                 onPaste={handlePaste}
                 onBlur={handleBlur}
                 onKeyDown={handleKeyDown}
+                onKeyUp={(e) => {
+                  if (isEditingThis && e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
                 className={`whitespace-nowrap outline-none select-text ${
                   isEditingThis ? "cursor-text" : "cursor-move"
                 }`}

@@ -9,6 +9,13 @@ import {
   type ResizeActiveEdges,
 } from "@/src/storefront-core/text-box-autofit";
 import {
+  applyRichTextCornerScale,
+  restoreRichTextChildFontSizes,
+  TEXT_CORNER_SCALE_CONFIG,
+  type CornerHandle,
+  type RichTextCornerChildSnapshot,
+} from "@/src/storefront-core/text-corner-scale";
+import {
   clientToCanvasPoint,
   domRectToCanvasRect,
   measureCanvasMetrics,
@@ -23,8 +30,12 @@ import {
 } from "./utils/snapping";
 import {
   computeFreeResizeFrame,
+  computeTextCornerScaleFrame,
+  normalizeBaseSlot,
+  resolveCornerScaleStartRect,
   resolveDisplayDimensions,
   resolveEffectiveSelectionInsets,
+  type GeometryBaseSlotState,
   type ResizeHandleKey,
 } from "./utils/selection-resize";
 import { snapOverlayController } from "./utils/snap-lines-overlay";
@@ -103,6 +114,12 @@ interface PointerSample {
   shiftKey: boolean;
 }
 
+export interface TextCornerScaleSnapshot {
+  startFontSizePx: number;
+  unitlessLineHeight?: number;
+  richTextChildren: RichTextCornerChildSnapshot[];
+}
+
 interface ActivePointerSession {
   kind: "move" | "resize";
   handle: HandleKey | null;
@@ -114,6 +131,11 @@ interface ActivePointerSession {
   clientStart: CanvasPoint;
   startRect: CanvasRect;
   startDomRect: CanvasRect;
+  cornerScaleStartRect: CanvasRect | null;
+  startFontSizePx: number | null;
+  unitlessLineHeight: number | undefined;
+  richTextChildren: RichTextCornerChildSnapshot[];
+  capturedBaseSlot: GeometryBaseSlotState | null;
   baseCoords: CanvasPoint;
   startOffsetX: number;
   startOffsetY: number;
@@ -423,11 +445,14 @@ export interface CanvasNodeProps {
   maxWidth?: number;
   minFontScale?: number;
   maxFontScale?: number;
+  minFontSizePx?: number;
+  maxFontSizePx?: number;
   selectionPaddingX?: number;
   selectionPaddingY?: number;
   /** Tight visual ink insets (logical px relative to node box) for pixel-tight text selection chrome. */
   selectionInsets?: TextInkInsets | null;
-  cornerMode?: "scale" | "resize" | "free";
+  cornerMode?: "scale" | "resize" | "free" | "text-scale";
+  getCornerScaleSnapshot?: () => TextCornerScaleSnapshot | null;
   measureMinSize?: (candidateWidth: number) => {
     minWidth: number;
     minHeight: number;
@@ -436,6 +461,8 @@ export interface CanvasNodeProps {
     width: number | undefined;
     height: number | undefined;
     fontScale: number;
+    fontSizePx?: number;
+    lineHeight?: number;
   }) => void;
   onResizeEnd?: () => void;
   onClick?: (e: React.MouseEvent) => void;
@@ -463,10 +490,13 @@ export function CanvasNode({
   maxWidth,
   minFontScale = 0.4,
   maxFontScale = 3,
+  minFontSizePx = TEXT_CORNER_SCALE_CONFIG.MIN_FONT_SIZE_PX,
+  maxFontSizePx = TEXT_CORNER_SCALE_CONFIG.MAX_FONT_SIZE_PX,
   selectionPaddingX = 0,
   selectionPaddingY = 0,
   selectionInsets = null,
   cornerMode = "scale",
+  getCornerScaleSnapshot,
   measureMinSize,
   onResizeFrame,
   onResizeEnd,
@@ -514,6 +544,9 @@ export function CanvasNode({
   const storeY = useBuilderStore(
     (state) => state.positions[id]?.[activeBreakpoint]?.y ?? 0,
   );
+  const storeBaseSlot = useBuilderStore(
+    (state) => state.baseSlots[id]?.[activeBreakpoint],
+  );
 
   const [width, setWidth] = useState(storeWidth);
   const [height, setHeight] = useState(storeHeight);
@@ -523,6 +556,9 @@ export function CanvasNode({
   const [measuredWidth, setMeasuredWidth] = useState<number | undefined>(
     undefined,
   );
+  const [liveBaseSlot, setLiveBaseSlot] = useState<GeometryBaseSlotState | null>(
+    null,
+  );
 
   const [activeHandle, setActiveHandle] = useState<HandleKey | null>(null);
   const [hasPointerSession, setHasPointerSession] = useState(false);
@@ -530,28 +566,47 @@ export function CanvasNode({
   const [isNudging, setIsNudging] = useState(false);
   const [snapped, setSnapped] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
+  const [liveFontSizePx, setLiveFontSizePx] = useState<number | null>(null);
 
   const elementRef = useRef<HTMLDivElement>(null);
   const boundsRef = useRef<HTMLSpanElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const clickBlockerCleanupRef = useRef<(() => void) | null>(null);
   const sessionRef = useRef<ActivePointerSession | null>(null);
   const prevSnapLockRef = useRef<SnapLockState>(EMPTY_SNAP_LOCK);
-  const preDragSnapshot = useRef({
+  const preDragSnapshot = useRef<{
+    width: number | undefined;
+    height: number | undefined;
+    fontScale: number;
+    offsetX: number;
+    offsetY: number;
+    fontSizePx: number | null;
+  }>({
     width,
     height,
     fontScale,
     offsetX,
     offsetY,
+    fontSizePx: null,
   });
 
   const latestPosRef = useRef({ x: offsetX, y: offsetY });
   const latestSizeRef = useRef({ width, height, fontScale });
+  const latestTypographyRef = useRef<{
+    fontSize: number | undefined;
+    lineHeight: number | undefined;
+  }>({ fontSize: undefined, lineHeight: undefined });
   const minWidthForFixedHeightRef = useRef<number | null>(null);
 
   const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingNudgeRef = useRef<{ x: number; y: number; bp: "desktop" | "mobile" } | null>(null);
+  const pendingNudgeRef = useRef<{
+    x: number;
+    y: number;
+    bp: "desktop" | "mobile";
+    baseSlot?: GeometryBaseSlotState;
+  } | null>(null);
 
   const isInteracting = activeHandle !== null || isMoving || isNudging;
   const [syncedStore, setSyncedStore] = useState({
@@ -664,7 +719,10 @@ export function CanvasNode({
     resolvedMaxWidth,
     minFontScale,
     maxFontScale,
+    minFontSizePx,
+    maxFontSizePx,
     cornerMode,
+    getCornerScaleSnapshot,
     activeBreakpoint,
     isMobilePreview,
     updatePosition,
@@ -685,7 +743,10 @@ export function CanvasNode({
       resolvedMaxWidth,
       minFontScale,
       maxFontScale,
+      minFontSizePx,
+      maxFontSizePx,
       cornerMode,
+      getCornerScaleSnapshot,
       activeBreakpoint,
       isMobilePreview,
       updatePosition,
@@ -705,7 +766,10 @@ export function CanvasNode({
     resolvedMaxWidth,
     minFontScale,
     maxFontScale,
+    minFontSizePx,
+    maxFontSizePx,
     cornerMode,
+    getCornerScaleSnapshot,
     activeBreakpoint,
     isMobilePreview,
     updatePosition,
@@ -724,8 +788,14 @@ export function CanvasNode({
     const pending = pendingNudgeRef.current;
     pendingNudgeRef.current = null;
     if (pending) {
-      updatePosition(id, pending.bp, { x: pending.x, y: pending.y });
+      updatePosition(
+        id,
+        pending.bp,
+        { x: pending.x, y: pending.y },
+        pending.baseSlot,
+      );
     }
+    setLiveBaseSlot(null);
     setIsNudging(false);
   }, [id, updatePosition]);
 
@@ -806,11 +876,36 @@ export function CanvasNode({
         const nextX = Math.round(latestPosRef.current.x + dx);
         const nextY = Math.round(latestPosRef.current.y + dy);
 
+        let nudgeBaseSlot = pendingNudgeRef.current?.baseSlot;
+        if (!storeBaseSlot && !nudgeBaseSlot && wrapperRef.current) {
+          const frame = getCanvasFrame();
+          if (frame) {
+            const metrics = measureCanvasMetrics(
+              frame,
+              useBuilderStore.getState().canvasVisualScale,
+            );
+            const rect = domRectToCanvasRect(
+              wrapperRef.current.getBoundingClientRect(),
+              metrics,
+            );
+            nudgeBaseSlot = normalizeBaseSlot({
+              width: rect.width,
+              height: rect.height,
+            });
+            if (nudgeBaseSlot) setLiveBaseSlot(nudgeBaseSlot);
+          }
+        }
+
         setIsNudging(true);
         setOffsetX(nextX);
         setOffsetY(nextY);
         latestPosRef.current = { x: nextX, y: nextY };
-        pendingNudgeRef.current = { x: nextX, y: nextY, bp: activeBreakpoint };
+        pendingNudgeRef.current = {
+          x: nextX,
+          y: nextY,
+          bp: activeBreakpoint,
+          baseSlot: nudgeBaseSlot,
+        };
 
         if (nudgeTimerRef.current !== null) {
           clearTimeout(nudgeTimerRef.current);
@@ -848,6 +943,7 @@ export function CanvasNode({
     deleteElement,
     updateZIndex,
     activeBreakpoint,
+    storeBaseSlot,
     flushNudgeCommit,
   ]);
 
@@ -931,10 +1027,28 @@ export function CanvasNode({
         snapCtx.metrics,
       );
 
-      preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      preDragSnapshot.current = {
+        width,
+        height,
+        fontScale,
+        offsetX,
+        offsetY,
+        fontSizePx: null,
+      };
       latestPosRef.current = { x: offsetX, y: offsetY };
       latestSizeRef.current = { width, height, fontScale };
+      latestTypographyRef.current = { fontSize: undefined, lineHeight: undefined };
       prevSnapLockRef.current = EMPTY_SNAP_LOCK;
+
+      const capturedBaseSlot =
+        !storeBaseSlot && wrapperRef.current
+          ? (normalizeBaseSlot(
+              domRectToCanvasRect(
+                wrapperRef.current.getBoundingClientRect(),
+                snapCtx.metrics,
+              ),
+            ) ?? null)
+          : null;
 
       sessionRef.current = {
         kind: "move",
@@ -952,6 +1066,11 @@ export function CanvasNode({
         clientStart: { x: e.clientX, y: e.clientY },
         startRect: snapCtx.startRect,
         startDomRect: snapCtx.startDomRect,
+        cornerScaleStartRect: null,
+        startFontSizePx: null,
+        unitlessLineHeight: undefined,
+        richTextChildren: [],
+        capturedBaseSlot,
         baseCoords: {
           x: snapCtx.startRect.x - offsetX,
           y: snapCtx.startRect.y - offsetY,
@@ -974,6 +1093,7 @@ export function CanvasNode({
 
       setHasPointerSession(true);
       if (isDragHandle) {
+        if (capturedBaseSlot) setLiveBaseSlot(capturedBaseSlot);
         setIsMoving(true);
       }
     },
@@ -990,6 +1110,7 @@ export function CanvasNode({
       fontScale,
       offsetX,
       offsetY,
+      storeBaseSlot,
     ],
   );
 
@@ -1023,11 +1144,44 @@ export function CanvasNode({
         snapCtx.metrics,
       );
 
-      preDragSnapshot.current = { width, height, fontScale, offsetX, offsetY };
+      const isTextCornerScale = cornerMode === "text-scale" && isCorner(handle);
+      const cornerSnapshot = isTextCornerScale
+        ? (getCornerScaleSnapshot?.() ?? null)
+        : null;
+      const cornerScaleStartRect = isTextCornerScale
+        ? resolveCornerScaleStartRect({
+            startRect: snapCtx.startRect,
+            startDomRect: snapCtx.startDomRect,
+            initialWidth: width,
+            initialHeight: height,
+            selectionInsets,
+          })
+        : null;
+      const startFontSizePx = cornerSnapshot?.startFontSizePx ?? null;
+      const capturedBaseSlot =
+        !storeBaseSlot && wrapperRef.current
+          ? (normalizeBaseSlot(
+              domRectToCanvasRect(
+                wrapperRef.current.getBoundingClientRect(),
+                snapCtx.metrics,
+              ),
+            ) ?? null)
+          : null;
+
+      preDragSnapshot.current = {
+        width,
+        height,
+        fontScale,
+        offsetX,
+        offsetY,
+        fontSizePx: startFontSizePx,
+      };
       latestPosRef.current = { x: offsetX, y: offsetY };
       latestSizeRef.current = { width, height, fontScale };
+      latestTypographyRef.current = { fontSize: undefined, lineHeight: undefined };
       minWidthForFixedHeightRef.current = null;
       prevSnapLockRef.current = EMPTY_SNAP_LOCK;
+      setLiveFontSizePx(startFontSizePx);
       setMeasuredWidth(Math.round(snapCtx.startRect.width));
 
       sessionRef.current = {
@@ -1046,6 +1200,11 @@ export function CanvasNode({
         clientStart: { x: e.clientX, y: e.clientY },
         startRect: snapCtx.startRect,
         startDomRect: snapCtx.startDomRect,
+        cornerScaleStartRect,
+        startFontSizePx,
+        unitlessLineHeight: cornerSnapshot?.unitlessLineHeight,
+        richTextChildren: cornerSnapshot?.richTextChildren ?? [],
+        capturedBaseSlot,
         baseCoords: {
           x: snapCtx.startRect.x - offsetX,
           y: snapCtx.startRect.y - offsetY,
@@ -1080,6 +1239,10 @@ export function CanvasNode({
       fontScale,
       offsetX,
       offsetY,
+      cornerMode,
+      getCornerScaleSnapshot,
+      selectionInsets,
+      storeBaseSlot,
     ],
   );
 
@@ -1121,6 +1284,9 @@ export function CanvasNode({
           );
           if (dist < DRAG_THRESHOLD_PX) return;
           session.didMove = true;
+          if (session.capturedBaseSlot) {
+            setLiveBaseSlot((prev) => prev ?? session.capturedBaseSlot);
+          }
           setIsMoving(true);
           document.body.style.cursor = "move";
           document.body.style.userSelect = "none";
@@ -1223,6 +1389,83 @@ export function CanvasNode({
         );
         if (clientDist < 0.5) return;
         session.didMove = true;
+        if (session.capturedBaseSlot) {
+          setLiveBaseSlot((prev) => prev ?? session.capturedBaseSlot);
+        }
+      }
+
+      const disableSnap =
+        !cfg.snapEnabled || sample.altKey || sample.ctrlKey || sample.metaKey;
+
+      // Proportional text corner scaling (`nw`, `ne`, `sw`, `se`):
+      // Computes every frame from `cornerScaleStartRect` + `startFontSizePx` +
+      // `(pointerNow - pointerStart)` so fontSize and box dimensions scale in lockstep.
+      if (
+        cfg.cornerMode === "text-scale" &&
+        isCorner(handle) &&
+        session.cornerScaleStartRect !== null &&
+        session.startFontSizePx !== null
+      ) {
+        const res = computeTextCornerScaleFrame({
+          corner: handle as CornerHandle,
+          dx,
+          dy,
+          startRect: session.cornerScaleStartRect,
+          startDomRect: session.startDomRect,
+          startOffsetX: session.startOffsetX,
+          startOffsetY: session.startOffsetY,
+          startFontSizePx: session.startFontSizePx,
+          minFontSizePx: cfg.minFontSizePx,
+          maxFontSizePx: cfg.maxFontSizePx,
+          otherRects: session.otherRects,
+          containerRect: session.containerRect,
+          extraContainerLinesX: session.extraContainerLinesX,
+          extraContainerLinesY: session.extraContainerLinesY,
+          zoom: metrics.scale,
+          snapEnabled: !disableSnap,
+          showGrid: cfg.showGrid,
+          gridSize: cfg.gridSize,
+          pointerType: session.pointerType,
+          prevSnapLock: prevSnapLockRef.current,
+        });
+
+        prevSnapLockRef.current = res.nextLock;
+        if (res.didSnap) {
+          snapOverlayController.setGuides({
+            guides: res.guides,
+            sizeGuides: res.sizeGuides,
+          });
+        } else {
+          snapOverlayController.clear();
+        }
+
+        applyRichTextCornerScale(session.richTextChildren, res.effectiveScale);
+
+        setWidth(res.width);
+        setHeight(res.height);
+        setFontScale(1);
+        setOffsetX(res.offsetX);
+        setOffsetY(res.offsetY);
+        setLiveFontSizePx(res.fontSizePx);
+        setSnapped(res.didSnap);
+        latestPosRef.current = { x: res.offsetX, y: res.offsetY };
+        latestSizeRef.current = {
+          width: res.width,
+          height: res.height,
+          fontScale: 1,
+        };
+        latestTypographyRef.current = {
+          fontSize: res.fontSizePx,
+          lineHeight: session.unitlessLineHeight,
+        };
+        cfg.onResizeFrame?.({
+          width: res.width,
+          height: res.height,
+          fontScale: 1,
+          fontSizePx: res.fontSizePx,
+          lineHeight: session.unitlessLineHeight,
+        });
+        return;
       }
 
       const isCenterMode = sample.altKey || session.centerMode;
@@ -1231,8 +1474,6 @@ export function CanvasNode({
         dy *= 2;
       }
 
-      const disableSnap =
-        !cfg.snapEnabled || sample.altKey || sample.ctrlKey || sample.metaKey;
       const bounds: ResizeBounds = {
         minWidth: cfg.minWidth,
         maxWidth: cfg.resolvedMaxWidth,
@@ -1250,7 +1491,7 @@ export function CanvasNode({
       };
 
       if (
-        cfg.cornerMode !== "free" &&
+        (cfg.cornerMode === "scale" || cfg.cornerMode === "resize") &&
         isCorner(handle) &&
         !(sample.shiftKey || session.freeMode)
       ) {
@@ -1400,6 +1641,9 @@ export function CanvasNode({
         commit && (!session || session.breakpoint === cfg.activeBreakpoint);
 
       if (!shouldCommit) {
+        if (session?.richTextChildren.length) {
+          restoreRichTextChildFontSizes(session.richTextChildren);
+        }
         setWidth(preDragSnapshot.current.width);
         setHeight(preDragSnapshot.current.height);
         setFontScale(preDragSnapshot.current.fontScale);
@@ -1414,6 +1658,7 @@ export function CanvasNode({
           height: preDragSnapshot.current.height,
           fontScale: preDragSnapshot.current.fontScale,
         };
+        latestTypographyRef.current = { fontSize: undefined, lineHeight: undefined };
         cfg.onResizeFrame?.({
           width: preDragSnapshot.current.width,
           height: preDragSnapshot.current.height,
@@ -1424,10 +1669,15 @@ export function CanvasNode({
           latestPosRef.current.x !== preDragSnapshot.current.offsetX ||
           latestPosRef.current.y !== preDragSnapshot.current.offsetY;
         if (posChanged) {
-          cfg.updatePosition(id, session.breakpoint, {
-            x: latestPosRef.current.x,
-            y: latestPosRef.current.y,
-          });
+          cfg.updatePosition(
+            id,
+            session.breakpoint,
+            {
+              x: latestPosRef.current.x,
+              y: latestPosRef.current.y,
+            },
+            session.capturedBaseSlot ?? undefined,
+          );
         }
         suppressNextCanvasClick();
       } else if (session?.kind === "resize") {
@@ -1439,8 +1689,15 @@ export function CanvasNode({
             latestSizeRef.current.width !== preDragSnapshot.current.width ||
             latestSizeRef.current.height !== preDragSnapshot.current.height ||
             latestSizeRef.current.fontScale !== preDragSnapshot.current.fontScale;
+          const nextFontSize = latestTypographyRef.current.fontSize;
+          const nextLineHeight = latestTypographyRef.current.lineHeight;
+          const fontChanged =
+            nextFontSize != null &&
+            nextFontSize !== preDragSnapshot.current.fontSizePx;
+          const hasTypographyCommit =
+            nextFontSize != null && (fontChanged || sizeChanged || movedAnchor);
 
-          if (movedAnchor) {
+          if (movedAnchor || hasTypographyCommit) {
             cfg.updateGeometry(
               id,
               session.breakpoint,
@@ -1449,17 +1706,33 @@ export function CanvasNode({
                 height: latestSizeRef.current.height,
                 fontScale: latestSizeRef.current.fontScale,
               },
-              {
-                x: latestPosRef.current.x,
-                y: latestPosRef.current.y,
-              },
+              movedAnchor
+                ? {
+                    x: latestPosRef.current.x,
+                    y: latestPosRef.current.y,
+                  }
+                : undefined,
+              hasTypographyCommit
+                ? {
+                    fontSize: nextFontSize,
+                    ...(nextLineHeight != null
+                      ? { lineHeight: nextLineHeight }
+                      : {}),
+                  }
+                : undefined,
+              session.capturedBaseSlot ?? undefined,
             );
           } else if (sizeChanged) {
-            cfg.updateSize(id, session.breakpoint, {
-              width: latestSizeRef.current.width,
-              height: latestSizeRef.current.height,
-              fontScale: latestSizeRef.current.fontScale,
-            });
+            cfg.updateSize(
+              id,
+              session.breakpoint,
+              {
+                width: latestSizeRef.current.width,
+                height: latestSizeRef.current.height,
+                fontScale: latestSizeRef.current.fontScale,
+              },
+              session.capturedBaseSlot ?? undefined,
+            );
           }
         }
         suppressNextCanvasClick();
@@ -1468,10 +1741,13 @@ export function CanvasNode({
       if (session?.kind === "resize") {
         cfg.onResizeEnd?.();
       }
+      latestTypographyRef.current = { fontSize: undefined, lineHeight: undefined };
       sessionRef.current = null;
+      setLiveBaseSlot(null);
       setActiveHandle(null);
       setIsMoving(false);
       setSnapped(false);
+      setLiveFontSizePx(null);
       setHasPointerSession(false);
     };
 
@@ -1765,7 +2041,17 @@ export function CanvasNode({
                   <span>
                     X {Math.round(offsetX)} · Y {Math.round(offsetY)}
                   </span>
-                ) : cornerMode === "scale" && isCorner(activeHandle!) ? (
+                ) : cornerMode === "text-scale" &&
+                  activeHandle != null &&
+                  isCorner(activeHandle) &&
+                  liveFontSizePx != null ? (
+                  <span>
+                    {liveFontSizePx}px · W {Math.round(displayWidth ?? 0)}
+                    {displayHeight ? ` × H ${Math.round(displayHeight)}` : ""}
+                  </span>
+                ) : cornerMode === "scale" &&
+                  activeHandle != null &&
+                  isCorner(activeHandle) ? (
                   <span>{Math.round(fontScale * 100)}%</span>
                 ) : (
                   <span>
@@ -1800,25 +2086,41 @@ export function CanvasNode({
 
   if (!isDecoupled) return interactiveNode;
 
+  const activeBaseSlot = storeBaseSlot ?? liveBaseSlot;
+  const hasFixedSlot =
+    activeBaseSlot != null &&
+    Number.isFinite(activeBaseSlot.width) &&
+    activeBaseSlot.width > 0 &&
+    Number.isFinite(activeBaseSlot.height) &&
+    activeBaseSlot.height > 0;
+
   return (
     <div
+      ref={wrapperRef}
       style={{
         display: isHidden
           ? "none"
           : (style?.display ?? (shouldBeBlock ? "block" : "inline-block")),
-        width: style?.width ?? "fit-content",
+        width: hasFixedSlot
+          ? `${activeBaseSlot.width}px`
+          : (style?.width ?? "fit-content"),
+        ...(hasFixedSlot
+          ? { height: `${activeBaseSlot.height}px`, flexShrink: 0 }
+          : {}),
         maxWidth: "100%",
         ...(style?.alignSelf ? { alignSelf: style.alignSelf } : {}),
         verticalAlign: "top",
       }}
-      className={`relative shrink-0 max-w-full ${shouldBeBlock ? "block" : "inline-block"}${isFullWidth ? " w-full" : ""}`}
+      className={`relative shrink-0 max-w-full ${shouldBeBlock ? "block" : "inline-block"}${!hasFixedSlot && isFullWidth ? " w-full" : ""}`}
     >
-      <div
-        aria-hidden="true"
-        className="invisible pointer-events-none select-none"
-      >
-        {slotContent}
-      </div>
+      {!hasFixedSlot && (
+        <div
+          aria-hidden="true"
+          className="invisible pointer-events-none select-none"
+        >
+          {slotContent}
+        </div>
+      )}
       {interactiveNode}
     </div>
   );

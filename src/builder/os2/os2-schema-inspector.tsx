@@ -10,22 +10,9 @@ import {
 } from "@/src/components/icons";
 import { useToast } from "@/src/context/toast-context";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import type { OS2SettingSchema } from "@/src/templates/os2.types";
-
-const FONT_PICKER_OPTIONS = [
-  { label: "Inter (Clean Sans)", value: "Inter, sans-serif" },
-  {
-    label: "Plus Jakarta Sans",
-    value: "'Plus Jakarta Sans', Inter, sans-serif",
-  },
-  { label: "Playfair Display (Serif)", value: "'Playfair Display', serif" },
-  { label: "DM Sans (Geometric)", value: "'DM Sans', Inter, sans-serif" },
-  { label: "Space Grotesk", value: "'Space Grotesk', sans-serif" },
-  { label: "Merriweather (Editorial)", value: "'Merriweather', serif" },
-  { label: "System UI", value: "system-ui, -apple-system, sans-serif" },
-  { label: "Monospace", value: "ui-monospace, SFMono-Regular, monospace" },
-];
 
 function ImagePickerField({
   label,
@@ -433,29 +420,19 @@ export function SettingFieldControl({
       );
 
     case "font_picker": {
-      const currentFont =
-        typeof effective === "string" && effective ? effective : "Inter, sans-serif";
-      const hasPreset = FONT_PICKER_OPTIONS.some((o) => o.value === currentFont);
+      const currentFont = typeof effective === "string" ? effective : "";
       return (
-        <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+        <div className="space-y-1">
+          <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
             {schema.label}
           </span>
-          <select
+          <FontPickerPopover
+            label={schema.label}
             value={currentFont}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
-          >
-            {!hasPreset && (
-              <option value={currentFont}>{currentFont}</option>
-            )}
-            {FONT_PICKER_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            allowInherit={schema.id === "fontFamily"}
+            onChange={(cssFamily) => onChange(cssFamily)}
+          />
+        </div>
       );
     }
 

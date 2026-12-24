@@ -3,6 +3,26 @@
 import React, { createContext, useContext } from "react";
 import type { OS2BlockStyle, OS2Scope } from "@/src/templates/os2.types";
 
+const UNSAFE_URL_PROTOCOL_RE = /^(?:javascript|vbscript|data):/i;
+
+/** Rejects dangerous URL protocols (javascript:, vbscript:, data:) while preserving relative paths, hashes, and safe http(s)/mailto/tel links. */
+export function sanitizeBuilderUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const normalized = trimmed.replace(/[\u0000-\u001F\u007F\s]+/g, "");
+  if (UNSAFE_URL_PROTOCOL_RE.test(normalized)) {
+    return "";
+  }
+  return trimmed;
+}
+
+export function isLinkSettingKey(key: string): boolean {
+  return (
+    /(?:href|url|link)$/i.test(key) &&
+    !/image|logo|avatar|icon|video/i.test(key)
+  );
+}
+
 export interface OS2SelectionTarget {
   scope: OS2Scope;
   sectionId: string;
@@ -30,6 +50,7 @@ export interface OS2CanvasTextDesignProps {
   as?: React.ElementType;
   defaultText: string;
   readOnly?: boolean;
+  singleLine?: boolean;
   label?: string;
   ariaLabel?: string;
   resizable?: boolean;
@@ -85,6 +106,12 @@ export interface OS2CanvasIconDesignProps {
 
 export interface OS2EditorContextValue {
   isDesignMode: boolean;
+  /** When true (Edit Mode, default in builder), storefront links/buttons are locked for editing. When false (Interactive Mode), links navigate inside the builder and controls respond live. */
+  linksDisabled?: boolean;
+  /** Active page key inside the builder (e.g. "home", "about", "categories-index"). Undefined on live/preview storefront. */
+  activePageKey?: string;
+  /** Active preview breakpoint inside the builder canvas ("desktop" | "mobile"). Undefined on live/preview storefront so viewport media queries apply. */
+  activeBreakpoint?: "desktop" | "mobile";
   elementSelectorMode?: boolean;
   previewDataMode?: "live" | "sample";
   activeSectionProps?: Record<string, Record<string, unknown>>;
@@ -159,6 +186,7 @@ export interface OS2EditorContextValue {
 
 const DEFAULT_CONTEXT: OS2EditorContextValue = {
   isDesignMode: false,
+  linksDisabled: false,
   selectedTarget: null,
   hoveredTarget: null,
 };

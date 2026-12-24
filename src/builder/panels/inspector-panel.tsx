@@ -55,6 +55,7 @@ import {
 import OverlaySettingsControl from "@/src/builder/utils/overlay-settings-control";
 import { PAGE_REGISTRY } from "@/src/builder/page-registry";
 import ColorPickerPopover from "@/src/builder/utils/color-picker-popover";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import IconPickerPopover from "@/src/builder/utils/icon-picker-popover";
 import NavbarHeightControl from "@/src/builder/utils/navbar-height-control";
 import { NAVBAR_HEIGHT_DEFAULT } from "@/src/storefront-core/layout-utils";
@@ -71,21 +72,6 @@ interface InspectorPanelProps {
   customPageRoutes?: { label: string; href: string }[];
   focusedField?: { key: string; nonce: number } | null;
 }
-
-const FONT_FAMILY_OPTIONS = [
-  { value: "", label: "Inherit Brand Font" },
-  { value: "Inter, sans-serif", label: "Inter" },
-  {
-    value: "'Plus Jakarta Sans', Inter, sans-serif",
-    label: "Plus Jakarta Sans",
-  },
-  { value: "'Playfair Display', serif", label: "Playfair Display" },
-  { value: "'DM Sans', Inter, sans-serif", label: "DM Sans" },
-  { value: "'Space Grotesk', sans-serif", label: "Space Grotesk" },
-  { value: "'Merriweather', serif", label: "Merriweather" },
-  { value: "system-ui, -apple-system, sans-serif", label: "System UI" },
-  { value: "ui-monospace, SFMono-Regular, monospace", label: "Monospace" },
-];
 
 const QUICK_ROUTES = [
   { label: "Home", href: "/" },
@@ -347,6 +333,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
   const align =
     textAlign?.[activeBreakpoint] ?? textAlign?.desktop ?? "left";
   const currentSize =
+    metrics?.liveFontSize ??
     fontSize?.[activeBreakpoint] ??
     fontSize?.desktop ??
     metrics?.fontSize ??
@@ -1435,24 +1422,17 @@ function ElementInspector({ blockId }: { blockId: string }) {
           }
         />
 
-        <label className="block space-y-1">
-          <span className="text-[10px] text-[var(--dash-ink-tertiary)]">
+        <div className="space-y-1">
+          <span className="block text-[10px] text-[var(--dash-ink-tertiary)]">
             Typeface
           </span>
-          <select
-            name={`font-family-${blockId}`}
-            aria-label="Typeface"
+          <FontPickerPopover
+            label="Typeface"
+            allowInherit={true}
             value={fontFamily || ""}
-            onChange={(e) => updateFontFamily(blockId, e.target.value)}
-            className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] focus:outline-none focus:border-[var(--dash-brand)]"
-          >
-            {FONT_FAMILY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(cssFamily) => updateFontFamily(blockId, cssFamily)}
+          />
+        </div>
 
         <div className="grid grid-cols-2 gap-2 items-center">
           <div>
@@ -1467,7 +1447,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   updateFontSize(
                     blockId,
                     activeBreakpoint,
-                    Math.max(10, Math.round(currentSize) - 1),
+                    Math.max(8, Math.round(currentSize) - 1),
                   )
                 }
                 className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
@@ -1476,8 +1456,8 @@ function ElementInspector({ blockId }: { blockId: string }) {
               </button>
               <input
                 type="number"
-                min={10}
-                max={120}
+                min={8}
+                max={160}
                 value={Math.round(currentSize)}
                 onChange={(e) => {
                   const n = parseFloat(e.target.value);
@@ -1485,7 +1465,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                     updateFontSize(
                       blockId,
                       activeBreakpoint,
-                      Math.max(10, Math.min(120, n)),
+                      Math.max(8, Math.min(160, n)),
                     );
                   }
                 }}
@@ -1498,7 +1478,7 @@ function ElementInspector({ blockId }: { blockId: string }) {
                   updateFontSize(
                     blockId,
                     activeBreakpoint,
-                    Math.min(120, Math.round(currentSize) + 1),
+                    Math.min(160, Math.round(currentSize) + 1),
                   )
                 }
                 className="w-8 lg:w-7 h-full flex items-center justify-center text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface-subtle)] transition-colors duration-150"
@@ -3194,30 +3174,24 @@ function OS2BlockInspector({
 
         {isTypographyOpen && (
           <div className="space-y-3 pt-1">
-            <label className="block space-y-1">
-              <span className="text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
+            <div className="space-y-1">
+              <span className="block text-[10.5px] font-medium text-[var(--dash-ink-secondary)]">
                 Font family
               </span>
-              <select
-                name={`os2-blk-font-${target.blockId}`}
+              <FontPickerPopover
+                label="Font family"
+                allowInherit={true}
                 value={blockStyle.fontFamily ?? ""}
-                onChange={(e) =>
+                onChange={(cssFamily) =>
                   updateOS2BlockStyle(
                     target.scope,
                     target.sectionId,
                     target.blockId,
-                    { fontFamily: e.target.value || undefined },
+                    { fontFamily: cssFamily || undefined },
                   )
                 }
-                className="w-full h-9 lg:h-8 px-2.5 rounded-[8px] border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] text-[16px] lg:text-[12px] text-[var(--dash-ink)] outline-none focus:border-[var(--dash-brand)]"
-              >
-                {FONT_FAMILY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
 
             {/* Font Size */}
             <div className="flex items-center justify-between gap-2">

@@ -26,15 +26,17 @@ export interface OS2ImageEditConfig {
 export function useOS2ImageEditTrigger(config: OS2ImageEditConfig) {
   const {
     isDesignMode,
+    linksDisabled = true,
     canvasVisualScale = 1,
     activeImageTarget,
     onOpenImageEditor,
   } = useOS2Editor();
 
+  const canEditImage = isDesignMode && linksDisabled;
   const invScale = 1 / Math.max(0.3, Math.min(2, canvasVisualScale || 1));
 
   const isActiveImageTarget = Boolean(
-    isDesignMode &&
+    canEditImage &&
       activeImageTarget &&
       activeImageTarget.scope === config.scope &&
       activeImageTarget.sectionId === config.sectionId &&
@@ -49,7 +51,7 @@ export function useOS2ImageEditTrigger(config: OS2ImageEditConfig) {
     e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>,
     preferPointerAnchor = false,
   ) => {
-    if (!isDesignMode) return;
+    if (!canEditImage) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -79,7 +81,7 @@ export function useOS2ImageEditTrigger(config: OS2ImageEditConfig) {
   };
 
   return {
-    isDesignMode,
+    isDesignMode: canEditImage,
     invScale,
     isActiveImageTarget,
     openImageEditor,

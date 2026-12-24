@@ -48,13 +48,15 @@ export function useScaledTextStyle<T extends HTMLElement = HTMLElement>(
   layout: LayoutShape | null | undefined,
   id: string,
   baseStyle: React.CSSProperties,
+  breakpointOverride?: LayoutBreakpoint,
 ): { ref: React.RefCallback<T>; style: React.CSSProperties } {
   const currentRef = useRef<T | null>(null);
   const [fontSize, setFontSize] = useState<string | undefined>(undefined);
   const appliedRef = useRef(1);
 
   const isMobile = useMediaQuery("(max-width: 767.98px)");
-  const breakpoint: LayoutBreakpoint = isMobile ? "mobile" : "desktop";
+  const breakpoint: LayoutBreakpoint =
+    breakpointOverride ?? (isMobile ? "mobile" : "desktop");
   const fontScale = resolveFontScale(layout, id, breakpoint) ?? 1;
 
   // The base font-size is class-driven and breakpoint-aware (container
@@ -118,7 +120,10 @@ export function useResolvedContent(
   layout: LayoutShape | null | undefined,
   id: string,
   fallback: string,
+  breakpointOverride?: LayoutBreakpoint,
 ): string {
   const isMobile = useMediaQuery("(max-width: 767.98px)");
-  return resolveContent(layout, id, fallback, isMobile);
+  const resolvedIsMobile =
+    breakpointOverride != null ? breakpointOverride === "mobile" : isMobile;
+  return resolveContent(layout, id, fallback, resolvedIsMobile);
 }

@@ -4,6 +4,7 @@ import React from "react";
 import { CheckIcon, RefreshCwIcon } from "@/src/components/icons";
 import { GLOBAL_BRAND_KEYS } from "@/src/builder/os2/os2-store-bridge";
 import { useBuilderStore } from "@/src/builder/store/use-builder-store";
+import FontPickerPopover from "@/src/builder/utils/font-picker-popover";
 import type { TemplateManifestV2 } from "@/src/templates/template.types";
 
 interface OS2ThemeSettingsPanelProps {
@@ -180,6 +181,28 @@ export default function OS2ThemeSettingsPanel({
                       <span className="absolute left-0.5 w-4 h-4 rounded-full bg-white border border-[var(--dash-border-strong)] shadow-xs transition-transform duration-150 peer-checked:translate-x-4 peer-checked:border-white" />
                     </span>
                   </label>
+                );
+              }
+
+              if (
+                field.type === "font_picker" ||
+                field.id === "headingFont" ||
+                field.id === "bodyFont" ||
+                field.id === "fontFamily"
+              ) {
+                return (
+                  <div key={field.id} className="space-y-1">
+                    <span className="block text-[11px] font-medium text-[var(--dash-ink-secondary)]">
+                      {field.label}
+                    </span>
+                    <FontPickerPopover
+                      label={field.label}
+                      value={typeof current === "string" ? current : ""}
+                      onChange={(cssFamily) =>
+                        updateOS2ThemeSetting(field.id, cssFamily)
+                      }
+                    />
+                  </div>
                 );
               }
 

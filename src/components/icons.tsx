@@ -1079,6 +1079,21 @@ export const LinkIcon = (props: IconProps) => (
   </SoftIcon>
 );
 
+export const UnlinkIcon = (props: IconProps) => (
+  <SoftIcon {...props}>
+    <g
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M18.8 12.2L19.8 11.2A4.8 4.8 0 0 0 13 4.4L12 5.4" />
+      <path d="M5.2 11.8L4.2 12.8A4.8 4.8 0 0 0 11 19.6L12 18.6" />
+      <path d="M4 4L20 20" />
+    </g>
+  </SoftIcon>
+);
+
 export const UndoIcon = (props: IconProps) => (
   <SoftIcon {...props}>
     <g

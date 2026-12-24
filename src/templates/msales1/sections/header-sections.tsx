@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronDownIcon,
+  ChevronRightIcon,
   MenuIcon,
   SearchIcon,
   ShoppingBagIcon,
@@ -31,6 +32,11 @@ import { formatNaira } from "@/src/storefront-core/product";
 import type { OS2SectionRenderProps } from "@/src/templates/os2.types";
 import { MSales1CompareModal } from "./compare-modal";
 import { pickMSales1FallbackImage } from "./studio-styles";
+
+const DRAWER_FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary,#0070D5)]";
+const DRAWER_CTA_FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0070D5)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--brand-surface,#FFFFFF)]";
 
 export function AnnouncementBarSection({
   sectionId,
@@ -159,6 +165,17 @@ export function HeaderNavbarSection({
   const headerRef = useRef<HTMLElement | null>(null);
   const catCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLElement | null>(null);
+  const mobileCloseButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeMobileMenu = useCallback((restoreFocus = false) => {
+    setMobileOpen(false);
+    setMobileCatsOpen(false);
+    if (restoreFocus) {
+      menuButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const isSticky = settings.sticky !== false;
   const transparentOverHero = settings.transparentOverHero !== false;
@@ -224,6 +241,11 @@ export function HeaderNavbarSection({
     : normalizedPath === "/" ||
       normalizedPath === normalizedHome ||
       Boolean(storeSlug && normalizedPath === `/${storeSlug}`);
+
+  const normalizeRoute = (value: string) =>
+    value.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  const isRouteActive = (href: string) =>
+    normalizeRoute(resolveHref(href)) === normalizedPath;
 
   const effectiveScrolled = isScrollBehaviorActive && scrolled;
   const shouldOverlayHero =
@@ -355,19 +377,48 @@ export function HeaderNavbarSection({
   }, [searchOpen]);
 
   useEffect(() => {
+    if (isDesignMode || !mobileOpen) return undefined;
+    const timer = window.setTimeout(() => {
+      mobileCloseButtonRef.current?.focus({ preventScroll: true });
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [isDesignMode, mobileOpen]);
+
+  useEffect(() => {
     if (isDesignMode || (!searchOpen && !mobileOpen && !categoriesOpen)) {
       return undefined;
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setCategoriesOpen(false);
-        setMobileOpen(false);
+        if (mobileOpen) closeMobileMenu(true);
         setSearchOpen(false);
+        return;
+      }
+      if (e.key !== "Tab" || !mobileOpen) return;
+      const container = mobileDrawerRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) => !el.closest("[inert]") && el.getClientRects().length > 0,
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDesignMode, searchOpen, mobileOpen, categoriesOpen]);
+  }, [isDesignMode, searchOpen, mobileOpen, categoriesOpen, closeMobileMenu]);
 
   useEffect(() => {
     if (isDesignMode || (!searchOpen && !mobileOpen)) return undefined;
@@ -495,12 +546,16 @@ export function HeaderNavbarSection({
           {/* Left: Hamburger + Brand + Desktop Links */}
           <div className="flex items-center gap-4 @lg:gap-8 min-w-0">
             <button
+              ref={menuButtonRef}
               type="button"
               aria-label="Open menu"
+              aria-haspopup="dialog"
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-nav-drawer"
               onClick={() => {
                 if (!isDesignMode) setMobileOpen(true);
               }}
-              className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] transition-opacity duration-150 hover:opacity-75 active:scale-[0.96] @lg:hidden cursor-pointer"
+              className={`-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] transition-opacity duration-150 hover:opacity-75 active:scale-[0.96] @lg:hidden cursor-pointer ${DRAWER_FOCUS_RING}`}
             >
               <MenuIcon className="h-5 w-5" />
             </button>
@@ -710,97 +765,193 @@ export function HeaderNavbarSection({
       </header>
 
       {/* Mobile Drawer */}
-      {!isDesignMode && mobileOpen && (
+      {!isDesignMode && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
-          className="fixed inset-0 z-[60]"
+          aria-hidden={!mobileOpen}
+          inert={!mobileOpen}
+          className={`fixed inset-0 z-[60] transition-[visibility] duration-200 ${
+            mobileOpen ? "visible" : "invisible pointer-events-none"
+          }`}
         >
           <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+            onClick={() => closeMobileMenu(true)}
+            className={`absolute inset-0 bg-black/50 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+              mobileOpen ? "opacity-100" : "opacity-0"
+            }`}
           />
-          <div className="absolute bottom-0 left-0 top-0 flex w-4/5 max-w-xs flex-col bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#303233)] shadow-[0_16px_32px_rgba(0,0,0,0.18)]">
-            <div className="flex h-16 items-center justify-between border-b border-[var(--brand-border,#EDEDED)] px-5">
-              <span className="truncate text-[16px] font-semibold tracking-[-0.02em]">
+          <aside
+            id="mobile-nav-drawer"
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-menu-title"
+            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+            className={`absolute left-0 top-0 flex h-[100dvh] w-4/5 max-w-xs flex-col bg-[var(--brand-surface,#FFFFFF)] text-[var(--brand-text,#303233)] shadow-[0_16px_32px_rgba(0,0,0,0.18)] transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              mobileOpen ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
+            <div className="flex h-16 shrink-0 items-center justify-between gap-3 px-5">
+              <span
+                id="mobile-menu-title"
+                className="truncate text-[16px] font-semibold tracking-[-0.02em]"
+              >
                 {brandLabel}
               </span>
               <button
+                ref={mobileCloseButtonRef}
                 type="button"
                 aria-label="Close menu"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--brand-surface-subtle,#EDEDED)] active:scale-[0.96] transition-[background-color,transform] duration-150"
+                onClick={() => closeMobileMenu(true)}
+                className={`-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-[var(--brand-surface-subtle,#EDEDED)] active:scale-[0.96] cursor-pointer ${DRAWER_FOCUS_RING}`}
               >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-5 text-[14px] font-medium">
-              {navLinks.map((item, idx) => (
-                <Link
-                  key={`${item.href}-${idx}`}
-                  href={resolveHref(item.href)}
-                  onClick={() => setMobileOpen(false)}
-                  className="block border-b border-[var(--brand-border,#EDEDED)] py-3 transition-colors duration-150 hover:text-[var(--brand-primary,#0070D5)]"
-                >
-                  {item.label}
-                </Link>
-              ))}
 
-              {showCategoriesDropdown && categories.length > 0 ? (
-                <div className="border-b border-[var(--brand-border,#EDEDED)] py-3">
-                  <button
-                    type="button"
-                    aria-expanded={mobileCatsOpen}
-                    onClick={() => setMobileCatsOpen((v) => !v)}
-                    className="flex w-full items-center justify-between transition-colors duration-150 hover:text-[var(--brand-primary,#0070D5)]"
-                  >
-                    <span>{categoriesLabel}</span>
-                    <ChevronDownIcon
-                      className={`h-4 w-4 transition-transform duration-200 ${
-                        mobileCatsOpen ? "rotate-180" : ""
+            <nav
+              aria-label="Mobile navigation"
+              className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 text-[14px] font-medium"
+            >
+              <div className="space-y-0.5">
+                {navLinks.map((item, idx) => {
+                  const active = isRouteActive(item.href);
+                  return (
+                    <Link
+                      key={`${item.href}-${idx}`}
+                      href={resolveHref(item.href)}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => closeMobileMenu()}
+                      className={`group flex min-h-[48px] items-center justify-between gap-3 rounded-[4px] px-3 py-2.5 transition-[background-color,color] duration-150 ${DRAWER_FOCUS_RING} ${
+                        active
+                          ? "bg-[var(--brand-surface-subtle,#F2F4F5)] text-[var(--brand-primary,#0070D5)]"
+                          : "hover:bg-[var(--brand-surface-subtle,#F2F4F5)] hover:text-[var(--brand-primary,#0070D5)]"
                       }`}
-                    />
-                  </button>
-                  {mobileCatsOpen ? (
-                    <div className="mt-2 space-y-1 border-l border-[var(--brand-border,#EDEDED)] pl-3 text-[13px] font-normal">
-                      {categories.map((cat) => (
-                        <Link
-                          key={cat.id}
-                          href={resolveHref(`/categories/${cat.slug}`)}
-                          onClick={() => {
-                            setMobileCatsOpen(false);
-                            setMobileOpen(false);
-                          }}
-                          className="block py-2 transition-colors duration-150 hover:text-[var(--brand-primary,#0070D5)]"
-                        >
-                          {cat.name}
-                        </Link>
-                      ))}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <ChevronRightIcon
+                        className={`h-4 w-4 shrink-0 transition-[color,transform] duration-150 ${
+                          active
+                            ? "text-[var(--brand-primary,#0070D5)]"
+                            : "text-[var(--brand-text-muted,#6C7073)] group-hover:translate-x-0.5 group-hover:text-[var(--brand-primary,#0070D5)]"
+                        }`}
+                      />
+                    </Link>
+                  );
+                })}
+
+                {showCategoriesDropdown && categories.length > 0 ? (
+                  <div>
+                    <button
+                      type="button"
+                      aria-expanded={mobileCatsOpen}
+                      aria-controls="mobile-categories-panel"
+                      onClick={() => setMobileCatsOpen((v) => !v)}
+                      className={`group flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[4px] px-3 py-2.5 text-left transition-[background-color,color] duration-150 cursor-pointer ${DRAWER_FOCUS_RING} ${
+                        mobileCatsOpen
+                          ? "bg-[var(--brand-surface-subtle,#F2F4F5)] text-[var(--brand-primary,#0070D5)]"
+                          : "hover:bg-[var(--brand-surface-subtle,#F2F4F5)] hover:text-[var(--brand-primary,#0070D5)]"
+                      }`}
+                    >
+                      <span className="truncate">{categoriesLabel}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="text-[11px] font-normal tabular-nums text-[var(--brand-text-muted,#6C7073)]">
+                          {categories.length}
+                        </span>
+                        <ChevronDownIcon
+                          className={`h-4 w-4 transition-transform duration-200 ease-out ${
+                            mobileCatsOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </span>
+                    </button>
+                    <div
+                      id="mobile-categories-panel"
+                      aria-hidden={!mobileCatsOpen}
+                      inert={!mobileCatsOpen}
+                      className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+                        mobileCatsOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="mb-1 ml-3 mt-0.5 space-y-0.5 border-l border-[var(--brand-border,#EDEDED)] pl-2 text-[13px] font-normal">
+                          <Link
+                            href={resolveHref("/categories")}
+                            aria-current={
+                              isRouteActive("/categories") ? "page" : undefined
+                            }
+                            onClick={() => closeMobileMenu()}
+                            className={`flex min-h-[44px] items-center rounded-r-[4px] px-3 py-2 transition-[background-color,color] duration-150 ${DRAWER_FOCUS_RING} ${
+                              isRouteActive("/categories")
+                                ? "bg-[var(--brand-surface-subtle,#F2F4F5)] font-medium text-[var(--brand-primary,#0070D5)]"
+                                : "hover:bg-[var(--brand-surface-subtle,#F2F4F5)] hover:text-[var(--brand-primary,#0070D5)]"
+                            }`}
+                          >
+                            <span className="truncate">{allProductsLabel}</span>
+                          </Link>
+                          {categories.map((cat) => {
+                            const catHref = `/categories/${cat.slug}`;
+                            const active = isRouteActive(catHref);
+                            return (
+                              <Link
+                                key={cat.id}
+                                href={resolveHref(catHref)}
+                                aria-current={active ? "page" : undefined}
+                                onClick={() => closeMobileMenu()}
+                                className={`flex min-h-[44px] items-center rounded-r-[4px] px-3 py-2 transition-[background-color,color] duration-150 ${DRAWER_FOCUS_RING} ${
+                                  active
+                                    ? "bg-[var(--brand-surface-subtle,#F2F4F5)] font-medium text-[var(--brand-primary,#0070D5)]"
+                                    : "hover:bg-[var(--brand-surface-subtle,#F2F4F5)] hover:text-[var(--brand-primary,#0070D5)]"
+                                }`}
+                              >
+                                <span className="truncate">{cat.name}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+                  </div>
+                ) : null}
+              </div>
+            </nav>
+
             {showCartButton ? (
-              <div className="border-t border-[var(--brand-border,#EDEDED)] p-5">
+              <div
+                className="shrink-0 border-t border-[var(--brand-border,#EDEDED)] bg-[var(--brand-surface,#FFFFFF)] px-5 pt-4"
+                style={{
+                  paddingBottom: "max(20px, env(safe-area-inset-bottom))",
+                }}
+              >
                 <button
                   type="button"
                   onClick={() => {
-                    setMobileOpen(false);
+                    closeMobileMenu();
                     checkout?.openCart();
                   }}
-                  className="min-h-[44px] w-full rounded-full py-2.5 text-[14px] font-medium active:scale-[0.96] transition-[opacity,transform] duration-150"
+                  className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-medium transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96] cursor-pointer ${DRAWER_CTA_FOCUS_RING}`}
                   style={{
                     backgroundColor: "var(--brand-primary, #0070D5)",
                     color: "var(--brand-on-primary, #FFFFFF)",
                   }}
                 >
-                  {mobileBagLabel} {itemCount > 0 ? `(${itemCount})` : ""}
+                  <ShoppingBagIcon className="h-[18px] w-[18px] shrink-0" />
+                  <span className="truncate">{mobileBagLabel}</span>
+                  {itemCount > 0 ? (
+                    <span
+                      className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums"
+                      style={{
+                        backgroundColor: "var(--brand-on-primary, #FFFFFF)",
+                        color: "var(--brand-primary, #0070D5)",
+                      }}
+                    >
+                      {itemCount}
+                    </span>
+                  ) : null}
                 </button>
               </div>
             ) : null}
-          </div>
+          </aside>
         </div>
       )}
 

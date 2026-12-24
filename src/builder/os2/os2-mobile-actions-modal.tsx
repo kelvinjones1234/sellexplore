@@ -11,20 +11,19 @@ import {
   type PanInfo,
 } from "framer-motion";
 import {
+  ChevronRightIcon,
   ExternalLinkIcon,
+  FilesIcon,
   LinkIcon,
   Loader2Icon,
   LockIcon,
   MonitorIcon,
   MoveIcon,
-  RedoIcon,
   RefreshCwIcon,
   RocketIcon,
   SaveIcon,
-  SettingsIcon,
   SmartphoneIcon,
   SquareDashedIcon,
-  UndoIcon,
   UnlinkIcon,
   XIcon,
 } from "@/src/components/icons";
@@ -32,6 +31,17 @@ import {
 const emptySubscribe = () => () => {};
 const SHEET_EASE = [0.23, 1, 0.32, 1] as const;
 const SHEET_EXIT_EASE = [0.32, 0.72, 0, 1] as const;
+
+const SECTION_LABEL_CLASS =
+  "px-1 text-[11px] font-medium leading-4 tracking-[0.01em] text-[var(--dash-ink-tertiary)]";
+const CARD_CLASS =
+  "overflow-hidden rounded-[16px] border border-[var(--dash-border)] bg-[var(--dash-surface)] shadow-[var(--dash-shadow-card)]";
+const ROW_CLASS =
+  "group flex min-h-[48px] w-full items-center gap-2.5 bg-[var(--dash-surface)] px-3.5 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--dash-surface-subtle)] active:bg-[var(--dash-surface-inset)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]";
+const PREVIEW_ROW_CLASS =
+  "flex min-h-[52px] flex-col items-stretch gap-2 px-3.5 py-2 xx:flex-row xx:items-center xx:justify-between xx:gap-2.5 xx:py-0.5";
+const ICON_TILE_CLASS =
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] transition-colors duration-150 group-hover:bg-[var(--dash-surface)]";
 
 export interface OS2MobileActionsModalProps {
   isOpen: boolean;
@@ -80,6 +90,75 @@ const groupVariants = {
   }),
 };
 
+interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: React.ReactNode;
+}
+
+function SegmentedControl<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly SegmentedOption<T>[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="grid w-full shrink-0 grid-cols-2 gap-0.5 rounded-[14px] border border-[var(--dash-border)] bg-[var(--dash-canvas)] p-0.5 xx:w-[172px]"
+    >
+      {options.map((option) => {
+        const isActive = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onChange(option.value)}
+            className={`inline-flex min-h-[44px] min-w-0 items-center justify-center gap-1.5 rounded-[11px] px-2 text-[11.5px] active:scale-[0.97] transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
+              isActive
+                ? "bg-[var(--dash-brand-soft)] font-semibold text-[var(--dash-brand)] shadow-[0_1px_2px_rgba(15,14,13,0.06)] ring-1 ring-inset ring-[var(--dash-brand-border)]"
+                : "font-medium text-[var(--dash-ink-secondary)] hover:bg-[var(--dash-surface)] hover:text-[var(--dash-ink)]"
+            }`}
+          >
+            {option.icon ? (
+              <span aria-hidden="true" className="shrink-0">
+                {option.icon}
+              </span>
+            ) : null}
+            <span className="truncate">{option.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ToggleSwitch({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-[background-color,border-color] duration-150 ${
+        checked
+          ? "border-[var(--dash-brand)] bg-[var(--dash-brand)]"
+          : "border-[var(--dash-border-strong)] bg-[var(--dash-surface-inset)]"
+      }`}
+    >
+      <span
+        className={`block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(15,14,13,0.18),0_0_0_0.5px_rgba(15,14,13,0.06)] transition-transform duration-150 ease-out ${
+          checked ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </span>
+  );
+}
+
 export default function OS2MobileActionsModal({
   isOpen,
   onClose,
@@ -93,10 +172,6 @@ export default function OS2MobileActionsModal({
   onPublish,
   device,
   onDeviceChange,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
   previewHref,
   onOpenPreview,
   onOpenPagesAndHistory,
@@ -187,10 +262,32 @@ export default function OS2MobileActionsModal({
   const publishLabel = publishing
     ? "Publishing…"
     : isProLockedForPublish
-      ? "Upgrade to Publish"
+      ? "Upgrade to publish"
       : currentStatus === "PUBLISHED"
         ? "Republish"
         : "Publish";
+
+  const viewportOptions = [
+    {
+      value: "desktop" as const,
+      label: "Desktop",
+      icon: <MonitorIcon className="h-3.5 w-3.5" />,
+    },
+    {
+      value: "mobile" as const,
+      label: "Mobile",
+      icon: <SmartphoneIcon className="h-3.5 w-3.5" />,
+    },
+  ];
+
+  const dataModeOptions = [
+    { value: "live" as const, label: "Live store" },
+    { value: "sample" as const, label: "Sample" },
+  ];
+
+  const previewLabelId = `${titleId}-preview`;
+  const storefrontLabelId = `${titleId}-storefront`;
+  const canvasLabelId = `${titleId}-canvas`;
 
   return createPortal(
     <AnimatePresence>
@@ -250,34 +347,37 @@ export default function OS2MobileActionsModal({
                   }
             }
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-[520px] mx-auto max-h-[86dvh] rounded-t-[24px] sm:mb-4 sm:rounded-[24px] sm:border sm:border-[var(--dash-border-strong)] bg-[var(--dash-surface)] border-t border-[var(--dash-border-strong)] shadow-[0_-16px_40px_rgba(15,14,13,0.18)] flex flex-col overflow-hidden"
+            className="relative z-10 mx-auto flex max-h-[86dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-[24px] border-t border-[var(--dash-border-strong)] bg-[var(--dash-surface)] shadow-[0_-16px_40px_rgba(15,14,13,0.18)] sm:mb-4 sm:rounded-[24px] sm:border sm:border-[var(--dash-border-strong)]"
           >
             {/* Grab Handle + Header */}
             <div
               onPointerDown={(e) => {
                 if (!prefersReducedMotion) dragControls.start(e);
               }}
-              className="shrink-0 bg-[var(--dash-surface)] border-b border-[var(--dash-border)] touch-none select-none"
+              className="shrink-0 touch-none select-none border-b border-[var(--dash-border)] bg-[var(--dash-surface)]"
             >
-              <div className="flex justify-center pt-2.5 pb-1">
-                <span className="w-9 h-1 rounded-full bg-[var(--dash-border-strong)]" />
+              <div className="flex justify-center pb-1 pt-2.5">
+                <span
+                  aria-hidden="true"
+                  className="h-1 w-9 rounded-full bg-[var(--dash-border-strong)]"
+                />
               </div>
 
-              <div className="px-4 pb-3 pt-1 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+              <div className="flex items-start justify-between gap-3 px-4 pb-3.5 pt-1">
+                <div className="min-w-0 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h2
                       id={titleId}
-                      className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--dash-ink)]"
+                      className="text-[15px] font-semibold leading-5 tracking-[-0.02em] text-[var(--dash-ink)]"
                     >
-                      Studio Actions
+                      Studio actions
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--dash-surface-inset)] text-[10.5px] font-medium tabular-nums text-[var(--dash-ink-secondary)] inline-flex items-center">
+                    <span className="inline-flex h-6 items-center rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] px-2 tabular-nums">
                       {autosaveBadge}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[var(--dash-ink-tertiary)] mt-0.5">
-                    Viewport, canvas &amp; publishing controls
+                  <p className="mt-1 text-[11.5px] leading-4 text-[var(--dash-ink-tertiary)]">
+                    Preview, canvas &amp; publishing controls
                   </p>
                 </div>
 
@@ -285,88 +385,109 @@ export default function OS2MobileActionsModal({
                   ref={closeBtnRef}
                   type="button"
                   aria-label="Close studio actions"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={onClose}
-                  className="relative w-9 h-9 rounded-full bg-[var(--dash-surface-subtle)] border border-[var(--dash-border)] text-[var(--dash-ink-secondary)] hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-inset)] active:scale-[0.96] transition-[background-color,color,transform] duration-150 inline-flex items-center justify-center shrink-0 cursor-pointer after:content-[''] after:absolute after:-inset-1 focus-visible:outline-none"
+                  className="relative -mr-0.5 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--dash-border)] bg-[var(--dash-surface-subtle)] text-[var(--dash-ink-secondary)] transition-[background-color,color,transform] duration-150 after:absolute after:-inset-1 after:content-[''] hover:bg-[var(--dash-surface-inset)] hover:text-[var(--dash-ink)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-surface)]"
                 >
-                  <XIcon className="w-4 h-4" />
+                  <XIcon className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[var(--dash-canvas)] px-4 py-3.5 space-y-4">
-              {/* Section 1: Viewport & History */}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[var(--dash-canvas)] px-4 py-3">
+              {/* Section 1: Preview Controls */}
               <motion.section
                 custom={0}
                 initial={prefersReducedMotion ? false : "hidden"}
                 animate="visible"
                 variants={groupVariants}
+                aria-labelledby={previewLabelId}
                 className="space-y-2"
               >
-                <p className="text-[11px] font-medium tracking-[0.01em] text-[var(--dash-ink-tertiary)] px-1">
-                  Preview Viewport
-                </p>
+                <h3 id={previewLabelId} className={SECTION_LABEL_CLASS}>
+                  Preview
+                </h3>
 
-                <div
-                  role="group"
-                  aria-label="Preview viewport"
-                  className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05),0_4px_10px_-2px_rgba(15,14,13,0.04)]"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={device === "desktop"}
-                    onClick={() => onDeviceChange("desktop")}
-                    className={`min-h-[40px] rounded-[11px] text-[12px] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                      device === "desktop"
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-semibold ring-1 ring-[var(--dash-brand)]/35"
-                        : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
-                    }`}
-                  >
-                    <MonitorIcon className="w-3.5 h-3.5" />
-                    <span>Desktop</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={device === "mobile"}
-                    onClick={() => onDeviceChange("mobile")}
-                    className={`min-h-[40px] rounded-[11px] text-[12px] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                      device === "mobile"
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-semibold ring-1 ring-[var(--dash-brand)]/35"
-                        : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
-                    }`}
-                  >
-                    <SmartphoneIcon className="w-3.5 h-3.5" />
-                    <span>Mobile</span>
-                  </button>
+                <div className={CARD_CLASS}>
+                  <div className={PREVIEW_ROW_CLASS}>
+                    <p className="min-w-0 text-[12.5px] font-medium leading-[17px] text-[var(--dash-ink)]">
+                      Viewport
+                    </p>
+                    <SegmentedControl
+                      label="Preview viewport"
+                      value={device}
+                      options={viewportOptions}
+                      onChange={onDeviceChange}
+                    />
+                  </div>
+
+                  <div className="mx-3.5 h-px bg-[var(--dash-border)]" />
+
+                  <div className={PREVIEW_ROW_CLASS}>
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-medium leading-[17px] text-[var(--dash-ink)]">
+                        Preview data
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-4 text-[var(--dash-ink-tertiary)]">
+                        {previewDataMode === "live"
+                          ? "Real store data"
+                          : "Placeholder data"}
+                      </p>
+                    </div>
+                    <SegmentedControl
+                      label="Preview data mode"
+                      value={previewDataMode}
+                      options={dataModeOptions}
+                      onChange={onPreviewDataModeChange}
+                    />
+                  </div>
                 </div>
               </motion.section>
 
-              {/* Section 2: Storefront & Pages */}
+              {/* Section 2: Storefront Navigation */}
               <motion.section
                 custom={1}
                 initial={prefersReducedMotion ? false : "hidden"}
                 animate="visible"
                 variants={groupVariants}
+                aria-labelledby={storefrontLabelId}
                 className="space-y-2"
               >
-                <p className="text-[11px] font-medium tracking-[0.01em] text-[var(--dash-ink-tertiary)] px-1">
+                <h3 id={storefrontLabelId} className={SECTION_LABEL_CLASS}>
                   Storefront
-                </p>
+                </h3>
 
-                <div className="rounded-[16px] border border-[var(--dash-border)] bg-[var(--dash-surface)] shadow-[0_1px_3px_rgba(15,14,13,0.05),0_4px_10px_-2px_rgba(15,14,13,0.04)] overflow-hidden divide-y divide-[var(--dash-border)]">
+                <div className={CARD_CLASS}>
                   {previewHref && (
-                    <Link
-                      href={previewHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        void onOpenPreview(e, onClose);
-                      }}
-                      className="w-full min-h-[48px] px-3.5 bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[13px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-between gap-2 active:scale-[0.99] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)]"
-                    >
-                      <span>Preview Storefront</span>
-                      <ExternalLinkIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
-                    </Link>
+                    <>
+                      <Link
+                        href={previewHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          void onOpenPreview(e, onClose);
+                        }}
+                        className={ROW_CLASS}
+                      >
+                        <span aria-hidden="true" className={ICON_TILE_CLASS}>
+                          <ExternalLinkIcon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium leading-[17px] text-[var(--dash-ink)]">
+                            Preview storefront
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] leading-4 text-[var(--dash-ink-tertiary)]">
+                            Open your draft in a new tab
+                          </span>
+                        </span>
+                        <ChevronRightIcon
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-[var(--dash-ink-muted)] transition-colors duration-150 group-hover:text-[var(--dash-ink-secondary)]"
+                        />
+                      </Link>
+                      <div className="mx-3.5 h-px bg-[var(--dash-border)]" />
+                    </>
                   )}
 
                   <button
@@ -375,113 +496,137 @@ export default function OS2MobileActionsModal({
                       onClose();
                       onOpenPagesAndHistory();
                     }}
-                    className="w-full min-h-[48px] px-3.5 bg-[var(--dash-surface)] hover:bg-[var(--dash-surface-subtle)] text-[13px] font-medium text-[var(--dash-ink)] inline-flex items-center justify-between gap-2 active:scale-[0.99] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dash-brand)] cursor-pointer"
+                    className={`${ROW_CLASS} cursor-pointer`}
                   >
-                    <span>Pages &amp; History</span>
-                    <SettingsIcon className="w-4 h-4 text-[var(--dash-ink-tertiary)]" />
+                    <span aria-hidden="true" className={ICON_TILE_CLASS}>
+                      <FilesIcon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium leading-[17px] text-[var(--dash-ink)]">
+                        Pages &amp; history
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] leading-4 text-[var(--dash-ink-tertiary)]">
+                        Switch pages or restore a version
+                      </span>
+                    </span>
+                    <ChevronRightIcon
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-[var(--dash-ink-muted)] transition-colors duration-150 group-hover:text-[var(--dash-ink-secondary)]"
+                    />
                   </button>
                 </div>
               </motion.section>
 
-              {/* Section 3: Canvas & Data */}
+              {/* Section 3: Canvas Behavior */}
               <motion.section
                 custom={2}
                 initial={prefersReducedMotion ? false : "hidden"}
                 animate="visible"
                 variants={groupVariants}
+                aria-labelledby={canvasLabelId}
                 className="space-y-2"
               >
-                <p className="text-[11px] font-medium tracking-[0.01em] text-[var(--dash-ink-tertiary)] px-1">
-                  Canvas &amp; Data
-                </p>
+                <h3 id={canvasLabelId} className={SECTION_LABEL_CLASS}>
+                  Canvas
+                </h3>
 
-                <button
-                  type="button"
-                  aria-pressed={linksDisabled}
-                  onClick={onToggleLinksDisabled}
-                  className={`w-full min-h-[44px] px-3.5 rounded-[14px] text-[12.5px] inline-flex items-center justify-between gap-2 active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                    linksDisabled
-                      ? "bg-[var(--dash-brand)] text-white font-semibold border border-[var(--dash-brand)]"
-                      : "bg-[var(--dash-surface)] text-[var(--dash-ink)] font-medium border border-[var(--dash-border-strong)] hover:bg-[var(--dash-surface-subtle)]"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2 min-w-0">
-                    {linksDisabled ? (
-                      <UnlinkIcon className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <LinkIcon className="w-4 h-4 shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {linksDisabled
-                        ? "Links Disabled (Click to Edit)"
-                        : "Interactive Links (Click to Navigate)"}
+                <div className={CARD_CLASS}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!linksDisabled}
+                    aria-labelledby={`${titleId}-links-label`}
+                    aria-describedby={`${titleId}-links-desc`}
+                    onClick={onToggleLinksDisabled}
+                    className={`${ROW_CLASS} cursor-pointer`}
+                  >
+                    <span aria-hidden="true" className={ICON_TILE_CLASS}>
+                      {linksDisabled ? (
+                        <UnlinkIcon className="h-4 w-4" />
+                      ) : (
+                        <LinkIcon className="h-4 w-4" />
+                      )}
                     </span>
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${
-                      linksDisabled
-                        ? "bg-[#A34828] text-white"
-                        : "bg-[var(--dash-surface-inset)] text-[var(--dash-ink-secondary)]"
-                    }`}
-                  >
-                    {linksDisabled ? "Edit" : "Live"}
-                  </span>
-                </button>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        id={`${titleId}-links-label`}
+                        className="block text-[13px] font-medium leading-[17px] text-[var(--dash-ink)]"
+                      >
+                        Interactive links
+                      </span>
+                      <span
+                        id={`${titleId}-links-desc`}
+                        className="mt-0.5 block text-[11px] leading-4 text-[var(--dash-ink-tertiary)]"
+                      >
+                        {linksDisabled
+                          ? "Select elements instead of opening links"
+                          : "Open links instead of selecting"}
+                      </span>
+                    </span>
+                    <ToggleSwitch checked={!linksDisabled} />
+                  </button>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="mx-3.5 h-px bg-[var(--dash-border)]" />
+
                   <button
                     type="button"
-                    aria-pressed={showGrid}
+                    role="switch"
+                    aria-checked={showGrid}
+                    aria-labelledby={`${titleId}-grid-label`}
+                    aria-describedby={`${titleId}-grid-desc`}
                     onClick={onToggleGrid}
-                    className={`min-h-[44px] px-3 rounded-[14px] text-[12.5px] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-[background-color,color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                      showGrid
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-semibold ring-2 ring-[var(--dash-brand)] shadow-[0_6px_18px_rgba(188,86,51,0.16)]"
-                        : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] font-medium border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
-                    }`}
+                    className={`${ROW_CLASS} cursor-pointer`}
                   >
-                    <SquareDashedIcon className="w-3.5 h-3.5" />
-                    <span>Grid</span>
+                    <span aria-hidden="true" className={ICON_TILE_CLASS}>
+                      <SquareDashedIcon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        id={`${titleId}-grid-label`}
+                        className="block text-[13px] font-medium leading-[17px] text-[var(--dash-ink)]"
+                      >
+                        Layout grid
+                      </span>
+                      <span
+                        id={`${titleId}-grid-desc`}
+                        className="mt-0.5 block text-[11px] leading-4 text-[var(--dash-ink-tertiary)]"
+                      >
+                        Show alignment guides on the canvas
+                      </span>
+                    </span>
+                    <ToggleSwitch checked={showGrid} />
                   </button>
+
+                  <div className="mx-3.5 h-px bg-[var(--dash-border)]" />
+
                   <button
                     type="button"
-                    aria-pressed={snapEnabled}
+                    role="switch"
+                    aria-checked={snapEnabled}
+                    aria-labelledby={`${titleId}-snap-label`}
+                    aria-describedby={`${titleId}-snap-desc`}
                     onClick={onToggleSnap}
-                    className={`min-h-[44px] px-3 rounded-[14px] text-[12.5px] inline-flex items-center justify-center gap-1.5 active:scale-[0.97] transition-[background-color,color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                      snapEnabled
-                        ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-semibold ring-2 ring-[var(--dash-brand)] shadow-[0_6px_18px_rgba(188,86,51,0.16)]"
-                        : "bg-[var(--dash-surface)] text-[var(--dash-ink-secondary)] font-medium border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05)] hover:border-[var(--dash-border-strong)] hover:text-[var(--dash-ink)]"
-                    }`}
+                    className={`${ROW_CLASS} cursor-pointer`}
                   >
-                    <MoveIcon className="w-3.5 h-3.5" />
-                    <span>Snap</span>
+                    <span aria-hidden="true" className={ICON_TILE_CLASS}>
+                      <MoveIcon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        id={`${titleId}-snap-label`}
+                        className="block text-[13px] font-medium leading-[17px] text-[var(--dash-ink)]"
+                      >
+                        Snap to grid
+                      </span>
+                      <span
+                        id={`${titleId}-snap-desc`}
+                        className="mt-0.5 block text-[11px] leading-4 text-[var(--dash-ink-tertiary)]"
+                      >
+                        Align elements to guides and edges
+                      </span>
+                    </span>
+                    <ToggleSwitch checked={snapEnabled} />
                   </button>
-                </div>
-
-                <div
-                  role="group"
-                  aria-label="Preview data mode"
-                  className="grid grid-cols-2 gap-1 p-1 rounded-[16px] bg-[var(--dash-surface)] border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05),0_4px_10px_-2px_rgba(15,14,13,0.04)]"
-                >
-                  {(
-                    [
-                      { id: "live", label: "Live Store" },
-                      { id: "sample", label: "Sample" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={previewDataMode === opt.id}
-                      onClick={() => onPreviewDataModeChange(opt.id)}
-                      className={`min-h-[40px] rounded-[11px] text-[12px] capitalize active:scale-[0.97] transition-[background-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] cursor-pointer ${
-                        previewDataMode === opt.id
-                          ? "bg-[var(--dash-brand-soft)] text-[var(--dash-brand)] font-semibold ring-1 ring-[var(--dash-brand)]/35"
-                          : "text-[var(--dash-ink-secondary)] font-medium hover:text-[var(--dash-ink)] hover:bg-[var(--dash-surface-subtle)]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
                 </div>
               </motion.section>
 
@@ -491,7 +636,6 @@ export default function OS2MobileActionsModal({
                 initial={prefersReducedMotion ? false : "hidden"}
                 animate="visible"
                 variants={groupVariants}
-                className="pt-1"
               >
                 <button
                   type="button"
@@ -499,16 +643,19 @@ export default function OS2MobileActionsModal({
                     onClose();
                     onResetPage();
                   }}
-                  className="w-full min-h-[44px] px-3.5 rounded-[14px] border border-[var(--dash-border)] shadow-[0_1px_3px_rgba(15,14,13,0.05)] bg-[var(--dash-danger)] hover:border-[var(--dash-danger)] text-white text-[13px] font-medium inline-flex items-center justify-between gap-2 active:scale-[0.97] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] cursor-pointer"
+                  className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--dash-surface)] px-4 text-[12.5px] font-semibold text-[var(--dash-danger)] transition-[background-color,transform] duration-150 hover:bg-[var(--dash-danger-soft)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-danger)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-canvas)]"
                 >
+                  <RefreshCwIcon
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
                   <span>Reset this page</span>
-                  <RefreshCwIcon className="w-4 h-4" />
                 </button>
               </motion.div>
             </div>
 
             {/* Sticky Thumb-Zone Action Bar (Save Draft + Publish / Republish) */}
-            <div className="shrink-0 bg-[var(--dash-surface)] border-t border-[var(--dash-border)] px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2.5 border-t border-[var(--dash-border)] bg-[var(--dash-surface)] px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
               <button
                 type="button"
                 disabled={isSaving}
@@ -516,30 +663,50 @@ export default function OS2MobileActionsModal({
                   onManualSave();
                   onClose();
                 }}
-                className="flex-1 min-h-[44px] px-3.5 rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface-subtle)] hover:bg-[var(--dash-surface-inset)] text-[var(--dash-ink)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 disabled:opacity-55 cursor-pointer"
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--dash-border-strong)] bg-[var(--dash-surface)] px-3.5 text-[12.5px] font-semibold text-[var(--dash-ink)] transition-[background-color,transform] duration-150 hover:bg-[var(--dash-surface-subtle)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-surface)] disabled:cursor-not-allowed disabled:opacity-55"
               >
-                <SaveIcon className="w-3.5 h-3.5 text-[var(--dash-ink-secondary)] shrink-0" />
+                {isPublishedProLocked ? (
+                  <LockIcon
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--dash-ink-secondary)]"
+                  />
+                ) : (
+                  <SaveIcon
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--dash-ink-secondary)]"
+                  />
+                )}
                 <span>{isPublishedProLocked ? "Upgrade" : "Save draft"}</span>
               </button>
 
               <button
                 type="button"
                 disabled={publishing}
+                aria-busy={publishing}
                 onClick={() => {
                   onClose();
                   onPublish();
                 }}
-                className="flex-[1.35] min-h-[44px] px-4 rounded-full bg-[var(--dash-brand)] hover:bg-[var(--dash-brand-hover)] text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[0_4px_16px_rgba(188,86,51,0.24)] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex min-h-[44px] flex-[1.35] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--dash-brand)] px-4 text-[12.5px] font-semibold text-white shadow-[var(--dash-shadow-brand)] transition-[background-color,transform] duration-150 hover:bg-[var(--dash-brand-hover)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dash-brand)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dash-surface)] disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {publishing ? (
                   <Loader2Icon
-                    className="w-4 h-4 animate-spin"
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin"
                     strokeWidth={1.75}
                   />
                 ) : isProLockedForPublish ? (
-                  <LockIcon className="w-4 h-4" strokeWidth={1.75} />
+                  <LockIcon
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                  />
                 ) : (
-                  <RocketIcon className="w-4 h-4" strokeWidth={1.75} />
+                  <RocketIcon
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                  />
                 )}
                 <span>{publishLabel}</span>
               </button>
